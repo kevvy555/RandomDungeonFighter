@@ -23,8 +23,19 @@
     <Routes />
     <ReconnectModal />
     <script src="@Assets["rdfMovement.js"]"></script>
+    <script src="@Assets["rdfFullscreen.js"]"></script>
+    <script src="@Assets["rdfCanvas.js"]"></script>
+    <script src="@Assets["Movement/rdfMovement.js"]"></script>
+    <script src="@Assets["Settings/rdfFullscreen.js"]"></script>
+    <script src="@Assets["Rendering/rdfCanvas.textures.js"]"></script>
+    <script src="@Assets["Rendering/rdfCanvas.camera.js"]"></script>
+    <script src="@Assets["Rendering/rdfCanvas.render.js"]"></script>
     <script>
-        console.log('[App] rdfMovement.js loaded:', !!window.rdfMovement, 'rdfCanvas:', !!window.rdfCanvas);
+        console.log('[App] scripts loaded:', {
+            rdfMovement: !!window.rdfMovement,
+            rdfFullscreen: !!window.rdfFullscreen,
+            rdfCanvas: !!window.rdfCanvas
+        });
     </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
