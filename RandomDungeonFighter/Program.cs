@@ -3,6 +3,7 @@ using MudBlazor.Services;
 using RandomDungeonFighter.Components;
 using RandomDungeonFighter.Application.Characters;
 using RandomDungeonFighter.Application.Requirements;
+using RandomDungeonFighter.Application.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,11 @@ builder.Services.AddHttpClient<ICharacterStore, ApiCharacterStore>(http =>
     http.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
 });
 builder.Services.AddSingleton<CharacterService>();
+
+builder.Services.AddHttpClient<ApiGameSettingsClient>(http =>
+{
+    http.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
+});
 
 var app = builder.Build();
 

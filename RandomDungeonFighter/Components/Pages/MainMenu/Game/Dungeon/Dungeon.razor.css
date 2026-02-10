@@ -1,0 +1,24 @@
+.rdf-dungeon-canvas-wrapper {
+    height: calc(100vh - 170px);
+    overflow: hidden;
+    outline: none;
+}
+
+.rdf-dungeon-fullscreen {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    background: #000;
+    z-index: 2000;
+}
+
+.rdf-dungeon-fullscreen .rdf-dungeon-canvas-wrapper {
+    height: 100vh;
+}
+
+.rdf-dungeon-ui-hidden {
+    display: none;
+}

@@ -1,7 +1,81 @@
 @page "/settings"
 @rendermode InteractiveServer
 
-<PageTitle>Settings</PageTitle>
+@using RandomDungeonFighter.Application.Settings
+@using RandomDungeonFighter.DAL.Models.Settings
 
-<MudText Typo="Typo.h4" Class="mb-2">Settings</MudText>
-<MudText Color="Color.Secondary">Settings UI placeholder.</MudText>
+@inject ApiGameSettingsClient SettingsClient
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_settings is not null)
+{
+    <MudText Typo="Typo.h4" Class="mb-2">Settings</MudText>
+
+    <MudPaper Class="pa-4" Elevation="1">
+        <MudStack Spacing="2">
+            <MudSwitch @bind-Value="_settings.DungeonFullscreen" Color="Color.Primary" Label="Dungeon: Fullscreen" />
+
+            <MudSlider @bind-Value="_settings.DungeonTileSize"
+                       Min="16" Max="80" Step="2"
+                       Color="Color.Primary"
+                       Immediate="true">
+            </MudSlider>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Dungeon zoom (tile size): @_settings.DungeonTileSize</MudText>
+
+                <MudSlider @bind-Value="_settings.DungeonZoomMultiplier"
+                           Min="0.5" Max="2.5" Step="0.05"
+                           Color="Color.Primary"
+                           Immediate="true">
+                </MudSlider>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Dungeon zoom multiplier: @string.Format("{0:0.00}x", _settings.DungeonZoomMultiplier)</MudText>
+
+                <MudSlider @bind-Value="_settings.DungeonScrollMargin"
+                           Min="40" Max="1200" Step="20"
+                           Color="Color.Primary"
+                           Immediate="true">
+                </MudSlider>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Dungeon camera edge distance: @_settings.DungeonScrollMargin</MudText>
+
+                <MudSlider @bind-Value="_settings.PlayerSpeedPerSecond"
+                           Min="0.05" Max="1.0" Step="0.05"
+                           Color="Color.Primary"
+                           Immediate="true">
+                </MudSlider>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Player speed: @string.Format("{0:0.00}", _settings.PlayerSpeedPerSecond)</MudText>
+
+            <MudStack Row Spacing="1">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Save</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="Reload">Reload</MudButton>
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private bool _loading = true;
+    private GameSettings? _settings;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        _loading = true;
+        StateHasChanged();
+        _settings = await SettingsClient.GetAsync();
+        _loading = false;
+    }
+
+    private Task Save()
+    {
+        if (_settings is null)
+            return Task.CompletedTask;
+
+        return SettingsClient.SaveAsync(_settings);
+    }
+}

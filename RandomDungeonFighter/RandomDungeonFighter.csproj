@@ -16,7 +16,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="App_Data\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Update="wwwroot\images\Rock.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 

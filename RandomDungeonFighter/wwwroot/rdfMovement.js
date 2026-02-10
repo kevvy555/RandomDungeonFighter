@@ -18,6 +18,27 @@ window.rdfMovement = {
   }
 };
 
+window.rdfFullscreen = {
+  async enter() {
+    const el = document.documentElement;
+    if (!el || document.fullscreenElement) return;
+
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+    } catch {
+      // ignored
+    }
+  },
+  async exit() {
+    if (!document.fullscreenElement) return;
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+    } catch {
+      // ignored
+    }
+  }
+};
+
 // Canvas renderer
 const __rdfCanvasState = new Map();
 
@@ -47,13 +68,26 @@ function __rdfGetState(canvasId) {
       ctx: null,
       map: null,
       logged: false,
+      textures: {
+        rock: null,
+        rockReady: false,
+        floor: null,
+        floorReady: false,
+        player: null,
+        playerReady: false
+      },
+      debug: {
+        rockDrawCount: 0,
+        rockFallbackCount: 0,
+        lastRockLogMs: 0
+      },
       // camera in map pixel coords
       camX: 0,
       camY: 0,
       // fixed tile size in CSS px (scaled by DPR via backing buffer)
       tileSize: 24,
       // camera dead-zone margin in px
-      scrollMargin: 160
+      scrollMargin: 480
     };
     __rdfCanvasState.set(canvasId, state);
   }
@@ -65,12 +99,86 @@ function __rdfClamp(v, min, max) {
 }
 
 window.rdfCanvas = {
-  init(canvasId) {
+  hasCanvas(canvasId) {
+    try {
+      const canvas = __rdfGetCanvas(canvasId);
+      return !!(canvas && typeof canvas.getContext === 'function');
+    } catch {
+      return false;
+    }
+  },
+  setScrollMargin(canvasId, scrollMargin) {
+    const state = __rdfGetState(canvasId);
+    const v = Number(scrollMargin);
+    if (!Number.isFinite(v)) return;
+    state.scrollMargin = Math.max(0, Math.floor(v));
+  },
+    init(canvasId) {
+        console.log('Start Canvase Init');
     const canvas = __rdfGetCanvas(canvasId);
-    if (!canvas || typeof canvas.getContext !== 'function') return;
+        if (!canvas || typeof canvas.getContext !== 'function') {
+            try { console.warn('[rdfCanvas] init aborted: canvas missing or no getContext', { canvasId, canvasFound: !!canvas }); } catch { }
+            return;
+        }
+        console.log('Canvas exists');
+    try { console.log('[rdfCanvas] init called:', canvasId); } catch { }
     const state = __rdfGetState(canvasId);
     state.ctx = canvas.getContext('2d');
     __rdfResizeCanvasToDisplaySize(canvas);
+
+    // Lazy-load textures
+    try {
+      // if rock is null, always (re)attempt to load
+      if (!state.textures.rock) {
+        const img = new Image();
+        // Store immediately so render() can see a non-null object even before onload.
+        state.textures.rock = img;
+        // Mark that we've begun the load attempt.
+        state.textures.rockReady = true;
+        img.onload = () => {
+          state.textures.rockReady = true;
+          try { console.log('[rdfCanvas] Rock texture loaded:', img.src); } catch { }
+        };
+        img.onerror = () => {
+          state.textures.rockReady = true;
+          try { console.warn('[rdfCanvas] Rock texture failed to load:', img.src); } catch { }
+        };
+        img.src = new URL('images/Rock.png?v=' + Date.now(), document.baseURI).toString();
+        try { console.log('[rdfCanvas] Rock texture loading:', img.src); } catch { }
+      }
+
+      // floor texture
+      if (!state.textures.floor) {
+        const img = new Image();
+        state.textures.floor = img;
+        state.textures.floorReady = true;
+        img.onload = () => {
+          try { console.log('[rdfCanvas] Floor texture loaded:', img.src); } catch { }
+        };
+        img.onerror = () => {
+          try { console.warn('[rdfCanvas] Floor texture failed to load:', img.src); } catch { }
+        };
+        img.src = new URL('images/TiledFloor.png?v=' + Date.now(), document.baseURI).toString();
+        try { console.log('[rdfCanvas] Floor texture loading:', img.src); } catch { }
+      }
+
+      // player sprite
+      if (!state.textures.player) {
+        const img = new Image();
+        state.textures.player = img;
+        state.textures.playerReady = true;
+        img.onload = () => {
+          try { console.log('[rdfCanvas] Player sprite loaded:', img.src); } catch { }
+        };
+        img.onerror = () => {
+          try { console.warn('[rdfCanvas] Player sprite failed to load:', img.src); } catch { }
+        };
+        img.src = new URL('images/Wizard_transparent.png?v=' + Date.now(), document.baseURI).toString();
+        try { console.log('[rdfCanvas] Player sprite loading:', img.src); } catch { }
+      }
+    } catch {
+      // ignored
+    }
   },
   setMap(canvasId, mapW, mapH, tiles, doors, tileSize) {
     const state = __rdfGetState(canvasId);
@@ -79,6 +187,11 @@ window.rdfCanvas = {
     state.camX = 0;
     state.camY = 0;
     state.logged = false;
+    if (state.debug) {
+      state.debug.rockDrawCount = 0;
+      state.debug.rockFallbackCount = 0;
+      state.debug.lastRockLogMs = 0;
+    }
   },
   render(canvasId, x01, y01, name) {
     const canvas = __rdfGetCanvas(canvasId);
@@ -135,8 +248,69 @@ window.rdfCanvas = {
       const rowBase = y * map.w;
       for (let x = startX; x < endX; x++) {
         const t = map.tiles[rowBase + x] | 0;
-        ctx.fillStyle = (t === 0) ? '#6b7280' : '#f3f4f6';
-        ctx.fillRect(x * cell - state.camX, y * cell - state.camY, cell, cell);
+        const dx = x * cell - state.camX;
+        const dy = y * cell - state.camY;
+
+        // Walls
+        if (t === 0) {
+          const rock = state.textures && state.textures.rock;
+          if (!state.logged) {
+            state.logged = true;
+            try {
+              console.log('[rdfCanvas] wall branch state snapshot', {
+                canvasId,
+                hasMap: !!state.map,
+                tileSize: state.tileSize,
+                textures: {
+                  rock: !!(state.textures && state.textures.rock),
+                  rockReady: !!(state.textures && state.textures.rockReady),
+                  rockComplete: !!(state.textures && state.textures.rock && state.textures.rock.complete),
+                  rockSrc: (state.textures && state.textures.rock && state.textures.rock.src) || null
+                },
+                debug: state.debug
+              });
+            } catch {
+              // ignored
+            }
+          }
+          if (!rock) {
+            if (state.debug) state.debug.rockFallbackCount++;
+          } else if (rock && rock.complete) {
+            ctx.drawImage(rock, dx, dy, cell, cell);
+            if (state.debug) {
+              state.debug.rockDrawCount++;
+              const now = performance.now();
+              if (now - state.debug.lastRockLogMs > 1000) {
+                state.debug.lastRockLogMs = now;
+                try {
+                  console.log('[rdfCanvas] drew rock texture', {
+                    canvasId,
+                    rockSrc: rock.src,
+                    rockComplete: rock.complete,
+                    draws: state.debug.rockDrawCount,
+                    fallbacks: state.debug.rockFallbackCount
+                  });
+                } catch {
+                  // ignored
+                }
+              }
+            }
+          } else {
+            ctx.fillStyle = '#6b7280';
+            ctx.fillRect(dx, dy, cell, cell);
+            if (state.debug) state.debug.rockFallbackCount++;
+          }
+        }
+        // Floors / passageways
+        else {
+          const floor = state.textures && state.textures.floor;
+          if (floor && floor.complete) {
+            ctx.drawImage(floor, dx, dy, cell, cell);
+          } else {
+            ctx.fillStyle = '#f3f4f6';
+            ctx.fillRect(dx, dy, cell, cell);
+          }
+        }
       }
     }
 
@@ -154,10 +328,16 @@ window.rdfCanvas = {
     // Player
     const px = playerPxX - state.camX;
     const py = playerPxY - state.camY;
-    ctx.fillStyle = '#2563eb';
-    ctx.beginPath();
-    ctx.arc(px, py, 10, 0, Math.PI * 2);
-    ctx.fill();
+    const playerImg = state.textures && state.textures.player;
+    if (playerImg && playerImg.complete) {
+      const size = Math.max(16, Math.floor(cell * 0.9));
+      ctx.drawImage(playerImg, px - size / 2, py - size / 2, size, size);
+    } else {
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(px, py, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const label = (name && name.length ? name[0] : '@').toUpperCase();
     ctx.fillStyle = '#ffffff';

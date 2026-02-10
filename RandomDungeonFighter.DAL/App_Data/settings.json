@@ -1,0 +1,7 @@
+﻿{
+  "dungeonTileSize": 80,
+  "dungeonFullscreen": true,
+  "playerSpeedPerSecond": 0.05,
+  "dungeonScrollMargin": 1200,
+  "dungeonZoomMultiplier": 2.5
+}

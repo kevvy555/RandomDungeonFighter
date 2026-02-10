@@ -3,42 +3,50 @@
 
 @using RandomDungeonFighter.Application.Characters
 @using RandomDungeonFighter.Application.DungeonGen
+@using RandomDungeonFighter.Application.Settings
 
 @inject CharacterService CharacterService
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject ApiGameSettingsClient SettingsClient
 
 <PageTitle>Dungeon Map</PageTitle>
 
-<MudStack Spacing="2">
-    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-        <MudText Typo="Typo.h4">Dungeon Map</MudText>
-        <MudButton Variant="Variant.Outlined" OnClick='(() => Navigation.NavigateTo("/lobby"))'>Back to Lobby</MudButton>
+<div class="@( _useEdgeToEdgeFullscreen ? "rdf-dungeon-fullscreen" : "" )">
+    <MudStack Spacing="2" Class="@( _useEdgeToEdgeFullscreen ? "rdf-dungeon-ui-hidden" : "" )">
+        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+            <MudText Typo="Typo.h4">Dungeon Map</MudText>
+            <MudButton Variant="Variant.Outlined" OnClick='(() => Navigation.NavigateTo("/lobby"))'>Back to Lobby</MudButton>
+        </MudStack>
+
+        @if (_activeCharacter is null)
+        {
+            <MudText Color="Color.Secondary">No active character selected. Go back to the lobby and select one.</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.subtitle1">Playing as: @_activeCharacter.Name</MudText>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Use WASD (and diagonals) to move.</MudText>
+        }
     </MudStack>
 
-    @if (_activeCharacter is null)
+    @if (_activeCharacter is not null)
     {
-        <MudText Color="Color.Secondary">No active character selected. Go back to the lobby and select one.</MudText>
-    }
-    else
-    {
-        <MudText Typo="Typo.subtitle1">Playing as: @_activeCharacter.Name</MudText>
-
-        <MudText Typo="Typo.caption" Color="Color.Secondary">Use WASD (and diagonals) to move.</MudText>
-
-        <MudPaper Class="pa-0" Elevation="1" Style="height: calc(100vh - 170px); overflow: hidden; outline: none;" tabindex="0" @onkeydown="OnKeyDown" @onkeyup="OnKeyUp">
+        <div class="rdf-dungeon-canvas-wrapper" tabindex="0" @onkeydown="OnKeyDown" @onkeyup="OnKeyUp">
             <canvas id="dungeonCanvas" style="display:block; width: 100%; height: 100%;"></canvas>
-        </MudPaper>
+        </div>
     }
-</MudStack>
+</div>
 
 @code {
     private Character? _activeCharacter;
     private bool _loaded;
+    private bool _characterLoaded;
     private DungeonMap? _map;
     private double _playerX;
     private double _playerY;
-    private const double SpeedPerSecond = 0.35;
+    private double _speedPerSecond = 0.35;
 
     private bool _moveUp;
     private bool _moveDown;
@@ -48,39 +56,67 @@
     private DotNetObjectReference<Dungeon>? _selfRef;
     private bool _loopStarted;
     private bool _canvasReady;
+    private bool _mapInitialized;
+    private bool _useEdgeToEdgeFullscreen;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (!_characterLoaded)
+        {
+            // Load character exactly once on first render.
+            if (!firstRender)
+                return;
+
+            var raw = await JS.InvokeAsync<string?>("localStorage.getItem", "activeCharacterId");
+            if (!Guid.TryParse(raw, out var id))
+            {
+                _characterLoaded = true;
+                return;
+            }
+
+            var characters = await CharacterService.GetAllAsync();
+            _activeCharacter = characters.FirstOrDefault(c => c.Id == id);
+            _characterLoaded = true;
+            StateHasChanged();
+            return;
+        }
+
+        if (_activeCharacter is null)
             return;
 
+        // From here on, we can retry canvas init on subsequent renders until it exists.
         if (!_canvasReady)
         {
             try
             {
                 await JS.InvokeVoidAsync("rdfCanvas.init", "dungeonCanvas");
-                _canvasReady = true;
+                _canvasReady = await JS.InvokeAsync<bool>("rdfCanvas.hasCanvas", "dungeonCanvas");
+                if (!_canvasReady)
+                {
+                    StateHasChanged();
+                    return;
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                Console.WriteLine($"[Dungeon] rdfCanvas.init failed: {ex.Message}");
+                StateHasChanged();
                 return;
             }
         }
 
-        if (_loaded)
-            return;
-
-        _loaded = true;
-
-        var raw = await JS.InvokeAsync<string?>("localStorage.getItem", "activeCharacterId");
-        if (!Guid.TryParse(raw, out var id))
-            return;
-
-        var characters = await CharacterService.GetAllAsync();
-        _activeCharacter = characters.FirstOrDefault(c => c.Id == id);
-
-        if (_activeCharacter is not null)
+        if (!_mapInitialized)
         {
+            _mapInitialized = true;
+            var settings = await SettingsClient.GetAsync();
+            _speedPerSecond = settings.PlayerSpeedPerSecond;
+            await JS.InvokeVoidAsync("rdfCanvas.setScrollMargin", "dungeonCanvas", settings.DungeonScrollMargin);
+            _useEdgeToEdgeFullscreen = settings.DungeonFullscreen;
+            if (settings.DungeonFullscreen)
+            {
+                try { await JS.InvokeVoidAsync("rdfFullscreen.enter"); } catch { }
+            }
+
             var gen = new DungeonGenerator();
             _map = gen.Generate(width: 200, height: 120, seed: Environment.TickCount);
 
@@ -89,7 +125,8 @@
             _playerY = (start.Y + 0.5) / _map.Height;
 
             var doors = _map.Doors.Select(d => new[] { d.X, d.Y }).ToArray();
-            await JS.InvokeVoidAsync("rdfCanvas.setMap", "dungeonCanvas", _map.Width, _map.Height, FlattenMap(_map), doors, 24);
+            var zoomedTileSize = Math.Max(8, (int)Math.Round(settings.DungeonTileSize * settings.DungeonZoomMultiplier));
+            await JS.InvokeVoidAsync("rdfCanvas.setMap", "dungeonCanvas", _map.Width, _map.Height, FlattenMap(_map), doors, zoomedTileSize);
             await JS.InvokeVoidAsync("rdfCanvas.render", "dungeonCanvas", _playerX, _playerY, _activeCharacter.Name);
         }
 
@@ -188,9 +225,8 @@
             dx /= len;
             dy /= len;
 
-            var step = SpeedPerSecond * deltaSeconds;
-            _playerX = Math.Clamp(_playerX + dx * step, 0, 1);
-            _playerY = Math.Clamp(_playerY + dy * step, 0, 1);
+            var step = _speedPerSecond * deltaSeconds;
+            TryMove(dx * step, dy * step);
         }
 
         _ = InvokeAsync(async () =>
@@ -198,6 +234,45 @@
             StateHasChanged();
             await JS.InvokeVoidAsync("rdfCanvas.render", "dungeonCanvas", _playerX, _playerY, _activeCharacter?.Name ?? "");
         });
+    }
+
+    private void TryMove(double stepX, double stepY)
+    {
+        if (_map is null)
+        {
+            _playerX = Math.Clamp(_playerX + stepX, 0, 1);
+            _playerY = Math.Clamp(_playerY + stepY, 0, 1);
+            return;
+        }
+
+        var candidateX = Math.Clamp(_playerX + stepX, 0, 1);
+        var candidateY = Math.Clamp(_playerY + stepY, 0, 1);
+
+        // Try full move; if blocked, try sliding on each axis.
+        if (IsWalkable(candidateX, candidateY))
+        {
+            _playerX = candidateX;
+            _playerY = candidateY;
+            return;
+        }
+
+        if (IsWalkable(candidateX, _playerY))
+            _playerX = candidateX;
+
+        if (IsWalkable(_playerX, candidateY))
+            _playerY = candidateY;
+    }
+
+    private bool IsWalkable(double x01, double y01)
+    {
+        if (_map is null)
+            return true;
+
+        // Convert normalized coords to tile coords based on the map dimensions.
+        var x = Math.Clamp((int)(x01 * _map.Width), 0, _map.Width - 1);
+        var y = Math.Clamp((int)(y01 * _map.Height), 0, _map.Height - 1);
+
+        return _map.Tiles[y][x] != TileType.Wall;
     }
 
     private static (int X, int Y) FindFirstFloor(DungeonMap map)
