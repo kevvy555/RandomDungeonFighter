@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.Components.Pages;
+namespace RandomDungeonFighter.Models;
 
 public sealed class SectionEditModel
 {
