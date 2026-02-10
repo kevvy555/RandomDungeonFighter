@@ -1,0 +1,24 @@
+@namespace RandomDungeonFighter.Components.Pages
+
+@code {
+    [CascadingParameter]
+    public MudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter]
+    public SectionEditModel Model { get; set; } = new();
+
+    private void Cancel() => Dialog.Cancel();
+    private void Save() => Dialog.Close(DialogResult.Ok(Model));
+}
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="Model.Title" Label="Title" Immediate="true" />
+        <MudTextField @bind-Value="Model.Description" Label="Description" Lines="3" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(Model.Title)" OnClick="Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+

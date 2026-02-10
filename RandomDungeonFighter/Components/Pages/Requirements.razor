@@ -1,0 +1,503 @@
+@page "/requirements"
+@rendermode InteractiveServer
+
+@inject RequirementsService RequirementsService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Requirements</PageTitle>
+
+<MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+    <MudText Typo="Typo.h4">Requirements Manager</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="RestoreSeed">Restore Seed</MudButton>
+</MudStack>
+
+<MudGrid>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-3" Elevation="1">
+            <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
+                <MudText Typo="Typo.h6">Sections</MudText>
+                <MudStack Row Spacing="1">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddRootSection">Add Root</MudButton>
+                </MudStack>
+            </MudStack>
+
+            <MudStack Row AlignItems="AlignItems.End" Spacing="1" Class="mb-2">
+                <MudTextField @bind-Value="_newRootSectionTitle" Label="New main section" Dense="true" Immediate="true" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_newRootSectionTitle)" OnClick="AddRootSectionInline">Add</MudButton>
+            </MudStack>
+
+            @if (_doc is null)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else
+            {
+                <MudPaper Class="requirements-sections" Elevation="0">
+                    <MudList T="SectionNode" Dense="true">
+                        @foreach (var section in _doc.RootSections)
+                        {
+                            @SectionListItem(section, 0)
+                        }
+                    </MudList>
+                </MudPaper>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="8">
+        <MudPaper Class="pa-3" Elevation="1">
+            @if (_selectedSection is null)
+            {
+                <MudText Color="Color.Secondary">Select a section to view/edit requirements.</MudText>
+            }
+            else
+            {
+                <MudStack Spacing="2">
+                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.h6">@_selectedSection.Title</MudText>
+                        <MudStack Row Spacing="1">
+                            <MudButton Variant="Variant.Outlined" OnClick="AddChildSection">Add Subsection</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="EditSection">Edit</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="DeleteSection">Delete</MudButton>
+                        </MudStack>
+                    </MudStack>
+
+                    @if (!string.IsNullOrWhiteSpace(_selectedSection.Description))
+                    {
+                        <MudText Typo="Typo.body2">@_selectedSection.Description</MudText>
+                    }
+
+                    <MudDivider />
+
+                    <MudStack Row AlignItems="AlignItems.End" Spacing="1">
+                        <MudTextField @bind-Value="_newSubsectionTitle" Label="New subsection" Dense="true" Immediate="true" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_newSubsectionTitle)" OnClick="AddSubsectionInline">Add</MudButton>
+                    </MudStack>
+
+                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.subtitle1">Requirements</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddRequirement">Add Requirement</MudButton>
+                    </MudStack>
+
+                    <MudStack Row AlignItems="AlignItems.End" Spacing="1">
+                        <MudTextField @bind-Value="_newRequirementTitle" Label="New requirement" Dense="true" Immediate="true" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_newRequirementTitle)" OnClick="AddRequirementInline">Add</MudButton>
+                    </MudStack>
+
+                    <MudTable Items="_selectedSection.Requirements" Dense="true" Hover="true">
+                        <HeaderContent>
+                            <MudTh>Title</MudTh>
+                            <MudTh>State</MudTh>
+                            <MudTh>Priority</MudTh>
+                            <MudTh></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="Title">
+                                @if (_editingRequirementId == context.Id)
+                                {
+                                    <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                                        <MudTextField @bind-Value="_editingRequirementTitle" Dense="true" Immediate="true" Margin="Margin.Dense" />
+                                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveInlineTitle">Save</MudButton>
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="CancelInlineTitle">Cancel</MudButton>
+                                    </MudStack>
+                                }
+                                else
+                                {
+                                    <MudText @ondblclick="(() => BeginInlineTitleEdit(context))">@context.Title</MudText>
+                                }
+                            </MudTd>
+                            <MudTd DataLabel="State">@context.State</MudTd>
+                            <MudTd DataLabel="Priority">@context.Priority</MudTd>
+                            <MudTd>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                           Disabled="@(context.State == RequirementLifecycleState.SelectedForImplementation)"
+                                           OnClick="(() => MarkSelectedForImplementation(context))">
+                                    Select
+                                </MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
+                                           Disabled="@(context.State == RequirementLifecycleState.New)"
+                                           OnClick="(() => MarkNew(context))">
+                                    Reset
+                                </MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="(() => EditRequirement(context))">Edit</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="(() => DeleteRequirement(context))">Delete</MudButton>
+                            </MudTd>
+                        </RowTemplate>
+                        <NoRecordsContent>
+                            <MudText Color="Color.Secondary">No requirements in this section.</MudText>
+                        </NoRecordsContent>
+                    </MudTable>
+                </MudStack>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private RequirementsDocument? _doc;
+    private SectionNode? _selectedSection;
+    private readonly HashSet<Guid> _expandedSections = new();
+    private string _newRootSectionTitle = "";
+
+    private async Task MarkSelectedForImplementation(RequirementItem item)
+    {
+        if (_selectedSection is null)
+            return;
+
+        if (item.State == RequirementLifecycleState.SelectedForImplementation)
+            return;
+
+        var updated = new RequirementItem
+        {
+            Id = item.Id,
+            Code = item.Code,
+            Title = item.Title,
+            Details = item.Details,
+            State = RequirementLifecycleState.SelectedForImplementation,
+            Priority = item.Priority,
+            Tags = item.Tags
+        };
+
+        await RequirementsService.UpdateRequirementAsync(_selectedSection.Id, updated);
+        Snackbar.Add("Selected for implementation", Severity.Success);
+        StateHasChanged();
+    }
+
+    private async Task MarkNew(RequirementItem item)
+    {
+        if (_selectedSection is null)
+            return;
+
+        if (item.State == RequirementLifecycleState.New)
+            return;
+
+        var updated = new RequirementItem
+        {
+            Id = item.Id,
+            Code = item.Code,
+            Title = item.Title,
+            Details = item.Details,
+            State = RequirementLifecycleState.New,
+            Priority = item.Priority,
+            Tags = item.Tags
+        };
+
+        await RequirementsService.UpdateRequirementAsync(_selectedSection.Id, updated);
+        Snackbar.Add("Reset to New", Severity.Info);
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _doc = await RequirementsService.GetAsync();
+    }
+
+    private async Task AddRootSectionInline()
+    {
+        if (string.IsNullOrWhiteSpace(_newRootSectionTitle))
+            return;
+
+        var created = await RequirementsService.AddRootSectionAsync(_newRootSectionTitle.Trim(), description: null);
+        _newRootSectionTitle = "";
+        _selectedSection = created;
+        Snackbar.Add("Main section added", Severity.Success);
+        StateHasChanged();
+    }
+
+    private void ToggleExpanded(SectionNode node)
+    {
+        if (!_expandedSections.Add(node.Id))
+            _expandedSections.Remove(node.Id);
+    }
+
+    private RenderFragment SectionListItem(SectionNode node, int depth) => builder =>
+    {
+        var seq = 0;
+        var isExpanded = _expandedSections.Contains(node.Id);
+        var hasChildren = node.Children.Count > 0;
+
+        builder.OpenComponent<MudListItem<SectionNode>>(seq++);
+        builder.AddAttribute(seq++, "Class", "d-flex align-items-center");
+        builder.AddAttribute(seq++, "Style", $"padding-left: {Math.Min(48, depth * 16)}px");
+        builder.AddAttribute(seq++, "Value", node);
+        builder.AddAttribute(seq++, "OnClick", EventCallback.Factory.Create<MouseEventArgs>(this, _ => _selectedSection = node));
+        builder.AddAttribute(seq++, "ChildContent", (RenderFragment)(contentBuilder =>
+        {
+            var cseq = 0;
+
+            contentBuilder.OpenElement(cseq++, "div");
+            contentBuilder.AddAttribute(cseq++, "style", "display:flex; align-items:center; gap:8px; width:100%;");
+
+            contentBuilder.OpenComponent<MudText>(cseq++);
+            contentBuilder.AddAttribute(cseq++, "Typo", Typo.body2);
+            contentBuilder.AddAttribute(cseq++, "Style", "flex: 1 1 auto;");
+            contentBuilder.AddAttribute(cseq++, "ChildContent", (RenderFragment)(textBuilder =>
+            {
+                textBuilder.AddContent(0, string.IsNullOrWhiteSpace(node.Code) ? node.Title : $"{node.Code} {node.Title}");
+            }));
+            contentBuilder.CloseComponent();
+
+            if (hasChildren)
+            {
+                contentBuilder.OpenComponent<MudIconButton>(cseq++);
+                contentBuilder.AddAttribute(cseq++, "Icon", isExpanded ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight);
+                contentBuilder.AddAttribute(cseq++, "Size", Size.Small);
+                contentBuilder.AddAttribute(cseq++, "Edge", Edge.End);
+                contentBuilder.AddAttribute(cseq++, "OnClick", EventCallback.Factory.Create<MouseEventArgs>(this, e =>
+                {
+                    ToggleExpanded(node);
+                    StateHasChanged();
+                }));
+                contentBuilder.CloseComponent();
+            }
+            else
+            {
+                contentBuilder.OpenComponent<MudIcon>(cseq++);
+                contentBuilder.AddAttribute(cseq++, "Icon", Icons.Material.Filled.FiberManualRecord);
+                contentBuilder.AddAttribute(cseq++, "Size", Size.Small);
+                contentBuilder.AddAttribute(cseq++, "Style", "width: 32px; opacity: 0.35;");
+                contentBuilder.CloseComponent();
+            }
+
+            contentBuilder.CloseElement();
+        }));
+        builder.CloseComponent();
+
+        if (!isExpanded || node.Children.Count == 0)
+            return;
+
+        foreach (var child in node.Children)
+        {
+            builder.AddContent(seq++, SectionListItem(child, depth + 1));
+        }
+    };
+
+    private async Task AddRootSection()
+    {
+        var result = await DialogService.Show<SectionEditDialog>(
+                "Add root section",
+                new DialogParameters<SectionEditDialog> { { x => x.Model, new SectionEditModel() } },
+                new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true })
+            .Result;
+
+        if (result.Canceled)
+            return;
+
+        var model = (SectionEditModel)result.Data!;
+        var created = await RequirementsService.AddRootSectionAsync(model.Title, model.Description);
+        _selectedSection = created;
+        Snackbar.Add("Section added", Severity.Success);
+    }
+
+    private async Task AddChildSection()
+    {
+        if (_selectedSection is null)
+            return;
+
+        var result = await DialogService.Show<SectionEditDialog>(
+                "Add subsection",
+                new DialogParameters<SectionEditDialog> { { x => x.Model, new SectionEditModel() } },
+                new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true })
+            .Result;
+
+        if (result.Canceled)
+            return;
+
+        var model = (SectionEditModel)result.Data!;
+        var created = await RequirementsService.AddChildSectionAsync(_selectedSection.Id, model.Title, model.Description);
+        if (created is not null)
+        {
+            _selectedSection = created;
+            Snackbar.Add("Subsection added", Severity.Success);
+        }
+    }
+
+    private async Task EditSection()
+    {
+        if (_selectedSection is null)
+            return;
+
+        var initial = new SectionEditModel { Title = _selectedSection.Title, Description = _selectedSection.Description };
+        var result = await DialogService.Show<SectionEditDialog>(
+                "Edit section",
+                new DialogParameters<SectionEditDialog> { { x => x.Model, initial } },
+                new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true })
+            .Result;
+
+        if (result.Canceled)
+            return;
+
+        var model = (SectionEditModel)result.Data!;
+        var id = _selectedSection.Id;
+        await RequirementsService.UpdateSectionAsync(id, model.Title, model.Description);
+        if (_doc is not null)
+            _selectedSection = RequirementsService.FindSection(_doc.RootSections, id);
+        Snackbar.Add("Section updated", Severity.Success);
+    }
+
+    private async Task DeleteSection()
+    {
+        if (_selectedSection is null)
+            return;
+
+        var id = _selectedSection.Id;
+        await RequirementsService.DeleteSectionAsync(id);
+        _selectedSection = null;
+        Snackbar.Add("Section deleted", Severity.Warning);
+        StateHasChanged();
+    }
+
+    private async Task AddRequirement()
+    {
+        if (_selectedSection is null)
+            return;
+
+        var result = await DialogService.Show<RequirementEditDialog>(
+                "Add requirement",
+                new DialogParameters<RequirementEditDialog> { { x => x.Model, new RequirementEditModel() } },
+                new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true })
+            .Result;
+
+        if (result.Canceled)
+            return;
+
+        var model = (RequirementEditModel)result.Data!;
+        await RequirementsService.AddRequirementAsync(_selectedSection.Id, model.Title, model.Details, model.Priority, model.State);
+        Snackbar.Add("Requirement added", Severity.Success);
+    }
+
+    private async Task EditRequirement(RequirementItem item)
+    {
+        if (_selectedSection is null)
+            return;
+
+        var initial = new RequirementEditModel
+        {
+            Id = item.Id,
+            Title = item.Title,
+            Details = item.Details,
+            State = item.State,
+            Priority = item.Priority
+        };
+
+        var result = await DialogService.Show<RequirementEditDialog>(
+                "Edit requirement",
+                new DialogParameters<RequirementEditDialog> { { x => x.Model, initial } },
+                new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true })
+            .Result;
+
+        if (result.Canceled)
+            return;
+
+        var model = (RequirementEditModel)result.Data!;
+        await RequirementsService.UpdateRequirementAsync(_selectedSection.Id,
+            new RequirementItem
+            {
+                Id = model.Id,
+                Code = item.Code,
+                Title = model.Title,
+                Details = model.Details,
+                State = model.State,
+                Priority = model.Priority,
+                Tags = item.Tags
+            });
+
+        Snackbar.Add("Requirement updated", Severity.Success);
+    }
+
+    private async Task DeleteRequirement(RequirementItem item)
+    {
+        if (_selectedSection is null)
+            return;
+
+        await RequirementsService.DeleteRequirementAsync(_selectedSection.Id, item.Id);
+        Snackbar.Add("Requirement deleted", Severity.Warning);
+        StateHasChanged();
+    }
+
+    private async Task RestoreSeed()
+    {
+        await RequirementsService.RestoreSeedAsync();
+        _doc = await RequirementsService.GetAsync();
+        _selectedSection = null;
+        Snackbar.Add("Seed restored", Severity.Success);
+        StateHasChanged();
+    }
+
+    private Guid? _editingRequirementId;
+    private string _editingRequirementTitle = "";
+    private string _newSubsectionTitle = "";
+    private string _newRequirementTitle = "";
+
+    private void BeginInlineTitleEdit(RequirementItem item)
+    {
+        _editingRequirementId = item.Id;
+        _editingRequirementTitle = item.Title;
+    }
+
+    private async Task AddRequirementInline()
+    {
+        if (_selectedSection is null || string.IsNullOrWhiteSpace(_newRequirementTitle))
+            return;
+
+        await RequirementsService.AddRequirementAsync(
+            _selectedSection.Id,
+            _newRequirementTitle.Trim(),
+            details: null,
+            priority: RequirementPriority.Medium,
+            state: RequirementLifecycleState.New);
+
+        _newRequirementTitle = "";
+        Snackbar.Add("Requirement added", Severity.Success);
+        StateHasChanged();
+    }
+
+    private async Task AddSubsectionInline()
+    {
+        if (_selectedSection is null || string.IsNullOrWhiteSpace(_newSubsectionTitle))
+            return;
+
+        var created = await RequirementsService.AddChildSectionAsync(_selectedSection.Id, _newSubsectionTitle.Trim(), description: null);
+        if (created is not null)
+        {
+            _expandedSections.Add(_selectedSection.Id);
+            _selectedSection = created;
+            _newSubsectionTitle = "";
+            Snackbar.Add("Subsection added", Severity.Success);
+            StateHasChanged();
+        }
+    }
+
+    private void CancelInlineTitle()
+    {
+        _editingRequirementId = null;
+        _editingRequirementTitle = "";
+    }
+
+    private async Task SaveInlineTitle()
+    {
+        if (_selectedSection is null || _editingRequirementId is null)
+            return;
+
+        var req = _selectedSection.Requirements.FirstOrDefault(r => r.Id == _editingRequirementId.Value);
+        if (req is null)
+            return;
+
+        var updated = new RequirementItem
+        {
+            Id = req.Id,
+            Code = req.Code,
+            Title = _editingRequirementTitle,
+            Details = req.Details,
+            State = req.State,
+            Priority = req.Priority,
+            Tags = req.Tags
+        };
+
+        await RequirementsService.UpdateRequirementAsync(_selectedSection.Id, updated);
+        _editingRequirementId = null;
+        Snackbar.Add("Saved", Severity.Success);
+        StateHasChanged();
+    }
+}

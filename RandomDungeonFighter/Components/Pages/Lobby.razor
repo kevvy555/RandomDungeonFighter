@@ -1,0 +1,184 @@
+@page "/lobby"
+@rendermode InteractiveServer
+
+@using RandomDungeonFighter.Characters
+@using RandomDungeonFighter.Requirements
+@inject CharacterService CharacterService
+@inject RequirementsService RequirementsService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Lobby</PageTitle>
+
+<MudPaper Class="pa-1 mb-2" Elevation="0" Outlined="true" Style="width:100%;">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
+        <MudText Typo="Typo.subtitle2">Implemented</MudText>
+
+        @if (_implementedItems is null)
+        {
+            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+        }
+        else if (_implementedItems.Count == 0)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">None</MudText>
+        }
+    </MudStack>
+
+    @if (_implementedItems is not null && _implementedItems.Count > 0)
+    {
+        <MudTable Items="_implementedItems" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0">
+            <RowTemplate>
+                <MudTd DataLabel="Code" Style="white-space:nowrap; width:1%;">@context.Requirement.Code</MudTd>
+                <MudTd DataLabel="Title">@context.Requirement.Title</MudTd>
+                <MudTd Style="white-space:nowrap; width:1%;">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="@(context.Requirement.State == RequirementLifecycleState.Tested)"
+                               OnClick="async () => await MarkTested(context)">
+                        Tested
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+
+</MudPaper>
+
+<MudStack Spacing="2">
+    <MudText Typo="Typo.h4">Game Lobby</MudText>
+    <MudText Color="Color.Secondary">Select a character to play (placeholder).</MudText>
+
+    <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_activeCharacterId is null)" OnClick="StartDungeon">
+            Start Dungeon
+        </MudButton>
+        @if (_activeCharacterId is null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Select a character to enable</MudText>
+        }
+    </MudStack>
+
+    @if (_characters is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_characters.Count == 0)
+    {
+        <MudText>No characters found.</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick='(() => Navigation.NavigateTo("/characters/create"))'>Create Character</MudButton>
+    }
+    else
+    {
+        <MudList T="Character" Dense="true">
+            @foreach (var c in _characters)
+            {
+                <MudListItem T="Character">
+                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Style="width:100%;">
+                        <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                            <MudText>@c.Name</MudText>
+                            @if (_activeCharacterId == c.Id)
+                            {
+                                <MudChip Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">Active</MudChip>
+                            }
+                        </MudStack>
+
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="async () => await SelectCharacter(c)">
+                            Select
+                        </MudButton>
+                    </MudStack>
+                </MudListItem>
+            }
+        </MudList>
+    }
+</MudStack>
+
+@code {
+    private List<Character>? _characters;
+    private List<SectionRequirementRef>? _implementedItems;
+    private Guid? _activeCharacterId;
+    private bool _activeCharacterLoaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _characters = await CharacterService.GetAllAsync();
+        await LoadImplementedAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _activeCharacterLoaded)
+            return;
+
+        _activeCharacterLoaded = true;
+
+        _activeCharacterId = await LoadActiveCharacterIdAsync();
+        if (_characters is not null && _activeCharacterId is not null && _characters.All(c => c.Id != _activeCharacterId.Value))
+            _activeCharacterId = null;
+
+        StateHasChanged();
+    }
+
+    private async Task<Guid?> LoadActiveCharacterIdAsync()
+    {
+        var raw = await JS.InvokeAsync<string?>("localStorage.getItem", "activeCharacterId");
+        return Guid.TryParse(raw, out var id) ? id : null;
+    }
+
+    private async Task SelectCharacter(Character c)
+    {
+        _activeCharacterId = c.Id;
+        await JS.InvokeVoidAsync("localStorage.setItem", "activeCharacterId", c.Id.ToString());
+        StateHasChanged();
+    }
+
+    private void StartDungeon()
+    {
+        if (_activeCharacterId is null)
+            return;
+
+        Navigation.NavigateTo("/dungeon");
+    }
+
+    private async Task LoadImplementedAsync()
+    {
+        var doc = await RequirementsService.GetAsync();
+
+        var list = new List<SectionRequirementRef>();
+        foreach (var root in doc.RootSections)
+            Collect(root, list);
+
+        _implementedItems = list
+            .Where(x => x.Requirement.State == RequirementLifecycleState.Implemented)
+            .OrderBy(x => x.Requirement.Code)
+            .ThenBy(x => x.Requirement.Title)
+            .ToList();
+    }
+
+    private static void Collect(SectionNode node, List<SectionRequirementRef> list)
+    {
+        foreach (var req in node.Requirements)
+            list.Add(new SectionRequirementRef(node.Id, req));
+
+        foreach (var child in node.Children)
+            Collect(child, list);
+    }
+
+    private async Task MarkTested(SectionRequirementRef item)
+    {
+        var updated = new RequirementItem
+        {
+            Id = item.Requirement.Id,
+            Code = item.Requirement.Code,
+            Title = item.Requirement.Title,
+            Details = item.Requirement.Details,
+            Priority = item.Requirement.Priority,
+            State = RequirementLifecycleState.Tested,
+            Tags = item.Requirement.Tags
+        };
+
+        await RequirementsService.UpdateRequirementAsync(item.SectionId, updated);
+        await LoadImplementedAsync();
+        StateHasChanged();
+    }
+
+    private sealed record SectionRequirementRef(Guid SectionId, RequirementItem Requirement);
+}

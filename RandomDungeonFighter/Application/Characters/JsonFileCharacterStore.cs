@@ -1,0 +1,53 @@
+using System.Text.Json;
+
+namespace RandomDungeonFighter.Application.Characters;
+
+public sealed class JsonFileCharacterStore : ICharacterStore
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly string _filePath;
+    private static readonly JsonSerializerOptions ReadJsonOptions = new(JsonSerializerDefaults.Web);
+
+    public JsonFileCharacterStore(IWebHostEnvironment env)
+    {
+        _filePath = Path.Combine(env.ContentRootPath, "App_Data", "characters.json");
+    }
+
+    public async Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!File.Exists(_filePath))
+                return new CharactersDocument();
+
+            await using var stream = File.OpenRead(_filePath);
+            return (await JsonSerializer.DeserializeAsync<CharactersDocument>(stream, ReadJsonOptions, cancellationToken))
+                   ?? new CharactersDocument();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task SaveAsync(CharactersDocument doc, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+
+            await using var stream = File.Create(_filePath);
+            var writeOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                WriteIndented = true
+            };
+            await JsonSerializer.SerializeAsync(stream, doc, writeOptions, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}
