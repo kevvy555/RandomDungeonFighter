@@ -44,6 +44,7 @@
     private bool _loaded;
     private bool _characterLoaded;
     private DungeonMap? _map;
+    private DungeonDensityMap? _densityMap;
     private double _playerX;
     private double _playerY;
     private double _speedPerSecond = 0.35;
@@ -117,17 +118,15 @@
                 try { await JS.InvokeVoidAsync("rdfFullscreen.enter"); } catch { }
             }
 
-            var gen = new DungeonGenerator();
-            const int mapResolutionMultiplier = 6;
-            _map = gen.Generate(width: 200 * mapResolutionMultiplier, height: 120 * mapResolutionMultiplier, seed: Environment.TickCount);
+            var dgen = new DungeonDensityGenerator();
+            _densityMap = dgen.Generate(width: 128, height: 80, seed: Environment.TickCount);
 
-            var start = FindFirstFloor(_map);
-            _playerX = (start.X + 0.5) / _map.Width;
-            _playerY = (start.Y + 0.5) / _map.Height;
+            var start = FindFirstFloor(_densityMap);
+            _playerX = (start.X + 0.5) / _densityMap.Width;
+            _playerY = (start.Y + 0.5) / _densityMap.Height;
 
-            var doors = _map.Doors.Select(d => new[] { d.X, d.Y }).ToArray();
             var zoomedTileSize = Math.Max(8, (int)Math.Round(settings.DungeonTileSize * settings.DungeonZoomMultiplier));
-            await JS.InvokeVoidAsync("rdfCanvas.setMap", "dungeonCanvas", _map.Width, _map.Height, FlattenMap(_map), doors, zoomedTileSize);
+            await JS.InvokeVoidAsync("rdfCanvas.setDensityMap", "dungeonCanvas", _densityMap.Width, _densityMap.Height, _densityMap.Density, zoomedTileSize);
             await JS.InvokeVoidAsync("rdfCanvas.render", "dungeonCanvas", _playerX, _playerY, _activeCharacter.Name);
         }
 
@@ -266,6 +265,16 @@
 
     private bool IsWalkable(double x01, double y01)
     {
+        if (_densityMap is null && _map is null)
+            return true;
+
+        if (_densityMap is not null)
+        {
+            var dx = Math.Clamp((int)(x01 * _densityMap.Width), 0, _densityMap.Width - 1);
+            var dy = Math.Clamp((int)(y01 * _densityMap.Height), 0, _densityMap.Height - 1);
+            return _densityMap.Sample(dx, dy) < 0;
+        }
+
         if (_map is null)
             return true;
 
@@ -281,6 +290,16 @@
         for (var y = 1; y < map.Height - 1; y++)
             for (var x = 1; x < map.Width - 1; x++)
                 if (map.Tiles[y][x] == TileType.Floor)
+                    return (x, y);
+
+        return (1, 1);
+    }
+
+    private static (int X, int Y) FindFirstFloor(DungeonDensityMap map)
+    {
+        for (var y = 1; y < map.Height - 1; y++)
+            for (var x = 1; x < map.Width - 1; x++)
+                if (map.Sample(x, y) < 0)
                     return (x, y);
 
         return (1, 1);
