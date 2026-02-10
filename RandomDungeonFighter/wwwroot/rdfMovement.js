@@ -143,7 +143,7 @@ window.rdfCanvas = {
           state.textures.rockReady = true;
           try { console.warn('[rdfCanvas] Rock texture failed to load:', img.src); } catch { }
         };
-        img.src = new URL('images/Rock.png?v=' + Date.now(), document.baseURI).toString();
+        img.src = new URL('images/SingleRock.png?v=' + Date.now(), document.baseURI).toString();
         try { console.log('[rdfCanvas] Rock texture loading:', img.src); } catch { }
       }
 
@@ -158,7 +158,7 @@ window.rdfCanvas = {
         img.onerror = () => {
           try { console.warn('[rdfCanvas] Floor texture failed to load:', img.src); } catch { }
         };
-        img.src = new URL('images/TiledFloor.png?v=' + Date.now(), document.baseURI).toString();
+        img.src = new URL('images/SingleTile.png?v=' + Date.now(), document.baseURI).toString();
         try { console.log('[rdfCanvas] Floor texture loading:', img.src); } catch { }
       }
 
@@ -330,12 +330,12 @@ window.rdfCanvas = {
     const py = playerPxY - state.camY;
     const playerImg = state.textures && state.textures.player;
     if (playerImg && playerImg.complete) {
-      const size = Math.max(16, Math.floor(cell * 0.9));
+      const size = Math.max(32, Math.floor(cell * 4));
       ctx.drawImage(playerImg, px - size / 2, py - size / 2, size, size);
     } else {
       ctx.fillStyle = '#2563eb';
       ctx.beginPath();
-      ctx.arc(px, py, 10, 0, Math.PI * 2);
+      ctx.arc(px, py, Math.max(12, Math.floor(cell * 2)), 0, Math.PI * 2);
       ctx.fill();
     }
 

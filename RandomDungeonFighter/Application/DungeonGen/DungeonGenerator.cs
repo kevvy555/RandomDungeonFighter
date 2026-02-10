@@ -2,6 +2,7 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 
 public sealed class DungeonGenerator
 {
+    private const int ResolutionMultiplier = 6;
     public DungeonMap Generate(int width, int height, int seed)
     {
         var rng = new Random(seed);
@@ -18,8 +19,8 @@ public sealed class DungeonGenerator
 
         for (var i = 0; i < roomCount; i++)
         {
-            var rw = rng.Next(5, 15);
-            var rh = rng.Next(4, 12);
+            var rw = rng.Next(5, 15) * ResolutionMultiplier;
+            var rh = rng.Next(4, 12) * ResolutionMultiplier;
             var rx = rng.Next(1, Math.Max(2, width - rw - 1));
             var ry = rng.Next(1, Math.Max(2, height - rh - 1));
             var r = new Rect(rx, ry, rw, rh);
@@ -39,13 +40,13 @@ public sealed class DungeonGenerator
 
             if (rng.Next(2) == 0)
             {
-                CarveHorizontal(map, a.X, b.X, a.Y);
-                CarveVertical(map, a.Y, b.Y, b.X);
+                CarveHorizontal(map, a.X, b.X, a.Y, ResolutionMultiplier);
+                CarveVertical(map, a.Y, b.Y, b.X, ResolutionMultiplier);
             }
             else
             {
-                CarveVertical(map, a.Y, b.Y, a.X);
-                CarveHorizontal(map, a.X, b.X, b.Y);
+                CarveVertical(map, a.Y, b.Y, a.X, ResolutionMultiplier);
+                CarveHorizontal(map, a.X, b.X, b.Y, ResolutionMultiplier);
             }
         }
 
@@ -62,20 +63,26 @@ public sealed class DungeonGenerator
                 map.Tiles[y][x] = TileType.Floor;
     }
 
-    private static void CarveHorizontal(DungeonMap map, int x1, int x2, int y)
+    private static void CarveHorizontal(DungeonMap map, int x1, int x2, int y, int width)
     {
         var start = Math.Min(x1, x2);
         var end = Math.Max(x1, x2);
+        var half = Math.Max(0, width / 2);
         for (var x = start; x <= end; x++)
-            map.Tiles[y][x] = TileType.Floor;
+            for (var dy = -half; dy < width - half; dy++)
+                if (y + dy >= 0 && y + dy < map.Height)
+                    map.Tiles[y + dy][x] = TileType.Floor;
     }
 
-    private static void CarveVertical(DungeonMap map, int y1, int y2, int x)
+    private static void CarveVertical(DungeonMap map, int y1, int y2, int x, int width)
     {
         var start = Math.Min(y1, y2);
         var end = Math.Max(y1, y2);
+        var half = Math.Max(0, width / 2);
         for (var y = start; y <= end; y++)
-            map.Tiles[y][x] = TileType.Floor;
+            for (var dx = -half; dx < width - half; dx++)
+                if (x + dx >= 0 && x + dx < map.Width)
+                    map.Tiles[y][x + dx] = TileType.Floor;
     }
 
     private static void EnsureOuterWalls(DungeonMap map)

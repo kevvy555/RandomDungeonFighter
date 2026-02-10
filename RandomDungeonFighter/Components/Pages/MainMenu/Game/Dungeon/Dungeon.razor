@@ -118,7 +118,8 @@
             }
 
             var gen = new DungeonGenerator();
-            _map = gen.Generate(width: 200, height: 120, seed: Environment.TickCount);
+            const int mapResolutionMultiplier = 6;
+            _map = gen.Generate(width: 200 * mapResolutionMultiplier, height: 120 * mapResolutionMultiplier, seed: Environment.TickCount);
 
             var start = FindFirstFloor(_map);
             _playerX = (start.X + 0.5) / _map.Width;
