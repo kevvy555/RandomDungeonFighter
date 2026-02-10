@@ -3,9 +3,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+var solutionRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, ".."));
 builder.Services.AddSingleton<RandomDungeonFighter.DAL.Abstractions.Repositories.IRequirementsRepository>(sp =>
-    new RandomDungeonFighter.DAL.Repositories.JsonFileRequirementsRepository(builder.Environment.ContentRootPath));
+    new RandomDungeonFighter.DAL.Repositories.JsonFileRequirementsRepository(solutionRoot));
 builder.Services.AddSingleton<RandomDungeonFighter.ServiceLayer.Abstractions.Services.IRequirementsService, RandomDungeonFighter.ServiceLayer.Services.RequirementsService>();
+builder.Services.AddSingleton<RandomDungeonFighter.DAL.Abstractions.Repositories.ICharactersRepository>(sp =>
+    new RandomDungeonFighter.DAL.Repositories.JsonFileCharactersRepository(solutionRoot));
+builder.Services.AddSingleton<RandomDungeonFighter.ServiceLayer.Abstractions.Services.ICharactersService, RandomDungeonFighter.ServiceLayer.Services.CharactersService>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -17,7 +21,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
 
 app.UseAuthorization();
 

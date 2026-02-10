@@ -12,12 +12,12 @@ public sealed class JsonFileRequirementsRepository : IRequirementsRepository
         WriteIndented = true
     };
 
-    private readonly string _contentRootPath;
+    private readonly string _solutionRootPath;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public JsonFileRequirementsRepository(string contentRootPath)
+    public JsonFileRequirementsRepository(string solutionRootPath)
     {
-        _contentRootPath = contentRootPath;
+        _solutionRootPath = solutionRootPath;
     }
 
     public async Task RestoreSeedAsync(CancellationToken cancellationToken = default)
@@ -87,6 +87,6 @@ public sealed class JsonFileRequirementsRepository : IRequirementsRepository
 
     private string GetStorePath()
     {
-        return Path.Combine(_contentRootPath, "App_Data", "requirements.json");
+        return Path.Combine(_solutionRootPath, "RandomDungeonFighter.DAL", "App_Data", "requirements.json");
     }
 }

@@ -1,0 +1,228 @@
+﻿{
+  "rootSections": [
+    {
+      "id": "2ba3bef5-b09f-40d1-a2d9-7977c1a623cd",
+      "code": "1",
+      "title": "Characters",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "6e70d834-981f-445a-b699-29a9df20dde7",
+          "code": "1.1",
+          "title": "Creation",
+          "description": null,
+          "requirements": [
+            {
+              "id": "3c3211f8-2556-431a-a17d-3a29e4339b7d",
+              "code": "2.1.1",
+              "title": "When clicking play game, check if any characters exist and if they dont open up a create character form with a create button on it.",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "b6612f34-858f-418b-9d84-6402ea1c34b5",
+              "code": "2.1.2",
+              "title": "When charcters do exist goto the game lobby.",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "0fcc8875-7fde-4a7e-9d95-1127180f2247",
+              "code": "1.1.3",
+              "title": "The create character form will display any Character attributes that need to be set on creation",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e09b503a-6875-4856-85cd-9c0abb5e3404",
+              "code": "1.1.4",
+              "title": "When the create button is clicked the character will be created and player taken to lobby",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "0ff83c91-49a0-485c-bfd3-256643f8e9cb",
+      "code": "2",
+      "title": "Storage",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "dec76940-2060-4844-842a-d9cacd803c9b",
+          "code": "2.1",
+          "title": "Json",
+          "description": null,
+          "requirements": [
+            {
+              "id": "7401b34d-a9a8-44ab-8205-6f8eaca9a305",
+              "code": "3.1.1",
+              "title": "All data for the game should be stored in json",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "eab3db65-6d4e-4e79-8ae6-46a08f268892",
+      "code": "3",
+      "title": "Player",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "988b4637-076d-416a-97bc-bf0f8b849a81",
+          "code": "3.1",
+          "title": "Actions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "38a5295b-a9d0-4054-b18a-a352db791818",
+              "code": "3.1.1",
+              "title": "Moves up using W key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "6121d433-ee29-4d33-9a8b-7c6945004e6d",
+              "code": "3.1.2",
+              "title": "Moves right using D key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "dc8fa7ad-e4f5-4c9a-afc0-f2605c2280a3",
+              "code": "3.1.3",
+              "title": "Moves down using S key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "0c1ed30a-247b-4674-b3ed-23634b29db3d",
+              "code": "3.1.4",
+              "title": "Moves left using A key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c36a1637-e7d6-4af2-a9f1-ac0123c0cdae",
+              "code": "3.1.5",
+              "title": "Moves diagonal up and right using W and D key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "0ed7b438-2742-41cd-a45d-94905fc098eb",
+              "code": "3.1.6",
+              "title": "Moves diagonal down and right using S and D key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "728e4d5f-f76f-4a57-a5ce-1189eb1330ad",
+              "code": "3.1.7",
+              "title": "Moves diagonal down and left using S and A key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "9435d07c-4315-48b5-a63e-e7c313eed086",
+              "code": "3.1.8",
+              "title": "Moves diagonal up and left using W and A key",
+              "details": null,
+              "state": 4,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "5dec3c5c-d02f-4745-994e-8b79b43452af",
+      "code": "4",
+      "title": "Lobby",
+      "description": null,
+      "requirements": [
+        {
+          "id": "789cdd37-977b-436f-9620-f378fd5e9b6a",
+          "code": "4.1",
+          "title": "Has a button called start dungeon, when clicked this will goto the dungeon map",
+          "details": null,
+          "state": 4,
+          "priority": 1,
+          "tags": []
+        },
+        {
+          "id": "36981d03-20f5-4ce4-bd78-cd563d13898d",
+          "code": "4.2",
+          "title": "When the player goes to the dungeon they use the selected character",
+          "details": null,
+          "state": 4,
+          "priority": 1,
+          "tags": []
+        },
+        {
+          "id": "52acc6eb-6733-4649-8cf5-afa251eb7164",
+          "code": "4.3",
+          "title": "Has a list of all created characters.",
+          "details": null,
+          "state": 4,
+          "priority": 1,
+          "tags": []
+        },
+        {
+          "id": "d32c740a-137d-49bd-af1f-a906eccdea0d",
+          "code": "4.4",
+          "title": "Characters can be selected with a button to make the character the current active character.",
+          "details": null,
+          "state": 4,
+          "priority": 1,
+          "tags": []
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "449fcce4-a12e-436a-810f-c91aa7cbe6b0",
+      "code": "5",
+      "title": "Dungeon Map",
+      "description": null,
+      "requirements": [],
+      "children": []
+    }
+  ]
+}

@@ -12,10 +12,20 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 
-builder.Services.AddSingleton<IRequirementsStore, JsonFileRequirementsStore>();
+var apiBaseUrl = builder.Configuration["Api:BaseUrl"];
+if (string.IsNullOrWhiteSpace(apiBaseUrl))
+    throw new InvalidOperationException("Missing configuration value: Api:BaseUrl");
+
+builder.Services.AddHttpClient<IRequirementsStore, ApiRequirementsStore>(http =>
+{
+    http.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
+});
 builder.Services.AddSingleton<RequirementsService>();
 
-builder.Services.AddSingleton<ICharacterStore, JsonFileCharacterStore>();
+builder.Services.AddHttpClient<ICharacterStore, ApiCharacterStore>(http =>
+{
+    http.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
+});
 builder.Services.AddSingleton<CharacterService>();
 
 var app = builder.Build();
