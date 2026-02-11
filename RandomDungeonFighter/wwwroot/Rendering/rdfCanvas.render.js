@@ -5,6 +5,118 @@ function __rdfGetCanvas(canvasId) {
   return typeof canvasId === 'string' ? document.getElementById(canvasId) : canvasId;
 }
 
+function __rdfDrawDensityBandTexture(state, ctx, map, startX, startY, endX, endY, cell, camX, camY, iso, thicknessPx, img) {
+  if (!img || !img.complete) return;
+
+  // Build the contour path.
+  const E = {
+    top: [0.5, 0],
+    right: [1, 0.5],
+    bottom: [0.5, 1],
+    left: [0, 0.5]
+  };
+
+  const segs = {
+    0: [],
+    1: [['left', 'bottom']],
+    2: [['bottom', 'right']],
+    3: [['left', 'right']],
+    4: [['top', 'right']],
+    5: [['top', 'left'], ['bottom', 'right']],
+    6: [['top', 'bottom']],
+    7: [['top', 'left']],
+    8: [['top', 'left']],
+    9: [['top', 'bottom']],
+    10: [['top', 'right'], ['bottom', 'left']],
+    11: [['top', 'right']],
+    12: [['left', 'right']],
+    13: [['bottom', 'right']],
+    14: [['left', 'bottom']],
+    15: []
+  };
+
+  const path = new Path2D();
+  const maxCellX = Math.min(map.w - 1, endX);
+  const maxCellY = Math.min(map.h - 1, endY);
+
+  for (let y = startY; y < maxCellY; y++) {
+    for (let x = startX; x < maxCellX; x++) {
+      const d0 = __rdfDensityAt(map, x, y);
+      const d1 = __rdfDensityAt(map, x + 1, y);
+      const d2 = __rdfDensityAt(map, x + 1, y + 1);
+      const d3 = __rdfDensityAt(map, x, y + 1);
+
+      let idx = 0;
+      if (d0 < iso) idx |= 8;
+      if (d1 < iso) idx |= 4;
+      if (d2 < iso) idx |= 2;
+      if (d3 < iso) idx |= 1;
+
+      const s = segs[idx];
+      if (!s || s.length === 0) continue;
+
+      const baseX = x * cell - camX;
+      const baseY = y * cell - camY;
+
+      for (const [a, b] of s) {
+        const [ax, ay] = E[a];
+        const [bx, by] = E[b];
+        path.moveTo(baseX + ax * cell, baseY + ay * cell);
+        path.lineTo(baseX + bx * cell, baseY + by * cell);
+      }
+    }
+  }
+
+  // Use a cached mask canvas to avoid allocating a new (Offscreen)Canvas every frame.
+  // Repeated per-frame allocation can destabilize the browser / GPU process.
+  const cw = ctx.canvas.width;
+  const ch = ctx.canvas.height;
+
+  let mask = state && state._bandMask;
+  let m = state && state._bandMaskCtx;
+  if (!mask || !m || mask.width !== cw || mask.height !== ch) {
+    mask = document.createElement('canvas');
+    mask.width = cw;
+    mask.height = ch;
+    m = mask.getContext('2d');
+    if (!m) return;
+    if (state) {
+      state._bandMask = mask;
+      state._bandMaskCtx = m;
+    }
+  }
+
+  // Ensure a clean state (some canvases can retain non-default composite modes between uses).
+  m.setTransform(1, 0, 0, 1, 0, 0);
+  m.globalAlpha = 1;
+  m.globalCompositeOperation = 'source-over';
+
+  // 1) Draw the band mask (white stroke on transparent background)
+  m.clearRect(0, 0, cw, ch);
+  m.lineWidth = thicknessPx;
+  m.lineCap = 'round';
+  m.lineJoin = 'round';
+  m.strokeStyle = '#ffffff';
+  m.beginPath();
+  m.stroke(path);
+
+  // 2) Fill pattern into mask using source-in
+  const pat = m.createPattern(img, 'repeat');
+  if (!pat) return;
+  // Match the main canvas behavior: reset any pattern transform then apply world anchoring.
+  __rdfApplyPatternTransform(pat, camX, camY);
+  m.globalCompositeOperation = 'source-in';
+  m.fillStyle = pat;
+  m.fillRect(0, 0, cw, ch);
+  m.globalCompositeOperation = 'source-over';
+
+  // 3) Blit onto the main canvas
+  ctx.save();
+  __rdfResetTransform(ctx);
+  ctx.drawImage(mask, 0, 0);
+  ctx.restore();
+}
+
 function __rdfResizeCanvasToDisplaySize(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -27,11 +139,15 @@ function __rdfGetState(canvasId) {
       ctx: null,
       map: null,
       logged: false,
+      _bandMask: null,
+      _bandMaskCtx: null,
       textures: {
         rock: null,
         rockReady: false,
         floor: null,
         floorReady: false,
+        wallBand: null,
+        wallBandReady: false,
         player: null,
         playerReady: false
       },
@@ -548,8 +664,17 @@ window.rdfCanvas = {
         }
       }
 
-      // Wall band: use a thick isocontour stroke (stable, no boolean clip artifacts).
-      __rdfDrawDensityBandStroke(ctx, map, startX, startY, endX, endY, cell, state.camX, state.camY, 0, Math.max(6, Math.floor(cell * 0.55)));
+      // Wall band: optionally texture it. For now we reuse the rock texture as the band texture.
+      // If you add a dedicated band texture later, swap this to that image.
+      const bandPx = Math.max(10, Math.floor(cell * 0.75));
+      const bandImg = (state.textures && state.textures.wallBand && state.textures.wallBand.complete)
+        ? state.textures.wallBand
+        : rock;
+      if (bandImg && bandImg.complete) {
+        __rdfDrawDensityBandTexture(state, ctx, map, startX, startY, endX, endY, cell, state.camX, state.camY, 0, bandPx, bandImg);
+      } else {
+        __rdfDrawDensityBandStroke(ctx, map, startX, startY, endX, endY, cell, state.camX, state.camY, 0, bandPx);
+      }
 
       // Contour accent (thin)
       __rdfDrawDensityContours(ctx, map, startX, startY, endX, endY, cell, state.camX, state.camY);

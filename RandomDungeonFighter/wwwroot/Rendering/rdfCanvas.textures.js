@@ -17,6 +17,21 @@ window.rdfCanvasTextures = window.rdfCanvasTextures || (() => {
       try { console.log('[rdfCanvas] Rock texture loading:', img.src); } catch { }
     }
 
+    // wall band
+    if (!state.textures.wallBand) {
+      const img = new Image();
+      state.textures.wallBand = img;
+      state.textures.wallBandReady = true;
+      img.onload = () => {
+        try { console.log('[rdfCanvas] Wall band texture loaded:', img.src); } catch { }
+      };
+      img.onerror = () => {
+        try { console.warn('[rdfCanvas] Wall band texture failed to load:', img.src); } catch { }
+      };
+      img.src = new URL('images/Wall.png?v=' + Date.now(), document.baseURI).toString();
+      try { console.log('[rdfCanvas] Wall band texture loading:', img.src); } catch { }
+    }
+
     // floor
     if (!state.textures.floor) {
       const img = new Image();

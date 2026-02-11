@@ -222,8 +222,16 @@
         {
             // Normalize diagonal speed.
             var len = Math.Sqrt(dx * dx + dy * dy);
-            dx /= len;
-            dy /= len;
+            if (len > 0)
+            {
+                dx /= len;
+                dy /= len;
+            }
+            else
+            {
+                dx = 0;
+                dy = 0;
+            }
 
             var step = _speedPerSecond * deltaSeconds;
             TryMove(dx * step, dy * step);
