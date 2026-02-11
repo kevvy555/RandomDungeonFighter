@@ -19,6 +19,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private Texture2D? _px;
     private Texture2D? _floorTex;
     private Texture2D? _wallTex;
+    private Texture2D? _playerTex;
     private float _tileSize = 144f;
     private float _speedTilesPerSecond = 6f;
 
@@ -130,7 +131,11 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * 0.25f)),
                 (int)(_tileSize * 0.5f),
                 (int)(_tileSize * 0.5f));
-            spriteBatch.Draw(_px, pr, Color.Orange);
+
+            if (_playerTex is not null)
+                spriteBatch.Draw(_playerTex, pr, Color.White);
+            else
+                spriteBatch.Draw(_px, pr, Color.Orange);
         }
 
         spriteBatch.End();
@@ -147,7 +152,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
     private void EnsureLoadedContent(SpriteBatch spriteBatch)
     {
-        if (_floorTex is not null && _wallTex is not null)
+        if (_floorTex is not null && _wallTex is not null && _playerTex is not null)
             return;
 
         if (spriteBatch.GraphicsDevice is null)
@@ -161,5 +166,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
                      ?? ContentCache.TryGet<Texture2D>("Rock");
         _wallTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
                     ?? ContentCache.TryGet<Texture2D>("Rock");
+        _playerTex ??= ContentCache.TryGet<Texture2D>("images/Dwarf_transparent")
+                      ?? ContentCache.TryGet<Texture2D>("Dwarf_transparent");
     }
 }

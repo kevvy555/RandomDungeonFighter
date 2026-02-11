@@ -48,4 +48,14 @@
 /processorParam:TextureFormat=Color
 /build:../images/Tiles.png;images/Tiles.png
 
+#begin images/Dwarf_transparent.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Dwarf_transparent.png;images/Dwarf_transparent.png
+
 
