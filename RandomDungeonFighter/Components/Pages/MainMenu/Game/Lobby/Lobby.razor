@@ -3,10 +3,13 @@
 
 @using RandomDungeonFighter.Application.Characters
 @using RandomDungeonFighter.Application.Requirements
+@using RandomDungeonFighter.Application.Settings
+@using RandomDungeonFighter.Core.Dungeon
 @inject CharacterService CharacterService
 @inject RequirementsService RequirementsService
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject ApiGameSettingsClient SettingsClient
 
 <PageTitle>Lobby</PageTitle>
 
@@ -130,10 +133,19 @@
         StateHasChanged();
     }
 
-    private void StartDungeon()
+    private async Task StartDungeon()
     {
         if (_activeCharacterId is null)
             return;
+
+        var settings = await SettingsClient.GetAsync();
+        var config = new DungeonSessionConfig(
+            Width: 128,
+            Height: 80,
+            Seed: Environment.TickCount,
+            PlayerSpeedTilesPerSecond: (float)settings.PlayerSpeedPerSecond);
+
+        DungeonSessionStore.StartNew(_activeCharacterId.Value, config);
 
         Navigation.NavigateTo("/dungeon");
     }

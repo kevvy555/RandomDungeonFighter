@@ -4,6 +4,7 @@
 @using RandomDungeonFighter.Application.Characters
 @using RandomDungeonFighter.Application.DungeonGen
 @using RandomDungeonFighter.Application.Settings
+@using RandomDungeonFighter.Core.Dungeon
 
 @inject CharacterService CharacterService
 @inject NavigationManager Navigation
@@ -45,6 +46,8 @@
     private bool _characterLoaded;
     private DungeonMap? _map;
     private DungeonDensityMap? _densityMap;
+    private DungeonWorld? _world;
+    private DungeonSession? _session;
     private double _playerX;
     private double _playerY;
     private double _speedPerSecond = 0.35;
@@ -118,12 +121,23 @@
                 try { await JS.InvokeVoidAsync("rdfFullscreen.enter"); } catch { }
             }
 
-            var dgen = new DungeonDensityGenerator();
-            _densityMap = dgen.Generate(width: 128, height: 80, seed: Environment.TickCount);
+            // Prefer a session created earlier (e.g. from Lobby) so seed/size are deterministic.
+            _session = DungeonSessionStore.Current;
+            if (_session is null)
+            {
+                var config = new DungeonSessionConfig(
+                    Width: 128,
+                    Height: 80,
+                    Seed: Environment.TickCount,
+                    PlayerSpeedTilesPerSecond: (float)settings.PlayerSpeedPerSecond);
 
-            var start = FindFirstFloor(_densityMap);
-            _playerX = (start.X + 0.5) / _densityMap.Width;
-            _playerY = (start.Y + 0.5) / _densityMap.Height;
+                _session = DungeonSessionStore.StartNew(_activeCharacter.Id, config);
+            }
+
+            _densityMap = _session.Map;
+            _world = _session.World;
+            _playerX = _world.PlayerX / _densityMap.Width;
+            _playerY = _world.PlayerY / _densityMap.Height;
 
             var zoomedTileSize = Math.Max(8, (int)Math.Round(settings.DungeonTileSize * settings.DungeonZoomMultiplier));
             await JS.InvokeVoidAsync("rdfCanvas.setDensityMap", "dungeonCanvas", _densityMap.Width, _densityMap.Height, _densityMap.Density, zoomedTileSize);
@@ -208,34 +222,21 @@
         if (_activeCharacter is null || !_canvasReady)
             return;
 
-        var dx = 0.0;
-        var dy = 0.0;
+        if (_densityMap is null || _world is null)
+            return;
 
-        if (_moveLeft) dx -= 1;
-        if (_moveRight) dx += 1;
-        if (_moveUp) dy -= 1;
-        if (_moveDown) dy += 1;
+        var input = new DungeonInputState(
+            Up: _moveUp,
+            Down: _moveDown,
+            Left: _moveLeft,
+            Right: _moveRight);
 
-        // Always render, even if idle, so the map is visible.
+        var speed = _session?.Config.PlayerSpeedTilesPerSecond ?? (float)_speedPerSecond;
+        DungeonMovement.Step(_world, input, speedTilesPerSecond: speed, deltaSeconds: (float)deltaSeconds);
 
-        if (dx != 0 || dy != 0)
-        {
-            // Normalize diagonal speed.
-            var len = Math.Sqrt(dx * dx + dy * dy);
-            if (len > 0)
-            {
-                dx /= len;
-                dy /= len;
-            }
-            else
-            {
-                dx = 0;
-                dy = 0;
-            }
-
-            var step = _speedPerSecond * deltaSeconds;
-            TryMove(dx * step, dy * step);
-        }
+        // Project world (tile units) back into [0..1] for the renderer.
+        _playerX = _world.PlayerX / _densityMap.Width;
+        _playerY = _world.PlayerY / _densityMap.Height;
 
         _ = InvokeAsync(async () =>
         {
@@ -244,70 +245,13 @@
         });
     }
 
-    private void TryMove(double stepX, double stepY)
-    {
-        if (_map is null)
-        {
-            _playerX = Math.Clamp(_playerX + stepX, 0, 1);
-            _playerY = Math.Clamp(_playerY + stepY, 0, 1);
-            return;
-        }
-
-        var candidateX = Math.Clamp(_playerX + stepX, 0, 1);
-        var candidateY = Math.Clamp(_playerY + stepY, 0, 1);
-
-        // Try full move; if blocked, try sliding on each axis.
-        if (IsWalkable(candidateX, candidateY))
-        {
-            _playerX = candidateX;
-            _playerY = candidateY;
-            return;
-        }
-
-        if (IsWalkable(candidateX, _playerY))
-            _playerX = candidateX;
-
-        if (IsWalkable(_playerX, candidateY))
-            _playerY = candidateY;
-    }
-
-    private bool IsWalkable(double x01, double y01)
-    {
-        if (_densityMap is null && _map is null)
-            return true;
-
-        if (_densityMap is not null)
-        {
-            var dx = Math.Clamp((int)(x01 * _densityMap.Width), 0, _densityMap.Width - 1);
-            var dy = Math.Clamp((int)(y01 * _densityMap.Height), 0, _densityMap.Height - 1);
-            return _densityMap.Sample(dx, dy) < 0;
-        }
-
-        if (_map is null)
-            return true;
-
-        // Convert normalized coords to tile coords based on the map dimensions.
-        var x = Math.Clamp((int)(x01 * _map.Width), 0, _map.Width - 1);
-        var y = Math.Clamp((int)(y01 * _map.Height), 0, _map.Height - 1);
-
-        return _map.Tiles[y][x] != TileType.Wall;
-    }
+    // Movement/collision is shared via RandomDungeonFighter.Core.Dungeon.
 
     private static (int X, int Y) FindFirstFloor(DungeonMap map)
     {
         for (var y = 1; y < map.Height - 1; y++)
             for (var x = 1; x < map.Width - 1; x++)
                 if (map.Tiles[y][x] == TileType.Floor)
-                    return (x, y);
-
-        return (1, 1);
-    }
-
-    private static (int X, int Y) FindFirstFloor(DungeonDensityMap map)
-    {
-        for (var y = 1; y < map.Height - 1; y++)
-            for (var x = 1; x < map.Width - 1; x++)
-                if (map.Sample(x, y) < 0)
                     return (x, y);
 
         return (1, 1);

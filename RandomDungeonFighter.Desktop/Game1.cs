@@ -57,8 +57,14 @@ namespace RandomDungeonFighter.Desktop
                 _defaultFont = null;
             }
 
-            _screens.Set(new LobbyScreen(_api, _defaultFont));
+            GoToLobby();
         }
+
+        private void GoToLobby()
+            => _screens.Set(new LobbyScreen(_api, _defaultFont, () => GoToDungeon()));
+
+        private void GoToDungeon()
+            => _screens.Set(new DungeonPlaceholderScreen(_defaultFont, () => GoToLobby()));
 
         protected override void Update(GameTime gameTime)
         {
