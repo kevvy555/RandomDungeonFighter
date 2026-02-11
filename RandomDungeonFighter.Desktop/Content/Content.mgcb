@@ -38,4 +38,14 @@
 /processorParam:TextureFormat=Color
 /build:../images/Wall.png;images/Wall.png
 
+#begin images/Tiles.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles.png;images/Tiles.png
+
 

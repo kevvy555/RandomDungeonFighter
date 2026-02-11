@@ -19,8 +19,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private Texture2D? _px;
     private Texture2D? _floorTex;
     private Texture2D? _wallTex;
-    private float _tileSize = 12f;
+    private float _tileSize = 144f;
     private float _speedTilesPerSecond = 6f;
+
+    private Vector2 _cameraPx;
 
     private KeyboardState _prevKeyboard;
 
@@ -78,13 +80,29 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         var map = _world.Map;
         var vp = spriteBatch.GraphicsDevice.Viewport;
-        var tileX = vp.Width / (float)map.Width;
-        var tileY = vp.Height / (float)map.Height;
-        _tileSize = MathF.Floor(MathF.Min(tileX, tileY));
-        if (_tileSize < 1f)
-            _tileSize = 1f;
 
-        var origin = Vector2.Zero;
+        var viewW = vp.Width;
+        var viewH = vp.Height;
+        var mapWpx = map.Width * _tileSize;
+        var mapHpx = map.Height * _tileSize;
+
+        // Camera tries to center the player, but clamps to the map bounds.
+        var playerCenterPx = new Vector2(
+            (_world.PlayerX + 0.5f) * _tileSize,
+            (_world.PlayerY + 0.5f) * _tileSize);
+
+        var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
+        var maxCam = new Vector2(
+            MathF.Max(0, mapWpx - viewW),
+            MathF.Max(0, mapHpx - viewH));
+
+        desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
+        desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+
+        // Small smoothing so it doesn't feel jittery.
+        _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, 0.20f);
+
+        var origin = -_cameraPx;
 
         // Draw map.
         if (_px is not null)
@@ -115,13 +133,16 @@ public sealed class DungeonPlaceholderScreen : IScreen
             spriteBatch.Draw(_px, pr, Color.Orange);
         }
 
+        spriteBatch.End();
+
+        // UI overlay (not affected by camera).
         if (_font is not null)
         {
+            spriteBatch.Begin();
             spriteBatch.DrawString(_font, "Dungeon", new Vector2(20, 20), Color.White);
             spriteBatch.DrawString(_font, "WASD/Arrows to move. Esc/Backspace to return", new Vector2(20, 50), Color.LightGray);
+            spriteBatch.End();
         }
-
-        spriteBatch.End();
     }
 
     private void EnsureLoadedContent(SpriteBatch spriteBatch)
@@ -134,9 +155,11 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         // We don't have direct access to Game.Content here, so use a simple global cache via tags.
         // Textures are loaded through the ContentManager in Game1 and injected via static cache.
-        _floorTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
+        _floorTex ??= ContentCache.TryGet<Texture2D>("images/Tiles")
+                     ?? ContentCache.TryGet<Texture2D>("Tiles")
+                     ?? ContentCache.TryGet<Texture2D>("images/Rock")
                      ?? ContentCache.TryGet<Texture2D>("Rock");
-        _wallTex ??= ContentCache.TryGet<Texture2D>("images/Wall")
-                    ?? ContentCache.TryGet<Texture2D>("Wall");
+        _wallTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
+                    ?? ContentCache.TryGet<Texture2D>("Rock");
     }
 }
