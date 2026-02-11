@@ -76,8 +76,15 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         spriteBatch.Begin();
 
-        var origin = new Vector2(20, 90);
         var map = _world.Map;
+        var vp = spriteBatch.GraphicsDevice.Viewport;
+        var tileX = vp.Width / (float)map.Width;
+        var tileY = vp.Height / (float)map.Height;
+        _tileSize = MathF.Floor(MathF.Min(tileX, tileY));
+        if (_tileSize < 1f)
+            _tileSize = 1f;
+
+        var origin = Vector2.Zero;
 
         // Draw map.
         if (_px is not null)

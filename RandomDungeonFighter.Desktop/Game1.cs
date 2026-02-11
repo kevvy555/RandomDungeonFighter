@@ -20,9 +20,9 @@ namespace RandomDungeonFighter.Desktop
         public Game1()
         {
             _graphics = new GraphicsDeviceManager(this);
-            _graphics.PreferredBackBufferWidth = 1280;
-            _graphics.PreferredBackBufferHeight = 720;
-            Window.AllowUserResizing = true;
+            _graphics.PreferredBackBufferWidth = 2580;
+            _graphics.PreferredBackBufferHeight = 1440;
+            Window.AllowUserResizing = false;
             _graphics.ApplyChanges();
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
