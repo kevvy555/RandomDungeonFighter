@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Input;
 using System;
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.Core.Dungeon;
+using RandomDungeonFighter.Desktop;
 
 namespace RandomDungeonFighter.Desktop.Screens;
 
@@ -16,6 +17,8 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private readonly DungeonSession _session;
 
     private Texture2D? _px;
+    private Texture2D? _floorTex;
+    private Texture2D? _wallTex;
     private float _tileSize = 12f;
     private float _speedTilesPerSecond = 6f;
 
@@ -45,6 +48,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
         _px.SetData([Color.White]);
     }
 
+
     public void Update(GameTime gameTime)
     {
         var k = Keyboard.GetState();
@@ -68,6 +72,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
     {
         EnsurePixel(spriteBatch.GraphicsDevice);
+        EnsureLoadedContent(spriteBatch);
 
         spriteBatch.Begin();
 
@@ -81,13 +86,17 @@ public sealed class DungeonPlaceholderScreen : IScreen
             for (var x = 0; x < map.Width; x++)
             {
                 var solid = map.Sample(x, y) > 0;
-                var col = solid ? new Color(35, 35, 45) : new Color(15, 15, 20);
                 var r = new Rectangle(
                     (int)(origin.X + (x * _tileSize)),
                     (int)(origin.Y + (y * _tileSize)),
                     (int)_tileSize,
                     (int)_tileSize);
-                spriteBatch.Draw(_px, r, col);
+
+                var tex = solid ? _wallTex : _floorTex;
+                if (tex is not null)
+                    spriteBatch.Draw(tex, r, Color.White);
+                else
+                    spriteBatch.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
             }
 
             // Player.
@@ -106,5 +115,21 @@ public sealed class DungeonPlaceholderScreen : IScreen
         }
 
         spriteBatch.End();
+    }
+
+    private void EnsureLoadedContent(SpriteBatch spriteBatch)
+    {
+        if (_floorTex is not null && _wallTex is not null)
+            return;
+
+        if (spriteBatch.GraphicsDevice is null)
+            return;
+
+        // We don't have direct access to Game.Content here, so use a simple global cache via tags.
+        // Textures are loaded through the ContentManager in Game1 and injected via static cache.
+        _floorTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
+                     ?? ContentCache.TryGet<Texture2D>("Rock");
+        _wallTex ??= ContentCache.TryGet<Texture2D>("images/Wall")
+                    ?? ContentCache.TryGet<Texture2D>("Wall");
     }
 }

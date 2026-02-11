@@ -20,8 +20,14 @@ namespace RandomDungeonFighter.Desktop
         public Game1()
         {
             _graphics = new GraphicsDeviceManager(this);
+            _graphics.PreferredBackBufferWidth = 1280;
+            _graphics.PreferredBackBufferHeight = 720;
+            Window.AllowUserResizing = true;
+            _graphics.ApplyChanges();
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
+
+            ContentCache.Content = Content;
 
             var baseUrl = Environment.GetEnvironmentVariable("RDF_API_BASEURL") ?? "https://localhost:7159/";
 
