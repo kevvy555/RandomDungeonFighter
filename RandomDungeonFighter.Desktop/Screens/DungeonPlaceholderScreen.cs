@@ -33,7 +33,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private bool _useContourMask = true; // Use contour mask to draw floor/walls
     private bool _showDistanceField = false;
     private bool _showFloor = true; // F5: Toggle floor rendering
-    private bool _showInteriorWalls = true; // F6: Toggle interior wall islands
+    private bool _showInteriorWalls = false; // F6: Toggle interior wall islands
     private bool _showExteriorWalls = true; // F7: Toggle exterior perimeter walls
     private bool _showPlayer = true; // F8: Toggle player sprite
     private int _pendingShadeDebugMode;
@@ -249,19 +249,17 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 DepthBufferEnable = false
             };
 
-            // Draw floor only inside contour where tiles are walkable
+            // FIRST: Fill entire stencil area with floor texture (base layer)
+            // This eliminates white gaps and provides a foundation
             if (_showFloor)
             {
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
                 if (_px is not null)
                 {
+                    // Fill entire stencil area with floor - no per-tile checking
                     for (var y = 0; y < map.Height; y++)
                     for (var x = 0; x < map.Width; x++)
                     {
-                        var isSolid = map.Sample(x, y) > 0;
-                        if (isSolid)
-                            continue; // Skip walls, only draw floor
-
                         var r = new Rectangle(
                             (int)(origin.X + (x * _tileSize)),
                             (int)(origin.Y + (y * _tileSize)),
@@ -278,7 +276,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 spriteBatch.End();
             }
 
-            // Draw interior walls (solid tiles inside the walkable contour)
+            // SECOND: Draw rock texture on top where solid (interior wall obstacles)
             if (_showInteriorWalls)
             {
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
@@ -289,7 +287,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
                     {
                         var isSolid = map.Sample(x, y) > 0;
                         if (!isSolid)
-                            continue; // Skip floor, only draw walls
+                            continue; // Only draw rock on solid tiles
 
                         var r = new Rectangle(
                             (int)(origin.X + (x * _tileSize)),
@@ -307,7 +305,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 spriteBatch.End();
             }
 
-            // Draw exterior walls (outside contour)
+            // THIRD: Draw exterior walls (everything outside the smooth contour)
             if (_showExteriorWalls)
             {
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
