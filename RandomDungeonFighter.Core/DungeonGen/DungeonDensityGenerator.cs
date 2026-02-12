@@ -70,7 +70,7 @@ public sealed class DungeonDensityGenerator
         for (var i = 0; i < map.Density.Length; i++)
             map.Density[i] = 1f;
 
-        var rooms = new List<(int X, int Y, int R)>(roomCount);
+        var rooms = new List<(int X, int Y, int W, int H, RoomShape Shape)>(roomCount);
         
         // Calculate optimal room size based on map area and requested room count
         var mapArea = width * height;
@@ -89,19 +89,46 @@ public sealed class DungeonDensityGenerator
         {
             attempts++;
             
-            var r = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1);
-            var cx = rng.Next(r + 2, Math.Max(r + 3, width - r - 2));
-            var cy = rng.Next(r + 2, Math.Max(r + 3, height - r - 2));
+            // Randomly choose room shape
+            var shapeChoice = rng.Next(3);
+            var shape = (RoomShape)shapeChoice;
+            
+            int w, h, cx, cy;
+            
+            switch (shape)
+            {
+                case RoomShape.Circle:
+                    var r = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1);
+                    cx = rng.Next(r + 2, Math.Max(r + 3, width - r - 2));
+                    cy = rng.Next(r + 2, Math.Max(r + 3, height - r - 2));
+                    w = r * 2;
+                    h = r * 2;
+                    break;
+                    
+                case RoomShape.Square:
+                    var size = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1) * 2;
+                    w = size;
+                    h = size;
+                    cx = rng.Next(size / 2 + 2, Math.Max(size / 2 + 3, width - size / 2 - 2));
+                    cy = rng.Next(size / 2 + 2, Math.Max(size / 2 + 3, height - size / 2 - 2));
+                    break;
+                    
+                case RoomShape.Rectangle:
+                default:
+                    var w1 = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1) * 2;
+                    var h1 = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1) * 2;
+                    w = w1;
+                    h = h1;
+                    cx = rng.Next(w / 2 + 2, Math.Max(w / 2 + 3, width - w / 2 - 2));
+                    cy = rng.Next(h / 2 + 2, Math.Max(h / 2 + 3, height - h / 2 - 2));
+                    break;
+            }
 
             // Check if this room overlaps any existing room
             var overlaps = false;
             foreach (var existing in rooms)
             {
-                var dx = cx - existing.X;
-                var dy = cy - existing.Y;
-                var distSq = (dx * dx) + (dy * dy);
-                var minDist = r + existing.R + 1; // +1 for spacing
-                if (distSq < minDist * minDist)
+                if (RoomsOverlap(cx, cy, w, h, existing.X, existing.Y, existing.W, existing.H))
                 {
                     overlaps = true;
                     break;
@@ -110,12 +137,65 @@ public sealed class DungeonDensityGenerator
 
             if (!overlaps)
             {
-                rooms.Add((cx, cy, r));
-                CarveCircle(map, cx, cy, r);
+                rooms.Add((cx, cy, w, h, shape));
+                
+                switch (shape)
+                {
+                    case RoomShape.Circle:
+                        CarveCircle(map, cx, cy, w / 2);
+                        break;
+                    case RoomShape.Square:
+                    case RoomShape.Rectangle:
+                        CarveRectangle(map, cx, cy, w, h);
+                        break;
+                }
             }
         }
 
         return map;
+    }
+
+    private enum RoomShape
+    {
+        Circle = 0,
+        Square = 1,
+        Rectangle = 2
+    }
+
+    private static bool RoomsOverlap(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2)
+    {
+        // Calculate bounding boxes with 1 tile spacing
+        var left1 = x1 - w1 / 2 - 1;
+        var right1 = x1 + w1 / 2 + 1;
+        var top1 = y1 - h1 / 2 - 1;
+        var bottom1 = y1 + h1 / 2 + 1;
+
+        var left2 = x2 - w2 / 2 - 1;
+        var right2 = x2 + w2 / 2 + 1;
+        var top2 = y2 - h2 / 2 - 1;
+        var bottom2 = y2 + h2 / 2 + 1;
+
+        // Check for overlap
+        return !(right1 < left2 || left1 > right2 || bottom1 < top2 || top1 > bottom2);
+    }
+
+    private static void CarveRectangle(DungeonDensityMap map, int cx, int cy, int width, int height)
+    {
+        var halfW = width / 2;
+        var halfH = height / 2;
+        
+        var minX = Math.Max(0, cx - halfW);
+        var maxX = Math.Min(map.Width - 1, cx + halfW);
+        var minY = Math.Max(0, cy - halfH);
+        var maxY = Math.Min(map.Height - 1, cy + halfH);
+
+        for (var y = minY; y <= maxY; y++)
+        {
+            for (var x = minX; x <= maxX; x++)
+            {
+                map.At(x, y) = -1f;
+            }
+        }
     }
 
     private static void CarveCircle(DungeonDensityMap map, int cx, int cy, int radius)
