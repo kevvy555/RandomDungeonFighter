@@ -64,6 +64,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
         _world = _session.World;
+        _world.CollisionRadiusTiles = _playerSizeMultiplier * 0.5f;
     }
 
     private void EnsurePixel(GraphicsDevice device)

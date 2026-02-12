@@ -105,9 +105,9 @@ public sealed class ContourRenderer
             EnsureCounterClockwise(smoothed);
             
             // Offset the contour to ensure it properly covers edge tiles
-            // Exterior contours: expand outward to fully cover all edge tiles
-            // Interior contours: shrink inward proportionally
-            float offset = isExterior ? tileSize * 0.75f : -tileSize * 0.75f;
+            // Exterior contours: slight outward expansion
+            // Interior contours: slight inward contraction
+            float offset = isExterior ? tileSize * 0.25f : -tileSize * 0.25f;
             var offsetContour = OffsetContour(smoothed, offset);
             
             var triangles = TriangulatePolygon(offsetContour);
