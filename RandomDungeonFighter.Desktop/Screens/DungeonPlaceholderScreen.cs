@@ -37,6 +37,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private const float MinTileSize = 12f;
     private const float MaxTileSize = 200f;
     private const float ZoomStep = 4f;
+    private float _playerSizeMultiplier = 2; // Character size as fraction of tile (0.5 = half tile)
     private float _speedTilesPerSecond = 6f;
 
     private Vector2 _cameraPx;
@@ -49,10 +50,13 @@ public sealed class DungeonPlaceholderScreen : IScreen
         _font = font;
         _backToLobby = backToLobby;
 
+        // Force clear any cached session to ensure new dimensions are used
+        DungeonSessionStore.Current = null;
+        
         _session = DungeonSessionStore.Current
                    ?? DungeonSessionStore.StartNew(Guid.Empty, new DungeonSessionConfig(
-                       Width: 128,
-                       Height: 80,
+                       Width: 512,
+                       Height: 512,
                        Seed: Environment.TickCount,
                        PlayerSpeedTilesPerSecond: _speedTilesPerSecond));
 
@@ -149,10 +153,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
             // Player still drawn as sprite in world-space.
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
             var pr = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * 0.25f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * 0.25f)),
-                (int)(_tileSize * 0.5f),
-                (int)(_tileSize * 0.5f));
+                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(_tileSize * _playerSizeMultiplier),
+                (int)(_tileSize * _playerSizeMultiplier));
 
             if (_playerTex is not null)
                 spriteBatch.Draw(_playerTex, pr, Color.White);
@@ -276,10 +280,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
             // Player on top
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
             var playerRect = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * 0.25f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * 0.25f)),
-                (int)(_tileSize * 0.5f),
-                (int)(_tileSize * 0.5f));
+                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(_tileSize * _playerSizeMultiplier),
+                (int)(_tileSize * _playerSizeMultiplier));
 
             if (_playerTex is not null)
                 spriteBatch.Draw(_playerTex, playerRect, Color.White);
@@ -323,10 +327,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
             // Player.
             var pr = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * 0.25f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * 0.25f)),
-                (int)(_tileSize * 0.5f),
-                (int)(_tileSize * 0.5f));
+                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(_tileSize * _playerSizeMultiplier),
+                (int)(_tileSize * _playerSizeMultiplier));
 
             if (_playerTex is not null)
                 spriteBatch.Draw(_playerTex, pr, Color.White);
@@ -354,6 +358,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         spriteBatch.Begin();
         spriteBatch.DrawString(_font, "Dungeon", new Vector2(20, 20), Color.White);
+        spriteBatch.DrawString(_font, $"Map Size: {_world.Map.Width}x{_world.Map.Height} | Tile Size: {_tileSize:F0}px", new Vector2(20, 35), Color.Yellow);
         spriteBatch.DrawString(_font, "WASD/Arrows to move. Esc/Backspace to return", new Vector2(20, 50), Color.LightGray);
         spriteBatch.DrawString(
             _font,

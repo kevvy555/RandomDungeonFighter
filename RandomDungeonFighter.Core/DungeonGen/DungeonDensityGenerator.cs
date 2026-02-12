@@ -18,7 +18,7 @@ public sealed class DungeonDensityGenerator
             map.Density[i] = 1f;
 
         // Phase-2: carve a few round rooms, then connect them with curved (piecewise) corridors.
-        var roomCount = Math.Clamp((width * height) / 500, 4, 10);
+        var roomCount = Math.Clamp((width * height) / 500, 4, 100); // Increased max from 10 to 100
         var rooms = new List<(int X, int Y, int R)>(roomCount);
 
         for (var i = 0; i < roomCount; i++)

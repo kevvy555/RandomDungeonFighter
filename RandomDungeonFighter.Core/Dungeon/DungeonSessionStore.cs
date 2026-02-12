@@ -2,7 +2,7 @@ namespace RandomDungeonFighter.Core.Dungeon;
 
 public static class DungeonSessionStore
 {
-    public static DungeonSession? Current { get; private set; }
+    public static DungeonSession? Current { get; set; }
 
     public static DungeonSession StartNew(Guid characterId, DungeonSessionConfig config)
     {
