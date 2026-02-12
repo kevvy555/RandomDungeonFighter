@@ -32,6 +32,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private bool _useContours = true; // Smooth contours enabled by default
     private bool _useContourMask = true; // Use contour mask to draw floor/walls
     private bool _showDistanceField = false;
+    private bool _showFloor = true; // F5: Toggle floor rendering
+    private bool _showInteriorWalls = true; // F6: Toggle interior wall islands
+    private bool _showExteriorWalls = true; // F7: Toggle exterior perimeter walls
+    private bool _showPlayer = true; // F8: Toggle player sprite
     private int _pendingShadeDebugMode;
     private float _tileSize = 72f;
     private const float MinTileSize = 12f;
@@ -109,6 +113,18 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         if (k.IsKeyDown(Keys.F4) && !_prevKeyboard.IsKeyDown(Keys.F4))
             _showDistanceField = !_showDistanceField;
+
+        if (k.IsKeyDown(Keys.F5) && !_prevKeyboard.IsKeyDown(Keys.F5))
+            _showFloor = !_showFloor;
+
+        if (k.IsKeyDown(Keys.F6) && !_prevKeyboard.IsKeyDown(Keys.F6))
+            _showInteriorWalls = !_showInteriorWalls;
+
+        if (k.IsKeyDown(Keys.F7) && !_prevKeyboard.IsKeyDown(Keys.F7))
+            _showExteriorWalls = !_showExteriorWalls;
+
+        if (k.IsKeyDown(Keys.F8) && !_prevKeyboard.IsKeyDown(Keys.F8))
+            _showPlayer = !_showPlayer;
 
         var input = new DungeonInputState(
             Up: k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up),
@@ -234,78 +250,87 @@ public sealed class DungeonPlaceholderScreen : IScreen
             };
 
             // Draw floor only inside contour where tiles are walkable
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
-            if (_px is not null)
+            if (_showFloor)
             {
-                for (var y = 0; y < map.Height; y++)
-                for (var x = 0; x < map.Width; x++)
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+                if (_px is not null)
                 {
-                    var isSolid = map.Sample(x, y) > 0;
-                    if (isSolid)
-                        continue; // Skip walls, only draw floor
+                    for (var y = 0; y < map.Height; y++)
+                    for (var x = 0; x < map.Width; x++)
+                    {
+                        var isSolid = map.Sample(x, y) > 0;
+                        if (isSolid)
+                            continue; // Skip walls, only draw floor
 
-                    var r = new Rectangle(
-                        (int)(origin.X + (x * _tileSize)),
-                        (int)(origin.Y + (y * _tileSize)),
-                        (int)_tileSize,
-                        (int)_tileSize);
+                        var r = new Rectangle(
+                            (int)(origin.X + (x * _tileSize)),
+                            (int)(origin.Y + (y * _tileSize)),
+                            (int)_tileSize,
+                            (int)_tileSize);
 
-                    var tex = _floorTex;
-                    if (tex is not null)
-                        spriteBatch.Draw(tex, r, Color.White);
-                    else
-                        spriteBatch.Draw(_px, r, new Color(15, 15, 20));
+                        var tex = _floorTex;
+                        if (tex is not null)
+                            spriteBatch.Draw(tex, r, Color.White);
+                        else
+                            spriteBatch.Draw(_px, r, new Color(15, 15, 20));
+                    }
                 }
+                spriteBatch.End();
             }
-            spriteBatch.End();
 
             // Draw interior walls (solid tiles inside the walkable contour)
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
-            if (_px is not null)
+            if (_showInteriorWalls)
             {
-                for (var y = 0; y < map.Height; y++)
-                for (var x = 0; x < map.Width; x++)
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+                if (_px is not null)
                 {
-                    var isSolid = map.Sample(x, y) > 0;
-                    if (!isSolid)
-                        continue; // Skip floor, only draw walls
+                    for (var y = 0; y < map.Height; y++)
+                    for (var x = 0; x < map.Width; x++)
+                    {
+                        var isSolid = map.Sample(x, y) > 0;
+                        if (!isSolid)
+                            continue; // Skip floor, only draw walls
 
-                    var r = new Rectangle(
-                        (int)(origin.X + (x * _tileSize)),
-                        (int)(origin.Y + (y * _tileSize)),
-                        (int)_tileSize,
-                        (int)_tileSize);
+                        var r = new Rectangle(
+                            (int)(origin.X + (x * _tileSize)),
+                            (int)(origin.Y + (y * _tileSize)),
+                            (int)_tileSize,
+                            (int)_tileSize);
 
-                    var tex = _wallTex;
-                    if (tex is not null)
-                        spriteBatch.Draw(tex, r, Color.White);
-                    else
-                        spriteBatch.Draw(_px, r, new Color(35, 35, 45));
+                        var tex = _wallTex;
+                        if (tex is not null)
+                            spriteBatch.Draw(tex, r, Color.White);
+                        else
+                            spriteBatch.Draw(_px, r, new Color(35, 35, 45));
+                    }
                 }
+                spriteBatch.End();
             }
-            spriteBatch.End();
 
             // Draw exterior walls (outside contour)
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
-            if (_px is not null)
+            if (_showExteriorWalls)
             {
-                for (var y = 0; y < map.Height; y++)
-                for (var x = 0; x < map.Width; x++)
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
+                if (_px is not null)
                 {
-                    var r = new Rectangle(
-                        (int)(origin.X + (x * _tileSize)),
-                        (int)(origin.Y + (y * _tileSize)),
-                        (int)_tileSize,
-                        (int)_tileSize);
+                    for (var y = 0; y < map.Height; y++)
+                    for (var x = 0; x < map.Width; x++)
+                    {
+                        var r = new Rectangle(
+                            (int)(origin.X + (x * _tileSize)),
+                            (int)(origin.Y + (y * _tileSize)),
+                            (int)_tileSize,
+                            (int)_tileSize);
 
-                    var tex = _wallTex;
-                    if (tex is not null)
-                        spriteBatch.Draw(tex, r, Color.White);
-                    else
-                        spriteBatch.Draw(_px, r, new Color(35, 35, 45));
+                        var tex = _wallTex;
+                        if (tex is not null)
+                            spriteBatch.Draw(tex, r, Color.White);
+                        else
+                            spriteBatch.Draw(_px, r, new Color(35, 35, 45));
+                    }
                 }
+                spriteBatch.End();
             }
-            spriteBatch.End();
 
             if (_showDistanceField && _px is not null)
             {
@@ -333,18 +358,21 @@ public sealed class DungeonPlaceholderScreen : IScreen
             }
 
             // Player on top
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-            var playerRect = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                (int)(_tileSize * _playerSizeMultiplier),
-                (int)(_tileSize * _playerSizeMultiplier));
+            if (_showPlayer)
+            {
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                var playerRect = new Rectangle(
+                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(_tileSize * _playerSizeMultiplier),
+                    (int)(_tileSize * _playerSizeMultiplier));
 
-            if (_playerTex is not null)
-                spriteBatch.Draw(_playerTex, playerRect, Color.White);
-            else if (_px is not null)
-                spriteBatch.Draw(_px, playerRect, Color.Orange);
-            spriteBatch.End();
+                if (_playerTex is not null)
+                    spriteBatch.Draw(_playerTex, playerRect, Color.White);
+                else if (_px is not null)
+                    spriteBatch.Draw(_px, playerRect, Color.Orange);
+                spriteBatch.End();
+            }
 
             // Reset depth stencil state before drawing contours
             device.DepthStencilState = DepthStencilState.None;
@@ -369,7 +397,13 @@ public sealed class DungeonPlaceholderScreen : IScreen
             for (var x = 0; x < map.Width; x++)
             {
                 var solid = map.Sample(x, y) > 0;
-                    
+                
+                // Skip based on layer visibility (in non-contour mode, walls = exterior)
+                if (solid && !_showExteriorWalls)
+                    continue;
+                if (!solid && !_showFloor)
+                    continue;
+                
                 var r = new Rectangle(
                     (int)(origin.X + (x * _tileSize)),
                     (int)(origin.Y + (y * _tileSize)),
@@ -384,16 +418,19 @@ public sealed class DungeonPlaceholderScreen : IScreen
             }
 
             // Player.
-            var pr = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                (int)(_tileSize * _playerSizeMultiplier),
-                (int)(_tileSize * _playerSizeMultiplier));
+            if (_showPlayer)
+            {
+                var pr = new Rectangle(
+                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(_tileSize * _playerSizeMultiplier),
+                    (int)(_tileSize * _playerSizeMultiplier));
 
-            if (_playerTex is not null)
-                spriteBatch.Draw(_playerTex, pr, Color.White);
-            else
-                spriteBatch.Draw(_px, pr, Color.Orange);
+                if (_playerTex is not null)
+                    spriteBatch.Draw(_playerTex, pr, Color.White);
+                else
+                    spriteBatch.Draw(_px, pr, Color.Orange);
+            }
         }
 
         spriteBatch.End();
@@ -415,25 +452,21 @@ public sealed class DungeonPlaceholderScreen : IScreen
             return;
 
         var mouse = Mouse.GetState();
+        var viewport = spriteBatch.GraphicsDevice.Viewport;
 
         spriteBatch.Begin();
         
+        // Draw basic info on left side
         spriteBatch.DrawString(_font, "Dungeon", new Vector2(20, 20), Color.White);
-        spriteBatch.DrawString(_font, $"Map Size: {_world.Map.Width}x{_world.Map.Height} | Tile Size: {_tileSize:F0}px", new Vector2(20, 35), Color.Yellow);
-        spriteBatch.DrawString(_font, "WASD/Arrows to move. Esc/Backspace to return", new Vector2(20, 50), Color.LightGray);
-        spriteBatch.DrawString(
-            _font,
-            $"SDF(F1): {(_useSdf ? "ON" : "OFF")}  |  Contours(F2): {(_useContours ? "ON" : "OFF")}  |  Mask(F3): {(_useContourMask ? "ON" : "OFF")}  |  DistField(F4): {(_showDistanceField ? "ON" : "OFF")}",
-            new Vector2(20, 80),
-            Color.LightGray);
+        spriteBatch.DrawString(_font, "WASD/Arrows to move. Esc/Backspace to return", new Vector2(20, 40), Color.LightGray);
 
         // Draw back to lobby button
         var buttonText = "Back to Lobby";
         var textSize = _font.MeasureString(buttonText);
         var padding = 10;
         var buttonX = 20;
-        var buttonY = 110;
-        
+        var buttonY = 70;
+
         _backButtonRect = new Rectangle(
             buttonX - padding,
             buttonY - padding,
@@ -465,6 +498,90 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         // Draw button text
         spriteBatch.DrawString(_font, buttonText, new Vector2(buttonX, buttonY), textColor);
+
+        // Draw debug panel on right side
+        var debugTexts = new[]
+        {
+            ("Map Info", $"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px", Color.Yellow),
+            ("", "", Color.Transparent), // Spacer
+            ("Rendering", "", Color.White),
+            ("F1 - SDF", _useSdf ? "ON" : "OFF", _useSdf ? Color.LightGreen : Color.Gray),
+            ("F2 - Contours", _useContours ? "ON" : "OFF", _useContours ? Color.LightGreen : Color.Gray),
+            ("F3 - Mask", _useContourMask ? "ON" : "OFF", _useContourMask ? Color.LightGreen : Color.Gray),
+            ("F4 - DistField", _showDistanceField ? "ON" : "OFF", _showDistanceField ? Color.LightGreen : Color.Gray),
+            ("", "", Color.Transparent), // Spacer
+            ("Layers", "", Color.White),
+            ("F5 - Floor", _showFloor ? "ON" : "OFF", _showFloor ? Color.LightGreen : Color.Gray),
+            ("F6 - IntWalls", _showInteriorWalls ? "ON" : "OFF", _showInteriorWalls ? Color.LightGreen : Color.Gray),
+            ("F7 - ExtWalls", _showExteriorWalls ? "ON" : "OFF", _showExteriorWalls ? Color.LightGreen : Color.Gray),
+            ("F8 - Player", _showPlayer ? "ON" : "OFF", _showPlayer ? Color.LightGreen : Color.Gray)
+        };
+
+        // Calculate panel dimensions
+        float maxWidth = 0;
+        foreach (var (label, value, _) in debugTexts)
+        {
+            if (string.IsNullOrEmpty(label)) continue;
+            var labelSize = _font.MeasureString(label);
+            var valueSize = string.IsNullOrEmpty(value) ? Vector2.Zero : _font.MeasureString(value);
+            var lineWidth = labelSize.X + (string.IsNullOrEmpty(value) ? 0 : 10 + valueSize.X);
+            if (lineWidth > maxWidth) maxWidth = lineWidth;
+        }
+
+        var panelPadding = 15;
+        var lineHeight = 20;
+        var panelWidth = maxWidth + panelPadding * 2;
+        var panelHeight = debugTexts.Length * lineHeight + panelPadding * 2;
+        var panelX = viewport.Width - panelWidth - 20;
+        var panelY = 20;
+
+        // Draw semi-transparent background panel
+        if (_px is not null)
+        {
+            var panelRect = new Rectangle((int)panelX, (int)panelY, (int)panelWidth, (int)panelHeight);
+            spriteBatch.Draw(_px, panelRect, new Color(0, 0, 0, 180));
+            
+            // Draw panel border
+            var borderColor = new Color(100, 100, 120);
+            var borderThickness = 2;
+            
+            // Top border
+            spriteBatch.Draw(_px, new Rectangle(panelRect.X, panelRect.Y, panelRect.Width, borderThickness), borderColor);
+            // Bottom border
+            spriteBatch.Draw(_px, new Rectangle(panelRect.X, panelRect.Bottom - borderThickness, panelRect.Width, borderThickness), borderColor);
+            // Left border
+            spriteBatch.Draw(_px, new Rectangle(panelRect.X, panelRect.Y, borderThickness, panelRect.Height), borderColor);
+            // Right border
+            spriteBatch.Draw(_px, new Rectangle(panelRect.Right - borderThickness, panelRect.Y, borderThickness, panelRect.Height), borderColor);
+        }
+
+        // Draw debug text lines
+        var currentY = panelY + panelPadding;
+        foreach (var (label, value, color) in debugTexts)
+        {
+            if (string.IsNullOrEmpty(label))
+            {
+                currentY += lineHeight;
+                continue;
+            }
+
+            var textX = panelX + panelPadding;
+            
+            if (string.IsNullOrEmpty(value))
+            {
+                // Header
+                spriteBatch.DrawString(_font, label, new Vector2(textX, currentY), color);
+            }
+            else
+            {
+                // Label: Value format
+                spriteBatch.DrawString(_font, label, new Vector2(textX, currentY), Color.LightGray);
+                var labelSize = _font.MeasureString(label);
+                spriteBatch.DrawString(_font, value, new Vector2(textX + labelSize.X + 10, currentY), color);
+            }
+            
+            currentY += lineHeight;
+        }
 
         spriteBatch.End();
     }

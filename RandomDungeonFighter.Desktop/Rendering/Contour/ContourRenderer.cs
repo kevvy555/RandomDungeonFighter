@@ -106,7 +106,13 @@ public sealed class ContourRenderer
             // All contours should be counter-clockwise for consistent stencil rendering
             EnsureCounterClockwise(smoothed);
             
-            var triangles = TriangulatePolygon(smoothed);
+            // Offset the contour to ensure it properly covers edge tiles
+            // Exterior contours: expand outward by 0.6 tiles
+            // Interior contours: shrink inward by 0.6 tiles
+            float offset = isExterior ? tileSize * 0.6f : -tileSize * 0.6f;
+            var offsetContour = OffsetContour(smoothed, offset);
+            
+            var triangles = TriangulatePolygon(offsetContour);
             if (triangles.Count == 0) continue;
 
             var vertices = new VertexPositionColor[triangles.Count];
@@ -133,9 +139,10 @@ public sealed class ContourRenderer
         var visitedEdges = new HashSet<(int x, int y, EdgeDir dir)>();
 
         // Scan all cells for starting edges
-        for (int y = 0; y < map.Height - 1; y++)
+        // Include cells at Width-1 and Height-1 since GetCellCase safely handles out-of-bounds samples
+        for (int y = 0; y < map.Height; y++)
         {
-            for (int x = 0; x < map.Width - 1; x++)
+            for (int x = 0; x < map.Width; x++)
             {
                 int cellCase = GetCellCase(map, x, y);
                 if (cellCase == 0 || cellCase == 15) continue; // No edges
@@ -257,9 +264,11 @@ public sealed class ContourRenderer
             // Find the edge we entered the new cell through
             var entryEdge = GetOppositeEdge(currentEdge);
             
-            // Get the case for the new cell
-            if (nx < 0 || ny < 0 || nx >= map.Width - 1 || ny >= map.Height - 1)
-                break; // Hit boundary
+            // Check if we've moved outside the valid cell grid
+            // Note: We allow cells at Width-1 and Height-1 because GetCellCase
+            // safely handles out-of-bounds samples (returns solid/1.0)
+            if (nx < 0 || ny < 0 || nx >= map.Width || ny >= map.Height)
+                break; // Hit actual boundary
             
             int newCase = GetCellCase(map, nx, ny);
             if (newCase == 0 || newCase == 15)
@@ -543,5 +552,44 @@ public sealed class ContourRenderer
         bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
 
         return !(hasNeg && hasPos);
+    }
+
+    /// <summary>
+    /// Offset a contour outward (positive) or inward (negative) along its normals.
+    /// </summary>
+    private List<Vector2> OffsetContour(List<Vector2> contour, float distance)
+    {
+        if (contour.Count < 3) return contour;
+
+        var offsetPoints = new List<Vector2>();
+
+        for (int i = 0; i < contour.Count; i++)
+        {
+            var prev = contour[(i - 1 + contour.Count) % contour.Count];
+            var curr = contour[i];
+            var next = contour[(i + 1) % contour.Count];
+
+            // Calculate edge normals
+            var edge1 = curr - prev;
+            var edge2 = next - curr;
+
+            // Perpendicular vectors (90° rotation, pointing outward for CCW contours)
+            var normal1 = new Vector2(-edge1.Y, edge1.X);
+            var normal2 = new Vector2(-edge2.Y, edge2.X);
+
+            // Normalize
+            if (normal1.Length() > 0.001f) normal1.Normalize();
+            if (normal2.Length() > 0.001f) normal2.Normalize();
+
+            // Average normal at this vertex
+            var avgNormal = (normal1 + normal2);
+            if (avgNormal.Length() > 0.001f) avgNormal.Normalize();
+            else avgNormal = normal1; // Fallback to edge normal
+
+            // Offset the point
+            offsetPoints.Add(curr + avgNormal * distance);
+        }
+
+        return offsetPoints;
     }
 }
