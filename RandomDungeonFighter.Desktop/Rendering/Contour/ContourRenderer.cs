@@ -52,8 +52,6 @@ public sealed class ContourRenderer
         var map = world.Map;
         var contours = ExtractContours(map, tileSize);
 
-        System.Diagnostics.Debug.WriteLine($"Drawing {contours.Count} contours");
-
         // Draw smoothed contours
         foreach (var contour in contours)
         {
@@ -163,8 +161,6 @@ public sealed class ContourRenderer
                 }
             }
         }
-
-        System.Diagnostics.Debug.WriteLine($"ExtractContours: {contours.Count} contours found");
 
         return contours;
     }

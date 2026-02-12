@@ -29,7 +29,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private ContourRenderer? _contour;
 
     private bool _useSdf = false;  // SDF disabled until shader pipeline is fixed
-    private bool _useContours = true; // Smooth contours enabled by default
+    private bool _useContours = false; // Smooth contours debug overlay disabled by default
     private bool _useContourMask = true; // Use contour mask to draw floor/walls
     private bool _showDistanceField = false;
     private bool _showFloor = true; // F5: Toggle floor rendering
@@ -41,6 +41,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private const float MinTileSize = 12f;
     private const float MaxTileSize = 200f;
     private const float ZoomStep = 4f;
+    private const float CameraSmoothing = 8f;
     private float _playerSizeMultiplier = 2; // Character size as fraction of tile (0.5 = half tile)
     private float _speedTilesPerSecond = 6f;
 
@@ -166,7 +167,9 @@ public sealed class DungeonPlaceholderScreen : IScreen
         desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
 
         // Small smoothing so it doesn't feel jittery.
-        _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, 0.20f);
+        var dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        var smoothing = 1f - MathF.Exp(-CameraSmoothing * dt);
+        _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
 
         var origin = -_cameraPx;
 
