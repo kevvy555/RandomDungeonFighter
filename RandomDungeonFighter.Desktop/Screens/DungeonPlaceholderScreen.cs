@@ -51,8 +51,8 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         _session = DungeonSessionStore.Current
                    ?? DungeonSessionStore.StartNew(Guid.Empty, new DungeonSessionConfig(
-                       Width: 64,
-                       Height: 40,
+                       Width: 128,
+                       Height: 80,
                        Seed: Environment.TickCount,
                        PlayerSpeedTilesPerSecond: _speedTilesPerSecond));
 

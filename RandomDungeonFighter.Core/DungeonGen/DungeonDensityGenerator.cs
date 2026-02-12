@@ -2,7 +2,13 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 
 public sealed class DungeonDensityGenerator
 {
-    public DungeonDensityMap Generate(int width, int height, int seed)
+    public DungeonDensityMap Generate(int width, int height, int seed, 
+        int minRoomSizeDivisor = 16, 
+        int maxRoomSizeDivisor = 8,
+        int minRoomRadius = 4,
+        int minMaxRoomRadius = 6,
+        int corridorDivisor = 3,
+        int minCorridorRadius = 2)
     {
         var rng = new Random(seed);
         var map = new DungeonDensityMap(width, height);
@@ -17,8 +23,8 @@ public sealed class DungeonDensityGenerator
 
         for (var i = 0; i < roomCount; i++)
         {
-            var rMin = Math.Max(4, Math.Min(width, height) / 16);
-            var rMax = Math.Max(6, Math.Min(width, height) / 8);
+            var rMin = Math.Max(minRoomRadius, Math.Min(width, height) / minRoomSizeDivisor);
+            var rMax = Math.Max(minMaxRoomRadius, Math.Min(width, height) / maxRoomSizeDivisor);
             if (rMax <= rMin) rMax = rMin + 1;
 
             var r = rng.Next(rMin, rMax);
@@ -36,7 +42,7 @@ public sealed class DungeonDensityGenerator
             {
                 var a = rooms[i - 1];
                 var b = rooms[i];
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(2, Math.Min(a.R, b.R) / 3), rng);
+                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(minCorridorRadius, Math.Min(a.R, b.R) / corridorDivisor), rng);
             }
 
             // Add a couple extra links for loops.
@@ -48,7 +54,7 @@ public sealed class DungeonDensityGenerator
                 if (i == j) continue;
                 var a = rooms[i];
                 var b = rooms[j];
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(2, Math.Min(a.R, b.R) / 4), rng);
+                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(minCorridorRadius, Math.Min(a.R, b.R) / (corridorDivisor + 1)), rng);
             }
         }
 
