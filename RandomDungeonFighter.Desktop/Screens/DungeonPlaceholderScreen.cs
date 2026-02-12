@@ -44,21 +44,19 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
     private KeyboardState _prevKeyboard;
     private int _prevScrollValue;
+    private MouseState _prevMouse;
+
+    // UI button area
+    private Rectangle _backButtonRect;
 
     public DungeonPlaceholderScreen(SpriteFont? font, Action backToLobby)
     {
         _font = font;
         _backToLobby = backToLobby;
 
-        // Force clear any cached session to ensure new dimensions are used
-        DungeonSessionStore.Current = null;
-        
+        // Use the session created in LobbyScreen (don't clear it!)
         _session = DungeonSessionStore.Current
-                   ?? DungeonSessionStore.StartNew(Guid.Empty, new DungeonSessionConfig(
-                       Width: 512,
-                       Height: 512,
-                       Seed: Environment.TickCount,
-                       PlayerSpeedTilesPerSecond: _speedTilesPerSecond));
+                   ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
         _world = _session.World;
     }
@@ -82,6 +80,16 @@ public sealed class DungeonPlaceholderScreen : IScreen
         if (scrollDelta != 0)
         {
             _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
+        }
+
+        // Check for button click
+        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        {
+            if (_backButtonRect.Contains(mouse.Position))
+            {
+                _backToLobby.Invoke();
+                return;
+            }
         }
 
         if (k.IsKeyDown(Keys.Back) && !_prevKeyboard.IsKeyDown(Keys.Back))
@@ -112,6 +120,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
         _prevKeyboard = k;
         _prevScrollValue = mouse.ScrollWheelValue;
+        _prevMouse = mouse;
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -356,7 +365,10 @@ public sealed class DungeonPlaceholderScreen : IScreen
         if (_font is null)
             return;
 
+        var mouse = Mouse.GetState();
+
         spriteBatch.Begin();
+        
         spriteBatch.DrawString(_font, "Dungeon", new Vector2(20, 20), Color.White);
         spriteBatch.DrawString(_font, $"Map Size: {_world.Map.Width}x{_world.Map.Height} | Tile Size: {_tileSize:F0}px", new Vector2(20, 35), Color.Yellow);
         spriteBatch.DrawString(_font, "WASD/Arrows to move. Esc/Backspace to return", new Vector2(20, 50), Color.LightGray);
@@ -365,6 +377,46 @@ public sealed class DungeonPlaceholderScreen : IScreen
             $"SDF(F1): {(_useSdf ? "ON" : "OFF")}  |  Contours(F2): {(_useContours ? "ON" : "OFF")}  |  Mask(F3): {(_useContourMask ? "ON" : "OFF")}  |  DistField(F4): {(_showDistanceField ? "ON" : "OFF")}",
             new Vector2(20, 80),
             Color.LightGray);
+
+        // Draw back to lobby button
+        var buttonText = "Back to Lobby";
+        var textSize = _font.MeasureString(buttonText);
+        var padding = 10;
+        var buttonX = 20;
+        var buttonY = 110;
+        
+        _backButtonRect = new Rectangle(
+            buttonX - padding,
+            buttonY - padding,
+            (int)textSize.X + padding * 2,
+            (int)textSize.Y + padding * 2);
+
+        var isHovered = _backButtonRect.Contains(mouse.Position);
+        var buttonColor = isHovered ? new Color(60, 60, 80) : new Color(40, 40, 60);
+        var textColor = isHovered ? Color.Yellow : Color.White;
+
+        // Draw button background
+        if (_px is not null)
+        {
+            spriteBatch.Draw(_px, _backButtonRect, buttonColor);
+            
+            // Draw button border
+            var borderColor = isHovered ? Color.Yellow : Color.Gray;
+            var borderThickness = isHovered ? 2 : 1;
+            
+            // Top border
+            spriteBatch.Draw(_px, new Rectangle(_backButtonRect.X, _backButtonRect.Y, _backButtonRect.Width, borderThickness), borderColor);
+            // Bottom border
+            spriteBatch.Draw(_px, new Rectangle(_backButtonRect.X, _backButtonRect.Bottom - borderThickness, _backButtonRect.Width, borderThickness), borderColor);
+            // Left border
+            spriteBatch.Draw(_px, new Rectangle(_backButtonRect.X, _backButtonRect.Y, borderThickness, _backButtonRect.Height), borderColor);
+            // Right border
+            spriteBatch.Draw(_px, new Rectangle(_backButtonRect.Right - borderThickness, _backButtonRect.Y, borderThickness, _backButtonRect.Height), borderColor);
+        }
+
+        // Draw button text
+        spriteBatch.DrawString(_font, buttonText, new Vector2(buttonX, buttonY), textColor);
+
         spriteBatch.End();
     }
 

@@ -23,7 +23,13 @@ public sealed class DungeonSession
     public static DungeonSession Create(Guid characterId, DungeonSessionConfig config)
     {
         var gen = new DungeonDensityGenerator();
-        var map = gen.Generate(config.Width, config.Height, config.Seed);
+        var map = gen.Generate2(
+            config.Width, 
+            config.Height, 
+            config.Seed,
+            config.RoomCount,
+            config.MinRoomSize / 2,  // Convert diameter to radius
+            config.MaxRoomSize / 2); // Convert diameter to radius
 
         var start = DungeonSpawn.FindFirstFloor(map);
         var world = new DungeonWorld(map, start.X + 0.5f, start.Y + 0.5f);

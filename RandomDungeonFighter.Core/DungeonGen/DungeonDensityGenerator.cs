@@ -3,12 +3,10 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 public sealed class DungeonDensityGenerator
 {
     public DungeonDensityMap Generate(int width, int height, int seed, 
-        int minRoomSizeDivisor = 16, 
-        int maxRoomSizeDivisor = 8,
         int minRoomRadius = 4,
-        int minMaxRoomRadius = 6,
-        int corridorDivisor = 3,
-        int minCorridorRadius = 2)
+        int maxRoomRadius = 12,
+        int minCorridorRadius = 2,
+        int maxCorridorRadius = 6)
     {
         var rng = new Random(seed);
         var map = new DungeonDensityMap(width, height);
@@ -18,16 +16,13 @@ public sealed class DungeonDensityGenerator
             map.Density[i] = 1f;
 
         // Phase-2: carve a few round rooms, then connect them with curved (piecewise) corridors.
-        var roomCount = Math.Clamp((width * height) / 500, 4, 100); // Increased max from 10 to 100
+        var roomCount = Math.Clamp((width * height) / 500, 4, 100);
         var rooms = new List<(int X, int Y, int R)>(roomCount);
 
         for (var i = 0; i < roomCount; i++)
         {
-            var rMin = Math.Max(minRoomRadius, Math.Min(width, height) / minRoomSizeDivisor);
-            var rMax = Math.Max(minMaxRoomRadius, Math.Min(width, height) / maxRoomSizeDivisor);
-            if (rMax <= rMin) rMax = rMin + 1;
-
-            var r = rng.Next(rMin, rMax);
+            // Use absolute room sizes
+            var r = rng.Next(minRoomRadius, maxRoomRadius + 1);
             var cx = rng.Next(r + 1, Math.Max(r + 2, width - r - 1));
             var cy = rng.Next(r + 1, Math.Max(r + 2, height - r - 1));
 
@@ -42,7 +37,8 @@ public sealed class DungeonDensityGenerator
             {
                 var a = rooms[i - 1];
                 var b = rooms[i];
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(minCorridorRadius, Math.Min(a.R, b.R) / corridorDivisor), rng);
+                var corridorRadius = rng.Next(minCorridorRadius, maxCorridorRadius + 1);
+                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: corridorRadius, rng);
             }
 
             // Add a couple extra links for loops.
@@ -54,7 +50,68 @@ public sealed class DungeonDensityGenerator
                 if (i == j) continue;
                 var a = rooms[i];
                 var b = rooms[j];
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: Math.Max(minCorridorRadius, Math.Min(a.R, b.R) / (corridorDivisor + 1)), rng);
+                var corridorRadius = rng.Next(minCorridorRadius, maxCorridorRadius + 1);
+                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: corridorRadius, rng);
+            }
+        }
+
+        return map;
+    }
+
+    public DungeonDensityMap Generate2(int width, int height, int seed, 
+        int roomCount = 20,
+        int minRoomRadius = 4,
+        int maxRoomRadius = 12)
+    {
+        var rng = new Random(seed);
+        var map = new DungeonDensityMap(width, height);
+
+        // Start fully solid.
+        for (var i = 0; i < map.Density.Length; i++)
+            map.Density[i] = 1f;
+
+        var rooms = new List<(int X, int Y, int R)>(roomCount);
+        
+        // Calculate optimal room size based on map area and requested room count
+        var mapArea = width * height;
+        var targetCoverage = 0.4f; // Aim to cover 40% of map with rooms
+        var targetRoomArea = (mapArea * targetCoverage) / roomCount;
+        var optimalRadius = (int)Math.Sqrt(targetRoomArea / Math.PI);
+        
+        // Clamp to user's min/max preferences
+        var effectiveMinRadius = Math.Max(2, Math.Min(minRoomRadius, optimalRadius));
+        var effectiveMaxRadius = Math.Max(effectiveMinRadius + 1, Math.Min(maxRoomRadius, optimalRadius + 4));
+
+        int attempts = 0;
+        int maxAttempts = roomCount * 20; // Prevent infinite loops
+
+        while (rooms.Count < roomCount && attempts < maxAttempts)
+        {
+            attempts++;
+            
+            var r = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1);
+            var cx = rng.Next(r + 2, Math.Max(r + 3, width - r - 2));
+            var cy = rng.Next(r + 2, Math.Max(r + 3, height - r - 2));
+
+            // Check if this room overlaps any existing room
+            var overlaps = false;
+            foreach (var existing in rooms)
+            {
+                var dx = cx - existing.X;
+                var dy = cy - existing.Y;
+                var distSq = (dx * dx) + (dy * dy);
+                var minDist = r + existing.R + 1; // +1 for spacing
+                if (distSq < minDist * minDist)
+                {
+                    overlaps = true;
+                    break;
+                }
+            }
+
+            if (!overlaps)
+            {
+                rooms.Add((cx, cy, r));
+                CarveCircle(map, cx, cy, r);
             }
         }
 
