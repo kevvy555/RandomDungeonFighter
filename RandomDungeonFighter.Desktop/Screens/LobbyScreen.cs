@@ -30,7 +30,13 @@ public sealed class LobbyScreen : IScreen
     private int _roomCount = 20;
     private int _minRoomSize = 8;   // Diameter (full width)
     private int _maxRoomSize = 24;  // Diameter (full width)
-    
+
+    // Room type toggles
+    private bool _enableCircles = true;
+    private bool _enableSquares = true;
+    private bool _enableRectangles = true;
+    private bool _enablePolygons = true;
+
     // UI state
     private enum SettingMode { CharacterSelect, DungeonSettings }
     private SettingMode _mode = SettingMode.CharacterSelect;
@@ -39,6 +45,12 @@ public sealed class LobbyScreen : IScreen
     // Slider interaction
     private int _draggedSliderIndex = -1; // -1 means no slider is being dragged
     private Texture2D? _px;
+    
+    // Checkbox bounds for click detection
+    private Rectangle _circlesCheckbox;
+    private Rectangle _squaresCheckbox;
+    private Rectangle _rectanglesCheckbox;
+    private Rectangle _polygonsCheckbox;
 
     public LobbyScreen(DesktopApiClient api, SpriteFont? font, Action startDungeon)
     {
@@ -105,6 +117,20 @@ public sealed class LobbyScreen : IScreen
                 _draggedSliderIndex = -1;
             }
 
+            // Handle checkbox clicks in Update (before _prevMouse is updated)
+            if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+            {
+                // Check which checkbox was clicked using bounds set during Draw
+                if (_circlesCheckbox.Contains(mouse.Position))
+                    _enableCircles = !_enableCircles;
+                if (_squaresCheckbox.Contains(mouse.Position))
+                    _enableSquares = !_enableSquares;
+                if (_rectanglesCheckbox.Contains(mouse.Position))
+                    _enableRectangles = !_enableRectangles;
+                if (_polygonsCheckbox.Contains(mouse.Position))
+                    _enablePolygons = !_enablePolygons;
+            }
+
             if (WasPressed(k, Keys.Down))
                 _settingIndex = Math.Min(_settingIndex + 1, 4); // 5 settings total
 
@@ -150,7 +176,11 @@ public sealed class LobbyScreen : IScreen
                         PlayerSpeedTilesPerSecond: 6f,
                         RoomCount: _roomCount,
                         MinRoomSize: _minRoomSize,
-                        MaxRoomSize: _maxRoomSize));
+                        MaxRoomSize: _maxRoomSize,
+                        EnableCircles: _enableCircles,
+                        EnableSquares: _enableSquares,
+                        EnableRectangles: _enableRectangles,
+                        EnablePolygons: _enablePolygons));
 
                 _startDungeon();
             }
@@ -236,7 +266,21 @@ public sealed class LobbyScreen : IScreen
             DrawSlider(spriteBatch, mouse, 4, "Max Room Size", _maxRoomSize, _minRoomSize + 2, 60, sliderX, y, sliderWidth);
             y += 50;
 
-            y += 20;
+            // Room Type Toggles
+            y += 10;
+            spriteBatch.DrawString(_font, "Room Types:", new Vector2(20, y), Color.White);
+            y += 30;
+            
+            _circlesCheckbox = DrawCheckbox(spriteBatch, mouse, "Circles", _enableCircles, 40, y);
+            y += 30;
+            _squaresCheckbox = DrawCheckbox(spriteBatch, mouse, "Squares", _enableSquares, 40, y);
+            y += 30;
+            _rectanglesCheckbox = DrawCheckbox(spriteBatch, mouse, "Rectangles", _enableRectangles, 40, y);
+            y += 30;
+            _polygonsCheckbox = DrawCheckbox(spriteBatch, mouse, "Polygons", _enablePolygons, 40, y);
+            y += 30;
+
+            y += 10;
             spriteBatch.DrawString(_font, "Note: More rooms = smaller individual room sizes", new Vector2(20, y), Color.Gray);
         }
 
@@ -335,6 +379,40 @@ public sealed class LobbyScreen : IScreen
         var valueText = $"{currentValue}";
         var valueSize = _font.MeasureString(valueText);
         spriteBatch.DrawString(_font, valueText, new Vector2(sliderX + sliderWidth + 10, y), labelColor);
+    }
+
+    private Rectangle DrawCheckbox(SpriteBatch spriteBatch, MouseState mouse, string label, bool isChecked, float x, float y)
+    {
+        if (_px is null || _font is null)
+            return Rectangle.Empty;
+
+        var labelColor = Color.White;
+        spriteBatch.DrawString(_font, label, new Vector2(x, y), labelColor);
+
+        var boxSize = 20f;
+        var boxX = x + 200;
+        var boxY = y - 2;
+
+        var checkboxRect = new Rectangle((int)boxX, (int)boxY, (int)boxSize, (int)boxSize);
+        var isHovered = checkboxRect.Contains(mouse.Position);
+
+        // Draw the checkbox background
+        var checkboxColor = isHovered ? new Color(80, 80, 90) : new Color(60, 60, 70);
+        spriteBatch.Draw(_px, checkboxRect, checkboxColor);
+
+        // Draw border
+        DrawRectBorder(spriteBatch, checkboxRect, isHovered ? Color.Yellow : Color.Gray, 2);
+
+        // Draw the checkmark if enabled
+        if (isChecked)
+        {
+            var checkSize = (int)(boxSize * 0.6f);
+            var checkX = (int)(boxX + (boxSize - checkSize) / 2);
+            var checkY = (int)(boxY + (boxSize - checkSize) / 2);
+            spriteBatch.Draw(_px, new Rectangle(checkX, checkY, checkSize, checkSize), Color.LimeGreen);
+        }
+
+        return checkboxRect;
     }
 
     private void DrawRectBorder(SpriteBatch spriteBatch, Rectangle rect, Color color, int thickness)

@@ -61,7 +61,11 @@ public sealed class DungeonDensityGenerator
     public DungeonDensityMap Generate2(int width, int height, int seed, 
         int roomCount = 20,
         int minRoomRadius = 4,
-        int maxRoomRadius = 12)
+        int maxRoomRadius = 12,
+        bool enableCircles = true,
+        bool enableSquares = true,
+        bool enableRectangles = true,
+        bool enablePolygons = true)
     {
         var rng = new Random(seed);
         var map = new DungeonDensityMap(width, height);
@@ -69,6 +73,22 @@ public sealed class DungeonDensityGenerator
         // Start fully solid.
         for (var i = 0; i < map.Density.Length; i++)
             map.Density[i] = 1f;
+
+        // Build list of enabled room shapes
+        var enabledShapes = new List<RoomShape>();
+        if (enableCircles) enabledShapes.Add(RoomShape.Circle);
+        if (enableSquares) enabledShapes.Add(RoomShape.Square);
+        if (enableRectangles) enabledShapes.Add(RoomShape.Rectangle);
+        if (enablePolygons) enabledShapes.Add(RoomShape.Polygon);
+
+        // Fallback to all shapes if none are enabled
+        if (enabledShapes.Count == 0)
+        {
+            enabledShapes.Add(RoomShape.Circle);
+            enabledShapes.Add(RoomShape.Square);
+            enabledShapes.Add(RoomShape.Rectangle);
+            enabledShapes.Add(RoomShape.Polygon);
+        }
 
         var rooms = new List<(int X, int Y, int W, int H, RoomShape Shape)>(roomCount);
         
@@ -89,9 +109,8 @@ public sealed class DungeonDensityGenerator
         {
             attempts++;
             
-            // Randomly choose room shape
-            var shapeChoice = rng.Next(3);
-            var shape = (RoomShape)shapeChoice;
+            // Randomly choose from enabled room shapes
+            var shape = enabledShapes[rng.Next(enabledShapes.Count)];
             
             int w, h, cx, cy;
             
@@ -114,13 +133,21 @@ public sealed class DungeonDensityGenerator
                     break;
                     
                 case RoomShape.Rectangle:
-                default:
                     var w1 = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1) * 2;
                     var h1 = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1) * 2;
                     w = w1;
                     h = h1;
                     cx = rng.Next(w / 2 + 2, Math.Max(w / 2 + 3, width - w / 2 - 2));
                     cy = rng.Next(h / 2 + 2, Math.Max(h / 2 + 3, height - h / 2 - 2));
+                    break;
+                    
+                case RoomShape.Polygon:
+                default:
+                    var polyRadius = rng.Next(effectiveMinRadius, effectiveMaxRadius + 1);
+                    w = polyRadius * 2;
+                    h = polyRadius * 2;
+                    cx = rng.Next(polyRadius + 2, Math.Max(polyRadius + 3, width - polyRadius - 2));
+                    cy = rng.Next(polyRadius + 2, Math.Max(polyRadius + 3, height - polyRadius - 2));
                     break;
             }
 
@@ -148,6 +175,9 @@ public sealed class DungeonDensityGenerator
                     case RoomShape.Rectangle:
                         CarveRectangle(map, cx, cy, w, h);
                         break;
+                    case RoomShape.Polygon:
+                        CarvePolygon(map, cx, cy, w / 2, rng);
+                        break;
                 }
             }
         }
@@ -159,7 +189,8 @@ public sealed class DungeonDensityGenerator
     {
         Circle = 0,
         Square = 1,
-        Rectangle = 2
+        Rectangle = 2,
+        Polygon = 3
     }
 
     private static bool RoomsOverlap(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2)
@@ -194,6 +225,94 @@ public sealed class DungeonDensityGenerator
             for (var x = minX; x <= maxX; x++)
             {
                 map.At(x, y) = -1f;
+            }
+        }
+    }
+
+    private static void CarvePolygon(DungeonDensityMap map, int cx, int cy, int radius, Random rng)
+    {
+        // Generate a random convex polygon with 5-8 sides
+        var sides = rng.Next(5, 9);
+        var vertices = new List<(int X, int Y)>(sides);
+        
+        // Random starting angle
+        var startAngle = rng.NextDouble() * 2 * Math.PI;
+        
+        for (var i = 0; i < sides; i++)
+        {
+            var angle = startAngle + (i * 2 * Math.PI / sides);
+            
+            // Add some randomness to the radius for each vertex (80%-100% of max radius)
+            var vertexRadius = radius * (0.8 + (rng.NextDouble() * 0.2));
+            
+            var x = (int)Math.Round(cx + (vertexRadius * Math.Cos(angle)));
+            var y = (int)Math.Round(cy + (vertexRadius * Math.Sin(angle)));
+            
+            vertices.Add((x, y));
+        }
+        
+        // Fill the polygon using scanline algorithm
+        FillPolygon(map, vertices);
+    }
+
+    private static void FillPolygon(DungeonDensityMap map, List<(int X, int Y)> vertices)
+    {
+        if (vertices.Count < 3)
+            return;
+
+        // Find bounding box
+        var minY = int.MaxValue;
+        var maxY = int.MinValue;
+        
+        foreach (var (_, y) in vertices)
+        {
+            minY = Math.Min(minY, y);
+            maxY = Math.Max(maxY, y);
+        }
+
+        minY = Math.Max(0, minY);
+        maxY = Math.Min(map.Height - 1, maxY);
+
+        // Scanline fill
+        for (var y = minY; y <= maxY; y++)
+        {
+            var intersections = new List<int>();
+            
+            // Find all edge intersections for this scanline
+            for (var i = 0; i < vertices.Count; i++)
+            {
+                var v1 = vertices[i];
+                var v2 = vertices[(i + 1) % vertices.Count];
+                
+                var y1 = v1.Y;
+                var y2 = v2.Y;
+                
+                // Check if edge crosses this scanline
+                if ((y1 <= y && y < y2) || (y2 <= y && y < y1))
+                {
+                    var x1 = v1.X;
+                    var x2 = v2.X;
+                    
+                    // Calculate x intersection
+                    var t = (y - y1) / (double)(y2 - y1);
+                    var x = (int)Math.Round(x1 + (t * (x2 - x1)));
+                    
+                    intersections.Add(x);
+                }
+            }
+            
+            // Sort intersections and fill between pairs
+            intersections.Sort();
+            
+            for (var i = 0; i < intersections.Count - 1; i += 2)
+            {
+                var x1 = Math.Max(0, intersections[i]);
+                var x2 = Math.Min(map.Width - 1, intersections[i + 1]);
+                
+                for (var x = x1; x <= x2; x++)
+                {
+                    map.At(x, y) = -1f;
+                }
             }
         }
     }

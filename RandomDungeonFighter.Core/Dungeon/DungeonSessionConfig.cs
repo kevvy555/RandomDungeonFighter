@@ -7,5 +7,9 @@ public sealed record DungeonSessionConfig(
     float PlayerSpeedTilesPerSecond,
     int RoomCount = 20,
     int MinRoomSize = 8,
-    int MaxRoomSize = 24
+    int MaxRoomSize = 24,
+    bool EnableCircles = true,
+    bool EnableSquares = true,
+    bool EnableRectangles = true,
+    bool EnablePolygons = true
 );
