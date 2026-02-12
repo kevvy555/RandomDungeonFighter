@@ -33,7 +33,9 @@ public sealed class DungeonSession
             config.EnableCircles,
             config.EnableSquares,
             config.EnableRectangles,
-            config.EnablePolygons);
+            config.EnablePolygons,
+            config.MinPassageWidth,
+            config.MaxPassageWidth);
 
         var start = DungeonSpawn.FindFirstFloor(map);
         var world = new DungeonWorld(map, start.X + 0.5f, start.Y + 0.5f);

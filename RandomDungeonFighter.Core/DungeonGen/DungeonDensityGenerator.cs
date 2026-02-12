@@ -65,7 +65,9 @@ public sealed class DungeonDensityGenerator
         bool enableCircles = true,
         bool enableSquares = true,
         bool enableRectangles = true,
-        bool enablePolygons = true)
+        bool enablePolygons = true,
+        int minPassageWidth = 2,
+        int maxPassageWidth = 6)
     {
         var rng = new Random(seed);
         var map = new DungeonDensityMap(width, height);
@@ -180,6 +182,12 @@ public sealed class DungeonDensityGenerator
                         break;
                 }
             }
+        }
+
+        // Connect rooms with passages
+        if (rooms.Count >= 2)
+        {
+            ConnectRooms(map, rooms, rng, minPassageWidth, maxPassageWidth);
         }
 
         return map;
@@ -333,6 +341,146 @@ public sealed class DungeonDensityGenerator
                 var dx = x - cx;
                 if ((dx * dx) + (dy * dy) <= r2)
                     map.At(x, y) = -1f;
+            }
+        }
+    }
+
+    private static void ConnectRooms(DungeonDensityMap map, List<(int X, int Y, int W, int H, RoomShape Shape)> rooms, Random rng, int minPassageWidth, int maxPassageWidth)
+    {
+        if (rooms.Count < 2)
+            return;
+
+        // Create a minimum spanning tree to ensure all rooms are connected
+        var connected = new HashSet<int> { 0 }; // Start with first room
+        var unconnected = new HashSet<int>();
+        for (var i = 1; i < rooms.Count; i++)
+            unconnected.Add(i);
+
+        // Connect all rooms with minimum spanning tree approach
+        while (unconnected.Count > 0)
+        {
+            int bestFrom = -1, bestTo = -1;
+            double bestDist = double.MaxValue;
+
+            // Find shortest connection between connected and unconnected rooms
+            foreach (var from in connected)
+            {
+                foreach (var to in unconnected)
+                {
+                    var dist = GetRoomDistance(rooms[from], rooms[to]);
+                    if (dist < bestDist)
+                    {
+                        bestDist = dist;
+                        bestFrom = from;
+                        bestTo = to;
+                    }
+                }
+            }
+
+            if (bestFrom >= 0 && bestTo >= 0)
+            {
+                // Create passage between these rooms
+                CreatePassage(map, rooms[bestFrom], rooms[bestTo], rng, minPassageWidth, maxPassageWidth);
+                connected.Add(bestTo);
+                unconnected.Remove(bestTo);
+            }
+        }
+
+        // Add some extra random connections for loops (10-20% of room count)
+        var extraConnections = Math.Max(1, rooms.Count / 8);
+        for (var i = 0; i < extraConnections; i++)
+        {
+            var from = rng.Next(rooms.Count);
+            var to = rng.Next(rooms.Count);
+            if (from != to)
+            {
+                CreatePassage(map, rooms[from], rooms[to], rng, minPassageWidth, maxPassageWidth);
+            }
+        }
+    }
+
+    private static double GetRoomDistance((int X, int Y, int W, int H, RoomShape Shape) room1, (int X, int Y, int W, int H, RoomShape Shape) room2)
+    {
+        var dx = room1.X - room2.X;
+        var dy = room1.Y - room2.Y;
+        return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private static void CreatePassage(DungeonDensityMap map, (int X, int Y, int W, int H, RoomShape Shape) room1, (int X, int Y, int W, int H, RoomShape Shape) room2, Random rng, int minPassageWidth, int maxPassageWidth)
+    {
+        // Calculate passage width (capped at 50% of smallest room dimension)
+        var minDim1 = Math.Min(room1.W, room1.H);
+        var minDim2 = Math.Min(room2.W, room2.H);
+        var maxAllowedWidth = Math.Min(minDim1, minDim2) / 2;
+        var effectiveMaxWidth = Math.Min(maxPassageWidth, maxAllowedWidth);
+        var effectiveMinWidth = Math.Min(minPassageWidth, effectiveMaxWidth);
+        var passageWidth = rng.Next(effectiveMinWidth, effectiveMaxWidth + 1);
+
+        // Create straight passage from room1 center to room2 center
+        CarveStraightPassage(map, room1.X, room1.Y, room2.X, room2.Y, passageWidth);
+    }
+
+    private static void CarveStraightPassage(DungeonDensityMap map, int x1, int y1, int x2, int y2, int width)
+    {
+        var halfWidth = width / 2;
+
+        // Use L-shaped passage (horizontal then vertical or vice versa)
+        var useHorizontalFirst = Random.Shared.Next(2) == 0;
+
+        if (useHorizontalFirst)
+        {
+            // Horizontal segment from x1 to x2 at y1
+            var minX = Math.Min(x1, x2);
+            var maxX = Math.Max(x1, x2);
+            for (var x = minX; x <= maxX; x++)
+            {
+                for (var dy = -halfWidth; dy <= halfWidth; dy++)
+                {
+                    var y = y1 + dy;
+                    if (y >= 0 && y < map.Height)
+                        map.At(x, y) = -1f;
+                }
+            }
+
+            // Vertical segment from y1 to y2 at x2
+            var minY = Math.Min(y1, y2);
+            var maxY = Math.Max(y1, y2);
+            for (var y = minY; y <= maxY; y++)
+            {
+                for (var dx = -halfWidth; dx <= halfWidth; dx++)
+                {
+                    var x = x2 + dx;
+                    if (x >= 0 && x < map.Width)
+                        map.At(x, y) = -1f;
+                }
+            }
+        }
+        else
+        {
+            // Vertical segment from y1 to y2 at x1
+            var minY = Math.Min(y1, y2);
+            var maxY = Math.Max(y1, y2);
+            for (var y = minY; y <= maxY; y++)
+            {
+                for (var dx = -halfWidth; dx <= halfWidth; dx++)
+                {
+                    var x = x1 + dx;
+                    if (x >= 0 && x < map.Width)
+                        map.At(x, y) = -1f;
+                }
+            }
+
+            // Horizontal segment from x1 to x2 at y2
+            var minX = Math.Min(x1, x2);
+            var maxX = Math.Max(x1, x2);
+            for (var x = minX; x <= maxX; x++)
+            {
+                for (var dy = -halfWidth; dy <= halfWidth; dy++)
+                {
+                    var y = y2 + dy;
+                    if (y >= 0 && y < map.Height)
+                        map.At(x, y) = -1f;
+                }
             }
         }
     }

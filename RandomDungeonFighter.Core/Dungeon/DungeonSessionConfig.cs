@@ -11,5 +11,7 @@ public sealed record DungeonSessionConfig(
     bool EnableCircles = true,
     bool EnableSquares = true,
     bool EnableRectangles = true,
-    bool EnablePolygons = true
+    bool EnablePolygons = true,
+    int MinPassageWidth = 2,
+    int MaxPassageWidth = 6
 );

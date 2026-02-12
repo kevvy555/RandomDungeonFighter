@@ -36,6 +36,10 @@ public sealed class LobbyScreen : IScreen
     private bool _enableSquares = true;
     private bool _enableRectangles = true;
     private bool _enablePolygons = true;
+    
+    // Passage settings
+    private int _minPassageWidth = 2;
+    private int _maxPassageWidth = 6;
 
     // UI state
     private enum SettingMode { CharacterSelect, DungeonSettings }
@@ -132,7 +136,7 @@ public sealed class LobbyScreen : IScreen
             }
 
             if (WasPressed(k, Keys.Down))
-                _settingIndex = Math.Min(_settingIndex + 1, 4); // 5 settings total
+                _settingIndex = Math.Min(_settingIndex + 1, 6); // 7 settings total (5 room + 2 passage)
 
             if (WasPressed(k, Keys.Up))
                 _settingIndex = Math.Max(_settingIndex - 1, 0);
@@ -161,6 +165,12 @@ public sealed class LobbyScreen : IScreen
                     case 4: // Max Room Size (diameter)
                         _maxRoomSize = Math.Clamp(_maxRoomSize + delta, _minRoomSize + 2, 60);
                         break;
+                    case 5: // Min Passage Width
+                        _minPassageWidth = Math.Clamp(_minPassageWidth + delta, 1, _maxPassageWidth - 1);
+                        break;
+                    case 6: // Max Passage Width
+                        _maxPassageWidth = Math.Clamp(_maxPassageWidth + delta, _minPassageWidth + 1, 20);
+                        break;
                 }
             }
 
@@ -180,7 +190,9 @@ public sealed class LobbyScreen : IScreen
                         EnableCircles: _enableCircles,
                         EnableSquares: _enableSquares,
                         EnableRectangles: _enableRectangles,
-                        EnablePolygons: _enablePolygons));
+                        EnablePolygons: _enablePolygons,
+                        MinPassageWidth: _minPassageWidth,
+                        MaxPassageWidth: _maxPassageWidth));
 
                 _startDungeon();
             }
@@ -280,6 +292,15 @@ public sealed class LobbyScreen : IScreen
             _polygonsCheckbox = DrawCheckbox(spriteBatch, mouse, "Polygons", _enablePolygons, 40, y);
             y += 30;
 
+            // Passage Settings
+            y += 10;
+            spriteBatch.DrawString(_font, "Passage Settings:", new Vector2(20, y), Color.White);
+            y += 30;
+            DrawSlider(spriteBatch, mouse, 5, "Min Passage Width", _minPassageWidth, 1, _maxPassageWidth - 1, sliderX, y, sliderWidth);
+            y += 50;
+            DrawSlider(spriteBatch, mouse, 6, "Max Passage Width", _maxPassageWidth, _minPassageWidth + 1, 20, sliderX, y, sliderWidth);
+            y += 50;
+
             y += 10;
             spriteBatch.DrawString(_font, "Note: More rooms = smaller individual room sizes", new Vector2(20, y), Color.Gray);
         }
@@ -355,6 +376,12 @@ public sealed class LobbyScreen : IScreen
                         break;
                     case 4: 
                         _maxRoomSize = Math.Max(newValue, _minRoomSize + 2);
+                        break;
+                    case 5: 
+                        _minPassageWidth = Math.Min(newValue, _maxPassageWidth);
+                        break;
+                    case 6:
+                        _maxPassageWidth = Math.Max(newValue, _minPassageWidth);
                         break;
                 }
             }
