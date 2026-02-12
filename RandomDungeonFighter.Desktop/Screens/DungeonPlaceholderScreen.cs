@@ -193,11 +193,27 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 DepthBufferEnable = false
             };
 
-            device.DepthStencilState = stencilWrite;
+            var stencilClear = new DepthStencilState
+            {
+                StencilEnable = true,
+                StencilFunction = CompareFunction.Always,
+                StencilPass = StencilOperation.Replace,
+                ReferenceStencil = 0,  // Clear back to 0
+                StencilMask = 0xFF,
+                StencilWriteMask = 0xFF,
+                DepthBufferEnable = false
+            };
+
             device.BlendState = BlendState.Opaque;
             device.RasterizerState = RasterizerState.CullNone;
 
-            _contour.DrawStencilMask(_world, origin, _tileSize);
+            // First pass: fill exterior contours with stencil value 1
+            device.DepthStencilState = stencilWrite;
+            _contour.DrawStencilMask(_world, origin, _tileSize, isExterior: true);
+
+            // Second pass: clear interior island contours back to stencil value 0 (creating holes)
+            device.DepthStencilState = stencilClear;
+            _contour.DrawStencilMask(_world, origin, _tileSize, isExterior: false);
 
             var stencilInside = new DepthStencilState
             {
@@ -217,13 +233,17 @@ public sealed class DungeonPlaceholderScreen : IScreen
                 DepthBufferEnable = false
             };
 
-            // Draw floor only inside contour
+            // Draw floor only inside contour where tiles are walkable
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
             if (_px is not null)
             {
                 for (var y = 0; y < map.Height; y++)
                 for (var x = 0; x < map.Width; x++)
                 {
+                    var isSolid = map.Sample(x, y) > 0;
+                    if (isSolid)
+                        continue; // Skip walls, only draw floor
+
                     var r = new Rectangle(
                         (int)(origin.X + (x * _tileSize)),
                         (int)(origin.Y + (y * _tileSize)),
@@ -239,7 +259,33 @@ public sealed class DungeonPlaceholderScreen : IScreen
             }
             spriteBatch.End();
 
-            // Draw rock only outside contour
+            // Draw interior walls (solid tiles inside the walkable contour)
+            spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var isSolid = map.Sample(x, y) > 0;
+                    if (!isSolid)
+                        continue; // Skip floor, only draw walls
+
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _wallTex;
+                    if (tex is not null)
+                        spriteBatch.Draw(tex, r, Color.White);
+                    else
+                        spriteBatch.Draw(_px, r, new Color(35, 35, 45));
+                }
+            }
+            spriteBatch.End();
+
+            // Draw exterior walls (outside contour)
             spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
             if (_px is not null)
             {
@@ -299,6 +345,9 @@ public sealed class DungeonPlaceholderScreen : IScreen
             else if (_px is not null)
                 spriteBatch.Draw(_px, playerRect, Color.Orange);
             spriteBatch.End();
+
+            // Reset depth stencil state before drawing contours
+            device.DepthStencilState = DepthStencilState.None;
 
             if (_useContours)
             {

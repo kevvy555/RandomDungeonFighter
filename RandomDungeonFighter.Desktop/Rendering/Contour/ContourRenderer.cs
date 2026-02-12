@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Application.DungeonGen;
 
@@ -51,6 +52,8 @@ public sealed class ContourRenderer
         var map = world.Map;
         var contours = ExtractContours(map, tileSize);
 
+        System.Diagnostics.Debug.WriteLine($"Drawing {contours.Count} contours");
+
         // Draw smoothed contours
         foreach (var contour in contours)
         {
@@ -61,7 +64,7 @@ public sealed class ContourRenderer
         }
     }
 
-    public void DrawStencilMask(DungeonWorld world, Vector2 origin, float tileSize)
+    public void DrawStencilMask(DungeonWorld world, Vector2 origin, float tileSize, bool isExterior)
     {
         EnsureBasicEffect();
 
@@ -74,12 +77,35 @@ public sealed class ContourRenderer
         _basicEffect.Projection = Matrix.CreateOrthographicOffCenter(
             0, viewport.Width, viewport.Height, 0, 0, 1);
 
-        foreach (var contour in contours)
+        // Sort contours by area to identify exterior vs interior
+        // Larger contours are likely exterior boundaries, smaller ones are interior islands
+        var contoursWithArea = contours
+            .Select(c => new { Contour = c, Area = MathF.Abs(SignedArea(c)) })
+            .OrderByDescending(x => x.Area)
+            .ToList();
+
+        if (contoursWithArea.Count == 0) return;
+
+        // The largest contour is the main exterior boundary
+        var largestArea = contoursWithArea[0].Area;
+        var areaThreshold = largestArea * 0.5f; // Contours > 50% of largest are considered exterior
+
+        foreach (var item in contoursWithArea)
         {
+            var contour = item.Contour;
             if (contour.Count < 3) continue;
 
+            // Determine if this is exterior or interior based on relative size
+            bool isThisExterior = item.Area > areaThreshold;
+
+            // Only render contours matching the requested type
+            if (isThisExterior != isExterior) continue;
+
             var smoothed = SmoothContour(contour, iterations: 2);
+            
+            // All contours should be counter-clockwise for consistent stencil rendering
             EnsureCounterClockwise(smoothed);
+            
             var triangles = TriangulatePolygon(smoothed);
             if (triangles.Count == 0) continue;
 
@@ -115,11 +141,15 @@ public sealed class ContourRenderer
                 if (cellCase == 0 || cellCase == 15) continue; // No edges
 
                 var edges = GetCellEdges(cellCase);
+
                 foreach (var edge in edges)
                 {
-                    if (!visitedEdges.Add((x, y, edge))) continue;
+                    // Check if this edge has already been visited
+                    if (visitedEdges.Contains((x, y, edge))) 
+                        continue;
 
                     // Start tracing a new contour from this edge
+                    // The tracing will mark both sides of edges as visited
                     var contour = TraceContour(map, x, y, edge, visitedEdges, tileSize);
                     if (contour.Count > 2)
                         contours.Add(contour);
@@ -127,7 +157,31 @@ public sealed class ContourRenderer
             }
         }
 
+        System.Diagnostics.Debug.WriteLine($"ExtractContours: {contours.Count} contours found");
+
         return contours;
+    }
+
+    /// <summary>
+    /// Mark the opposite side of an edge as visited to prevent tracing the same contour twice.
+    /// </summary>
+    private void MarkOppositeEdge(HashSet<(int, int, EdgeDir)> visitedEdges, int x, int y, EdgeDir edge)
+    {
+        switch (edge)
+        {
+            case EdgeDir.North:
+                visitedEdges.Add((x, y - 1, EdgeDir.South));
+                break;
+            case EdgeDir.South:
+                visitedEdges.Add((x, y + 1, EdgeDir.North));
+                break;
+            case EdgeDir.East:
+                visitedEdges.Add((x + 1, y, EdgeDir.West));
+                break;
+            case EdgeDir.West:
+                visitedEdges.Add((x - 1, y, EdgeDir.East));
+                break;
+        }
     }
 
     /// <summary>
@@ -146,11 +200,13 @@ public sealed class ContourRenderer
     /// <summary>
     /// Get edge directions for a given marching squares case.
     /// Returns edges in consistent winding order.
+    /// Note: This gives edges that trace CLOCKWISE around solid regions.
+    /// For interior holes, we need to ensure the contour wraps the solid island.
     /// </summary>
     private List<EdgeDir> GetCellEdges(int caseIndex)
     {
         // Marching squares lookup table for all 16 cases
-        // Each case returns edges in clockwise winding order
+        // Each case returns edges that trace the boundary between solid and empty
         return caseIndex switch
         {
             0 => new List<EdgeDir>(), // No edges
@@ -185,6 +241,10 @@ public sealed class ContourRenderer
         int maxSteps = 10000;
         int steps = 0;
 
+        // Mark the starting edge and its opposite to prevent duplicate contours
+        visitedEdges.Add((startX, startY, startEdge));
+        MarkOppositeEdge(visitedEdges, startX, startY, startEdge);
+
         do
         {
             // Add the point where this edge exits the current cell
@@ -210,8 +270,9 @@ public sealed class ContourRenderer
             if (exitEdge == EdgeDir.None)
                 break; // Dead end
 
-            // Mark this edge as visited
+            // Mark this edge as visited (and the opposite side too)
             visitedEdges.Add((nx, ny, exitEdge));
+            MarkOppositeEdge(visitedEdges, nx, ny, exitEdge);
 
             // Move to next cell
             x = nx;
