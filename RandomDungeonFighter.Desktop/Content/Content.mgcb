@@ -1,11 +1,10 @@
-
 #----------------------------- Global Properties ----------------------------#
 
 /outputDir:bin/$(Platform)
 /intermediateDir:obj/$(Platform)
 /platform:Windows
 /config:
-/profile:Reach
+/profile:HiDef
 /compress:False
 
 #-------------------------------- References --------------------------------#
@@ -57,5 +56,26 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:../images/Dwarf_transparent.png;images/Dwarf_transparent.png
+
+#begin effects/SdfMask.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:effects/SdfMask.fx
+
+#begin effects/SdfJfaStep.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:effects/SdfJfaStep.fx
+
+#begin effects/SdfShade.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:effects/SdfShade.fx
+
+#begin effects/SolidColor.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:effects/SolidColor.fx
+
 
 
