@@ -33,12 +33,16 @@ public sealed class DungeonPlaceholderScreen : IScreen
     private bool _useContourMask = true; // Use contour mask to draw floor/walls
     private bool _showDistanceField = false;
     private int _pendingShadeDebugMode;
-    private float _tileSize = 144f;
+    private float _tileSize = 72f;
+    private const float MinTileSize = 12f;
+    private const float MaxTileSize = 200f;
+    private const float ZoomStep = 4f;
     private float _speedTilesPerSecond = 6f;
 
     private Vector2 _cameraPx;
 
     private KeyboardState _prevKeyboard;
+    private int _prevScrollValue;
 
     public DungeonPlaceholderScreen(SpriteFont? font, Action backToLobby)
     {
@@ -68,6 +72,14 @@ public sealed class DungeonPlaceholderScreen : IScreen
     public void Update(GameTime gameTime)
     {
         var k = Keyboard.GetState();
+        var mouse = Mouse.GetState();
+        
+        var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
+        if (scrollDelta != 0)
+        {
+            _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
+        }
+
         if (k.IsKeyDown(Keys.Back) && !_prevKeyboard.IsKeyDown(Keys.Back))
             _backToLobby.Invoke();
 
@@ -95,6 +107,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
         DungeonMovement.Step(_world, input, _speedTilesPerSecond, (float)gameTime.ElapsedGameTime.TotalSeconds);
 
         _prevKeyboard = k;
+        _prevScrollValue = mouse.ScrollWheelValue;
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
