@@ -5,10 +5,12 @@ namespace RandomDungeonFighter.Desktop.Input;
 public class MouseManager
 {
     private MouseState _prevMouse;
+    private MouseState _currentMouse;
 
     public void Update(MouseState currentMouse)
     {
-        _prevMouse = currentMouse;
+        _prevMouse = _currentMouse;
+        _currentMouse = currentMouse;
     }
 
     public bool WasClicked(MouseState current)

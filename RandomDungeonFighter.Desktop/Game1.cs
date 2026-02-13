@@ -72,7 +72,7 @@ namespace RandomDungeonFighter.Desktop
             => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection()));
 
         private void GoToCharacterCreationAndSelection()
-            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, GoToStart));
+            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _api, GraphicsDevice, GoToStart));
 
         private void GoToMultiplayer()
             => _screens.Set(new MultiplayerLobby(_api, _defaultFont, _multiplayer, GoToDungeonGeneration));

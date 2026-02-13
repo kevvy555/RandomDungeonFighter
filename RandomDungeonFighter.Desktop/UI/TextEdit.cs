@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using System;
 
 namespace RandomDungeonFighter.Desktop.UI;
@@ -9,6 +10,7 @@ public class TextEdit
     private bool _isFocused = false;
     private float _cursorBlinkTime = 0f;
     private const float CursorBlinkInterval = 0.5f;
+    private Rectangle _bounds = Rectangle.Empty;
 
     public string Text
     {
@@ -30,6 +32,12 @@ public class TextEdit
     {
         get => _cursorPosition;
         set => _cursorPosition = Math.Clamp(value, 0, _text.Length);
+    }
+
+    public Rectangle Bounds
+    {
+        get => _bounds;
+        set => _bounds = value;
     }
 
     public void Focus()
