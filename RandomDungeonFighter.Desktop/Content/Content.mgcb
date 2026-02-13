@@ -57,6 +57,16 @@
 /processorParam:TextureFormat=Color
 /build:../images/Dwarf_transparent.png;images/Dwarf_transparent.png
 
+#begin images/main-menu-bg.jpg
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/main-menu-bg.jpg;images/main-menu-bg.jpg
+
 #begin effects/SdfMask.fx
 /importer:EffectImporter
 /processor:EffectProcessor

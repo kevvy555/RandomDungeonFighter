@@ -14,6 +14,7 @@ public sealed class DungeonPlaceholderScreen : IScreen
 {
     private readonly SpriteFont? _font;
     private readonly Action _backToLobby;
+    private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer;
 
     private readonly DungeonWorld _world;
     private readonly DungeonSession _session;
@@ -53,11 +54,14 @@ public sealed class DungeonPlaceholderScreen : IScreen
 
     // UI button area
     private Rectangle _backButtonRect;
+    private Rectangle _playButtonRect;
+    private bool _isPlaying;
 
-    public DungeonPlaceholderScreen(SpriteFont? font, Action backToLobby)
+    public DungeonPlaceholderScreen(SpriteFont? font, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action backToLobby)
     {
         _font = font;
         _backToLobby = backToLobby;
+        _multiplayer = multiplayer;
 
         // Use the session created in LobbyScreen (don't clear it!)
         _session = DungeonSessionStore.Current
@@ -91,42 +95,9 @@ public sealed class DungeonPlaceholderScreen : IScreen
         // Check for button click
         if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
-            if (_backButtonRect.Contains(mouse.Position))
-            {
-                _backToLobby.Invoke();
-                return;
-            }
+            if (_playButtonRect.Contains(mouse.Position))
+                _isPlaying = true;
         }
-
-        if (k.IsKeyDown(Keys.Back) && !_prevKeyboard.IsKeyDown(Keys.Back))
-            _backToLobby.Invoke();
-
-        if (k.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape))
-            _backToLobby.Invoke();
-
-        if (k.IsKeyDown(Keys.F1) && !_prevKeyboard.IsKeyDown(Keys.F1))
-            _useSdf = !_useSdf;
-
-        if (k.IsKeyDown(Keys.F2) && !_prevKeyboard.IsKeyDown(Keys.F2))
-            _useContours = !_useContours;
-
-        if (k.IsKeyDown(Keys.F3) && !_prevKeyboard.IsKeyDown(Keys.F3))
-            _useContourMask = !_useContourMask;
-
-        if (k.IsKeyDown(Keys.F4) && !_prevKeyboard.IsKeyDown(Keys.F4))
-            _showDistanceField = !_showDistanceField;
-
-        if (k.IsKeyDown(Keys.F5) && !_prevKeyboard.IsKeyDown(Keys.F5))
-            _showFloor = !_showFloor;
-
-        if (k.IsKeyDown(Keys.F6) && !_prevKeyboard.IsKeyDown(Keys.F6))
-            _showInteriorWalls = !_showInteriorWalls;
-
-        if (k.IsKeyDown(Keys.F7) && !_prevKeyboard.IsKeyDown(Keys.F7))
-            _showExteriorWalls = !_showExteriorWalls;
-
-        if (k.IsKeyDown(Keys.F8) && !_prevKeyboard.IsKeyDown(Keys.F8))
-            _showPlayer = !_showPlayer;
 
         var input = new DungeonInputState(
             Up: k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up),
@@ -134,7 +105,11 @@ public sealed class DungeonPlaceholderScreen : IScreen
             Left: k.IsKeyDown(Keys.A) || k.IsKeyDown(Keys.Left),
             Right: k.IsKeyDown(Keys.D) || k.IsKeyDown(Keys.Right));
 
-        DungeonMovement.Step(_world, input, _speedTilesPerSecond, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        if (_isPlaying)
+        {
+            DungeonMovement.Step(_world, input, _speedTilesPerSecond, (float)gameTime.ElapsedGameTime.TotalSeconds);
+            _multiplayer.UpdateLocalPlayer(_world.PlayerX, _world.PlayerY);
+        }
 
         _prevKeyboard = k;
         _prevScrollValue = mouse.ScrollWheelValue;
@@ -373,6 +348,24 @@ public sealed class DungeonPlaceholderScreen : IScreen
                     spriteBatch.Draw(_playerTex, playerRect, Color.White);
                 else if (_px is not null)
                     spriteBatch.Draw(_px, playerRect, Color.Orange);
+
+                foreach (var player in _multiplayer.RemotePlayerStates)
+                {
+                    if (player.PlayerId == _multiplayer.LocalPlayerId)
+                        continue;
+
+                    var remoteRect = new Rectangle(
+                        (int)(origin.X + (player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                        (int)(origin.Y + (player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                        (int)(_tileSize * _playerSizeMultiplier),
+                        (int)(_tileSize * _playerSizeMultiplier));
+
+                    if (_playerTex is not null)
+                        spriteBatch.Draw(_playerTex, remoteRect, Color.LightBlue);
+                    else if (_px is not null)
+                        spriteBatch.Draw(_px, remoteRect, Color.CornflowerBlue);
+                }
+
                 spriteBatch.End();
             }
 
@@ -432,6 +425,23 @@ public sealed class DungeonPlaceholderScreen : IScreen
                     spriteBatch.Draw(_playerTex, pr, Color.White);
                 else
                     spriteBatch.Draw(_px, pr, Color.Orange);
+
+                foreach (var player in _multiplayer.RemotePlayerStates)
+                {
+                    if (player.PlayerId == _multiplayer.LocalPlayerId)
+                        continue;
+
+                    var remoteRect = new Rectangle(
+                        (int)(origin.X + (player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                        (int)(origin.Y + (player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                        (int)(_tileSize * _playerSizeMultiplier),
+                        (int)(_tileSize * _playerSizeMultiplier));
+
+                    if (_playerTex is not null)
+                        spriteBatch.Draw(_playerTex, remoteRect, Color.LightBlue);
+                    else
+                        spriteBatch.Draw(_px, remoteRect, Color.CornflowerBlue);
+                }
             }
         }
 
@@ -584,6 +594,30 @@ public sealed class DungeonPlaceholderScreen : IScreen
             
             currentY += lineHeight;
         }
+
+        var playText = _isPlaying ? "Playing" : "Play";
+        var playPadding = 12;
+        var playSize = _font.MeasureString(playText);
+        var playWidth = playSize.X + playPadding * 2;
+        var playHeight = playSize.Y + playPadding * 2;
+        var playX = viewport.Width - playWidth - 20;
+        var playY = viewport.Height - playHeight - 20;
+
+        _playButtonRect = new Rectangle((int)playX, (int)playY, (int)playWidth, (int)playHeight);
+        var playHovered = _playButtonRect.Contains(mouse.Position);
+        var playColor = playHovered ? new Color(60, 60, 80) : new Color(40, 40, 60);
+        var playTextColor = playHovered ? Color.Yellow : Color.White;
+
+        if (_px is not null)
+        {
+            spriteBatch.Draw(_px, _playButtonRect, playColor);
+            spriteBatch.Draw(_px, new Rectangle(_playButtonRect.X, _playButtonRect.Y, _playButtonRect.Width, 2), Color.Gray);
+            spriteBatch.Draw(_px, new Rectangle(_playButtonRect.X, _playButtonRect.Bottom - 2, _playButtonRect.Width, 2), Color.Gray);
+            spriteBatch.Draw(_px, new Rectangle(_playButtonRect.X, _playButtonRect.Y, 2, _playButtonRect.Height), Color.Gray);
+            spriteBatch.Draw(_px, new Rectangle(_playButtonRect.Right - 2, _playButtonRect.Y, 2, _playButtonRect.Height), Color.Gray);
+        }
+
+        spriteBatch.DrawString(_font, playText, new Vector2(playX + playPadding, playY + playPadding), playTextColor);
 
         spriteBatch.End();
     }

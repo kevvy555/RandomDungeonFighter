@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Desktop.Api;
 using RandomDungeonFighter.Desktop.Screens;
 using System;
@@ -15,6 +16,7 @@ namespace RandomDungeonFighter.Desktop
 
         private readonly DesktopApiClient _api;
         private readonly ScreenManager _screens = new();
+        private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer = new();
         private SpriteFont? _defaultFont;
 
         public Game1()
@@ -63,14 +65,31 @@ namespace RandomDungeonFighter.Desktop
                 _defaultFont = null;
             }
 
-            GoToLobby();
+            GoToStart();
         }
 
-        private void GoToLobby()
-            => _screens.Set(new LobbyScreen(_api, _defaultFont, () => GoToDungeon()));
+        private void GoToStart()
+            => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer()));
 
-        private void GoToDungeon()
-            => _screens.Set(new DungeonPlaceholderScreen(_defaultFont, () => GoToLobby()));
+        private void GoToMultiplayer()
+            => _screens.Set(new MultiplayerLobby(_api, _defaultFont, _multiplayer, GoToDungeonGeneration));
+
+        private void GoToDungeonGeneration(Guid characterId)
+            => _screens.Set(new DungeonGeneration(_defaultFont, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
+
+        private void GoToDungeon(DungeonSessionConfig? config = null)
+        {
+            if (config != null)
+            {
+                DungeonSessionStore.StartNew(Guid.NewGuid(), config);
+            }
+            _screens.Set(new GameScreen(_defaultFont, _multiplayer, () => GoToStart()));
+        }
+
+        private void StartSinglePlayer()
+        {
+            GoToDungeonGeneration(Guid.NewGuid());
+        }
 
         protected override void Update(GameTime gameTime)
         {
