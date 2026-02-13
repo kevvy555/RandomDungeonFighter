@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Desktop.Api;
 using RandomDungeonFighter.Desktop.UI;
 using RandomDungeonFighter.Desktop.Input;
 using System;
@@ -16,7 +15,7 @@ namespace RandomDungeonFighter.Desktop.Screens;
 
 public sealed class MultiplayerLobby : IScreen
 {
-    private readonly DesktopApiClient _api;
+    private readonly ICharacterStore _characterStore;
     private readonly SpriteFont? _font;
     private readonly Action<Guid> _startDungeonGeneration;
     private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer;
@@ -49,43 +48,30 @@ public sealed class MultiplayerLobby : IScreen
     private Rectangle _leaveButtonRect;
     private Rectangle _retryButtonRect;
 
-    public MultiplayerLobby(DesktopApiClient api, SpriteFont? font, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action<Guid> startDungeonGeneration)
+    public MultiplayerLobby(ICharacterStore characterStore, SpriteFont? font, MultiplayerManager multiplayer, Action<Guid> startDungeonGeneration)
     {
-        _api = api;
+        _characterStore = characterStore;
         _font = font;
         _startDungeonGeneration = startDungeonGeneration;
         _multiplayer = multiplayer;
-
-        _multiplayer.StartDiscovery();
-
-        StartLoad();
+        
+        _status = "Loading characters...";
+        _loadTask = LoadCharactersAsync();
     }
 
-    private void StartLoad()
+    private async Task LoadCharactersAsync()
     {
-        _loadTask = Task.Run(async () =>
+        try
         {
-            try
-            {
-                _chars = await _api.CharacterStore.GetAsync();
-                _selectedCharacterIndex = 0;
-                if (_chars.Characters.Count > 0)
-                {
-                    var selected = _chars.Characters[0];
-                    _selectedCharacterId = selected.Id;
-                    _selectedCharacterName = selected.Name;
-                    _status = "Ready to play";
-                }
-                else
-                {
-                    _status = "No characters found. Create one in the Blazor UI.";
-                }
-            }
-            catch (Exception ex)
-            {
-                _status = $"API error: {ex.Message}";
-            }
-        });
+            var doc = await _characterStore.GetAsync();
+            _chars = doc;
+            _status = _chars.Characters.Count > 0 ? "Ready" : "No characters found - create one in Character Selection";
+        }
+        catch (Exception ex)
+        {
+            _status = $"Error loading characters: {ex.Message}";
+            System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
+        }
     }
 
     public void Update(GameTime gameTime)
@@ -100,7 +86,7 @@ public sealed class MultiplayerLobby : IScreen
         {
             _status = "Retrying...";
             _chars = null;
-            StartLoad();
+            _loadTask = LoadCharactersAsync();
         }
 
         _multiplayer.UpdateDiscoveredGames();

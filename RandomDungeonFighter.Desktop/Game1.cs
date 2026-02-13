@@ -3,10 +3,10 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Application.Characters;
 using RandomDungeonFighter.Core.Dungeon;
-using RandomDungeonFighter.Desktop.Api;
+using RandomDungeonFighter.Desktop.Storage;
 using RandomDungeonFighter.Desktop.Screens;
 using System;
-using System.Net.Http;
+using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.Desktop
 {
@@ -15,8 +15,10 @@ namespace RandomDungeonFighter.Desktop
         private GraphicsDeviceManager _graphics;
         private SpriteBatch _spriteBatch;
 
-        private readonly DesktopApiClient _api;
+        private readonly DesktopStorageClient _storage = new();
+        private readonly LocalCharacterStore _characterStore;
         private readonly CharacterService _characterService;
+        private readonly LocalGameSettingsStore _gameSettingsStore;
         private readonly ScreenManager _screens = new();
         private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer = new();
         private SpriteFont? _defaultFont;
@@ -33,19 +35,10 @@ namespace RandomDungeonFighter.Desktop
 
             ContentCache.Content = Content;
 
-            var baseUrl = Environment.GetEnvironmentVariable("RDF_API_BASEURL") ?? "https://localhost:7159/";
-
-#if DEBUG
-            var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            };
-            var http = new HttpClient(handler) { BaseAddress = new Uri(baseUrl, UriKind.Absolute) };
-#else
-            var http = new HttpClient { BaseAddress = new Uri(baseUrl, UriKind.Absolute) };
-#endif
-            _api = new DesktopApiClient(http);
-            _characterService = new CharacterService(_api.CharacterStore);
+            // Initialize local storage
+            _characterStore = new LocalCharacterStore(_storage);
+            _characterService = new CharacterService(_characterStore);
+            _gameSettingsStore = new LocalGameSettingsStore(_storage);
         }
 
         protected override void Initialize()
@@ -68,17 +61,33 @@ namespace RandomDungeonFighter.Desktop
                 _defaultFont = null;
             }
 
+            // Load game settings asynchronously
+            _ = LoadGameSettingsAsync();
+
             GoToStart();
+        }
+
+        private async Task LoadGameSettingsAsync()
+        {
+            try
+            {
+                await _gameSettingsStore.LoadAsync();
+                System.Diagnostics.Debug.WriteLine("Game settings loaded");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error loading game settings: {ex.Message}");
+            }
         }
 
         private void GoToStart()
             => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection()));
 
         private void GoToCharacterCreationAndSelection()
-            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _api, _characterService, GraphicsDevice, GoToStart));
+            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _characterStore, _characterService, GraphicsDevice, GoToStart));
 
         private void GoToMultiplayer()
-            => _screens.Set(new MultiplayerLobby(_api, _defaultFont, _multiplayer, GoToDungeonGeneration));
+            => _screens.Set(new MultiplayerLobby(_characterStore, _defaultFont, _multiplayer, GoToDungeonGeneration));
 
         private void GoToDungeonGeneration(Guid characterId)
             => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
@@ -118,6 +127,27 @@ namespace RandomDungeonFighter.Desktop
             _screens.Current?.Draw(gameTime, _spriteBatch);
 
             base.Draw(gameTime);
+        }
+
+        protected override void OnExiting(object? sender, ExitingEventArgs args)
+        {
+            // Persist game settings on exit
+            _ = PersistGameSettingsOnExitAsync();
+            base.OnExiting(sender, args);
+        }
+
+        private async Task PersistGameSettingsOnExitAsync()
+        {
+            try
+            {
+                var settings = _gameSettingsStore.GetCached();
+                await _gameSettingsStore.SaveAsync(settings);
+                System.Diagnostics.Debug.WriteLine("Game settings persisted on exit");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error persisting game settings on exit: {ex.Message}");
+            }
         }
     }
 }

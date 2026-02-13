@@ -2,7 +2,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Application.Characters;
-using RandomDungeonFighter.Desktop.Api;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Desktop.UI;
 using System;
@@ -23,7 +22,7 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     private readonly SpriteFont? _font;
     private readonly Action _onBack;
-    private readonly DesktopApiClient _api;
+    private readonly ICharacterStore _characterStore;
     private readonly CharacterService _characterService;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly ControlDrawer _controlDrawer = new();
@@ -62,10 +61,10 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     public Character? CurrentCharacter => _characterService.GetCurrentCharacter();
 
-    public CharacterCreationAndSelection(SpriteFont? font, DesktopApiClient api, CharacterService characterService, GraphicsDevice graphicsDevice, Action onBack)
+    public CharacterCreationAndSelection(SpriteFont? font, ICharacterStore characterStore, CharacterService characterService, GraphicsDevice graphicsDevice, Action onBack)
     {
         _font = font;
-        _api = api;
+        _characterStore = characterStore;
         _characterService = characterService;
         _graphicsDevice = graphicsDevice;
         _onBack = onBack;
@@ -99,7 +98,7 @@ public sealed class CharacterCreationAndSelection : IScreen
     {
         try
         {
-            var doc = await _api.CharacterStore.GetAsync();
+            var doc = await _characterStore.GetAsync();
             _characters = doc.Characters ?? new();
             System.Diagnostics.Debug.WriteLine($"Loaded {_characters.Count} characters");
             
@@ -377,7 +376,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         try
         {
             var doc = new CharactersDocument { Characters = _characters };
-            await _api.CharacterStore.SaveAsync(doc);
+            await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character saved");
             
             // Only update UI state after successful save
@@ -412,7 +411,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         try
         {
             var doc = new CharactersDocument { Characters = _characters };
-            await _api.CharacterStore.SaveAsync(doc);
+            await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character updated and saved");
         }
         catch (Exception ex)
@@ -444,7 +443,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         try
         {
             var doc = new CharactersDocument { Characters = _characters };
-            await _api.CharacterStore.SaveAsync(doc);
+            await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character deleted and saved");
             
             // Only change state after successful save
