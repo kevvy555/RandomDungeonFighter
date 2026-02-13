@@ -24,6 +24,7 @@ public sealed class CharacterCreationAndSelection : IScreen
     private readonly SpriteFont? _font;
     private readonly Action _onBack;
     private readonly DesktopApiClient _api;
+    private readonly CharacterService _characterService;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly ControlDrawer _controlDrawer = new();
     private readonly MouseManager _mouse = new();
@@ -31,7 +32,6 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     private Texture2D? _backgroundTexture;
     private List<Character> _characters = new();
-    private Character? _currentCharacter;
     private Character? _selectedCharacter;
     private ScreenMode _mode = ScreenMode.Neutral;
 
@@ -60,10 +60,13 @@ public sealed class CharacterCreationAndSelection : IScreen
     private int _selectedCharacterIndex = -1;
     private bool _charactersLoaded = false;
 
-    public CharacterCreationAndSelection(SpriteFont? font, DesktopApiClient api, GraphicsDevice graphicsDevice, Action onBack)
+    public Character? CurrentCharacter => _characterService.GetCurrentCharacter();
+
+    public CharacterCreationAndSelection(SpriteFont? font, DesktopApiClient api, CharacterService characterService, GraphicsDevice graphicsDevice, Action onBack)
     {
         _font = font;
         _api = api;
+        _characterService = characterService;
         _graphicsDevice = graphicsDevice;
         _onBack = onBack;
         
@@ -379,6 +382,9 @@ public sealed class CharacterCreationAndSelection : IScreen
             
             // Only update UI state after successful save
             SelectCharacter(_characters.Count - 1);
+            
+            // Auto-set newly created character as current
+            SetAsCurrentCharacter();
         }
         catch (Exception ex)
         {
@@ -426,8 +432,8 @@ public sealed class CharacterCreationAndSelection : IScreen
         System.Diagnostics.Debug.WriteLine($"Deleting character: {_selectedCharacter.Name}");
 
         // If deleting the current character, clear it
-        if (_currentCharacter?.Id == _selectedCharacter.Id)
-            _currentCharacter = null;
+        if (_characterService.GetCurrentCharacter()?.Id == _selectedCharacter.Id)
+            _characterService.SetCurrentCharacter(null);
 
         _characters.RemoveAt(_selectedCharacterIndex);
         _selectedCharacter = null;
@@ -466,7 +472,7 @@ public sealed class CharacterCreationAndSelection : IScreen
             return;
         }
 
-        _currentCharacter = _selectedCharacter;
+        _characterService.SetCurrentCharacter(_selectedCharacter);
         System.Diagnostics.Debug.WriteLine($"Set current character: {_selectedCharacter.Name}");
     }
 
@@ -551,6 +557,35 @@ public sealed class CharacterCreationAndSelection : IScreen
             CharacterClass.Wizard => "images/Old/Wizard",
             _ => "images/Old/Wizard"
         };
+    }
+
+    private string GetImagePathForCharacter(CharacterRace race, CharacterClass charClass, bool useBackImage)
+    {
+        if (!useBackImage)
+        {
+            return GetImagePathForCharacter(race, charClass);
+        }
+
+        return charClass switch
+        {
+            CharacterClass.Warrior => race switch
+            {
+                CharacterRace.Dwarf => "images/Players/DwarfWarriorBack",
+                CharacterRace.Elf => "images/Players/ElfWarriorBack",
+                CharacterRace.Human => "images/Players/HumanWarriorBack",
+                _ => "images/Players/DwarfWarriorBack"
+            },
+            CharacterClass.Wizard => "images/Old/Wizard",
+            _ => "images/Old/Wizard"
+        };
+    }
+
+    public string? GetCurrentCharacterBackImagePath()
+    {
+        if (_characterService.GetCurrentCharacter() == null)
+            return null;
+
+        return GetImagePathForCharacter(_characterService.GetCurrentCharacter().Race, _characterService.GetCurrentCharacter().Class, useBackImage: true);
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -646,7 +681,7 @@ public sealed class CharacterCreationAndSelection : IScreen
 
                 // Highlight selected item
                 var isSelected = i == _selectedCharacterIndex;
-                var isCurrent = _currentCharacter?.Id == character.Id;
+                var isCurrent = _characterService.GetCurrentCharacter()?.Id == character.Id;
                 var color = isSelected ? Color.Yellow : (isCurrent ? Color.LimeGreen : Color.White);
                 spriteBatch.DrawString(_font, itemText, new Vector2(listX, listY), color);
 

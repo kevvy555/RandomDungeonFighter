@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using RandomDungeonFighter.Application.Characters;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Desktop.Api;
 using RandomDungeonFighter.Desktop.Screens;
@@ -15,6 +16,7 @@ namespace RandomDungeonFighter.Desktop
         private SpriteBatch _spriteBatch;
 
         private readonly DesktopApiClient _api;
+        private readonly CharacterService _characterService;
         private readonly ScreenManager _screens = new();
         private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer = new();
         private SpriteFont? _defaultFont;
@@ -43,6 +45,7 @@ namespace RandomDungeonFighter.Desktop
             var http = new HttpClient { BaseAddress = new Uri(baseUrl, UriKind.Absolute) };
 #endif
             _api = new DesktopApiClient(http);
+            _characterService = new CharacterService(_api.CharacterStore);
         }
 
         protected override void Initialize()
@@ -72,13 +75,13 @@ namespace RandomDungeonFighter.Desktop
             => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection()));
 
         private void GoToCharacterCreationAndSelection()
-            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _api, GraphicsDevice, GoToStart));
+            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _api, _characterService, GraphicsDevice, GoToStart));
 
         private void GoToMultiplayer()
             => _screens.Set(new MultiplayerLobby(_api, _defaultFont, _multiplayer, GoToDungeonGeneration));
 
         private void GoToDungeonGeneration(Guid characterId)
-            => _screens.Set(new DungeonGeneration(_defaultFont, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
+            => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
 
         private void GoToDungeon(DungeonSessionConfig? config = null)
         {
@@ -91,7 +94,11 @@ namespace RandomDungeonFighter.Desktop
 
         private void StartSinglePlayer()
         {
-            GoToDungeonGeneration(Guid.NewGuid());
+            var currentCharacter = _characterService.GetCurrentCharacter();
+            if (currentCharacter != null)
+            {
+                GoToDungeonGeneration(currentCharacter.Id);
+            }
         }
 
         protected override void Update(GameTime gameTime)

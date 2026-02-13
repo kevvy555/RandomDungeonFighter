@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using RandomDungeonFighter.Application.Characters;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Desktop.UI;
 using RandomDungeonFighter.Desktop.Input;
@@ -11,6 +12,7 @@ namespace RandomDungeonFighter.Desktop.Screens;
 public sealed class DungeonGeneration : IScreen
 {
     private readonly SpriteFont? _font;
+    private readonly CharacterService _characterService;
     private readonly Action<DungeonSessionConfig> _onComplete;
     private readonly Action _onCancel;
     private readonly ControlDrawer _controlDrawer = new();
@@ -49,9 +51,10 @@ public sealed class DungeonGeneration : IScreen
     private Rectangle _rectanglesCheckbox;
     private Rectangle _polygonsCheckbox;
 
-    public DungeonGeneration(SpriteFont? font, Guid characterId, Action<DungeonSessionConfig> onComplete, Action onCancel)
+    public DungeonGeneration(SpriteFont? font, CharacterService characterService, Guid characterId, Action<DungeonSessionConfig> onComplete, Action onCancel)
     {
         _font = font;
+        _characterService = characterService;
         _characterId = characterId;
         _onComplete = onComplete;
         _onCancel = onCancel;
