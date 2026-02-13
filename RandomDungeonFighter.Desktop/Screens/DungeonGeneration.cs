@@ -15,9 +15,8 @@ public sealed class DungeonGeneration : IScreen
     private readonly Action _onCancel;
     private readonly ControlDrawer _controlDrawer = new();
     private readonly KeyboardManager _keyboard = new();
+    private readonly MouseManager _mouse = new();
     private Guid _characterId;
-
-    private MouseState _prevMouse;
 
     // Dungeon generation settings
     private int _mapWidth = 128;
@@ -64,15 +63,16 @@ public sealed class DungeonGeneration : IScreen
         var mouse = Mouse.GetState();
 
         _keyboard.Update(k);
+        _mouse.Update(mouse);
 
         // Handle mouse slider interaction
-        if (mouse.LeftButton == ButtonState.Released)
+        if (!_mouse.IsPressed(mouse))
         {
             _draggedSliderIndex = -1;
         }
 
-        // Handle checkbox clicks in Update (before _prevMouse is updated)
-        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        // Handle checkbox clicks
+        if (_mouse.WasClicked(mouse))
         {
             // Check which checkbox was clicked using bounds set during Draw
             if (_circlesCheckbox.Contains(mouse.Position))
@@ -138,8 +138,6 @@ public sealed class DungeonGeneration : IScreen
         {
             _onCancel();
         }
-
-        _prevMouse = mouse;
     }
 
     private void StartGame()

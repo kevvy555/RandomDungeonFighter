@@ -12,18 +12,21 @@ public sealed class MainMenu : IScreen
     private readonly SpriteFont? _font;
     private readonly Action _startSinglePlayer;
     private readonly Action _startMultiplayer;
+    private readonly Action _createSelectCharacter;
     private readonly ControlDrawer _controlDrawer = new();
 
     private Texture2D? _backgroundTexture;
     private MouseState _prevMouse;
     private Rectangle _singleButtonRect;
     private Rectangle _multiButtonRect;
+    private Rectangle _characterButtonRect;
 
-    public MainMenu(SpriteFont? font, Action startSinglePlayer, Action startMultiplayer)
+    public MainMenu(SpriteFont? font, Action startSinglePlayer, Action startMultiplayer, Action createSelectCharacter)
     {
         _font = font;
         _startSinglePlayer = startSinglePlayer;
         _startMultiplayer = startMultiplayer;
+        _createSelectCharacter = createSelectCharacter;
     }
 
     public void Update(GameTime gameTime)
@@ -36,6 +39,8 @@ public sealed class MainMenu : IScreen
                 _startSinglePlayer();
             else if (_multiButtonRect.Contains(mouse.Position))
                 _startMultiplayer();
+            else if (_characterButtonRect.Contains(mouse.Position))
+                _createSelectCharacter();
         }
 
         _prevMouse = mouse;
@@ -54,17 +59,20 @@ public sealed class MainMenu : IScreen
 
         var singleText = "Single Player";
         var multiText = "Multiplayer";
+        var characterText = "Create/Select Character";
 
         var singleSize = _font.MeasureString(singleText);
         var multiSize = _font.MeasureString(multiText);
+        var characterSize = _font.MeasureString(characterText);
 
         var buttonPadding = new Vector2(20, 12);
         var buttonSpacing = 20f;
 
         var singleButtonSize = singleSize + (buttonPadding * 2);
         var multiButtonSize = multiSize + (buttonPadding * 2);
+        var characterButtonSize = characterSize + (buttonPadding * 2);
 
-        var totalHeight = singleButtonSize.Y + buttonSpacing + multiButtonSize.Y;
+        var totalHeight = singleButtonSize.Y + buttonSpacing + multiButtonSize.Y + buttonSpacing + characterButtonSize.Y;
         var topY = centerY - (totalHeight * 0.5f);
 
         _singleButtonRect = new Rectangle(
@@ -79,6 +87,12 @@ public sealed class MainMenu : IScreen
             (int)multiButtonSize.X,
             (int)multiButtonSize.Y);
 
+        _characterButtonRect = new Rectangle(
+            (int)(centerX - (characterButtonSize.X * 0.5f)),
+            (int)(topY + singleButtonSize.Y + buttonSpacing + multiButtonSize.Y + buttonSpacing),
+            (int)characterButtonSize.X,
+            (int)characterButtonSize.Y);
+
         var mouse = Mouse.GetState();
         spriteBatch.Begin();
         
@@ -89,6 +103,7 @@ public sealed class MainMenu : IScreen
         
         _controlDrawer.DrawButton(spriteBatch, _font, _singleButtonRect, singleText, mouse);
         _controlDrawer.DrawButton(spriteBatch, _font, _multiButtonRect, multiText, mouse);
+        _controlDrawer.DrawButton(spriteBatch, _font, _characterButtonRect, characterText, mouse);
         spriteBatch.End();
     }
 

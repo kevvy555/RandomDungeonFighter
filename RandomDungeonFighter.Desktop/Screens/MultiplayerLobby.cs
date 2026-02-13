@@ -5,6 +5,7 @@ using RandomDungeonFighter.Desktop.Api;
 using RandomDungeonFighter.Desktop.UI;
 using RandomDungeonFighter.Desktop.Input;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.Application.Characters;
@@ -21,6 +22,7 @@ public sealed class MultiplayerLobby : IScreen
     private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer;
     private readonly ControlDrawer _controlDrawer = new();
     private readonly KeyboardManager _keyboard = new();
+    private readonly MouseManager _mouse = new();
 
     private string _status = "Loading characters...";
     private Task? _loadTask;
@@ -30,11 +32,22 @@ public sealed class MultiplayerLobby : IScreen
     private Guid _selectedCharacterId;
     private string _selectedCharacterName = "Player";
 
-    private MouseState _prevMouse;
-
     private int _selectedGameIndex;
     private Rectangle _startGameButtonRect;
-    private Rectangle _backButtonRect;
+
+    // ListBox rectangles for click detection
+    private List<Rectangle> _characterItemRects = new();
+    private List<Rectangle> _gameItemRects = new();
+    
+    // Action button rectangles
+    private Rectangle _characterUpButtonRect;
+    private Rectangle _characterDownButtonRect;
+    private Rectangle _gameUpButtonRect;
+    private Rectangle _gameDownButtonRect;
+    private Rectangle _hostButtonRect;
+    private Rectangle _joinButtonRect;
+    private Rectangle _leaveButtonRect;
+    private Rectangle _retryButtonRect;
 
     public MultiplayerLobby(DesktopApiClient api, SpriteFont? font, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action<Guid> startDungeonGeneration)
     {
@@ -81,6 +94,7 @@ public sealed class MultiplayerLobby : IScreen
         var mouse = Mouse.GetState();
 
         _keyboard.Update(k);
+        _mouse.Update(mouse);
 
         if (_keyboard.WasPressed(k, Keys.R))
         {
@@ -100,6 +114,19 @@ public sealed class MultiplayerLobby : IScreen
             if (_keyboard.WasPressed(k, Keys.Up))
                 _selectedCharacterIndex = Math.Max(_selectedCharacterIndex - 1, 0);
 
+            // Mouse click on character list
+            if (_mouse.WasClicked(mouse))
+            {
+                for (var i = 0; i < _characterItemRects.Count; i++)
+                {
+                    if (_characterItemRects[i].Contains(mouse.Position))
+                    {
+                        _selectedCharacterIndex = i;
+                        break;
+                    }
+                }
+            }
+
             var selected = _chars.Characters[_selectedCharacterIndex];
             _selectedCharacterId = selected.Id;
             _selectedCharacterName = selected.Name;
@@ -111,6 +138,19 @@ public sealed class MultiplayerLobby : IScreen
 
         if (_keyboard.WasPressed(k, Keys.OemCloseBrackets))
             _selectedGameIndex++;
+
+        // Mouse click on game list
+        if (_mouse.WasClicked(mouse))
+        {
+            for (var i = 0; i < _gameItemRects.Count; i++)
+            {
+                if (_gameItemRects[i].Contains(mouse.Position))
+                {
+                    _selectedGameIndex = i;
+                    break;
+                }
+            }
+        }
 
         // Multiplayer actions
         if (_keyboard.WasPressed(k, Keys.H) && !_multiplayer.IsConnected)
@@ -134,16 +174,11 @@ public sealed class MultiplayerLobby : IScreen
         }
 
         // Button clicks
-        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        if (_mouse.WasClicked(mouse))
         {
             if (_startGameButtonRect.Contains(mouse.Position))
             {
                 _startDungeonGeneration(_selectedCharacterId);
-            }
-
-            if (_backButtonRect.Contains(mouse.Position))
-            {
-                // Back button would need a callback, for now just escape
             }
         }
 
@@ -151,8 +186,6 @@ public sealed class MultiplayerLobby : IScreen
         {
             // Back functionality would be handled by caller
         }
-
-        _prevMouse = mouse;
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -187,13 +220,29 @@ public sealed class MultiplayerLobby : IScreen
         }
         else
         {
-            for (var i = 0; i < _chars.Characters.Count; i++)
-            {
-                var c = _chars.Characters[i];
-                var color = i == _selectedCharacterIndex ? Color.Yellow : Color.White;
-                _controlDrawer.DrawText(spriteBatch, _font, $"> {c.Name}", new Vector2(charX, charY), color);
-                charY += 24;
-            }
+            var characterNames = _chars.Characters.Select(c => c.Name).ToList();
+            _characterItemRects = _controlDrawer.DrawListBox(spriteBatch, _font, characterNames, _selectedCharacterIndex, new Vector2(charX, charY));
+            
+            // Draw character navigation buttons
+            var charListEndY = charY + (_characterItemRects.Count * 24);
+            var buttonSize = 30;
+            var buttonSpacing = 10;
+            
+            _characterUpButtonRect = new Rectangle((int)charX, (int)(charListEndY + buttonSpacing), buttonSize, buttonSize);
+            _controlDrawer.DrawButton(spriteBatch, _font, _characterUpButtonRect, "▲", mouse);
+            
+            if (_mouse.WasClicked(mouse) && _characterUpButtonRect.Contains(mouse.Position))
+                _selectedCharacterIndex = Math.Max(_selectedCharacterIndex - 1, 0);
+            
+            _characterDownButtonRect = new Rectangle((int)(charX + buttonSize + buttonSpacing), (int)(charListEndY + buttonSpacing), buttonSize, buttonSize);
+            _controlDrawer.DrawButton(spriteBatch, _font, _characterDownButtonRect, "▼", mouse);
+            
+            if (_mouse.WasClicked(mouse) && _characterDownButtonRect.Contains(mouse.Position))
+                _selectedCharacterIndex = Math.Min(_selectedCharacterIndex + 1, _chars.Characters.Count - 1);
+            
+            var selected = _chars.Characters[_selectedCharacterIndex];
+            _selectedCharacterId = selected.Id;
+            _selectedCharacterName = selected.Name;
         }
 
         // RIGHT SIDE: Lobby Info
@@ -207,26 +256,78 @@ public sealed class MultiplayerLobby : IScreen
         if (games.Count == 0)
         {
             _controlDrawer.DrawSecondaryText(spriteBatch, _font, "(none)", new Vector2(lobbyX, lobbyY));
+            _gameItemRects.Clear();
         }
         else
         {
-            for (var i = 0; i < games.Count; i++)
-            {
-                var game = games[i];
-                var selected = i == Math.Clamp(_selectedGameIndex, 0, games.Count - 1);
-                var color = selected ? Color.Yellow : Color.LightGray;
-                _controlDrawer.DrawText(spriteBatch, _font, $"> {game.HostName} ({game.PlayerCount}/{game.MaxPlayers})", new Vector2(lobbyX, lobbyY), color);
-                lobbyY += 24;
-            }
+            var gameNames = games.Select(g => $"{g.HostName} ({g.PlayerCount}/{g.MaxPlayers})").ToList();
+            _gameItemRects = _controlDrawer.DrawListBox(spriteBatch, _font, gameNames, 
+                Math.Clamp(_selectedGameIndex, 0, games.Count - 1), new Vector2(lobbyX, lobbyY));
+            
+            // Draw game navigation buttons
+            var gameListEndY = lobbyY + (_gameItemRects.Count * 24);
+            var buttonSize = 30;
+            var buttonSpacing = 10;
+            
+            _gameUpButtonRect = new Rectangle((int)lobbyX, (int)(gameListEndY + buttonSpacing), buttonSize, buttonSize);
+            _controlDrawer.DrawButton(spriteBatch, _font, _gameUpButtonRect, "◀", mouse);
+            
+            if (_mouse.WasClicked(mouse) && _gameUpButtonRect.Contains(mouse.Position))
+                _selectedGameIndex = Math.Max(_selectedGameIndex - 1, 0);
+            
+            _gameDownButtonRect = new Rectangle((int)(lobbyX + buttonSize + buttonSpacing), (int)(gameListEndY + buttonSpacing), buttonSize, buttonSize);
+            _controlDrawer.DrawButton(spriteBatch, _font, _gameDownButtonRect, "▶", mouse);
+            
+            if (_mouse.WasClicked(mouse) && _gameDownButtonRect.Contains(mouse.Position))
+                _selectedGameIndex = Math.Min(_selectedGameIndex + 1, games.Count - 1);
         }
 
-        lobbyY += 20;
-        _controlDrawer.DrawTitle(spriteBatch, _font, "Players", new Vector2(lobbyX, lobbyY));
-        lobbyY += 28;
+        var playerListY = games.Count > 0 ? lobbyY + (games.Count * 24) + 60 : lobbyY + 20;
+        _controlDrawer.DrawTitle(spriteBatch, _font, "Players", new Vector2(lobbyX, playerListY));
+        playerListY += 28;
         foreach (var player in _multiplayer.Players)
         {
-            _controlDrawer.DrawSubtitle(spriteBatch, _font, player.Name, new Vector2(lobbyX, lobbyY));
-            lobbyY += 22;
+            _controlDrawer.DrawSubtitle(spriteBatch, _font, player.Name, new Vector2(lobbyX, playerListY));
+            playerListY += 22;
+        }
+        
+        // Multiplayer action buttons
+        var actionButtonY = viewport.Height - 100;
+        var actionButtonX = 500f;
+        var actionButtonWidth = 100;
+        var actionButtonHeight = 40;
+        var actionButtonSpacing = 15;
+        
+        // Host button
+        _hostButtonRect = new Rectangle((int)actionButtonX, (int)actionButtonY, actionButtonWidth, actionButtonHeight);
+        var hostEnabled = !_multiplayer.IsConnected;
+        var hostColor = hostEnabled ? Color.White : Color.Gray;
+        _controlDrawer.DrawButton(spriteBatch, _font, _hostButtonRect, "Host Game", mouse);
+        
+        if (_mouse.WasClicked(mouse) && _hostButtonRect.Contains(mouse.Position) && hostEnabled)
+        {
+            _multiplayer.StartHosting(null, _selectedCharacterName, maxPlayers: 4);
+        }
+        
+        // Join button
+        _joinButtonRect = new Rectangle((int)(actionButtonX + actionButtonWidth + actionButtonSpacing), (int)actionButtonY, actionButtonWidth, actionButtonHeight);
+        var joinEnabled = !_multiplayer.IsConnected && games.Count > 0;
+        _controlDrawer.DrawButton(spriteBatch, _font, _joinButtonRect, "Join Game", mouse);
+        
+        if (_mouse.WasClicked(mouse) && _joinButtonRect.Contains(mouse.Position) && joinEnabled)
+        {
+            _selectedGameIndex = Math.Clamp(_selectedGameIndex, 0, games.Count - 1);
+            _ = _multiplayer.JoinGameAsync(games[_selectedGameIndex], _selectedCharacterName);
+        }
+        
+        // Leave button
+        _leaveButtonRect = new Rectangle((int)(actionButtonX + (actionButtonWidth + actionButtonSpacing) * 2), (int)actionButtonY, actionButtonWidth, actionButtonHeight);
+        var leaveEnabled = _multiplayer.IsConnected;
+        _controlDrawer.DrawButton(spriteBatch, _font, _leaveButtonRect, "Leave Game", mouse);
+        
+        if (_mouse.WasClicked(mouse) && _leaveButtonRect.Contains(mouse.Position) && leaveEnabled)
+        {
+            _multiplayer.LeaveGame();
         }
 
         // Bottom buttons
@@ -235,12 +336,12 @@ public sealed class MultiplayerLobby : IScreen
         // Start Game button (center)
         var buttonText = "Configure & Start";
         var textSize = _font.MeasureString(buttonText);
-        var buttonWidth = textSize.X + buttonPadding * 2;
-        var buttonHeight = textSize.Y + buttonPadding * 2;
-        var buttonX = (viewport.Width - buttonWidth) * 0.5f;
-        var buttonY = viewport.Height - buttonHeight - 30;
+        var buttonWidthCenter = textSize.X + buttonPadding * 2;
+        var buttonHeightCenter = textSize.Y + buttonPadding * 2;
+        var buttonXCenter = (viewport.Width - buttonWidthCenter) * 0.5f;
+        var buttonYCenter = viewport.Height - buttonHeightCenter - 30;
 
-        _startGameButtonRect = new Rectangle((int)buttonX, (int)buttonY, (int)buttonWidth, (int)buttonHeight);
+        _startGameButtonRect = new Rectangle((int)buttonXCenter, (int)buttonYCenter, (int)buttonWidthCenter, (int)buttonHeightCenter);
         _controlDrawer.DrawButton(spriteBatch, _font, _startGameButtonRect, buttonText, mouse);
 
         spriteBatch.End();
