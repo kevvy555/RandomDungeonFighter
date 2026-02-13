@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Application.Characters;
+using RandomDungeonFighter.Desktop.Models;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Desktop.UI;
 using System;

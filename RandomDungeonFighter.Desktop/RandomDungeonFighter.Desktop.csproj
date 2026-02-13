@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -118,10 +118,10 @@
     <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.*" />
     <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
   </ItemGroup>
-
   <ItemGroup>
-    <ProjectReference Include="..\RandomDungeonFighter\RandomDungeonFighter.csproj" />
-    <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
+        <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
   </ItemGroup>
-
+  <ItemGroup>
+    <Folder Include="Api\" />
+  </ItemGroup>
 </Project>

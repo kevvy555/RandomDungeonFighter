@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.DAL.Models.Settings;
+using RandomDungeonFighter.Desktop.Models;
 
 namespace RandomDungeonFighter.Desktop.Storage;
 

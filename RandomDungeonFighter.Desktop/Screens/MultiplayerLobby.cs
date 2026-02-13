@@ -7,7 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Application.Characters;
+using RandomDungeonFighter.Desktop.Models;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Desktop.Networking;
 
