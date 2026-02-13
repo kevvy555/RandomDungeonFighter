@@ -52,6 +52,7 @@ public sealed class CharacterCreationAndSelection : IScreen
     private DropDown _classDropdown = new();
     private TextEdit _characterNameEdit = new();
     private Texture2D? _previewImage;
+    private int _lastOpenedDropdown = -1; // -1 = none, 0 = race, 1 = class
 
     // Input tracking
     private KeyboardState _prevKeyboard = Keyboard.GetState();
@@ -67,7 +68,15 @@ public sealed class CharacterCreationAndSelection : IScreen
         _onBack = onBack;
         
         InitializeDropdowns();
-        LoadCharactersSync();
+        
+        // Load characters asynchronously
+        _ = LoadCharactersAsync();
+        
+        // If no characters loaded yet, start in Create mode
+        if (_characters.Count == 0)
+        {
+            CreateNewCharacter();
+        }
         
         // Initialize rectangles with safe defaults
         _raceDropdownButtonRect = new Rectangle(700, 112, 150, 24);
@@ -83,33 +92,6 @@ public sealed class CharacterCreationAndSelection : IScreen
         _classDropdown.SelectedIndex = 1; // Default to Warrior
     }
 
-    private void LoadCharactersSync()
-    {
-        try
-        {
-            // Fire and forget, but try to load synchronously if possible
-            var task = _api.CharacterStore.GetAsync();
-            if (task.IsCompleted)
-            {
-                var result = task.Result;
-                _characters = result.Characters ?? new();
-                _charactersLoaded = true;
-            }
-            else
-            {
-                // Handle async loading
-                _characters = new();
-                _ = LoadCharactersAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
-            _characters = new();
-            _charactersLoaded = true;
-        }
-    }
-
     private async Task LoadCharactersAsync()
     {
         try
@@ -117,11 +99,18 @@ public sealed class CharacterCreationAndSelection : IScreen
             var doc = await _api.CharacterStore.GetAsync();
             _characters = doc.Characters ?? new();
             System.Diagnostics.Debug.WriteLine($"Loaded {_characters.Count} characters");
+            
+            // If no characters loaded, start in Create mode
+            if (_characters.Count == 0)
+            {
+                CreateNewCharacter();
+            }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error loading characters async: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
             _characters = new();
+            CreateNewCharacter();
         }
         finally
         {
@@ -153,51 +142,31 @@ public sealed class CharacterCreationAndSelection : IScreen
         if (_mouse.WasClicked(m))
         {
             var clickPos = m.Position;
-            System.Diagnostics.Debug.WriteLine($"Click detected at: {clickPos}");
 
             // Check back button first
             if (_backButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine("Clicked back button");
                 _onBack();
                 goto ClickHandled;
             }
 
-            // Check text edit focus - clicking on text edit focuses it
-            if (_characterNameEdit.Bounds.Contains(clickPos))
-            {
-                System.Diagnostics.Debug.WriteLine("Clicked text edit");
-                _characterNameEdit.IsFocused = true;
-                goto ClickHandled;
-            }
-
-            // Blur text edit if clicking elsewhere
-            if (_characterNameEdit.IsFocused)
-            {
-                System.Diagnostics.Debug.WriteLine("Blurring text edit");
-                _characterNameEdit.IsFocused = false;
-                goto ClickHandled;
-            }
-
-            // Check character list clicks
+            // Check character list clicks BEFORE text field blur
             for (var i = 0; i < _characterListRects.Count; i++)
             {
                 if (_characterListRects[i].Contains(clickPos))
                 {
-                    System.Diagnostics.Debug.WriteLine($"Clicked character list item {i}");
                     SelectCharacter(i);
                     goto ClickHandled;
                 }
             }
 
-            // Check dropdown items FIRST (if expanded)
+            // Check dropdown items FIRST (if expanded) - BEFORE text field blur
             if (_raceDropdown.IsExpanded)
             {
                 for (var i = 0; i < _raceDropdown.ItemRects.Count; i++)
                 {
                     if (_raceDropdown.ItemRects[i].Contains(clickPos))
                     {
-                        System.Diagnostics.Debug.WriteLine($"Clicked race dropdown item {i}");
                         _raceDropdown.SelectedIndex = i;
                         _raceDropdown.IsExpanded = false;
                         _classDropdown.IsExpanded = false;
@@ -213,7 +182,6 @@ public sealed class CharacterCreationAndSelection : IScreen
                 {
                     if (_classDropdown.ItemRects[i].Contains(clickPos))
                     {
-                        System.Diagnostics.Debug.WriteLine($"Clicked class dropdown item {i}");
                         _classDropdown.SelectedIndex = i;
                         _classDropdown.IsExpanded = false;
                         _raceDropdown.IsExpanded = false;
@@ -223,76 +191,93 @@ public sealed class CharacterCreationAndSelection : IScreen
                 }
             }
 
-            // Check dropdown buttons to toggle them
+            // Check dropdown buttons to toggle them - BEFORE text field blur
             if (_raceDropdownButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine($"Clicked race dropdown button, expanding: {!_raceDropdown.IsExpanded}");
                 _raceDropdown.IsExpanded = !_raceDropdown.IsExpanded;
                 if (_raceDropdown.IsExpanded)
+                {
                     _classDropdown.IsExpanded = false;
+                    _lastOpenedDropdown = 0; // Track race dropdown opened
+                }
                 goto ClickHandled;
             }
 
             if (_classDropdownButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine($"Clicked class dropdown button, expanding: {!_classDropdown.IsExpanded}");
                 _classDropdown.IsExpanded = !_classDropdown.IsExpanded;
                 if (_classDropdown.IsExpanded)
+                {
                     _raceDropdown.IsExpanded = false;
+                    _lastOpenedDropdown = 1; // Track class dropdown opened
+                }
                 goto ClickHandled;
             }
 
-            // Check form action buttons
-            if (_createNewButtonRect.Contains(clickPos))
+            // Check form action buttons BEFORE text field blur
+            if (_mode != ScreenMode.Create && _characters.Count > 0 && _createNewButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine("Clicked Create New button");
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
                 CreateNewCharacter();
                 goto ClickHandled;
             }
 
-            if (_createButtonRect.Contains(clickPos) && _mode == ScreenMode.Create)
+            if (_mode == ScreenMode.Create && _createButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine("Clicked Create button");
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
-                CreateCharacter();
+                _ = CreateCharacter();
                 goto ClickHandled;
             }
 
-            if (_updateButtonRect.Contains(clickPos) && _mode == ScreenMode.Edit)
+            if (_mode == ScreenMode.Edit && _updateButtonRect.Contains(clickPos))
             {
-                System.Diagnostics.Debug.WriteLine("Clicked Update button");
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
-                UpdateCharacter();
+                _ = UpdateCharacter();
+                goto ClickHandled;
+            }
+            else if (_updateButtonRect.Contains(clickPos))
+            {
                 goto ClickHandled;
             }
 
-            // Check character action buttons
+            // Check character action buttons BEFORE text field blur
             if (_setCurrentButtonRect.Contains(clickPos) && _mode == ScreenMode.Edit)
             {
-                System.Diagnostics.Debug.WriteLine("Clicked Set As Current button");
                 SetAsCurrentCharacter();
                 goto ClickHandled;
             }
 
             if (_deleteButtonRect.Contains(clickPos) && _mode == ScreenMode.Edit)
             {
-                System.Diagnostics.Debug.WriteLine("Clicked Delete button");
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
-                DeleteCharacter();
+                _ = DeleteCharacter();
+                goto ClickHandled;
+            }
+
+            // NOW check text edit focus - clicking on text edit focuses it
+            if (_characterNameEdit.Bounds.Contains(clickPos))
+            {
+                _characterNameEdit.IsFocused = true;
+                goto ClickHandled;
+            }
+
+            // Blur text edit if clicking elsewhere
+            if (_characterNameEdit.IsFocused)
+            {
+                _characterNameEdit.IsFocused = false;
                 goto ClickHandled;
             }
 
             // Close dropdowns if clicking elsewhere
             if (_raceDropdown.IsExpanded || _classDropdown.IsExpanded)
             {
-                System.Diagnostics.Debug.WriteLine("Closing dropdowns");
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
+                _lastOpenedDropdown = -1; // Reset tracking
             }
 
             ClickHandled:;
@@ -317,11 +302,17 @@ public sealed class CharacterCreationAndSelection : IScreen
     private void SelectCharacter(int index)
     {
         if (index < 0 || index >= _characters.Count)
+        {
+            System.Diagnostics.Debug.WriteLine($"SelectCharacter: Invalid index {index}");
             return;
+        }
 
         _selectedCharacterIndex = index;
         _selectedCharacter = _characters[index];
         _mode = ScreenMode.Edit;
+
+        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Selected character {_selectedCharacter.Name}");
+        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Mode set to {_mode}");
 
         // Populate form
         _characterNameEdit.Text = _selectedCharacter.Name;
@@ -334,6 +325,9 @@ public sealed class CharacterCreationAndSelection : IScreen
         _classDropdown.SelectedIndex = classIndex;
         _raceDropdown.IsExpanded = false;
         _classDropdown.IsExpanded = false;
+        _lastOpenedDropdown = -1;
+
+        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Form populated - Name: {_selectedCharacter.Name}, Race: {_selectedCharacter.Race}, Class: {_selectedCharacter.Class}");
 
         UpdateImagePreview();
     }
@@ -348,6 +342,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         _classDropdown.SelectedIndex = 1; // Warrior
         _raceDropdown.IsExpanded = false;
         _classDropdown.IsExpanded = false;
+        _lastOpenedDropdown = -1;
 
         _selectedCharacter = null;
         _selectedCharacterIndex = -1;
@@ -356,7 +351,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         UpdateImagePreview();
     }
 
-    private async void CreateCharacter()
+    private async Task CreateCharacter()
     {
         if (string.IsNullOrWhiteSpace(_characterNameEdit.Text))
         {
@@ -374,22 +369,26 @@ public sealed class CharacterCreationAndSelection : IScreen
 
         _characters.Add(newChar);
         System.Diagnostics.Debug.WriteLine($"Created character: {newChar.Name}");
-        SelectCharacter(_characters.Count - 1);
         
-        // Save to API
+        // Save to API first before changing UI state
         try
         {
             var doc = new CharactersDocument { Characters = _characters };
             await _api.CharacterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character saved");
+            
+            // Only update UI state after successful save
+            SelectCharacter(_characters.Count - 1);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error saving character: {ex.Message}");
+            // Remove the character if save failed
+            _characters.RemoveAt(_characters.Count - 1);
         }
     }
 
-    private async void UpdateCharacter()
+    private async Task UpdateCharacter()
     {
         if (_selectedCharacter == null)
         {
@@ -416,7 +415,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         }
     }
 
-    private async void DeleteCharacter()
+    private async Task DeleteCharacter()
     {
         if (_selectedCharacter == null || _selectedCharacterIndex < 0)
         {
@@ -434,7 +433,6 @@ public sealed class CharacterCreationAndSelection : IScreen
         _selectedCharacter = null;
         _selectedCharacterIndex = -1;
         _characterNameEdit.Text = "";
-        _mode = ScreenMode.Neutral;
         
         // Save to API
         try
@@ -442,6 +440,17 @@ public sealed class CharacterCreationAndSelection : IScreen
             var doc = new CharactersDocument { Characters = _characters };
             await _api.CharacterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character deleted and saved");
+            
+            // Only change state after successful save
+            if (_characters.Count == 0)
+            {
+                System.Diagnostics.Debug.WriteLine("No characters left, switching to Create mode");
+                CreateNewCharacter();
+            }
+            else
+            {
+                _mode = ScreenMode.Neutral;
+            }
         }
         catch (Exception ex)
         {
@@ -534,13 +543,13 @@ public sealed class CharacterCreationAndSelection : IScreen
         {
             CharacterClass.Warrior => race switch
             {
-                CharacterRace.Dwarf => "Players/Dwarf1",
-                CharacterRace.Elf => "Players/ElfWarrior",
-                CharacterRace.Human => "Players/Dwarf1", // Fallback
-                _ => "Players/Dwarf1"
+                CharacterRace.Dwarf => "images/Players/DwarfWarriorFront",
+                CharacterRace.Elf => "images/Players/ElfWarriorFront",
+                CharacterRace.Human => "images/Players/HumanWarriorFront",
+                _ => "images/Players/DwarfWarriorFront"
             },
-            CharacterClass.Wizard => "Players/Wizard",
-            _ => "Players/Wizard"
+            CharacterClass.Wizard => "images/Old/Wizard",
+            _ => "images/Old/Wizard"
         };
     }
 
@@ -554,102 +563,230 @@ public sealed class CharacterCreationAndSelection : IScreen
         var viewport = spriteBatch.GraphicsDevice.Viewport;
         spriteBatch.Begin();
 
+        // Calculate centered content area based on background aspect ratio (1024x1536)
+        const float bgAspectRatio = 1024f / 1536f; // ~0.667
+        var viewportHeight = viewport.Height;
+        var contentWidth = (int)(viewportHeight * bgAspectRatio);
+        var contentHeight = viewportHeight;
+        var contentStartX = (viewport.Width - contentWidth) / 2;
+
+        // Draw black bars on sides to maintain aspect ratio
+        var leftBarRect = new Rectangle(0, 0, contentStartX, viewportHeight);
+        var rightBarRect = new Rectangle(contentStartX + contentWidth, 0, viewport.Width - (contentStartX + contentWidth), viewportHeight);
+        
+        var blackPixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        blackPixel.SetData(new[] { Color.Black });
+        spriteBatch.Draw(blackPixel, leftBarRect, Color.Black);
+        spriteBatch.Draw(blackPixel, rightBarRect, Color.Black);
+
+        // Draw background image in the centered content area
         if (_backgroundTexture is not null)
         {
-            spriteBatch.Draw(_backgroundTexture, new Rectangle(0, 0, viewport.Width, viewport.Height), Color.White);
+            spriteBatch.Draw(_backgroundTexture, new Rectangle(contentStartX, 0, contentWidth, contentHeight), Color.White);
         }
 
-        // Draw title
-        _controlDrawer.DrawTitle(spriteBatch, _font, "Character Creation and Selection", new Vector2(20, 20));
+        // Draw title (centered) with background
+        var titleText = "Character Creation and Selection";
+        var titleSize = _font.MeasureString(titleText);
+        var titleX = contentStartX + (contentWidth - titleSize.X) * 0.5f;
+        var titleBg = new Rectangle((int)titleX - 10, 15, (int)titleSize.X + 20, (int)titleSize.Y + 10);
+        var semiTransparent = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        semiTransparent.SetData(new[] { new Color(0, 0, 0, 180) });
+        spriteBatch.Draw(semiTransparent, titleBg, new Color(0, 0, 0, 180));
+        _controlDrawer.DrawTitle(spriteBatch, _font, titleText, new Vector2(titleX, 20));
 
         var m = Mouse.GetState();
 
-        // Left side - Character list
-        var listY = 80f;
-        _controlDrawer.DrawLabel(spriteBatch, _font, "Your Characters", new Vector2(20, listY));
+        // Left side - Character list with background
+        var listX = contentStartX + 20f;
+        var listY = 100f;
+        
+        var listLabelPos = new Vector2(listX, listY);
+        _controlDrawer.DrawLabel(spriteBatch, _font, "Your Characters", listLabelPos);
         listY += 32;
 
-        _characterListRects = _controlDrawer.DrawListBox(spriteBatch, _font, 
-            _characters.Select(c => $"{c.Name} ({c.Race} {c.Class})").ToList(),
-            _selectedCharacterIndex, new Vector2(20, listY), 32);
+        // Draw character list with background
+        _characterListRects = new List<Rectangle>();
+        var listStartY = (int)listY;
+        var listWidth = 280;
+        var listBorderThickness = 3;
+        
+        // Calculate list background size
+        var listItemCount = Math.Max(_characters.Count, 1);
+        var listHeight = listItemCount * 32 + 10;
+        var listRect = new Rectangle((int)listX - 10, listStartY - 5, listWidth, listHeight);
+        
+        // Draw list background (semi-transparent dark)
+        var listBg = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        listBg.SetData(new[] { new Color(20, 20, 30, 200) });
+        spriteBatch.Draw(listBg, listRect, new Color(20, 20, 30, 200));
+        
+        // Draw fancy border (golden/bronze color)
+        var borderPixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+        borderPixel.SetData(new[] { new Color(184, 134, 11) }); // Darker golden
+        
+        // Top border
+        spriteBatch.Draw(borderPixel, new Rectangle(listRect.X, listRect.Y, listRect.Width, listBorderThickness), new Color(184, 134, 11));
+        // Bottom border
+        spriteBatch.Draw(borderPixel, new Rectangle(listRect.X, listRect.Bottom - listBorderThickness, listRect.Width, listBorderThickness), new Color(184, 134, 11));
+        // Left border
+        spriteBatch.Draw(borderPixel, new Rectangle(listRect.X, listRect.Y, listBorderThickness, listRect.Height), new Color(184, 134, 11));
+        // Right border
+        spriteBatch.Draw(borderPixel, new Rectangle(listRect.Right - listBorderThickness, listRect.Y, listBorderThickness, listRect.Height), new Color(184, 134, 11));
+        
+        if (_characters.Count > 0)
+        {
+            for (var i = 0; i < _characters.Count; i++)
+            {
+                var character = _characters[i];
+                var itemText = $"> {character.Name} ({character.Race} {character.Class})";
+                var textSize = _font.MeasureString(itemText);
+                var itemRect = new Rectangle((int)listX - 5, (int)listY, (int)textSize.X + 10, 32);
+                _characterListRects.Add(itemRect);
 
-        // Character action buttons
-        var buttonX = 300f;
-        var buttonY = listY + (_characters.Count * 32) + 20;
+                // Highlight selected item
+                var isSelected = i == _selectedCharacterIndex;
+                var isCurrent = _currentCharacter?.Id == character.Id;
+                var color = isSelected ? Color.Yellow : (isCurrent ? Color.LimeGreen : Color.White);
+                spriteBatch.DrawString(_font, itemText, new Vector2(listX, listY), color);
 
-        var setCurrentButtonText = "Set As Current";
-        var deleteButtonText = "Delete";
-        var setCurrentSize = _font.MeasureString(setCurrentButtonText);
-        var deleteSize = _font.MeasureString(deleteButtonText);
+                listY += 32;
+            }
+        }
+        else
+        {
+            // Show "No characters" message
+            spriteBatch.DrawString(_font, "No characters yet", new Vector2(listX, listY), Color.Gray);
+        }
 
-        var padding = 12;
-        var setCurrentButtonWidth = setCurrentSize.X + padding * 2;
-        var setCurrentButtonHeight = setCurrentSize.Y + padding * 2;
-        var deleteButtonWidth = deleteSize.X + padding * 2;
-        var deleteButtonHeight = deleteSize.Y + padding * 2;
+        // Character action buttons - only visible in Edit mode
+        if (_mode == ScreenMode.Edit)
+        {
+            var buttonX = listX;
+            var buttonY = listRect.Bottom + 15;
 
-        _setCurrentButtonRect = new Rectangle((int)buttonX, (int)buttonY, (int)setCurrentButtonWidth, (int)setCurrentButtonHeight);
-        _deleteButtonRect = new Rectangle((int)buttonX + (int)setCurrentButtonWidth + 10, (int)buttonY, (int)deleteButtonWidth, (int)deleteButtonHeight);
+            var setCurrentButtonText = "Set As Current";
+            var deleteButtonText = "Delete";
+            var setCurrentSize = _font.MeasureString(setCurrentButtonText);
+            var deleteSize = _font.MeasureString(deleteButtonText);
 
-        _controlDrawer.DrawButton(spriteBatch, _font, _setCurrentButtonRect, setCurrentButtonText, m);
-        _controlDrawer.DrawButton(spriteBatch, _font, _deleteButtonRect, deleteButtonText, m);
+            var padding = 12;
+            var setCurrentButtonWidth = setCurrentSize.X + padding * 2;
+            var setCurrentButtonHeight = setCurrentSize.Y + padding * 2;
+            var deleteButtonWidth = deleteSize.X + padding * 2;
+            var deleteButtonHeight = deleteSize.Y + padding * 2;
 
-        // Right side - Form
-        var formX = 600f;
-        var formY = 80f;
+            _setCurrentButtonRect = new Rectangle((int)buttonX, (int)buttonY, (int)setCurrentButtonWidth, (int)setCurrentButtonHeight);
+            _deleteButtonRect = new Rectangle((int)buttonX + (int)setCurrentButtonWidth + 10, (int)buttonY, (int)deleteButtonWidth, (int)deleteButtonHeight);
 
-        _controlDrawer.DrawLabel(spriteBatch, _font, "Character Details", new Vector2(formX, formY));
-        formY += 32;
+            _controlDrawer.DrawButton(spriteBatch, _font, _setCurrentButtonRect, setCurrentButtonText, m);
+            _controlDrawer.DrawButton(spriteBatch, _font, _deleteButtonRect, deleteButtonText, m);
+        }
 
-        _controlDrawer.DrawLabel(spriteBatch, _font, "Name:", new Vector2(formX, formY));
-        _characterNameEdit.Bounds = new Rectangle((int)formX + 100, (int)formY, 200, 28);
-        _controlDrawer.DrawTextEdit(spriteBatch, _font, _characterNameEdit, new Vector2(formX + 100, formY), 200, 28, m);
+        // Center area - Character form centered around image
+        var centerX = contentStartX + (contentWidth * 0.5f);
+        var formY = 100f;
+
+        // Character Details label (centered)
+        var detailsLabel = "Character Details";
+        var detailsSize = _font.MeasureString(detailsLabel);
+        var detailsX = centerX - detailsSize.X * 0.5f;
+        _controlDrawer.DrawLabel(spriteBatch, _font, detailsLabel, new Vector2(detailsX, formY));
         formY += 40;
 
-        _controlDrawer.DrawLabel(spriteBatch, _font, "Race:", new Vector2(formX, formY));
-        _raceDropdownButtonRect = new Rectangle((int)formX + 100, (int)formY, 150, 24);
-        _controlDrawer.DrawDropDown(spriteBatch, _font, _raceDropdown, new Vector2(formX + 100, formY), 150, 24, m);
+        // Controls ABOVE the image (centered)
+        // Name field
+        var nameLabel = "Name:";
+        var nameLabelSize = _font.MeasureString(nameLabel);
+        var nameFieldWidth = 250;
+        var controlStartX = centerX - (nameLabelSize.X + nameFieldWidth + 10) * 0.5f;
+        
+        _controlDrawer.DrawLabel(spriteBatch, _font, nameLabel, new Vector2(controlStartX, formY));
+        _characterNameEdit.Bounds = new Rectangle((int)(controlStartX + nameLabelSize.X + 10), (int)formY, nameFieldWidth, 28);
+        _controlDrawer.DrawTextEdit(spriteBatch, _font, _characterNameEdit, new Vector2(controlStartX + nameLabelSize.X + 10, formY), nameFieldWidth, 28, m);
         formY += 40;
 
-        _controlDrawer.DrawLabel(spriteBatch, _font, "Class:", new Vector2(formX, formY));
-        _classDropdownButtonRect = new Rectangle((int)formX + 100, (int)formY, 150, 24);
-        _controlDrawer.DrawDropDown(spriteBatch, _font, _classDropdown, new Vector2(formX + 100, formY), 150, 24, m);
+        // Race dropdown
+        var raceLabel = "Race:";
+        var raceLabelSize = _font.MeasureString(raceLabel);
+        var dropdownWidth = 180;
+        var raceStartX = centerX - (raceLabelSize.X + dropdownWidth + 10) * 0.5f;
+        
+        _controlDrawer.DrawLabel(spriteBatch, _font, raceLabel, new Vector2(raceStartX, formY));
+        _raceDropdownButtonRect = new Rectangle((int)(raceStartX + raceLabelSize.X + 10), (int)formY, dropdownWidth, 24);
+        var raceFormY = formY;
+        formY += 40;
+
+        // Class dropdown
+        var classLabel = "Class:";
+        var classLabelSize = _font.MeasureString(classLabel);
+        var classStartX = centerX - (classLabelSize.X + dropdownWidth + 10) * 0.5f;
+        
+        _controlDrawer.DrawLabel(spriteBatch, _font, classLabel, new Vector2(classStartX, formY));
+        _classDropdownButtonRect = new Rectangle((int)(classStartX + classLabelSize.X + 10), (int)formY, dropdownWidth, 24);
+        var classFormY = formY;
         formY += 50;
 
-        // Image preview
-        _imagePreviewRect = new Rectangle((int)formX + 100, (int)formY, 150, 150);
+        // Large centered image - maintain aspect ratio
+        var maxImageWidth = 350;
+        var maxImageHeight = 500;
+        
+        Rectangle _imagePreviewRect;
         if (_previewImage is not null)
         {
+            // Calculate dimensions maintaining aspect ratio
+            var imageAspectRatio = (float)_previewImage.Width / _previewImage.Height;
+            var targetAspectRatio = (float)maxImageWidth / maxImageHeight;
+            
+            float displayWidth, displayHeight;
+            if (imageAspectRatio > targetAspectRatio)
+            {
+                // Image is wider than target, fit to width
+                displayWidth = maxImageWidth;
+                displayHeight = maxImageWidth / imageAspectRatio;
+            }
+            else
+            {
+                // Image is taller than target, fit to height
+                displayHeight = maxImageHeight;
+                displayWidth = maxImageHeight * imageAspectRatio;
+            }
+            
+            _imagePreviewRect = new Rectangle(
+                (int)(centerX - displayWidth * 0.5f),
+                (int)formY,
+                (int)displayWidth,
+                (int)displayHeight
+            );
+            
             spriteBatch.Draw(_previewImage, _imagePreviewRect, Color.White);
         }
         else
         {
-            // Draw placeholder with text indicating no image
-            var pixelTex = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
-            pixelTex.SetData(new[] { new Color(40, 40, 60) });
-            spriteBatch.Draw(pixelTex, _imagePreviewRect, new Color(40, 40, 60));
+            // Draw simple placeholder with correct aspect ratio
+            _imagePreviewRect = new Rectangle(
+                (int)(centerX - maxImageWidth * 0.5f),
+                (int)formY,
+                maxImageWidth,
+                maxImageHeight
+            );
             
-            // Draw border
-            pixelTex.SetData(new[] { Color.Gray });
-            spriteBatch.Draw(pixelTex, new Rectangle(_imagePreviewRect.X, _imagePreviewRect.Y, _imagePreviewRect.Width, 2), Color.Gray);
-            spriteBatch.Draw(pixelTex, new Rectangle(_imagePreviewRect.X, _imagePreviewRect.Bottom - 2, _imagePreviewRect.Width, 2), Color.Gray);
-            spriteBatch.Draw(pixelTex, new Rectangle(_imagePreviewRect.X, _imagePreviewRect.Y, 2, _imagePreviewRect.Height), Color.Gray);
-            spriteBatch.Draw(pixelTex, new Rectangle(_imagePreviewRect.Right - 2, _imagePreviewRect.Y, 2, _imagePreviewRect.Height), Color.Gray);
+            var pixelTex = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
+            pixelTex.SetData(new[] { new Color(60, 60, 80) });
+            spriteBatch.Draw(pixelTex, _imagePreviewRect, new Color(60, 60, 80));
             
             // Draw "No Image" text
-            if (_font != null)
-            {
-                var noImageText = "No Image";
-                var textSize = _font.MeasureString(noImageText);
-                var textX = _imagePreviewRect.X + (_imagePreviewRect.Width - textSize.X) * 0.5f;
-                var textY = _imagePreviewRect.Y + (_imagePreviewRect.Height - textSize.Y) * 0.5f;
-                spriteBatch.DrawString(_font, noImageText, new Vector2(textX, textY), Color.Gray);
-            }
+            var noImageText = "No Image";
+            var textSize = _font.MeasureString(noImageText);
+            var textX = _imagePreviewRect.X + (_imagePreviewRect.Width - textSize.X) * 0.5f;
+            var textY = _imagePreviewRect.Y + (_imagePreviewRect.Height - textSize.Y) * 0.5f;
+            spriteBatch.DrawString(_font, noImageText, new Vector2(textX, textY), Color.Gray);
         }
 
-        formY += 160;
+        formY = _imagePreviewRect.Bottom + 20;
 
-        // Form action buttons
+        // Form action buttons BELOW the image (centered and properly spaced)
+        var padding2 = 12;
         var createNewButtonText = "Create New";
         var createButtonText = "Create";
         var updateButtonText = "Update";
@@ -658,29 +795,67 @@ public sealed class CharacterCreationAndSelection : IScreen
         var createSize = _font.MeasureString(createButtonText);
         var updateSize = _font.MeasureString(updateButtonText);
 
-        var createNewButtonWidth = createNewSize.X + padding * 2;
-        var createNewButtonHeight = createNewSize.Y + padding * 2;
-        var createButtonWidth = createSize.X + padding * 2;
-        var createButtonHeight = createSize.Y + padding * 2;
-        var updateButtonWidth = updateSize.X + padding * 2;
-        var updateButtonHeight = updateSize.Y + padding * 2;
+        var createNewButtonWidth = createNewSize.X + padding2 * 2;
+        var createNewButtonHeight = createNewSize.Y + padding2 * 2;
+        var createButtonWidth = createSize.X + padding2 * 2;
+        var createButtonHeight = createSize.Y + padding2 * 2;
+        var updateButtonWidth = updateSize.X + padding2 * 2;
+        var updateButtonHeight = updateSize.Y + padding2 * 2;
 
-        _createNewButtonRect = new Rectangle((int)formX, (int)formY, (int)createNewButtonWidth, (int)createNewButtonHeight);
-        _createButtonRect = new Rectangle((int)formX + (int)createNewButtonWidth + 10, (int)formY, (int)createButtonWidth, (int)createButtonHeight);
-        _updateButtonRect = new Rectangle((int)formX + (int)createNewButtonWidth + (int)createButtonWidth + 20, (int)formY, (int)updateButtonWidth, (int)updateButtonHeight);
+        // Calculate total button width for centering
+        var totalButtonWidth = 0f;
+        var buttonSpacing = 10f;
+        
+        if (_mode != ScreenMode.Create && _characters.Count > 0)
+            totalButtonWidth += createNewButtonWidth + buttonSpacing;
+        if (_mode == ScreenMode.Create)
+            totalButtonWidth += createButtonWidth;
+        if (_mode == ScreenMode.Edit)
+            totalButtonWidth += updateButtonWidth;
+        
+        var buttonStartX = centerX - totalButtonWidth * 0.5f;
+        var currentButtonX = buttonStartX;
 
-        _controlDrawer.DrawButton(spriteBatch, _font, _createNewButtonRect, createNewButtonText, m);
-        _controlDrawer.DrawButton(spriteBatch, _font, _createButtonRect, createButtonText, m);
-        _controlDrawer.DrawButton(spriteBatch, _font, _updateButtonRect, updateButtonText, m);
+        // Position buttons side by side based on mode
+        if (_mode != ScreenMode.Create && _characters.Count > 0)
+        {
+            _createNewButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)createNewButtonWidth, (int)createNewButtonHeight);
+            _controlDrawer.DrawButton(spriteBatch, _font, _createNewButtonRect, createNewButtonText, m);
+            currentButtonX += createNewButtonWidth + buttonSpacing;
+        }
+        
+        if (_mode == ScreenMode.Create)
+        {
+            _createButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)createButtonWidth, (int)createButtonHeight);
+            _controlDrawer.DrawButton(spriteBatch, _font, _createButtonRect, createButtonText, m);
+        }
+        
+        if (_mode == ScreenMode.Edit)
+        {
+            _updateButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)updateButtonWidth, (int)updateButtonHeight);
+            _controlDrawer.DrawButton(spriteBatch, _font, _updateButtonRect, updateButtonText, m);
+        }
 
-        // Back button
+        // Back button (bottom left)
         var backText = "Back";
         var backSize = _font.MeasureString(backText);
-        var backButtonWidth = backSize.X + padding * 2;
-        var backButtonHeight = backSize.Y + padding * 2;
+        var backButtonWidth = backSize.X + padding2 * 2;
+        var backButtonHeight = backSize.Y + padding2 * 2;
 
-        _backButtonRect = new Rectangle(20, viewport.Height - (int)backButtonHeight - 30, (int)backButtonWidth, (int)backButtonHeight);
+        _backButtonRect = new Rectangle((int)listX, viewport.Height - (int)backButtonHeight - 30, (int)backButtonWidth, (int)backButtonHeight);
         _controlDrawer.DrawButton(spriteBatch, _font, _backButtonRect, backText, m);
+
+        // Draw dropdowns LAST so they render on top of everything else
+        if (_lastOpenedDropdown == 1)
+        {
+            _controlDrawer.DrawDropDown(spriteBatch, _font, _raceDropdown, new Vector2(raceStartX + raceLabelSize.X + 10, raceFormY), dropdownWidth, 24, m);
+            _controlDrawer.DrawDropDown(spriteBatch, _font, _classDropdown, new Vector2(classStartX + classLabelSize.X + 10, classFormY), dropdownWidth, 24, m);
+        }
+        else
+        {
+            _controlDrawer.DrawDropDown(spriteBatch, _font, _classDropdown, new Vector2(classStartX + classLabelSize.X + 10, classFormY), dropdownWidth, 24, m);
+            _controlDrawer.DrawDropDown(spriteBatch, _font, _raceDropdown, new Vector2(raceStartX + raceLabelSize.X + 10, raceFormY), dropdownWidth, 24, m);
+        }
 
         spriteBatch.End();
     }

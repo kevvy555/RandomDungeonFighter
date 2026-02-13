@@ -87,5 +87,75 @@
 /processor:EffectProcessor
 /build:effects/SolidColor.fx
 
+#begin images/Players/DwarfWarriorFront.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/DwarfWarriorFront.png;images/Players/DwarfWarriorFront.png
+
+#begin images/Players/DwarfWarriorBack.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/DwarfWarriorBack.png;images/Players/DwarfWarriorBack.png
+
+#begin images/Players/ElfWarriorFront.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/ElfWarriorFront.png;images/Players/ElfWarriorFront.png
+
+#begin images/Players/ElfWarriorBack.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/ElfWarriorBack.png;images/Players/ElfWarriorBack.png
+
+#begin images/Players/HumanWarriorFront.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/HumanWarriorFront.png;images/Players/HumanWarriorFront.png
+
+#begin images/Players/HumanWarriorBack.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Players/HumanWarriorBack.png;images/Players/HumanWarriorBack.png
+
+#begin images/Old/Wizard.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Old/Wizard.png;images/Old/Wizard.png
+
 
 
