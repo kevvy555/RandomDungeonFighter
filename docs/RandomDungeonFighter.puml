@@ -1,0 +1,110 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "RandomDungeonFighter.Common" {
+}
+
+package "RandomDungeonFighter.Common.Tests" {
+}
+
+package "RandomDungeonFighter.Core" {
+    class DungeonGenerator
+    class DungeonMap
+    class DungeonMovement
+    class DungeonSession
+    class DungeonSessionStore
+    class DungeonSpawn
+    class DungeonWorld
+    class DungeonSessionConfig <<record>>
+}
+
+package "RandomDungeonFighter.DAL" {
+    class _Placeholder
+    class BaseEntity
+    class Character
+    class CharactersDocument
+    class DalException
+    class GameSettings
+    class JsonFileCharactersRepository
+    class JsonFileGameSettingsRepository
+    class JsonFileRequirementsRepository
+    class RandomDungeonFighterDbContext
+    class Repository
+    class RequirementItem
+    class RequirementsDocument
+    class SectionNode
+    class UnitOfWork
+    interface ICharactersRepository
+    interface IGameSettingsRepository
+    interface IRepository
+    interface IRequirementsRepository
+    interface IUnitOfWork
+}
+
+package "RandomDungeonFighter.DAL.Tests" {
+    class UnitTest1
+}
+
+package "RandomDungeonFighter.Desktop" {
+    class Character
+    class CharacterCreationAndSelection
+    class CharactersDocument
+    class CharacterService
+    class ContentCache
+    class ContourRenderer
+    class ControlDrawer
+    class DesktopStorageClient
+    class DropDown
+    class DungeonGeneration
+    class Game1
+    class GameScreen
+    class GameSettings
+    class KeyboardManager
+    class LocalCharacterStore
+    class LocalGameSettingsStore
+    class MainMenu
+    class MouseManager
+    class MultiplayerLobby
+    class MultiplayerManager
+    class MultiplayerMessageTypes
+    class ScreenManager
+    class SdfRenderer
+    class TextEdit
+    interface ICharacterStore
+    interface IScreen
+    class DiscoveredGame <<record>>
+    class JoinAccepted <<record>>
+    class JoinRequest <<record>>
+    class LeaveMessage <<record>>
+    class LobbyUpdate <<record>>
+    class MultiplayerEnvelope <<record>>
+    class PlayerInfo <<record>>
+    class PlayerState <<record>>
+    class SdfSettings <<record>>
+    class StartGameMessage <<record>>
+}
+
+package "RandomDungeonFighter.ServiceLayer" {
+    class _Placeholder
+    class CharactersService
+    class DungeonService
+    class GameSettingsService
+    class RequirementsService
+    class ServiceException
+    interface ICharactersService
+    interface IDungeonService
+    interface IGameSettingsService
+    interface IMapper
+    interface IRequirementsService
+}
+
+package "RandomDungeonFighter.ServiceLayer.Tests" {
+    class Tests
+}
+
+package "RandomDungeonFighter.Automation" {
+}
+
+package "RandomDungeonFighter.Automation.Tests" {
+}
+@enduml

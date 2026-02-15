@@ -13,6 +13,7 @@ public sealed class MainMenu : IScreen
     private readonly Action _startSinglePlayer;
     private readonly Action _startMultiplayer;
     private readonly Action _createSelectCharacter;
+    private readonly Action _quit;
     private readonly ControlDrawer _controlDrawer = new();
 
     private Texture2D? _backgroundTexture;
@@ -20,13 +21,15 @@ public sealed class MainMenu : IScreen
     private Rectangle _singleButtonRect;
     private Rectangle _multiButtonRect;
     private Rectangle _characterButtonRect;
+    private Rectangle _quitButtonRect;
 
-    public MainMenu(SpriteFont? font, Action startSinglePlayer, Action startMultiplayer, Action createSelectCharacter)
+    public MainMenu(SpriteFont? font, Action startSinglePlayer, Action startMultiplayer, Action createSelectCharacter, Action quit)
     {
         _font = font;
         _startSinglePlayer = startSinglePlayer;
         _startMultiplayer = startMultiplayer;
         _createSelectCharacter = createSelectCharacter;
+        _quit = quit;
     }
 
     public void Update(GameTime gameTime)
@@ -41,6 +44,8 @@ public sealed class MainMenu : IScreen
                 _startMultiplayer();
             else if (_characterButtonRect.Contains(mouse.Position))
                 _createSelectCharacter();
+            else if (_quitButtonRect.Contains(mouse.Position))
+                _quit();
         }
 
         _prevMouse = mouse;
@@ -60,10 +65,12 @@ public sealed class MainMenu : IScreen
         var singleText = "Single Player";
         var multiText = "Multiplayer";
         var characterText = "Create/Select Character";
+        var quitText = "Quit";
 
         var singleSize = _font.MeasureString(singleText);
         var multiSize = _font.MeasureString(multiText);
         var characterSize = _font.MeasureString(characterText);
+        var quitSize = _font.MeasureString(quitText);
 
         var buttonPadding = new Vector2(20, 12);
         var buttonSpacing = 20f;
@@ -71,8 +78,9 @@ public sealed class MainMenu : IScreen
         var singleButtonSize = singleSize + (buttonPadding * 2);
         var multiButtonSize = multiSize + (buttonPadding * 2);
         var characterButtonSize = characterSize + (buttonPadding * 2);
+        var quitButtonSize = quitSize + (buttonPadding * 2);
 
-        var totalHeight = singleButtonSize.Y + buttonSpacing + multiButtonSize.Y + buttonSpacing + characterButtonSize.Y;
+        var totalHeight = singleButtonSize.Y + buttonSpacing + multiButtonSize.Y + buttonSpacing + characterButtonSize.Y + buttonSpacing + quitButtonSize.Y;
         var topY = centerY - (totalHeight * 0.5f);
 
         _singleButtonRect = new Rectangle(
@@ -93,6 +101,12 @@ public sealed class MainMenu : IScreen
             (int)characterButtonSize.X,
             (int)characterButtonSize.Y);
 
+        _quitButtonRect = new Rectangle(
+            (int)(centerX - (quitButtonSize.X * 0.5f)),
+            (int)(topY + singleButtonSize.Y + buttonSpacing + multiButtonSize.Y + buttonSpacing + characterButtonSize.Y + buttonSpacing),
+            (int)quitButtonSize.X,
+            (int)quitButtonSize.Y);
+
         var mouse = Mouse.GetState();
         spriteBatch.Begin();
         
@@ -104,6 +118,7 @@ public sealed class MainMenu : IScreen
         _controlDrawer.DrawButton(spriteBatch, _font, _singleButtonRect, singleText, mouse);
         _controlDrawer.DrawButton(spriteBatch, _font, _multiButtonRect, multiText, mouse);
         _controlDrawer.DrawButton(spriteBatch, _font, _characterButtonRect, characterText, mouse);
+        _controlDrawer.DrawButton(spriteBatch, _font, _quitButtonRect, quitText, mouse);
         spriteBatch.End();
     }
 

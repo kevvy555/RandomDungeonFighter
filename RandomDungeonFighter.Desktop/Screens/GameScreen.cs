@@ -2,9 +2,9 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
-using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Desktop;
+using RandomDungeonFighter.Desktop.Models;
 using RandomDungeonFighter.Desktop.Rendering.Sdf;
 using RandomDungeonFighter.Desktop.Rendering.Contour;
 using RandomDungeonFighter.Desktop.Input;
@@ -14,8 +14,9 @@ namespace RandomDungeonFighter.Desktop.Screens;
 public sealed class GameScreen : IScreen
 {
     private readonly SpriteFont? _font;
-    private readonly Action _backToLobby;
+    private readonly Action _backToDungeonGen;
     private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer;
+    private readonly CharacterService _characterService;
     private readonly KeyboardManager _keyboard = new();
 
     private readonly DungeonWorld _world;
@@ -56,12 +57,13 @@ public sealed class GameScreen : IScreen
     // UI button area
     private Rectangle _backButtonRect;
     private Rectangle _playButtonRect;
-    private bool _isPlaying;
+    private bool _isPlaying = true; // Start with gameplay enabled
 
-    public GameScreen(SpriteFont? font, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action backToLobby)
+    public GameScreen(SpriteFont? font, CharacterService characterService, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action backToDungeonGen)
     {
         _font = font;
-        _backToLobby = backToLobby;
+        _characterService = characterService;
+        _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
 
         // Use the session created in MultiplayerLobby (don't clear it!)
@@ -126,13 +128,13 @@ public sealed class GameScreen : IScreen
 
         if (_keyboard.WasPressed(k, Keys.Escape) || _keyboard.WasPressed(k, Keys.Back))
         {
-            _backToLobby();
+            _backToDungeonGen();
         }
 
         if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             if (_backButtonRect.Contains(mouse.Position))
-                _backToLobby();
+                _backToDungeonGen();
         }
 
         _prevScrollValue = mouse.ScrollWheelValue;
@@ -661,8 +663,9 @@ public sealed class GameScreen : IScreen
                      ?? ContentCache.TryGet<Texture2D>("Rock");
         _wallTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
                     ?? ContentCache.TryGet<Texture2D>("Rock");
-        _playerTex ??= ContentCache.TryGet<Texture2D>("images/Dwarf_transparent")
-                      ?? ContentCache.TryGet<Texture2D>("Dwarf_transparent");
+        
+        // Load player texture based on current character
+        _playerTex ??= GetPlayerTexture();
 
         _jfaStepFx ??= ContentCache.TryGet<Effect>("effects/SdfJfaStep");
         _shadeFx ??= ContentCache.TryGet<Effect>("effects/SdfShade");
@@ -675,5 +678,48 @@ public sealed class GameScreen : IScreen
             _sdf.DebugShadeMode = _pendingShadeDebugMode;
 
         _contour ??= new ContourRenderer(spriteBatch.GraphicsDevice);
+    }
+
+    private Texture2D? GetPlayerTexture()
+    {
+        var currentCharacter = _characterService.GetCurrentCharacter();
+        if (currentCharacter == null)
+        {
+            // Fallback to dwarf if no character selected
+            return ContentCache.TryGet<Texture2D>("images/Dwarf_transparent")
+                   ?? ContentCache.TryGet<Texture2D>("Dwarf_transparent");
+        }
+
+        // Get image path based on character race and class
+        var imagePath = GetImagePathForCharacter(currentCharacter.Race, currentCharacter.Class);
+        
+        // Try to load the texture
+        var texture = ContentCache.TryGet<Texture2D>(imagePath);
+        
+        // Fallback to dwarf if texture not found
+        if (texture == null)
+        {
+            System.Diagnostics.Debug.WriteLine($"Character texture not found: {imagePath}, using fallback");
+            texture = ContentCache.TryGet<Texture2D>("images/Dwarf_transparent")
+                   ?? ContentCache.TryGet<Texture2D>("Dwarf_transparent");
+        }
+
+        return texture;
+    }
+
+    private string GetImagePathForCharacter(CharacterRace race, CharacterClass charClass)
+    {
+        return charClass switch
+        {
+            CharacterClass.Warrior => race switch
+            {
+                CharacterRace.Dwarf => "images/Players/DwarfWarriorBack",
+                CharacterRace.Elf => "images/Players/ElfWarriorBack",
+                CharacterRace.Human => "images/Players/HumanWarriorBack",
+                _ => "images/Players/DwarfWarriorBack"
+            },
+            CharacterClass.Wizard => "images/Old/Wizard",
+            _ => "images/Old/Wizard"
+        };
     }
 }

@@ -81,7 +81,7 @@ namespace RandomDungeonFighter.Desktop
         }
 
         private void GoToStart()
-            => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection()));
+            => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection(), () => Exit()));
 
         private void GoToCharacterCreationAndSelection()
             => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _characterStore, _characterService, GraphicsDevice, GoToStart));
@@ -92,13 +92,16 @@ namespace RandomDungeonFighter.Desktop
         private void GoToDungeonGeneration(Guid characterId)
             => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
 
+        private void GoToDungeonGenerationSinglePlayer(Guid characterId)
+            => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToStart()));
+
         private void GoToDungeon(DungeonSessionConfig? config = null)
         {
             if (config != null)
             {
                 DungeonSessionStore.StartNew(Guid.NewGuid(), config);
             }
-            _screens.Set(new GameScreen(_defaultFont, _multiplayer, () => GoToStart()));
+            _screens.Set(new GameScreen(_defaultFont, _characterService, _multiplayer, () => GoToDungeonGeneration(Guid.Empty)));
         }
 
         private void StartSinglePlayer()
@@ -106,7 +109,7 @@ namespace RandomDungeonFighter.Desktop
             var currentCharacter = _characterService.GetCurrentCharacter();
             if (currentCharacter != null)
             {
-                GoToDungeonGeneration(currentCharacter.Id);
+                GoToDungeonGenerationSinglePlayer(currentCharacter.Id);
             }
         }
 
