@@ -1,15 +1,16 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Desktop.Models;
+using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.Core.Storage;
 
-namespace RandomDungeonFighter.Desktop.Storage;
+namespace RandomDungeonFighter.DAL.Storage;
 
 /// <summary>
 /// Local file-based implementation for game settings storage.
 /// Persists game settings to the user's AppData directory.
 /// </summary>
-public sealed class LocalGameSettingsStore
+public sealed class LocalGameSettingsStore : IGameSettingsStore
 {
     private readonly DesktopStorageClient _storage;
     private GameSettings? _cachedSettings;

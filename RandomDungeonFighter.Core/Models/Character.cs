@@ -1,6 +1,6 @@
 using System;
 
-namespace RandomDungeonFighter.Desktop.Models;
+namespace RandomDungeonFighter.Core.Models;
 
 public enum CharacterRace
 {

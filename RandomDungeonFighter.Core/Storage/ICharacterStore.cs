@@ -1,7 +1,8 @@
 using System.Threading;
 using System.Threading.Tasks;
+using RandomDungeonFighter.Core.Models;
 
-namespace RandomDungeonFighter.Desktop.Models;
+namespace RandomDungeonFighter.Core.Storage;
 
 public interface ICharacterStore
 {

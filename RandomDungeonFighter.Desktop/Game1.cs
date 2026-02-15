@@ -1,9 +1,12 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Desktop.Models;
 using RandomDungeonFighter.Core.Dungeon;
-using RandomDungeonFighter.Desktop.Storage;
+using RandomDungeonFighter.Core.Gameplay;
+using RandomDungeonFighter.Core.Networking;
+using RandomDungeonFighter.Core.Services;
+using RandomDungeonFighter.Core.Storage;
+using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.Desktop.Screens;
 using System;
 using System.Threading.Tasks;
@@ -18,9 +21,10 @@ namespace RandomDungeonFighter.Desktop
         private readonly DesktopStorageClient _storage = new();
         private readonly LocalCharacterStore _characterStore;
         private readonly CharacterService _characterService;
-        private readonly LocalGameSettingsStore _gameSettingsStore;
+        private readonly IGameSettingsStore _gameSettingsStore;
         private readonly ScreenManager _screens = new();
-        private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer = new();
+        private readonly MultiplayerManager _multiplayer = new();
+        private readonly GameAppController _app;
         private SpriteFont? _defaultFont;
 
         public Game1()
@@ -39,6 +43,7 @@ namespace RandomDungeonFighter.Desktop
             _characterStore = new LocalCharacterStore(_storage);
             _characterService = new CharacterService(_characterStore);
             _gameSettingsStore = new LocalGameSettingsStore(_storage);
+            _app = new GameAppController(_characterService, _gameSettingsStore);
         }
 
         protected override void Initialize()
@@ -61,56 +66,24 @@ namespace RandomDungeonFighter.Desktop
                 _defaultFont = null;
             }
 
-            // Load game settings asynchronously
-            _ = LoadGameSettingsAsync();
+            _app.Flow.StateChanged += state => _screens.Set(CreateScreenForState(state));
 
-            GoToStart();
+            _ = _app.InitializeAsync();
+
+            _app.Flow.GoToMainMenu();
         }
 
-        private async Task LoadGameSettingsAsync()
+        private IScreen CreateScreenForState(GameFlowState state)
         {
-            try
+            return state.Screen switch
             {
-                await _gameSettingsStore.LoadAsync();
-                System.Diagnostics.Debug.WriteLine("Game settings loaded");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading game settings: {ex.Message}");
-            }
-        }
-
-        private void GoToStart()
-            => _screens.Set(new MainMenu(_defaultFont, StartSinglePlayer, () => GoToMultiplayer(), () => GoToCharacterCreationAndSelection(), () => Exit()));
-
-        private void GoToCharacterCreationAndSelection()
-            => _screens.Set(new CharacterCreationAndSelection(_defaultFont, _characterStore, _characterService, GraphicsDevice, GoToStart));
-
-        private void GoToMultiplayer()
-            => _screens.Set(new MultiplayerLobby(_characterStore, _defaultFont, _multiplayer, GoToDungeonGeneration));
-
-        private void GoToDungeonGeneration(Guid characterId)
-            => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToMultiplayer()));
-
-        private void GoToDungeonGenerationSinglePlayer(Guid characterId)
-            => _screens.Set(new DungeonGeneration(_defaultFont, _characterService, characterId, config => GoToDungeon(config), () => GoToStart()));
-
-        private void GoToDungeon(DungeonSessionConfig? config = null)
-        {
-            if (config != null)
-            {
-                DungeonSessionStore.StartNew(Guid.NewGuid(), config);
-            }
-            _screens.Set(new GameScreen(_defaultFont, _characterService, _multiplayer, () => GoToDungeonGeneration(Guid.Empty)));
-        }
-
-        private void StartSinglePlayer()
-        {
-            var currentCharacter = _characterService.GetCurrentCharacter();
-            if (currentCharacter != null)
-            {
-                GoToDungeonGenerationSinglePlayer(currentCharacter.Id);
-            }
+                GameFlowScreen.MainMenu => new MainMenu(_defaultFont, _app.Flow.StartSinglePlayer, _app.Flow.GoToMultiplayerLobby, _app.Flow.GoToCharacterSelection, Exit),
+                GameFlowScreen.CharacterSelection => new CharacterCreationAndSelection(_defaultFont, _characterStore, _characterService, GraphicsDevice, _app.Flow.GoToMainMenu),
+                GameFlowScreen.MultiplayerLobby => new MultiplayerLobby(_characterStore, _defaultFont, _multiplayer, characterId => _app.Flow.GoToDungeonGeneration(characterId, GameFlowScreen.MultiplayerLobby)),
+                GameFlowScreen.DungeonGeneration => new DungeonGeneration(_defaultFont, state.CharacterId ?? Guid.Empty, _ => _app.Flow.GoToDungeon(), _app.Flow.BackFromDungeonGeneration),
+                GameFlowScreen.Dungeon => new GameScreen(_defaultFont, _characterService, _multiplayer, _app.Flow.BackFromDungeon),
+                _ => new MainMenu(_defaultFont, _app.Flow.StartSinglePlayer, _app.Flow.GoToMultiplayerLobby, _app.Flow.GoToCharacterSelection, Exit)
+            };
         }
 
         protected override void Update(GameTime gameTime)
@@ -134,23 +107,8 @@ namespace RandomDungeonFighter.Desktop
 
         protected override void OnExiting(object? sender, ExitingEventArgs args)
         {
-            // Persist game settings on exit
-            _ = PersistGameSettingsOnExitAsync();
+            _ = _app.PersistAsync();
             base.OnExiting(sender, args);
-        }
-
-        private async Task PersistGameSettingsOnExitAsync()
-        {
-            try
-            {
-                var settings = _gameSettingsStore.GetCached();
-                await _gameSettingsStore.SaveAsync(settings);
-                System.Diagnostics.Debug.WriteLine("Game settings persisted on exit");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error persisting game settings on exit: {ex.Message}");
-            }
         }
     }
 }

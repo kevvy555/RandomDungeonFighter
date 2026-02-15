@@ -3,9 +3,9 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Desktop.Models;
+using RandomDungeonFighter.Core.Models;
 
-namespace RandomDungeonFighter.Desktop.Storage;
+namespace RandomDungeonFighter.DAL.Storage;
 
 /// <summary>
 /// Local file-based storage client for desktop game.
@@ -30,7 +30,7 @@ public sealed class DesktopStorageClient
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "RandomDungeonFighter"
         );
-        
+
         EnsureStorageDirectory();
     }
 

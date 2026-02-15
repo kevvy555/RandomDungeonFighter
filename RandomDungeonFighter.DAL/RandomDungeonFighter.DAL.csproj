@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
+  </ItemGroup>
+
 </Project>

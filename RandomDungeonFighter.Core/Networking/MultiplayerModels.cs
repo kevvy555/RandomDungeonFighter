@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using RandomDungeonFighter.Core.Dungeon;
 
-namespace RandomDungeonFighter.Desktop.Networking;
+namespace RandomDungeonFighter.Core.Networking;
 
 public static class MultiplayerMessageTypes
 {
@@ -28,7 +29,7 @@ public sealed record JoinAccepted(Guid GameId, IReadOnlyList<PlayerInfo> Players
 
 public sealed record LobbyUpdate(IReadOnlyList<PlayerInfo> Players, int MaxPlayers);
 
-public sealed record StartGameMessage(Guid GameId, RandomDungeonFighter.Core.Dungeon.DungeonSessionConfig Config);
+public sealed record StartGameMessage(Guid GameId, DungeonSessionConfig Config);
 
 public sealed record PlayerState(Guid PlayerId, float X, float Y);
 

@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace RandomDungeonFighter.Desktop.Networking;
+namespace RandomDungeonFighter.Core.Networking;
 
 public sealed class MultiplayerManager : IDisposable
 {
@@ -405,10 +405,19 @@ public sealed class MultiplayerManager : IDisposable
         }
     }
 
-    private void StopNetworking()
+    public void StopNetworking()
     {
         _cts?.Cancel();
         _cts = null;
+
+        _discoveryListener?.Close();
+        _discoveryListener = null;
+
+        _discoveryBroadcaster?.Close();
+        _discoveryBroadcaster = null;
+
+        _hostListener?.Stop();
+        _hostListener = null;
 
         _serverConnection?.Close();
         _serverConnection = null;
@@ -417,19 +426,8 @@ public sealed class MultiplayerManager : IDisposable
             client.Close();
 
         _clients.Clear();
-        _hostListener?.Stop();
-        _hostListener = null;
-
-        _discoveryBroadcaster?.Close();
-        _discoveryBroadcaster = null;
-
-        _discoveryListener?.Close();
-        _discoveryListener = null;
-
         _players.Clear();
         _playerStates.Clear();
-        GameId = null;
-        IsHosting = false;
     }
 
     public void Dispose()

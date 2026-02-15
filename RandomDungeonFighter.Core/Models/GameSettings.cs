@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.Desktop.Models;
+namespace RandomDungeonFighter.Core.Models;
 
 public sealed class GameSettings
 {

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.Core.Storage;
 
-namespace RandomDungeonFighter.Desktop.Models;
+namespace RandomDungeonFighter.Core.Services;
 
 public sealed class CharacterService
 {

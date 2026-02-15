@@ -1,9 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Desktop.Models;
+using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.Core.Storage;
 
-namespace RandomDungeonFighter.Desktop.Storage;
+namespace RandomDungeonFighter.DAL.Storage;
 
 /// <summary>
 /// Local file-based implementation of ICharacterStore for the desktop game.

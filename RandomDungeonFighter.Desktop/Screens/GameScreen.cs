@@ -3,11 +3,15 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
 using RandomDungeonFighter.Core.Dungeon;
+using RandomDungeonFighter.Core.Gameplay;
+using RandomDungeonFighter.Core.Input;
+using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.Core.Services;
 using RandomDungeonFighter.Desktop;
-using RandomDungeonFighter.Desktop.Models;
 using RandomDungeonFighter.Desktop.Rendering.Sdf;
 using RandomDungeonFighter.Desktop.Rendering.Contour;
 using RandomDungeonFighter.Desktop.Input;
+using RandomDungeonFighter.Core.Networking;
 
 namespace RandomDungeonFighter.Desktop.Screens;
 
@@ -15,12 +19,12 @@ public sealed class GameScreen : IScreen
 {
     private readonly SpriteFont? _font;
     private readonly Action _backToDungeonGen;
-    private readonly RandomDungeonFighter.Desktop.Networking.MultiplayerManager _multiplayer;
+    private readonly MultiplayerManager _multiplayer;
     private readonly CharacterService _characterService;
-    private readonly KeyboardManager _keyboard = new();
+    private readonly DesktopInputActionSource _input = new();
 
+    private readonly GameSessionController _sessionController;
     private readonly DungeonWorld _world;
-    private readonly DungeonSession _session;
 
     private Texture2D? _px;
     private Texture2D? _floorTex;
@@ -47,7 +51,6 @@ public sealed class GameScreen : IScreen
     private const float ZoomStep = 4f;
     private const float CameraSmoothing = 8f;
     private float _playerSizeMultiplier = 2; // Character size as fraction of tile (0.5 = half tile)
-    private float _speedTilesPerSecond = 6f;
 
     private Vector2 _cameraPx;
 
@@ -57,21 +60,20 @@ public sealed class GameScreen : IScreen
     // UI button area
     private Rectangle _backButtonRect;
     private Rectangle _playButtonRect;
-    private bool _isPlaying = true; // Start with gameplay enabled
 
-    public GameScreen(SpriteFont? font, CharacterService characterService, RandomDungeonFighter.Desktop.Networking.MultiplayerManager multiplayer, Action backToDungeonGen)
+    public GameScreen(SpriteFont? font, CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen)
     {
         _font = font;
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
 
-        // Use the session created in MultiplayerLobby (don't clear it!)
-        _session = DungeonSessionStore.Current
+        var session = DungeonSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
-        _world = _session.World;
-        _world.CollisionRadiusTiles = _playerSizeMultiplier * 0.5f;
+        _sessionController = new GameSessionController(session, _multiplayer);
+        _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
+        _world = _sessionController.World;
     }
 
     private void EnsurePixel(GraphicsDevice device)
@@ -86,10 +88,9 @@ public sealed class GameScreen : IScreen
 
     public void Update(GameTime gameTime)
     {
-        var k = Keyboard.GetState();
         var mouse = Mouse.GetState();
-        
-        _keyboard.Update(k);
+
+        _input.Update();
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         if (scrollDelta != 0)
@@ -101,32 +102,28 @@ public sealed class GameScreen : IScreen
         if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             if (_playButtonRect.Contains(mouse.Position))
-                _isPlaying = true;
+                _sessionController.IsPlaying = true;
         }
 
         var input = new DungeonInputState(
-            Up: k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up),
-            Down: k.IsKeyDown(Keys.S) || k.IsKeyDown(Keys.Down),
-            Left: k.IsKeyDown(Keys.A) || k.IsKeyDown(Keys.Left),
-            Right: k.IsKeyDown(Keys.D) || k.IsKeyDown(Keys.Right));
+            Up: _input.IsPressed(InputAction.MoveUp),
+            Down: _input.IsPressed(InputAction.MoveDown),
+            Left: _input.IsPressed(InputAction.MoveLeft),
+            Right: _input.IsPressed(InputAction.MoveRight));
 
-        if (_isPlaying)
-        {
-            DungeonMovement.Step(_world, input, _speedTilesPerSecond, (float)gameTime.ElapsedGameTime.TotalSeconds);
-            _multiplayer.UpdateLocalPlayer(_world.PlayerX, _world.PlayerY);
-        }
+        _sessionController.Update(input, (float)gameTime.ElapsedGameTime.TotalSeconds);
 
         // Check for keyboard shortcuts
-        if (_keyboard.WasPressed(k, Keys.F1)) _useSdf = !_useSdf;
-        if (_keyboard.WasPressed(k, Keys.F2)) _useContours = !_useContours;
-        if (_keyboard.WasPressed(k, Keys.F3)) _useContourMask = !_useContourMask;
-        if (_keyboard.WasPressed(k, Keys.F4)) _showDistanceField = !_showDistanceField;
-        if (_keyboard.WasPressed(k, Keys.F5)) _showFloor = !_showFloor;
-        if (_keyboard.WasPressed(k, Keys.F6)) _showInteriorWalls = !_showInteriorWalls;
-        if (_keyboard.WasPressed(k, Keys.F7)) _showExteriorWalls = !_showExteriorWalls;
-        if (_keyboard.WasPressed(k, Keys.F8)) _showPlayer = !_showPlayer;
+        if (_input.WasPressed(InputAction.ToggleSdf)) _useSdf = !_useSdf;
+        if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
+        if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
+        if (_input.WasPressed(InputAction.ToggleDistanceField)) _showDistanceField = !_showDistanceField;
+        if (_input.WasPressed(InputAction.ToggleFloor)) _showFloor = !_showFloor;
+        if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _showInteriorWalls = !_showInteriorWalls;
+        if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _showExteriorWalls = !_showExteriorWalls;
+        if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
 
-        if (_keyboard.WasPressed(k, Keys.Escape) || _keyboard.WasPressed(k, Keys.Back))
+        if (_input.WasPressed(InputAction.Cancel))
         {
             _backToDungeonGen();
         }
@@ -620,7 +617,7 @@ public sealed class GameScreen : IScreen
             currentY += lineHeight;
         }
 
-        var playText = _isPlaying ? "Playing" : "Play";
+        var playText = _sessionController.IsPlaying ? "Playing" : "Play";
         var playPadding = 12;
         var playSize = _font.MeasureString(playText);
         var playWidth = playSize.X + playPadding * 2;

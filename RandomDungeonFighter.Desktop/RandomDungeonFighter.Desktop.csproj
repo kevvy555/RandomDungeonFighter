@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -120,8 +120,11 @@
   </ItemGroup>
   <ItemGroup>
         <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
+        <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Api\" />
+    <Folder Include="Models\" />
+    <Folder Include="Networking\" />
   </ItemGroup>
 </Project>

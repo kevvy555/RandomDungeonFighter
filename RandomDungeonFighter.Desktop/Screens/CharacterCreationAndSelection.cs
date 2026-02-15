@@ -1,7 +1,11 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Desktop.Models;
+using RandomDungeonFighter.Core.Gameplay;
+using RandomDungeonFighter.Core.Input;
+using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.Core.Services;
+using RandomDungeonFighter.Core.Storage;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Desktop.UI;
 using System;
@@ -13,26 +17,15 @@ namespace RandomDungeonFighter.Desktop.Screens;
 
 public sealed class CharacterCreationAndSelection : IScreen
 {
-    private enum ScreenMode
-    {
-        Neutral,
-        Create,
-        Edit
-    }
-
     private readonly SpriteFont? _font;
     private readonly Action _onBack;
-    private readonly ICharacterStore _characterStore;
-    private readonly CharacterService _characterService;
+    private readonly CharacterSelectionController _controller;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly ControlDrawer _controlDrawer = new();
     private readonly MouseManager _mouse = new();
-    private readonly KeyboardManager _keyboard = new();
+    private readonly DesktopInputActionSource _input = new();
 
     private Texture2D? _backgroundTexture;
-    private List<Character> _characters = new();
-    private Character? _selectedCharacter;
-    private ScreenMode _mode = ScreenMode.Neutral;
 
     // UI Bounds
     private Rectangle _backButtonRect;
@@ -56,30 +49,27 @@ public sealed class CharacterCreationAndSelection : IScreen
     // Input tracking
     private KeyboardState _prevKeyboard = Keyboard.GetState();
     private MouseState _prevMouse = Mouse.GetState();
-    private int _selectedCharacterIndex = -1;
-    private bool _charactersLoaded = false;
 
-    public Character? CurrentCharacter => _characterService.GetCurrentCharacter();
+    public Character? CurrentCharacter => _controller.CurrentCharacter;
 
     public CharacterCreationAndSelection(SpriteFont? font, ICharacterStore characterStore, CharacterService characterService, GraphicsDevice graphicsDevice, Action onBack)
     {
         _font = font;
-        _characterStore = characterStore;
-        _characterService = characterService;
+        _controller = new CharacterSelectionController(characterStore, characterService);
         _graphicsDevice = graphicsDevice;
         _onBack = onBack;
-        
+
         InitializeDropdowns();
-        
+
         // Load characters asynchronously
         _ = LoadCharactersAsync();
-        
+
         // If no characters loaded yet, start in Create mode
-        if (_characters.Count == 0)
+        if (_controller.Characters.Count == 0)
         {
             CreateNewCharacter();
         }
-        
+
         // Initialize rectangles with safe defaults
         _raceDropdownButtonRect = new Rectangle(700, 112, 150, 24);
         _classDropdownButtonRect = new Rectangle(700, 152, 150, 24);
@@ -96,27 +86,10 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     private async Task LoadCharactersAsync()
     {
-        try
+        await _controller.LoadCharactersAsync();
+        if (_controller.Characters.Count == 0)
         {
-            var doc = await _characterStore.GetAsync();
-            _characters = doc.Characters ?? new();
-            System.Diagnostics.Debug.WriteLine($"Loaded {_characters.Count} characters");
-            
-            // If no characters loaded, start in Create mode
-            if (_characters.Count == 0)
-            {
-                CreateNewCharacter();
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
-            _characters = new();
             CreateNewCharacter();
-        }
-        finally
-        {
-            _charactersLoaded = true;
         }
     }
 
@@ -125,7 +98,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         var k = Keyboard.GetState();
         var m = Mouse.GetState();
 
-        _keyboard.Update(k);
+        _input.Update();
         _mouse.Update(m);
 
         // Handle keyboard input for text edit
@@ -135,7 +108,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         }
 
         // Handle back button and escape key
-        if (_keyboard.WasPressed(k, Keys.Escape))
+        if (_input.WasPressed(InputAction.Cancel))
         {
             _onBack();
             return;
@@ -217,7 +190,7 @@ public sealed class CharacterCreationAndSelection : IScreen
             }
 
             // Check form action buttons BEFORE text field blur
-            if (_mode != ScreenMode.Create && _characters.Count > 0 && _createNewButtonRect.Contains(clickPos))
+            if (_controller.Mode != CharacterSelectionMode.Create && _controller.Characters.Count > 0 && _createNewButtonRect.Contains(clickPos))
             {
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
@@ -225,7 +198,7 @@ public sealed class CharacterCreationAndSelection : IScreen
                 goto ClickHandled;
             }
 
-            if (_mode == ScreenMode.Create && _createButtonRect.Contains(clickPos))
+            if (_controller.Mode == CharacterSelectionMode.Create && _createButtonRect.Contains(clickPos))
             {
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
@@ -233,7 +206,7 @@ public sealed class CharacterCreationAndSelection : IScreen
                 goto ClickHandled;
             }
 
-            if (_mode == ScreenMode.Edit && _updateButtonRect.Contains(clickPos))
+            if (_controller.Mode == CharacterSelectionMode.Edit && _updateButtonRect.Contains(clickPos))
             {
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
@@ -246,13 +219,13 @@ public sealed class CharacterCreationAndSelection : IScreen
             }
 
             // Check character action buttons BEFORE text field blur
-            if (_setCurrentButtonRect.Contains(clickPos) && _mode == ScreenMode.Edit)
+            if (_setCurrentButtonRect.Contains(clickPos) && _controller.Mode == CharacterSelectionMode.Edit)
             {
                 SetAsCurrentCharacter();
                 goto ClickHandled;
             }
 
-            if (_deleteButtonRect.Contains(clickPos) && _mode == ScreenMode.Edit)
+            if (_deleteButtonRect.Contains(clickPos) && _controller.Mode == CharacterSelectionMode.Edit)
             {
                 _raceDropdown.IsExpanded = false;
                 _classDropdown.IsExpanded = false;
@@ -303,176 +276,78 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     private void SelectCharacter(int index)
     {
-        if (index < 0 || index >= _characters.Count)
-        {
-            System.Diagnostics.Debug.WriteLine($"SelectCharacter: Invalid index {index}");
-            return;
-        }
+        var draft = _controller.SelectCharacter(index);
 
-        _selectedCharacterIndex = index;
-        _selectedCharacter = _characters[index];
-        _mode = ScreenMode.Edit;
-
-        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Selected character {_selectedCharacter.Name}");
-        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Mode set to {_mode}");
-
-        // Populate form
-        _characterNameEdit.Text = _selectedCharacter.Name;
+        _characterNameEdit.Text = draft.Name;
         _characterNameEdit.IsFocused = false;
-        
-        var raceIndex = (int)_selectedCharacter.Race;
-        var classIndex = (int)_selectedCharacter.Class;
-        
-        _raceDropdown.SelectedIndex = raceIndex;
-        _classDropdown.SelectedIndex = classIndex;
+
+        _raceDropdown.SelectedIndex = (int)draft.Race;
+        _classDropdown.SelectedIndex = (int)draft.Class;
         _raceDropdown.IsExpanded = false;
         _classDropdown.IsExpanded = false;
         _lastOpenedDropdown = -1;
-
-        System.Diagnostics.Debug.WriteLine($"SelectCharacter: Form populated - Name: {_selectedCharacter.Name}, Race: {_selectedCharacter.Race}, Class: {_selectedCharacter.Class}");
 
         UpdateImagePreview();
     }
 
     private void CreateNewCharacter()
     {
-        _characterNameEdit.Text = "";
+        var draft = _controller.CreateNewCharacter();
+
+        _characterNameEdit.Text = draft.Name;
         _characterNameEdit.IsFocused = true;
         _characterNameEdit.CursorPosition = 0;
-        
-        _raceDropdown.SelectedIndex = 1; // Human
-        _classDropdown.SelectedIndex = 1; // Warrior
+
+        _raceDropdown.SelectedIndex = (int)draft.Race;
+        _classDropdown.SelectedIndex = (int)draft.Class;
         _raceDropdown.IsExpanded = false;
         _classDropdown.IsExpanded = false;
         _lastOpenedDropdown = -1;
-
-        _selectedCharacter = null;
-        _selectedCharacterIndex = -1;
-        _mode = ScreenMode.Create;
 
         UpdateImagePreview();
     }
 
     private async Task CreateCharacter()
     {
-        if (string.IsNullOrWhiteSpace(_characterNameEdit.Text))
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot create character - name is empty");
-            return;
-        }
+        var created = await _controller.CreateCharacterAsync(
+            _characterNameEdit.Text,
+            (CharacterRace)_raceDropdown.SelectedIndex,
+            (CharacterClass)_classDropdown.SelectedIndex);
 
-        var newChar = new Character
+        if (created)
         {
-            Id = Guid.NewGuid(),
-            Name = _characterNameEdit.Text.Trim(),
-            Race = (CharacterRace)_raceDropdown.SelectedIndex,
-            Class = (CharacterClass)_classDropdown.SelectedIndex
-        };
-
-        _characters.Add(newChar);
-        System.Diagnostics.Debug.WriteLine($"Created character: {newChar.Name}");
-        
-        // Save to API first before changing UI state
-        try
-        {
-            var doc = new CharactersDocument { Characters = _characters };
-            await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character saved");
-            
-            // Only update UI state after successful save
-            SelectCharacter(_characters.Count - 1);
-            
-            // Auto-set newly created character as current
-            SetAsCurrentCharacter();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error saving character: {ex.Message}");
-            // Remove the character if save failed
-            _characters.RemoveAt(_characters.Count - 1);
+            SelectCharacter(_controller.SelectedCharacterIndex);
         }
     }
 
     private async Task UpdateCharacter()
     {
-        if (_selectedCharacter == null)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot update - no character selected");
-            return;
-        }
-
-        _selectedCharacter.Name = _characterNameEdit.Text.Trim();
-        _selectedCharacter.Race = (CharacterRace)_raceDropdown.SelectedIndex;
-        _selectedCharacter.Class = (CharacterClass)_classDropdown.SelectedIndex;
-
-        System.Diagnostics.Debug.WriteLine($"Updated character: {_selectedCharacter.Name}");
-
-        // Save to API
-        try
-        {
-            var doc = new CharactersDocument { Characters = _characters };
-            await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character updated and saved");
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error updating character: {ex.Message}");
-        }
+        await _controller.UpdateSelectedCharacterAsync(
+            _characterNameEdit.Text,
+            (CharacterRace)_raceDropdown.SelectedIndex,
+            (CharacterClass)_classDropdown.SelectedIndex);
     }
 
     private async Task DeleteCharacter()
     {
-        if (_selectedCharacter == null || _selectedCharacterIndex < 0)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot delete - no character selected");
+        var deleted = await _controller.DeleteSelectedCharacterAsync();
+        if (!deleted)
             return;
-        }
 
-        System.Diagnostics.Debug.WriteLine($"Deleting character: {_selectedCharacter.Name}");
-
-        // If deleting the current character, clear it
-        if (_characterService.GetCurrentCharacter()?.Id == _selectedCharacter.Id)
-            _characterService.SetCurrentCharacter(null);
-
-        _characters.RemoveAt(_selectedCharacterIndex);
-        _selectedCharacter = null;
-        _selectedCharacterIndex = -1;
-        _characterNameEdit.Text = "";
-        
-        // Save to API
-        try
+        if (_controller.Mode == CharacterSelectionMode.Create)
         {
-            var doc = new CharactersDocument { Characters = _characters };
-            await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character deleted and saved");
-            
-            // Only change state after successful save
-            if (_characters.Count == 0)
-            {
-                System.Diagnostics.Debug.WriteLine("No characters left, switching to Create mode");
-                CreateNewCharacter();
-            }
-            else
-            {
-                _mode = ScreenMode.Neutral;
-            }
+            CreateNewCharacter();
         }
-        catch (Exception ex)
+        else if (_controller.Characters.Count > 0)
         {
-            System.Diagnostics.Debug.WriteLine($"Error deleting character: {ex.Message}");
+            _characterNameEdit.Text = "";
+            _characterNameEdit.IsFocused = false;
         }
     }
 
     private void SetAsCurrentCharacter()
     {
-        if (_selectedCharacter == null)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot set current - no character selected");
-            return;
-        }
-
-        _characterService.SetCurrentCharacter(_selectedCharacter);
-        System.Diagnostics.Debug.WriteLine($"Set current character: {_selectedCharacter.Name}");
+        _controller.SetCurrentCharacter();
     }
 
     private void UpdateImagePreview()
@@ -581,10 +456,10 @@ public sealed class CharacterCreationAndSelection : IScreen
 
     public string? GetCurrentCharacterBackImagePath()
     {
-        if (_characterService.GetCurrentCharacter() == null)
+        if (_controller.CurrentCharacter == null)
             return null;
 
-        return GetImagePathForCharacter(_characterService.GetCurrentCharacter().Race, _characterService.GetCurrentCharacter().Class, useBackImage: true);
+        return GetImagePathForCharacter(_controller.CurrentCharacter.Race, _controller.CurrentCharacter.Class, useBackImage: true);
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -646,7 +521,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         var listBorderThickness = 3;
         
         // Calculate list background size
-        var listItemCount = Math.Max(_characters.Count, 1);
+        var listItemCount = Math.Max(_controller.Characters.Count, 1);
         var listHeight = listItemCount * 32 + 10;
         var listRect = new Rectangle((int)listX - 10, listStartY - 5, listWidth, listHeight);
         
@@ -668,19 +543,18 @@ public sealed class CharacterCreationAndSelection : IScreen
         // Right border
         spriteBatch.Draw(borderPixel, new Rectangle(listRect.Right - listBorderThickness, listRect.Y, listBorderThickness, listRect.Height), new Color(184, 134, 11));
         
-        if (_characters.Count > 0)
+        if (_controller.Characters.Count > 0)
         {
-            for (var i = 0; i < _characters.Count; i++)
+            for (var i = 0; i < _controller.Characters.Count; i++)
             {
-                var character = _characters[i];
+                var character = _controller.Characters[i];
                 var itemText = $"> {character.Name} ({character.Race} {character.Class})";
                 var textSize = _font.MeasureString(itemText);
                 var itemRect = new Rectangle((int)listX - 5, (int)listY, (int)textSize.X + 10, 32);
                 _characterListRects.Add(itemRect);
 
-                // Highlight selected item
-                var isSelected = i == _selectedCharacterIndex;
-                var isCurrent = _characterService.GetCurrentCharacter()?.Id == character.Id;
+                var isSelected = i == _controller.SelectedCharacterIndex;
+                var isCurrent = _controller.CurrentCharacter?.Id == character.Id;
                 var color = isSelected ? Color.Yellow : (isCurrent ? Color.LimeGreen : Color.White);
                 spriteBatch.DrawString(_font, itemText, new Vector2(listX, listY), color);
 
@@ -694,7 +568,7 @@ public sealed class CharacterCreationAndSelection : IScreen
         }
 
         // Character action buttons - only visible in Edit mode
-        if (_mode == ScreenMode.Edit)
+        if (_controller.Mode == CharacterSelectionMode.Edit)
         {
             var buttonX = listX;
             var buttonY = listRect.Bottom + 15;
@@ -840,31 +714,31 @@ public sealed class CharacterCreationAndSelection : IScreen
         var totalButtonWidth = 0f;
         var buttonSpacing = 10f;
         
-        if (_mode != ScreenMode.Create && _characters.Count > 0)
+        if (_controller.Mode != CharacterSelectionMode.Create && _controller.Characters.Count > 0)
             totalButtonWidth += createNewButtonWidth + buttonSpacing;
-        if (_mode == ScreenMode.Create)
+        if (_controller.Mode == CharacterSelectionMode.Create)
             totalButtonWidth += createButtonWidth;
-        if (_mode == ScreenMode.Edit)
+        if (_controller.Mode == CharacterSelectionMode.Edit)
             totalButtonWidth += updateButtonWidth;
         
         var buttonStartX = centerX - totalButtonWidth * 0.5f;
         var currentButtonX = buttonStartX;
 
         // Position buttons side by side based on mode
-        if (_mode != ScreenMode.Create && _characters.Count > 0)
+        if (_controller.Mode != CharacterSelectionMode.Create && _controller.Characters.Count > 0)
         {
             _createNewButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)createNewButtonWidth, (int)createNewButtonHeight);
             _controlDrawer.DrawButton(spriteBatch, _font, _createNewButtonRect, createNewButtonText, m);
             currentButtonX += createNewButtonWidth + buttonSpacing;
         }
         
-        if (_mode == ScreenMode.Create)
+        if (_controller.Mode == CharacterSelectionMode.Create)
         {
             _createButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)createButtonWidth, (int)createButtonHeight);
             _controlDrawer.DrawButton(spriteBatch, _font, _createButtonRect, createButtonText, m);
         }
         
-        if (_mode == ScreenMode.Edit)
+        if (_controller.Mode == CharacterSelectionMode.Edit)
         {
             _updateButtonRect = new Rectangle((int)currentButtonX, (int)formY, (int)updateButtonWidth, (int)updateButtonHeight);
             _controlDrawer.DrawButton(spriteBatch, _font, _updateButtonRect, updateButtonText, m);
