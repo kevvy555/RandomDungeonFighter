@@ -1,0 +1,100 @@
+@page "/play/implemented"
+@rendermode InteractiveServer
+
+@using RandomDungeonFighter.Application.Requirements
+
+@inject RequirementsService RequirementsService
+@inject ISnackbar Snackbar
+
+<PageTitle>Implemented Requirements</PageTitle>
+
+<MudPaper Class="pa-3" Elevation="1">
+    <MudStack Spacing="2">
+        <MudText Typo="Typo.h5">Implemented items</MudText>
+        <MudText Color="Color.Secondary">These are requirements marked Implemented. Mark them as Tested here (gameplay-only view).</MudText>
+
+        @if (_items is null)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (_items.Count == 0)
+        {
+            <MudText>No implemented requirements found.</MudText>
+        }
+        else
+        {
+            <MudTable Items="_items" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Code</MudTh>
+                    <MudTh>Title</MudTh>
+                    <MudTh></MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Code">@context.Requirement.Code</MudTd>
+                    <MudTd DataLabel="Title">@context.Requirement.Title</MudTd>
+                    <MudTd>
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="@(context.Requirement.State == RequirementLifecycleState.Tested)"
+                                   OnClick="async () => await MarkTested(context)">
+                            Mark Tested
+                        </MudButton>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    private List<SectionRequirementRef>? _items;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var doc = await RequirementsService.GetAsync();
+
+        var list = new List<SectionRequirementRef>();
+        foreach (var root in doc.RootSections)
+            Collect(root, list);
+
+        _items = list
+            .Where(x => x.Requirement.State == RequirementLifecycleState.Implemented)
+            .OrderBy(x => x.Requirement.Code)
+            .ThenBy(x => x.Requirement.Title)
+            .ToList();
+    }
+
+    private static void Collect(SectionNode node, List<SectionRequirementRef> list)
+    {
+        foreach (var req in node.Requirements)
+            list.Add(new SectionRequirementRef(node.Id, req));
+
+        foreach (var child in node.Children)
+            Collect(child, list);
+    }
+
+    private async Task MarkTested(SectionRequirementRef item)
+    {
+        var updated = new RequirementItem
+        {
+            Id = item.Requirement.Id,
+            Code = item.Requirement.Code,
+            Title = item.Requirement.Title,
+            Details = item.Requirement.Details,
+            Priority = item.Requirement.Priority,
+            State = RequirementLifecycleState.Tested,
+            Tags = item.Requirement.Tags
+        };
+
+        await RequirementsService.UpdateRequirementAsync(item.SectionId, updated);
+        Snackbar.Add("Marked as tested", Severity.Success);
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private sealed record SectionRequirementRef(Guid SectionId, RequirementItem Requirement);
+}

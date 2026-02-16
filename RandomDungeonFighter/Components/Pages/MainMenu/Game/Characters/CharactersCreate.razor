@@ -1,0 +1,37 @@
+@page "/characters/create"
+@rendermode InteractiveServer
+
+@using RandomDungeonFighter.Application.Characters
+@inject CharacterService CharacterService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Create Character</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Create Character</MudText>
+
+<MudPaper Class="pa-4" Elevation="1" Style="max-width: 520px;">
+    <MudStack Spacing="2">
+        <MudTextField T="string" @bind-Value="_name" Label="Name" Immediate="true" />
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@string.IsNullOrWhiteSpace(_name)" OnClick="async () => await Create()">
+            Create
+        </MudButton>
+
+        <MudButton Variant="Variant.Text" OnClick='(() => Navigation.NavigateTo("/"))'>Back</MudButton>
+    </MudStack>
+</MudPaper>
+
+@code {
+    private string _name = "";
+
+    private async Task Create()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+            return;
+
+        await CharacterService.CreateAsync(_name.Trim());
+        Snackbar.Add("Character created", Severity.Success);
+        Navigation.NavigateTo("/lobby");
+    }
+}

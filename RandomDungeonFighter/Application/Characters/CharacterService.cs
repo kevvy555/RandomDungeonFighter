@@ -3,6 +3,9 @@ namespace RandomDungeonFighter.Application.Characters;
 public sealed class CharacterService
 {
     private readonly ICharacterStore _store;
+    private Character? _currentCharacter;
+
+    public Character? CurrentCharacter => _currentCharacter;
 
     public CharacterService(ICharacterStore store)
     {
@@ -34,5 +37,15 @@ public sealed class CharacterService
         doc.Characters.Add(created);
         await _store.SaveAsync(doc, cancellationToken);
         return created;
+    }
+
+    public void SetCurrentCharacter(Character? character)
+    {
+        _currentCharacter = character;
+    }
+
+    public Character? GetCurrentCharacter()
+    {
+        return _currentCharacter;
     }
 }

@@ -1,0 +1,12 @@
+using RandomDungeonFighter.Application.Requirements;
+
+namespace RandomDungeonFighter.Models;
+
+public sealed class RequirementEditModel
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Details { get; set; }
+    public RequirementLifecycleState State { get; set; } = RequirementLifecycleState.New;
+    public RequirementPriority Priority { get; set; } = RequirementPriority.Medium;
+}

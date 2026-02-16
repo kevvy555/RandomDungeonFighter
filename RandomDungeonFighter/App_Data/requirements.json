@@ -1,215 +1,17 @@
 ﻿{
   "rootSections": [
     {
-      "id": "2ba3bef5-b09f-40d1-a2d9-7977c1a623cd",
+      "id": "19703c8e-9961-4e84-b0ab-b51c060e0de1",
       "code": "1",
-      "title": "Characters",
-      "description": null,
-      "requirements": [],
-      "children": [
-        {
-          "id": "6e70d834-981f-445a-b699-29a9df20dde7",
-          "code": "1.1",
-          "title": "Creation",
-          "description": null,
-          "requirements": [
-            {
-              "id": "3c3211f8-2556-431a-a17d-3a29e4339b7d",
-              "code": "2.1.1",
-              "title": "When clicking play game, check if any characters exist and if they dont open up a create character form with a create button on it.",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "b6612f34-858f-418b-9d84-6402ea1c34b5",
-              "code": "2.1.2",
-              "title": "When charcters do exist goto the game lobby.",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "0fcc8875-7fde-4a7e-9d95-1127180f2247",
-              "code": "1.1.3",
-              "title": "The create character form will display any Character attributes that need to be set on creation",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "e09b503a-6875-4856-85cd-9c0abb5e3404",
-              "code": "1.1.4",
-              "title": "When the create button is clicked the character will be created and player taken to lobby",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            }
-          ],
-          "children": []
-        }
-      ]
-    },
-    {
-      "id": "0ff83c91-49a0-485c-bfd3-256643f8e9cb",
-      "code": "2",
-      "title": "Storage",
-      "description": null,
-      "requirements": [],
-      "children": [
-        {
-          "id": "dec76940-2060-4844-842a-d9cacd803c9b",
-          "code": "2.1",
-          "title": "Json",
-          "description": null,
-          "requirements": [
-            {
-              "id": "7401b34d-a9a8-44ab-8205-6f8eaca9a305",
-              "code": "3.1.1",
-              "title": "All data for the game should be stored in json",
-              "details": null,
-              "state": 0,
-              "priority": 1,
-              "tags": []
-            }
-          ],
-          "children": []
-        }
-      ]
-    },
-    {
-      "id": "eab3db65-6d4e-4e79-8ae6-46a08f268892",
-      "code": "3",
-      "title": "Player",
-      "description": null,
-      "requirements": [],
-      "children": [
-        {
-          "id": "988b4637-076d-416a-97bc-bf0f8b849a81",
-          "code": "3.1",
-          "title": "Actions",
-          "description": null,
-          "requirements": [
-            {
-              "id": "38a5295b-a9d0-4054-b18a-a352db791818",
-              "code": "3.1.1",
-              "title": "Moves up using W key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "6121d433-ee29-4d33-9a8b-7c6945004e6d",
-              "code": "3.1.2",
-              "title": "Moves right using D key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "dc8fa7ad-e4f5-4c9a-afc0-f2605c2280a3",
-              "code": "3.1.3",
-              "title": "Moves down using S key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "0c1ed30a-247b-4674-b3ed-23634b29db3d",
-              "code": "3.1.4",
-              "title": "Moves left using A key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "c36a1637-e7d6-4af2-a9f1-ac0123c0cdae",
-              "code": "3.1.5",
-              "title": "Moves diagonal up and right using W and D key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "0ed7b438-2742-41cd-a45d-94905fc098eb",
-              "code": "3.1.6",
-              "title": "Moves diagonal down and right using S and D key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "728e4d5f-f76f-4a57-a5ce-1189eb1330ad",
-              "code": "3.1.7",
-              "title": "Moves diagonal down and left using S and A key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "9435d07c-4315-48b5-a63e-e7c313eed086",
-              "code": "3.1.8",
-              "title": "Moves diagonal up and left using W and A key",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            }
-          ],
-          "children": []
-        }
-      ]
-    },
-    {
-      "id": "5dec3c5c-d02f-4745-994e-8b79b43452af",
-      "code": "4",
-      "title": "Lobby",
+      "title": "1. Product Overview",
       "description": null,
       "requirements": [
         {
-          "id": "789cdd37-977b-436f-9620-f378fd5e9b6a",
-          "code": "4.1",
-          "title": "Has a button called start dungeon, when clicked this will goto the dungeon map",
-          "details": null,
-          "state": 4,
-          "priority": 1,
-          "tags": []
-        },
-        {
-          "id": "36981d03-20f5-4ce4-bd78-cd563d13898d",
-          "code": "4.2",
-          "title": "When the player goes to the dungeon they use the selected character",
-          "details": null,
-          "state": 4,
-          "priority": 1,
-          "tags": []
-        },
-        {
-          "id": "52acc6eb-6733-4649-8cf5-afa251eb7164",
-          "code": "4.3",
-          "title": "Has a list of all created characters.",
-          "details": null,
-          "state": 4,
-          "priority": 1,
-          "tags": []
-        },
-        {
-          "id": "d32c740a-137d-49bd-af1f-a906eccdea0d",
-          "code": "4.4",
-          "title": "Characters can be selected with a button to make the character the current active character.",
-          "details": null,
-          "state": 4,
+          "id": "2af83aac-41f3-4817-b6e4-3a6f4c0ea282",
+          "code": "1.1",
+          "title": "Single-player browser-based dungeon crawler",
+          "details": "Each playthrough is a single run. Player explores, loots, fights, and defeats a final boss. Completing runs increases difficulty over time.",
+          "state": 0,
           "priority": 1,
           "tags": []
         }
@@ -217,51 +19,33 @@
       "children": []
     },
     {
-      "id": "449fcce4-a12e-436a-810f-c91aa7cbe6b0",
-      "code": "5",
-      "title": "Dungeon Map",
+      "id": "6d59ca3c-1c3d-4188-b41e-d79c9e6cd5bd",
+      "code": "2",
+      "title": "2. Game Structure and Progression",
       "description": null,
       "requirements": [],
       "children": [
         {
-          "id": "dc4502a1-2916-48f4-b258-505c3f4ead79",
-          "code": "5.1",
-          "title": "Dungeon map functionality",
+          "id": "0d4a3df5-d428-4b7f-a223-84d1f0143e4a",
+          "code": "2.1",
+          "title": "2.1 Run Structure",
           "description": null,
           "requirements": [
             {
-              "id": "a5fde99f-e09f-4384-be64-4842c7dd9dbb",
-              "code": "5.1.1",
-              "title": "Dungeon map starts in fullscreen mode",
+              "id": "5a7b4b96-49e2-4264-86e4-d0d592492ea4",
+              "code": "2.1.1",
+              "title": "Each playthrough is a single run",
               "details": null,
               "state": 0,
               "priority": 1,
               "tags": []
             },
             {
-              "id": "3f2881c8-811b-45c3-8aa6-13191c7a0259",
-              "code": "5.1.2",
-              "title": "The player can move around the dungeon map using the player action keys",
-              "details": null,
-              "state": 4,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "de99538e-36fc-4937-9d94-de29ce13872e",
-              "code": "5.1.3",
-              "title": "Players cannot walk through walls",
+              "id": "31671239-4b9e-454a-9b5e-f6231dce1764",
+              "code": "2.1.2",
+              "title": "Run contains 1\u201310 dungeon levels",
               "details": null,
               "state": 0,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "ba178233-efaa-4245-8719-73d31d23c78b",
-              "code": "5.1.4",
-              "title": "When the player moves it should be smooth and move pixel by pixel",
-              "details": null,
-              "state": 4,
               "priority": 1,
               "tags": []
             }
@@ -269,62 +53,2177 @@
           "children": []
         },
         {
-          "id": "dfc5374c-4373-4a9a-bd41-e7fb9a1acc0f",
-          "code": "5.2",
-          "title": "Dungeon Map generation",
+          "id": "106ce3ce-42b0-4869-94c5-60c88900a633",
+          "code": "2.2",
+          "title": "2.2 Dungeon Persistence Within a Run",
           "description": null,
           "requirements": [
             {
-              "id": "39d4ad22-7ae6-47ce-8258-66d7d9d3fc6e",
+              "id": "3e70774e-fca6-40a4-93f9-c75518b51ae7",
+              "code": "2.2.1",
+              "title": "Generated dungeon persists until complete",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a16042e2-ccae-49a5-9b93-30fe6ebcd524",
+              "code": "2.2.2",
+              "title": "On completion: archive dungeon, generate new harder dungeon, advance to next level",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "86637714-c9c0-4de5-a789-b66df5db16cd",
+          "code": "2.3",
+          "title": "2.3 Scaling During a Run",
+          "description": null,
+          "requirements": [
+            {
+              "id": "ba5f698c-a316-421c-bdb4-f055dc547b92",
+              "code": "2.3.1",
+              "title": "Amount of dungeons increases with player level",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "614c919e-9df5-466e-8a42-8aa8981df925",
+              "code": "2.3.2",
+              "title": "Damage and survivability scale with progression",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "d344a6fd-28a2-4687-be8e-fa7555e0c68d",
+          "code": "2.4",
+          "title": "2.4 Win / Loss Conditions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "7bb6a5c5-593b-4a90-8d73-7ec44f5f7ed1",
+              "code": "2.4.1",
+              "title": "Win: defeat final boss on boss level",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "cd242670-e7f3-4c5d-927c-580a2ad5aef1",
+              "code": "2.4.2",
+              "title": "Loss: player HP reaches 0 ends run and player is archived",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "56b81b71-083b-4b2d-b3b1-4040a097ab82",
+          "code": "2.5",
+          "title": "2.5 Persistent Difficulty Across Runs",
+          "description": null,
+          "requirements": [
+            {
+              "id": "884ac621-cf89-4e37-af47-bcb0fdb51d30",
+              "code": "2.5.1",
+              "title": "Completing a run increases difficulty for future runs",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2bf55d90-01cd-407b-bb5d-19e6205f391f",
+              "code": "2.5.2",
+              "title": "Future runs have stronger monsters",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c6003e8e-c761-4c6b-87ad-aaa591f6480e",
+              "code": "2.5.3",
+              "title": "Future runs have stronger loot",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "8d31ee13-cead-41bd-bd2a-27fac4436f0a",
+      "code": "3",
+      "title": "3. Settings and Tuning",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "7068126f-8cec-490d-8497-a2698b6a1451",
+          "code": "3.1",
+          "title": "3.1 Settings Access",
+          "description": null,
+          "requirements": [
+            {
+              "id": "9d07f356-b0b7-4596-984b-ec0fc4024f4d",
+              "code": "3.1.1",
+              "title": "Provide option to go to Game Settings",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "94c35825-e682-465f-887d-55ce01fa3295",
+          "code": "3.2",
+          "title": "3.2 Tuning",
+          "description": null,
+          "requirements": [
+            {
+              "id": "9a65dab4-1bd3-4276-93bb-a835007a4095",
+              "code": "3.2.1",
+              "title": "Ability to tune every configurable item",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "aea411d9-4d0d-4ca9-a461-081e4bc1bf6e",
+      "code": "4",
+      "title": "4. UI and Visual Design",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "f7a8af1a-a64e-4289-8e05-9e8718807fe8",
+          "code": "4.1",
+          "title": "4.1 Theme",
+          "description": null,
+          "requirements": [
+            {
+              "id": "bc8070c5-00df-4264-a8b6-d2d557e2e86a",
+              "code": "4.1.1",
+              "title": "Use light grey colours",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "d5f128be-cf59-451a-ad54-f3f71822145e",
+          "code": "4.2",
+          "title": "4.2 Map Colour Palette",
+          "description": null,
+          "requirements": [
+            {
+              "id": "ed05cd2f-d09c-410e-9107-c3ff5404c38f",
+              "code": "4.2.1",
+              "title": "Walls are light grey",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "39551eb9-c627-4756-96fe-86317c3cea95",
+              "code": "4.2.2",
+              "title": "Corridors are dark grey",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "27c0dcdd-bd75-4c16-9066-ce659e185486",
+              "code": "4.2.3",
+              "title": "Rooms use varied colours",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d25feefe-f67b-474a-80b0-af0fb047c773",
+              "code": "4.2.4",
+              "title": "Doors are brown",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "42687dfe-c0b0-4346-ae0d-283a5506650a",
+          "code": "4.3",
+          "title": "4.3 Camera and Zoom",
+          "description": null,
+          "requirements": [
+            {
+              "id": "5b390021-84b8-4efc-a47f-5b9234753cd7",
+              "code": "4.3.1",
+              "title": "Player stays centered",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7195cc61-6ef3-4ad7-baaf-b19917da0649",
+              "code": "4.3.2",
+              "title": "Map moves with player movement",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "b6ecd123-10e7-457d-85f8-c6a81cc116bf",
+              "code": "4.3.3",
+              "title": "Support zoom in/out",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "12d46459-8719-4a16-afdd-3e96aebd6d11",
+          "code": "4.4",
+          "title": "4.4 Fullscreen",
+          "description": null,
+          "requirements": [
+            {
+              "id": "5345c31f-9847-4ffa-b545-90c2db0ca3ee",
+              "code": "4.4.1",
+              "title": "Support full browser screen",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "50be5801-3c46-413a-89f6-b6112e7b38c2",
+      "code": "5",
+      "title": "5. Input, Controls, and Movement",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "0f65e7b7-11d6-406b-a37e-256d3308580f",
+          "code": "5.1",
+          "title": "5.1 Keyboard Movement",
+          "description": null,
+          "requirements": [
+            {
+              "id": "d10fdb10-42f8-4a5f-94b8-624e2065bcd6",
+              "code": "5.1.1",
+              "title": "Movement uses W/A/S/D",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7ea4fd32-66ae-4b90-9525-ad318c82c37a",
+              "code": "5.1.2",
+              "title": "Player width is exactly 1 tile",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "5bd02904-1a15-4cbd-ada9-07198defdc70",
+          "code": "5.2",
+          "title": "5.2 Mouse Interaction",
+          "description": null,
+          "requirements": [
+            {
+              "id": "2a6f532a-2119-45b9-bea3-7b9b4c981445",
               "code": "5.2.1",
-              "title": "Need the ability to generate a random map.",
+              "title": "Mouse click is used for interactions and combat",
               "details": null,
-              "state": 3,
+              "state": 0,
               "priority": 1,
               "tags": []
-            },
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "df815892-d1c6-4f98-a471-62fa1a58252f",
+          "code": "5.3",
+          "title": "5.3 Quit / Abandon Run",
+          "description": null,
+          "requirements": [
             {
-              "id": "7afe057d-1fd1-4e6c-80a0-d9a68511e783",
-              "code": "5.2.2",
-              "title": "The map will have rooms which can be shaped in any way",
-              "details": null,
-              "state": 3,
-              "priority": 1,
-              "tags": []
-            },
-            {
-              "id": "43448df2-99cd-4bc8-97aa-7fe61d3815d4",
-              "code": "5.2.3",
-              "title": "Rooms can have doors which lead to other rooms",
+              "id": "bd75477a-994c-40fe-aab0-9f0bbab501cb",
+              "code": "5.3.1",
+              "title": "Player can quit at any time",
               "details": null,
               "state": 0,
               "priority": 1,
               "tags": []
             },
             {
-              "id": "0867259f-967a-43de-afd7-ca0df3c6894d",
-              "code": "5.2.4",
-              "title": "Rooms can have doors which lead to passages",
+              "id": "24cc0469-3e0a-40c4-8dd2-baaa1bfe5428",
+              "code": "5.3.2",
+              "title": "Quitting loses all progress and requires starting a new dungeon",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "a6a02752-ccf4-4d4d-b3c6-5478ca41176d",
+          "code": "5.4",
+          "title": "5.4 Movement System Requirements",
+          "description": null,
+          "requirements": [
+            {
+              "id": "bdbeac6d-4eb7-49b1-8f54-c870256c46aa",
+              "code": "5.4.1",
+              "title": "Player movement is smooth pixel-by-pixel",
               "details": null,
               "state": 0,
               "priority": 1,
               "tags": []
             },
             {
-              "id": "52424e1a-6587-458b-85d3-9d7945eeb946",
-              "code": "5.2.5",
-              "title": "All rooms and passages have walls",
+              "id": "cd81b4e0-a611-41a8-9f61-a0aaca400825",
+              "code": "5.4.2",
+              "title": "Monster movement is smooth pixel-by-pixel",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "15090cf6-5d90-4cb4-aefd-5d3474ff6585",
+      "code": "6",
+      "title": "6. Player",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "aa9d4a3f-2066-4a28-a08a-8c660f5d9262",
+          "code": "6.1",
+          "title": "6.1 Starting State",
+          "description": null,
+          "requirements": [
+            {
+              "id": "d05f0b2c-eade-4cfc-88c7-3e477a7f312a",
+              "code": "6.1.1",
+              "title": "Player starts in a corridor on a stairs down tile",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "2e4743b3-785f-4466-88a3-7204a57f4b2d",
+          "code": "6.2",
+          "title": "6.2 Race",
+          "description": null,
+          "requirements": [
+            {
+              "id": "feedc8fa-fe80-41a7-8fdf-d9d3c216e021",
+              "code": "6.2.1",
+              "title": "Player can have a race",
               "details": null,
               "state": 0,
               "priority": 1,
               "tags": []
             },
             {
-              "id": "936a1023-300c-4eb0-bf91-deddc69dceb2",
-              "code": "5.2.6",
-              "title": "Their will be passageways which lead through the map",
+              "id": "65288995-945f-4901-aaa6-c12d2360e301",
+              "code": "6.2.2",
+              "title": "Provide 10 random races",
               "details": null,
-              "state": 3,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "d57c4d8f-fcab-4fb6-8f4f-90365e139a60",
+          "code": "6.3",
+          "title": "6.3 Class",
+          "description": null,
+          "requirements": [
+            {
+              "id": "0e117c95-5ec9-4058-800f-f659c51f739f",
+              "code": "6.3.1",
+              "title": "Classes: Warrior",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f4407f85-249d-4f07-be92-9eb665298c45",
+              "code": "6.3.2",
+              "title": "Classes: Thief",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "867008f6-67f0-4961-8ab4-c0c98a1f8266",
+              "code": "6.3.3",
+              "title": "Classes: Wizard",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "85b3fcf6-9fd9-41ba-9c0b-bdd9a6f940b7",
+          "code": "6.4",
+          "title": "6.4 Class Restrictions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "2f1a7839-e405-4456-998a-7cb1af5cb6cc",
+              "code": "6.4.1",
+              "title": "Only Wizards can use spells",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a2ad850f-3d30-42fa-8162-277ec8258de5",
+              "code": "6.4.2",
+              "title": "Wizards cannot wear armour",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "772d6670-a081-4520-b928-8fdfb814d5b4",
+      "code": "7",
+      "title": "7. Player Actions (Mouse-Driven)",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "2c962ffa-8d4b-44ac-b6ef-98347db0857b",
+          "code": "7.1",
+          "title": "7.1 Combat Actions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "dba980ff-e8ac-4cb5-9e88-65bdf3a73348",
+              "code": "7.1.1",
+              "title": "Left click monster to attack",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "970b75cc-61fe-4811-82c9-f0e9ea694ab5",
+              "code": "7.1.2",
+              "title": "Right click to shoot arrow if ranged weapon is equipped",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "00673896-f911-4ee7-a543-861d11fa97cd",
+              "code": "7.1.3",
+              "title": "One click equals one attack",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "e908dda2-e1ec-4372-b51e-7d18277d1113",
+          "code": "7.2",
+          "title": "7.2 World Interactions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "695144cd-b3d3-4e0f-940b-c3fcaa4615e4",
+              "code": "7.2.1",
+              "title": "Click door to open",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f6273f0a-c848-4ae5-bd6d-5a0853ce439f",
+              "code": "7.2.2",
+              "title": "Click door to close",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a8496195-0aeb-408d-9438-0a3bde5763d1",
+              "code": "7.2.3",
+              "title": "Click chest to loot",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "3ae18395-0899-45fe-8081-3b7ee0f701f5",
+              "code": "7.2.4",
+              "title": "Click furniture to loot",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "6312c091-6a12-4b3f-b0d6-bff9780ffbb2",
+              "code": "7.2.5",
+              "title": "Click stairs to move levels",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "3af04bd3-1e99-4666-a91e-fd674d0b4881",
+          "code": "7.3",
+          "title": "7.3 Inventory Interactions",
+          "description": null,
+          "requirements": [
+            {
+              "id": "451c74d2-a6c2-4bd5-a29b-fcf11273f2db",
+              "code": "7.3.1",
+              "title": "Click inventory item to select",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "3f058004-3213-406b-950d-5820c2ae993b",
+              "code": "7.3.2",
+              "title": "Click inventory item to use",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "c7143305-8dfb-4e03-89c4-601d2a24b349",
+      "code": "8",
+      "title": "8. Dungeon, Level Generation, and Persistence",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "2b37a76e-011f-47b3-961d-3de382a29fb1",
+          "code": "8.1",
+          "title": "8.1 Level Rules",
+          "description": null,
+          "requirements": [
+            {
+              "id": "5a692054-8031-4ba5-90b5-0bf6b3c7f25e",
+              "code": "8.1.1",
+              "title": "Levels are randomly generated",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d74ed50c-f642-4c7e-a184-ef5704c6a9d3",
+              "code": "8.1.2",
+              "title": "Each level has stairs down",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "cc5217c9-13af-4987-9fa6-e4ac5372abbe",
+              "code": "8.1.3",
+              "title": "Levels generate only when needed",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "1677c50a-5c1f-43d2-b226-f939d1c58da4",
+              "code": "8.1.4",
+              "title": "Player can return to previous levels",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "3b2ab062-569f-4c3a-96bd-b2cbe80133f4",
+          "code": "8.2",
+          "title": "8.2 Dungeon Identity",
+          "description": null,
+          "requirements": [
+            {
+              "id": "00e616ef-699d-45d1-9b9e-a76639627d56",
+              "code": "8.2.1",
+              "title": "Dungeons have interesting names and descriptions",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "e89aa732-43db-477a-877f-3c0df8ff9114",
+      "code": "9",
+      "title": "9. Map Layout and Topology",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "b085860e-d34b-4fe2-a2c5-467e79e09e2e",
+          "code": "9.1",
+          "title": "9.1 Structural Components",
+          "description": null,
+          "requirements": [
+            {
+              "id": "222adb04-2615-45cb-9e3f-791cfc71e7a2",
+              "code": "9.1.1",
+              "title": "Levels contain rooms",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "bb2457a1-8112-4581-9f8d-f1cd69daf94c",
+              "code": "9.1.2",
+              "title": "Levels contain corridors",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "db0fa680-683a-438b-bfe4-558992b3ddff",
+          "code": "9.2",
+          "title": "9.2 Corridor Rules",
+          "description": null,
+          "requirements": [
+            {
+              "id": "0f4fb747-ccb9-4a99-9436-3e108920918f",
+              "code": "9.2.1",
+              "title": "Corridors are always 2 tiles wide",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "ea383603-7f84-4a53-bc6b-dd917213c33e",
+              "code": "9.2.2",
+              "title": "Rooms connect only to corridors",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "6bfd028e-c832-4d6e-8ce4-ae45a28f1f0b",
+              "code": "9.2.3",
+              "title": "Corridor end never leads directly into a room",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "1126e8d6-7455-4539-99f2-1e47b79c4d43",
+          "code": "9.3",
+          "title": "9.3 Walls and Collision",
+          "description": null,
+          "requirements": [
+            {
+              "id": "f709fc1c-b66c-4736-a759-47e60ec11f10",
+              "code": "9.3.1",
+              "title": "Room walls cannot be passed through",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "0bb1f0aa-3e49-4241-9b1b-028d8bb24da2",
+              "code": "9.3.2",
+              "title": "Corridor walls cannot be passed through",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "f68c9115-4afb-469e-97b8-f6ed381229a8",
+      "code": "10",
+      "title": "10. Rooms",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "7997139e-fbdd-4045-a70c-f1378dc115d7",
+          "code": "10.1",
+          "title": "10.1 Room Geometry",
+          "description": null,
+          "requirements": [
+            {
+              "id": "86d3973a-f273-4430-9979-b9e865a1b47a",
+              "code": "10.1.1",
+              "title": "Minimum room size is 2x2",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "ec6bfdc5-cb5d-4961-8441-00575305c838",
+              "code": "10.1.2",
+              "title": "Maximum room size is 30x30",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "bc8b1959-8457-42ec-9222-89f5b2a165ff",
+              "code": "10.1.3",
+              "title": "Rooms may be square",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d2aa9709-53fa-4f60-b16f-4d1635815f55",
+              "code": "10.1.4",
+              "title": "Rooms may be rectangular",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "4110b1fd-1cdf-4846-add3-b34f315f0e75",
+              "code": "10.1.5",
+              "title": "Rooms may be long and thin",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "90ce161c-180c-4841-b7ab-202eb65c0c59",
+              "code": "10.1.6",
+              "title": "Rooms may be random shapes",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "9920dff6-0b10-486e-a018-e190a8bcec71",
+          "code": "10.2",
+          "title": "10.2 Doors and Exits",
+          "description": null,
+          "requirements": [
+            {
+              "id": "1167ae4d-b954-46eb-9318-e54472a0af3f",
+              "code": "10.2.1",
+              "title": "Each room has exactly one door",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "22bfec3f-45c1-41db-9572-90dec5a2b353",
+              "code": "10.2.2",
+              "title": "Rooms never have multiple exits",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "bff9e23e-e0e2-4f3d-9d2b-f1a704f83aea",
+      "code": "11",
+      "title": "11. Doors",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "95aaba9b-0d9a-40a6-8c4b-e68f0d574f3b",
+          "code": "11.1",
+          "title": "11.1 Placement",
+          "description": null,
+          "requirements": [
+            {
+              "id": "2728edf0-3179-4719-a111-c2813d7cc6e7",
+              "code": "11.1.1",
+              "title": "Doors appear only on the side of a corridor",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f3ddaf17-1b60-4de6-a9be-ff60fa5af76c",
+              "code": "11.1.2",
+              "title": "A room always has a door to access it",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "3e52c1ab-66f8-4f9d-beaa-3ed68cad0cc4",
+          "code": "11.2",
+          "title": "11.2 Interaction and Movement",
+          "description": null,
+          "requirements": [
+            {
+              "id": "b361e8f8-0e40-4e8b-8f00-be1a0083d49a",
+              "code": "11.2.1",
+              "title": "Doors toggle open/closed on click",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "9588b40b-62ee-44f9-80dd-121b5eec4d3f",
+              "code": "11.2.2",
+              "title": "Closed doors block movement",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "80acf275-8fb0-4df8-96ce-c86babe6ade8",
+              "code": "11.2.3",
+              "title": "Open doors allow movement",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "2a58cead-1829-4653-8a02-a6b281f79196",
+      "code": "12",
+      "title": "12. Combat System",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "19461b06-a435-4a38-967c-05b63139a8af",
+          "code": "12.1",
+          "title": "12.1 Interaction Model",
+          "description": null,
+          "requirements": [
+            {
+              "id": "f1c9b1eb-0f4f-4d08-a467-1c614e9a9295",
+              "code": "12.1.1",
+              "title": "Combat is click-based",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c6b85d0f-92be-4e94-9d6d-48e0fa6d37de",
+              "code": "12.1.2",
+              "title": "Clicking a monster attacks it",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "7fe857eb-8d30-4630-b9f9-841c45973154",
+          "code": "12.2",
+          "title": "12.2 Health and Scaling",
+          "description": null,
+          "requirements": [
+            {
+              "id": "2c829303-5213-4f7c-ac31-d9e21311959d",
+              "code": "12.2.1",
+              "title": "Player health minimum is 1",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "dedf595a-c09d-4a13-894c-bd85076e09c0",
+              "code": "12.2.2",
+              "title": "Player health maximum is 1000",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2a3d2128-a9ab-457c-bec0-e6ee0850348e",
+              "code": "12.2.3",
+              "title": "Damage scales with progression",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "5445b1c9-21d8-45b7-8c70-333cbcf6433d",
+              "code": "12.2.4",
+              "title": "Survivability scales with progression",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "c6128d4d-2570-4ba4-a8d4-8d10cc14644a",
+          "code": "12.3",
+          "title": "12.3 Ranged Feedback",
+          "description": null,
+          "requirements": [
+            {
+              "id": "8ac0476f-7994-475c-956f-fd46d9f6f3de",
+              "code": "12.3.1",
+              "title": "Arrow shot is represented by 3 moving pixels",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "e92acd2a-1be9-41cd-b0c2-95e99f8da4f2",
+      "code": "13",
+      "title": "13. Monsters",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "467c5651-739d-4de6-af42-ae76a437bd6b",
+          "code": "13.1",
+          "title": "13.1 Presence and Distribution",
+          "description": null,
+          "requirements": [
+            {
+              "id": "23c9427e-a461-438f-8252-2e7cccb3ef4a",
+              "code": "13.1.1",
+              "title": "Rooms can contain monsters",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c37fa6d0-3a73-4d9c-86ff-803fb8fb4ca4",
+              "code": "13.1.2",
+              "title": "50% of rooms should contain monsters",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "6c95d271-fab4-4abe-b90c-29dd93249a69",
+          "code": "13.2",
+          "title": "13.2 Variety and Procedural Generation",
+          "description": null,
+          "requirements": [
+            {
+              "id": "0bc5c601-f73b-41fc-ae5a-0a50582bf0c9",
+              "code": "13.2.1",
+              "title": "Hundreds of monster types exist (procedurally generated)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "86c2d31d-c32b-4c4f-a6c5-e40c5579e869",
+              "code": "13.2.2",
+              "title": "Monster stats are random",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a20a67b0-af89-40bf-a742-1b921e80decd",
+              "code": "13.2.3",
+              "title": "Weaker monsters are more common and appear in greater numbers",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c9b30d06-4c60-4ae0-9521-32fd627c0703",
+              "code": "13.2.4",
+              "title": "Stronger monsters are rarer and appear in fewer numbers",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "916ae8c6-3ca0-4b7b-8701-3b4e86f4a720",
+              "code": "13.2.5",
+              "title": "Monsters can have ranged weapons and fire toward the player",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e3e5d41e-9e33-440f-94ec-8ecd4e43ad5e",
+              "code": "13.2.6",
+              "title": "Monsters can have spells and cast on the player",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "8cc9f6d3-9125-4013-9662-2e89ee1a8681",
+          "code": "13.3",
+          "title": "13.3 Visual Identity",
+          "description": null,
+          "requirements": [
+            {
+              "id": "5b9eb47a-ab91-4830-a463-d4d3b1fdcf61",
+              "code": "13.3.1",
+              "title": "15 visual monster types represented by different colours",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7d94acd9-0d24-43f7-a143-e4be1bb3455b",
+              "code": "13.3.2",
+              "title": "Harder monsters use darker colours",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "df19f4eb-d75d-437c-b5e8-a850b68c56ef",
+              "code": "13.3.3",
+              "title": "Tougher monsters are generally larger",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "03e82cf9-26b6-4231-8619-00af9373e6c1",
+              "code": "13.3.4",
+              "title": "Size scales smoothly with strength",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "9c5d2501-02bf-440e-a287-ab3ae3259596",
+          "code": "13.4",
+          "title": "13.4 Monster AI (Behavior)",
+          "description": null,
+          "requirements": [
+            {
+              "id": "800e9221-571e-4f58-a486-847f57b3d913",
+              "code": "13.4.1",
+              "title": "Monsters move toward the player and swarm",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "86eabdd7-11b6-4499-9f07-af0bcbed2d7f",
+              "code": "13.4.2",
+              "title": "Zombie-like movement; no tactics",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "3a92d1c9-0231-4e5d-89b8-3d68f4484334",
+              "code": "13.4.3",
+              "title": "Monsters pursue only when player is in line of sight",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f2bd7571-93e0-4c2d-9cfb-27fb606ef8e3",
+              "code": "13.4.4",
+              "title": "Room walls block line of sight",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "ff12ad3e-3774-4a18-ab85-15d1581bb5b8",
+              "code": "13.4.5",
+              "title": "Corridor walls block line of sight",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "179582a9-85e0-419a-9970-8caf5b85450b",
+      "code": "14",
+      "title": "14. Loot and Items",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "473ff815-d3f1-40c3-ae36-21684c0e5328",
+          "code": "14.1",
+          "title": "14.1 Loot Generation",
+          "description": null,
+          "requirements": [
+            {
+              "id": "9860acc8-9dd1-48d1-a373-56811b9db2b6",
+              "code": "14.1.1",
+              "title": "Loot is procedurally generated at runtime",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2ad86f24-f10f-4a4c-aecc-d898db41efcd",
+              "code": "14.1.2",
+              "title": "Thousands of loot items exist",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e5aa33c8-2a6a-435c-9385-c7c3575bd05f",
+              "code": "14.1.3",
+              "title": "Loot stats are random",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "afcee1ac-a754-48a2-ab5d-977602164b7e",
+              "code": "14.1.4",
+              "title": "Loot quality tiers exist with low quality common and high quality rare",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "b56f43d4-b5f6-4bad-bcb6-8b5c5ef520f7",
+              "code": "14.1.5",
+              "title": "Most containers yield a few items; rarely many",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "48ab5e90-79f5-4ac9-bb4b-bc83ad9fca2e",
+          "code": "14.2",
+          "title": "14.2 Loot Categories",
+          "description": null,
+          "requirements": [
+            {
+              "id": "b8a1a36a-8b1f-4ae3-9d04-767cdf9c36a4",
+              "code": "14.2.1",
+              "title": "Weapon",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "17e219e1-c58f-4dd1-a493-5fa3bef05c0e",
+              "code": "14.2.2",
+              "title": "Ranged weapon",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e3e7fc59-576e-4991-8a46-3e2ed553e731",
+              "code": "14.2.3",
+              "title": "Arrows",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a1f7c60f-3510-4221-8a93-84048f76703f",
+              "code": "14.2.4",
+              "title": "Armour",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "983bb489-575e-43fd-884b-ee64f1dd883a",
+              "code": "14.2.5",
+              "title": "Talisman",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "449d1d6b-e86b-4b28-bed4-957cb10c8013",
+              "code": "14.2.6",
+              "title": "Amulet",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "54821a2b-d4a1-4d2c-8e93-83b51f6366d5",
+          "code": "14.3",
+          "title": "14.3 Container Persistence and UI",
+          "description": null,
+          "requirements": [
+            {
+              "id": "3b87731e-8e05-48d2-bb62-06e1cc9418d7",
+              "code": "14.3.1",
+              "title": "Loot not taken remains in the container",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "231b0bf1-dcaa-4ec4-9f9e-64a462c46963",
+              "code": "14.3.2",
+              "title": "Explored chest tooltip shows what is left",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2231aeaf-3b87-4b62-86c6-3073f4250651",
+              "code": "14.3.3",
+              "title": "Loot popup allows selecting items to take; remainder stays",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "ebff4d02-c043-4f85-b2c8-a6814f47eeb7",
+      "code": "15",
+      "title": "15. Loot Sources and World Props",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "bdb40896-61e4-4d32-8ba2-5799e6ac5c35",
+          "code": "15.1",
+          "title": "15.1 Spawn Sources",
+          "description": null,
+          "requirements": [
+            {
+              "id": "c41a6cb1-5dc3-407b-855a-698e11af11a9",
+              "code": "15.1.1",
+              "title": "Rooms may contain loot objects",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "6fb2189f-fa8b-4b26-83bd-33407ef2fe08",
+              "code": "15.1.2",
+              "title": "Rooms may contain chests",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2c897888-3e9f-4e4d-8868-2f215845cf97",
+              "code": "15.1.3",
+              "title": "Chests vary in size (1\u201310 items)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f0537801-2c01-45d3-93da-a898d0cf1ffb",
+              "code": "15.1.4",
+              "title": "Rooms may contain furniture",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "cfa54eee-2f64-4091-ba2d-4447740ce2d8",
+              "code": "15.1.5",
+              "title": "Furniture varies in size",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "612e6754-678e-41ef-9bbf-0c41530e1a0f",
+              "code": "15.1.6",
+              "title": "Hundreds of furniture types",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "4b9d0240-3c34-4d49-acde-0729ed67fd11",
+          "code": "15.2",
+          "title": "15.2 Interaction and Tooltips",
+          "description": null,
+          "requirements": [
+            {
+              "id": "42ed4ab6-f9cb-4914-abf9-9bb8bffb7fa1",
+              "code": "15.2.1",
+              "title": "Looting requires mouse click",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "4918e2af-a1fa-4abc-aab8-817651952647",
+              "code": "15.2.2",
+              "title": "Hover over loot source shows tooltip (chest, furniture, etc.)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "01032f31-e336-4ade-9239-4074b87d26e9",
+      "code": "16",
+      "title": "16. Spells",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "294fdffd-24bc-4dca-a336-eb02f1b5b144",
+          "code": "16.1",
+          "title": "16.1 Spell Generation and Effects",
+          "description": null,
+          "requirements": [
+            {
+              "id": "de748a89-0d6a-445f-8d94-e0c75c4fea30",
+              "code": "16.1.1",
+              "title": "Randomly generated spells",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "dbec8140-1ad1-44b4-b9bd-782c71e23713",
+              "code": "16.1.2",
+              "title": "Spells can fight (damage)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "9fae0458-2a38-4601-8645-d0912bb76f48",
+              "code": "16.1.3",
+              "title": "Spells can pass through walls",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "312665b6-3713-447f-b52c-30e6145683cc",
+              "code": "16.1.4",
+              "title": "Spells can heal",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "43b3e846-2942-483e-b991-d7ccb2aec220",
+              "code": "16.1.5",
+              "title": "Spells can apply other enhancement effects",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "8a725595-1c6a-4fb3-8953-3c6fd83e2e5a",
+          "code": "16.2",
+          "title": "16.2 Class Restriction",
+          "description": null,
+          "requirements": [
+            {
+              "id": "0cb0e767-bc14-4ad7-8b0a-1594f2ba90a3",
+              "code": "16.2.1",
+              "title": "Only Wizards can use spells",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "9eb8e6ba-6c52-4b89-ace9-911cbe1099b4",
+      "code": "17",
+      "title": "17. Boss Level",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "295ebeeb-1cae-4f58-aed5-f4ac3e22dcc4",
+          "code": "17.1",
+          "title": "17.1 Structure",
+          "description": null,
+          "requirements": [
+            {
+              "id": "a9f616c6-9a0c-4d6c-a7fd-0e3a0a6b41ed",
+              "code": "17.1.1",
+              "title": "Final level has a large room containing the boss",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "a0286a1f-08e6-4614-ac30-98a3d574f853",
+              "code": "17.1.2",
+              "title": "Final level contains one boss",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "38ae282a-60fd-490b-b1ab-3c25b1e1e401",
+              "code": "17.1.3",
+              "title": "Final level contains a large chest",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "8a445f76-6260-4362-913c-f5b480f9229b",
+          "code": "17.2",
+          "title": "17.2 Rewards",
+          "description": null,
+          "requirements": [
+            {
+              "id": "b2da6c20-98ab-4eb4-bc90-49d06e336f5d",
+              "code": "17.2.1",
+              "title": "Boss loot is higher quality",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e9c7f261-34eb-49ff-9910-4c76bac4f949",
+              "code": "17.2.2",
+              "title": "Boss loot is better than early loot",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "f644c548-b7b9-43a3-a08f-7611ed843801",
+      "code": "18",
+      "title": "18. Lobby and Character Management",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "bd378cf9-37ad-4413-998d-c0ba7e58892c",
+          "code": "18.1",
+          "title": "18.1 Lobby Purpose",
+          "description": null,
+          "requirements": [
+            {
+              "id": "a695caf6-400d-4b0b-8688-a37e84673914",
+              "code": "18.1.1",
+              "title": "Player starts in the lobby",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d642ba81-0a26-45e2-9431-b129ff08e4ee",
+              "code": "18.1.2",
+              "title": "Lobby is separate from dungeon",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "540fa49b-b226-41d1-a0aa-95642613bebf",
+              "code": "18.1.3",
+              "title": "Lobby is used before each run",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "e816dc22-38a7-4132-bb0d-f3188a300efc",
+          "code": "18.2",
+          "title": "18.2 Lobby Features",
+          "description": null,
+          "requirements": [
+            {
+              "id": "f4760439-06cc-494e-8d6f-5d54b9b5fe35",
+              "code": "18.2.1",
+              "title": "Restart campaign clears existing dungeon and regenerates",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "f5c97b79-2646-4368-9729-a1360d8fdef2",
+              "code": "18.2.2",
+              "title": "Ability to create new characters",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "21ba48db-9ab9-4d2a-87cb-d6bcf879db60",
+              "code": "18.2.3",
+              "title": "Players start with random characteristics",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "22d58fcb-5be3-43fc-92b9-43247006183a",
+      "code": "19",
+      "title": "19. Upgrades and Purchases",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "0c294f64-bc4b-46fd-8c99-47bc60e1d85c",
+          "code": "19.1",
+          "title": "19.1 Upgrades",
+          "description": null,
+          "requirements": [
+            {
+              "id": "0d531b50-1a6a-4be2-a0d7-7b2d03123846",
+              "code": "19.1.1",
+              "title": "Upgrade Health",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "6446716c-be5a-4303-80d5-c4fb5e777be5",
+              "code": "19.1.2",
+              "title": "Upgrade Attack",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "802bc97a-371b-4591-bac5-0569545b1439",
+              "code": "19.1.3",
+              "title": "Upgrade Defence",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "b69da6cf-bbe5-4083-b6c2-3d0720bbbb8b",
+              "code": "19.1.4",
+              "title": "Upgrade Speed",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "e6154bdc-6eff-4323-b324-3a1da6e12b4f",
+              "code": "19.1.5",
+              "title": "Upgrade Weapons",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "8ec80f8b-8f3b-4f37-81b1-d875ec97e408",
+              "code": "19.1.6",
+              "title": "Upgrade Ranged skill (chance to hit)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "fb0dbc33-f6b2-4a88-afc4-c2875e4ec1e0",
+          "code": "19.2",
+          "title": "19.2 Purchases",
+          "description": null,
+          "requirements": [
+            {
+              "id": "026047d9-9657-4fcb-9377-8e05688c7e16",
+              "code": "19.2.1",
+              "title": "Potions of varying types (100s)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7bf612ca-16e7-48c9-848d-0338591ddfe3",
+              "code": "19.2.2",
+              "title": "Food of varying types (1000s)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "cfac77ac-95c3-4159-a2bb-4a1b027dff5e",
+              "code": "19.2.3",
+              "title": "Drinks of varying types (100s)",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "440c953b-ab0c-42f4-8e35-66dee37991df",
+          "code": "19.3",
+          "title": "19.3 UI Requirement",
+          "description": null,
+          "requirements": [
+            {
+              "id": "c6f5128f-2138-4fd7-a72a-7602f1ebe429",
+              "code": "19.3.1",
+              "title": "Upgrades use a dedicated UI",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "143c268a-73b4-48ed-8f8c-548cfe7ecd9e",
+      "code": "20",
+      "title": "20. Inventory",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "94429133-e220-4bb8-8428-6d65c961aa41",
+          "code": "20.1",
+          "title": "20.1 Inventory Core",
+          "description": null,
+          "requirements": [
+            {
+              "id": "d8a2f585-c9cf-4ba6-924a-46f6240a4c36",
+              "code": "20.1.1",
+              "title": "Player has an inventory",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7e915edf-d36d-4fca-88cf-611d655cb039",
+              "code": "20.1.2",
+              "title": "Inventory stores equipment and consumables",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d1485998-3d13-4c3b-a7fc-169f231b38fd",
+              "code": "20.1.3",
+              "title": "Items can be selected and used",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "57764294-71a3-44ce-937d-796808c340de",
+              "code": "20.1.4",
+              "title": "Equipped items modify stats",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "f38844c9-f78c-4bd9-8695-d222cf80e58d",
+          "code": "20.2",
+          "title": "20.2 Equipment Rules",
+          "description": null,
+          "requirements": [
+            {
+              "id": "087c5922-d0a0-4a84-ad32-bbb5f64701fc",
+              "code": "20.2.1",
+              "title": "Single weapon equipped at a time",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "7019a0bd-8c7b-429c-bd44-c204b68a50a1",
+              "code": "20.2.2",
+              "title": "Ability to equip a weapon",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "68345ebb-d870-4f3c-92f3-d0658639dbbc",
+              "code": "20.2.3",
+              "title": "Maximum of three armour pieces",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "bfa633d0-5d73-4807-af36-d592fae3de71",
+              "code": "20.2.4",
+              "title": "Arrows are ammo and run out; must be tracked",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "b5c1d828-6f96-45f7-ba3a-57a5a98dadaf",
+          "code": "20.3",
+          "title": "20.3 Capacity Rules",
+          "description": null,
+          "requirements": [
+            {
+              "id": "8b1b5d72-1a2e-415f-b360-650784859991",
+              "code": "20.3.1",
+              "title": "Start carry limit is 20 items",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "ed471022-75a9-4f12-9130-a245c8161233",
+              "code": "20.3.2",
+              "title": "Carry limit can be upgraded via strength, magic items, or better bags",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "9aa3a6e9-6dd6-4252-b752-2de91b780753",
+          "code": "20.4",
+          "title": "20.4 Inventory UI",
+          "description": null,
+          "requirements": [
+            {
+              "id": "16bf22bc-8bce-4d3e-80fe-7387e9210522",
+              "code": "20.4.1",
+              "title": "Filter inventory items by category",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "2fd907c3-3789-4890-b658-aa992438ad89",
+              "code": "20.4.2",
+              "title": "Section for items currently in use",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "9e1f2a75-1bbb-47d6-9335-b848f87c3355",
+              "code": "20.4.3",
+              "title": "Items displayed in list with attributes in columns",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "6f92cad7-08ae-448b-97aa-02104ce6d8b5",
+      "code": "21",
+      "title": "21. Audio Requirements",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "60f1238a-70c2-4b27-8900-eaf5d65f5777",
+          "code": "21.1",
+          "title": "21.1 Sound Effects Triggers",
+          "description": null,
+          "requirements": [
+            {
+              "id": "afa3923b-6b2e-41b2-88b7-a90263f4900b",
+              "code": "21.1.1",
+              "title": "Sound effect when player hits enemy",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "771ebf1d-e55a-4030-ba17-d4c0affdd756",
+              "code": "21.1.2",
+              "title": "Sound effect when player shoots bow",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "c8a2cad3-02d7-4350-9cd2-ef44c3506727",
+              "code": "21.1.3",
+              "title": "Sound effect when arrow hits enemy",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "b645f234-3988-45a3-8711-03f856481e7b",
+              "code": "21.1.4",
+              "title": "Monsters randomly grumble",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "e3206a98-c1c8-4f7e-afa4-b9b51905643a",
+      "code": "22",
+      "title": "22. Dungeon Exit Rules",
+      "description": null,
+      "requirements": [],
+      "children": [
+        {
+          "id": "97725771-5173-49ec-bfca-6977e25697be",
+          "code": "22.1",
+          "title": "22.1 Exit Constraints",
+          "description": null,
+          "requirements": [
+            {
+              "id": "7cba5c7a-fcf0-40e3-8ffd-39a82ce83b58",
+              "code": "22.1.1",
+              "title": "Player may leave at any time",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "571b0a9f-1c28-45c5-ac28-ab05e61d17f9",
+              "code": "22.1.2",
+              "title": "Player must return to level 1",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "0b9c34a7-ecaf-4171-a4a3-22380199fa07",
+              "code": "22.1.3",
+              "title": "Player must use starting stairs",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "d899c843-893b-4a72-817a-069a45be0639",
+              "code": "22.1.4",
+              "title": "No instant exit",
+              "details": null,
+              "state": 0,
+              "priority": 1,
+              "tags": []
+            },
+            {
+              "id": "9d90c063-404d-4b8c-832b-b53c5e6316cb",
+              "code": "22.1.5",
+              "title": "Teleporting out is not allowed",
+              "details": null,
+              "state": 0,
               "priority": 1,
               "tags": []
             }

@@ -1,0 +1,34 @@
+@page "/play"
+@rendermode InteractiveServer
+
+@using RandomDungeonFighter.Application.Characters
+@inject CharacterService CharacterService
+@inject NavigationManager Navigation
+
+<PageTitle>Play Game</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Play Game</MudText>
+
+@if (_checking)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudStack Spacing="1">
+        <MudText Color="Color.Secondary">Redirecting...</MudText>
+        <MudButton Variant="Variant.Text" Href="/play/implemented">Implemented items (test)</MudButton>
+    </MudStack>
+}
+
+@code
+{
+    private bool _checking = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var anyCharacters = await CharacterService.AnyCharactersAsync();
+        Navigation.NavigateTo(anyCharacters ? "/lobby" : "/characters/create", forceLoad: false);
+        _checking = false;
+    }
+}
