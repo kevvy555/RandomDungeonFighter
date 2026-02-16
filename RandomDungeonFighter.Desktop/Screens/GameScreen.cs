@@ -12,6 +12,7 @@ using RandomDungeonFighter.Desktop.Rendering.Sdf;
 using RandomDungeonFighter.Desktop.Rendering.Contour;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Core.Networking;
+using RandomDungeonFighter.Application.DungeonGen;
 
 namespace RandomDungeonFighter.Desktop.Screens;
 
@@ -29,6 +30,8 @@ public sealed class GameScreen : IScreen
     private Texture2D? _px;
     private Texture2D? _floorTex;
     private Texture2D? _wallTex;
+    private Texture2D? _doorTex;
+    private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex;
     private Effect? _jfaStepFx;
     private Effect? _shadeFx;
@@ -60,6 +63,7 @@ public sealed class GameScreen : IScreen
     // UI button area
     private Rectangle _backButtonRect;
     private Rectangle _playButtonRect;
+    private (int X, int Y)? _hoverTile;
 
     public GameScreen(SpriteFont? font, CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen)
     {
@@ -98,11 +102,27 @@ public sealed class GameScreen : IScreen
             _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
         }
 
+        UpdateHoverTile(mouse);
+
         // Check for button click
         if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             if (_playButtonRect.Contains(mouse.Position))
+            {
                 _sessionController.IsPlaying = true;
+            }
+            else if (_backButtonRect.Contains(mouse.Position))
+            {
+                _backToDungeonGen();
+            }
+            else
+            {
+                var damage = _characterService.GetCurrentCharacter()?.BaseDamage ?? 10f;
+                if (_hoverTile is { } target)
+                    _sessionController.TryAttackAt(target.X, target.Y, damage);
+                else
+                    _sessionController.TryAttack(damage);
+            }
         }
 
         var input = new DungeonInputState(
@@ -126,12 +146,6 @@ public sealed class GameScreen : IScreen
         if (_input.WasPressed(InputAction.Cancel))
         {
             _backToDungeonGen();
-        }
-
-        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
-        {
-            if (_backButtonRect.Contains(mouse.Position))
-                _backToDungeonGen();
         }
 
         _prevScrollValue = mouse.ScrollWheelValue;
@@ -176,6 +190,8 @@ public sealed class GameScreen : IScreen
             _sdf.SetCamera(_cameraPx, vp, _world, _tileSize);
             _sdf.Draw(_world, vp, _cameraPx, _tileSize);
 
+            DrawDoorOverlays(spriteBatch, origin);
+
             // Player still drawn as sprite in world-space.
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
             var pr = new Rectangle(
@@ -190,6 +206,8 @@ public sealed class GameScreen : IScreen
                 spriteBatch.Draw(_px, pr, Color.Orange);
             spriteBatch.End();
 
+            DrawAttackFocus(spriteBatch, origin);
+            DrawTileDurability(spriteBatch, origin);
             DrawUi(spriteBatch);
             return;
         }
@@ -356,6 +374,9 @@ public sealed class GameScreen : IScreen
                 spriteBatch.End();
             }
 
+            DrawDoorOverlays(spriteBatch, origin, stencilInside);
+            DrawAttackFocus(spriteBatch, origin, stencilInside);
+
             // Player on top
             if (_showPlayer)
             {
@@ -401,6 +422,8 @@ public sealed class GameScreen : IScreen
                 spriteBatch.End();
             }
 
+            DrawAttackFocus(spriteBatch, origin);
+            DrawTileDurability(spriteBatch, origin);
             DrawUi(spriteBatch);
             return;
         }
@@ -433,6 +456,8 @@ public sealed class GameScreen : IScreen
                 else
                     spriteBatch.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
             }
+
+            DrawDoorOverlays(spriteBatch, origin);
 
             // Player.
             if (_showPlayer)
@@ -477,6 +502,8 @@ public sealed class GameScreen : IScreen
             spriteBatch.End();
         }
 
+        DrawAttackFocus(spriteBatch, origin);
+        DrawTileDurability(spriteBatch, origin);
         DrawUi(spriteBatch);
     }
 
@@ -660,6 +687,10 @@ public sealed class GameScreen : IScreen
                      ?? ContentCache.TryGet<Texture2D>("Rock");
         _wallTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
                     ?? ContentCache.TryGet<Texture2D>("Rock");
+        _doorTex ??= ContentCache.TryGet<Texture2D>("images/DoorTop")
+                    ?? ContentCache.TryGet<Texture2D>("DoorTop");
+        _doorOpenTex ??= ContentCache.TryGet<Texture2D>("images/DoorTopRight")
+                        ?? ContentCache.TryGet<Texture2D>("DoorTopRight");
         
         // Load player texture based on current character
         _playerTex ??= GetPlayerTexture();
@@ -718,5 +749,97 @@ public sealed class GameScreen : IScreen
             CharacterClass.Wizard => "images/Old/Wizard",
             _ => "images/Old/Wizard"
         };
+    }
+
+    private void DrawDoorOverlays(SpriteBatch spriteBatch, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        if (_doorTex is null && _doorOpenTex is null)
+            return;
+
+        var tileLayer = _sessionController.Session.TileLayer;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilState);
+        foreach (var tile in tileLayer.Tiles.Values)
+        {
+            if (tile.ObjectType != "Door")
+                continue;
+
+            var tex = tile.IsOpen ? _doorOpenTex : _doorTex;
+            if (tex is null)
+                continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + (tile.GridX * _tileSize)),
+                (int)(origin.Y + (tile.GridY * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            spriteBatch.Draw(tex, r, Color.White);
+        }
+        spriteBatch.End();
+    }
+
+    private void DrawTileDurability(SpriteBatch spriteBatch, Vector2 origin)
+    {
+        if (_font is null)
+            return;
+
+        var tileLayer = _sessionController.Session.TileLayer;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        spriteBatch.Begin();
+        foreach (var tile in tileLayer.Tiles.Values)
+        {
+            if (tile.ObjectType != "Wall")
+                continue;
+
+            var text = $"{tile.Durability:0}";
+            var pos = new Vector2(
+                origin.X + (tile.GridX * _tileSize) + 4,
+                origin.Y + (tile.GridY * _tileSize) + 4);
+            spriteBatch.DrawString(_font, text, pos, Color.Yellow);
+        }
+        spriteBatch.End();
+    }
+
+    private void UpdateHoverTile(MouseState mouse)
+    {
+        var map = _world.Map;
+        var worldX = (mouse.X + _cameraPx.X) / _tileSize;
+        var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+        var x = (int)MathF.Floor(worldX);
+        var y = (int)MathF.Floor(worldY);
+
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+        {
+            _hoverTile = null;
+            return;
+        }
+
+        _hoverTile = (x, y);
+    }
+
+    private void DrawAttackFocus(SpriteBatch spriteBatch, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        if (_px is null || _hoverTile is null)
+            return;
+
+        var (x, y) = _hoverTile.Value;
+        var r = new Rectangle(
+            (int)(origin.X + (x * _tileSize)),
+            (int)(origin.Y + (y * _tileSize)),
+            (int)_tileSize,
+            (int)_tileSize);
+
+        const int border = 2;
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        spriteBatch.Draw(_px, new Rectangle(r.X, r.Y, r.Width, border), Color.Red);
+        spriteBatch.Draw(_px, new Rectangle(r.X, r.Bottom - border, r.Width, border), Color.Red);
+        spriteBatch.Draw(_px, new Rectangle(r.X, r.Y, border, r.Height), Color.Red);
+        spriteBatch.Draw(_px, new Rectangle(r.Right - border, r.Y, border, r.Height), Color.Red);
+        spriteBatch.End();
     }
 }

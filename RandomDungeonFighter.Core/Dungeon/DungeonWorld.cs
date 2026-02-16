@@ -11,7 +11,7 @@ public sealed class DungeonWorld
 
     public float CollisionRadiusTiles { get; set; } = 0.35f;
 
-    private readonly float[] _distanceToWall;
+    private float[] _distanceToWall;
 
     public DungeonWorld(DungeonDensityMap map, float startX, float startY)
     {
@@ -20,6 +20,11 @@ public sealed class DungeonWorld
         PlayerY = startY;
 
         _distanceToWall = BuildDistanceField(map);
+    }
+
+    public void RebuildDistanceField()
+    {
+        _distanceToWall = BuildDistanceField(Map);
     }
 
     public float GetDistanceToWall(float x, float y)

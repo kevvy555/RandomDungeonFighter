@@ -3,7 +3,8 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 public enum TileType
 {
     Wall = 0,
-    Floor = 1
+    Floor = 1,
+    Door = 2
 }
 
 public sealed class DungeonMap
@@ -30,6 +31,7 @@ public sealed class DungeonMap
         if (x < 0 || y < 0 || x >= Width || y >= Height)
             return true;
 
-        return Tiles[y][x] == TileType.Wall;
+        var tile = Tiles[y][x];
+        return tile == TileType.Wall || tile == TileType.Door;
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.Core.WorldObjects;
 
 namespace RandomDungeonFighter.Core.Models;
 
@@ -15,10 +16,9 @@ public enum CharacterClass
     Warrior
 }
 
-public sealed class Character
+public sealed class Character : WorldObjectBase
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public string Name { get; set; } = "";
     public CharacterRace Race { get; set; } = CharacterRace.Human;
     public CharacterClass Class { get; set; } = CharacterClass.Warrior;
+    public float BaseDamage { get; set; } = 25f;
 }
