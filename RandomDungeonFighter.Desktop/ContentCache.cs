@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework.Content;
+using RandomDungeonFighter.Core.Debugging;
 
 namespace RandomDungeonFighter.Desktop;
 
@@ -30,6 +31,7 @@ public static class ContentCache
             ErrorCount++;
             var msg = $"Failed to load '{assetName}' as {typeof(T).Name}: {ex.GetType().Name}: {ex.Message}";
             LastError = string.IsNullOrWhiteSpace(LastError) ? msg : (LastError + "\n" + msg);
+            DebugLog.Log(msg, DebugLogSeverity.Error, ex);
             return null;
         }
     }

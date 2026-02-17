@@ -23,6 +23,8 @@ public sealed class DesktopInputActionSource : IInputActionSource
         [InputAction.HostGame] = new[] { Keys.H },
         [InputAction.JoinGame] = new[] { Keys.J },
         [InputAction.LeaveGame] = new[] { Keys.L },
+        [InputAction.LevelUp] = new[] { Keys.O },
+        [InputAction.LevelDown] = new[] { Keys.L },
         [InputAction.ToggleSdf] = new[] { Keys.F1 },
         [InputAction.ToggleContours] = new[] { Keys.F2 },
         [InputAction.ToggleMask] = new[] { Keys.F3 },

@@ -13,5 +13,9 @@ public sealed record DungeonSessionConfig(
     bool EnableRectangles = true,
     bool EnablePolygons = true,
     int MinPassageWidth = 2,
-    int MaxPassageWidth = 6
+    int MaxPassageWidth = 6,
+    int MinLevelCount = 2,
+    int MaxLevelCount = 10,
+    int MinRockLayersPerLevel = 4,
+    int MaxRockLayersPerLevel = 10
 );
