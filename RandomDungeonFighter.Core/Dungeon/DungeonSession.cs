@@ -1,5 +1,8 @@
 using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.Core.Debugging;
 using RandomDungeonFighter.Core.WorldObjects;
+using System;
+using System.Collections.Generic;
 
 namespace RandomDungeonFighter.Core.Dungeon;
 
@@ -17,7 +20,84 @@ public sealed class DungeonSession
 
     public DungeonWorld World { get; }
 
-    public DungeonSession(Guid characterId, DungeonSessionConfig config, DungeonDensityMap map, DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonWorld world)
+    /// <summary>
+    /// Multiple maps for each level (index 0 = topmost layer, higher indices = deeper).
+    /// Maps are generated lazily when first needed.
+    /// </summary>
+    public DungeonDensityMap[] LevelMaps { get; }
+
+    /// <summary>
+    /// Multiple tile maps for each level.
+    /// Maps are generated lazily when first needed.
+    /// </summary>
+    public DungeonMap[] LevelTileMaps { get; }
+
+    /// <summary>
+    /// Tracks which level maps have been generated. Index true = map generated.
+    /// </summary>
+    public bool[] GeneratedLayers { get; }
+
+    /// <summary>
+    /// Random depth (number of layers) for this level.
+    /// </summary>
+    public int TotalLayers { get; }
+
+    /// <summary>
+    /// Tracks the topmost exposed layer at each (X, Y) coordinate.
+    /// ExposedLayerDepth[y][x] ranges from 0 (topmost) to TotalLayers - 1 (bottom).
+    /// When a tile is destroyed, this decrements, exposing the next layer below.
+    /// </summary>
+    public int[][] ExposedLayerDepth { get; }
+
+    /// <summary>
+    /// Generator instance for lazy layer generation.
+    /// </summary>
+    private readonly DungeonDensityGenerator _layerGenerator = new();
+
+    /// <summary>
+    /// Config used for lazy layer generation.
+    /// </summary>
+    private readonly DungeonSessionConfig _config;
+
+    /// <summary>
+    /// Base seed for generating layers (used to compute per-layer seeds).
+    /// </summary>
+    private readonly int _baseSeed;
+
+    /// <summary>
+    /// Random generator for tile variants.
+    /// </summary>
+    private readonly Random _variantRandom;
+
+    /// <summary>
+    /// Tile variant per layer (ensures each layer uses a consistent tile).
+    /// </summary>
+    private readonly int[] _layerTileVariants;
+
+    public static readonly string[] TileVariantNames =
+    [
+        "A_digital_pixel_art_top-down_seamless_texture_show",
+        "A_pixel_art_top-down_dungeon_floor_tile_depicts_an",
+        "A_pixel_art_top-down_dungeon_floor_tile_features_w",
+        "A_pixel_art_top-down_seamless_dungeon_floor_tile_f",
+        "A_pixel_art_top-down_seamless_texture_of_stone_dun",
+        "MarbleTile"
+    ];
+
+    public DungeonSession(
+        Guid characterId,
+        DungeonSessionConfig config,
+        DungeonDensityMap map,
+        DungeonMap tileMap,
+        DungeonTileLayer tileLayer,
+        DungeonWorld world,
+        DungeonDensityMap[] levelMaps,
+        DungeonMap[] levelTileMaps,
+        bool[] generatedLayers,
+        int totalLayers,
+        int[][] exposedLayerDepth,
+        int baseSeed,
+        int[] layerTileVariants)
     {
         CharacterId = characterId;
         Config = config;
@@ -25,36 +105,146 @@ public sealed class DungeonSession
         TileMap = tileMap;
         TileLayer = tileLayer;
         World = world;
+        LevelMaps = levelMaps;
+        LevelTileMaps = levelTileMaps;
+        GeneratedLayers = generatedLayers;
+        TotalLayers = totalLayers;
+        ExposedLayerDepth = exposedLayerDepth;
+        _config = config;
+        _baseSeed = baseSeed;
+        _variantRandom = new Random(baseSeed);
+        _layerTileVariants = layerTileVariants;
+    }
+
+    /// <summary>
+    /// Gets the tile variant for a specific layer (0-5). Ensures each layer uses a consistent tile.
+    /// </summary>
+    public int GetLayerTileVariant(int layerDepth)
+    {
+        const int totalVariants = 6;
+
+        if (layerDepth < 0 || layerDepth >= TotalLayers)
+            return 0;
+
+        var existing = _layerTileVariants[layerDepth];
+        if (existing >= 0)
+            return existing;
+
+        var usedVariants = new HashSet<int>();
+        for (var i = 0; i < layerDepth; i++)
+        {
+            var used = _layerTileVariants[i];
+            if (used >= 0)
+                usedVariants.Add(used);
+        }
+
+        int nextVariant;
+        if (usedVariants.Count >= totalVariants)
+        {
+            nextVariant = _variantRandom.Next(totalVariants);
+        }
+        else
+        {
+            do
+            {
+                nextVariant = _variantRandom.Next(totalVariants);
+            } while (usedVariants.Contains(nextVariant));
+        }
+
+        _layerTileVariants[layerDepth] = nextVariant;
+        return nextVariant;
+    }
+
+    public string GetLayerTileVariantName(int layerDepth)
+    {
+        var variant = GetLayerTileVariant(layerDepth);
+        if (variant < 0 || variant >= TileVariantNames.Length)
+            return "Unknown";
+        return TileVariantNames[variant];
     }
 
     public static DungeonSession Create(Guid characterId, DungeonSessionConfig config)
     {
-        var gen = new DungeonDensityGenerator();
-        var map = gen.Generate2(
-            config.Width,
-            config.Height,
-            config.Seed,
-            config.RoomCount,
-            config.MinRoomSize / 2,  // Convert diameter to radius
-            config.MaxRoomSize / 2,  // Convert diameter to radius
-            config.EnableCircles,
-            config.EnableSquares,
-            config.EnableRectangles,
-            config.EnablePolygons,
-            config.MinPassageWidth,
-            config.MaxPassageWidth);
+        // Fixed depth for consistent testing
+        var totalLayers = 5;
+        DebugLog.Log("=== DUNGEON SESSION CREATED ===");
+        DebugLog.Log($"Total layers for this dungeon: {totalLayers}");
+        DebugLog.Log($"Seed: {config.Seed}");
+        DebugLog.Log("Generating Layer 0 immediately, deeper layers will be generated on-demand");
+        DebugLog.Log("================================");
 
-        var tileMap = new DungeonMap(config.Width, config.Height);
+        // Pre-allocate arrays for all layers, but only generate Layer 0 upfront
+        var levelMaps = new DungeonDensityMap[totalLayers];
+        var levelTileMaps = new DungeonMap[totalLayers];
+        var generatedLayers = new bool[totalLayers];
+        var layerTileVariants = new int[totalLayers];
+        for (var i = 0; i < totalLayers; i++)
+            layerTileVariants[i] = -1;
+
+        var gen = new DungeonDensityGenerator();
+
+        // Only generate Layer 0 upfront
+        {
+            var layerSeed = config.Seed; // Layer 0 uses base seed
+            var map = gen.Generate2(
+                config.Width,
+                config.Height,
+                layerSeed,
+                config.RoomCount,
+                config.MinRoomSize / 2,
+                config.MaxRoomSize / 2,
+                config.EnableCircles,
+                config.EnableSquares,
+                config.EnableRectangles,
+                config.EnablePolygons,
+                config.MinPassageWidth,
+                config.MaxPassageWidth);
+
+            levelMaps[0] = map;
+            var tileMap = new DungeonMap(config.Width, config.Height);
+            levelTileMaps[0] = tileMap;
+            generatedLayers[0] = true;
+
+            // Assign a consistent tile variant for layer 0
+            var variantRandom = new Random(config.Seed + 7919);
+            layerTileVariants[0] = variantRandom.Next(6);
+        }
+
+        // Leave other layers uninitialized - will be generated on-demand
+        for (int i = 1; i < totalLayers; i++)
+        {
+            generatedLayers[i] = false;
+        }
+
+        // Use first layer as primary for compatibility
+        var primaryMap = levelMaps[0];
+        var primaryTileMap = levelTileMaps[0];
+
         var tileLayer = new DungeonTileLayer();
 
         const float defaultWallDurability = 100f;
+        const float defaultFloorDurability = 50f;
         const float defaultDoorDurability = 60f;
+
+        // Initialize ExposedLayerDepth: start with topmost layer (0) exposed everywhere
+        var exposedLayerDepth = new int[config.Height][];
+        for (int y = 0; y < config.Height; y++)
+        {
+            exposedLayerDepth[y] = new int[config.Width];
+            for (int x = 0; x < config.Width; x++)
+            {
+                exposedLayerDepth[y][x] = 0; // Topmost layer initially exposed
+            }
+        }
+
+        // Instantiate tiles for the topmost layer (layer 0)
+        var layer0Variant = layerTileVariants[0];
 
         for (var y = 0; y < config.Height; y++)
         for (var x = 0; x < config.Width; x++)
         {
-            var isWall = map.Sample(x, y) > 0f;
-            tileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
+            var isWall = primaryMap.Sample(x, y) > 0f;
+            primaryTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
 
             if (isWall)
             {
@@ -62,6 +252,8 @@ public sealed class DungeonSession
                 {
                     GridX = x,
                     GridY = y,
+                    LayerDepth = 0, // Topmost layer
+                    TileVariant = layer0Variant,
                     TileType = TileType.Wall,
                     IsWalkable = false,
                     IsDestructible = true,
@@ -70,19 +262,89 @@ public sealed class DungeonSession
                     ObjectType = "Wall"
                 };
 
-                tileLayer.ApplyTile(tile, tileMap, map);
+                tileLayer.ApplyTile(tile, primaryTileMap, primaryMap);
+            }
+            else
+            {
+                // Also instantiate floor tiles so they can be damaged
+                var tile = new DungeonTile
+                {
+                    GridX = x,
+                    GridY = y,
+                    LayerDepth = 0, // Topmost layer
+                    TileVariant = layer0Variant,
+                    TileType = TileType.Floor,
+                    IsWalkable = true,
+                    IsDestructible = true,
+                    Durability = defaultFloorDurability,
+                    MaxDurability = defaultFloorDurability,
+                    ObjectType = "Floor"
+                };
+
+                tileLayer.ApplyTile(tile, primaryTileMap, primaryMap);
             }
         }
 
-        PlaceDoors(tileMap, tileLayer, map, defaultDoorDurability);
+        PlaceDoors(primaryTileMap, tileLayer, primaryMap, defaultDoorDurability, layerDepth: 0);
 
-        var start = DungeonSpawn.FindFirstFloor(map);
-        var world = new DungeonWorld(map, start.X + 0.5f, start.Y + 0.5f);
+        var start = DungeonSpawn.FindFirstFloor(primaryMap);
+        var world = new DungeonWorld(primaryMap, start.X + 0.5f, start.Y + 0.5f);
 
-        return new DungeonSession(characterId, config, map, tileMap, tileLayer, world);
+        return new DungeonSession(
+            characterId,
+            config,
+            primaryMap,
+            primaryTileMap,
+            tileLayer,
+            world,
+            levelMaps,
+            levelTileMaps,
+            generatedLayers, // Use the array we created with only Layer 0 marked as generated
+            totalLayers,
+            exposedLayerDepth,
+            config.Seed,
+            layerTileVariants); // per-layer tile variants
     }
 
-    private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability)
+    /// <summary>
+    /// Generates a specific layer on-demand (lazy loading).
+    /// </summary>
+    public void GenerateLayer(int layerIndex)
+    {
+        if (layerIndex < 0 || layerIndex >= TotalLayers)
+            return;
+
+        if (GeneratedLayers[layerIndex])
+            return; // Already generated
+
+        DebugLog.Log($"Lazy-generating layer {layerIndex}...");
+
+        var layerSeed = _baseSeed + layerIndex * 1000;
+        var map = _layerGenerator.Generate2(
+            _config.Width,
+            _config.Height,
+            layerSeed,
+            _config.RoomCount,
+            _config.MinRoomSize / 2,
+            _config.MaxRoomSize / 2,
+            _config.EnableCircles,
+            _config.EnableSquares,
+            _config.EnableRectangles,
+            _config.EnablePolygons,
+            _config.MinPassageWidth,
+            _config.MaxPassageWidth);
+
+        LevelMaps[layerIndex] = map;
+        LevelTileMaps[layerIndex] = new DungeonMap(_config.Width, _config.Height);
+        GeneratedLayers[layerIndex] = true;
+
+        // Ensure this layer has a consistent tile variant assigned
+        GetLayerTileVariant(layerIndex);
+
+        DebugLog.Log($"Layer {layerIndex} generated successfully!");
+    }
+
+    private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)
     {
         for (var y = 1; y < tileMap.Height - 1; y++)
         {
@@ -106,6 +368,8 @@ public sealed class DungeonSession
                     {
                         GridX = x,
                         GridY = y,
+                        LayerDepth = layerDepth,
+                        TileVariant = 0, // Doors always use variant 0
                         TileType = TileType.Door,
                         IsWalkable = false,
                         IsOpen = false,

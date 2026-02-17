@@ -2,6 +2,9 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Collections.Generic;
+using Clipboard = System.Windows.Forms.Clipboard;
+using RandomDungeonFighter.Core.Debugging;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Core.Gameplay;
 using RandomDungeonFighter.Core.Input;
@@ -33,6 +36,11 @@ public sealed class GameScreen : IScreen
     private Texture2D? _doorTex;
     private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex;
+    
+    // Tile variant textures (6 different tiles for visual variety)
+    private Texture2D?[] _tileVariants = new Texture2D?[6];
+    private bool _tileVariantsLoadAttempted;
+
     private Effect? _jfaStepFx;
     private Effect? _shadeFx;
     private Effect? _solidFx;
@@ -59,6 +67,18 @@ public sealed class GameScreen : IScreen
 
     private int _prevScrollValue;
     private MouseState _prevMouse;
+    private KeyboardState _prevKeyboard;
+
+    private bool _showDebugWindow;
+    private bool _showDebugInfo = true;
+    private bool _showDebugWarnings = true;
+    private bool _showDebugErrors = true;
+
+    private Rectangle _debugPanelRect;
+    private Rectangle _debugCopyRect;
+    private Rectangle _debugInfoRect;
+    private Rectangle _debugWarningRect;
+    private Rectangle _debugErrorRect;
 
     // UI button area
     private Rectangle _backButtonRect;
@@ -93,8 +113,14 @@ public sealed class GameScreen : IScreen
     public void Update(GameTime gameTime)
     {
         var mouse = Mouse.GetState();
+        var keyboard = Keyboard.GetState();
 
         _input.Update();
+
+        if (keyboard.IsKeyDown(Keys.F12) && _prevKeyboard.IsKeyUp(Keys.F12))
+        {
+            _showDebugWindow = !_showDebugWindow;
+        }
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         if (scrollDelta != 0)
@@ -107,7 +133,34 @@ public sealed class GameScreen : IScreen
         // Check for button click
         if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
-            if (_playButtonRect.Contains(mouse.Position))
+            if (_showDebugWindow && _debugPanelRect.Contains(mouse.Position))
+            {
+                if (_debugCopyRect.Contains(mouse.Position))
+                {
+                    try
+                    {
+                        Clipboard.SetText(DebugLog.GetAllText());
+                        DebugLog.Log("Copied debug log to clipboard.");
+                    }
+                    catch (Exception ex)
+                    {
+                        DebugLog.Log("Failed to copy debug log to clipboard.", DebugLogSeverity.Error, ex);
+                    }
+                }
+                else if (_debugInfoRect.Contains(mouse.Position))
+                {
+                    _showDebugInfo = !_showDebugInfo;
+                }
+                else if (_debugWarningRect.Contains(mouse.Position))
+                {
+                    _showDebugWarnings = !_showDebugWarnings;
+                }
+                else if (_debugErrorRect.Contains(mouse.Position))
+                {
+                    _showDebugErrors = !_showDebugErrors;
+                }
+            }
+            else if (_playButtonRect.Contains(mouse.Position))
             {
                 _sessionController.IsPlaying = true;
             }
@@ -150,6 +203,7 @@ public sealed class GameScreen : IScreen
 
         _prevScrollValue = mouse.ScrollWheelValue;
         _prevMouse = mouse;
+        _prevKeyboard = keyboard;
     }
 
     public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -375,6 +429,7 @@ public sealed class GameScreen : IScreen
             }
 
             DrawDoorOverlays(spriteBatch, origin, stencilInside);
+            DrawFloorHoles(spriteBatch, origin);
             DrawAttackFocus(spriteBatch, origin, stencilInside);
 
             // Player on top
@@ -458,8 +513,9 @@ public sealed class GameScreen : IScreen
             }
 
             DrawDoorOverlays(spriteBatch, origin);
+            DrawFloorHoles(spriteBatch, origin);
 
-            // Player.
+             // Player.
             if (_showPlayer)
             {
                 var pr = new Rectangle(
@@ -668,12 +724,112 @@ public sealed class GameScreen : IScreen
 
         spriteBatch.DrawString(_font, playText, new Vector2(playX + playPadding, playY + playPadding), playTextColor);
 
+        DrawDebugWindow(spriteBatch, viewport);
+
         spriteBatch.End();
+    }
+
+    private void DrawDebugWindow(SpriteBatch spriteBatch, Viewport viewport)
+    {
+        if (!_showDebugWindow || _font is null || _px is null)
+            return;
+
+        var panelWidth = (int)(viewport.Width * 0.2f);
+        var panelRect = new Rectangle(viewport.Width - panelWidth, 0, panelWidth, viewport.Height);
+        _debugPanelRect = panelRect;
+
+        spriteBatch.Draw(_px, panelRect, new Color(0, 0, 0, 200));
+
+        var padding = 8;
+        var buttonPadding = 6;
+        var buttonHeight = (int)(_font.LineSpacing * 0.9f) + buttonPadding * 2;
+        var buttonY = panelRect.Y + padding;
+        var buttonX = panelRect.X + padding;
+
+        DrawDebugButton(spriteBatch, "Copy", ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugCopyRect);
+        DrawDebugToggle(spriteBatch, "Info", _showDebugInfo, ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugInfoRect);
+        DrawDebugToggle(spriteBatch, "Warn", _showDebugWarnings, ref buttonX, buttonY, buttonPadding, Color.Khaki, out _debugWarningRect);
+        DrawDebugToggle(spriteBatch, "Error", _showDebugErrors, ref buttonX, buttonY, buttonPadding, Color.LightCoral, out _debugErrorRect);
+
+        var logsTop = buttonY + buttonHeight + padding;
+        var logsBottom = panelRect.Bottom - padding;
+        var availableHeight = logsBottom - logsTop;
+        var textScale = 0.7f;
+        var lineHeight = (int)(_font.LineSpacing * textScale) + 2;
+        var maxLines = Math.Max(1, availableHeight / lineHeight);
+
+        var entries = DebugLog.GetSnapshot();
+        var filtered = new List<DebugLogEntry>(maxLines);
+        for (var i = entries.Count - 1; i >= 0 && filtered.Count < maxLines; i--)
+        {
+            var entry = entries[i];
+            if (!IsSeverityVisible(entry.Severity))
+                continue;
+            filtered.Add(entry);
+        }
+        filtered.Reverse();
+
+        var textY = logsTop;
+        foreach (var entry in filtered)
+        {
+            var color = entry.Severity switch
+            {
+                DebugLogSeverity.Error => Color.OrangeRed,
+                DebugLogSeverity.Warning => Color.Khaki,
+                _ => Color.LightGray
+            };
+            spriteBatch.DrawString(_font, entry.ToSingleLineString(), new Vector2(panelRect.X + padding, textY), color, 0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+            textY += lineHeight;
+        }
+    }
+
+    private void DrawDebugButton(SpriteBatch spriteBatch, string text, ref int x, int y, int padding, Color textColor, out Rectangle rect)
+    {
+        var size = _font.MeasureString(text);
+        var width = (int)size.X + padding * 2;
+        var height = (int)size.Y + padding * 2;
+        rect = new Rectangle(x, y, width, height);
+        spriteBatch.Draw(_px!, rect, new Color(40, 40, 60));
+        spriteBatch.DrawString(_font, text, new Vector2(x + padding, y + padding), textColor);
+        x += width + padding;
+    }
+
+    private void DrawDebugToggle(SpriteBatch spriteBatch, string text, bool enabled, ref int x, int y, int padding, Color textColor, out Rectangle rect)
+    {
+        var size = _font.MeasureString(text);
+        var width = (int)size.X + padding * 2;
+        var height = (int)size.Y + padding * 2;
+        rect = new Rectangle(x, y, width, height);
+        var bg = enabled ? new Color(50, 70, 50) : new Color(50, 50, 50);
+        spriteBatch.Draw(_px!, rect, bg);
+        spriteBatch.DrawString(_font, text, new Vector2(x + padding, y + padding), textColor);
+        x += width + padding;
+    }
+
+    private bool IsSeverityVisible(DebugLogSeverity severity)
+    {
+        return severity switch
+        {
+            DebugLogSeverity.Error => _showDebugErrors,
+            DebugLogSeverity.Warning => _showDebugWarnings,
+            _ => _showDebugInfo
+        };
     }
 
     private void EnsureLoadedContent(SpriteBatch spriteBatch)
     {
-        if (_floorTex is not null && _wallTex is not null && _playerTex is not null && _jfaStepFx is not null && _shadeFx is not null && _solidFx is not null)
+        // Check if tile variants are all loaded
+        bool allTileVariantsLoaded = true;
+        for (int i = 0; i < 6; i++)
+        {
+            if (_tileVariants[i] is null)
+            {
+                allTileVariantsLoaded = false;
+                break;
+            }
+        }
+
+        if (_floorTex is not null && _wallTex is not null && _playerTex is not null && _jfaStepFx is not null && _shadeFx is not null && _solidFx is not null && allTileVariantsLoaded)
             return;
 
         if (spriteBatch.GraphicsDevice is null)
@@ -694,6 +850,18 @@ public sealed class GameScreen : IScreen
         
         // Load player texture based on current character
         _playerTex ??= GetPlayerTexture();
+
+        // Load 6 tile variants from RepeatingTiles folder
+        if (!_tileVariantsLoadAttempted)
+        {
+            _tileVariantsLoadAttempted = true;
+            _tileVariants[0] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show");
+            _tileVariants[1] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an");
+            _tileVariants[2] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w");
+            _tileVariants[3] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f");
+            _tileVariants[4] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun");
+            _tileVariants[5] ??= ContentCache.TryGet<Texture2D>("images/Tiles/RepeatingTiles/MarbleTile");
+        }
 
         _jfaStepFx ??= ContentCache.TryGet<Effect>("effects/SdfJfaStep");
         _shadeFx ??= ContentCache.TryGet<Effect>("effects/SdfShade");
@@ -727,7 +895,7 @@ public sealed class GameScreen : IScreen
         // Fallback to dwarf if texture not found
         if (texture == null)
         {
-            System.Diagnostics.Debug.WriteLine($"Character texture not found: {imagePath}, using fallback");
+            DebugLog.Log($"Character texture not found: {imagePath}, using fallback", DebugLogSeverity.Warning);
             texture = ContentCache.TryGet<Texture2D>("images/Dwarf_transparent")
                    ?? ContentCache.TryGet<Texture2D>("Dwarf_transparent");
         }
@@ -757,6 +925,7 @@ public sealed class GameScreen : IScreen
             return;
 
         var tileLayer = _sessionController.Session.TileLayer;
+        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
         if (tileLayer.Tiles.Count == 0)
             return;
 
@@ -764,6 +933,11 @@ public sealed class GameScreen : IScreen
         foreach (var tile in tileLayer.Tiles.Values)
         {
             if (tile.ObjectType != "Door")
+                continue;
+
+            // Only draw if this tile is at the exposed layer
+            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
+            if (tile.LayerDepth != currentExposed)
                 continue;
 
             var tex = tile.IsOpen ? _doorOpenTex : _doorTex;
@@ -781,26 +955,90 @@ public sealed class GameScreen : IScreen
         spriteBatch.End();
     }
 
+    private void DrawFloorHoles(SpriteBatch spriteBatch, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        var tileLayer = _sessionController.Session.TileLayer;
+        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        var depthState = stencilState ?? DepthStencilState.None;
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp, depthStencilState: depthState);
+        foreach (var tile in tileLayer.Tiles.Values)
+        {
+            // Only consider visible tiles for the exposed layer.
+            if (tile.ObjectType != "Floor" && tile.ObjectType != "Wall" && tile.ObjectType != "Door")
+                continue;
+
+            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
+            if (tile.LayerDepth != currentExposed)
+                continue;
+
+            // Only render overlays for deeper layers; layer 0 uses base tiles.
+            if (tile.LayerDepth == 0)
+                continue;
+
+            var brightness = MathF.Max(0.15f, 0.6f - (tile.LayerDepth * 0.25f));
+            var color = new Color(brightness, brightness, brightness);
+
+            var r = new Rectangle(
+                (int)(origin.X + (tile.GridX * _tileSize)),
+                (int)(origin.Y + (tile.GridY * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            var isBottomLayer = tile.LayerDepth >= (_sessionController.Session.TotalLayers - 1);
+            if (isBottomLayer && tile.ObjectType == "Floor")
+            {
+                var layerVariant = _sessionController.Session.GetLayerTileVariant(tile.LayerDepth);
+                var variantTex = _tileVariants[layerVariant] ?? _wallTex;
+                if (variantTex is not null)
+                    spriteBatch.Draw(variantTex, r, color);
+            }
+            else
+            {
+                if (_wallTex is not null)
+                    spriteBatch.Draw(_wallTex, r, color);
+            }
+        }
+        spriteBatch.End();
+    }
+
     private void DrawTileDurability(SpriteBatch spriteBatch, Vector2 origin)
     {
         if (_font is null)
             return;
 
         var tileLayer = _sessionController.Session.TileLayer;
+        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
         if (tileLayer.Tiles.Count == 0)
             return;
 
         spriteBatch.Begin();
         foreach (var tile in tileLayer.Tiles.Values)
         {
-            if (tile.ObjectType != "Wall")
+            // Only show durability for walls and floors that are EXPOSED
+            if (tile.ObjectType != "Wall" && tile.ObjectType != "Floor")
                 continue;
 
-            var text = $"{tile.Durability:0}";
+            // Only draw if this tile is at the exposed layer
+            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
+            if (tile.LayerDepth != currentExposed)
+                continue;
+
+            // Display: L{Layer} on first line, durability on second line, smaller size
+            var layerText = $"L{tile.LayerDepth}";
+            var durText = $"{tile.Durability:0}";
+            var textColor = tile.ObjectType == "Wall" ? Color.Yellow : Color.LimeGreen;
+            
             var pos = new Vector2(
-                origin.X + (tile.GridX * _tileSize) + 4,
-                origin.Y + (tile.GridY * _tileSize) + 4);
-            spriteBatch.DrawString(_font, text, pos, Color.Yellow);
+                origin.X + (tile.GridX * _tileSize) + 2,
+                origin.Y + (tile.GridY * _tileSize) + 2);
+            
+            // Draw at 60% scale to keep it compact but more readable
+            const float debugScale = 0.6f;
+            spriteBatch.DrawString(_font, layerText, pos, textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+            spriteBatch.DrawString(_font, durText, new Vector2(pos.X, pos.Y + 12), textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
         }
         spriteBatch.End();
     }

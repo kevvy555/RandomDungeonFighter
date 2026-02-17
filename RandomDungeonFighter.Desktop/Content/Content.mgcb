@@ -157,5 +157,65 @@
 /processorParam:TextureFormat=Color
 /build:../images/Old/Wizard.png;images/Old/Wizard.png
 
+#begin images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png;images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png
+
+#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png
+
+#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png
+
+#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png
+
+#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png
+
+#begin images/Tiles/RepeatingTiles/MarbleTile.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:../images/Tiles/RepeatingTiles/MarbleTile.png;images/Tiles/RepeatingTiles/MarbleTile.png
+
 
 

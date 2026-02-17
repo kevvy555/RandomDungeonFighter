@@ -1,7 +1,9 @@
 using System;
-using System.Diagnostics;
+using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.Core.Debugging;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Core.Networking;
+using RandomDungeonFighter.Core.WorldObjects;
 
 namespace RandomDungeonFighter.Core.Gameplay;
 
@@ -51,25 +53,189 @@ public sealed class GameSessionController
         if (!IsPlaying || damage <= 0)
             return false;
 
-        if (!Session.TileLayer.TryGetTile(tx, ty, out var tile))
+        // Get current exposed layer at this position
+        var currentLayerDepth = Session.ExposedLayerDepth[ty][tx];
+
+        if (!Session.TileLayer.TryGetTile(tx, ty, currentLayerDepth, out var tile))
             return false;
 
         if (!tile.IsDestructible)
             return false;
 
+        // Floor tiles can only be destroyed if adjacent to the player
+        if (tile.ObjectType == "Floor")
+        {
+            var playerX = (int)MathF.Floor(World.PlayerX);
+            var playerY = (int)MathF.Floor(World.PlayerY);
+            
+            // Check if tile is adjacent (within 1 tile in any direction, including diagonals)
+            var distX = MathF.Abs(tx - playerX);
+            var distY = MathF.Abs(ty - playerY);
+            
+            if (distX > 1 || distY > 1)
+            {
+                DebugLog.Log($"Floor tile at ({tx},{ty}) too far from player at ({playerX},{playerY})", DebugLogSeverity.Warning);
+                return false; // Too far away
+            }
+        }
+
         tile.Durability -= damage;
-        Debug.WriteLine($"Tile hit at ({tx},{ty}) type {tile.ObjectType} durability {tile.Durability}/{tile.MaxDurability}");
+        DebugLog.Log($"Tile hit at ({tx},{ty}) layer {currentLayerDepth} type {tile.ObjectType} durability {tile.Durability}/{tile.MaxDurability}");
+
+        var currentLevelMap = Session.LevelMaps[currentLayerDepth];
+        var currentTileMap = Session.LevelTileMaps[currentLayerDepth];
+        
         if (tile.Durability <= 0)
         {
-            Session.TileLayer.RemoveTile(tx, ty, Session.TileMap, Session.Map);
+            // If we're already on the bottom layer, convert this tile to a floor so the bottom texture shows.
+            if (currentLayerDepth >= Session.TotalLayers - 1)
+            {
+                tile.TileType = TileType.Floor;
+                tile.ObjectType = "Floor";
+                tile.IsWalkable = true;
+                tile.Durability = 0f;
+                tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+
+                Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+                if (currentLevelMap is not null && currentTileMap is not null)
+                {
+                    currentTileMap.Tiles[ty][tx] = TileType.Floor;
+                    currentLevelMap.At(tx, ty) = -1f;
+                }
+
+                World.RebuildDistanceField();
+                DebugLog.Log($"[LAYER EXPOSURE] Bottom layer floor revealed at ({tx},{ty}) using texture {Session.GetLayerTileVariantName(currentLayerDepth)}");
+                return true;
+            }
+
+            // Remove tile and expose next layer
+            Session.TileLayer.RemoveTile(tx, ty, currentLayerDepth, Session.TileMap, Session.Map);
+            if (currentLevelMap is not null && currentTileMap is not null)
+            {
+                currentTileMap.Tiles[ty][tx] = TileType.Floor;
+                currentLevelMap.At(tx, ty) = -1f;
+            }
             World.RebuildDistanceField();
+
+            // Try to load next layer if available
+            TryExposeNextLayer(tx, ty);
         }
         else
         {
             Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+            if (currentLevelMap is not null && currentTileMap is not null)
+            {
+                currentTileMap.Tiles[ty][tx] = tile.TileType;
+                currentLevelMap.At(tx, ty) = tile.TileType == TileType.Floor ? -1f : 1f;
+            }
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// When a tile is destroyed, decrement the exposed layer and instantiate the next layer's tile if it exists.
+    /// </summary>
+    private void TryExposeNextLayer(int x, int y)
+    {
+        var currentLayerDepth = Session.ExposedLayerDepth[y][x];
+        var nextLayerDepth = currentLayerDepth + 1;
+
+        // No more layers below
+        if (nextLayerDepth >= Session.TotalLayers)
+        {
+            var currentVariantName = Session.GetLayerTileVariantName(currentLayerDepth);
+            DebugLog.Log($"[LAYER EXPOSURE] Reached bottom! No more layers below layer {currentLayerDepth}. Total layers: {Session.TotalLayers}. Texture: {currentVariantName}");
+            return;
+        }
+
+        DebugLog.Log($"[LAYER EXPOSURE] Starting exposure at ({x},{y})");
+        DebugLog.Log($"[LAYER EXPOSURE] Current exposed layer: {currentLayerDepth}, Next layer: {nextLayerDepth}, TotalLayers: {Session.TotalLayers}");
+
+        // Generate the next layer if not yet generated (lazy loading)
+        if (!Session.GeneratedLayers[nextLayerDepth])
+        {
+            DebugLog.Log($"[LAYER EXPOSURE] Next layer not generated yet, generating...");
+            Session.GenerateLayer(nextLayerDepth);
+        }
+        else
+        {
+            DebugLog.Log($"[LAYER EXPOSURE] Next layer already generated");
+        }
+
+        var isBottomLayer = nextLayerDepth >= (Session.TotalLayers - 1);
+        DebugLog.Log($"[LAYER EXPOSURE] Is bottom layer after exposure: {isBottomLayer}");
+
+        // Decrement exposed layer
+        var oldExposed = Session.ExposedLayerDepth[y][x];
+        Session.ExposedLayerDepth[y][x] = nextLayerDepth;
+        DebugLog.Log($"[LAYER EXPOSURE] Updated ExposedLayerDepth[{y}][{x}] from {oldExposed} to {nextLayerDepth}");
+
+        // Instantiate tile from next layer
+        var nextLevelMap = Session.LevelMaps[nextLayerDepth];
+        var nextTileMap = Session.LevelTileMaps[nextLayerDepth];
+
+        DebugLog.Log($"[LAYER EXPOSURE] Looking at maps for layer {nextLayerDepth}");
+
+        var isWall = nextLevelMap.Sample(x, y) > 0f;
+        nextTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
+
+        DebugLog.Log($"[LAYER EXPOSURE] Tile type at ({x},{y}) in layer {nextLayerDepth}: {(isWall ? "WALL" : "FLOOR")}");
+
+        const float defaultWallDurability = 100f;
+        const float defaultFloorDurability = 50f;
+
+        // Use the layer's consistent tile variant
+        int tileVariant = Session.GetLayerTileVariant(nextLayerDepth);
+        var tileVariantName = Session.GetLayerTileVariantName(nextLayerDepth);
+        DebugLog.Log($"[LAYER EXPOSURE] Assigned variant {tileVariant} ({tileVariantName}) to layer {nextLayerDepth}");
+
+        if (isWall)
+        {
+            var tile = new DungeonTile
+            {
+                GridX = x,
+                GridY = y,
+                LayerDepth = nextLayerDepth,
+                TileVariant = tileVariant,
+                TileType = TileType.Wall,
+                IsWalkable = false,
+                IsDestructible = true,
+                Durability = defaultWallDurability,
+                MaxDurability = defaultWallDurability,
+                ObjectType = "Wall"
+            };
+
+            // Update active map for collision/pathfinding and layer map for consistency
+            Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+            Session.TileLayer.ApplyTile(tile, nextTileMap, nextLevelMap);
+            DebugLog.Log($"[LAYER EXPOSURE] Created WALL tile at ({x},{y}) layer {nextLayerDepth}");
+        }
+        else
+        {
+            var tile = new DungeonTile
+            {
+                GridX = x,
+                GridY = y,
+                LayerDepth = nextLayerDepth,
+                TileVariant = tileVariant,
+                TileType = TileType.Floor,
+                IsWalkable = true,
+                IsDestructible = true,
+                Durability = defaultFloorDurability,
+                MaxDurability = defaultFloorDurability,
+                ObjectType = "Floor"
+            };
+
+            // Update active map for collision/pathfinding and layer map for consistency
+            Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+            Session.TileLayer.ApplyTile(tile, nextTileMap, nextLevelMap);
+            DebugLog.Log($"[LAYER EXPOSURE] Created FLOOR tile at ({x},{y}) layer {nextLayerDepth}");
+        }
+
+        DebugLog.Log("[LAYER EXPOSURE] Rebuilding distance field");
+        World.RebuildDistanceField();
+        DebugLog.Log($"[LAYER EXPOSURE] Completed layer exposure at ({x},{y})");
     }
 
     public (int X, int Y) GetFacingTile()
