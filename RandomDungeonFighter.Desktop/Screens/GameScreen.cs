@@ -10,6 +10,7 @@ using RandomDungeonFighter.Core.Gameplay;
 using RandomDungeonFighter.Core.Input;
 using RandomDungeonFighter.Core.Models;
 using RandomDungeonFighter.Core.Services;
+using RandomDungeonFighter.Core.WorldObjects;
 using RandomDungeonFighter.Desktop;
 using RandomDungeonFighter.Desktop.Rendering.Sdf;
 using RandomDungeonFighter.Desktop.Rendering.Contour;
@@ -33,6 +34,7 @@ public sealed class GameScreen : IScreen
     private Texture2D? _px;
     private Texture2D? _floorTex;
     private Texture2D? _wallTex;
+    private Texture2D?[] _brokenRockStages = new Texture2D?[4];
     private Texture2D? _doorTex;
     private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex;
@@ -222,6 +224,8 @@ public sealed class GameScreen : IScreen
         if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _showInteriorWalls = !_showInteriorWalls;
         if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _showExteriorWalls = !_showExteriorWalls;
         if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
+        if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
+        if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
 
         if (_input.WasPressed(InputAction.Cancel))
         {
@@ -269,6 +273,33 @@ public sealed class GameScreen : IScreen
         if (_debugViewLayer >= 0)
         {
             DrawLayerDebugView(spriteBatch, origin, _debugViewLayer);
+            DrawAttackFocus(spriteBatch, origin);
+            DrawTileDurability(spriteBatch, origin);
+            DrawUi(spriteBatch);
+            return;
+        }
+
+        var playerLayer = GetPlayerLayer();
+        if (playerLayer > 0)
+        {
+            DrawLayerDebugView(spriteBatch, origin, playerLayer);
+
+            if (_showPlayer)
+            {
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                var playerRect = new Rectangle(
+                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(_tileSize * _playerSizeMultiplier),
+                    (int)(_tileSize * _playerSizeMultiplier));
+
+                if (_playerTex is not null)
+                    spriteBatch.Draw(_playerTex, playerRect, Color.White);
+                else if (_px is not null)
+                    spriteBatch.Draw(_px, playerRect, Color.Orange);
+                spriteBatch.End();
+            }
+
             DrawAttackFocus(spriteBatch, origin);
             DrawTileDurability(spriteBatch, origin);
             DrawUi(spriteBatch);
@@ -653,6 +684,7 @@ public sealed class GameScreen : IScreen
         spriteBatch.DrawString(_font, buttonText, new Vector2(buttonX, buttonY), textColor);
 
         // Draw debug panel on right side
+        var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
         var debugTexts = new[]
         {
             ("Map Info", $"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px", Color.Yellow),
@@ -669,7 +701,7 @@ public sealed class GameScreen : IScreen
             ("F7 - ExtWalls", _showExteriorWalls ? "ON" : "OFF", _showExteriorWalls ? Color.LightGreen : Color.Gray),
             ("F8 - Player", _showPlayer ? "ON" : "OFF", _showPlayer ? Color.LightGreen : Color.Gray),
             ("", "", Color.Transparent), // Spacer
-            ("Debug Layer", $"L{_debugViewLayer}", Color.LightGray),
+            ("Debug Layer", $"L{currentLayerDisplay}", Color.LightGray),
             ("", "", Color.Transparent), // Spacer
             ("Controls", "", Color.White),
             ("Click to attack", "", Color.LightGray),
@@ -887,7 +919,7 @@ public sealed class GameScreen : IScreen
             }
         }
 
-        if (_floorTex is not null && _wallTex is not null && _playerTex is not null && _jfaStepFx is not null && _shadeFx is not null && _solidFx is not null && allTileVariantsLoaded)
+        if (_floorTex is not null && _wallTex is not null && _brokenRockStages[0] is not null && _brokenRockStages[3] is not null && _playerTex is not null && _jfaStepFx is not null && _shadeFx is not null && _solidFx is not null && allTileVariantsLoaded)
             return;
 
         if (spriteBatch.GraphicsDevice is null)
@@ -901,6 +933,14 @@ public sealed class GameScreen : IScreen
                      ?? ContentCache.TryGet<Texture2D>("Rock");
         _wallTex ??= ContentCache.TryGet<Texture2D>("images/Rock")
                     ?? ContentCache.TryGet<Texture2D>("Rock");
+        _brokenRockStages[0] ??= ContentCache.TryGet<Texture2D>("images/BrokenRock1")
+                        ?? ContentCache.TryGet<Texture2D>("BrokenRock1");
+        _brokenRockStages[1] ??= ContentCache.TryGet<Texture2D>("images/BrokenRock2")
+                        ?? ContentCache.TryGet<Texture2D>("BrokenRock2");
+        _brokenRockStages[2] ??= ContentCache.TryGet<Texture2D>("images/BrokenRock3")
+                        ?? ContentCache.TryGet<Texture2D>("BrokenRock3");
+        _brokenRockStages[3] ??= ContentCache.TryGet<Texture2D>("images/BrokenRock4")
+                        ?? ContentCache.TryGet<Texture2D>("BrokenRock4");
         _doorTex ??= ContentCache.TryGet<Texture2D>("images/DoorTop")
                     ?? ContentCache.TryGet<Texture2D>("DoorTop");
         _doorOpenTex ??= ContentCache.TryGet<Texture2D>("images/DoorTopRight")
@@ -1025,7 +1065,7 @@ public sealed class GameScreen : IScreen
         foreach (var tile in tileLayer.Tiles.Values)
         {
             // Only consider visible tiles for the exposed layer.
-            if (tile.ObjectType != "Floor" && tile.ObjectType != "Wall" && tile.ObjectType != "Door")
+            if (tile.ObjectType != "Floor" && tile.ObjectType != "Wall" && tile.ObjectType != "Door" && tile.ObjectType != "BrokenRock")
                 continue;
 
             var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
@@ -1046,12 +1086,30 @@ public sealed class GameScreen : IScreen
                 (int)_tileSize);
 
             var isMapLayer = _sessionController.Session.IsMapLayer(tile.LayerDepth);
-            if (isMapLayer && tile.ObjectType == "Floor")
+            if (tile.ObjectType == "BrokenRock")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    spriteBatch.Draw(brokenTex, r, color);
+            }
+            else if (isMapLayer && tile.ObjectType == "Floor")
             {
                 var layerVariant = _sessionController.Session.GetLayerTileVariant(tile.LayerDepth);
                 var variantTex = _tileVariants[layerVariant] ?? _wallTex;
                 if (variantTex is not null)
                     spriteBatch.Draw(variantTex, r, color);
+            }
+            else if (!isMapLayer && tile.ObjectType == "Floor")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    spriteBatch.Draw(brokenTex, r, color);
+            }
+            else if (!isMapLayer && tile.ObjectType == "Wall")
+            {
+                var damageTex = GetRockDamageTexture(tile) ?? _wallTex;
+                if (damageTex is not null)
+                    spriteBatch.Draw(damageTex, r, color);
             }
             else
             {
@@ -1062,41 +1120,67 @@ public sealed class GameScreen : IScreen
         spriteBatch.End();
     }
 
+    private Texture2D? GetRockDamageTexture(DungeonTile tile)
+    {
+        if (tile.MaxDurability <= 0)
+            return _wallTex;
+
+        var percent = tile.Durability / tile.MaxDurability;
+        if (percent <= 0.25f)
+            return _brokenRockStages[3] ?? _wallTex;
+        if (percent <= 0.5f)
+            return _brokenRockStages[2] ?? _wallTex;
+        if (percent <= 0.75f)
+            return _brokenRockStages[1] ?? _wallTex;
+        if (percent <= 0.99f)
+            return _brokenRockStages[0] ?? _wallTex;
+
+        return _wallTex;
+    }
+
     private void DrawTileDurability(SpriteBatch spriteBatch, Vector2 origin)
     {
         if (_font is null || !_showCellDebug)
             return;
 
         var tileLayer = _sessionController.Session.TileLayer;
-        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
+        var map = _world.Map;
         if (tileLayer.Tiles.Count == 0)
             return;
 
+        var targetLayer = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var isMapLayer = _sessionController.Session.IsMapLayer(targetLayer);
+
+        const float debugScale = 0.9f;
+        var lineHeight = _font.LineSpacing * debugScale;
+
         spriteBatch.Begin();
-        foreach (var tile in tileLayer.Tiles.Values)
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
         {
-            // Only show durability for walls and floors that are EXPOSED
-            if (tile.ObjectType != "Wall" && tile.ObjectType != "Floor")
-                continue;
+            var isWall = true;
+            if (isMapLayer && _sessionController.Session.GeneratedLayers[targetLayer])
+            {
+                var layerMap = _sessionController.Session.LevelMaps[targetLayer];
+                if (layerMap is not null)
+                    isWall = layerMap.Sample(x, y) > 0f;
+            }
 
-            // Only draw if this tile is at the exposed layer
-            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
-            if (tile.LayerDepth != currentExposed)
-                continue;
+            var textColor = isMapLayer
+                ? (isWall ? Color.Yellow : Color.LimeGreen)
+                : Color.OrangeRed;
 
-            // Display: L{Layer} on first line, durability on second line, smaller size
-            var layerText = $"L{tile.LayerDepth}";
-            var durText = $"{tile.Durability:0}";
-            var textColor = tile.ObjectType == "Wall" ? Color.Yellow : Color.LimeGreen;
-            
             var pos = new Vector2(
-                origin.X + (tile.GridX * _tileSize) + 2,
-                origin.Y + (tile.GridY * _tileSize) + 2);
-            
-            // Draw at 60% scale to keep it compact but more readable
-            const float debugScale = 0.6f;
-            spriteBatch.DrawString(_font, layerText, pos, textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
-            spriteBatch.DrawString(_font, durText, new Vector2(pos.X, pos.Y + 12), textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+                origin.X + (x * _tileSize) + 2,
+                origin.Y + (y * _tileSize) + 2);
+
+            spriteBatch.DrawString(_font, $"L{targetLayer}", pos, textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+
+            if (tileLayer.TryGetTile(x, y, targetLayer, out var tile))
+            {
+                var durText = $"{tile.Durability:0}";
+                spriteBatch.DrawString(_font, durText, new Vector2(pos.X, pos.Y + lineHeight), textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+            }
         }
         spriteBatch.End();
     }
@@ -1141,12 +1225,7 @@ public sealed class GameScreen : IScreen
 
     private int GetPlayerLayer()
     {
-        var map = _world.Map;
-        var x = (int)MathF.Floor(_world.PlayerX);
-        var y = (int)MathF.Floor(_world.PlayerY);
-        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
-            return 0;
-        return _sessionController.Session.ExposedLayerDepth[y][x];
+        return _sessionController.PlayerLayer;
     }
 
     private void DrawLayerDebugView(SpriteBatch spriteBatch, Vector2 origin, int layerDepth)
@@ -1164,7 +1243,9 @@ public sealed class GameScreen : IScreen
 
         var isMapLayer = session.IsMapLayer(clampedLayer);
         var layerVariant = session.GetLayerTileVariant(clampedLayer);
-        var floorTex = isMapLayer ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex) : _wallTex ?? _floorTex;
+        var floorTex = isMapLayer
+            ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex)
+            : (_brokenRockStages[3] ?? _wallTex ?? _floorTex);
         var wallTex = _wallTex ?? _floorTex;
 
         spriteBatch.Begin(samplerState: SamplerState.PointClamp);
@@ -1173,6 +1254,8 @@ public sealed class GameScreen : IScreen
         {
             var solid = map.Sample(x, y) > 0f;
             var tex = solid ? wallTex : floorTex;
+            if (!solid && session.TileLayer.TryGetTile(x, y, clampedLayer, out var overrideTile) && overrideTile.ObjectType == "BrokenRock")
+                tex = _brokenRockStages[3] ?? wallTex;
             if (tex is null)
                 continue;
 

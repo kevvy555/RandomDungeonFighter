@@ -10,9 +10,12 @@ namespace RandomDungeonFighter.Core.Gameplay;
 public sealed class GameSessionController
 {
     private readonly MultiplayerManager _multiplayer;
+    private int _activeMapLayer;
+    private int _playerLayer;
 
     public DungeonSession Session { get; }
     public DungeonWorld World { get; }
+    public int PlayerLayer => _playerLayer;
     public bool IsPlaying { get; set; } = true;
     public float SpeedTilesPerSecond { get; set; } = 6f;
     public FacingDirection Facing { get; private set; } = FacingDirection.Down;
@@ -34,9 +37,82 @@ public sealed class GameSessionController
         if (!IsPlaying)
             return;
 
+        UpdateActiveLayerMap();
         UpdateFacing(input);
         DungeonMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
         _multiplayer.UpdateLocalPlayer(World.PlayerX, World.PlayerY);
+    }
+
+    public bool TryChangePlayerLayer(int delta)
+    {
+        var map = World.Map;
+        var x = (int)MathF.Floor(World.PlayerX);
+        var y = (int)MathF.Floor(World.PlayerY);
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+            return false;
+
+        var target = Math.Clamp(_playerLayer + delta, 0, Session.TotalLayers - 1);
+        if (target == _playerLayer)
+            return false;
+
+        var exposed = Session.ExposedLayerDepth[y][x];
+        if (delta > 0 && target > exposed)
+            return false;
+
+        _playerLayer = target;
+        SetActiveLayer(_playerLayer);
+        EnsurePlayerTileWalkable(x, y, _playerLayer);
+        return true;
+    }
+
+    private void UpdateActiveLayerMap()
+    {
+        var map = World.Map;
+        var x = (int)MathF.Floor(World.PlayerX);
+        var y = (int)MathF.Floor(World.PlayerY);
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+            return;
+
+        if (_playerLayer == _activeMapLayer)
+            return;
+
+        SetActiveLayer(_playerLayer);
+        EnsurePlayerTileWalkable(x, y, _playerLayer);
+    }
+
+    private void SetActiveLayer(int layer)
+    {
+        Session.ApplyLayerToPrimaryMap(layer);
+        _activeMapLayer = layer;
+        World.RebuildDistanceField();
+        DebugLog.Log($"[LAYER] Active collision layer set to {layer}");
+    }
+
+    private void EnsurePlayerTileWalkable(int x, int y, int layerDepth)
+    {
+        if (!TryGetOrCreateLayerTile(x, y, layerDepth, out var tile))
+            return;
+
+        if (tile.IsWalkable)
+            return;
+
+        tile.TileType = TileType.Floor;
+        tile.ObjectType = "BrokenRock";
+        tile.IsWalkable = true;
+        tile.Durability = 0f;
+        tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+
+        Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+
+        var currentLevelMap = Session.LevelMaps[layerDepth];
+        var currentTileMap = Session.LevelTileMaps[layerDepth];
+        if (currentLevelMap is not null && currentTileMap is not null)
+        {
+            currentTileMap.Tiles[y][x] = TileType.Floor;
+            currentLevelMap.At(x, y) = -1f;
+        }
+
+        World.RebuildDistanceField();
     }
 
     public bool TryAttack(float damage)
@@ -53,10 +129,8 @@ public sealed class GameSessionController
         if (!IsPlaying || damage <= 0)
             return false;
 
-        // Get current exposed layer at this position
-        var currentLayerDepth = Session.ExposedLayerDepth[ty][tx];
-
-        if (!Session.TileLayer.TryGetTile(tx, ty, currentLayerDepth, out var tile))
+        var currentLayerDepth = _playerLayer;
+        if (!TryGetOrCreateLayerTile(tx, ty, currentLayerDepth, out var tile))
             return false;
 
         if (!tile.IsDestructible)
@@ -67,11 +141,11 @@ public sealed class GameSessionController
         {
             var playerX = (int)MathF.Floor(World.PlayerX);
             var playerY = (int)MathF.Floor(World.PlayerY);
-            
+
             // Check if tile is adjacent (within 1 tile in any direction, including diagonals)
             var distX = MathF.Abs(tx - playerX);
             var distY = MathF.Abs(ty - playerY);
-            
+
             if (distX > 1 || distY > 1)
             {
                 DebugLog.Log($"Floor tile at ({tx},{ty}) too far from player at ({playerX},{playerY})", DebugLogSeverity.Warning);
@@ -84,9 +158,29 @@ public sealed class GameSessionController
 
         var currentLevelMap = Session.LevelMaps[currentLayerDepth];
         var currentTileMap = Session.LevelTileMaps[currentLayerDepth];
-        
+
         if (tile.Durability <= 0)
         {
+            if (tile.ObjectType == "Wall" && Session.IsMapLayer(currentLayerDepth))
+            {
+                tile.TileType = TileType.Floor;
+                tile.ObjectType = "BrokenRock";
+                tile.IsWalkable = true;
+                tile.Durability = 0f;
+                tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+
+                Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+                if (currentLevelMap is not null && currentTileMap is not null)
+                {
+                    currentTileMap.Tiles[ty][tx] = TileType.Floor;
+                    currentLevelMap.At(tx, ty) = -1f;
+                }
+
+                World.RebuildDistanceField();
+                DebugLog.Log($"[LAYER] Rock broken at ({tx},{ty}) layer {currentLayerDepth}");
+                return true;
+            }
+
             // If we're already on the bottom layer, convert this tile to a floor so the bottom texture shows.
             if (currentLayerDepth >= Session.TotalLayers - 1)
             {
@@ -130,6 +224,46 @@ public sealed class GameSessionController
             }
         }
 
+        return true;
+    }
+
+    private bool TryGetOrCreateLayerTile(int x, int y, int layerDepth, out DungeonTile tile)
+    {
+        if (Session.TileLayer.TryGetTile(x, y, layerDepth, out tile))
+            return true;
+
+        if (!Session.GeneratedLayers[layerDepth])
+            Session.GenerateLayer(layerDepth);
+
+        var map = Session.LevelMaps[layerDepth];
+        var tileMap = Session.LevelTileMaps[layerDepth];
+        if (map is null || tileMap is null)
+        {
+            tile = null!;
+            return false;
+        }
+
+        var isWall = map.Sample(x, y) > 0f;
+        const float defaultWallDurability = 100f;
+        const float defaultFloorDurability = 50f;
+        var tileVariant = Session.GetLayerTileVariant(layerDepth);
+
+        tile = new DungeonTile
+        {
+            GridX = x,
+            GridY = y,
+            LayerDepth = layerDepth,
+            TileVariant = tileVariant,
+            TileType = isWall ? TileType.Wall : TileType.Floor,
+            IsWalkable = !isWall,
+            IsDestructible = true,
+            Durability = isWall ? defaultWallDurability : defaultFloorDurability,
+            MaxDurability = isWall ? defaultWallDurability : defaultFloorDurability,
+            ObjectType = isWall ? "Wall" : "Floor"
+        };
+
+        Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
+        Session.TileLayer.ApplyTile(tile, tileMap, map);
         return true;
     }
 

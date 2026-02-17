@@ -16,6 +16,8 @@ public enum InputAction
     HostGame,
     JoinGame,
     LeaveGame,
+    LevelUp,
+    LevelDown,
     ToggleSdf,
     ToggleContours,
     ToggleMask,

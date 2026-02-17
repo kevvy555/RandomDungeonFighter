@@ -244,9 +244,9 @@ public sealed class DungeonSession
             generatedLayers[i] = false;
         }
 
-        // Use first layer as primary for compatibility
-        var primaryMap = levelMaps[0];
-        var primaryTileMap = levelTileMaps[0];
+        // Use first layer as source data, but keep primary maps separate
+        var baseLayerMap = levelMaps[0];
+        var baseLayerTileMap = levelTileMaps[0];
 
         var tileLayer = new DungeonTileLayer();
 
@@ -271,8 +271,8 @@ public sealed class DungeonSession
         for (var y = 0; y < config.Height; y++)
         for (var x = 0; x < config.Width; x++)
         {
-            var isWall = primaryMap.Sample(x, y) > 0f;
-            primaryTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
+            var isWall = baseLayerMap.Sample(x, y) > 0f;
+            baseLayerTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
 
             if (isWall)
             {
@@ -290,7 +290,7 @@ public sealed class DungeonSession
                     ObjectType = "Wall"
                 };
 
-                tileLayer.ApplyTile(tile, primaryTileMap, primaryMap);
+                tileLayer.ApplyTile(tile, baseLayerTileMap, baseLayerMap);
             }
             else
             {
@@ -309,13 +309,22 @@ public sealed class DungeonSession
                     ObjectType = "Floor"
                 };
 
-                tileLayer.ApplyTile(tile, primaryTileMap, primaryMap);
+                tileLayer.ApplyTile(tile, baseLayerTileMap, baseLayerMap);
             }
         }
 
-        PlaceDoors(primaryTileMap, tileLayer, primaryMap, defaultDoorDurability, layerDepth: 0);
+        PlaceDoors(baseLayerTileMap, tileLayer, baseLayerMap, defaultDoorDurability, layerDepth: 0);
 
-        var start = DungeonSpawn.FindFirstFloor(primaryMap);
+        var primaryMap = new DungeonDensityMap(config.Width, config.Height);
+        Array.Copy(baseLayerMap.Density, primaryMap.Density, baseLayerMap.Density.Length);
+        var primaryTileMap = new DungeonMap(config.Width, config.Height);
+        for (var y = 0; y < baseLayerTileMap.Height; y++)
+        for (var x = 0; x < baseLayerTileMap.Width; x++)
+        {
+            primaryTileMap.Tiles[y][x] = baseLayerTileMap.Tiles[y][x];
+        }
+
+        var start = DungeonSpawn.FindFirstFloor(baseLayerMap);
         var world = new DungeonWorld(primaryMap, start.X + 0.5f, start.Y + 0.5f);
 
         return new DungeonSession(
@@ -390,6 +399,31 @@ public sealed class DungeonSession
         if (layerDepth < 0 || layerDepth >= TotalLayers)
             return false;
         return _layerHasMap[layerDepth];
+    }
+
+    public void ApplyLayerToPrimaryMap(int layerDepth)
+    {
+        if (layerDepth < 0 || layerDepth >= TotalLayers)
+            return;
+
+        if (!GeneratedLayers[layerDepth])
+            GenerateLayer(layerDepth);
+
+        var source = LevelMaps[layerDepth];
+        if (source is null)
+            return;
+
+        Array.Copy(source.Density, Map.Density, source.Density.Length);
+
+        var sourceTileMap = LevelTileMaps[layerDepth];
+        if (sourceTileMap is null)
+            return;
+
+        for (var y = 0; y < sourceTileMap.Height; y++)
+        for (var x = 0; x < sourceTileMap.Width; x++)
+        {
+            TileMap.Tiles[y][x] = sourceTileMap.Tiles[y][x];
+        }
     }
 
     private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)
