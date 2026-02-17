@@ -7,14 +7,18 @@ public sealed class DungeonGenerationController
 {
     private const int MinMapSize = 16;
     private const int MaxMapSize = 512;
-    private const int MinRoomCountValue = 5;
+    private const int MinRoomCountValue = 1;
     private const int MaxRoomCountValue = 100;
     private const int MinRoomSizeValue = 4;
     private const int MaxRoomSizeValue = 60;
     private const int MinPassageWidthValue = 1;
     private const int MaxPassageWidthValue = 20;
+    private const int MinLevelCountValue = 2;
+    private const int MaxLevelCountValue = 10;
+    private const int MinRockLayersValue = 4;
+    private const int MaxRockLayersValue = 10;
 
-    public const int SettingCount = 7;
+    public const int SettingCount = 11;
 
     public int SettingIndex { get; private set; }
 
@@ -25,6 +29,10 @@ public sealed class DungeonGenerationController
     public int MaxRoomSize { get; private set; } = 24;
     public int MinPassageWidth { get; private set; } = 2;
     public int MaxPassageWidth { get; private set; } = 6;
+    public int MinLevelCount { get; private set; } = 2;
+    public int MaxLevelCount { get; private set; } = 10;
+    public int MinRockLayersPerLevel { get; private set; } = 4;
+    public int MaxRockLayersPerLevel { get; private set; } = 10;
 
     public bool EnableCircles { get; set; } = true;
     public bool EnableSquares { get; set; } = true;
@@ -40,13 +48,21 @@ public sealed class DungeonGenerationController
     public int MinRoomCount => MinRoomCountValue;
     public int MaxRoomCount => MaxRoomCountValue;
     public int MinRoomSizeMin => MinRoomSizeValue;
-    public int MinRoomSizeMax => MaxRoomSize - 2;
-    public int MaxRoomSizeMin => MinRoomSize + 2;
+    public int MinRoomSizeMax => MaxRoomSizeValue;
+    public int MaxRoomSizeMin => MinRoomSizeValue;
     public int MaxRoomSizeMax => MaxRoomSizeValue;
     public int MinPassageWidthMin => MinPassageWidthValue;
-    public int MinPassageWidthMax => MaxPassageWidth - 1;
-    public int MaxPassageWidthMin => MinPassageWidth + 1;
+    public int MinPassageWidthMax => MaxPassageWidthValue;
+    public int MaxPassageWidthMin => MinPassageWidthValue;
     public int MaxPassageWidthMax => MaxPassageWidthValue;
+    public int MinLevelCountMin => MinLevelCountValue;
+    public int MinLevelCountMax => MaxLevelCountValue;
+    public int MaxLevelCountMin => MinLevelCountValue;
+    public int MaxLevelCountMax => MaxLevelCountValue;
+    public int MinRockLayersMin => MinRockLayersValue;
+    public int MinRockLayersMax => MaxRockLayersValue;
+    public int MaxRockLayersMin => MinRockLayersValue;
+    public int MaxRockLayersMax => MaxRockLayersValue;
 
     public void MoveSettingIndex(int delta)
     {
@@ -78,50 +94,74 @@ public sealed class DungeonGenerationController
             case 6:
                 SetMaxPassageWidth(MaxPassageWidth + delta);
                 break;
+            case 7:
+                SetMinLevelCount(MinLevelCount + delta);
+                break;
+            case 8:
+                SetMaxLevelCount(MaxLevelCount + delta);
+                break;
+            case 9:
+                SetMinRockLayersPerLevel(MinRockLayersPerLevel + delta);
+                break;
+            case 10:
+                SetMaxRockLayersPerLevel(MaxRockLayersPerLevel + delta);
+                break;
         }
     }
 
     public void SetMapWidth(int value)
     {
-        MapWidth = Math.Clamp(value, MinMapSize, MaxMapSize);
+        MapWidth = value;
     }
 
     public void SetMapHeight(int value)
     {
-        MapHeight = Math.Clamp(value, MinMapSize, MaxMapSize);
+        MapHeight = value;
     }
 
     public void SetRoomCount(int value)
     {
-        RoomCount = Math.Clamp(value, MinRoomCountValue, MaxRoomCountValue);
+        RoomCount = value;
     }
 
     public void SetMinRoomSize(int value)
     {
-        MinRoomSize = Math.Clamp(value, MinRoomSizeValue, MaxRoomSize - 2);
-        if (MaxRoomSize < MinRoomSize + 2)
-            MaxRoomSize = Math.Clamp(MinRoomSize + 2, MinRoomSize + 2, MaxRoomSizeValue);
+        MinRoomSize = value;
     }
 
     public void SetMaxRoomSize(int value)
     {
-        MaxRoomSize = Math.Clamp(value, MinRoomSize + 2, MaxRoomSizeValue);
-        if (MinRoomSize > MaxRoomSize - 2)
-            MinRoomSize = Math.Clamp(MaxRoomSize - 2, MinRoomSizeValue, MaxRoomSize - 2);
+        MaxRoomSize = value;
     }
 
     public void SetMinPassageWidth(int value)
     {
-        MinPassageWidth = Math.Clamp(value, MinPassageWidthValue, MaxPassageWidth - 1);
-        if (MaxPassageWidth < MinPassageWidth + 1)
-            MaxPassageWidth = Math.Clamp(MinPassageWidth + 1, MinPassageWidth + 1, MaxPassageWidthValue);
+        MinPassageWidth = value;
     }
 
     public void SetMaxPassageWidth(int value)
     {
-        MaxPassageWidth = Math.Clamp(value, MinPassageWidth + 1, MaxPassageWidthValue);
-        if (MinPassageWidth > MaxPassageWidth - 1)
-            MinPassageWidth = Math.Clamp(MaxPassageWidth - 1, MinPassageWidthValue, MaxPassageWidth - 1);
+        MaxPassageWidth = value;
+    }
+
+    public void SetMinLevelCount(int value)
+    {
+        MinLevelCount = value;
+    }
+
+    public void SetMaxLevelCount(int value)
+    {
+        MaxLevelCount = value;
+    }
+
+    public void SetMinRockLayersPerLevel(int value)
+    {
+        MinRockLayersPerLevel = value;
+    }
+
+    public void SetMaxRockLayersPerLevel(int value)
+    {
+        MaxRockLayersPerLevel = value;
     }
 
     public DungeonSessionConfig BuildConfig(int seed)
@@ -139,7 +179,11 @@ public sealed class DungeonGenerationController
             EnableRectangles: EnableRectangles,
             EnablePolygons: EnablePolygons,
             MinPassageWidth: MinPassageWidth,
-            MaxPassageWidth: MaxPassageWidth);
+            MaxPassageWidth: MaxPassageWidth,
+            MinLevelCount: MinLevelCount,
+            MaxLevelCount: MaxLevelCount,
+            MinRockLayersPerLevel: MinRockLayersPerLevel,
+            MaxRockLayersPerLevel: MaxRockLayersPerLevel);
     }
 
     public DungeonSessionConfig StartSession(Guid characterId, int seed)

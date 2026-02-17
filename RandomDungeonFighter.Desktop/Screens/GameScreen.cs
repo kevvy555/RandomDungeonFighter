@@ -73,12 +73,17 @@ public sealed class GameScreen : IScreen
     private bool _showDebugInfo = true;
     private bool _showDebugWarnings = true;
     private bool _showDebugErrors = true;
+    private int _debugViewLayer = -1;
+    private bool _showCellDebug = true;
 
     private Rectangle _debugPanelRect;
     private Rectangle _debugCopyRect;
     private Rectangle _debugInfoRect;
     private Rectangle _debugWarningRect;
     private Rectangle _debugErrorRect;
+    private Rectangle _debugLayerUpRect;
+    private Rectangle _debugLayerDownRect;
+    private Rectangle _debugCellInfoRect;
 
     // UI button area
     private Rectangle _backButtonRect;
@@ -120,6 +125,8 @@ public sealed class GameScreen : IScreen
         if (keyboard.IsKeyDown(Keys.F12) && _prevKeyboard.IsKeyUp(Keys.F12))
         {
             _showDebugWindow = !_showDebugWindow;
+            if (!_showDebugWindow)
+                _debugViewLayer = -1;
         }
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
@@ -158,6 +165,26 @@ public sealed class GameScreen : IScreen
                 else if (_debugErrorRect.Contains(mouse.Position))
                 {
                     _showDebugErrors = !_showDebugErrors;
+                }
+                else if (_debugLayerUpRect.Contains(mouse.Position))
+                {
+                    var maxLayer = _sessionController.Session.TotalLayers - 1;
+                    if (_debugViewLayer < 0)
+                        _debugViewLayer = GetPlayerLayer();
+                    _debugViewLayer = Math.Max(0, _debugViewLayer - 1);
+                    DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+                }
+                else if (_debugLayerDownRect.Contains(mouse.Position))
+                {
+                    var maxLayer = _sessionController.Session.TotalLayers - 1;
+                    if (_debugViewLayer < 0)
+                        _debugViewLayer = GetPlayerLayer();
+                    _debugViewLayer = Math.Min(maxLayer, _debugViewLayer + 1);
+                    DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+                }
+                else if (_debugCellInfoRect.Contains(mouse.Position))
+                {
+                    _showCellDebug = !_showCellDebug;
                 }
             }
             else if (_playButtonRect.Contains(mouse.Position))
@@ -238,6 +265,15 @@ public sealed class GameScreen : IScreen
         _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
 
         var origin = -_cameraPx;
+
+        if (_debugViewLayer >= 0)
+        {
+            DrawLayerDebugView(spriteBatch, origin, _debugViewLayer);
+            DrawAttackFocus(spriteBatch, origin);
+            DrawTileDurability(spriteBatch, origin);
+            DrawUi(spriteBatch);
+            return;
+        }
 
         if (_useSdf && _sdf is not null)
         {
@@ -631,7 +667,14 @@ public sealed class GameScreen : IScreen
             ("F5 - Floor", _showFloor ? "ON" : "OFF", _showFloor ? Color.LightGreen : Color.Gray),
             ("F6 - IntWalls", _showInteriorWalls ? "ON" : "OFF", _showInteriorWalls ? Color.LightGreen : Color.Gray),
             ("F7 - ExtWalls", _showExteriorWalls ? "ON" : "OFF", _showExteriorWalls ? Color.LightGreen : Color.Gray),
-            ("F8 - Player", _showPlayer ? "ON" : "OFF", _showPlayer ? Color.LightGreen : Color.Gray)
+            ("F8 - Player", _showPlayer ? "ON" : "OFF", _showPlayer ? Color.LightGreen : Color.Gray),
+            ("", "", Color.Transparent), // Spacer
+            ("Debug Layer", $"L{_debugViewLayer}", Color.LightGray),
+            ("", "", Color.Transparent), // Spacer
+            ("Controls", "", Color.White),
+            ("Click to attack", "", Color.LightGray),
+            ("F12 - Toggle debug", "", Color.LightGray),
+            ("Esc - Back to lobby", "", Color.LightGray)
         };
 
         // Calculate panel dimensions
@@ -750,8 +793,23 @@ public sealed class GameScreen : IScreen
         DrawDebugToggle(spriteBatch, "Info", _showDebugInfo, ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugInfoRect);
         DrawDebugToggle(spriteBatch, "Warn", _showDebugWarnings, ref buttonX, buttonY, buttonPadding, Color.Khaki, out _debugWarningRect);
         DrawDebugToggle(spriteBatch, "Error", _showDebugErrors, ref buttonX, buttonY, buttonPadding, Color.LightCoral, out _debugErrorRect);
+        DrawDebugButton(spriteBatch, "Layer Up", ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugLayerUpRect);
+        DrawDebugButton(spriteBatch, "Layer Down", ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugLayerDownRect);
 
-        var logsTop = buttonY + buttonHeight + padding;
+        buttonY += buttonHeight + padding;
+        buttonX = panelRect.X + padding;
+        DrawDebugToggle(spriteBatch, "Cell Debug", _showCellDebug, ref buttonX, buttonY, buttonPadding, Color.LightGray, out _debugCellInfoRect);
+
+        var infoY = buttonY + buttonHeight + padding;
+        var layerInfo = GetDebugLayerInfo();
+        var infoScale = 0.75f;
+        foreach (var line in layerInfo)
+        {
+            spriteBatch.DrawString(_font, line, new Vector2(panelRect.X + padding, infoY), Color.LightGray, 0f, Vector2.Zero, infoScale, SpriteEffects.None, 0f);
+            infoY += (int)(_font.LineSpacing * infoScale) + 2;
+        }
+
+        var logsTop = infoY + padding;
         var logsBottom = panelRect.Bottom - padding;
         var availableHeight = logsBottom - logsTop;
         var textScale = 0.7f;
@@ -987,8 +1045,8 @@ public sealed class GameScreen : IScreen
                 (int)_tileSize,
                 (int)_tileSize);
 
-            var isBottomLayer = tile.LayerDepth >= (_sessionController.Session.TotalLayers - 1);
-            if (isBottomLayer && tile.ObjectType == "Floor")
+            var isMapLayer = _sessionController.Session.IsMapLayer(tile.LayerDepth);
+            if (isMapLayer && tile.ObjectType == "Floor")
             {
                 var layerVariant = _sessionController.Session.GetLayerTileVariant(tile.LayerDepth);
                 var variantTex = _tileVariants[layerVariant] ?? _wallTex;
@@ -1006,7 +1064,7 @@ public sealed class GameScreen : IScreen
 
     private void DrawTileDurability(SpriteBatch spriteBatch, Vector2 origin)
     {
-        if (_font is null)
+        if (_font is null || !_showCellDebug)
             return;
 
         var tileLayer = _sessionController.Session.TileLayer;
@@ -1079,5 +1137,73 @@ public sealed class GameScreen : IScreen
         spriteBatch.Draw(_px, new Rectangle(r.X, r.Y, border, r.Height), Color.Red);
         spriteBatch.Draw(_px, new Rectangle(r.Right - border, r.Y, border, r.Height), Color.Red);
         spriteBatch.End();
+    }
+
+    private int GetPlayerLayer()
+    {
+        var map = _world.Map;
+        var x = (int)MathF.Floor(_world.PlayerX);
+        var y = (int)MathF.Floor(_world.PlayerY);
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+            return 0;
+        return _sessionController.Session.ExposedLayerDepth[y][x];
+    }
+
+    private void DrawLayerDebugView(SpriteBatch spriteBatch, Vector2 origin, int layerDepth)
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var clampedLayer = Math.Clamp(layerDepth, 0, maxLayer);
+
+        if (!session.GeneratedLayers[clampedLayer])
+            session.GenerateLayer(clampedLayer);
+
+        var map = session.LevelMaps[clampedLayer];
+        if (map is null)
+            return;
+
+        var isMapLayer = session.IsMapLayer(clampedLayer);
+        var layerVariant = session.GetLayerTileVariant(clampedLayer);
+        var floorTex = isMapLayer ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex) : _wallTex ?? _floorTex;
+        var wallTex = _wallTex ?? _floorTex;
+
+        spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            var solid = map.Sample(x, y) > 0f;
+            var tex = solid ? wallTex : floorTex;
+            if (tex is null)
+                continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + (x * _tileSize)),
+                (int)(origin.Y + (y * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            spriteBatch.Draw(tex, r, Color.White);
+        }
+        spriteBatch.End();
+    }
+
+    private List<string> GetDebugLayerInfo()
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var currentLayer = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var layerVariant = session.GetLayerTileVariant(currentLayer);
+        var variantName = session.GetLayerTileVariantName(currentLayer);
+        var map = session.LevelMaps[currentLayer];
+        var tileCount = map is null ? 0 : map.Width * map.Height;
+        var layerType = session.IsMapLayer(currentLayer) ? "Map" : "Rock";
+
+        return new List<string>
+        {
+            $"View Layer: {currentLayer}/{maxLayer}",
+            $"Type: {layerType}",
+            $"Texture: {variantName} (#{layerVariant})",
+            $"Tiles: {tileCount}"
+        };
     }
 }

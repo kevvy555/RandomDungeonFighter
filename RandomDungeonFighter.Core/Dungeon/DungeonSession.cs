@@ -73,6 +73,7 @@ public sealed class DungeonSession
     /// Tile variant per layer (ensures each layer uses a consistent tile).
     /// </summary>
     private readonly int[] _layerTileVariants;
+    private readonly bool[] _layerHasMap;
 
     public static readonly string[] TileVariantNames =
     [
@@ -97,7 +98,8 @@ public sealed class DungeonSession
         int totalLayers,
         int[][] exposedLayerDepth,
         int baseSeed,
-        int[] layerTileVariants)
+        int[] layerTileVariants,
+        bool[] layerHasMap)
     {
         CharacterId = characterId;
         Config = config;
@@ -114,6 +116,7 @@ public sealed class DungeonSession
         _baseSeed = baseSeed;
         _variantRandom = new Random(baseSeed);
         _layerTileVariants = layerTileVariants;
+        _layerHasMap = layerHasMap;
     }
 
     /// <summary>
@@ -165,11 +168,21 @@ public sealed class DungeonSession
 
     public static DungeonSession Create(Guid characterId, DungeonSessionConfig config)
     {
-        // Fixed depth for consistent testing
-        var totalLayers = 5;
+        var rng = new Random(config.Seed);
+        var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
+        var levelDepths = new int[totalLevels];
+        var totalLayers = 0;
+        for (var i = 0; i < totalLevels; i++)
+        {
+            var rockLayers = rng.Next(config.MinRockLayersPerLevel, config.MaxRockLayersPerLevel + 1);
+            levelDepths[i] = 1 + rockLayers;
+            totalLayers += levelDepths[i];
+        }
+
         DebugLog.Log("=== DUNGEON SESSION CREATED ===");
-        DebugLog.Log($"Total layers for this dungeon: {totalLayers}");
+        DebugLog.Log($"Total levels: {totalLevels}, Total layers: {totalLayers}");
         DebugLog.Log($"Seed: {config.Seed}");
+        DebugLog.Log($"Level range: {config.MinLevelCount}-{config.MaxLevelCount}, Rock layers per level: {config.MinRockLayersPerLevel}-{config.MaxRockLayersPerLevel}");
         DebugLog.Log("Generating Layer 0 immediately, deeper layers will be generated on-demand");
         DebugLog.Log("================================");
 
@@ -178,8 +191,23 @@ public sealed class DungeonSession
         var levelTileMaps = new DungeonMap[totalLayers];
         var generatedLayers = new bool[totalLayers];
         var layerTileVariants = new int[totalLayers];
+        var layerHasMap = new bool[totalLayers];
         for (var i = 0; i < totalLayers; i++)
             layerTileVariants[i] = -1;
+
+        var layerIndex = 0;
+        for (var level = 0; level < totalLevels; level++)
+        {
+            var depth = levelDepths[level];
+            layerHasMap[layerIndex] = true;
+            for (var offset = 1; offset < depth; offset++)
+            {
+                layerHasMap[layerIndex + offset] = false;
+            }
+
+            DebugLog.Log($"Level {level + 1}/{totalLevels}: depth {depth}, map layer {layerIndex}");
+            layerIndex += depth;
+        }
 
         var gen = new DungeonDensityGenerator();
 
@@ -303,7 +331,8 @@ public sealed class DungeonSession
             totalLayers,
             exposedLayerDepth,
             config.Seed,
-            layerTileVariants); // per-layer tile variants
+            layerTileVariants,
+            layerHasMap);
     }
 
     /// <summary>
@@ -319,20 +348,31 @@ public sealed class DungeonSession
 
         DebugLog.Log($"Lazy-generating layer {layerIndex}...");
 
-        var layerSeed = _baseSeed + layerIndex * 1000;
-        var map = _layerGenerator.Generate2(
-            _config.Width,
-            _config.Height,
-            layerSeed,
-            _config.RoomCount,
-            _config.MinRoomSize / 2,
-            _config.MaxRoomSize / 2,
-            _config.EnableCircles,
-            _config.EnableSquares,
-            _config.EnableRectangles,
-            _config.EnablePolygons,
-            _config.MinPassageWidth,
-            _config.MaxPassageWidth);
+        DungeonDensityMap map;
+        if (_layerHasMap[layerIndex])
+        {
+            var layerSeed = _baseSeed + layerIndex * 1000;
+            map = _layerGenerator.Generate2(
+                _config.Width,
+                _config.Height,
+                layerSeed,
+                _config.RoomCount,
+                _config.MinRoomSize / 2,
+                _config.MaxRoomSize / 2,
+                _config.EnableCircles,
+                _config.EnableSquares,
+                _config.EnableRectangles,
+                _config.EnablePolygons,
+                _config.MinPassageWidth,
+                _config.MaxPassageWidth);
+        }
+        else
+        {
+            map = new DungeonDensityMap(_config.Width, _config.Height);
+            for (var y = 0; y < _config.Height; y++)
+            for (var x = 0; x < _config.Width; x++)
+                map.At(x, y) = 1f;
+        }
 
         LevelMaps[layerIndex] = map;
         LevelTileMaps[layerIndex] = new DungeonMap(_config.Width, _config.Height);
@@ -341,7 +381,15 @@ public sealed class DungeonSession
         // Ensure this layer has a consistent tile variant assigned
         GetLayerTileVariant(layerIndex);
 
-        DebugLog.Log($"Layer {layerIndex} generated successfully!");
+        var layerKind = _layerHasMap[layerIndex] ? "Map" : "Rock";
+        DebugLog.Log($"Layer {layerIndex} generated successfully! Type: {layerKind}");
+    }
+
+    public bool IsMapLayer(int layerDepth)
+    {
+        if (layerDepth < 0 || layerDepth >= TotalLayers)
+            return false;
+        return _layerHasMap[layerDepth];
     }
 
     private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)

@@ -49,9 +49,10 @@ public class ControlDrawer
         var color = selectedIndex == settingIndex ? Color.Yellow : Color.LightGray;
         spriteBatch.DrawString(font, text, position, color);
 
-        var barPos = position + new Vector2(0, 22);
+        var textSize = font.MeasureString(text);
+        var barPos = new Vector2(position.X + textSize.X + 16, position.Y + 6);
         var barRect = new Rectangle((int)barPos.X, (int)barPos.Y, 240, 8);
-        
+
         if (_px is not null)
         {
             spriteBatch.Draw(_px, barRect, new Color(50, 50, 60));
@@ -75,12 +76,14 @@ public class ControlDrawer
         }
     }
 
-    public int GetSliderValue(MouseState mouse, int currentValue, int min, int max, Vector2 position, int draggedSliderIndex, int selectedIndex)
+    public int GetSliderValue(SpriteFont? font, MouseState mouse, string label, int currentValue, int min, int max, Vector2 position, int draggedSliderIndex, int selectedIndex)
     {
         if (draggedSliderIndex != selectedIndex)
             return currentValue;
 
-        var barPos = position + new Vector2(0, 22);
+        var text = $"> {label}: {currentValue}";
+        var textSize = font?.MeasureString(text) ?? Vector2.Zero;
+        var barPos = new Vector2(position.X + textSize.X + 16, position.Y + 6);
         var barRect = new Rectangle((int)barPos.X, (int)barPos.Y, 240, 8);
 
         if (mouse.LeftButton == ButtonState.Pressed)
