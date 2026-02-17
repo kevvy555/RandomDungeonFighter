@@ -57,7 +57,12 @@ public sealed class ContourRenderer
         {
             if (contour.Count < 3) continue;
 
-            var smoothed = SmoothContour(contour, iterations: 2);
+            var smoothed = contour.Count switch
+            {
+                <= 6 => SmoothContour(contour, iterations: 1),
+                > 8 => SmoothContour(contour, iterations: 2),
+                _ => contour
+            };
             DrawContour(spriteBatch, smoothed, origin, Color.Cyan, thickness: 2f);
         }
     }
@@ -299,10 +304,11 @@ public sealed class ContourRenderer
     /// </summary>
     private Vector2 GetEdgeExitPoint(int x, int y, EdgeDir edge, float tileSize)
     {
-        float x0 = x * tileSize;
-        float y0 = y * tileSize;
-        float x1 = (x + 1) * tileSize;
-        float y1 = (y + 1) * tileSize;
+        var half = tileSize * 0.5f;
+        float x0 = (x * tileSize) + half;
+        float y0 = (y * tileSize) + half;
+        float x1 = ((x + 1) * tileSize) + half;
+        float y1 = ((y + 1) * tileSize) + half;
 
         return edge switch
         {

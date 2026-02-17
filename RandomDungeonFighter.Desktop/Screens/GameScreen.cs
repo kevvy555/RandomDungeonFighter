@@ -280,9 +280,16 @@ public sealed class GameScreen : IScreen
         }
 
         var playerLayer = GetPlayerLayer();
-        if (playerLayer > 0)
+        if (playerLayer > 0 && !_useSdf && !(_useContourMask && _contour is not null))
         {
             DrawLayerDebugView(spriteBatch, origin, playerLayer);
+
+            if (_useContours && _contour is not null)
+            {
+                spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+                _contour.Draw(spriteBatch, _world, origin, _tileSize);
+                spriteBatch.End();
+            }
 
             if (_showPlayer)
             {
@@ -496,7 +503,7 @@ public sealed class GameScreen : IScreen
             }
 
             DrawDoorOverlays(spriteBatch, origin, stencilInside);
-            DrawFloorHoles(spriteBatch, origin);
+            DrawFloorHoles(spriteBatch, origin, stencilInside);
             DrawAttackFocus(spriteBatch, origin, stencilInside);
 
             // Player on top
@@ -1085,6 +1092,7 @@ public sealed class GameScreen : IScreen
                 (int)_tileSize,
                 (int)_tileSize);
 
+            var viewLayer = GetPlayerLayer();
             var isMapLayer = _sessionController.Session.IsMapLayer(tile.LayerDepth);
             if (tile.ObjectType == "BrokenRock")
             {
@@ -1092,12 +1100,18 @@ public sealed class GameScreen : IScreen
                 if (brokenTex is not null)
                     spriteBatch.Draw(brokenTex, r, color);
             }
-            else if (isMapLayer && tile.ObjectType == "Floor")
+            else if (isMapLayer && tile.ObjectType == "Floor" && tile.LayerDepth == viewLayer)
             {
                 var layerVariant = _sessionController.Session.GetLayerTileVariant(tile.LayerDepth);
                 var variantTex = _tileVariants[layerVariant] ?? _wallTex;
                 if (variantTex is not null)
                     spriteBatch.Draw(variantTex, r, color);
+            }
+            else if (isMapLayer && tile.ObjectType == "Floor")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    spriteBatch.Draw(brokenTex, r, color);
             }
             else if (!isMapLayer && tile.ObjectType == "Floor")
             {
