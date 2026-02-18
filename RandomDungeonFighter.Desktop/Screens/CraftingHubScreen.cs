@@ -114,7 +114,7 @@ namespace RandomDungeonFighter.Desktop.Screens
                 (int)centerY,
                 buttonWidth,
                 buttonHeight);
-            CraftingUIHelpers.DrawButton(spriteBatch, _templatesRect, "Browse Templates (Coming Soon)", _font, Color.DarkGray);
+            CraftingUIHelpers.DrawButton(spriteBatch, _templatesRect, "Browse Templates", _font, Color.DarkBlue);
 
             // Manage Materials button (Phase 4 - grayed out for now)
             _materialsRect = new Rectangle(

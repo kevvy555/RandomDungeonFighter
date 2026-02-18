@@ -9,5 +9,6 @@ public enum GameFlowScreen
     Dungeon,
     CraftingHub,
     PartLibrary,
-    AssemblyCanvas
+    AssemblyCanvas,
+    TemplateBrowser
 }

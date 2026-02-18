@@ -28,6 +28,7 @@ namespace RandomDungeonFighter.Desktop
         private readonly GameAppController _app;
         private readonly StubPartDefinitionService _partService = new();
         private readonly StubMaterialDefinitionService _materialService = new();
+        private readonly TemplateStorageService _templateStorage = new();
         private readonly CraftingSession _craftingSession = new();
         private SpriteFont? _defaultFont;
 
@@ -120,7 +121,7 @@ namespace RandomDungeonFighter.Desktop
                 GameFlowScreen.CraftingHub => new CraftingHubScreen(
                     _defaultFont,
                     _app.Flow.GoToPartLibrary,
-                    () => { /* Browse templates - Phase 6 */ },
+                    _app.Flow.GoToTemplateBrowser,
                     () => { /* Manage materials - Phase 4 */ },
                     _app.Flow.BackFromCrafting),
                     
@@ -132,18 +133,28 @@ namespace RandomDungeonFighter.Desktop
                         _app.Flow.GoToAssemblyCanvas(); 
                     },
                     _app.Flow.GoToCraftingHub),
+
+                GameFlowScreen.TemplateBrowser => new TemplateBrowserScreen(
+                    _defaultFont,
+                    _templateStorage,
+                    template => {
+                        _craftingSession.SelectedTemplate = template;
+                        _app.Flow.GoToAssemblyCanvas();
+                    },
+                    _app.Flow.GoToCraftingHub),
                     
                 GameFlowScreen.AssemblyCanvas => new AssemblyCanvasScreen(
                     _defaultFont,
                     _partService,
                     _materialService,
+                    _templateStorage,
                     _craftingSession.SelectedPartForCanvas,
+                    _craftingSession.SelectedTemplate,
                     item => { 
                         _craftingSession.Clear();
                         _app.Flow.BackFromCrafting(); 
                     },
                     _app.Flow.GoToCraftingHub),
-                    
                 _ => new MainMenu(
                     _defaultFont, 
                     _app.Flow.StartSinglePlayer, 

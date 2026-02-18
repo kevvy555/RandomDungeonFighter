@@ -9,10 +9,12 @@ namespace RandomDungeonFighter.Desktop.Screens
     public sealed class CraftingSession
     {
         public PartDefStub? SelectedPartForCanvas { get; set; }
+        public ItemTemplate? SelectedTemplate { get; set; }
 
         public void Clear()
         {
             SelectedPartForCanvas = null;
+            SelectedTemplate = null;
         }
     }
 }

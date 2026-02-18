@@ -19,6 +19,7 @@ namespace RandomDungeonFighter.Desktop.Screens
         private readonly SpriteFont _font;
         private readonly StubPartDefinitionService _partService;
         private readonly StubMaterialDefinitionService _materialService;
+        private readonly TemplateStorageService _templateStorage;
         private readonly Action<ItemInstance> _onItemComplete;
         private readonly Action _onBack;
 
@@ -39,6 +40,7 @@ namespace RandomDungeonFighter.Desktop.Screens
         private Rectangle _addFinishingButtonRect;
         private Rectangle _addAugmentButtonRect;
         private Rectangle _saveButtonRect;
+        private Rectangle _saveTemplateButtonRect;
         private Rectangle _backButtonRect;
         
         // Category cycling indices
@@ -63,20 +65,23 @@ namespace RandomDungeonFighter.Desktop.Screens
             SpriteFont font,
             StubPartDefinitionService partService,
             StubMaterialDefinitionService materialService,
+            TemplateStorageService templateStorage,
             PartDefStub? initialPart,
+            ItemTemplate? selectedTemplate,
             Action<ItemInstance> onItemComplete,
             Action onBack)
         {
             _font = font;
             _partService = partService;
             _materialService = materialService;
+            _templateStorage = templateStorage;
             _onItemComplete = onItemComplete;
             _onBack = onBack;
 
-            InitializeItem(initialPart);
+            InitializeItem(initialPart, selectedTemplate);
         }
 
-        private void InitializeItem(PartDefStub? initialPart)
+        private void InitializeItem(PartDefStub? initialPart, ItemTemplate? template)
         {
             // Create new empty item
             var itemId = EntityId.New();
@@ -87,10 +92,92 @@ namespace RandomDungeonFighter.Desktop.Screens
                 itemId,
                 rootPartId);
 
-            // Add initial part if provided
-            if (initialPart != null)
+            // Load from template if provided
+            if (template != null)
+            {
+                LoadFromTemplate(template);
+            }
+            // Otherwise add initial part if provided
+            else if (initialPart != null)
             {
                 AddPartToCanvas(initialPart, new Vector2(0, 0));
+            }
+        }
+
+        private void LoadFromTemplate(ItemTemplate template)
+        {
+            // Set quality values from template
+            _manufacturingQuality = template.ManufacturingQuality;
+            _assemblyQuality = template.AssemblyQuality;
+
+            // Create a mapping of template part indices to placed parts for connection reconstruction
+            var partIndexMap = new Dictionary<int, PlacedPart>();
+
+            // First pass: Create all parts
+            for (int i = 0; i < template.Parts.Count; i++)
+            {
+                var templatePart = template.Parts[i];
+                
+                // Find the part definition
+                var partDef = _partService.GetPartById(templatePart.PartDefinitionId);
+                if (partDef == null)
+                    continue; // Skip if part definition not found
+
+                // Create placed part
+                var placedPart = new PlacedPart
+                {
+                    Id = EntityId.New(),
+                    Definition = partDef,
+                    Position = new Vector2(templatePart.PositionX, templatePart.PositionY),
+                    Rotation = templatePart.Rotation,
+                    Scale = templatePart.Scale
+                };
+
+                // Assign material if specified
+                if (!string.IsNullOrEmpty(templatePart.MaterialId))
+                {
+                    var material = _materialService.GetMaterialById(new DefinitionId(templatePart.MaterialId));
+                    if (material != null)
+                    {
+                        placedPart.AssignedMaterial = material;
+                    }
+                }
+
+                // Generate anchors for the part
+                GenerateAnchors(placedPart);
+
+                // Add to placed parts list and index map
+                _placedParts.Add(placedPart);
+                partIndexMap[i] = placedPart;
+            }
+
+            // Second pass: Restore connections
+            for (int i = 0; i < template.Parts.Count; i++)
+            {
+                var templatePart = template.Parts[i];
+                
+                if (!partIndexMap.TryGetValue(i, out var placedPart))
+                    continue;
+
+                foreach (var connection in templatePart.Connections)
+                {
+                    // Validate anchor index
+                    if (connection.AnchorIndex < 0 || connection.AnchorIndex >= placedPart.Anchors.Count)
+                        continue;
+
+                    // Find connected part
+                    if (!partIndexMap.TryGetValue(connection.ConnectedPartIndex, out var connectedPart))
+                        continue;
+
+                    // Validate connected anchor index
+                    if (connection.ConnectedAnchorIndex < 0 || connection.ConnectedAnchorIndex >= connectedPart.Anchors.Count)
+                        continue;
+
+                    // Restore connection
+                    var anchor = placedPart.Anchors[connection.AnchorIndex];
+                    anchor.ConnectedToPartId = connectedPart.Id;
+                    anchor.ConnectedToAnchorIndex = connection.ConnectedAnchorIndex;
+                }
             }
         }
 
@@ -123,6 +210,10 @@ namespace RandomDungeonFighter.Desktop.Screens
                 else if (_addAugmentButtonRect.Contains(mousePos))
                 {
                     AddPartByCategory(PartCategory.Augment, ref _augmentIndex);
+                }
+                else if (_saveTemplateButtonRect.Contains(mousePos) && _placedParts.Count > 0)
+                {
+                    SaveAsTemplate();
                 }
                 else if (_canvasRect.Contains(mousePos))
                 {
@@ -244,19 +335,22 @@ namespace RandomDungeonFighter.Desktop.Screens
             var buttonHeight = 30;
             var buttonSpacing = 10;
 
-            _addStructuralButtonRect = new Rectangle(viewport.Width - 620, buttonY, 140, buttonHeight);
+            _addStructuralButtonRect = new Rectangle(viewport.Width - 770, buttonY, 140, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _addStructuralButtonRect, "+ Structural", _font, new Color(100, 100, 150));
 
-            _addFinishingButtonRect = new Rectangle(viewport.Width - 470, buttonY, 130, buttonHeight);
+            _addFinishingButtonRect = new Rectangle(viewport.Width - 620, buttonY, 130, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _addFinishingButtonRect, "+ Finishing", _font, new Color(150, 100, 100));
 
-            _addAugmentButtonRect = new Rectangle(viewport.Width - 330, buttonY, 120, buttonHeight);
+            _addAugmentButtonRect = new Rectangle(viewport.Width - 480, buttonY, 120, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _addAugmentButtonRect, "+ Augment", _font, new Color(100, 150, 100));
 
-            _saveButtonRect = new Rectangle(viewport.Width - 200, buttonY, 80, buttonHeight);
+            _saveTemplateButtonRect = new Rectangle(viewport.Width - 350, buttonY, 120, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _saveTemplateButtonRect, "Save Template", _font, new Color(120, 80, 140));
+
+            _saveButtonRect = new Rectangle(viewport.Width - 220, buttonY, 80, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _saveButtonRect, "Save", _font, Color.DarkBlue);
 
-            _backButtonRect = new Rectangle(viewport.Width - 110, buttonY, 80, buttonHeight);
+            _backButtonRect = new Rectangle(viewport.Width - 130, buttonY, 80, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _backButtonRect, "Back", _font, Color.Gray);
         }
 
@@ -925,6 +1019,67 @@ namespace RandomDungeonFighter.Desktop.Screens
                     part.AssignedMaterial = materials[0];
                 }
             }
+        }
+
+        private void SaveAsTemplate()
+        {
+            if (_placedParts.Count == 0)
+                return;
+
+            // Generate a simple name based on timestamp
+            var templateName = $"Item_{DateTime.Now:yyyyMMdd_HHmmss}";
+
+            var template = new ItemTemplate
+            {
+                Name = templateName,
+                ManufacturingQuality = _manufacturingQuality,
+                AssemblyQuality = _assemblyQuality,
+                Parts = new List<TemplatePart>()
+            };
+
+            // Create a mapping of part IDs to indices for connection references
+            var partIndexMap = new Dictionary<EntityId, int>();
+            for (int i = 0; i < _placedParts.Count; i++)
+            {
+                partIndexMap[_placedParts[i].Id] = i;
+            }
+
+            // Convert placed parts to template parts
+            foreach (var part in _placedParts)
+            {
+                var templatePart = new TemplatePart
+                {
+                    PartDefinitionId = part.Definition.Id,
+                    PositionX = part.Position.X,
+                    PositionY = part.Position.Y,
+                    Rotation = part.Rotation,
+                    Scale = part.Scale,
+                    MaterialId = part.AssignedMaterial?.Id.Value,
+                    Connections = new List<TemplateAnchorConnection>()
+                };
+
+                // Save anchor connections
+                for (int anchorIdx = 0; anchorIdx < part.Anchors.Count; anchorIdx++)
+                {
+                    var anchor = part.Anchors[anchorIdx];
+                    if (anchor.ConnectedToPartId != null && partIndexMap.TryGetValue(anchor.ConnectedToPartId.Value, out var connectedPartIdx))
+                    {
+                        templatePart.Connections.Add(new TemplateAnchorConnection
+                        {
+                            AnchorIndex = anchorIdx,
+                            ConnectedPartIndex = connectedPartIdx,
+                            ConnectedAnchorIndex = anchor.ConnectedToAnchorIndex ?? 0
+                        });
+                    }
+                }
+
+                template.Parts.Add(templatePart);
+            }
+
+            _templateStorage.SaveTemplate(template);
+
+            // Visual feedback that save succeeded (we'll enhance this later)
+            // For now, the template is saved silently
         }
     }
 }

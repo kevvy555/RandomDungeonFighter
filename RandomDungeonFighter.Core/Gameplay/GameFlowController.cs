@@ -97,4 +97,9 @@ public sealed class GameFlowController
     {
         SetState(new GameFlowState(GameFlowScreen.AssemblyCanvas));
     }
+
+    public void GoToTemplateBrowser()
+    {
+        SetState(new GameFlowState(GameFlowScreen.TemplateBrowser));
+    }
 }
