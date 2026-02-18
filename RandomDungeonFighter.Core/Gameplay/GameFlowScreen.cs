@@ -6,5 +6,8 @@ public enum GameFlowScreen
     CharacterSelection,
     MultiplayerLobby,
     DungeonGeneration,
-    Dungeon
+    Dungeon,
+    CraftingHub,
+    PartLibrary,
+    AssemblyCanvas
 }

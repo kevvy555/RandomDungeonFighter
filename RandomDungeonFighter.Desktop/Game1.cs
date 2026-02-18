@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Core.Gameplay;
+using RandomDungeonFighter.Core.Items.Definitions;
 using RandomDungeonFighter.Core.Networking;
 using RandomDungeonFighter.Core.Services;
 using RandomDungeonFighter.Core.Storage;
@@ -25,6 +26,8 @@ namespace RandomDungeonFighter.Desktop
         private readonly ScreenManager _screens = new();
         private readonly MultiplayerManager _multiplayer = new();
         private readonly GameAppController _app;
+        private readonly StubPartDefinitionService _partService = new();
+        private readonly CraftingSession _craftingSession = new();
         private SpriteFont? _defaultFont;
 
         public Game1()
@@ -75,14 +78,77 @@ namespace RandomDungeonFighter.Desktop
 
         private IScreen CreateScreenForState(GameFlowState state)
         {
+            if (_defaultFont is null)
+                return new MainMenu(null, _app.Flow.StartSinglePlayer, _app.Flow.GoToMultiplayerLobby, _app.Flow.GoToCharacterSelection, _app.Flow.GoToCraftingHub, Exit);
+
             return state.Screen switch
             {
-                GameFlowScreen.MainMenu => new MainMenu(_defaultFont, _app.Flow.StartSinglePlayer, _app.Flow.GoToMultiplayerLobby, _app.Flow.GoToCharacterSelection, Exit),
-                GameFlowScreen.CharacterSelection => new CharacterCreationAndSelection(_defaultFont, _characterStore, _characterService, GraphicsDevice, _app.Flow.GoToMainMenu),
-                GameFlowScreen.MultiplayerLobby => new MultiplayerLobby(_characterStore, _defaultFont, _multiplayer, characterId => _app.Flow.GoToDungeonGeneration(characterId, GameFlowScreen.MultiplayerLobby)),
-                GameFlowScreen.DungeonGeneration => new DungeonGeneration(_defaultFont, state.CharacterId ?? Guid.Empty, _ => _app.Flow.GoToDungeon(), _app.Flow.BackFromDungeonGeneration),
-                GameFlowScreen.Dungeon => new GameScreen(_defaultFont, _characterService, _multiplayer, _app.Flow.BackFromDungeon),
-                _ => new MainMenu(_defaultFont, _app.Flow.StartSinglePlayer, _app.Flow.GoToMultiplayerLobby, _app.Flow.GoToCharacterSelection, Exit)
+                GameFlowScreen.MainMenu => new MainMenu(
+                    _defaultFont, 
+                    _app.Flow.StartSinglePlayer, 
+                    _app.Flow.GoToMultiplayerLobby, 
+                    _app.Flow.GoToCharacterSelection, 
+                    _app.Flow.GoToCraftingHub,
+                    Exit),
+                    
+                GameFlowScreen.CharacterSelection => new CharacterCreationAndSelection(
+                    _defaultFont, 
+                    _characterStore, 
+                    _characterService, 
+                    GraphicsDevice, 
+                    _app.Flow.GoToMainMenu),
+                    
+                GameFlowScreen.MultiplayerLobby => new MultiplayerLobby(
+                    _characterStore, 
+                    _defaultFont, 
+                    _multiplayer, 
+                    characterId => _app.Flow.GoToDungeonGeneration(characterId, GameFlowScreen.MultiplayerLobby)),
+                    
+                GameFlowScreen.DungeonGeneration => new DungeonGeneration(
+                    _defaultFont, 
+                    state.CharacterId ?? Guid.Empty, 
+                    _ => _app.Flow.GoToDungeon(), 
+                    _app.Flow.BackFromDungeonGeneration),
+                    
+                GameFlowScreen.Dungeon => new GameScreen(
+                    _defaultFont, 
+                    _characterService, 
+                    _multiplayer, 
+                    _app.Flow.BackFromDungeon),
+                    
+                GameFlowScreen.CraftingHub => new CraftingHubScreen(
+                    _defaultFont,
+                    _app.Flow.GoToPartLibrary,
+                    () => { /* Browse templates - Phase 6 */ },
+                    () => { /* Manage materials - Phase 4 */ },
+                    _app.Flow.BackFromCrafting),
+                    
+                GameFlowScreen.PartLibrary => new PartLibraryScreen(
+                    _defaultFont,
+                    _partService,
+                    part => { 
+                        _craftingSession.SelectedPartForCanvas = part;
+                        _app.Flow.GoToAssemblyCanvas(); 
+                    },
+                    _app.Flow.GoToCraftingHub),
+                    
+                GameFlowScreen.AssemblyCanvas => new AssemblyCanvasScreen(
+                    _defaultFont,
+                    _partService,
+                    _craftingSession.SelectedPartForCanvas,
+                    item => { 
+                        _craftingSession.Clear();
+                        _app.Flow.BackFromCrafting(); 
+                    },
+                    _app.Flow.GoToCraftingHub),
+                    
+                _ => new MainMenu(
+                    _defaultFont, 
+                    _app.Flow.StartSinglePlayer, 
+                    _app.Flow.GoToMultiplayerLobby, 
+                    _app.Flow.GoToCharacterSelection, 
+                    _app.Flow.GoToCraftingHub,
+                    Exit)
             };
         }
 

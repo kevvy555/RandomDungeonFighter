@@ -1,0 +1,478 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using RandomDungeonFighter.Core.Items.Common;
+using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.Core.Items.Instances;
+using RandomDungeonFighter.Desktop.UI;
+
+namespace RandomDungeonFighter.Desktop.Screens
+{
+    /// <summary>
+    /// Phase 2: Assembly Canvas Screen
+    /// Interactive workspace for placing and connecting parts to build an item.
+    /// </summary>
+    public sealed class AssemblyCanvasScreen : IScreen
+    {
+        private readonly SpriteFont _font;
+        private readonly StubPartDefinitionService _partService;
+        private readonly Action<ItemInstance> _onItemComplete;
+        private readonly Action _onBack;
+
+        // Current item being built
+        private ItemInstance? _currentItem;
+        private List<PlacedPart> _placedParts = new();
+        private PlacedPart? _selectedPart;
+        private PlacedPart? _draggedPart;
+
+        // UI State
+        private MouseState _prevMouse;
+        private Vector2 _dragOffset;
+        private Rectangle _canvasRect;
+        private Rectangle _toolbarRect;
+        private Rectangle _propertiesRect;
+        private Rectangle _addPartButtonRect;
+        private Rectangle _saveButtonRect;
+        private Rectangle _backButtonRect;
+
+        // Canvas rendering
+        private Vector2 _canvasCenter;
+        private float _canvasZoom = 1.0f;
+
+        public AssemblyCanvasScreen(
+            SpriteFont font,
+            StubPartDefinitionService partService,
+            PartDefStub? initialPart,
+            Action<ItemInstance> onItemComplete,
+            Action onBack)
+        {
+            _font = font;
+            _partService = partService;
+            _onItemComplete = onItemComplete;
+            _onBack = onBack;
+
+            InitializeItem(initialPart);
+        }
+
+        private void InitializeItem(PartDefStub? initialPart)
+        {
+            // Create new empty item
+            var itemId = EntityId.New();
+            var rootPartId = EntityId.New();
+            _currentItem = new ItemInstance(
+                new SchemaVersion(1),
+                new DefinitionVersion("v1.0"),
+                itemId,
+                rootPartId);
+
+            // Add initial part if provided
+            if (initialPart != null)
+            {
+                AddPartToCanvas(initialPart, new Vector2(0, 0));
+            }
+        }
+
+        public void Update(GameTime gameTime)
+        {
+            var mouse = Mouse.GetState();
+            var mousePos = new Vector2(mouse.X, mouse.Y);
+
+            // Handle UI buttons
+            if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+            {
+                if (_backButtonRect.Contains(mousePos))
+                {
+                    _onBack();
+                    return;
+                }
+                else if (_saveButtonRect.Contains(mousePos) && _currentItem != null)
+                {
+                    _onItemComplete(_currentItem);
+                    return;
+                }
+                else if (_addPartButtonRect.Contains(mousePos))
+                {
+                    // TODO: Open part picker dialog (Phase 2.5)
+                }
+                else if (_canvasRect.Contains(mousePos))
+                {
+                    HandleCanvasClick(mousePos);
+                }
+            }
+
+            // Handle dragging
+            if (mouse.LeftButton == ButtonState.Pressed && _draggedPart != null)
+            {
+                var canvasPos = ScreenToCanvas(mousePos);
+                _draggedPart.Position = canvasPos - _dragOffset;
+            }
+            else if (mouse.LeftButton == ButtonState.Released && _draggedPart != null)
+            {
+                _draggedPart = null;
+            }
+
+            // Handle keyboard shortcuts
+            var keyboard = Keyboard.GetState();
+            if (_selectedPart != null)
+            {
+                // R = Rotate
+                if (keyboard.IsKeyDown(Keys.R))
+                {
+                    _selectedPart.Rotation += 1.0f * (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
+                }
+                // Delete = Remove part
+                if (keyboard.IsKeyDown(Keys.Delete))
+                {
+                    _placedParts.Remove(_selectedPart);
+                    _selectedPart = null;
+                }
+            }
+
+            _prevMouse = mouse;
+        }
+
+        public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
+        {
+            var viewport = spriteBatch.GraphicsDevice.Viewport;
+            var graphics = spriteBatch.GraphicsDevice;
+
+            // Background
+            graphics.Clear(new Color(25, 30, 35));
+
+            spriteBatch.Begin();
+
+            DrawToolbar(spriteBatch, viewport);
+            DrawCanvas(spriteBatch, viewport);
+            DrawPropertiesPanel(spriteBatch, viewport);
+            DrawStatusBar(spriteBatch, viewport);
+
+            spriteBatch.End();
+        }
+
+        private void DrawToolbar(SpriteBatch spriteBatch, Viewport viewport)
+        {
+            _toolbarRect = new Rectangle(0, 0, viewport.Width, 60);
+            CraftingUIHelpers.DrawButton(spriteBatch, _toolbarRect, string.Empty, _font, new Color(40, 45, 50));
+
+            // Title
+            var titleText = "Assembly Canvas - Build Your Item";
+            var titleSize = _font.MeasureString(titleText);
+            var titlePos = new Vector2(20, 20);
+            spriteBatch.DrawString(_font, titleText, titlePos, Color.White);
+
+            // Buttons
+            var buttonY = 15;
+            var buttonHeight = 30;
+            var buttonSpacing = 10;
+
+            _addPartButtonRect = new Rectangle(viewport.Width - 500, buttonY, 120, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _addPartButtonRect, "+ Add Part", _font, Color.DarkGreen);
+
+            _saveButtonRect = new Rectangle(viewport.Width - 370, buttonY, 100, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _saveButtonRect, "Save", _font, Color.DarkBlue);
+
+            _backButtonRect = new Rectangle(viewport.Width - 260, buttonY, 100, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _backButtonRect, "Back", _font, Color.Gray);
+        }
+
+        private void DrawCanvas(SpriteBatch spriteBatch, Viewport viewport)
+        {
+            var canvasX = 20;
+            var canvasY = 70;
+            var canvasWidth = viewport.Width - 420;
+            var canvasHeight = viewport.Height - 120;
+
+            _canvasRect = new Rectangle(canvasX, canvasY, canvasWidth, canvasHeight);
+            _canvasCenter = new Vector2(_canvasRect.X + _canvasRect.Width / 2, _canvasRect.Y + _canvasRect.Height / 2);
+
+            // Canvas background
+            CraftingUIHelpers.DrawButton(spriteBatch, _canvasRect, string.Empty, _font, new Color(35, 40, 45));
+
+            // Grid lines
+            DrawGrid(spriteBatch);
+
+            // Origin crosshair
+            DrawOriginCrosshair(spriteBatch);
+
+            // Draw all placed parts
+            foreach (var part in _placedParts)
+            {
+                DrawPart(spriteBatch, part, part == _selectedPart);
+            }
+
+            // Canvas border
+            var borderColor = Color.Gray;
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(_canvasRect.X - 1, _canvasRect.Y - 1, _canvasRect.Width + 2, 2), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(_canvasRect.X - 1, _canvasRect.Bottom - 1, _canvasRect.Width + 2, 2), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(_canvasRect.X - 1, _canvasRect.Y - 1, 2, _canvasRect.Height + 2), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(_canvasRect.Right - 1, _canvasRect.Y - 1, 2, _canvasRect.Height + 2), string.Empty, _font, borderColor);
+        }
+
+        private void DrawGrid(SpriteBatch spriteBatch)
+        {
+            var gridSpacing = 50;
+            var gridColor = new Color(50, 55, 60);
+
+            // Vertical lines
+            for (int x = (int)_canvasCenter.X % gridSpacing; x < _canvasRect.Width; x += gridSpacing)
+            {
+                var lineX = _canvasRect.X + x;
+                CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(lineX, _canvasRect.Y, 1, _canvasRect.Height), string.Empty, _font, gridColor);
+            }
+
+            // Horizontal lines
+            for (int y = (int)_canvasCenter.Y % gridSpacing; y < _canvasRect.Height; y += gridSpacing)
+            {
+                var lineY = _canvasRect.Y + y;
+                CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle(_canvasRect.X, lineY, _canvasRect.Width, 1), string.Empty, _font, gridColor);
+            }
+        }
+
+        private void DrawOriginCrosshair(SpriteBatch spriteBatch)
+        {
+            var size = 10;
+            var color = Color.Yellow * 0.5f;
+            
+            // Horizontal line
+            CraftingUIHelpers.DrawButton(spriteBatch, 
+                new Rectangle((int)_canvasCenter.X - size, (int)_canvasCenter.Y, size * 2, 1), 
+                string.Empty, _font, color);
+            
+            // Vertical line
+            CraftingUIHelpers.DrawButton(spriteBatch, 
+                new Rectangle((int)_canvasCenter.X, (int)_canvasCenter.Y - size, 1, size * 2), 
+                string.Empty, _font, color);
+        }
+
+        private void DrawPart(SpriteBatch spriteBatch, PlacedPart part, bool isSelected)
+        {
+            var screenPos = CanvasToScreen(part.Position);
+            var width = (float)(part.Definition.DefaultWidth * part.Scale);
+            var height = (float)(part.Definition.DefaultHeight * part.Scale);
+
+            // Part color based on category
+            var partColor = part.Definition.Category switch
+            {
+                PartCategory.Structural => new Color(100, 100, 150),
+                PartCategory.Finishing => new Color(150, 100, 100),
+                PartCategory.Augment => new Color(100, 150, 100),
+                _ => Color.Gray
+            };
+
+            if (isSelected)
+            {
+                partColor = Color.Orange;
+            }
+
+            // Draw the rotated part rectangle
+            CraftingUIHelpers.DrawRotatedRectangle(
+                spriteBatch,
+                screenPos,
+                width,
+                height,
+                part.Rotation,
+                partColor);
+
+            // Draw border for selected part
+            if (isSelected)
+            {
+                var borderColor = Color.Yellow;
+                CraftingUIHelpers.DrawRotatedRectangle(
+                    spriteBatch,
+                    screenPos,
+                    width + 4,
+                    height + 4,
+                    part.Rotation,
+                    borderColor * 0.5f);
+            }
+
+            // Part label (always upright, not rotated)
+            var labelText = $"{part.Definition.Name} ({part.Rotation:F0}°)";
+            var labelSize = _font.MeasureString(labelText);
+            var labelPos = new Vector2(screenPos.X - labelSize.X / 2, screenPos.Y - height / 2 - 20);
+            spriteBatch.DrawString(_font, labelText, labelPos, Color.White);
+        }
+
+        private Vector2[] GetRotatedRectangleCorners(Vector2 center, float width, float height, float degrees)
+        {
+            var radians = MathHelper.ToRadians(degrees);
+            var cos = (float)Math.Cos(radians);
+            var sin = (float)Math.Sin(radians);
+            
+            var halfW = width / 2;
+            var halfH = height / 2;
+
+            return new[]
+            {
+                RotatePoint(new Vector2(-halfW, -halfH), cos, sin, center),
+                RotatePoint(new Vector2(halfW, -halfH), cos, sin, center),
+                RotatePoint(new Vector2(halfW, halfH), cos, sin, center),
+                RotatePoint(new Vector2(-halfW, halfH), cos, sin, center)
+            };
+        }
+
+        private Vector2 RotatePoint(Vector2 point, float cos, float sin, Vector2 center)
+        {
+            return new Vector2(
+                point.X * cos - point.Y * sin + center.X,
+                point.X * sin + point.Y * cos + center.Y
+            );
+        }
+
+        private void DrawPropertiesPanel(SpriteBatch spriteBatch, Viewport viewport)
+        {
+            var panelX = viewport.Width - 380;
+            var panelY = 70;
+            var panelWidth = 360;
+            var panelHeight = viewport.Height - 120;
+
+            _propertiesRect = new Rectangle(panelX, panelY, panelWidth, panelHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _propertiesRect, string.Empty, _font, new Color(40, 45, 50));
+
+            var yOffset = panelY + 10;
+
+            // Header
+            spriteBatch.DrawString(_font, "Properties", new Vector2(panelX + 10, yOffset), Color.White);
+            yOffset += 30;
+
+            if (_selectedPart != null)
+            {
+                DrawSelectedPartProperties(spriteBatch, new Vector2(panelX + 10, yOffset));
+            }
+            else
+            {
+                var noSelectionText = "No part selected";
+                spriteBatch.DrawString(_font, noSelectionText, new Vector2(panelX + 10, yOffset), Color.Gray);
+            }
+        }
+
+        private void DrawSelectedPartProperties(SpriteBatch spriteBatch, Vector2 startPos)
+        {
+            if (_selectedPart == null) return;
+
+            var yOffset = startPos.Y;
+            var lineHeight = 25;
+
+            var properties = new[]
+            {
+                $"Name: {_selectedPart.Definition.Name}",
+                $"Category: {_selectedPart.Definition.Category}",
+                $"Position: ({_selectedPart.Position.X:F0}, {_selectedPart.Position.Y:F0})",
+                $"Rotation: {_selectedPart.Rotation:F1}°",
+                $"Scale: {_selectedPart.Scale:F2}x",
+                $"Size: {_selectedPart.Definition.DefaultWidth:F0} x {_selectedPart.Definition.DefaultHeight:F0}",
+                "",
+                "Controls:",
+                "• Drag to move",
+                "• R to rotate",
+                "• Delete to remove"
+            };
+
+            foreach (var prop in properties)
+            {
+                spriteBatch.DrawString(_font, prop, new Vector2(startPos.X, yOffset), Color.LightGray);
+                yOffset += lineHeight;
+            }
+        }
+
+        private void DrawStatusBar(SpriteBatch spriteBatch, Viewport viewport)
+        {
+            var statusY = viewport.Height - 40;
+            var statusRect = new Rectangle(0, statusY, viewport.Width, 40);
+            CraftingUIHelpers.DrawButton(spriteBatch, statusRect, string.Empty, _font, new Color(40, 45, 50));
+
+            var statusText = $"Parts: {_placedParts.Count} | Zoom: {_canvasZoom:F1}x | Tip: Press R to rotate selected part";
+            spriteBatch.DrawString(_font, statusText, new Vector2(20, statusY + 10), Color.LightGray);
+        }
+
+        private void HandleCanvasClick(Vector2 screenPos)
+        {
+            var canvasPos = ScreenToCanvas(screenPos);
+
+            // Check if clicking on existing part
+            for (int i = _placedParts.Count - 1; i >= 0; i--)
+            {
+                var part = _placedParts[i];
+                var width = (float)(part.Definition.DefaultWidth * part.Scale);
+                var height = (float)(part.Definition.DefaultHeight * part.Scale);
+
+                var partRect = new RectangleF(
+                    (float)(part.Position.X - width / 2),
+                    (float)(part.Position.Y - height / 2),
+                    width,
+                    height);
+
+                if (partRect.Contains(canvasPos.X, canvasPos.Y))
+                {
+                    _selectedPart = part;
+                    _draggedPart = part;
+                    _dragOffset = canvasPos - part.Position;
+                    return;
+                }
+            }
+
+            // Clicked on empty space
+            _selectedPart = null;
+        }
+
+        private void AddPartToCanvas(PartDefStub partDef, Vector2 position)
+        {
+            var placedPart = new PlacedPart
+            {
+                Id = EntityId.New(),
+                Definition = partDef,
+                Position = position,
+                Rotation = 0,
+                Scale = 1.0f
+            };
+
+            _placedParts.Add(placedPart);
+            _selectedPart = placedPart;
+        }
+
+        private Vector2 CanvasToScreen(Vector2 canvasPos)
+        {
+            return _canvasCenter + (canvasPos * _canvasZoom);
+        }
+
+        private Vector2 ScreenToCanvas(Vector2 screenPos)
+        {
+            return (screenPos - _canvasCenter) / _canvasZoom;
+        }
+    }
+
+    /// <summary>
+    /// Represents a part placed on the assembly canvas
+    /// </summary>
+    public sealed class PlacedPart
+    {
+        public EntityId Id { get; set; }
+        public PartDefStub Definition { get; set; } = null!;
+        public Vector2 Position { get; set; }
+        public float Rotation { get; set; }
+        public float Scale { get; set; } = 1.0f;
+    }
+
+    /// <summary>
+    /// Helper struct for rectangle collision detection with floats
+    /// </summary>
+    public struct RectangleF
+    {
+        public float X, Y, Width, Height;
+
+        public RectangleF(float x, float y, float width, float height)
+        {
+            X = x;
+            Y = y;
+            Width = width;
+            Height = height;
+        }
+
+        public bool Contains(float x, float y)
+        {
+            return x >= X && x <= X + Width && y >= Y && y <= Y + Height;
+        }
+    }
+}

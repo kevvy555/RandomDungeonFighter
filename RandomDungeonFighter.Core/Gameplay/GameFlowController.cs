@@ -77,4 +77,24 @@ public sealed class GameFlowController
             GoToDungeonGeneration(currentCharacter.Id, GameFlowScreen.MainMenu);
         }
     }
+
+    public void GoToCraftingHub()
+    {
+        SetState(new GameFlowState(GameFlowScreen.CraftingHub));
+    }
+
+    public void GoToPartLibrary()
+    {
+        SetState(new GameFlowState(GameFlowScreen.PartLibrary));
+    }
+
+    public void BackFromCrafting()
+    {
+        GoToMainMenu();
+    }
+
+    public void GoToAssemblyCanvas()
+    {
+        SetState(new GameFlowState(GameFlowScreen.AssemblyCanvas));
+    }
 }
