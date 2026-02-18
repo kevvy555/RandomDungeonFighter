@@ -51,6 +51,10 @@ namespace RandomDungeonFighter.Desktop.Screens
         private PlacedPart? _snapTargetPart;
         private AnchorPoint? _snapTargetAnchor;
 
+        // Quality controls
+        private float _manufacturingQuality = 0.5f; // 0.0 to 1.0 (50% default)
+        private float _assemblyQuality = 0.5f; // 0.0 to 1.0 (50% default)
+
         // Canvas rendering
         private Vector2 _canvasCenter;
         private float _canvasZoom = 1.0f;
@@ -157,6 +161,31 @@ namespace RandomDungeonFighter.Desktop.Screens
 
             // Handle keyboard shortcuts
             var keyboard = Keyboard.GetState();
+            
+            // Quality adjustments (always available)
+            float qualityStep = 0.05f;
+            
+            // Q/A = Adjust Manufacturing Quality
+            if (keyboard.IsKeyDown(Keys.Q) && !_prevKeyboard.IsKeyDown(Keys.Q))
+            {
+                _manufacturingQuality = Math.Clamp(_manufacturingQuality + qualityStep, 0f, 1f);
+            }
+            if (keyboard.IsKeyDown(Keys.A) && !_prevKeyboard.IsKeyDown(Keys.A))
+            {
+                _manufacturingQuality = Math.Clamp(_manufacturingQuality - qualityStep, 0f, 1f);
+            }
+            
+            // W/S = Adjust Assembly Quality
+            if (keyboard.IsKeyDown(Keys.W) && !_prevKeyboard.IsKeyDown(Keys.W))
+            {
+                _assemblyQuality = Math.Clamp(_assemblyQuality + qualityStep, 0f, 1f);
+            }
+            if (keyboard.IsKeyDown(Keys.S) && !_prevKeyboard.IsKeyDown(Keys.S))
+            {
+                _assemblyQuality = Math.Clamp(_assemblyQuality - qualityStep, 0f, 1f);
+            }
+            
+            // Part-specific shortcuts
             if (_selectedPart != null)
             {
                 // R = Rotate
@@ -458,6 +487,11 @@ namespace RandomDungeonFighter.Desktop.Screens
             spriteBatch.DrawString(_font, "Properties", new Vector2(panelX + 10, yOffset), Color.White);
             yOffset += 30;
 
+            // Quality Controls Section (always visible)
+            DrawQualityControls(spriteBatch, new Vector2(panelX + 10, yOffset), panelWidth - 20);
+            yOffset += 160; // Increased space for quality controls (was 120)
+
+            // Selected part properties
             if (_selectedPart != null)
             {
                 DrawSelectedPartProperties(spriteBatch, new Vector2(panelX + 10, yOffset));
@@ -467,6 +501,73 @@ namespace RandomDungeonFighter.Desktop.Screens
                 var noSelectionText = "No part selected";
                 spriteBatch.DrawString(_font, noSelectionText, new Vector2(panelX + 10, yOffset), Color.Gray);
             }
+        }
+
+        private void DrawQualityControls(SpriteBatch spriteBatch, Vector2 startPos, int panelWidth)
+        {
+            var yOffset = startPos.Y;
+            var lineHeight = 25;
+            var sliderWidth = panelWidth - 80;
+
+            // Manufacturing Quality
+            spriteBatch.DrawString(_font, "Manufacturing Quality:", new Vector2(startPos.X, yOffset), Color.White);
+            yOffset += lineHeight;
+
+            var mqPercent = (int)(_manufacturingQuality * 100);
+            var mqColor = GetQualityColor(_manufacturingQuality);
+            DrawQualitySlider(spriteBatch, new Vector2(startPos.X, yOffset), sliderWidth, _manufacturingQuality, mqColor);
+            spriteBatch.DrawString(_font, $"{mqPercent}%", new Vector2(startPos.X + sliderWidth + 10, yOffset - 2), mqColor);
+            yOffset += lineHeight + 5;
+
+            // Assembly Quality
+            spriteBatch.DrawString(_font, "Assembly Quality:", new Vector2(startPos.X, yOffset), Color.White);
+            yOffset += lineHeight;
+
+            var aqPercent = (int)(_assemblyQuality * 100);
+            var aqColor = GetQualityColor(_assemblyQuality);
+            DrawQualitySlider(spriteBatch, new Vector2(startPos.X, yOffset), sliderWidth, _assemblyQuality, aqColor);
+            spriteBatch.DrawString(_font, $"{aqPercent}%", new Vector2(startPos.X + sliderWidth + 10, yOffset - 2), aqColor);
+            yOffset += lineHeight + 10;
+
+            // Quality info
+            spriteBatch.DrawString(_font, "Use Q/A to adjust MQ", new Vector2(startPos.X, yOffset), Color.Gray);
+            yOffset += lineHeight - 5;
+            spriteBatch.DrawString(_font, "Use W/S to adjust AQ", new Vector2(startPos.X, yOffset), Color.Gray);
+        }
+
+        private void DrawQualitySlider(SpriteBatch spriteBatch, Vector2 position, int width, float value, Color color)
+        {
+            var height = 12;
+            
+            // Background track
+            var trackRect = new Rectangle((int)position.X, (int)position.Y, width, height);
+            CraftingUIHelpers.DrawButton(spriteBatch, trackRect, string.Empty, _font, new Color(60, 65, 70));
+
+            // Filled portion
+            var fillWidth = (int)(width * value);
+            if (fillWidth > 0)
+            {
+                var fillRect = new Rectangle((int)position.X, (int)position.Y, fillWidth, height);
+                CraftingUIHelpers.DrawButton(spriteBatch, fillRect, string.Empty, _font, color);
+            }
+
+            // Border
+            var borderColor = new Color(100, 105, 110);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle((int)position.X - 1, (int)position.Y - 1, width + 2, 1), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle((int)position.X - 1, (int)position.Y + height, width + 2, 1), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle((int)position.X - 1, (int)position.Y - 1, 1, height + 2), string.Empty, _font, borderColor);
+            CraftingUIHelpers.DrawButton(spriteBatch, new Rectangle((int)position.X + width, (int)position.Y - 1, 1, height + 2), string.Empty, _font, borderColor);
+        }
+
+        private Color GetQualityColor(float quality)
+        {
+            // Low quality = Red, Medium = Yellow, High = Green
+            if (quality < 0.33f)
+                return Color.Lerp(Color.Red, Color.Orange, quality / 0.33f);
+            else if (quality < 0.67f)
+                return Color.Lerp(Color.Orange, Color.Yellow, (quality - 0.33f) / 0.34f);
+            else
+                return Color.Lerp(Color.Yellow, Color.Lime, (quality - 0.67f) / 0.33f);
         }
 
         private void DrawSelectedPartProperties(SpriteBatch spriteBatch, Vector2 startPos)
@@ -503,6 +604,20 @@ namespace RandomDungeonFighter.Desktop.Screens
             spriteBatch.DrawString(_font, $"  {materialText}", new Vector2(startPos.X, yOffset), materialColor);
             yOffset += lineHeight;
             
+            // Quality control sliders
+            yOffset += 10; // Spacing
+            
+            spriteBatch.DrawString(_font, "Quality Controls", new Vector2(startPos.X, yOffset), Color.White);
+            yOffset += lineHeight;
+            
+            // Manufacturing quality
+            spriteBatch.DrawString(_font, $"Manufacturing: {_manufacturingQuality * 100:F0}%", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            // Assembly quality
+            spriteBatch.DrawString(_font, $"Assembly: {_assemblyQuality * 100:F0}%", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
             yOffset += 10; // Spacing
             
             // Controls
@@ -527,8 +642,27 @@ namespace RandomDungeonFighter.Desktop.Screens
             var statusRect = new Rectangle(0, statusY, viewport.Width, 40);
             CraftingUIHelpers.DrawButton(spriteBatch, statusRect, string.Empty, _font, new Color(40, 45, 50));
 
-            var statusText = $"Parts: {_placedParts.Count} | Zoom: {_canvasZoom:F1}x | Tip: Press R to rotate selected part";
+            var mqPercent = (int)(_manufacturingQuality * 100);
+            var aqPercent = (int)(_assemblyQuality * 100);
+            var mqColor = GetQualityColor(_manufacturingQuality);
+            var aqColor = GetQualityColor(_assemblyQuality);
+
+            var statusText = $"Parts: {_placedParts.Count} | MQ: ";
             spriteBatch.DrawString(_font, statusText, new Vector2(20, statusY + 10), Color.LightGray);
+            
+            var textWidth = _font.MeasureString(statusText).X;
+            spriteBatch.DrawString(_font, $"{mqPercent}%", new Vector2(20 + textWidth, statusY + 10), mqColor);
+            
+            textWidth += _font.MeasureString($"{mqPercent}%").X;
+            var aqText = " | AQ: ";
+            spriteBatch.DrawString(_font, aqText, new Vector2(20 + textWidth, statusY + 10), Color.LightGray);
+            
+            textWidth += _font.MeasureString(aqText).X;
+            spriteBatch.DrawString(_font, $"{aqPercent}%", new Vector2(20 + textWidth, statusY + 10), aqColor);
+            
+            textWidth += _font.MeasureString($"{aqPercent}%").X;
+            var tipText = $" | Zoom: {_canvasZoom:F1}x | Q/A=MQ, W/S=AQ, R=Rotate, M=Material";
+            spriteBatch.DrawString(_font, tipText, new Vector2(20 + textWidth, statusY + 10), Color.Gray);
         }
 
         private void HandleCanvasClick(Vector2 screenPos)
