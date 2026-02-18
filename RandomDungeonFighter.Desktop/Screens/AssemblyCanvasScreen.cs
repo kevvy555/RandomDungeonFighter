@@ -33,9 +33,16 @@ namespace RandomDungeonFighter.Desktop.Screens
         private Rectangle _canvasRect;
         private Rectangle _toolbarRect;
         private Rectangle _propertiesRect;
-        private Rectangle _addPartButtonRect;
+        private Rectangle _addStructuralButtonRect;
+        private Rectangle _addFinishingButtonRect;
+        private Rectangle _addAugmentButtonRect;
         private Rectangle _saveButtonRect;
         private Rectangle _backButtonRect;
+        
+        // Category cycling indices
+        private int _structuralIndex = 0;
+        private int _finishingIndex = 0;
+        private int _augmentIndex = 0;
 
         // Canvas rendering
         private Vector2 _canvasCenter;
@@ -92,9 +99,17 @@ namespace RandomDungeonFighter.Desktop.Screens
                     _onItemComplete(_currentItem);
                     return;
                 }
-                else if (_addPartButtonRect.Contains(mousePos))
+                else if (_addStructuralButtonRect.Contains(mousePos))
                 {
-                    // TODO: Open part picker dialog (Phase 2.5)
+                    AddPartByCategory(PartCategory.Structural, ref _structuralIndex);
+                }
+                else if (_addFinishingButtonRect.Contains(mousePos))
+                {
+                    AddPartByCategory(PartCategory.Finishing, ref _finishingIndex);
+                }
+                else if (_addAugmentButtonRect.Contains(mousePos))
+                {
+                    AddPartByCategory(PartCategory.Augment, ref _augmentIndex);
                 }
                 else if (_canvasRect.Contains(mousePos))
                 {
@@ -167,13 +182,19 @@ namespace RandomDungeonFighter.Desktop.Screens
             var buttonHeight = 30;
             var buttonSpacing = 10;
 
-            _addPartButtonRect = new Rectangle(viewport.Width - 500, buttonY, 120, buttonHeight);
-            CraftingUIHelpers.DrawButton(spriteBatch, _addPartButtonRect, "+ Add Part", _font, Color.DarkGreen);
+            _addStructuralButtonRect = new Rectangle(viewport.Width - 620, buttonY, 140, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _addStructuralButtonRect, "+ Structural", _font, new Color(100, 100, 150));
 
-            _saveButtonRect = new Rectangle(viewport.Width - 370, buttonY, 100, buttonHeight);
+            _addFinishingButtonRect = new Rectangle(viewport.Width - 470, buttonY, 130, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _addFinishingButtonRect, "+ Finishing", _font, new Color(150, 100, 100));
+
+            _addAugmentButtonRect = new Rectangle(viewport.Width - 330, buttonY, 120, buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _addAugmentButtonRect, "+ Augment", _font, new Color(100, 150, 100));
+
+            _saveButtonRect = new Rectangle(viewport.Width - 200, buttonY, 80, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _saveButtonRect, "Save", _font, Color.DarkBlue);
 
-            _backButtonRect = new Rectangle(viewport.Width - 260, buttonY, 100, buttonHeight);
+            _backButtonRect = new Rectangle(viewport.Width - 110, buttonY, 80, buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _backButtonRect, "Back", _font, Color.Gray);
         }
 
@@ -430,6 +451,22 @@ namespace RandomDungeonFighter.Desktop.Screens
 
             _placedParts.Add(placedPart);
             _selectedPart = placedPart;
+        }
+
+        private void AddPartByCategory(PartCategory category, ref int cycleIndex)
+        {
+            var partsInCategory = _partService.GetPartsByCategory(category);
+            if (partsInCategory.Count == 0)
+                return;
+
+            var part = partsInCategory[cycleIndex % partsInCategory.Count];
+            cycleIndex++;
+
+            var offset = new Vector2(
+                (_placedParts.Count % 5 - 2) * 80,
+                (_placedParts.Count / 5 - 1) * 80);
+            
+            AddPartToCanvas(part, offset);
         }
 
         private Vector2 CanvasToScreen(Vector2 canvasPos)
