@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Core.Items.Common;
+using RandomDungeonFighter.Core.Items.Crafting;
+using RandomDungeonFighter.Core.Items.Crafting.Facade;
 using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.Core.Items.Derived;
+using RandomDungeonFighter.Core.Items.Facade;
 using RandomDungeonFighter.Core.Items.Instances;
+using RandomDungeonFighter.Core.Items.Validation;
 using RandomDungeonFighter.Desktop.UI;
 
 namespace RandomDungeonFighter.Desktop.Screens
@@ -20,6 +26,10 @@ namespace RandomDungeonFighter.Desktop.Screens
         private readonly StubPartDefinitionService _partService;
         private readonly StubMaterialDefinitionService _materialService;
         private readonly TemplateStorageService _templateStorage;
+        private readonly IDefinitionStore _definitionStore;
+        private readonly SnapBuilderFacade _snapFacade;
+        private readonly ItemSystemFacade _itemFacade;
+        private readonly IValidationService _validationService;
         private readonly Action<ItemInstance> _onItemComplete;
         private readonly Action _onBack;
 
@@ -61,11 +71,23 @@ namespace RandomDungeonFighter.Desktop.Screens
         private Vector2 _canvasCenter;
         private float _canvasZoom = 1.0f;
 
+        // Builder context for Core services
+        private readonly BuilderContext _builderContext;
+        
+        // Validation and derived stats
+        private List<ValidationViolation> _validationErrors = new();
+        private ItemDerivedStats? _currentDerivedStats;
+        private MaterialDef? _selectedMaterialForNewParts;
+
         public AssemblyCanvasScreen(
             SpriteFont font,
             StubPartDefinitionService partService,
             StubMaterialDefinitionService materialService,
             TemplateStorageService templateStorage,
+            IDefinitionStore definitionStore,
+            SnapBuilderFacade snapFacade,
+            ItemSystemFacade itemFacade,
+            IValidationService validationService,
             PartDefStub? initialPart,
             ItemTemplate? selectedTemplate,
             Action<ItemInstance> onItemComplete,
@@ -75,32 +97,64 @@ namespace RandomDungeonFighter.Desktop.Screens
             _partService = partService;
             _materialService = materialService;
             _templateStorage = templateStorage;
+            _definitionStore = definitionStore;
+            _snapFacade = snapFacade;
+            _itemFacade = itemFacade;
+            _validationService = validationService;
             _onItemComplete = onItemComplete;
             _onBack = onBack;
+
+            // Create builder context for Core services
+            _builderContext = new BuilderContext(
+                Mode: "PvE",
+                RequiredDefinitionVersion: definitionStore.DefinitionVersion,
+                Limits: definitionStore.Limits
+            );
 
             InitializeItem(initialPart, selectedTemplate);
         }
 
         private void InitializeItem(PartDefStub? initialPart, ItemTemplate? template)
         {
-            // Create new empty item
-            var itemId = EntityId.New();
-            var rootPartId = EntityId.New();
-            _currentItem = new ItemInstance(
-                new SchemaVersion(1),
-                new DefinitionVersion("v1.0"),
-                itemId,
-                rootPartId);
-
             // Load from template if provided
             if (template != null)
             {
                 LoadFromTemplate(template);
+                return;
             }
-            // Otherwise add initial part if provided
-            else if (initialPart != null)
+
+            // Create empty item using Core service
+            if (initialPart != null)
             {
-                AddPartToCanvas(initialPart, new Vector2(0, 0));
+                // Create first part as PartInstance
+                var rootPart = CreatePartInstanceFromUI(initialPart, Vector2.Zero);
+                
+                // Use Core service to create item
+                var result = _itemFacade.CreateEmptyItem(
+                    rootPart, 
+                    new SchemaVersion(1), 
+                    _definitionStore.DefinitionVersion
+                );
+                
+                _currentItem = result.Item;
+                
+                // Sync UI from Core item
+                SyncUIFromItemInstance();
+                
+                // Compute initial stats
+                UpdateDerivedStats();
+            }
+            else
+            {
+                // No initial part - create completely empty item
+                var itemId = EntityId.New();
+                var rootPartId = EntityId.New();
+                _currentItem = new ItemInstance(
+                    new SchemaVersion(1),
+                    _definitionStore.DefinitionVersion,
+                    itemId,
+                    rootPartId
+                );
             }
         }
 
@@ -110,75 +164,115 @@ namespace RandomDungeonFighter.Desktop.Screens
             _manufacturingQuality = template.ManufacturingQuality;
             _assemblyQuality = template.AssemblyQuality;
 
-            // Create a mapping of template part indices to placed parts for connection reconstruction
-            var partIndexMap = new Dictionary<int, PlacedPart>();
+            // Create first part and initialize item
+            if (template.Parts.Count == 0)
+                return;
 
-            // First pass: Create all parts
-            for (int i = 0; i < template.Parts.Count; i++)
+            var firstTemplatePart = template.Parts[0];
+            var firstPartDef = _partService.GetPartById(firstTemplatePart.PartDefinitionId);
+            if (firstPartDef == null)
+                return;
+
+            // Create root part
+            var rootPart = new PartInstance(
+                partId: EntityId.New(),
+                definitionId: new DefinitionId(firstTemplatePart.PartDefinitionId),
+                materialId: !string.IsNullOrEmpty(firstTemplatePart.MaterialId) 
+                    ? new DefinitionId(firstTemplatePart.MaterialId)
+                    : new DefinitionId("mat_iron"),
+                mq: (int)(_manufacturingQuality * 100),
+                aq: (int)(_assemblyQuality * 100),
+                transform: new Transform2D(
+                    firstTemplatePart.PositionX,
+                    firstTemplatePart.PositionY,
+                    firstTemplatePart.Rotation,
+                    firstTemplatePart.Scale,
+                    firstTemplatePart.Scale
+                ),
+                durability: new DurabilityState(1.0),
+                instability: new InstabilityState(0)
+            );
+
+            // Create item with root part
+            var createResult = _itemFacade.CreateEmptyItem(
+                rootPart,
+                new SchemaVersion(1),
+                _definitionStore.DefinitionVersion
+            );
+            _currentItem = createResult.Item;
+
+            // Track part mapping for connections
+            var partIndexToEntityId = new Dictionary<int, EntityId>();
+            partIndexToEntityId[0] = rootPart.PartId;
+
+            var ctx = CreateValidationContext();
+
+            // Add remaining parts using AttachPart
+            for (int i = 1; i < template.Parts.Count; i++)
             {
                 var templatePart = template.Parts[i];
-                
-                // Find the part definition
                 var partDef = _partService.GetPartById(templatePart.PartDefinitionId);
                 if (partDef == null)
-                    continue; // Skip if part definition not found
+                    continue;
 
-                // Create placed part
-                var placedPart = new PlacedPart
-                {
-                    Id = EntityId.New(),
-                    Definition = partDef,
-                    Position = new Vector2(templatePart.PositionX, templatePart.PositionY),
-                    Rotation = templatePart.Rotation,
-                    Scale = templatePart.Scale
-                };
+                // Create PartInstance
+                var partInstance = new PartInstance(
+                    partId: EntityId.New(),
+                    definitionId: new DefinitionId(templatePart.PartDefinitionId),
+                    materialId: !string.IsNullOrEmpty(templatePart.MaterialId)
+                        ? new DefinitionId(templatePart.MaterialId)
+                        : new DefinitionId("mat_iron"),
+                    mq: (int)(_manufacturingQuality * 100),
+                    aq: (int)(_assemblyQuality * 100),
+                    transform: new Transform2D(
+                        templatePart.PositionX,
+                        templatePart.PositionY,
+                        templatePart.Rotation,
+                        templatePart.Scale,
+                        templatePart.Scale
+                    ),
+                    durability: new DurabilityState(1.0),
+                    instability: new InstabilityState(0)
+                );
 
-                // Assign material if specified
-                if (!string.IsNullOrEmpty(templatePart.MaterialId))
-                {
-                    var material = _materialService.GetMaterialById(new DefinitionId(templatePart.MaterialId));
-                    if (material != null)
-                    {
-                        placedPart.AssignedMaterial = material;
-                    }
-                }
-
-                // Generate anchors for the part
-                GenerateAnchors(placedPart);
-
-                // Add to placed parts list and index map
-                _placedParts.Add(placedPart);
-                partIndexMap[i] = placedPart;
+                // Add part to item (not connected yet)
+                _currentItem.Parts[partInstance.PartId] = partInstance;
+                partIndexToEntityId[i] = partInstance.PartId;
             }
 
-            // Second pass: Restore connections
-            for (int i = 0; i < template.Parts.Count; i++)
+            // Restore connections using Core's AttachPart
+            foreach (var templatePart in template.Parts)
             {
-                var templatePart = template.Parts[i];
-                
-                if (!partIndexMap.TryGetValue(i, out var placedPart))
+                var partIndex = template.Parts.IndexOf(templatePart);
+                if (!partIndexToEntityId.TryGetValue(partIndex, out var childPartId))
                     continue;
 
                 foreach (var connection in templatePart.Connections)
                 {
-                    // Validate anchor index
-                    if (connection.AnchorIndex < 0 || connection.AnchorIndex >= placedPart.Anchors.Count)
+                    if (!partIndexToEntityId.TryGetValue(connection.ConnectedPartIndex, out var parentPartId))
                         continue;
 
-                    // Find connected part
-                    if (!partIndexMap.TryGetValue(connection.ConnectedPartIndex, out var connectedPart))
-                        continue;
+                    // Use AttachPart to create proper connection
+                    var attachRequest = new AttachPartRequest(
+                        _currentItem.ItemId,
+                        parentPartId,
+                        childPartId,
+                        AnchorKind.Major, // Template doesn't store kind, default to Major
+                        null
+                    );
 
-                    // Validate connected anchor index
-                    if (connection.ConnectedAnchorIndex < 0 || connection.ConnectedAnchorIndex >= connectedPart.Anchors.Count)
-                        continue;
-
-                    // Restore connection
-                    var anchor = placedPart.Anchors[connection.AnchorIndex];
-                    anchor.ConnectedToPartId = connectedPart.Id;
-                    anchor.ConnectedToAnchorIndex = connection.ConnectedAnchorIndex;
+                    // This will properly validate and create the connection
+                    var result = _itemFacade.AttachPart(_currentItem, attachRequest, _definitionStore, _validationService, ctx);
+                    if (result.Validation.IsValid)
+                    {
+                        _currentItem = result.Item;
+                    }
                 }
             }
+
+            // Sync UI from loaded item
+            SyncUIFromItemInstance();
+            UpdateDerivedStats();
         }
 
         public void Update(GameTime gameTime)
@@ -196,8 +290,21 @@ namespace RandomDungeonFighter.Desktop.Screens
                 }
                 else if (_saveButtonRect.Contains(mousePos) && _currentItem != null)
                 {
-                    _onItemComplete(_currentItem);
-                    return;
+                    // Use Core's FinalizeItem before saving
+                    var ctx = CreateValidationContext();
+                    var result = _itemFacade.FinalizeItem(_currentItem, _definitionStore, _validationService, ctx);
+
+                    if (result.Validation.IsValid)
+                    {
+                        _onItemComplete(result.Item);
+                        return;
+                    }
+                    else
+                    {
+                        // Update validation errors for display
+                        UpdateValidationErrors(result.Validation);
+                        // Don't save - show errors to user
+                    }
                 }
                 else if (_addStructuralButtonRect.Contains(mousePos))
                 {
@@ -290,10 +397,24 @@ namespace RandomDungeonFighter.Desktop.Screens
                     CycleMaterial(_selectedPart);
                 }
                 // Delete = Remove part
-                if (keyboard.IsKeyDown(Keys.Delete))
+                if (keyboard.IsKeyDown(Keys.Delete) && _selectedPart != null)
                 {
-                    _placedParts.Remove(_selectedPart);
+                    // Use Core's Detach service
+                    var ctx = CreateValidationContext();
+                    var result = _itemFacade.Detach(
+                        _currentItem,
+                        _selectedPart.Id,
+                        _definitionStore,
+                        _validationService,
+                        ctx
+                    );
+
+                    _currentItem = result.Item;
                     _selectedPart = null;
+                    
+                    // Sync UI from Core result
+                    SyncUIFromItemInstance();
+                    UpdateDerivedStats();
                 }
             }
 
@@ -555,7 +676,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             var screenPos = CanvasToScreen(anchorWorldPos);
 
             // Draw a yellow pulsing circle around the snap target
-            var pulseSize = 12 + (int)(Math.Sin(DateTime.Now.Millisecond / 100.0) * 3);
+            var pulseSize = 12 + (int)(Math.Sin(DateTime.Now.Minute / 10.0) * 3);
             var snapRect = new Rectangle(
                 (int)(screenPos.X - pulseSize / 2),
                 (int)(screenPos.Y - pulseSize / 2),
@@ -791,19 +912,32 @@ namespace RandomDungeonFighter.Desktop.Screens
 
         private void AddPartToCanvas(PartDefStub partDef, Vector2 position)
         {
-            var placedPart = new PlacedPart
+            // If item is empty, create with this as root part
+            if (_currentItem == null || _currentItem.Parts.Count == 0)
             {
-                Id = EntityId.New(),
-                Definition = partDef,
-                Position = position,
-                Rotation = 0,
-                Scale = 1.0f
-            };
+                var rootPart = CreatePartInstanceFromUI(partDef, position);
+                var result = _itemFacade.CreateEmptyItem(
+                    rootPart,
+                    new SchemaVersion(1),
+                    _definitionStore.DefinitionVersion
+                );
+                _currentItem = result.Item;
+            }
+            else
+            {
+                // Create new part instance
+                var newPart = CreatePartInstanceFromUI(partDef, position);
+                
+                // Add to item (not connected yet - user will snap it)
+                _currentItem.Parts[newPart.PartId] = newPart;
+            }
 
-            GenerateAnchors(placedPart);
-
-            _placedParts.Add(placedPart);
-            _selectedPart = placedPart;
+            // Sync UI
+            SyncUIFromItemInstance();
+            UpdateDerivedStats();
+            
+            // Select the newly added part
+            _selectedPart = _placedParts.LastOrDefault();
         }
 
         private void GenerateAnchors(PlacedPart part)
@@ -909,35 +1043,43 @@ namespace RandomDungeonFighter.Desktop.Screens
 
         private void SnapToAnchor(PlacedPart part, PlacedPart targetPart, AnchorPoint targetAnchor)
         {
-            // Move part to anchor position
+            // Move part to anchor position (visual feedback)
             var anchorWorldPos = GetAnchorWorldPosition(targetPart, targetAnchor);
             part.Position = anchorWorldPos;
 
-            // Create connection (we'll implement connection validation in a future step)
-            targetAnchor.ConnectedToPartId = part.Id;
-            
-            // Find the closest anchor on the dragged part to connect back
-            float closestDist = float.MaxValue;
-            AnchorPoint? closestAnchor = null;
-            
-            foreach (var anchor in part.Anchors)
-            {
-                if (anchor.ConnectedToPartId != null)
-                    continue;
-                    
-                var anchorPos = GetAnchorWorldPosition(part, anchor);
-                var dist = Vector2.Distance(anchorPos, anchorWorldPos);
-                
-                if (dist < closestDist)
-                {
-                    closestDist = dist;
-                    closestAnchor = anchor;
-                }
-            }
+            // Determine anchor kind from type
+            var anchorKind = targetAnchor.Type == AnchorType.Major 
+                ? AnchorKind.Major 
+                : AnchorKind.Augment;
 
-            if (closestAnchor != null)
+            // Use Core's AttachPart service
+            var attachRequest = new AttachPartRequest(
+                _currentItem.ItemId,
+                targetPart.Id,
+                part.Id,
+                anchorKind,
+                null // AnchorSlotId - will be determined by Core
+            );
+
+            var ctx = CreateValidationContext();
+            var result = _itemFacade.AttachPart(_currentItem, attachRequest, _definitionStore, _validationService, ctx);
+
+            if (result.Validation.IsValid)
             {
-                closestAnchor.ConnectedToPartId = targetPart.Id;
+                _currentItem = result.Item;
+                
+                // Sync UI from Core result
+                SyncUIFromItemInstance();
+                UpdateDerivedStats();
+            }
+            else
+            {
+                // Show validation errors if attachment failed
+                UpdateValidationErrors(result.Validation);
+                
+                // Revert visual position change
+                var originalPart = _currentItem.Parts[part.Id];
+                part.Position = new Vector2((float)originalPart.Transform.X, (float)originalPart.Transform.Y);
             }
         }
 
@@ -990,10 +1132,12 @@ namespace RandomDungeonFighter.Desktop.Screens
             if (materials.Count == 0)
                 return;
 
+            MaterialDef? newMaterial = null;
+
             if (part.AssignedMaterial == null)
             {
                 // Assign first material
-                part.AssignedMaterial = materials[0];
+                newMaterial = materials[0];
             }
             else
             {
@@ -1011,12 +1155,37 @@ namespace RandomDungeonFighter.Desktop.Screens
                 if (currentIndex >= 0)
                 {
                     var nextIndex = (currentIndex + 1) % materials.Count;
-                    part.AssignedMaterial = materials[nextIndex];
+                    newMaterial = materials[nextIndex];
                 }
                 else
                 {
                     // Material not found, assign first
-                    part.AssignedMaterial = materials[0];
+                    newMaterial = materials[0];
+                }
+            }
+
+            if (newMaterial != null)
+            {
+                // Update UI part
+                part.AssignedMaterial = newMaterial;
+
+                // Update Core PartInstance
+                if (_currentItem.Parts.TryGetValue(part.Id, out var partInstance))
+                {
+                    // Create new PartInstance with updated material (PartInstance is immutable)
+                    var updatedPart = new PartInstance(
+                        partInstance.PartId,
+                        partInstance.DefinitionId,
+                        newMaterial.Id, // Updated material
+                        partInstance.MQ,
+                        partInstance.AQ,
+                        partInstance.Transform,
+                        partInstance.Durability,
+                        partInstance.Instability
+                    );
+
+                    _currentItem.Parts[part.Id] = updatedPart;
+                    UpdateDerivedStats();
                 }
             }
         }
@@ -1080,6 +1249,128 @@ namespace RandomDungeonFighter.Desktop.Screens
 
             // Visual feedback that save succeeded (we'll enhance this later)
             // For now, the template is saved silently
+        }
+
+        /// <summary>
+        /// Creates a PartInstance from UI part data (used when adding new parts)
+        /// </summary>
+        private PartInstance CreatePartInstanceFromUI(PartDefStub partDef, Vector2 position)
+        {
+            // Find the first material by default (we can improve material selection later)
+            var defaultMaterialId = new DefinitionId("mat_iron");
+            var defaultMaterial = _materialService.GetMaterialById(defaultMaterialId);
+
+            return new PartInstance(
+                partId: EntityId.New(),
+                definitionId: new DefinitionId(partDef.Id),
+                materialId: defaultMaterial?.Id ?? new DefinitionId("mat_iron"),
+                mq: (int)(_manufacturingQuality * 100),
+                aq: (int)(_assemblyQuality * 100),
+                transform: new Transform2D(
+                    position.X,
+                    position.Y,
+                    0,
+                    1,
+                    1
+                ),
+                durability: new DurabilityState(1.0),
+                instability: new InstabilityState(0)
+            );
+        }
+
+        private void SyncUIFromItemInstance()
+        {
+            _placedParts.Clear();
+
+            if (_currentItem == null)
+                return;
+
+            var placedById = new Dictionary<EntityId, PlacedPart>();
+
+            foreach (var partInstance in _currentItem.Parts.Values)
+            {
+                var partDef = _partService.GetPartById(partInstance.DefinitionId.Value);
+                if (partDef == null)
+                    continue;
+
+                var placedPart = new PlacedPart
+                {
+                    Id = partInstance.PartId,
+                    Definition = partDef,
+                    Position = new Vector2((float)partInstance.Transform.X, (float)partInstance.Transform.Y),
+                    Rotation = (float)partInstance.Transform.RotationDeg,
+                    Scale = (float)partInstance.Transform.ScaleX,
+                    AssignedMaterial = _materialService.GetMaterialById(partInstance.MaterialId)
+                };
+
+                GenerateAnchors(placedPart);
+
+                _placedParts.Add(placedPart);
+                placedById[placedPart.Id] = placedPart;
+            }
+
+            foreach (var connection in _currentItem.Connections)
+            {
+                if (!placedById.TryGetValue(connection.ParentPartId, out var parentPart))
+                    continue;
+                if (!placedById.TryGetValue(connection.ChildPartId, out var childPart))
+                    continue;
+
+                var parentAnchorIndex = FindAvailableAnchorIndex(parentPart, connection.AnchorKind);
+                var childAnchorIndex = FindAvailableAnchorIndex(childPart, connection.AnchorKind);
+
+                if (parentAnchorIndex < 0 || childAnchorIndex < 0)
+                    continue;
+
+                var parentAnchor = parentPart.Anchors[parentAnchorIndex];
+                var childAnchor = childPart.Anchors[childAnchorIndex];
+
+                parentAnchor.ConnectedToPartId = childPart.Id;
+                parentAnchor.ConnectedToAnchorIndex = childAnchorIndex;
+
+                childAnchor.ConnectedToPartId = parentPart.Id;
+                childAnchor.ConnectedToAnchorIndex = parentAnchorIndex;
+            }
+        }
+
+        private int FindAvailableAnchorIndex(PlacedPart part, AnchorKind kind)
+        {
+            var targetType = kind == AnchorKind.Augment ? AnchorType.Augment : AnchorType.Major;
+
+            for (var i = 0; i < part.Anchors.Count; i++)
+            {
+                var anchor = part.Anchors[i];
+                if (anchor.Type == targetType && anchor.ConnectedToPartId == null)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        private void UpdateDerivedStats()
+        {
+            if (_currentItem == null)
+            {
+                _currentDerivedStats = null;
+                return;
+            }
+
+            _currentDerivedStats = _itemFacade.ComputeDerived(_currentItem, null, _definitionStore);
+        }
+
+        private void UpdateValidationErrors(ValidationResult validation)
+        {
+            _validationErrors = validation.Violations.ToList();
+        }
+
+        private ValidationContext CreateValidationContext()
+        {
+            return new ValidationContext(
+                GameMode.PvE,
+                _definitionStore.DefinitionVersion,
+                _definitionStore.Limits,
+                ValidationScope.Assembly
+            );
         }
     }
 }

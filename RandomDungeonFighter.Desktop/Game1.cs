@@ -3,7 +3,14 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Core.Dungeon;
 using RandomDungeonFighter.Core.Gameplay;
+using RandomDungeonFighter.Core.Items.Crafting;
+using RandomDungeonFighter.Core.Items.Crafting.Facade;
+using RandomDungeonFighter.Core.Items.Crafting.Queries;
 using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.Core.Items.Derived;
+using RandomDungeonFighter.Core.Items.Facade;
+using RandomDungeonFighter.Core.Items.Materials;
+using RandomDungeonFighter.Core.Items.Validation;
 using RandomDungeonFighter.Core.Networking;
 using RandomDungeonFighter.Core.Services;
 using RandomDungeonFighter.Core.Storage;
@@ -30,6 +37,13 @@ namespace RandomDungeonFighter.Desktop
         private readonly StubMaterialDefinitionService _materialService = new();
         private readonly TemplateStorageService _templateStorage = new();
         private readonly CraftingSession _craftingSession = new();
+        
+        // Core crafting services
+        private StubDefinitionStore? _definitionStore;
+        private SnapBuilderFacade? _snapFacade;
+        private ItemSystemFacade? _itemFacade;
+        private ValidationService? _validationService;
+
         private SpriteFont? _defaultFont;
 
         public Game1()
@@ -71,11 +85,38 @@ namespace RandomDungeonFighter.Desktop
                 _defaultFont = null;
             }
 
+            // Initialize Core crafting services
+            InitializeCraftingServices();
+
             _app.Flow.StateChanged += state => _screens.Set(CreateScreenForState(state));
 
             _ = _app.InitializeAsync();
 
             _app.Flow.GoToMainMenu();
+        }
+
+        private void InitializeCraftingServices()
+        {
+            // Create definition store from stub services
+            _definitionStore = new StubDefinitionStore(_partService, _materialService);
+            
+            // Create Core services
+            var materialAggregation = new MaterialAggregationService();
+            var assembly = new ItemAssemblyService();
+            _validationService = new ValidationService();
+            var derived = new DerivedStatsService(materialAggregation);
+            var query = new AssemblyQueryService();
+            
+            // Create facades
+            _snapFacade = new SnapBuilderFacade(query, assembly, _validationService, derived);
+            _itemFacade = new ItemSystemFacade(
+                assembly,
+                derived,
+                null, // IStructuralStressService - not needed for crafting UI
+                null, // IMagicCollapseService - not needed for crafting UI
+                null, // IEffectsEngine - not needed for crafting UI
+                null  // IItemSerializer - we'll use templates instead
+            );
         }
 
         private IScreen CreateScreenForState(GameFlowState state)
@@ -148,6 +189,10 @@ namespace RandomDungeonFighter.Desktop
                     _partService,
                     _materialService,
                     _templateStorage,
+                    _definitionStore!,
+                    _snapFacade!,
+                    _itemFacade!,
+                    _validationService!,
                     _craftingSession.SelectedPartForCanvas,
                     _craftingSession.SelectedTemplate,
                     item => { 
