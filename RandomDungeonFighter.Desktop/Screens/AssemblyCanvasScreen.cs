@@ -442,37 +442,4 @@ namespace RandomDungeonFighter.Desktop.Screens
             return (screenPos - _canvasCenter) / _canvasZoom;
         }
     }
-
-    /// <summary>
-    /// Represents a part placed on the assembly canvas
-    /// </summary>
-    public sealed class PlacedPart
-    {
-        public EntityId Id { get; set; }
-        public PartDefStub Definition { get; set; } = null!;
-        public Vector2 Position { get; set; }
-        public float Rotation { get; set; }
-        public float Scale { get; set; } = 1.0f;
-    }
-
-    /// <summary>
-    /// Helper struct for rectangle collision detection with floats
-    /// </summary>
-    public struct RectangleF
-    {
-        public float X, Y, Width, Height;
-
-        public RectangleF(float x, float y, float width, float height)
-        {
-            X = x;
-            Y = y;
-            Width = width;
-            Height = height;
-        }
-
-        public bool Contains(float x, float y)
-        {
-            return x >= X && x <= X + Width && y >= Y && y <= Y + Height;
-        }
-    }
 }
