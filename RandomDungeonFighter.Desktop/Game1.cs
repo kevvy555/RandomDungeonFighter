@@ -27,6 +27,7 @@ namespace RandomDungeonFighter.Desktop
         private readonly MultiplayerManager _multiplayer = new();
         private readonly GameAppController _app;
         private readonly StubPartDefinitionService _partService = new();
+        private readonly StubMaterialDefinitionService _materialService = new();
         private readonly CraftingSession _craftingSession = new();
         private SpriteFont? _defaultFont;
 
@@ -135,6 +136,7 @@ namespace RandomDungeonFighter.Desktop
                 GameFlowScreen.AssemblyCanvas => new AssemblyCanvasScreen(
                     _defaultFont,
                     _partService,
+                    _materialService,
                     _craftingSession.SelectedPartForCanvas,
                     item => { 
                         _craftingSession.Clear();

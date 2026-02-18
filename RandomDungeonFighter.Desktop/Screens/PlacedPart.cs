@@ -16,5 +16,6 @@ namespace RandomDungeonFighter.Desktop.Screens
         public float Rotation { get; set; }
         public float Scale { get; set; } = 1.0f;
         public List<AnchorPoint> Anchors { get; set; } = new();
+        public MaterialDef? AssignedMaterial { get; set; }
     }
 }

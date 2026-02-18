@@ -18,6 +18,7 @@ namespace RandomDungeonFighter.Desktop.Screens
     {
         private readonly SpriteFont _font;
         private readonly StubPartDefinitionService _partService;
+        private readonly StubMaterialDefinitionService _materialService;
         private readonly Action<ItemInstance> _onItemComplete;
         private readonly Action _onBack;
 
@@ -29,6 +30,7 @@ namespace RandomDungeonFighter.Desktop.Screens
 
         // UI State
         private MouseState _prevMouse;
+        private KeyboardState _prevKeyboard;
         private Vector2 _dragOffset;
         private Rectangle _canvasRect;
         private Rectangle _toolbarRect;
@@ -56,12 +58,14 @@ namespace RandomDungeonFighter.Desktop.Screens
         public AssemblyCanvasScreen(
             SpriteFont font,
             StubPartDefinitionService partService,
+            StubMaterialDefinitionService materialService,
             PartDefStub? initialPart,
             Action<ItemInstance> onItemComplete,
             Action onBack)
         {
             _font = font;
             _partService = partService;
+            _materialService = materialService;
             _onItemComplete = onItemComplete;
             _onBack = onBack;
 
@@ -160,6 +164,11 @@ namespace RandomDungeonFighter.Desktop.Screens
                 {
                     _selectedPart.Rotation += 1.0f * (float)gameTime.ElapsedGameTime.TotalSeconds * 100f;
                 }
+                // M = Cycle material
+                if (keyboard.IsKeyDown(Keys.M) && !_prevKeyboard.IsKeyDown(Keys.M))
+                {
+                    CycleMaterial(_selectedPart);
+                }
                 // Delete = Remove part
                 if (keyboard.IsKeyDown(Keys.Delete))
                 {
@@ -169,6 +178,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             }
 
             _prevMouse = mouse;
+            _prevKeyboard = keyboard;
         }
 
         public void Draw(GameTime gameTime, SpriteBatch spriteBatch)
@@ -466,26 +476,49 @@ namespace RandomDungeonFighter.Desktop.Screens
             var yOffset = startPos.Y;
             var lineHeight = 25;
 
-            var properties = new[]
-            {
-                $"Name: {_selectedPart.Definition.Name}",
-                $"Category: {_selectedPart.Definition.Category}",
-                $"Position: ({_selectedPart.Position.X:F0}, {_selectedPart.Position.Y:F0})",
-                $"Rotation: {_selectedPart.Rotation:F1}°",
-                $"Scale: {_selectedPart.Scale:F2}x",
-                $"Size: {_selectedPart.Definition.DefaultWidth:F0} x {_selectedPart.Definition.DefaultHeight:F0}",
-                "",
-                "Controls:",
-                "• Drag to move",
-                "• R to rotate",
-                "• Delete to remove"
-            };
-
-            foreach (var prop in properties)
-            {
-                spriteBatch.DrawString(_font, prop, new Vector2(startPos.X, yOffset), Color.LightGray);
-                yOffset += lineHeight;
-            }
+            // Part info
+            spriteBatch.DrawString(_font, $"Name: {_selectedPart.Definition.Name}", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, $"Category: {_selectedPart.Definition.Category}", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, $"Position: ({_selectedPart.Position.X:F0}, {_selectedPart.Position.Y:F0})", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, $"Rotation: {_selectedPart.Rotation:F1}°", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            yOffset += 10; // Spacing
+            
+            // Material assignment section
+            spriteBatch.DrawString(_font, "Material:", new Vector2(startPos.X, yOffset), Color.White);
+            yOffset += lineHeight;
+            
+            var materialText = _selectedPart.AssignedMaterial != null 
+                ? _selectedPart.AssignedMaterial.DisplayName 
+                : "None (Click to assign)";
+            var materialColor = _selectedPart.AssignedMaterial != null ? Color.Cyan : Color.Gray;
+            
+            spriteBatch.DrawString(_font, $"  {materialText}", new Vector2(startPos.X, yOffset), materialColor);
+            yOffset += lineHeight;
+            
+            yOffset += 10; // Spacing
+            
+            // Controls
+            spriteBatch.DrawString(_font, "Controls:", new Vector2(startPos.X, yOffset), Color.White);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, "• Drag to move", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, "• R to rotate", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, "• Delete to remove", new Vector2(startPos.X, yOffset), Color.LightGray);
+            yOffset += lineHeight;
+            
+            spriteBatch.DrawString(_font, "• M to change material", new Vector2(startPos.X, yOffset), Color.LightGray);
         }
 
         private void DrawStatusBar(SpriteBatch spriteBatch, Viewport viewport)
@@ -720,6 +753,43 @@ namespace RandomDungeonFighter.Desktop.Screens
 
                 // Recursively update parts connected to this part
                 UpdateConnectedPartPositions(connectedPart, delta, visited);
+            }
+        }
+
+        private void CycleMaterial(PlacedPart part)
+        {
+            var materials = _materialService.GetAllMaterials();
+            if (materials.Count == 0)
+                return;
+
+            if (part.AssignedMaterial == null)
+            {
+                // Assign first material
+                part.AssignedMaterial = materials[0];
+            }
+            else
+            {
+                // Find current material index and move to next
+                var currentIndex = -1;
+                for (int i = 0; i < materials.Count; i++)
+                {
+                    if (materials[i].Id == part.AssignedMaterial.Id)
+                    {
+                        currentIndex = i;
+                        break;
+                    }
+                }
+
+                if (currentIndex >= 0)
+                {
+                    var nextIndex = (currentIndex + 1) % materials.Count;
+                    part.AssignedMaterial = materials[nextIndex];
+                }
+                else
+                {
+                    // Material not found, assign first
+                    part.AssignedMaterial = materials[0];
+                }
             }
         }
     }
