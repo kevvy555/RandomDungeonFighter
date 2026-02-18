@@ -44,6 +44,11 @@ namespace RandomDungeonFighter.Desktop.Screens
         private int _finishingIndex = 0;
         private int _augmentIndex = 0;
 
+        // Snap detection
+        private const float SnapDistance = 20f; // Distance in canvas units for snap
+        private PlacedPart? _snapTargetPart;
+        private AnchorPoint? _snapTargetAnchor;
+
         // Canvas rendering
         private Vector2 _canvasCenter;
         private float _canvasZoom = 1.0f;
@@ -121,11 +126,29 @@ namespace RandomDungeonFighter.Desktop.Screens
             if (mouse.LeftButton == ButtonState.Pressed && _draggedPart != null)
             {
                 var canvasPos = ScreenToCanvas(mousePos);
-                _draggedPart.Position = canvasPos - _dragOffset;
+                var newPosition = canvasPos - _dragOffset;
+                var delta = newPosition - _draggedPart.Position;
+                
+                // Move the dragged part
+                _draggedPart.Position = newPosition;
+                
+                // Move all connected parts
+                UpdateConnectedPartPositions(_draggedPart, delta, new HashSet<EntityId> { _draggedPart.Id });
+                
+                // Check for snap targets
+                FindSnapTarget(_draggedPart);
             }
             else if (mouse.LeftButton == ButtonState.Released && _draggedPart != null)
             {
+                // Apply snap if found
+                if (_snapTargetPart != null && _snapTargetAnchor != null)
+                {
+                    SnapToAnchor(_draggedPart, _snapTargetPart, _snapTargetAnchor);
+                }
+                
                 _draggedPart = null;
+                _snapTargetPart = null;
+                _snapTargetAnchor = null;
             }
 
             // Handle keyboard shortcuts
@@ -221,6 +244,12 @@ namespace RandomDungeonFighter.Desktop.Screens
             foreach (var part in _placedParts)
             {
                 DrawPart(spriteBatch, part, part == _selectedPart);
+            }
+
+            // Draw snap preview if hovering near anchor
+            if (_snapTargetPart != null && _snapTargetAnchor != null)
+            {
+                DrawSnapPreview(spriteBatch);
             }
 
             // Canvas border
@@ -384,19 +413,23 @@ namespace RandomDungeonFighter.Desktop.Screens
             }
         }
 
-        private Vector2 GetAnchorWorldPosition(PlacedPart part, AnchorPoint anchor)
+        private void DrawSnapPreview(SpriteBatch spriteBatch)
         {
-            // Rotate the local anchor position by the part's rotation
-            var radians = MathHelper.ToRadians(part.Rotation);
-            var cos = (float)Math.Cos(radians);
-            var sin = (float)Math.Sin(radians);
+            if (_snapTargetPart == null || _snapTargetAnchor == null)
+                return;
 
-            var rotatedX = anchor.LocalPosition.X * cos - anchor.LocalPosition.Y * sin;
-            var rotatedY = anchor.LocalPosition.X * sin + anchor.LocalPosition.Y * cos;
+            var anchorWorldPos = GetAnchorWorldPosition(_snapTargetPart, _snapTargetAnchor);
+            var screenPos = CanvasToScreen(anchorWorldPos);
 
-            return new Vector2(
-                part.Position.X + rotatedX,
-                part.Position.Y + rotatedY);
+            // Draw a yellow pulsing circle around the snap target
+            var pulseSize = 12 + (int)(Math.Sin(DateTime.Now.Millisecond / 100.0) * 3);
+            var snapRect = new Rectangle(
+                (int)(screenPos.X - pulseSize / 2),
+                (int)(screenPos.Y - pulseSize / 2),
+                pulseSize,
+                pulseSize);
+
+            CraftingUIHelpers.DrawButton(spriteBatch, snapRect, string.Empty, _font, Color.Yellow * 0.7f);
         }
 
         private void DrawPropertiesPanel(SpriteBatch spriteBatch, Viewport viewport)
@@ -579,6 +612,115 @@ namespace RandomDungeonFighter.Desktop.Screens
         private Vector2 ScreenToCanvas(Vector2 screenPos)
         {
             return (screenPos - _canvasCenter) / _canvasZoom;
+        }
+
+        private void FindSnapTarget(PlacedPart draggedPart)
+        {
+            _snapTargetPart = null;
+            _snapTargetAnchor = null;
+
+            float closestDistance = SnapDistance;
+
+            // Check all other parts for nearby anchors
+            foreach (var otherPart in _placedParts)
+            {
+                if (otherPart == draggedPart)
+                    continue;
+
+                foreach (var anchor in otherPart.Anchors)
+                {
+                    // Skip already connected anchors
+                    if (anchor.ConnectedToPartId != null)
+                        continue;
+
+                    var anchorWorldPos = GetAnchorWorldPosition(otherPart, anchor);
+                    var distance = Vector2.Distance(draggedPart.Position, anchorWorldPos);
+
+                    if (distance < closestDistance)
+                    {
+                        closestDistance = distance;
+                        _snapTargetPart = otherPart;
+                        _snapTargetAnchor = anchor;
+                    }
+                }
+            }
+        }
+
+        private void SnapToAnchor(PlacedPart part, PlacedPart targetPart, AnchorPoint targetAnchor)
+        {
+            // Move part to anchor position
+            var anchorWorldPos = GetAnchorWorldPosition(targetPart, targetAnchor);
+            part.Position = anchorWorldPos;
+
+            // Create connection (we'll implement connection validation in a future step)
+            targetAnchor.ConnectedToPartId = part.Id;
+            
+            // Find the closest anchor on the dragged part to connect back
+            float closestDist = float.MaxValue;
+            AnchorPoint? closestAnchor = null;
+            
+            foreach (var anchor in part.Anchors)
+            {
+                if (anchor.ConnectedToPartId != null)
+                    continue;
+                    
+                var anchorPos = GetAnchorWorldPosition(part, anchor);
+                var dist = Vector2.Distance(anchorPos, anchorWorldPos);
+                
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    closestAnchor = anchor;
+                }
+            }
+
+            if (closestAnchor != null)
+            {
+                closestAnchor.ConnectedToPartId = targetPart.Id;
+            }
+        }
+
+        private Vector2 GetAnchorWorldPosition(PlacedPart part, AnchorPoint anchor)
+        {
+            // Rotate the local anchor position by the part's rotation
+            var radians = MathHelper.ToRadians(part.Rotation);
+            var cos = (float)Math.Cos(radians);
+            var sin = (float)Math.Sin(radians);
+
+            var rotatedX = anchor.LocalPosition.X * cos - anchor.LocalPosition.Y * sin;
+            var rotatedY = anchor.LocalPosition.X * sin + anchor.LocalPosition.Y * cos;
+
+            return new Vector2(
+                part.Position.X + rotatedX,
+                part.Position.Y + rotatedY);
+        }
+
+        private void UpdateConnectedPartPositions(PlacedPart movedPart, Vector2 delta, HashSet<EntityId> visited)
+        {
+            // Find all parts connected to this one
+            foreach (var anchor in movedPart.Anchors)
+            {
+                if (anchor.ConnectedToPartId == null)
+                    continue;
+
+                // Skip if we've already moved this part (prevents infinite recursion)
+                if (visited.Contains(anchor.ConnectedToPartId.Value))
+                    continue;
+
+                // Find the connected part
+                var connectedPart = _placedParts.Find(p => p.Id == anchor.ConnectedToPartId.Value);
+                if (connectedPart == null)
+                    continue;
+
+                // Mark as visited
+                visited.Add(connectedPart.Id);
+
+                // Move the connected part by the same delta
+                connectedPart.Position += delta;
+
+                // Recursively update parts connected to this part
+                UpdateConnectedPartPositions(connectedPart, delta, visited);
+            }
         }
     }
 }
