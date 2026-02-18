@@ -314,6 +314,9 @@ namespace RandomDungeonFighter.Desktop.Screens
             var labelSize = _font.MeasureString(labelText);
             var labelPos = new Vector2(screenPos.X - labelSize.X / 2, screenPos.Y - height / 2 - 20);
             spriteBatch.DrawString(_font, labelText, labelPos, Color.White);
+
+            // Draw anchor points
+            DrawAnchors(spriteBatch, part, isSelected);
         }
 
         private Vector2[] GetRotatedRectangleCorners(Vector2 center, float width, float height, float degrees)
@@ -340,6 +343,60 @@ namespace RandomDungeonFighter.Desktop.Screens
                 point.X * cos - point.Y * sin + center.X,
                 point.X * sin + point.Y * cos + center.Y
             );
+        }
+
+        private void DrawAnchors(SpriteBatch spriteBatch, PlacedPart part, bool isSelected)
+        {
+            foreach (var anchor in part.Anchors)
+            {
+                var worldPos = GetAnchorWorldPosition(part, anchor);
+                var screenPos = CanvasToScreen(worldPos);
+
+                // Anchor color based on type
+                var anchorColor = anchor.Type == AnchorType.Major 
+                    ? new Color(255, 200, 0)  // Gold for major
+                    : new Color(100, 200, 255); // Cyan for augment
+
+                // Draw slightly larger if part is selected
+                var anchorSize = isSelected ? 6 : 4;
+                
+                // Draw anchor as a small circle (using a filled rectangle as approximation)
+                var anchorRect = new Rectangle(
+                    (int)(screenPos.X - anchorSize / 2),
+                    (int)(screenPos.Y - anchorSize / 2),
+                    anchorSize,
+                    anchorSize);
+                
+                CraftingUIHelpers.DrawButton(spriteBatch, anchorRect, string.Empty, _font, anchorColor);
+
+                // Draw connection indicator if connected
+                if (anchor.ConnectedToPartId != null)
+                {
+                    var connectedColor = Color.Lime;
+                    var connectedRect = new Rectangle(
+                        (int)(screenPos.X - anchorSize / 2 - 2),
+                        (int)(screenPos.Y - anchorSize / 2 - 2),
+                        anchorSize + 4,
+                        anchorSize + 4);
+                    
+                    CraftingUIHelpers.DrawButton(spriteBatch, connectedRect, string.Empty, _font, connectedColor * 0.5f);
+                }
+            }
+        }
+
+        private Vector2 GetAnchorWorldPosition(PlacedPart part, AnchorPoint anchor)
+        {
+            // Rotate the local anchor position by the part's rotation
+            var radians = MathHelper.ToRadians(part.Rotation);
+            var cos = (float)Math.Cos(radians);
+            var sin = (float)Math.Sin(radians);
+
+            var rotatedX = anchor.LocalPosition.X * cos - anchor.LocalPosition.Y * sin;
+            var rotatedY = anchor.LocalPosition.X * sin + anchor.LocalPosition.Y * cos;
+
+            return new Vector2(
+                part.Position.X + rotatedX,
+                part.Position.Y + rotatedY);
         }
 
         private void DrawPropertiesPanel(SpriteBatch spriteBatch, Viewport viewport)
@@ -449,8 +506,53 @@ namespace RandomDungeonFighter.Desktop.Screens
                 Scale = 1.0f
             };
 
+            GenerateAnchors(placedPart);
+
             _placedParts.Add(placedPart);
             _selectedPart = placedPart;
+        }
+
+        private void GenerateAnchors(PlacedPart part)
+        {
+            part.Anchors.Clear();
+            var width = part.Definition.DefaultWidth * part.Scale;
+            var height = part.Definition.DefaultHeight * part.Scale;
+
+            // Generate major anchors along the length (top and bottom for vertical parts)
+            for (int i = 0; i < part.Definition.MajorAnchorCount; i++)
+            {
+                var t = part.Definition.MajorAnchorCount > 1 
+                    ? i / (float)(part.Definition.MajorAnchorCount - 1) 
+                    : 0.5f;
+                
+                var localY = (float)(-height / 2 + height * t);
+                
+                part.Anchors.Add(new AnchorPoint
+                {
+                    Type = AnchorType.Major,
+                    LocalPosition = new Vector2(0, localY)
+                });
+            }
+
+            // Generate augment anchors distributed around the part perimeter
+            for (int i = 0; i < part.Definition.AugmentAnchorCount; i++)
+            {
+                // Distribute evenly around circle, starting at 45 degrees offset
+                var angle = (MathHelper.PiOver4) + (i / (float)part.Definition.AugmentAnchorCount) * MathHelper.TwoPi;
+                
+                // Place anchors slightly outside the part boundary
+                var radiusX = (float)(width / 2 + 8);  // 8 pixels outside
+                var radiusY = (float)(height / 2 + 8);
+                
+                var localX = (float)(Math.Cos(angle) * radiusX);
+                var localY = (float)(Math.Sin(angle) * radiusY);
+                
+                part.Anchors.Add(new AnchorPoint
+                {
+                    Type = AnchorType.Augment,
+                    LocalPosition = new Vector2(localX, localY)
+                });
+            }
         }
 
         private void AddPartByCategory(PartCategory category, ref int cycleIndex)
