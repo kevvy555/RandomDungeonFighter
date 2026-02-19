@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
+
+namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
+{
+    /// <summary>
+    /// Stub service for part definitions until real data is available.
+    /// Provides sample parts for testing the crafting UI.
+    /// </summary>
+    public sealed class StubPartDefinitionService
+    {
+        private readonly List<PartAuthoringDefinition> _parts = new();
+        private readonly PartLibraryStorage _storage;
+
+        public StubPartDefinitionService()
+            : this(new PartLibraryStorage(PartLibraryStorage.GetDefaultPath()))
+        {
+        }
+
+        public StubPartDefinitionService(PartLibraryStorage storage)
+        {
+            _storage = storage;
+            LoadFromStorage();
+        }
+
+        public event Action? PartsChanged;
+
+        public IReadOnlyList<PartAuthoringDefinition> GetAllParts() => _parts;
+
+        public IReadOnlyList<PartAuthoringDefinition> GetPartsByCategory(PartCategory category)
+            => _parts.Where(p => p.Category == category).ToList();
+
+        public PartAuthoringDefinition? GetPartById(string id)
+            => _parts.FirstOrDefault(p => p.Id.Value == id);
+
+        public IReadOnlyList<PartDef> GetAllPartDefs()
+            => _parts.Select(p => p.ToPartDef()).ToList();
+
+        public void SavePart(PartAuthoringDefinition part)
+        {
+            var existingIndex = _parts.FindIndex(p => p.Id == part.Id);
+            if (existingIndex >= 0)
+                _parts[existingIndex] = part;
+            else
+                _parts.Add(part);
+
+            Persist();
+        }
+
+        public void DeletePart(DefinitionId id)
+        {
+            _parts.RemoveAll(p => p.Id == id);
+            Persist();
+        }
+
+        public void Reload()
+        {
+            LoadFromStorage();
+            PartsChanged?.Invoke();
+        }
+
+        private void LoadFromStorage()
+        {
+            _parts.Clear();
+            _parts.AddRange(_storage.Load());
+
+            if (_parts.Count == 0)
+            {
+                InitializeSampleParts();
+                Persist();
+            }
+        }
+
+        private void Persist()
+        {
+            _storage.Save(_parts);
+            PartsChanged?.Invoke();
+        }
+
+        private void InitializeSampleParts()
+        {
+            // Structural parts
+            _parts.Add(CreateDefaultPart(
+                id: "struct_pole_short",
+                name: "Short Pole",
+                category: PartCategory.Structural,
+                width: 10,
+                height: 100,
+                majorAnchors: 2,
+                augmentAnchors: 1));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_pole_long",
+                name: "Long Pole",
+                category: PartCategory.Structural,
+                width: 12,
+                height: 200,
+                majorAnchors: 2,
+                augmentAnchors: 2));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_handle",
+                name: "Handle",
+                category: PartCategory.Structural,
+                width: 15,
+                height: 60,
+                majorAnchors: 2,
+                augmentAnchors: 1));
+
+            // Finishing parts
+            _parts.Add(CreateDefaultPart(
+                id: "finish_blade_short",
+                name: "Short Blade",
+                category: PartCategory.Finishing,
+                width: 30,
+                height: 80,
+                majorAnchors: 1,
+                augmentAnchors: 2));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_blade_long",
+                name: "Long Blade",
+                category: PartCategory.Finishing,
+                width: 35,
+                height: 150,
+                majorAnchors: 1,
+                augmentAnchors: 3));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_axe_head",
+                name: "Axe Head",
+                category: PartCategory.Finishing,
+                width: 50,
+                height: 60,
+                majorAnchors: 1,
+                augmentAnchors: 1));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_spear_point",
+                name: "Spear Point",
+                category: PartCategory.Finishing,
+                width: 20,
+                height: 40,
+                majorAnchors: 1,
+                augmentAnchors: 1));
+
+            // Augment parts
+            _parts.Add(CreateDefaultPart(
+                id: "aug_gem_small",
+                name: "Small Gem",
+                category: PartCategory.Augment,
+                width: 8,
+                height: 8,
+                majorAnchors: 0,
+                augmentAnchors: 0));
+
+            _parts.Add(CreateDefaultPart(
+                id: "aug_spike",
+                name: "Spike",
+                category: PartCategory.Augment,
+                width: 5,
+                height: 15,
+                majorAnchors: 0,
+                augmentAnchors: 0));
+
+            _parts.Add(CreateDefaultPart(
+                id: "aug_rune_slot",
+                name: "Rune Slot",
+                category: PartCategory.Augment,
+                width: 10,
+                height: 10,
+                majorAnchors: 0,
+                augmentAnchors: 1));
+        }
+
+        private static PartAuthoringDefinition CreateDefaultPart(
+            string id,
+            string name,
+            PartCategory category,
+            double width,
+            double height,
+            int majorAnchors,
+            int augmentAnchors)
+        {
+            var anchors = new List<AnchorAuthoringDef>();
+
+            for (int i = 0; i < majorAnchors; i++)
+            {
+                var t = majorAnchors > 1 ? i / (double)(majorAnchors - 1) : 0.5;
+                anchors.Add(new AnchorAuthoringDef(
+                    AnchorSlotId: $"major_{i}",
+                    Kind: AnchorKind.Major,
+                    NormalizedX: 0.5,
+                    NormalizedY: t,
+                    AllowsMultipleChildren: false,
+                    MaxChildren: 1));
+            }
+
+            for (int i = 0; i < augmentAnchors; i++)
+            {
+                var angle = (Math.PI / 4) + (i / (double)augmentAnchors) * (Math.PI * 2);
+                var x = 0.5 + (Math.Cos(angle) * 0.5);
+                var y = 0.5 + (Math.Sin(angle) * 0.5);
+                anchors.Add(new AnchorAuthoringDef(
+                    AnchorSlotId: $"augment_{i}",
+                    Kind: AnchorKind.Augment,
+                    NormalizedX: x,
+                    NormalizedY: y,
+                    AllowsMultipleChildren: false,
+                    MaxChildren: 1));
+            }
+
+            return new PartAuthoringDefinition(
+                Id: new DefinitionId(id),
+                DisplayName: name,
+                Category: category,
+                DefaultWidth: width,
+                DefaultHeight: height,
+                Anchors: anchors,
+                DefaultSprite: null);
+        }
+    }
+}

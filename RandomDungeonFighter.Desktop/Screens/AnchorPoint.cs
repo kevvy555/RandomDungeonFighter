@@ -1,5 +1,5 @@
 using Microsoft.Xna.Framework;
-using RandomDungeonFighter.Core.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {

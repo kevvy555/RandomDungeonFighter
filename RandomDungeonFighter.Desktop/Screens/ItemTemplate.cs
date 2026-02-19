@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {

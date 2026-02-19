@@ -1,6 +1,6 @@
 using System;
 using Microsoft.Xna.Framework.Content;
-using RandomDungeonFighter.Core.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Debugging;
 
 namespace RandomDungeonFighter.Desktop;
 

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Core.Input;
+using RandomDungeonFighter.CoreGameEngine.Input;
 
 namespace RandomDungeonFighter.Desktop.Input;
 

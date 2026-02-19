@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.Desktop.UI;
 
 namespace RandomDungeonFighter.Desktop.Screens
@@ -172,7 +172,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             }
 
             // Part label (always upright, not rotated)
-            var labelText = $"{part.Definition.Name} ({part.Rotation:F0}°)";
+            var labelText = $"{part.Definition.DisplayName} ({part.Rotation:F0}°)";
             var labelSize = _font.MeasureString(labelText);
             var labelPos = new Vector2(screenPos.X - labelSize.X / 2, screenPos.Y - displayHeight / 2 - 20);
             spriteBatch.DrawString(_font, labelText, labelPos, Color.White);
@@ -445,7 +445,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             var smallLineHeight = 20;
 
             // Part basics
-            spriteBatch.DrawString(_font, $"Part: {_selectedPart.Definition.Name}", new Vector2(startPos.X, yOffset), Color.LightGray);
+            spriteBatch.DrawString(_font, $"Part: {_selectedPart.Definition.DisplayName}", new Vector2(startPos.X, yOffset), Color.LightGray);
             yOffset += lineHeight;
             
             spriteBatch.DrawString(_font, $"Category: {_selectedPart.Definition.Category}", new Vector2(startPos.X, yOffset), Color.LightGray);

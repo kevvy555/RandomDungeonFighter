@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Crafting;
-using RandomDungeonFighter.Core.Items.Definitions;
-using RandomDungeonFighter.Core.Items.Instances;
-using RandomDungeonFighter.Core.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {
@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.Desktop.Screens
     /// </summary>
     public sealed partial class AssemblyCanvasScreen : IScreen
     {
-        private void InitializeItem(PartDefStub? initialPart, ItemTemplate? template)
+        private void InitializeItem(PartAuthoringDefinition? initialPart, ItemTemplate? template)
         {
             // Load from template if provided
             if (template != null)

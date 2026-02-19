@@ -4,8 +4,8 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.Desktop.UI;
 
 namespace RandomDungeonFighter.Desktop.Screens
@@ -18,15 +18,15 @@ namespace RandomDungeonFighter.Desktop.Screens
     {
         private readonly SpriteFont _font;
         private readonly StubPartDefinitionService _partService;
-        private readonly Action<PartDefStub> _onPartSelected;
+        private readonly Action<PartAuthoringDefinition> _onPartSelected;
         private readonly Action _onBack;
         private readonly ControlDrawer _controlDrawer = new();
 
         private MouseState _prevMouse;
         private PartCategory _selectedCategory = PartCategory.Structural;
         private string _searchText = string.Empty;
-        private PartDefStub? _hoveredPart;
-        private List<PartDefStub> _filteredParts = new();
+        private PartAuthoringDefinition? _hoveredPart;
+        private List<PartAuthoringDefinition> _filteredParts = new();
 
         // UI Regions
         private Rectangle _backButtonRect;
@@ -39,7 +39,7 @@ namespace RandomDungeonFighter.Desktop.Screens
         public PartLibraryScreen(
             SpriteFont font,
             StubPartDefinitionService partService,
-            Action<PartDefStub> onPartSelected,
+            Action<PartAuthoringDefinition> onPartSelected,
             Action onBack)
         {
             _font = font;
@@ -181,7 +181,7 @@ namespace RandomDungeonFighter.Desktop.Screens
 
                 // Part name
                 var namePos = new Vector2(itemRect.X + 10, itemRect.Y + 5);
-                spriteBatch.DrawString(_font, part.Name, namePos, Color.White);
+                spriteBatch.DrawString(_font, part.DisplayName, namePos, Color.White);
 
                 // Part category badge
                 var categoryText = $"[{part.Category}]";
@@ -189,8 +189,11 @@ namespace RandomDungeonFighter.Desktop.Screens
                 var categoryPos = new Vector2(itemRect.Right - categorySize.X - 10, itemRect.Y + 5);
                 spriteBatch.DrawString(_font, categoryText, categoryPos, Color.LightGray);
 
+                var majorAnchors = part.Anchors.Count(a => a.Kind == AnchorKind.Major);
+                var augmentAnchors = part.Anchors.Count(a => a.Kind == AnchorKind.Augment);
+
                 // Part info
-                var infoText = $"{part.DefaultWidth:F0}x{part.DefaultHeight:F0} | Anchors: {part.MajorAnchorCount}M / {part.AugmentAnchorCount}A";
+                var infoText = $"{part.DefaultWidth:F0}x{part.DefaultHeight:F0} | Anchors: {majorAnchors}M / {augmentAnchors}A";
                 var infoPos = new Vector2(itemRect.X + 10, itemRect.Y + 30);
                 spriteBatch.DrawString(_font, infoText, infoPos, Color.LightGray);
             }
@@ -210,22 +213,24 @@ namespace RandomDungeonFighter.Desktop.Screens
             CraftingUIHelpers.DrawButton(spriteBatch, previewRect, string.Empty, _font, Color.DarkSlateBlue);
 
             // Preview header
-            var headerText = $"Preview: {_hoveredPart.Name}";
+            var headerText = $"Preview: {_hoveredPart.DisplayName}";
             var headerPos = new Vector2(previewRect.X + 10, previewRect.Y + 10);
             spriteBatch.DrawString(_font, headerText, headerPos, Color.White);
 
-            // Description
+            // Description placeholder
             var descPos = new Vector2(previewRect.X + 10, previewRect.Y + 40);
-            spriteBatch.DrawString(_font, _hoveredPart.Description, descPos, Color.LightGray);
+            spriteBatch.DrawString(_font, "Custom part", descPos, Color.LightGray);
 
             // Properties
             var propsY = previewRect.Y + 80;
+            var majorAnchors = _hoveredPart.Anchors.Count(a => a.Kind == AnchorKind.Major);
+            var augmentAnchors = _hoveredPart.Anchors.Count(a => a.Kind == AnchorKind.Augment);
             var props = new[]
             {
                 $"Category: {_hoveredPart.Category}",
                 $"Size: {_hoveredPart.DefaultWidth:F0} x {_hoveredPart.DefaultHeight:F0}",
-                $"Major Anchors: {_hoveredPart.MajorAnchorCount}",
-                $"Augment Anchors: {_hoveredPart.AugmentAnchorCount}"
+                $"Major Anchors: {majorAnchors}",
+                $"Augment Anchors: {augmentAnchors}"
             };
 
             for (int i = 0; i < props.Length; i++)
@@ -239,16 +244,14 @@ namespace RandomDungeonFighter.Desktop.Screens
             var scale = Math.Min(200 / _hoveredPart.DefaultWidth, 200 / _hoveredPart.DefaultHeight);
             var visualWidth = (int)(_hoveredPart.DefaultWidth * scale);
             var visualHeight = (int)(_hoveredPart.DefaultHeight * scale);
-            var visualX = previewRect.X + (previewRect.Width - visualWidth) / 2;
-            
-            var visualRect = new Rectangle(visualX, visualY, visualWidth, visualHeight);
-            CraftingUIHelpers.DrawButton(spriteBatch, visualRect, string.Empty, _font, Color.SteelBlue);
 
-            // Dimensions label
-            var dimText = $"{_hoveredPart.DefaultWidth:F0}x{_hoveredPart.DefaultHeight:F0}";
-            var dimSize = _font.MeasureString(dimText);
-            var dimPos = new Vector2(visualX + (visualWidth - dimSize.X) * 0.5f, visualY + visualHeight + 10);
-            spriteBatch.DrawString(_font, dimText, dimPos, Color.LightGray);
+            var visualRect = new Rectangle(
+                previewRect.X + (previewRect.Width - visualWidth) / 2,
+                (int)visualY,
+                visualWidth,
+                visualHeight);
+
+            CraftingUIHelpers.DrawButton(spriteBatch, visualRect, string.Empty, _font, Color.DarkGray);
         }
 
         private void DrawBackButton(SpriteBatch spriteBatch, Viewport viewport)
@@ -265,7 +268,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             if (!string.IsNullOrWhiteSpace(_searchText))
             {
                 _filteredParts = _filteredParts
-                    .Where(p => p.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase))
+                    .Where(p => p.DisplayName.Contains(_searchText, StringComparison.OrdinalIgnoreCase))
                     .ToList();
             }
         }

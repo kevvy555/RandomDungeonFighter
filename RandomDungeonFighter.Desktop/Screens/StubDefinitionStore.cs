@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {
@@ -17,7 +17,7 @@ namespace RandomDungeonFighter.Desktop.Screens
         private readonly Dictionary<DefinitionId, PartDef> _partDefs = new();
 
         public DefinitionVersion DefinitionVersion { get; } = new DefinitionVersion("v1.0");
-        
+
         public HardLimitsDef Limits { get; } = new HardLimitsDef(
             MaxTotalParts: 50,
             MaxStructuralParts: 20,
@@ -65,53 +65,16 @@ namespace RandomDungeonFighter.Desktop.Screens
         {
             _partService = partService;
             _materialService = materialService;
-            
-            // Convert stub parts to real PartDef format
-            ConvertStubParts();
+
+            RefreshPartDefs();
+            _partService.PartsChanged += RefreshPartDefs;
         }
 
-        private void ConvertStubParts()
+        private void RefreshPartDefs()
         {
-            foreach (var stubPart in _partService.GetAllParts())
-            {
-                // Create anchors based on stub's anchor counts
-                var anchors = new List<AnchorDef>();
-                
-                // Major anchors
-                for (int i = 0; i < stubPart.MajorAnchorCount; i++)
-                {
-                    anchors.Add(new AnchorDef(
-                        AnchorSlotId: $"major_{i}",
-                        Kind: AnchorKind.Major,
-                        AllowsMultipleChildren: false,
-                        MaxChildren: 1,
-                        Visual: null
-                    ));
-                }
-                
-                // Augment anchors
-                for (int i = 0; i < stubPart.AugmentAnchorCount; i++)
-                {
-                    anchors.Add(new AnchorDef(
-                        AnchorSlotId: $"augment_{i}",
-                        Kind: AnchorKind.Augment,
-                        AllowsMultipleChildren: false,
-                        MaxChildren: 1,
-                        Visual: null
-                    ));
-                }
-
-                var partDef = new PartDef(
-                    Id: new DefinitionId(stubPart.Id),
-                    DisplayName: stubPart.Name,
-                    Category: stubPart.Category,
-                    Anchors: anchors,
-                    Effects: Array.Empty<EffectBinding>(),
-                    DefaultSprite: null
-                );
-
+            _partDefs.Clear();
+            foreach (var partDef in _partService.GetAllPartDefs())
                 _partDefs[partDef.Id] = partDef;
-            }
         }
 
         public MaterialDef GetMaterial(DefinitionId id)

@@ -1,0 +1,104 @@
+using Microsoft.Xna.Framework;
+using Nez;
+using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
+
+namespace RandomDungeonFighter.GraphicsEngine
+{
+    public class Game1 : Core
+    {
+        public Game1() : base(
+            width: 1920,
+            height: 1080,
+            isFullScreen: false,
+            windowTitle: "Random Dungeon Fighter",
+            contentDirectory: "Content"
+        )
+        {
+        }
+
+        protected override void Initialize()
+        {
+            base.Initialize();
+
+            // Set the window to allow user resizing
+            Window.AllowUserResizing = true;
+            
+            // Enable mouse visibility (already set in Core, but can override)
+            IsMouseVisible = true;
+
+            // Start with the main menu scene
+            GoToMainMenu();
+        }
+
+        private void GoToMainMenu()
+        {
+            Scene = new MainMenuScene(
+                startSinglePlayer: OnStartSinglePlayer,
+                startMultiplayer: OnStartMultiplayer,
+                createSelectCharacter: OnCreateSelectCharacter,
+                openCrafting: OnOpenCrafting,
+                quit: Exit
+            );
+        }
+
+        private void OnStartSinglePlayer()
+        {
+            System.Diagnostics.Debug.WriteLine("Single Player clicked - not yet implemented");
+            // TODO: Navigate to single player scene
+        }
+
+        private void OnStartMultiplayer()
+        {
+            System.Diagnostics.Debug.WriteLine("Multiplayer clicked - not yet implemented");
+            // TODO: Navigate to multiplayer lobby scene
+        }
+
+        private void OnCreateSelectCharacter()
+        {
+            System.Diagnostics.Debug.WriteLine("Create/Select Character clicked - not yet implemented");
+            // TODO: Navigate to character selection scene
+        }
+
+        private void OnOpenCrafting()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Crafting Hub");
+            GoToCraftingHub();
+        }
+
+        private void GoToCraftingHub()
+        {
+            Scene = new CraftingHubScene(
+                onCreateNewItem: OnCreateNewItem,
+                onBrowseTemplates: OnBrowseTemplates,
+                onManageMaterials: OnManageMaterials,
+                onBuildParts: OnBuildParts,
+                onBack: GoToMainMenu
+            );
+        }
+
+        private void OnCreateNewItem()
+        {
+            System.Diagnostics.Debug.WriteLine("Create New Item clicked - not yet implemented");
+            // TODO: Navigate to assembly canvas
+        }
+
+        private void OnBrowseTemplates()
+        {
+            System.Diagnostics.Debug.WriteLine("Browse Templates clicked - not yet implemented");
+            // TODO: Navigate to template browser
+        }
+
+        private void OnManageMaterials()
+        {
+            System.Diagnostics.Debug.WriteLine("Manage Materials clicked - coming soon");
+            // TODO: Phase 4 - Material management
+        }
+
+        private void OnBuildParts()
+        {
+            System.Diagnostics.Debug.WriteLine("Build Parts clicked - not yet implemented");
+            // TODO: Navigate to part authoring
+        }
+    }
+}

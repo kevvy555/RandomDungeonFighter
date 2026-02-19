@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Core.Models;
-using RandomDungeonFighter.Core.Storage;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Storage;
 
 namespace RandomDungeonFighter.DAL.Storage;
 

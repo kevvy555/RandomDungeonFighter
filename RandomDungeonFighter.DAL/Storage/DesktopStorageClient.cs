@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using RandomDungeonFighter.Core.Models;
+using RandomDungeonFighter.CoreGameEngine.Models;
 
 namespace RandomDungeonFighter.DAL.Storage;
 

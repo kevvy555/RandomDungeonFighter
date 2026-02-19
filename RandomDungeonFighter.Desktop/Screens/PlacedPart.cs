@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {
@@ -11,7 +11,7 @@ namespace RandomDungeonFighter.Desktop.Screens
     public sealed class PlacedPart
     {
         public EntityId Id { get; set; }
-        public PartDefStub Definition { get; set; } = null!;
+        public PartAuthoringDefinition Definition { get; set; } = null!;
         public Vector2 Position { get; set; }
         public float Rotation { get; set; }
         public float Scale { get; set; } = 1.0f;

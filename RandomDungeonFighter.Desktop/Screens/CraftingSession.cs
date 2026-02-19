@@ -1,4 +1,4 @@
-using RandomDungeonFighter.Core.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {
@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.Desktop.Screens
     /// </summary>
     public sealed class CraftingSession
     {
-        public PartDefStub? SelectedPartForCanvas { get; set; }
+        public PartAuthoringDefinition? SelectedPartForCanvas { get; set; }
         public ItemTemplate? SelectedTemplate { get; set; }
 
         public void Clear()

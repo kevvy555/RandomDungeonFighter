@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+
+namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
+{
+    /// <summary>
+    /// Deterministic derived stats implementation.
+    /// Uses only stable inputs (parts, connections, transforms, materials, quality).
+    /// </summary>
+    public sealed class DerivedStatsService : IDerivedStatsService
+    {
+        private readonly IMaterialAggregationService _materials;
+
+        public DerivedStatsService(IMaterialAggregationService materials)
+        {
+            _materials = materials;
+        }
+
+        public ItemDerivedStats ComputeItem(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs)
+        {
+            // Compute per-part mass and COM
+            var partMass = new Dictionary<EntityId, double>();
+            double totalMass = 0.0;
+            double sumX = 0.0, sumY = 0.0;
+
+            foreach (var p in item.Parts.Values.OrderBy(p => p.PartId.Value))
+            {
+                var m = ComputePartMass(p, defs);
+                partMass[p.PartId] = m;
+                totalMass += m;
+                sumX += p.Transform.X * m;
+                sumY += p.Transform.Y * m;
+            }
+
+            if (totalMass <= 0.0) totalMass = 1e-9;
+
+            var comX = sumX / totalMass;
+            var comY = sumY / totalMass;
+
+            // Rotational inertia about COM (approx)
+            double inertia = 0.0;
+            double maxRadius = 0.0;
+            foreach (var p in item.Parts.Values)
+            {
+                var dx = p.Transform.X - comX;
+                var dy = p.Transform.Y - comY;
+                var r2 = dx * dx + dy * dy;
+                var m = partMass[p.PartId];
+                inertia += m * r2;
+                maxRadius = Math.Max(maxRadius, Math.Sqrt(r2));
+            }
+
+            // Complexity: bounded and deterministic
+            var cycles = CountCyclesApprox(item);
+            var complexity = Math.Clamp(
+                item.Parts.Count
+                + item.Connections.Count
+                + (cycles * 5),
+                0,
+                10_000);
+
+            // Handling demand: mass * leverage-ish * complexity factor
+            var leverage = Math.Max(0.25, maxRadius);
+            var complexityFactor = 1.0 + (complexity / 100.0);
+            var handling = totalMass * leverage * complexityFactor;
+
+            // Damage potential (heuristic until you wire in real contact-point/edge tagging):
+            // edgeMass is inferred by part id name tokens; otherwise fallback portion of mass.
+            var edgeMass = InferEdgeMass(item, defs, partMass);
+            var damagePotential = edgeMass + (totalMass * leverage);
+
+            // Attack speed factor relative to wielder strength (smooth)
+            var strength = GetStat(wielder, "strength", defaultValue: 50.0);
+            var handlingRatio = strength / Math.Max(1e-9, handling);
+            // allow >1 for fast/light weapons, clamp for sanity
+            var atkSpeedFactor = Clamp(0.05, 2.5, 0.25 + (handlingRatio * 1.25));
+
+            // Magic-dependent: placeholder until full magic energy flow is wired (set false by default)
+            var isMagicDependent = false;
+
+            // Estimated drains: placeholder; true values come from magic engine later.
+            var estDrainPerHit = 0.0;
+            var estPassiveDrainPerMin = 0.0;
+
+            // Instability risk indicator: rough proxy from complexity and mass
+            var instab = (int)Math.Clamp((complexity / 10) + (totalMass / 5), 0, defs.Limits.InstabilityMax);
+
+            return new ItemDerivedStats(
+                TotalMass: totalMass,
+                CenterOfMassX: comX,
+                CenterOfMassY: comY,
+                RotationalInertia: inertia,
+                ComplexityScore: complexity,
+                HandlingDemand: handling,
+                IsMagicDependent: isMagicDependent,
+                DamagePotential: damagePotential,
+                AttackSpeedFactor: atkSpeedFactor,
+                EstimatedLifeforceDrainPerHit: estDrainPerHit,
+                EstimatedPassiveDrainPerMinute: estPassiveDrainPerMin,
+                InstabilityRiskIndicator: instab
+            );
+        }
+
+        public EncumbranceDerived ComputeEncumbrance(
+            CharacterInstance character,
+            IEnumerable<ItemInstance> resolvedItems,
+            IDefinitionStore defs)
+        {
+            // Compute carried mass based on item derived mass.
+            var items = resolvedItems?.ToList() ?? new List<ItemInstance>();
+            double mass = 0.0;
+
+            foreach (var it in items)
+                mass += ComputeItem(it, character, defs).TotalMass;
+
+            var totalCarried = character.CurrentCarryMass + mass;
+            var cap = Math.Max(1e-9, character.MaxCarryMass);
+
+            var ratio = totalCarried / cap;
+
+            // Multipliers: simple curve. Ratios above 1 crush movement.
+            var moveMul = Clamp(0.05, 1.0, 1.0 / (1.0 + (ratio * ratio)));
+            var staminaMul = Clamp(0.10, 1.0, 1.0 / (1.0 + ratio));
+            var lifeforceMul = Clamp(0.25, 1.0, 1.0 / (1.0 + (ratio * 0.75)));
+
+            return new EncumbranceDerived(
+                TotalCarriedMass: totalCarried,
+                CarryCapacity: cap,
+                EncumbranceRatio: ratio,
+                MovementSpeedMultiplier: moveMul,
+                StaminaRegenMultiplier: staminaMul,
+                LifeforceRegenMultiplier: lifeforceMul
+            );
+        }
+
+        private double ComputePartMass(PartInstance part, IDefinitionStore defs)
+        {
+            // Option E: effective material props from primary + optional additives (none at runtime currently)
+            var agg = _materials.AggregateForPart(part, additionalMaterials: null, defs);
+
+            // Mass proxy: density * areaProxy (scaleX*scaleY) * baseVolume(=1)
+            var sx = Math.Abs(part.Transform.ScaleX);
+            var sy = Math.Abs(part.Transform.ScaleY);
+            var sizeProxy = Math.Max(1e-6, sx * sy);
+
+            var mass = agg.Effective.Density * sizeProxy;
+
+            // Apply hard max mass sanity (per-part bound derived from MaxItemMass)
+            mass = Math.Min(mass, defs.Limits.MaxItemMass);
+
+            return mass;
+        }
+
+        private static double InferEdgeMass(ItemInstance item, IDefinitionStore defs, Dictionary<EntityId, double> partMass)
+        {
+            double edge = 0.0;
+            foreach (var p in item.Parts.Values)
+            {
+                var id = p.DefinitionId.Value;
+                if (ContainsAny(id, "blade", "edge", "head", "spike", "axe", "hammer", "mace"))
+                    edge += partMass[p.PartId];
+            }
+
+            if (edge <= 0.0)
+                edge = partMass.Values.Sum() * 0.35; // conservative default
+
+            return edge;
+        }
+
+        private static bool ContainsAny(string s, params string[] tokens)
+        {
+            foreach (var t in tokens)
+                if (s.Contains(t, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+
+        private static int CountCyclesApprox(ItemInstance item)
+        {
+            // We use undirected cycle count for major links as a stable approximation.
+            var majorEdges = item.Connections.Count(c => c.AnchorKind == AnchorKind.Major);
+            if (majorEdges == 0) return 0;
+
+            // Quick: E - V + C. Use all parts as nodes; approximate components as 1 if any major edge exists.
+            // For accurate, you can swap to AssemblyGraphUtils.CountUndirectedCyclesMajor(item) (in Crafting namespace).
+            var v = item.Parts.Count;
+            var e = majorEdges;
+            var c = 1;
+            var cycles = e - v + c;
+            return Math.Max(0, cycles);
+        }
+
+        private static double GetStat(CharacterInstance? c, string key, double defaultValue)
+        {
+            if (c is null) return defaultValue;
+            if (c.Stats.TryGetValue(key, out var v)) return v;
+            return defaultValue;
+        }
+
+        private static double Clamp(double min, double max, double v) => Math.Max(min, Math.Min(max, v));
+    }
+}

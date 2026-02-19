@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+
+namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
+{
+    public sealed record PartAuthoringDefinition(
+        DefinitionId Id,
+        string DisplayName,
+        PartCategory Category,
+        double DefaultWidth,
+        double DefaultHeight,
+        IReadOnlyList<AnchorAuthoringDef> Anchors,
+        SpriteRef? DefaultSprite)
+    {
+        public PartDef ToPartDef()
+        {
+            var anchors = Anchors.Select(a => new AnchorDef(
+                AnchorSlotId: a.AnchorSlotId,
+                Kind: a.Kind,
+                AllowsMultipleChildren: a.AllowsMultipleChildren,
+                MaxChildren: a.MaxChildren,
+                Visual: new AnchorVisualDef(
+                    LocalX: (a.NormalizedX - 0.5) * DefaultWidth,
+                    LocalY: (a.NormalizedY - 0.5) * DefaultHeight,
+                    SnapRotationDeg: a.SnapRotationDeg,
+                    SnapRadiusLocal: a.SnapRadiusLocal,
+                    Label: a.Label,
+                    ChildLocalSnapX: a.ChildLocalSnapX,
+                    ChildLocalSnapY: a.ChildLocalSnapY)))
+                .ToList();
+
+            return new PartDef(
+                Id: Id,
+                DisplayName: DisplayName,
+                Category: Category,
+                DefaultWidth: DefaultWidth,
+                DefaultHeight: DefaultHeight,
+                Anchors: anchors,
+                Effects: Array.Empty<EffectBinding>(),
+                DefaultSprite: DefaultSprite);
+        }
+
+        public override string ToString() => DisplayName;
+    }
+
+    public sealed record AnchorAuthoringDef(
+        string AnchorSlotId,
+        AnchorKind Kind,
+        double NormalizedX,
+        double NormalizedY,
+        bool AllowsMultipleChildren,
+        int MaxChildren,
+        double SnapRotationDeg = 0.0,
+        double SnapRadiusLocal = 0.25,
+        string? Label = null,
+        double? ChildLocalSnapX = null,
+        double? ChildLocalSnapY = null);
+}

@@ -1,13 +1,13 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Core.Dungeon;
-using RandomDungeonFighter.Core.Services;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Desktop.UI;
 using System;
-using RandomDungeonFighter.Core.Gameplay;
-using RandomDungeonFighter.Core.Input;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Input;
 
 namespace RandomDungeonFighter.Desktop.Screens;
 

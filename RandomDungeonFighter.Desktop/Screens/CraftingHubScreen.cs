@@ -16,11 +16,13 @@ namespace RandomDungeonFighter.Desktop.Screens
         private readonly Action _onCreateNewItem;
         private readonly Action _onBrowseTemplates;
         private readonly Action _onManageMaterials;
+        private readonly Action _onBuildParts;
         private readonly Action _onBack;
         private readonly ControlDrawer _controlDrawer = new();
 
         private MouseState _prevMouse;
         private Rectangle _createNewRect;
+        private Rectangle _buildPartsRect;
         private Rectangle _templatesRect;
         private Rectangle _materialsRect;
         private Rectangle _backButtonRect;
@@ -30,12 +32,14 @@ namespace RandomDungeonFighter.Desktop.Screens
             Action onCreateNewItem,
             Action onBrowseTemplates,
             Action onManageMaterials,
+            Action onBuildParts,
             Action onBack)
         {
             _font = font;
             _onCreateNewItem = onCreateNewItem;
             _onBrowseTemplates = onBrowseTemplates;
             _onManageMaterials = onManageMaterials;
+            _onBuildParts = onBuildParts;
             _onBack = onBack;
         }
 
@@ -47,6 +51,8 @@ namespace RandomDungeonFighter.Desktop.Screens
             {
                 if (_createNewRect.Contains(mouse.Position))
                     _onCreateNewItem();
+                else if (_buildPartsRect.Contains(mouse.Position))
+                    _onBuildParts();
                 else if (_templatesRect.Contains(mouse.Position))
                     _onBrowseTemplates();
                 else if (_materialsRect.Contains(mouse.Position))
@@ -103,15 +109,23 @@ namespace RandomDungeonFighter.Desktop.Screens
             // Create New Item button
             _createNewRect = new Rectangle(
                 (int)(centerX - buttonWidth * 0.5f),
-                (int)(centerY - buttonHeight - buttonSpacing),
+                (int)(centerY - (buttonHeight * 1.5f) - (buttonSpacing * 1.5f)),
                 buttonWidth,
                 buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _createNewRect, "Create New Item", _font, Color.DarkGreen);
 
+            // Build Parts button
+            _buildPartsRect = new Rectangle(
+                (int)(centerX - buttonWidth * 0.5f),
+                (int)(centerY - buttonHeight * 0.5f),
+                buttonWidth,
+                buttonHeight);
+            CraftingUIHelpers.DrawButton(spriteBatch, _buildPartsRect, "Build Parts", _font, Color.DarkSlateBlue);
+
             // Browse Templates button (Phase 6 - grayed out for now)
             _templatesRect = new Rectangle(
                 (int)(centerX - buttonWidth * 0.5f),
-                (int)centerY,
+                (int)(centerY + buttonHeight + buttonSpacing),
                 buttonWidth,
                 buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _templatesRect, "Browse Templates", _font, Color.DarkBlue);
@@ -119,7 +133,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             // Manage Materials button (Phase 4 - grayed out for now)
             _materialsRect = new Rectangle(
                 (int)(centerX - buttonWidth * 0.5f),
-                (int)(centerY + buttonHeight + buttonSpacing),
+                (int)(centerY + (buttonHeight * 2) + (buttonSpacing * 2)),
                 buttonWidth,
                 buttonHeight);
             CraftingUIHelpers.DrawButton(spriteBatch, _materialsRect, "Manage Materials (Coming Soon)", _font, Color.DarkGray);

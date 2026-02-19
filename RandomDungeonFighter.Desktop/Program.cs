@@ -1,2 +1,2 @@
-﻿using var game = new RandomDungeonFighter.Desktop.Game1();
+using var game = new RandomDungeonFighter.Desktop.Game1();
 game.Run();

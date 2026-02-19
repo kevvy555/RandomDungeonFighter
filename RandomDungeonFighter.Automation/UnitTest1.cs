@@ -1,4 +1,4 @@
-﻿namespace RandomDungeonFighter.Automation
+namespace RandomDungeonFighter.Automation
 {
     [Parallelizable(ParallelScope.Self)]
     [TestFixture]

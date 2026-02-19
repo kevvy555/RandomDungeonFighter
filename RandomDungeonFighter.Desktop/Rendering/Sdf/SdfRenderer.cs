@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using RandomDungeonFighter.Core.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 
 namespace RandomDungeonFighter.Desktop.Rendering.Sdf;
 

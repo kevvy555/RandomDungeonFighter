@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Crafting;
-using RandomDungeonFighter.Core.Items.Definitions;
-using RandomDungeonFighter.Core.Items.Instances;
-using RandomDungeonFighter.Core.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 
 namespace RandomDungeonFighter.Desktop.Screens
 {
@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.Desktop.Screens
     /// </summary>
     public sealed partial class AssemblyCanvasScreen : IScreen
     {
-        private void AddPartToCanvas(PartDefStub partDef, Vector2 position)
+        private void AddPartToCanvas(PartAuthoringDefinition partDef, Vector2 position)
         {
             // If item is empty, create with this as root part
             if (_currentItem == null || _currentItem.Parts.Count == 0)
@@ -51,38 +51,14 @@ namespace RandomDungeonFighter.Desktop.Screens
             var width = part.Definition.DefaultWidth * part.Scale;
             var height = part.Definition.DefaultHeight * part.Scale;
 
-            // Generate major anchors along the length (top and bottom for vertical parts)
-            for (int i = 0; i < part.Definition.MajorAnchorCount; i++)
+            foreach (var anchorDef in part.Definition.Anchors)
             {
-                var t = part.Definition.MajorAnchorCount > 1 
-                    ? i / (float)(part.Definition.MajorAnchorCount - 1) 
-                    : 0.5f;
-                
-                var localY = (float)(-height / 2 + height * t);
-                
-                part.Anchors.Add(new AnchorPoint
-                {
-                    Type = AnchorType.Major,
-                    LocalPosition = new Vector2(0, localY)
-                });
-            }
+                var localX = (float)((anchorDef.NormalizedX - 0.5) * width);
+                var localY = (float)((anchorDef.NormalizedY - 0.5) * height);
 
-            // Generate augment anchors distributed around the part perimeter
-            for (int i = 0; i < part.Definition.AugmentAnchorCount; i++)
-            {
-                // Distribute evenly around circle, starting at 45 degrees offset
-                var angle = (MathHelper.PiOver4) + (i / (float)part.Definition.AugmentAnchorCount) * MathHelper.TwoPi;
-                
-                // Place anchors slightly outside the part boundary
-                var radiusX = (float)(width / 2 + 8);  // 8 pixels outside
-                var radiusY = (float)(height / 2 + 8);
-                
-                var localX = (float)(Math.Cos(angle) * radiusX);
-                var localY = (float)(Math.Sin(angle) * radiusY);
-                
                 part.Anchors.Add(new AnchorPoint
                 {
-                    Type = AnchorType.Augment,
+                    Type = anchorDef.Kind == AnchorKind.Major ? AnchorType.Major : AnchorType.Augment,
                     LocalPosition = new Vector2(localX, localY)
                 });
             }
@@ -182,16 +158,8 @@ namespace RandomDungeonFighter.Desktop.Screens
                 return;
             }
 
-            // Construct the anchor slot ID based on anchor type and index
-            // Count how many anchors of this type come before this one to get the logical index
-            var anchorTypePrefix = anchorKind == AnchorKind.Major ? "major" : "augment";
-            var sameTypeIndex = 0;
-            for (int i = 0; i < targetAnchorIndex; i++)
-            {
-                if (targetPart.Anchors[i].Type == targetAnchor.Type)
-                    sameTypeIndex++;
-            }
-            var anchorSlotId = $"{anchorTypePrefix}_{sameTypeIndex}";
+            // Construct the anchor slot ID from the authored definition
+            var anchorSlotId = targetPart.Definition.Anchors[targetAnchorIndex].AnchorSlotId;
 
             // Move part to anchor position (visual feedback)
             var anchorWorldPos = GetAnchorWorldPosition(targetPart, targetAnchor);
@@ -391,7 +359,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             {
                 var templatePart = new TemplatePart
                 {
-                    PartDefinitionId = part.Definition.Id,
+                    PartDefinitionId = part.Definition.Id.Value,
                     PositionX = part.Position.X,
                     PositionY = part.Position.Y,
                     Rotation = part.Rotation,
@@ -421,7 +389,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             _templateStorage.SaveTemplate(template);
         }
 
-        private PartInstance CreatePartInstanceFromUI(PartDefStub partDef, Vector2 position)
+        private PartInstance CreatePartInstanceFromUI(PartAuthoringDefinition partDef, Vector2 position)
         {
             // Find the first material by default (we can improve material selection later)
             var defaultMaterialId = new DefinitionId("mat_iron");
@@ -429,7 +397,7 @@ namespace RandomDungeonFighter.Desktop.Screens
 
             return new PartInstance(
                 partId: EntityId.New(),
-                definitionId: new DefinitionId(partDef.Id),
+                definitionId: partDef.Id,
                 materialId: defaultMaterial?.Id ?? new DefinitionId("mat_iron"),
                 mq: (int)(_manufacturingQuality * 100),
                 aq: (int)(_assemblyQuality * 100),
@@ -447,14 +415,11 @@ namespace RandomDungeonFighter.Desktop.Screens
 
         private int FindAnchorIndexBySlotId(PlacedPart part, string slotId)
         {
-            // Extract the number from the slot ID (e.g., "major_0" -> 0, "augment_2" -> 2)
-            var slotParts = slotId.Split('_');
-            if (slotParts.Length == 2 && int.TryParse(slotParts[1], out var index))
-            {
-                if (index >= 0 && index < part.Anchors.Count)
-                    return index;
-            }
-            return -1;
+            var index = part.Definition.Anchors
+                .Select((anchor, i) => new { anchor.AnchorSlotId, Index = i })
+                .FirstOrDefault(a => string.Equals(a.AnchorSlotId, slotId, StringComparison.Ordinal));
+
+            return index?.Index ?? -1;
         }
 
         private int FindAvailableAnchorIndexExcluding(PlacedPart part, AnchorKind kind, HashSet<int> excludedIndices)

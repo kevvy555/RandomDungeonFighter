@@ -4,14 +4,14 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Core.Items.Common;
-using RandomDungeonFighter.Core.Items.Crafting;
-using RandomDungeonFighter.Core.Items.Crafting.Facade;
-using RandomDungeonFighter.Core.Items.Definitions;
-using RandomDungeonFighter.Core.Items.Derived;
-using RandomDungeonFighter.Core.Items.Facade;
-using RandomDungeonFighter.Core.Items.Instances;
-using RandomDungeonFighter.Core.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.Desktop.UI;
 
 namespace RandomDungeonFighter.Desktop.Screens
@@ -88,7 +88,7 @@ namespace RandomDungeonFighter.Desktop.Screens
             SnapBuilderFacade snapFacade,
             ItemSystemFacade itemFacade,
             IValidationService validationService,
-            PartDefStub? initialPart,
+            PartAuthoringDefinition? initialPart,
             ItemTemplate? selectedTemplate,
             Action<ItemInstance> onItemComplete,
             Action onBack)

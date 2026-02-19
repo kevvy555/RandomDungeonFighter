@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using RandomDungeonFighter.Core.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.Application.DungeonGen;
 
 namespace RandomDungeonFighter.Desktop.Rendering.Contour;

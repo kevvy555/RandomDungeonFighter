@@ -1,22 +1,25 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using RandomDungeonFighter.Core.Dungeon;
-using RandomDungeonFighter.Core.Gameplay;
-using RandomDungeonFighter.Core.Items.Crafting;
-using RandomDungeonFighter.Core.Items.Crafting.Facade;
-using RandomDungeonFighter.Core.Items.Crafting.Queries;
-using RandomDungeonFighter.Core.Items.Definitions;
-using RandomDungeonFighter.Core.Items.Derived;
-using RandomDungeonFighter.Core.Items.Facade;
-using RandomDungeonFighter.Core.Items.Materials;
-using RandomDungeonFighter.Core.Items.Validation;
-using RandomDungeonFighter.Core.Networking;
-using RandomDungeonFighter.Core.Services;
-using RandomDungeonFighter.Core.Storage;
+using Nez;
+using Nez.BitmapFonts;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.Desktop.Screens;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.Desktop
@@ -45,6 +48,7 @@ namespace RandomDungeonFighter.Desktop
         private ValidationService? _validationService;
 
         private SpriteFont? _defaultFont;
+        private BitmapFont? _nezFont;
 
         public Game1()
         {
@@ -76,6 +80,8 @@ namespace RandomDungeonFighter.Desktop
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
 
+            InitializeNezUi();
+
             try
             {
                 _defaultFont = Content.Load<SpriteFont>("DefaultFont");
@@ -93,6 +99,19 @@ namespace RandomDungeonFighter.Desktop
             _ = _app.InitializeAsync();
 
             _app.Flow.GoToMainMenu();
+        }
+
+        private void InitializeNezUi()
+        {
+
+                var fontPath = Path.Combine(AppContext.BaseDirectory, "NezDefaultBMFont.fnt");
+                if (!File.Exists(fontPath))
+                    return;
+
+                Nez.Core.GraphicsDevice = GraphicsDevice;
+                _nezFont = BitmapFontLoader.LoadFontFromFile(fontPath);
+                Nez.Graphics.Instance = new Nez.Graphics(_nezFont);
+
         }
 
         private void InitializeCraftingServices()
@@ -164,8 +183,15 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToPartLibrary,
                     _app.Flow.GoToTemplateBrowser,
                     () => { /* Manage materials - Phase 4 */ },
+                    _app.Flow.GoToPartAuthoring,
                     _app.Flow.BackFromCrafting),
-                    
+
+                GameFlowScreen.PartAuthoring => new PartAuthoringScreen(
+                    _defaultFont,
+                    _partService,
+                    _app.Flow.BackFromPartAuthoring,
+                    GraphicsDevice),
+
                 GameFlowScreen.PartLibrary => new PartLibraryScreen(
                     _defaultFont,
                     _partService,

@@ -59,7 +59,7 @@ namespace Nez
 		internal static byte[] SquaresTransitionBytes => GetFileResourceBytes("Content/nez/effects/transitions/Squares.mgfxo");
 
 		// sprite or post processor effects
-		internal static byte[] SpriteEffectBytes => GetMonoGameEmbeddedResourceBytes("Microsoft.Xna.Framework.Graphics.Effect.Resources.SpriteEffect.ogl.mgfxo");
+		internal static byte[] SpriteEffectBytes => GetMonoGameEmbeddedResourceBytes(GetSpriteEffectResourceName());
 
 		internal static byte[] MultiTextureOverlayBytes => GetFileResourceBytes("Content/nez/effects/MultiTextureOverlay.mgfxo");
 
@@ -156,6 +156,28 @@ namespace Nez
 			}
 
 			return bytes;
+		}
+
+
+		/// <summary>
+		/// Gets the appropriate SpriteEffect resource name based on the graphics platform.
+		/// Tries DirectX first, falls back to OpenGL if not found.
+		/// </summary>
+		static string GetSpriteEffectResourceName()
+		{
+			var assembly = typeof(MathHelper).Assembly;
+			var dx11Name = "Microsoft.Xna.Framework.Graphics.Effect.Resources.SpriteEffect.dx11.mgfxo";
+			var oglName = "Microsoft.Xna.Framework.Graphics.Effect.Resources.SpriteEffect.ogl.mgfxo";
+			
+			// Check if DirectX resource exists
+			foreach (var resourceName in assembly.GetManifestResourceNames())
+			{
+				if (resourceName.Contains("dx11.mgfxo"))
+					return dx11Name;
+			}
+			
+			// Fall back to OpenGL
+			return oglName;
 		}
 	}
 }
