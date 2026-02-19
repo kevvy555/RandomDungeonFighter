@@ -8,6 +8,7 @@ This project demonstrates proper Nez integration following Nez's architectural p
 - **EmptyScene.cs**: A simple Nez `Scene` that displays a dark gray background
 - **MainMenuScene.cs**: Main menu using Nez's built-in UI system (UICanvas, Table, TextButton)
 - **CraftingHubScene.cs**: Crafting workshop hub with navigation to various crafting features
+- **PartAuthoringScene.cs**: Part editor with visual preview and anchor placement
 - Uses Nez's rendering pipeline and default BitmapFont
 
 ## Key Nez Patterns
@@ -22,6 +23,8 @@ This project demonstrates proper Nez integration following Nez's architectural p
    - `TextButton` - Interactive button widgets
    - `Label` - Text display elements
    - `Skin.CreateDefaultSkin()` - Provides default styling
+5. **Custom Renderers**: For drawing content outside the UI system
+   - PartAuthoringScene uses `PartAuthoringRenderer` for preview panel
 
 ## Scenes
 
@@ -42,6 +45,20 @@ This project demonstrates proper Nez integration following Nez's architectural p
 - Instructions panel at bottom
 - Back button returns to main menu
 - Demonstrates custom button styling with `PrimitiveDrawable`
+
+### PartAuthoringScene
+- Visual part editor for creating custom equipment parts
+- **Left Panel**: List of all existing parts
+- **Right Panel**: Part properties editor
+  - Name, Category, Width, Height
+  - Sprite selection from Content folder
+  - Anchor point editing (Major and Augment)
+- **Preview Panel**: Visual representation with clickable anchor placement
+  - Click to add new anchors (Major = yellow, Augment = blue)
+  - Click existing anchor to select and edit coordinates
+  - Visual feedback for selected anchors
+- Demonstrates custom rendering with `PartAuthoringRenderer` class
+- Uses `StubPartDefinitionService` from CoreGameEngine for persistence
 
 ## Configuration
 

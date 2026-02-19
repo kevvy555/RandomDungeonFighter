@@ -1,5 +1,7 @@
+using System;
 using Microsoft.Xna.Framework;
 using Nez;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
 
@@ -7,6 +9,8 @@ namespace RandomDungeonFighter.GraphicsEngine
 {
     public class Game1 : Core
     {
+        private StubPartDefinitionService _partService;
+
         public Game1() : base(
             width: 1920,
             height: 1080,
@@ -20,6 +24,27 @@ namespace RandomDungeonFighter.GraphicsEngine
         protected override void Initialize()
         {
             base.Initialize();
+
+            // Initialize services
+            System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Starting service initialization...");
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Creating StubPartDefinitionService...");
+                _partService = new StubPartDefinitionService();
+                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): StubPartDefinitionService created successfully!");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): FAILED to initialize StubPartDefinitionService!");
+                System.Diagnostics.Debug.WriteLine($"Exception: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Stack trace: {ex.StackTrace}");
+                if (ex.InnerException != null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Inner exception: {ex.InnerException.Message}");
+                }
+            }
+
+            System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): _partService is {(_partService == null ? "NULL" : "NOT NULL")}");
 
             // Set the window to allow user resizing
             Window.AllowUserResizing = true;
@@ -97,8 +122,35 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnBuildParts()
         {
-            System.Diagnostics.Debug.WriteLine("Build Parts clicked - not yet implemented");
-            // TODO: Navigate to part authoring
+            System.Diagnostics.Debug.WriteLine($"Build Parts clicked - _partService is {(_partService == null ? "NULL" : "NOT NULL")}");
+            
+            // Safety check - ensure service is initialized
+            if (_partService == null)
+            {
+                System.Diagnostics.Debug.WriteLine("ERROR: _partService is null! Attempting to create it now...");
+                
+                // Try to initialize it now with detailed error reporting
+                try
+                {
+                    System.Diagnostics.Debug.WriteLine("Creating StubPartDefinitionService...");
+                    _partService = new StubPartDefinitionService();
+                    System.Diagnostics.Debug.WriteLine("Success! Service created.");
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"FAILED: {ex.GetType().Name}: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Stack: {ex.StackTrace}");
+                    if (ex.InnerException != null)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Inner: {ex.InnerException.Message}");
+                    }
+                    return;
+                }
+            }
+            
+            System.Diagnostics.Debug.WriteLine("Creating PartAuthoringScene...");
+            Scene = new PartAuthoringScene(_partService, GoToCraftingHub);
+            System.Diagnostics.Debug.WriteLine("PartAuthoringScene created successfully.");
         }
     }
 }
