@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Nez;
 using Nez.UI;
+using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes
@@ -58,12 +59,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             // Get the Stage (UI root)
             var stage = canvas.Stage;
 
-            // Create a default skin for UI styling
-            var skin = Skin.CreateDefaultSkin();
+            // Create skin with bitmap font applied to all UI elements
+            var skin = CustomSkinHelper.CreateGameSkin(Content);
 
             // Create a custom text button style with larger font
-            // Note: Scaling BitmapFont with point filtering creates pixelation.
-            // This is acceptable for the retro aesthetic, but for production consider generating a larger BitmapFont.
             var defaultStyle = skin.Get<TextButtonStyle>();
             var customButtonStyle = defaultStyle.Clone();
             customButtonStyle.FontScaleX = 3.0f;  // 3x scale for readability

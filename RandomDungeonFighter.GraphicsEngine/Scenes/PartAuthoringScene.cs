@@ -5,6 +5,7 @@ using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -133,29 +134,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _canvas.IsFullScreen = true;
 
             _stage = _canvas.Stage;
-            _skin = Skin.CreateDefaultSkin();
-
-            // Load custom BitmapFont using Nez's loader
-            var largeFont = Content.LoadBitmapFont("Content/Fonts/FancyFont.fnt");
-            
-            // Create custom TextField style with larger font
-            var defaultTextFieldStyle = _skin.Get<TextFieldStyle>();
-            var largeTextFieldStyle = new TextFieldStyle
-            {
-                Font = largeFont,
-                FontColor = defaultTextFieldStyle.FontColor,
-                FocusedFontColor = defaultTextFieldStyle.FocusedFontColor,
-                DisabledFontColor = defaultTextFieldStyle.DisabledFontColor,
-                Background = defaultTextFieldStyle.Background,
-                FocusedBackground = defaultTextFieldStyle.FocusedBackground,
-                DisabledBackground = defaultTextFieldStyle.DisabledBackground,
-                Cursor = defaultTextFieldStyle.Cursor,
-                Selection = defaultTextFieldStyle.Selection,
-                MessageFont = largeFont,
-                MessageFontColor = defaultTextFieldStyle.MessageFontColor
-            };
-
-            
+            _skin = CustomSkinHelper.CreateGameSkin(Content);
 
             var root = new Table();
             root.SetFillParent(true);
@@ -178,10 +157,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             var editorPanel = new Table();
             editorPanel.Defaults().SetPadBottom(6).Left();
 
-            // Use large font style for text fields
-            _nameField = new TextField("", largeTextFieldStyle);
-            _widthField = new TextField("40", largeTextFieldStyle);
-            _heightField = new TextField("120", largeTextFieldStyle);
+            // TextFields now use the bitmap font from the custom skin
+            _nameField = new TextField("", _skin);
+            _widthField = new TextField("40", _skin);
+            _heightField = new TextField("120", _skin);
 
             _categorySelect = new SelectBox<string>(_skin);
             _categorySelect.SetItems(Enum.GetNames(typeof(PartCategory)).ToList());

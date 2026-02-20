@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Nez;
 using Nez.UI;
+using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
@@ -44,7 +45,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             canvas.RenderLayer = 999;
 
             var stage = canvas.Stage;
-            var skin = Skin.CreateDefaultSkin();
+            var skin = CustomSkinHelper.CreateGameSkin(Content);
 
             var mainTable = stage.AddElement(new Table());
             mainTable.SetFillParent(true);
