@@ -12,3 +12,8 @@
 
 #---------------------------------- Content ---------------------------------#
 
+#begin Fonts/FancyFont_0.png
+/copy:Fonts/FancyFont_0.png
+
+#begin Fonts/FancyFont.fnt
+/copy:Fonts/FancyFont.fnt

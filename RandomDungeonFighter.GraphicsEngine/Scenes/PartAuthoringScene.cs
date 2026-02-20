@@ -79,13 +79,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             // Create pixel texture for drawing
             CreatePixelTexture();
 
-            // Create UI
+            // Create UI first
             SetupUI();
 
-            // Create a custom renderer to draw the preview
-            // Use render order 0 (default), UI is at higher layer
-            var renderer = new PartAuthoringRenderer(this, _pixelTexture);
-            AddRenderer(renderer);
+            // Add a default renderer for the scene (this will render UICanvas)
+            var defaultRenderer = AddRenderer(new DefaultRenderer());
+
+            // Add preview renderer that draws AFTER the default renderer
+            var previewRenderer = new PartAuthoringRenderer(this, _pixelTexture);
+            AddRenderer(previewRenderer);
 
             // Load data
             LoadSpriteOptions();
@@ -95,9 +97,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 _partService = new StubPartDefinitionService();
             }
 
-            //RefreshPartList();
-
-           
+            RefreshPartList();
         }
 
         private void CreatePixelTexture()
@@ -131,10 +131,31 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             var uiEntity = CreateEntity("ui");
             _canvas = uiEntity.AddComponent(new UICanvas());
             _canvas.IsFullScreen = true;
-            _canvas.RenderLayer = 999;
 
             _stage = _canvas.Stage;
             _skin = Skin.CreateDefaultSkin();
+
+            // Load custom BitmapFont using Nez's loader
+            var largeFont = Content.LoadBitmapFont("Content/Fonts/FancyFont.fnt");
+            
+            // Create custom TextField style with larger font
+            var defaultTextFieldStyle = _skin.Get<TextFieldStyle>();
+            var largeTextFieldStyle = new TextFieldStyle
+            {
+                Font = largeFont,
+                FontColor = defaultTextFieldStyle.FontColor,
+                FocusedFontColor = defaultTextFieldStyle.FocusedFontColor,
+                DisabledFontColor = defaultTextFieldStyle.DisabledFontColor,
+                Background = defaultTextFieldStyle.Background,
+                FocusedBackground = defaultTextFieldStyle.FocusedBackground,
+                DisabledBackground = defaultTextFieldStyle.DisabledBackground,
+                Cursor = defaultTextFieldStyle.Cursor,
+                Selection = defaultTextFieldStyle.Selection,
+                MessageFont = largeFont,
+                MessageFontColor = defaultTextFieldStyle.MessageFontColor
+            };
+
+            
 
             var root = new Table();
             root.SetFillParent(true);
@@ -145,23 +166,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _partList = new ListBox<PartAuthoringDefinition>(_skin);
             var listScroll = new ScrollPane(_partList, _skin);
             listScroll.SetFadeScrollBars(false);
-            listScroll.SetColor(Color.Aqua);
 
             var listPanel = new Table();
-            listPanel.SetColor(Color.Beige);
             listPanel.Add(new Label("Parts", _skin)).Left();
             listPanel.Row();
             listPanel.Add(listScroll).Width(260).GrowY();
 
             root.Add(listPanel).Grow().Left().Width(800);
 
-            // Editor panel (RIGHT SIDE - in a scroll pane)
+            // Editor panel (RIGHT SIDE)
             var editorPanel = new Table();
             editorPanel.Defaults().SetPadBottom(6).Left();
 
-            _nameField = new TextField("", _skin);
-            _widthField = new TextField("40", _skin);
-            _heightField = new TextField("120", _skin);
+            // Use large font style for text fields
+            _nameField = new TextField("", largeTextFieldStyle);
+            _widthField = new TextField("40", largeTextFieldStyle);
+            _heightField = new TextField("120", largeTextFieldStyle);
 
             _categorySelect = new SelectBox<string>(_skin);
             _categorySelect.SetItems(Enum.GetNames(typeof(PartCategory)).ToList());
@@ -169,7 +189,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _spriteSelect = new SelectBox<string>(_skin);
 
             editorPanel.Add(new Label("Name", _skin));
-            editorPanel.Add(_nameField).Width(240).Height(40);
+            editorPanel.Add(_nameField).Width(240).Height(50);
             editorPanel.Row();
 
             editorPanel.Add(new Label("Category", _skin));
@@ -177,11 +197,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             editorPanel.Row();
 
             editorPanel.Add(new Label("Width", _skin));
-            editorPanel.Add(_widthField).Width(120).Height(40);
+            editorPanel.Add(_widthField).Width(120).Height(50);
             editorPanel.Row();
 
             editorPanel.Add(new Label("Height", _skin));
-            editorPanel.Add(_heightField).Width(120).Height(40);
+            editorPanel.Add(_heightField).Width(120).Height(50);
             editorPanel.Row();
 
             editorPanel.Add(new Label("Sprite", _skin));
@@ -207,10 +227,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _applyAnchorButton = new TextButton("Apply Anchor", _skin);
 
             editorPanel.Add(new Label("Anchor X (0..1)", _skin));
-            editorPanel.Add(_anchorXField).Width(120).Height(40);
+            editorPanel.Add(_anchorXField).Width(120).Height(50);
             editorPanel.Row();
             editorPanel.Add(new Label("Anchor Y (0..1)", _skin));
-            editorPanel.Add(_anchorYField).Width(120).Height(40);
+            editorPanel.Add(_anchorYField).Width(120).Height(50);
             editorPanel.Row();
             editorPanel.Add(_applyAnchorButton).SetColspan(2).SetPadTop(10).SetPadBottom(10);
             editorPanel.Row();
@@ -229,112 +249,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             editorPanel.Add(actionButtons).SetColspan(2).SetPadTop(20);
             editorPanel.Row();
 
-            // Wrap editor panel in a scroll pane
-            //var editorScroll = new ScrollPane(editorPanel, _skin);
-            //editorScroll.SetFadeScrollBars(false);
-
-            //root.Add(listPanel).GrowY().Left().SetPadRight(20).Width(600);
-            //root.Add(editorScroll).Grow().Left().Width(800);
             root.Add(editorPanel).Grow().Left().Width(800);
-
-            //**************existing code*****************
-
-            //var root = new Table();
-            //root.SetFillParent(true);
-            //root.Pad(20);
-            //_stage.AddElement(root);
-
-            ////// Part list panel (LEFT SIDE)
-            //_partList = new ListBox<PartAuthoringDefinition>(_skin);
-            //var listScroll = new ScrollPane(_partList, _skin);
-            //listScroll.SetFadeScrollBars(false);
-
-            //var listPanel = new Table();
-            //listPanel.Add(new Label("Parts", _skin)).Left();
-            //listPanel.Row();
-            //listPanel.Add(listScroll).Width(260).GrowY();
-
-            // Editor panel (RIGHT SIDE - in a scroll pane)
-            //var editorPanel = new Table();
-            //editorPanel.Defaults().SetPadBottom(6).Left();
-
-            //_nameField = new TextField("Boggle", _skin);
-            //_widthField = new TextField("40", _skin);
-            //_heightField = new TextField("120", _skin);
-
-            //_categorySelect = new SelectBox<string>(_skin);
-            //_categorySelect.SetItems(Enum.GetNames(typeof(PartCategory)).ToList());
-
-            //_spriteSelect = new SelectBox<string>(_skin);
-
-            //editorPanel.Add(new Label("Name", _skin));
-            //editorPanel.Add(_nameField).Width(240);
-            //editorPanel.Row();
-
-            //editorPanel.Add(new Label("Category", _skin));
-            //editorPanel.Add(_categorySelect).Width(240);
-            //editorPanel.Row();
-
-            //editorPanel.Add(new Label("Width", _skin));
-            //editorPanel.Add(_widthField).Width(120);
-            //editorPanel.Row();
-
-            //editorPanel.Add(new Label("Height", _skin));
-            //editorPanel.Add(_heightField).Width(120);
-            //editorPanel.Row();
-
-            //editorPanel.Add(new Label("Sprite", _skin));
-            //editorPanel.Add(_spriteSelect).Width(240);
-            //editorPanel.Row();
-
-            //_majorModeButton = new TextButton("Place Major", _skin);
-            //_augmentModeButton = new TextButton("Place Augment", _skin);
-            //_removeAnchorButton = new TextButton("Remove Anchor", _skin);
-
-            //var anchorButtons = new Table();
-            //anchorButtons.Add(_majorModeButton).SetPadRight(6);
-            //anchorButtons.Add(_augmentModeButton).SetPadRight(6);
-            //anchorButtons.Add(_removeAnchorButton);
-
-            //editorPanel.Add(new Label("Anchor Placement", _skin)).SetColspan(2);
-            //editorPanel.Row();
-            //editorPanel.Add(anchorButtons).SetColspan(2).SetPadTop(10).SetPadBottom(10);
-            //editorPanel.Row();
-
-            //_anchorXField = new TextField("0.50", _skin);
-            //_anchorYField = new TextField("0.50", _skin);
-            //_applyAnchorButton = new TextButton("Apply Anchor", _skin);
-
-            //editorPanel.Add(new Label("Anchor X (0..1)", _skin));
-            //editorPanel.Add(_anchorXField).Width(120);
-            //editorPanel.Row();
-            //editorPanel.Add(new Label("Anchor Y (0..1)", _skin));
-            //editorPanel.Add(_anchorYField).Width(120);
-            //editorPanel.Row();
-            //editorPanel.Add(_applyAnchorButton).SetColspan(2).SetPadTop(10).SetPadBottom(10);
-            //editorPanel.Row();
-
-            //_saveButton = new TextButton("Save", _skin);
-            //_newButton = new TextButton("New", _skin);
-            //_deleteButton = new TextButton("Delete", _skin);
-            //_backButton = new TextButton("Back", _skin);
-
-            //var actionButtons = new Table();
-            //actionButtons.Add(_saveButton).SetPadRight(6);
-            //actionButtons.Add(_newButton).SetPadRight(6);
-            //actionButtons.Add(_deleteButton).SetPadRight(6);
-            //actionButtons.Add(_backButton);
-
-            //editorPanel.Add(actionButtons).SetColspan(2).SetPadTop(20);
-            //editorPanel.Row();
-
-            //// Wrap editor panel in a scroll pane
-            //var editorScroll = new ScrollPane(editorPanel, _skin);
-            //editorScroll.SetFadeScrollBars(false);
-
-            //root.Add(listPanel).GrowY().Left().SetPadRight(20).Width(600);
-            //root.Add(editorScroll).Grow().Left().Width(800);
-            //root.Add(editorPanel).Grow().Left().Width(800);
 
             //Wire up events
             _partList.OnChanged += SelectPart;
@@ -693,14 +608,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             base.Unload();
         }
 
-        // Custom rendererfor the preview panel
+        // Custom Renderer for the preview panel
         private class PartAuthoringRenderer : Renderer
         {
             private readonly PartAuthoringScene _scene;
             private readonly Texture2D _pixelTexture;
             private SpriteBatch _spriteBatch;
 
-            public PartAuthoringRenderer(PartAuthoringScene scene, Texture2D pixelTexture) : base(0)
+            public PartAuthoringRenderer(PartAuthoringScene scene, Texture2D pixelTexture) : base(1)  // Render order 1 (after DefaultRenderer which is 0)
             {
                 _scene = scene;
                 _pixelTexture = pixelTexture;
