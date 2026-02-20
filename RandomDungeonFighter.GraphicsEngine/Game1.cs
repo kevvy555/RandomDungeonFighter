@@ -104,8 +104,24 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnCreateNewItem()
         {
-            System.Diagnostics.Debug.WriteLine("Create New Item clicked - not yet implemented");
-            // TODO: Navigate to assembly canvas
+            System.Diagnostics.Debug.WriteLine("Create New Item clicked - navigating to Part Library");
+            GoToPartLibrary();
+        }
+
+        private void GoToPartLibrary()
+        {
+            Scene = new PartLibraryScene(
+                partService: _partService,
+                onPartSelected: OnPartSelected,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private void OnPartSelected(PartAuthoringDefinition part)
+        {
+            System.Diagnostics.Debug.WriteLine($"Part selected: {part.DisplayName} - navigating to Assembly Canvas");
+            // TODO: Navigate to assembly canvas with selected part
+            // GoToAssemblyCanvas(part);
         }
 
         private void OnBrowseTemplates()

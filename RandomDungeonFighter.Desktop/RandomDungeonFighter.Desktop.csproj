@@ -155,6 +155,7 @@
     <ProjectReference Include="..\Nez-master\Nez.Portable\Nez.MG38.csproj" />
     <ProjectReference Include="..\RandomDungeonFighter.CoreGameEngine\RandomDungeonFighter.CoreGameEngine.csproj" />
     <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
+    <ProjectReference Include="..\RandomDungeonFighter.GraphicsEngine\RandomDungeonFighter.GraphicsEngine.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Api\" />

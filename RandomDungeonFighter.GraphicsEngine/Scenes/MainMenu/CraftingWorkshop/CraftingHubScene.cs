@@ -68,7 +68,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             var createButton = mainTable.Add(new TextButton("Create New Item", createButtonStyle)).SetMinWidth(600).SetMinHeight(100).GetElement<TextButton>();
             createButton.GetLabel().SetAlignment(Align.Center);
-            createButton.OnClicked += btn => _onCreateNewItem();
+            createButton.OnClicked += btn => {
+                Debug.Log("Create New Item button clicked");
+                _onCreateNewItem();
+            };
             mainTable.Row().SetPadTop(15);
 
             var browseButtonStyle = skin.Get<TextButtonStyle>().Clone();
