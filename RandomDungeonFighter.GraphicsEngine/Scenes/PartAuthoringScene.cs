@@ -27,6 +27,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private Stage _stage;
         private Skin _skin;
         private Texture2D _pixelTexture;
+        private Container _previewContainer;
 
         private ListBox<PartAuthoringDefinition> _partList;
         private TextField _nameField;
@@ -138,10 +139,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
             var root = new Table();
             root.SetFillParent(true);
-            root.Pad(20);
+            root.Pad(10);
             _stage.AddElement(root);
 
-            ////// Part list panel (LEFT SIDE)
+            // THREE COLUMN LAYOUT: Parts List (left) | Editor (middle) | Preview (right)
+
+            ////// COLUMN 1: Part list panel (LEFT SIDE - fixed width)
             _partList = new ListBox<PartAuthoringDefinition>(_skin);
             var listScroll = new ScrollPane(_partList, _skin);
             listScroll.SetFadeScrollBars(false);
@@ -149,11 +152,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             var listPanel = new Table();
             listPanel.Add(new Label("Parts", _skin)).Left();
             listPanel.Row();
-            listPanel.Add(listScroll).Width(260).GrowY();
+            listPanel.Add(listScroll).Grow();
 
-            root.Add(listPanel).Grow().Left().Width(800);
+            root.Add(listPanel).Width(260).GrowY().Left();
 
-            // Editor panel (RIGHT SIDE)
+            ////// COLUMN 2: Editor panel (MIDDLE - expandable)
             var editorPanel = new Table();
             editorPanel.Defaults().SetPadBottom(6).Left();
 
@@ -228,7 +231,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             editorPanel.Add(actionButtons).SetColspan(2).SetPadTop(20);
             editorPanel.Row();
 
-            root.Add(editorPanel).Grow().Left().Width(800);
+            root.Add(editorPanel).Grow().Left().SetPadLeft(10).SetPadRight(10);
+
+            ////// COLUMN 3: Preview panel (RIGHT SIDE - fixed width)
+            var previewPanel = new Container();
+            
+            root.Add(previewPanel).Width(480).GrowY().Right();
 
             //Wire up events
             _partList.OnChanged += SelectPart;
@@ -241,6 +249,36 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _majorModeButton.OnClicked += _ => _placementKind = AnchorKind.Major;
             _augmentModeButton.OnClicked += _ => _placementKind = AnchorKind.Augment;
             _categorySelect.OnChanged += _ => { };
+            
+            // Wire up width and height fields to update preview in real-time
+            _widthField.OnTextChanged += (field, text) => UpdateWorkingPartDimensions();
+            _heightField.OnTextChanged += (field, text) => UpdateWorkingPartDimensions();
+
+            // Store the preview panel so we can calculate its screen position
+            _previewContainer = previewPanel;
+        }
+
+        private void UpdateWorkingPartDimensions()
+        {
+            var width = _workingPart.DefaultWidth;
+            var height = _workingPart.DefaultHeight;
+
+            if (TryParseDouble(_widthField.GetText(), out var newWidth) && newWidth > 0)
+                width = newWidth;
+
+            if (TryParseDouble(_heightField.GetText(), out var newHeight) && newHeight > 0)
+                height = newHeight;
+
+            // Only update if dimensions actually changed
+            if (Math.Abs(width - _workingPart.DefaultWidth) > 0.001 || 
+                Math.Abs(height - _workingPart.DefaultHeight) > 0.001)
+            {
+                _workingPart = _workingPart with 
+                { 
+                    DefaultWidth = width, 
+                    DefaultHeight = height 
+                };
+            }
         }
 
 
@@ -511,21 +549,35 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
         private void UpdatePreviewRect()
         {
-            var viewport = Core.GraphicsDevice.Viewport;
-            _previewRect = new Rectangle(viewport.Width - 520, 120, 460, 460);
+            // Use the preview container's bounds for positioning
+            if (_previewContainer == null)
+                return;
 
-            var width = Math.Max(1, _workingPart.DefaultWidth);
-            var height = Math.Max(1, _workingPart.DefaultHeight);
-            var scale = Math.Min((_previewRect.Width - 40) / width, (_previewRect.Height - 40) / height);
+            // Get the screen position and size of the preview container
+            var x = _previewContainer.GetX();
+            var y = _previewContainer.GetY();
+            var width = _previewContainer.GetWidth();
+            var height = _previewContainer.GetHeight();
 
-            var partWidth = (float)(width * scale);
-            var partHeight = (float)(height * scale);
+            _previewRect = new Rectangle((int)x, (int)y, (int)width, (int)height);
+
+            // Calculate part preview rect with padding
+            const int padding = 20;
+            var availableWidth = _previewRect.Width - (padding * 2);
+            var availableHeight = _previewRect.Height - (padding * 2);
+
+            var partWidth = Math.Max(1, _workingPart.DefaultWidth);
+            var partHeight = Math.Max(1, _workingPart.DefaultHeight);
+            var scale = Math.Min(availableWidth / partWidth, availableHeight / partHeight);
+
+            var scaledWidth = (float)(partWidth * scale);
+            var scaledHeight = (float)(partHeight * scale);
 
             _partPreviewRect = new RectangleF(
-                _previewRect.X + (_previewRect.Width - partWidth) / 2f,
-                _previewRect.Y + (_previewRect.Height - partHeight) / 2f,
-                partWidth,
-                partHeight);
+                _previewRect.X + (_previewRect.Width - scaledWidth) / 2f,
+                _previewRect.Y + (_previewRect.Height - scaledHeight) / 2f,
+                scaledWidth,
+                scaledHeight);
         }
 
         internal void DrawPreview(SpriteBatch spriteBatch, Texture2D pixelTexture)

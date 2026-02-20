@@ -74,8 +74,7 @@ namespace Nez.UI
 				OverFontColor = overFontColor,
 				DownFontColor = downFontColor,
 				PressedOffsetX = 1,
-				PressedOffsetY = 1,
-				FontScale = 4f
+				PressedOffsetY = 1
 			};
 			skin.Add("default", textButtonStyle);
 
@@ -129,11 +128,9 @@ namespace Nez.UI
 
 			var textFieldStyle = TextFieldStyle.Create(textFieldFontColor, textFieldCursorColor,
 				textFieldSelectionColor, textFieldBackgroundColor);
-			textFieldStyle.Font.FontSize = 14;
 			skin.Add("default", textFieldStyle);
 
 			var labelStyle = new LabelStyle();
-			labelStyle.FontScale = 4f;
 			skin.Add("default", labelStyle);
 
 			var scrollPaneStyle = new ScrollPaneStyle
