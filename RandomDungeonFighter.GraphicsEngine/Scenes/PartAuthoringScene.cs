@@ -30,6 +30,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private Container _previewContainer;
 
         private ListBox<PartAuthoringDefinition> _partList;
+        private ListBox<string> _spriteList;
         private TextField _nameField;
         private TextField _widthField;
         private TextField _heightField;
@@ -47,6 +48,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private TextButton _augmentModeButton;
 
         private readonly List<string> _spriteOptions = new();
+        private Dictionary<string, Texture2D> _spriteTextures = new();
+        private Texture2D _currentSpriteTexture;
         private Rectangle _previewRect;
         private RectangleF _partPreviewRect;
         private MouseState _prevMouse;
@@ -113,18 +116,38 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _spriteOptions.Clear();
             _spriteOptions.Add("(None)");
 
-            var contentRoot = Path.Combine(AppContext.BaseDirectory, "Content", "images");
-            if (Directory.Exists(contentRoot))
+            // Determine category folder
+            var categoryValue = _categorySelect?.GetSelected() ?? PartCategory.Structural.ToString();
+            var category = Enum.TryParse<PartCategory>(categoryValue, out var cat)
+                ? cat
+                : PartCategory.Structural;
+
+            var categoryPath = Path.Combine(AppContext.BaseDirectory, "Content", "Images", "Items", "Parts", category.ToString());
+            
+            if (Directory.Exists(categoryPath))
             {
-                foreach (var file in Directory.GetFiles(contentRoot, "*.xnb"))
+                foreach (var file in Directory.GetFiles(categoryPath, "*.xnb"))
                 {
                     var name = Path.GetFileNameWithoutExtension(file);
-                    _spriteOptions.Add($"images/{name}");
+                    var relativePath = $"Images/Items/Parts/{category}/{name}";
+                    _spriteOptions.Add(relativePath);
                 }
             }
 
-            _spriteSelect.SetItems(_spriteOptions);
-            _spriteSelect.SetSelected("(None)");
+            // Update sprite list if it exists
+            if (_spriteList != null)
+            {
+                _spriteList.SetItems(_spriteOptions);
+                if (_spriteOptions.Count > 0)
+                    _spriteList.SetSelected(_spriteOptions[0]);
+            }
+            
+            // Update sprite select dropdown
+            if (_spriteSelect != null)
+            {
+                _spriteSelect.SetItems(_spriteOptions);
+                _spriteSelect.SetSelected("(None)");
+            }
         }
 
         private void SetupUI()
@@ -142,7 +165,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             root.Pad(10);
             _stage.AddElement(root);
 
-            // THREE COLUMN LAYOUT: Parts List (left) | Editor (middle) | Preview (right)
+            // FOUR COLUMN LAYOUT: Parts List | Sprite List | Editor | Preview
 
             ////// COLUMN 1: Part list panel (LEFT SIDE - fixed width)
             _partList = new ListBox<PartAuthoringDefinition>(_skin);
@@ -154,9 +177,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             listPanel.Row();
             listPanel.Add(listScroll).Grow();
 
-            root.Add(listPanel).Width(260).GrowY().Left();
+            root.Add(listPanel).Width(200).GrowY().Left();
 
-            ////// COLUMN 2: Editor panel (MIDDLE - expandable)
+            ////// COLUMN 2: Sprite list panel (scrollable image selector)
+            _spriteList = new ListBox<string>(_skin);
+            var spriteScroll = new ScrollPane(_spriteList, _skin);
+            spriteScroll.SetFadeScrollBars(false);
+
+            var spritePanel = new Table();
+            spritePanel.Add(new Label("Sprites", _skin)).Left();
+            spritePanel.Row();
+            spritePanel.Add(spriteScroll).Grow();
+
+            root.Add(spritePanel).Width(200).GrowY().Left().SetPadLeft(10);
+
+            ////// COLUMN 3: Editor panel (MIDDLE - compact)
             var editorPanel = new Table();
             editorPanel.Defaults().SetPadBottom(6).Left();
 
@@ -233,7 +268,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
             root.Add(editorPanel).Grow().Left().SetPadLeft(10).SetPadRight(10);
 
-            ////// COLUMN 3: Preview panel (RIGHT SIDE - fixed width)
+            ////// COLUMN 4: Preview panel (RIGHT SIDE - fixed width)
             var previewPanel = new Container();
             
             root.Add(previewPanel).Width(480).GrowY().Right();
@@ -248,7 +283,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _removeAnchorButton.OnClicked += _ => RemoveSelectedAnchor();
             _majorModeButton.OnClicked += _ => _placementKind = AnchorKind.Major;
             _augmentModeButton.OnClicked += _ => _placementKind = AnchorKind.Augment;
-            _categorySelect.OnChanged += _ => { };
+            
+            // Category change reloads sprite list for that category
+            _categorySelect.OnChanged += _ => LoadSpriteOptions();
+            
+            // Sprite selection loads and displays the sprite texture
+            _spriteList.OnChanged += OnSpriteSelected;
             
             // Wire up width and height fields to update preview in real-time
             _widthField.OnTextChanged += (field, text) => UpdateWorkingPartDimensions();
@@ -257,6 +297,39 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             // Store the preview panel so we can calculate its screen position
             _previewContainer = previewPanel;
         }
+
+        private void OnSpriteSelected(string spritePath)
+        {
+            if (string.IsNullOrEmpty(spritePath) || spritePath == "(None)")
+            {
+                _currentSpriteTexture = null;
+                _workingPart = _workingPart with { DefaultSprite = null };
+                return;
+            }
+
+            // Load the texture if not already cached
+            if (!_spriteTextures.TryGetValue(spritePath, out var texture))
+            {
+                try
+                {
+                    texture = Content.LoadTexture(spritePath);
+                    _spriteTextures[spritePath] = texture;
+                }
+                catch (Exception ex)
+                {
+                    Debug.Error($"Failed to load sprite texture: {spritePath}, Error: {ex.Message}");
+                    return;
+                }
+            }
+
+            _currentSpriteTexture = texture;
+            _workingPart = _workingPart with { DefaultSprite = new SpriteRef(spritePath) };
+            
+            // Update the sprite select dropdown to match
+            _spriteSelect.SetSelected(spritePath);
+        }
+
+
 
         private void UpdateWorkingPartDimensions()
         {
@@ -313,7 +386,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _widthField.SetText(_workingPart.DefaultWidth.ToString("0.##", CultureInfo.InvariantCulture));
             _heightField.SetText(_workingPart.DefaultHeight.ToString("0.##", CultureInfo.InvariantCulture));
             _categorySelect.SetSelected(_workingPart.Category.ToString());
-            _spriteSelect.SetSelected(_workingPart.DefaultSprite?.AssetPath ?? "(None)");
+            
+            // Load sprites for the category, then select the part's sprite
+            LoadSpriteOptions();
+            
+            var spritePath = _workingPart.DefaultSprite?.AssetPath ?? "(None)";
+            _spriteSelect.SetSelected(spritePath);
+            
+            if (spritePath != "(None)")
+            {
+                _spriteList.SetSelected(spritePath);
+                OnSpriteSelected(spritePath);
+            }
+            else
+            {
+                _currentSpriteTexture = null;
+            }
 
             _selectedAnchorIndex = -1;
         }
@@ -336,7 +424,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _widthField.SetText(_workingPart.DefaultWidth.ToString("0.##", CultureInfo.InvariantCulture));
             _heightField.SetText(_workingPart.DefaultHeight.ToString("0.##", CultureInfo.InvariantCulture));
             _categorySelect.SetSelected(_workingPart.Category.ToString());
+            
+            // Reload sprites for the category
+            LoadSpriteOptions();
+            
             _spriteSelect.SetSelected("(None)");
+            _currentSpriteTexture = null;
 
             _selectedAnchorIndex = -1;
         }
@@ -597,10 +690,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 (int)_partPreviewRect.Width,
                 (int)_partPreviewRect.Height);
 
-            DrawFilledRect(spriteBatch, pixelTexture, partRect, new Color(70, 75, 80));
-            DrawRectBorder(spriteBatch, pixelTexture, partRect, Color.White, 1);
+            // If we have a sprite texture, draw it; otherwise draw a placeholder
+            if (_currentSpriteTexture != null)
+            {
+                spriteBatch.Draw(_currentSpriteTexture, partRect, Color.White);
+            }
+            else
+            {
+                DrawFilledRect(spriteBatch, pixelTexture, partRect, new Color(70, 75, 80));
+                DrawRectBorder(spriteBatch, pixelTexture, partRect, Color.White, 1);
+            }
 
-            // Draw anchors
+            // Draw anchors on top of the sprite/part
             for (var i = 0; i < _workingPart.Anchors.Count; i++)
             {
                 var anchor = _workingPart.Anchors[i];
@@ -636,6 +737,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         public override void Unload()
         {
             _pixelTexture?.Dispose();
+            
+            // Dispose cached sprite textures
+            foreach (var texture in _spriteTextures.Values)
+            {
+                texture?.Dispose();
+            }
+            _spriteTextures.Clear();
+            
             base.Unload();
         }
 
