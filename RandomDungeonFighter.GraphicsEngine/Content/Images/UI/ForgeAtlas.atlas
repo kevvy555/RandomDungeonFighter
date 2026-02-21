@@ -1,0 +1,12 @@
+ColumnBorder
+	0,0,1536,1024
+	0.5,0.5
+NotClickedButton2
+	0,1025,492,164
+	0.5,0.5
+ButtonHover2
+	493,1025,491,162
+	0.5,0.5
+ClickedButton2
+	985,1025,487,151
+	0.5,0.5
