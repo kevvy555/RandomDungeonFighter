@@ -238,28 +238,61 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
             if (!TryGetAnchorDef(item, parentPartId, defs, anchorKind, anchorSlotId, out var anchorDef, out _))
                 return child.Transform;
 
-            var (ax, ay, _, snapRotDeg) = GetAnchorWorldInfo(item, parentPartId, anchorDef!);
+            // Get child part definition to access its anchors
+            if (!defs.TryGetPart(child.DefinitionId, out var childPartDef))
+                return child.Transform;
 
-            // Rotation: parent rotation + suggested snap rotation.
+            // Get all child anchors of the matching kind
+            var childAnchors = childPartDef.Anchors.Where(a => a.Kind == anchorKind).ToList();
+            if (childAnchors.Count == 0)
+                return child.Transform; // Child has no anchors of this kind, can't snap
+
+            // Get parent anchor world position
+            var (pax, pay, _, snapRotDeg) = GetAnchorWorldInfo(item, parentPartId, anchorDef!);
+
+            // Find closest child anchor to parent anchor (same logic as GetSnapCandidates)
+            double closestDist = double.MaxValue;
+            AnchorDef? closestChildAnchor = null;
+
+            foreach (var childAnchor in childAnchors)
+            {
+                var (cax, cay, _, _) = GetAnchorWorldInfo(item, childPartId, childAnchor);
+                var dx = cax - pax;
+                var dy = cay - pay;
+                var dist = Math.Sqrt(dx * dx + dy * dy);
+
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    closestChildAnchor = childAnchor;
+                }
+            }
+
+            if (closestChildAnchor == null)
+                return child.Transform; // Shouldn't happen, but safety
+
+            // Rotation: parent rotation + suggested snap rotation
             var newRot = NormalizeDeg(parent.Transform.RotationDeg + snapRotDeg);
 
-            // Align child snap point to anchor, else align origin.
-            var vis = anchorDef!.Visual;
-            var childSnapLocalX = vis?.ChildLocalSnapX ?? 0.0;
-            var childSnapLocalY = vis?.ChildLocalSnapY ?? 0.0;
+            // Get current world position of the child's anchor point
+            var (childAnchorX, childAnchorY, _, _) = GetAnchorWorldInfo(item, childPartId, closestChildAnchor);
 
-            var sx = childSnapLocalX * child.Transform.ScaleX;
-            var sy = childSnapLocalY * child.Transform.ScaleY;
+            // Calculate offset from child origin to its anchor in current orientation
+            var childAnchorOffsetX = childAnchorX - child.Transform.X;
+            var childAnchorOffsetY = childAnchorY - child.Transform.Y;
 
-            var r = DegToRad(newRot);
+            // Rotate this offset to the new orientation
+            var rotDelta = newRot - child.Transform.RotationDeg;
+            var r = DegToRad(rotDelta);
             var cos = Math.Cos(r);
             var sin = Math.Sin(r);
 
-            var rx = sx * cos - sy * sin;
-            var ry = sx * sin + sy * cos;
+            var rotatedOffsetX = childAnchorOffsetX * cos - childAnchorOffsetY * sin;
+            var rotatedOffsetY = childAnchorOffsetX * sin + childAnchorOffsetY * cos;
 
-            var newX = ax - rx;
-            var newY = ay - ry;
+            // Position child so its anchor aligns with parent anchor
+            var newX = pax - rotatedOffsetX;
+            var newY = pay - rotatedOffsetY;
 
             return new Transform2D(
                 X: newX,
