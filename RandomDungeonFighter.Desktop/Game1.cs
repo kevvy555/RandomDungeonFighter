@@ -45,6 +45,12 @@ namespace RandomDungeonFighter.Desktop
         private SpriteFont? _defaultFont;
         private SpriteBatch? _spriteBatch;
 
+        // Fullscreen toggle state
+        private bool _isFullscreenBorderless = false;
+        private int _windowedWidth = 2580;
+        private int _windowedHeight = 1440;
+        private KeyboardState _previousKeyboardState;
+
         public Game1() : base(width: 2580, height: 1440, isFullScreen: false, windowTitle: "RandomDungeonFighter", contentDirectory: "Content")
         {
             ContentCache.Content = Content;
@@ -159,6 +165,62 @@ namespace RandomDungeonFighter.Desktop
         {
             _ = _app.PersistAsync();
             base.OnExiting(sender, args);
+        }
+
+        protected override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            // Get current keyboard state
+            var currentKeyboard = Microsoft.Xna.Framework.Input.Keyboard.GetState();
+            
+            // Check for F12 key press (not hold)
+            if (currentKeyboard.IsKeyDown(Keys.F12) && !_previousKeyboardState.IsKeyDown(Keys.F12))
+            {
+                Debug.Log("F12 pressed - toggling fullscreen");
+                ToggleBorderlessFullscreen();
+            }
+            
+            // Store keyboard state for next frame
+            _previousKeyboardState = currentKeyboard;
+        }
+
+        private void ToggleBorderlessFullscreen()
+        {
+            _isFullscreenBorderless = !_isFullscreenBorderless;
+
+            if (_isFullscreenBorderless)
+            {
+                // Store current windowed dimensions
+                if (!Screen.IsFullscreen)
+                {
+                    _windowedWidth = Screen.Width;
+                    _windowedHeight = Screen.Height;
+                }
+
+                // Set to borderless fullscreen
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Screen.SetSize(displayMode.Width, displayMode.Height);
+                Window.IsBorderless = true;
+                Window.Position = Point.Zero;
+                
+                Debug.Log($"Switched to borderless fullscreen: {displayMode.Width}x{displayMode.Height}");
+            }
+            else
+            {
+                // Restore windowed mode
+                Window.IsBorderless = false;
+                Screen.SetSize(_windowedWidth, _windowedHeight);
+                
+                // Center the window
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Window.Position = new Point(
+                    (displayMode.Width - _windowedWidth) / 2,
+                    (displayMode.Height - _windowedHeight) / 2
+                );
+                
+                Debug.Log($"Switched to windowed mode: {_windowedWidth}x{_windowedHeight}");
+            }
         }
     }
 }
