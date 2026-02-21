@@ -42,5 +42,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
             AnchorKind anchorKind,
             string anchorSlotId,
             IDefinitionStore defs);
+
+        /// <summary>
+        /// Gets all parts connected to the specified part in the assembly graph.
+        /// Traverses both parent-to-child and child-to-parent connections.
+        /// </summary>
+        IReadOnlySet<EntityId> GetConnectedParts(
+            ItemInstance item,
+            EntityId startPartId);
     }
 }

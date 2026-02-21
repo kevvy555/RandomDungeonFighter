@@ -69,6 +69,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             DrawCanvas(batcher);
             DrawParts(batcher);
+            DrawAllConnectionIndicators(batcher);
             DrawSnapPreview(batcher);
 
             batcher.End();
@@ -168,17 +169,39 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 DrawRect(batcher,
                     new Rectangle((int)(screenPos.X - anchorSize / 2), (int)(screenPos.Y - anchorSize / 2), anchorSize, anchorSize),
                     anchorColor);
+            }
+        }
 
-                // Connection indicator
-                var isConnected = _item.Connections.Any(c =>
-                    (c.ParentPartId.Value == partId.Value && c.AnchorSlotId == anchorDef.AnchorSlotId) ||
-                    (c.ChildPartId.Value == partId.Value));
+        private void DrawAllConnectionIndicators(Batcher batcher)
+        {
+            // Draw connection indicators on top of everything so they're always visible
+            foreach (var kvp in _item.Parts)
+            {
+                var partId = kvp.Key;
+                var part = kvp.Value;
+                var isSelected = partId.Value == _selectedPartId.Value;
 
-                if (isConnected)
+                if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
+                    continue;
+
+                foreach (var anchorDef in partDef.Anchors)
                 {
-                    DrawRect(batcher,
-                        new Rectangle((int)(screenPos.X - anchorSize / 2 - 3), (int)(screenPos.Y - anchorSize / 2 - 3), anchorSize + 6, anchorSize + 6),
-                        Color.Lime * 0.5f);
+                    // Check if this anchor is used as a parent anchor in any connection
+                    var isConnectedAsParent = _item.Connections.Any(c =>
+                        c.ParentPartId.Value == partId.Value && 
+                        c.AnchorSlotId == anchorDef.AnchorSlotId);
+
+                    if (isConnectedAsParent)
+                    {
+                        var worldPos = GetAnchorWorldPosition(part, partDef, anchorDef);
+                        var screenPos = CanvasToScreen(worldPos);
+                        var anchorSize = isSelected ? 10 : 8;
+
+                        // Green outline to indicate this anchor has children attached
+                        DrawRect(batcher,
+                            new Rectangle((int)(screenPos.X - anchorSize / 2 - 3), (int)(screenPos.Y - anchorSize / 2 - 3), anchorSize + 6, anchorSize + 6),
+                            Color.Lime * 0.5f);
+                    }
                 }
             }
         }

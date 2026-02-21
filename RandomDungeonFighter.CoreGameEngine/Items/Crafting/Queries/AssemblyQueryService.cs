@@ -302,6 +302,39 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
                 ScaleY: child.Transform.ScaleY);
         }
 
+        public IReadOnlySet<EntityId> GetConnectedParts(ItemInstance item, EntityId startPartId)
+        {
+            // BFS traversal to find all parts connected to the start part (both as parent and child)
+            var connectedParts = new HashSet<EntityId> { startPartId };
+            var toVisit = new Queue<EntityId>();
+            toVisit.Enqueue(startPartId);
+
+            while (toVisit.Count > 0)
+            {
+                var currentPartId = toVisit.Dequeue();
+
+                // Find all connections where this part is the parent
+                foreach (var connection in item.Connections.Where(c => c.ParentPartId.Equals(currentPartId)))
+                {
+                    if (connectedParts.Add(connection.ChildPartId))
+                    {
+                        toVisit.Enqueue(connection.ChildPartId);
+                    }
+                }
+
+                // Find all connections where this part is the child
+                foreach (var connection in item.Connections.Where(c => c.ChildPartId.Equals(currentPartId)))
+                {
+                    if (connectedParts.Add(connection.ParentPartId))
+                    {
+                        toVisit.Enqueue(connection.ParentPartId);
+                    }
+                }
+            }
+
+            return connectedParts;
+        }
+
         // -------------------------
         // Helpers
         // -------------------------

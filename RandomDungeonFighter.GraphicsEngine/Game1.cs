@@ -160,6 +160,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 partService: _partService,
                 definitionStore: _definitionStore,
                 assemblyService: _assemblyService,
+                queryService: _queryService,
                 snapFacade: _snapFacade,
                 validationService: _validationService,
                 initialPart: initialPart,

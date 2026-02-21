@@ -28,6 +28,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private readonly StubPartDefinitionService _partService;
         private readonly IDefinitionStore _definitionStore;
         private readonly IItemAssemblyService _assemblyService;
+        private readonly IAssemblyQueryService _queryService;
         private readonly SnapBuilderFacade _snapFacade;
         private readonly IValidationService _validationService;
         
@@ -71,6 +72,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             StubPartDefinitionService partService,
             IDefinitionStore definitionStore,
             IItemAssemblyService assemblyService,
+            IAssemblyQueryService queryService,
             SnapBuilderFacade snapFacade,
             IValidationService validationService,
             PartAuthoringDefinition initialPart,
@@ -80,6 +82,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _partService = partService;
             _definitionStore = definitionStore;
             _assemblyService = assemblyService;
+            _queryService = queryService;
             _snapFacade = snapFacade;
             _validationService = validationService;
             _initialPart = initialPart;
@@ -210,12 +213,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     _dragStartCanvasPos = canvasPos;
                     _dragStartTransforms = new Dictionary<EntityId, Transform2D>();
                     
-                    // Store starting transform (for now, single part drag)
-                    if (_item.Parts.TryGetValue(_selectedPartId, out var part))
+                    // Store starting transforms for selected part and all connected parts
+                    var connectedParts = _queryService.GetConnectedParts(_item, _selectedPartId);
+                    foreach (var partId in connectedParts)
                     {
-                        _dragStartTransforms[_selectedPartId] = part.Transform;
-                        UpdateStatusLabel("Selected: " + GetPartDisplayName(_selectedPartId));
+                        if (_item.Parts.TryGetValue(partId, out var connectedPart))
+                        {
+                            _dragStartTransforms[partId] = connectedPart.Transform;
+                        }
                     }
+                    
+                    UpdateStatusLabel($"Selected: {GetPartDisplayName(_selectedPartId)} (+{connectedParts.Count - 1} connected)");
                 }
                 else
                 {
@@ -543,21 +551,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
         }
 
-        private Vector2 ScreenToCanvas(Vector2 screenPos)
-        {
-            return new Vector2(
-                screenPos.X - _canvasCenter.X,
-                screenPos.Y - _canvasCenter.Y);
-        }
-
-        private void UpdateStatusLabel(string message = null)
-        {
-            if (_statusLabel != null && message != null)
-            {
-                _statusLabel.SetText(message);
-            }
-        }
-
         private bool IsEmptyId(EntityId id)
         {
             return id.Value == Guid.Empty;
@@ -754,6 +747,25 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _partPickerPanel.Add(welcomeLabel).Expand().Center();
 
             UpdateStatusLabel("Ready to build!");
+        }
+
+        #endregion
+
+        #region Part Manipulation
+
+        private Vector2 ScreenToCanvas(Vector2 screenPos)
+        {
+            return new Vector2(
+                screenPos.X - _canvasCenter.X,
+                screenPos.Y - _canvasCenter.Y);
+        }
+
+        private void UpdateStatusLabel(string message)
+        {
+            if (_statusLabel != null && message != null)
+            {
+                _statusLabel.SetText(message);
+            }
         }
 
         #endregion
