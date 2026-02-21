@@ -196,7 +196,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     NormalizedX: 0.5,
                     NormalizedY: t,
                     AllowsMultipleChildren: false,
-                    MaxChildren: 1));
+                    MaxChildren: 1,
+                    SnapRadiusLocal: 30.0));
             }
 
             for (int i = 0; i < augmentAnchors; i++)
@@ -210,7 +211,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     NormalizedX: x,
                     NormalizedY: y,
                     AllowsMultipleChildren: false,
-                    MaxChildren: 1));
+                    MaxChildren: 1,
+                    SnapRadiusLocal: 30.0));
             }
 
             return new PartAuthoringDefinition(

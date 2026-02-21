@@ -17,16 +17,6 @@
 /processor:FontDescriptionProcessor
 /build:DefaultFont.spritefont
 
-#begin images/Rock.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Rock.png;images/Rock.png
-
 #begin images/Wall.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -87,66 +77,6 @@
 /processor:EffectProcessor
 /build:effects/SolidColor.fx
 
-#begin images/Players/DwarfWarriorFront.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/DwarfWarriorFront.png;images/Players/DwarfWarriorFront.png
-
-#begin images/Players/DwarfWarriorBack.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/DwarfWarriorBack.png;images/Players/DwarfWarriorBack.png
-
-#begin images/Players/ElfWarriorFront.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/ElfWarriorFront.png;images/Players/ElfWarriorFront.png
-
-#begin images/Players/ElfWarriorBack.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/ElfWarriorBack.png;images/Players/ElfWarriorBack.png
-
-#begin images/Players/HumanWarriorFront.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/HumanWarriorFront.png;images/Players/HumanWarriorFront.png
-
-#begin images/Players/HumanWarriorBack.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Players/HumanWarriorBack.png;images/Players/HumanWarriorBack.png
-
 #begin images/Old/Wizard.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -157,66 +87,6 @@
 /processorParam:TextureFormat=Color
 /build:../images/Old/Wizard.png;images/Old/Wizard.png
 
-#begin images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png;images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show.png
-
-#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an.png
-
-#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w.png
-
-#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f.png
-
-#begin images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png;images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun.png
-
-#begin images/Tiles/RepeatingTiles/MarbleTile.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/Tiles/RepeatingTiles/MarbleTile.png;images/Tiles/RepeatingTiles/MarbleTile.png
-
 #begin images/BrokenRock.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -226,46 +96,6 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:../images/BrokenRock.png;images/BrokenRock.png
-
-#begin images/BrokenRock1.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/BrokenRock1.png;images/BrokenRock1.png
-
-#begin images/BrokenRock2.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/BrokenRock2.png;images/BrokenRock2.png
-
-#begin images/BrokenRock3.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/BrokenRock3.png;images/BrokenRock3.png
-
-#begin images/BrokenRock4.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:../images/BrokenRock4.png;images/BrokenRock4.png
 
 
 

@@ -241,8 +241,7 @@ namespace Nez
 		                  RasterizerState rasterizerState,
 		                  Effect effect, Matrix transformationMatrix, bool disableBatching)
 		{
-			Insist.IsFalse(_beginCalled,
-				"Begin has been called before calling End after the last call to Begin. Begin cannot be called again until End has been successfully called.");
+
 			_beginCalled = true;
 
 			_blendState = blendState ?? BlendState.AlphaBlend;
@@ -260,8 +259,7 @@ namespace Nez
 
 		public void End()
 		{
-			Insist.IsTrue(_beginCalled,
-				"End was called, but Begin has not yet been called. You must call Begin successfully before you can call End.");
+
 			_beginCalled = false;
 
 			if (!_disableBatching)

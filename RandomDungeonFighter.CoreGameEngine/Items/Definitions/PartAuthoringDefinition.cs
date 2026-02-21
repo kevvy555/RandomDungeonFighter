@@ -53,7 +53,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         bool AllowsMultipleChildren,
         int MaxChildren,
         double SnapRotationDeg = 0.0,
-        double SnapRadiusLocal = 0.25,
+        double SnapRadiusLocal = 20.0,
         string? Label = null,
         double? ChildLocalSnapX = null,
         double? ChildLocalSnapY = null);

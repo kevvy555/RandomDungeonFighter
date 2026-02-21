@@ -1,15 +1,35 @@
 using System;
 using Microsoft.Xna.Framework;
 using Nez;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
+using RandomDungeonFighter.GraphicsEngine.Services;
 
 namespace RandomDungeonFighter.GraphicsEngine
 {
     public class Game1 : Core
     {
+        // Services
         private StubPartDefinitionService _partService;
+        private StubMaterialDefinitionService _materialService;
+        private TemplateStorageService _templateStorage;
+        private StubDefinitionStore _definitionStore;
+        
+        // Core item assembly services
+        private IItemAssemblyService _assemblyService;
+        private IAssemblyQueryService _queryService;
+        private IValidationService _validationService;
+        private IMaterialAggregationService _materialAggregationService;
+        private IDerivedStatsService _derivedStatsService;
+        private SnapBuilderFacade _snapFacade;
 
         public Game1() : base(
             width: 1920,
@@ -29,30 +49,31 @@ namespace RandomDungeonFighter.GraphicsEngine
             System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Starting service initialization...");
             try
             {
-                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Creating StubPartDefinitionService...");
                 _partService = new StubPartDefinitionService();
-                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): StubPartDefinitionService created successfully!");
+                _materialService = new StubMaterialDefinitionService();
+                _templateStorage = new TemplateStorageService();
+                _definitionStore = new StubDefinitionStore(_partService, _materialService);
+                
+                // Initialize Core services
+                _assemblyService = new ItemAssemblyService();
+                _queryService = new AssemblyQueryService();
+                _validationService = new ValidationService();
+                _materialAggregationService = new MaterialAggregationService();
+                _derivedStatsService = new DerivedStatsService(_materialAggregationService);
+                _snapFacade = new SnapBuilderFacade(_queryService, _assemblyService, _validationService, _derivedStatsService);
+                
+                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): FAILED to initialize StubPartDefinitionService!");
+                System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): FAILED to initialize services!");
                 System.Diagnostics.Debug.WriteLine($"Exception: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"Stack trace: {ex.StackTrace}");
-                if (ex.InnerException != null)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Inner exception: {ex.InnerException.Message}");
-                }
             }
 
-            System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): _partService is {(_partService == null ? "NULL" : "NOT NULL")}");
-
-            // Set the window to allow user resizing
             Window.AllowUserResizing = true;
-            
-            // Enable mouse visibility (already set in Core, but can override)
             IsMouseVisible = true;
 
-            // Start with the main menu scene
             GoToMainMenu();
         }
 
@@ -70,19 +91,16 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void OnStartSinglePlayer()
         {
             System.Diagnostics.Debug.WriteLine("Single Player clicked - not yet implemented");
-            // TODO: Navigate to single player scene
         }
 
         private void OnStartMultiplayer()
         {
             System.Diagnostics.Debug.WriteLine("Multiplayer clicked - not yet implemented");
-            // TODO: Navigate to multiplayer lobby scene
         }
 
         private void OnCreateSelectCharacter()
         {
             System.Diagnostics.Debug.WriteLine("Create/Select Character clicked - not yet implemented");
-            // TODO: Navigate to character selection scene
         }
 
         private void OnOpenCrafting()
@@ -119,54 +137,64 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnPartSelected(PartAuthoringDefinition part)
         {
-            System.Diagnostics.Debug.WriteLine($"Part selected: {part.DisplayName} - navigating to Assembly Canvas");
-            // TODO: Navigate to assembly canvas with selected part
-            // GoToAssemblyCanvas(part);
+            System.Diagnostics.Debug.WriteLine($"Game1.OnPartSelected called");
+            System.Diagnostics.Debug.WriteLine($"  Part is null: {part == null}");
+            if (part != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"  Part: {part.DisplayName} ({part.Category})");
+            }
+            
+            GoToAssemblyCanvas(part);
+        }
+
+        private void GoToAssemblyCanvas(PartAuthoringDefinition initialPart)
+        {
+            System.Diagnostics.Debug.WriteLine($"Game1.GoToAssemblyCanvas called");
+            System.Diagnostics.Debug.WriteLine($"  initialPart is null: {initialPart == null}");
+            if (initialPart != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"  initialPart: {initialPart.DisplayName}");
+            }
+            
+            Scene = new AssemblyCanvasScene(
+                partService: _partService,
+                definitionStore: _definitionStore,
+                assemblyService: _assemblyService,
+                snapFacade: _snapFacade,
+                validationService: _validationService,
+                initialPart: initialPart,
+                onItemComplete: OnItemComplete,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private void OnItemComplete(ItemInstance item)
+        {
+            System.Diagnostics.Debug.WriteLine($"Item completed: {item.ItemId}");
+            GoToCraftingHub();
         }
 
         private void OnBrowseTemplates()
         {
             System.Diagnostics.Debug.WriteLine("Browse Templates clicked - not yet implemented");
-            // TODO: Navigate to template browser
         }
 
         private void OnManageMaterials()
         {
             System.Diagnostics.Debug.WriteLine("Manage Materials clicked - coming soon");
-            // TODO: Phase 4 - Material management
         }
 
         private void OnBuildParts()
         {
-            System.Diagnostics.Debug.WriteLine($"Build Parts clicked - _partService is {(_partService == null ? "NULL" : "NOT NULL")}");
+            System.Diagnostics.Debug.WriteLine("Build Parts clicked");
             
-            // Safety check - ensure service is initialized
             if (_partService == null)
             {
-                System.Diagnostics.Debug.WriteLine("ERROR: _partService is null! Attempting to create it now...");
-                
-                // Try to initialize it now with detailed error reporting
-                try
-                {
-                    System.Diagnostics.Debug.WriteLine("Creating StubPartDefinitionService...");
-                    _partService = new StubPartDefinitionService();
-                    System.Diagnostics.Debug.WriteLine("Success! Service created.");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"FAILED: {ex.GetType().Name}: {ex.Message}");
-                    System.Diagnostics.Debug.WriteLine($"Stack: {ex.StackTrace}");
-                    if (ex.InnerException != null)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Inner: {ex.InnerException.Message}");
-                    }
-                    return;
-                }
+                System.Diagnostics.Debug.WriteLine("ERROR: _partService is null!");
+                return;
             }
             
-            System.Diagnostics.Debug.WriteLine("Creating PartAuthoringScene...");
             Scene = new PartAuthoringScene(_partService, GoToCraftingHub);
-            System.Diagnostics.Debug.WriteLine("PartAuthoringScene created successfully.");
         }
     }
 }
