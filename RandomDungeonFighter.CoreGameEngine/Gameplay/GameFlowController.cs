@@ -112,4 +112,14 @@ public sealed class GameFlowController
     {
         GoToCraftingHub();
     }
+
+    public void GoToForge()
+    {
+        SetState(new GameFlowState(GameFlowScreen.Forge));
+    }
+
+    public void BackFromForge()
+    {
+        GoToCraftingHub();
+    }
 }

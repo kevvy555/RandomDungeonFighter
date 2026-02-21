@@ -12,6 +12,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private readonly Action _onBrowseTemplates;
         private readonly Action _onManageMaterials;
         private readonly Action _onBuildParts;
+        private readonly Action _onForge;
         private readonly Action _onBack;
 
         public CraftingHubScene(
@@ -19,12 +20,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             Action onBrowseTemplates,
             Action onManageMaterials,
             Action onBuildParts,
+            Action onForge,
             Action onBack)
         {
             _onCreateNewItem = onCreateNewItem;
             _onBrowseTemplates = onBrowseTemplates;
             _onManageMaterials = onManageMaterials;
             _onBuildParts = onBuildParts;
+            _onForge = onForge;
             _onBack = onBack;
         }
 
@@ -108,6 +111,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var partsButton = mainTable.Add(new TextButton("Build Parts", partsButtonStyle)).SetMinWidth(600).SetMinHeight(100).GetElement<TextButton>();
             partsButton.GetLabel().SetAlignment(Align.Center);
             partsButton.OnClicked += btn => _onBuildParts();
+            mainTable.Row().SetPadTop(15);
+
+            var forgeButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            forgeButtonStyle.FontScaleX = 2.5f;
+            forgeButtonStyle.FontScaleY = 2.5f;
+            forgeButtonStyle.Up = new PrimitiveDrawable(new Color(139, 69, 19), 6, 2); // Saddle brown for forge theme
+            forgeButtonStyle.Over = new PrimitiveDrawable(new Color(205, 92, 92), 6, 2); // Indian red highlight
+            forgeButtonStyle.Down = new PrimitiveDrawable(new Color(120, 60, 15), 6, 2);
+
+            var forgeButton = mainTable.Add(new TextButton("Forge", forgeButtonStyle)).SetMinWidth(600).SetMinHeight(100).GetElement<TextButton>();
+            forgeButton.GetLabel().SetAlignment(Align.Center);
+            forgeButton.OnClicked += btn => _onForge();
             mainTable.Row().SetPadTop(30);
 
             var instructionsLabel = mainTable.Add(new Label(
@@ -115,7 +130,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 "Create New Item: Assemble items using parts\n" +
                 "Browse Templates: View and load saved item templates\n" +
                 "Manage Materials: Organize crafting materials (Coming Soon)\n" +
-                "Build Parts: Create custom parts for items",
+                "Build Parts: Create custom parts for items\n" +
+                "Forge: Smelt, enhance, and repair equipment",
                 skin)).GetElement<Label>();
             instructionsLabel.SetFontScale(1.5f);
             mainTable.Row().SetPadTop(30);

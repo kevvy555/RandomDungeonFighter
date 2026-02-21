@@ -29,6 +29,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         // Visibility flags
         private bool _showAnchors = true;
         
+        // Zoom level
+        private float _zoomLevel = 1.0f;
+        
         public Rectangle CanvasRect { get; set; }
         public Vector2 CanvasCenter { get; set; }
 
@@ -116,6 +119,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _showAnchors = show;
         }
 
+        public void SetZoom(float zoom)
+        {
+            _zoomLevel = zoom;
+        }
+
         public override void Render(Batcher batcher, Camera camera)
         {
             batcher.Begin(BlendState.AlphaBlend, Core.DefaultSamplerState, DepthStencilState.None, null);
@@ -184,8 +192,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private void DrawPart(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
         {
             var screenPos = CanvasToScreen(new Vector2((float)part.Transform.X, (float)part.Transform.Y));
-            var width = Math.Max((float)(partDef.DefaultWidth * part.Transform.ScaleX), 12f);
-            var height = Math.Max((float)(partDef.DefaultHeight * part.Transform.ScaleY), 12f);
+            var width = Math.Max((float)(partDef.DefaultWidth * part.Transform.ScaleX * _zoomLevel), 12f);
+            var height = Math.Max((float)(partDef.DefaultHeight * part.Transform.ScaleY * _zoomLevel), 12f);
 
             var partColor = partDef.Category switch
             {
@@ -294,7 +302,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     ? new Color(255, 200, 0)
                     : new Color(100, 200, 255);
 
-                var anchorSize = isSelected ? 12 : 10;
+                var anchorSize = (isSelected ? 12 : 10) * _zoomLevel;
 
                 // Background circle (black outline)
                 DrawCircle(batcher, screenPos, anchorSize / 2 + 2, Color.Black * 0.7f);
@@ -327,7 +335,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     {
                         var worldPos = GetAnchorWorldPosition(part, partDef, anchorDef);
                         var screenPos = CanvasToScreen(worldPos);
-                        var anchorSize = isSelected ? 12 : 10;
+                        var anchorSize = (isSelected ? 12 : 10) * _zoomLevel;
 
                         // Green ring to indicate this anchor has children attached
                         DrawCircle(batcher, screenPos, anchorSize / 2 + 4, Color.Lime * 0.5f);
@@ -358,7 +366,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var pulse = (float)Math.Sin(Time.TotalTime * 5.0) * 0.3f + 0.7f;
             var highlightColor = Color.Cyan * pulse;
 
-            DrawCircle(batcher, screenPos, 10, highlightColor);
+            DrawCircle(batcher, screenPos, 10 * _zoomLevel, highlightColor);
         }
 
         private Vector2 GetAnchorWorldPosition(PartInstance part, PartDef partDef, AnchorDef anchorDef)
@@ -446,7 +454,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private Vector2 CanvasToScreen(Vector2 canvasPos)
         {
-            return new Vector2(CanvasCenter.X + canvasPos.X, CanvasCenter.Y + canvasPos.Y);
+            return new Vector2(
+                CanvasCenter.X + canvasPos.X * _zoomLevel, 
+                CanvasCenter.Y + canvasPos.Y * _zoomLevel);
         }
     }
 }

@@ -132,6 +132,7 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToTemplateBrowser,
                     () => { /* Manage materials - Phase 4 */ },
                     _app.Flow.GoToPartAuthoring,
+                    _app.Flow.GoToForge,
                     _app.Flow.BackFromCrafting),
 
                 GameFlowScreen.PartLibrary => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.PartLibraryScene(
@@ -145,6 +146,9 @@ namespace RandomDungeonFighter.Desktop
                 GameFlowScreen.PartAuthoring => new RandomDungeonFighter.GraphicsEngine.Scenes.PartAuthoringScene(
                     _partService,
                     _app.Flow.BackFromPartAuthoring),
+
+                GameFlowScreen.Forge => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.ForgeScene(
+                    _app.Flow.BackFromForge),
 
                 // Other screens not yet converted to Nez - return null
                 _ => null

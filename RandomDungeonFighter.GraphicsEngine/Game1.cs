@@ -116,6 +116,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 onBrowseTemplates: OnBrowseTemplates,
                 onManageMaterials: OnManageMaterials,
                 onBuildParts: OnBuildParts,
+                onForge: OnForge,
                 onBack: GoToMainMenu
             );
         }
@@ -196,6 +197,17 @@ namespace RandomDungeonFighter.GraphicsEngine
             }
             
             Scene = new PartAuthoringScene(_partService, GoToCraftingHub);
+        }
+
+        private void OnForge()
+        {
+            System.Diagnostics.Debug.WriteLine("Forge clicked - navigating to Forge");
+            GoToForge();
+        }
+
+        private void GoToForge()
+        {
+            Scene = new ForgeScene(onBack: GoToCraftingHub);
         }
     }
 }

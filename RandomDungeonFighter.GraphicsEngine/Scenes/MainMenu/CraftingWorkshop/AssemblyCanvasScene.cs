@@ -56,6 +56,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Rectangle _canvasRect;
         private Vector2 _canvasCenter;
 
+        // Zoom state
+        private float _zoomLevel = 1.0f;
+        private const float MinZoom = 0.25f;
+        private const float MaxZoom = 4.0f;
+        private const float ZoomStep = 0.1f;
+
         // Mouse/drag state
         private bool _isDragging = false;
         private EntityId _selectedPartId;
@@ -186,6 +192,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             var mouseState = Mouse.GetState();
             var mousePos = new Vector2(mouseState.X, mouseState.Y);
+
+            // Handle zoom with scroll wheel (when mouse is over canvas)
+            if (_canvasRect.Contains(mousePos))
+            {
+                var scrollDelta = mouseState.ScrollWheelValue - _previousMouseState.ScrollWheelValue;
+                if (scrollDelta != 0)
+                {
+                    HandleZoom(scrollDelta, mousePos);
+                }
+            }
 
             if (!_canvasRect.Contains(mousePos))
             {
@@ -767,8 +783,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Vector2 ScreenToCanvas(Vector2 screenPos)
         {
             return new Vector2(
-                screenPos.X - _canvasCenter.X,
-                screenPos.Y - _canvasCenter.Y);
+                (screenPos.X - _canvasCenter.X) / _zoomLevel,
+                (screenPos.Y - _canvasCenter.Y) / _zoomLevel);
         }
 
         private void UpdateStatusLabel(string message)
@@ -777,6 +793,46 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 _statusLabel.SetText(message);
             }
+        }
+
+        private void HandleZoom(int scrollDelta, Vector2 mouseScreenPos)
+        {
+            // Calculate new zoom level
+            var oldZoom = _zoomLevel;
+            var zoomChange = scrollDelta > 0 ? ZoomStep : -ZoomStep;
+            _zoomLevel = Math.Clamp(_zoomLevel + zoomChange, MinZoom, MaxZoom);
+
+            // If zoom actually changed, adjust pan to zoom towards mouse cursor
+            if (Math.Abs(_zoomLevel - oldZoom) > 0.001f)
+            {
+                // Get mouse position in canvas space before zoom
+                var mouseCanvasBefore = ScreenToCanvasWithZoom(mouseScreenPos, oldZoom);
+                
+                // Get mouse position in canvas space after zoom
+                var mouseCanvasAfter = ScreenToCanvasWithZoom(mouseScreenPos, _zoomLevel);
+                
+                // Adjust center to keep mouse position stable
+                var delta = mouseCanvasAfter - mouseCanvasBefore;
+                _canvasCenter = new Vector2(
+                    _canvasCenter.X + delta.X * _zoomLevel,
+                    _canvasCenter.Y + delta.Y * _zoomLevel);
+
+                // Update render component with new zoom and center
+                if (_canvasRenderComponent != null)
+                {
+                    _canvasRenderComponent.SetZoom(_zoomLevel);
+                    _canvasRenderComponent.CanvasCenter = _canvasCenter;
+                }
+                
+                UpdateStatusLabel($"Zoom: {(_zoomLevel * 100):F0}%");
+            }
+        }
+
+        private Vector2 ScreenToCanvasWithZoom(Vector2 screenPos, float zoom)
+        {
+            return new Vector2(
+                (screenPos.X - _canvasCenter.X) / zoom,
+                (screenPos.Y - _canvasCenter.Y) / zoom);
         }
 
         #endregion
