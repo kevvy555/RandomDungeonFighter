@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
@@ -19,7 +20,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private readonly IDefinitionStore _definitionStore;
         private EntityId _selectedPartId;
         private Texture2D _pixelTexture;
+        private Texture2D _circleTexture;
         private SnapCandidate _snapCandidate;
+        
+        // Sprite texture cache
+        private readonly Dictionary<string, Texture2D> _spriteCache = new Dictionary<string, Texture2D>();
+        
+        // Visibility flags
+        private bool _showAnchors = true;
         
         public Rectangle CanvasRect { get; set; }
         public Vector2 CanvasCenter { get; set; }
@@ -51,6 +59,46 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             base.OnAddedToEntity();
             _pixelTexture = new Texture2D(Core.GraphicsDevice, 1, 1);
             _pixelTexture.SetData(new[] { Color.White });
+            
+            // Create circle texture for anchor points
+            _circleTexture = CreateCircleTexture(16);
+        }
+
+        private Texture2D CreateCircleTexture(int diameter)
+        {
+            var texture = new Texture2D(Core.GraphicsDevice, diameter, diameter);
+            var colorData = new Color[diameter * diameter];
+            
+            var radius = diameter / 2f;
+            var center = new Vector2(radius, radius);
+            
+            for (int x = 0; x < diameter; x++)
+            {
+                for (int y = 0; y < diameter; y++)
+                {
+                    var pos = new Vector2(x, y);
+                    var distance = Vector2.Distance(pos, center);
+                    
+                    if (distance <= radius - 1)
+                    {
+                        // Solid center
+                        colorData[y * diameter + x] = Color.White;
+                    }
+                    else if (distance <= radius)
+                    {
+                        // Anti-aliased edge
+                        var alpha = 1.0f - (distance - (radius - 1));
+                        colorData[y * diameter + x] = Color.White * alpha;
+                    }
+                    else
+                    {
+                        colorData[y * diameter + x] = Color.Transparent;
+                    }
+                }
+            }
+            
+            texture.SetData(colorData);
+            return texture;
         }
 
         public void SetSelectedPart(EntityId partId)
@@ -63,14 +111,24 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _snapCandidate = candidate;
         }
 
+        public void SetShowAnchors(bool show)
+        {
+            _showAnchors = show;
+        }
+
         public override void Render(Batcher batcher, Camera camera)
         {
             batcher.Begin(BlendState.AlphaBlend, Core.DefaultSamplerState, DepthStencilState.None, null);
 
             DrawCanvas(batcher);
             DrawParts(batcher);
-            DrawAllConnectionIndicators(batcher);
-            DrawSnapPreview(batcher);
+            
+            // Only draw anchors and connection indicators if enabled
+            if (_showAnchors)
+            {
+                DrawAllConnectionIndicators(batcher);
+                DrawSnapPreview(batcher);
+            }
 
             batcher.End();
         }
@@ -131,20 +189,98 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             var partColor = partDef.Category switch
             {
-                PartCategory.Structural => new Color(100, 100, 150),
-                PartCategory.Finishing => new Color(150, 100, 100),
-                PartCategory.Augment => new Color(100, 150, 100),
+                PartCategory.Structural => new Color(100, 120, 180),
+                PartCategory.Finishing => new Color(180, 100, 100),
+                PartCategory.Augment => new Color(100, 180, 120),
                 _ => Color.Gray
             };
 
             if (isSelected)
             {
-                partColor = Color.Orange;
+                // Selection highlight
                 DrawRotatedRect(batcher, screenPos, width + 8, height + 8, (float)part.Transform.RotationDeg, Color.Yellow * 0.6f);
             }
 
-            DrawRotatedRect(batcher, screenPos, width, height, (float)part.Transform.RotationDeg, partColor);
-            DrawAnchors(batcher, partId, part, partDef, isSelected);
+            // Main part body - now using actual sprite textures
+            DrawPartWithTexture(batcher, screenPos, width, height, (float)part.Transform.RotationDeg, partColor, partDef);
+            
+            // Only draw anchors if enabled
+            if (_showAnchors)
+            {
+                DrawAnchors(batcher, partId, part, partDef, isSelected);
+            }
+        }
+
+        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float width, float height, float rotationDeg, Color fallbackColor, PartDef partDef)
+        {
+            Texture2D spriteTexture = null;
+            
+            // Try to load sprite from part definition
+            if (partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
+            {
+                spriteTexture = LoadSprite(partDef.DefaultSprite.AssetPath);
+            }
+            
+            // Draw sprite if available, otherwise draw colored rectangle with patterns
+            if (spriteTexture != null)
+            {
+                // Draw the actual sprite texture
+                var rotation = MathHelper.ToRadians(rotationDeg);
+                var origin = new Vector2(spriteTexture.Width / 2f, spriteTexture.Height / 2f);
+                var scale = new Vector2(width / spriteTexture.Width, height / spriteTexture.Height);
+                
+                batcher.Draw(spriteTexture, center, null, Color.White, rotation, origin, scale, SpriteEffects.None, 0);
+            }
+            else
+            {
+                // Fallback: Draw colored rectangle with pattern
+                DrawRotatedRect(batcher, center, width, height, rotationDeg, fallbackColor);
+                
+                // Add category-specific visual patterns for better distinction
+                var patternColor = Color.White * 0.3f;
+                
+                switch (partDef.Category)
+                {
+                    case PartCategory.Structural:
+                        // Structural parts: Cross-hatch pattern
+                        DrawRotatedRect(batcher, center, width * 0.7f, 3, rotationDeg, patternColor);
+                        DrawRotatedRect(batcher, center, 3, height * 0.7f, rotationDeg, patternColor);
+                        break;
+                        
+                    case PartCategory.Finishing:
+                        // Finishing parts: Border accent
+                        DrawRotatedRect(batcher, center, width - 6, height - 6, rotationDeg, patternColor);
+                        break;
+                        
+                    case PartCategory.Augment:
+                        // Augment parts: Diamond pattern
+                        DrawRotatedRect(batcher, center, width * 0.5f, height * 0.5f, rotationDeg + 45, patternColor);
+                        break;
+                }
+            }
+        }
+
+        private Texture2D LoadSprite(string assetPath)
+        {
+            if (string.IsNullOrEmpty(assetPath))
+                return null;
+
+            // Check cache first
+            if (_spriteCache.TryGetValue(assetPath, out var cached))
+                return cached;
+
+            // Try to load the texture
+            try
+            {
+                var texture = Entity.Scene.Content.LoadTexture(assetPath);
+                _spriteCache[assetPath] = texture;
+                return texture;
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to load sprite: {assetPath}, Error: {ex.Message}");
+                return null;
+            }
         }
 
         private void DrawAnchors(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
@@ -158,17 +294,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     ? new Color(255, 200, 0)
                     : new Color(100, 200, 255);
 
-                var anchorSize = isSelected ? 10 : 8;
+                var anchorSize = isSelected ? 12 : 10;
 
-                // Background
-                DrawRect(batcher,
-                    new Rectangle((int)(screenPos.X - anchorSize / 2 - 1), (int)(screenPos.Y - anchorSize / 2 - 1), anchorSize + 2, anchorSize + 2),
-                    Color.Black * 0.7f);
+                // Background circle (black outline)
+                DrawCircle(batcher, screenPos, anchorSize / 2 + 2, Color.Black * 0.7f);
 
-                // Anchor
-                DrawRect(batcher,
-                    new Rectangle((int)(screenPos.X - anchorSize / 2), (int)(screenPos.Y - anchorSize / 2), anchorSize, anchorSize),
-                    anchorColor);
+                // Anchor circle
+                DrawCircle(batcher, screenPos, anchorSize / 2, anchorColor);
             }
         }
 
@@ -195,12 +327,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     {
                         var worldPos = GetAnchorWorldPosition(part, partDef, anchorDef);
                         var screenPos = CanvasToScreen(worldPos);
-                        var anchorSize = isSelected ? 10 : 8;
+                        var anchorSize = isSelected ? 12 : 10;
 
-                        // Green outline to indicate this anchor has children attached
-                        DrawRect(batcher,
-                            new Rectangle((int)(screenPos.X - anchorSize / 2 - 3), (int)(screenPos.Y - anchorSize / 2 - 3), anchorSize + 6, anchorSize + 6),
-                            Color.Lime * 0.5f);
+                        // Green ring to indicate this anchor has children attached
+                        DrawCircle(batcher, screenPos, anchorSize / 2 + 4, Color.Lime * 0.5f);
                     }
                 }
             }
@@ -224,14 +354,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var worldPos = GetAnchorWorldPosition(targetPart, targetPartDef, anchorDef);
             var screenPos = CanvasToScreen(worldPos);
 
-            // Pulsing highlight
+            // Pulsing highlight circle
             var pulse = (float)Math.Sin(Time.TotalTime * 5.0) * 0.3f + 0.7f;
             var highlightColor = Color.Cyan * pulse;
 
-            var size = 16;
-            DrawRect(batcher,
-                new Rectangle((int)(screenPos.X - size / 2), (int)(screenPos.Y - size / 2), size, size),
-                highlightColor);
+            DrawCircle(batcher, screenPos, 10, highlightColor);
         }
 
         private Vector2 GetAnchorWorldPosition(PartInstance part, PartDef partDef, AnchorDef anchorDef)
@@ -297,6 +424,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private void DrawRect(Batcher batcher, Rectangle rect, Color color)
         {
             batcher.Draw(_pixelTexture, rect, color);
+        }
+
+        private void DrawCircle(Batcher batcher, Vector2 center, float radius, Color color)
+        {
+            // Draw circle using the circle texture
+            var scale = (radius * 2) / _circleTexture.Width;
+            var origin = new Vector2(_circleTexture.Width / 2f, _circleTexture.Height / 2f);
+            
+            batcher.Draw(_circleTexture, center, null, color, 0f, origin, scale, SpriteEffects.None, 0);
         }
 
         private void DrawLine(Batcher batcher, Vector2 start, Vector2 end, Color color, float thickness = 1)

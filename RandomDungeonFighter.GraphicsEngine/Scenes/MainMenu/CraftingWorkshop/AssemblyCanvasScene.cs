@@ -49,6 +49,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Label _statusLabel;
         private TextButton _finalizeBtn;
         private Table _partPickerPanel;
+        private CheckBox _showAnchorsCheckbox;
 
         // Canvas rendering
         private CanvasRenderComponent _canvasRenderComponent;
@@ -644,6 +645,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             instructions.SetFontScale(1.0f);
             instructions.SetAlignment(Align.TopLeft);
             leftPanel.Add(instructions).Left().Top();
+            leftPanel.Row().SetPadTop(20);
+
+            // Show Anchors checkbox
+            _showAnchorsCheckbox = new CheckBox("Show Anchor Points", skin);
+            _showAnchorsCheckbox.IsChecked = true; // Default to showing anchors
+            _showAnchorsCheckbox.OnChanged += isChecked =>
+            {
+                _canvasRenderComponent?.SetShowAnchors(isChecked);
+            };
+            leftPanel.Add(_showAnchorsCheckbox).Left();
         }
 
         private void CreateMiddlePanel(Stage stage, Skin skin)
