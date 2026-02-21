@@ -114,8 +114,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
             IDefinitionStore defs,
             ValidationContext ctx)
         {
-            if (!item.Parts.TryGetValue(query.DraggedChildPartId, out _))
+            if (!item.Parts.TryGetValue(query.DraggedChildPartId, out var childPart))
                 return Array.Empty<SnapCandidate>();
+
+            // Get child part definition to access its anchors
+            if (!defs.TryGetPart(childPart.DefinitionId, out var childPartDef))
+                return Array.Empty<SnapCandidate>();
+
+            // Get all child anchors of the matching kind
+            var childAnchors = childPartDef.Anchors.Where(a => a.Kind == query.AnchorKind).ToList();
+            if (childAnchors.Count == 0)
+                return Array.Empty<SnapCandidate>(); // Child has no anchors of this kind
 
             var slots = new List<(EntityId ParentId, AnchorDef Anchor)>();
 
@@ -130,7 +139,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
 
             var candidates = new List<SnapCandidate>();
 
-            foreach (var (parentId, anchor) in slots)
+            foreach (var (parentId, parentAnchor) in slots)
             {
                 if (parentId.Equals(query.DraggedChildPartId))
                     continue;
@@ -140,35 +149,55 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
                     parentId,
                     query.DraggedChildPartId,
                     query.AnchorKind,
-                    anchor.AnchorSlotId,
+                    parentAnchor.AnchorSlotId,
                     defs,
                     ctx);
 
                 if (!feasibility.IsAttachable)
                     continue;
 
-                var (ax, ay, radiusWorld, _) = GetAnchorWorldInfo(item, parentId, anchor);
+                // Get parent anchor world position
+                var (pax, pay, radiusWorld, _) = GetAnchorWorldInfo(item, parentId, parentAnchor);
 
-                var dx = query.CursorWorldX - ax;
-                var dy = query.CursorWorldY - ay;
-                var dist = Math.Sqrt(dx * dx + dy * dy);
+                // Check all child anchors to find the closest one to this parent anchor
+                double closestDist = double.MaxValue;
+                AnchorDef? closestChildAnchor = null;
+
+                foreach (var childAnchor in childAnchors)
+                {
+                    // Calculate child anchor world position
+                    var (cax, cay, _, _) = GetAnchorWorldInfo(item, query.DraggedChildPartId, childAnchor);
+
+                    var dx = cax - pax;
+                    var dy = cay - pay;
+                    var dist = Math.Sqrt(dx * dx + dy * dy);
+
+                    if (dist < closestDist)
+                    {
+                        closestDist = dist;
+                        closestChildAnchor = childAnchor;
+                    }
+                }
+
+                if (closestChildAnchor == null)
+                    continue;
 
                 var maxDist = Math.Min(query.MaxSnapDistanceWorld, radiusWorld);
-                if (dist > maxDist)
+                if (closestDist > maxDist)
                     continue;
 
                 // Score: closer is better
-                var score = 1.0 - (dist / Math.Max(1e-9, maxDist));
+                var score = 1.0 - (closestDist / Math.Max(1e-9, maxDist));
 
-                var snapped = ComputeSnappedTransform(item, parentId, query.DraggedChildPartId, query.AnchorKind, anchor.AnchorSlotId, defs);
+                var snapped = ComputeSnappedTransform(item, parentId, query.DraggedChildPartId, query.AnchorKind, parentAnchor.AnchorSlotId, defs);
 
                 var reasons = new List<string>
                 {
-                    $"Within snap radius (dist={dist:0.###}, max={maxDist:0.###})."
+                    $"Within snap radius (dist={closestDist:0.###}, max={maxDist:0.###}, child anchor: {closestChildAnchor.AnchorSlotId})."
                 };
 
                 candidates.Add(new SnapCandidate(
-                    new AnchorSlotRef(parentId, anchor.AnchorSlotId, query.AnchorKind),
+                    new AnchorSlotRef(parentId, parentAnchor.AnchorSlotId, query.AnchorKind),
                     score,
                     snapped,
                     reasons));
