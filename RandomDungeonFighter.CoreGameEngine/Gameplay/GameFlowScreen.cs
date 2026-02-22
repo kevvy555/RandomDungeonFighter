@@ -12,5 +12,6 @@ public enum GameFlowScreen
     AssemblyCanvas,
     TemplateBrowser,
     PartAuthoring,
-    Forge
+    Forge,
+    Settings
 }

@@ -84,6 +84,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 startMultiplayer: OnStartMultiplayer,
                 createSelectCharacter: OnCreateSelectCharacter,
                 openCrafting: OnOpenCrafting,
+                openSettings: OnOpenSettings,
                 quit: Exit
             );
         }
@@ -107,6 +108,19 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             System.Diagnostics.Debug.WriteLine("Opening Crafting Hub");
             GoToCraftingHub();
+        }
+
+        private void OnOpenSettings()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Settings");
+            GoToSettings();
+        }
+
+        private void GoToSettings()
+        {
+            Scene = new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SettingsScene(
+                onBack: GoToMainMenu
+            );
         }
 
         private void GoToCraftingHub()

@@ -20,6 +20,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private readonly Action _startMultiplayer;
         private readonly Action _createSelectCharacter;
         private readonly Action _openCrafting;
+        private readonly Action _openSettings;
         private readonly Action _quit;
 
         public MainMenuScene(
@@ -27,12 +28,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action startMultiplayer,
             Action createSelectCharacter,
             Action openCrafting,
+            Action openSettings,
             Action quit)
         {
             _startSinglePlayer = startSinglePlayer;
             _startMultiplayer = startMultiplayer;
             _createSelectCharacter = createSelectCharacter;
             _openCrafting = openCrafting;
+            _openSettings = openSettings;
             _quit = quit;
         }
 
@@ -117,6 +120,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 craftingButton.OnClicked += btn => _openCrafting();
                 backgroundContainer.Row().SetPadTop(15);
 
+                var settingsButton = backgroundContainer.Add(new TextButton("Settings", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
+                settingsButton.GetLabel().SetAlignment(Align.Center);
+                settingsButton.OnClicked += btn => _openSettings();
+                backgroundContainer.Row().SetPadTop(15);
+
                 var quitButton = backgroundContainer.Add(new TextButton("Quit", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
                 quitButton.GetLabel().SetAlignment(Align.Center);
                 quitButton.OnClicked += btn => _quit();
@@ -127,6 +135,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 backgroundContainer.GetCells()[2].SetMinWidth(600);
                 backgroundContainer.GetCells()[3].SetMinWidth(600);
                 backgroundContainer.GetCells()[4].SetMinWidth(600);
+                backgroundContainer.GetCells()[5].SetMinWidth(600);
             }
             catch (Exception ex)
             {
@@ -153,6 +162,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 craftingButton.OnClicked += btn => _openCrafting();
                 table.Row().SetPadTop(15);
 
+                var settingsButton = table.Add(new TextButton("Settings", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
+                settingsButton.GetLabel().SetAlignment(Align.Center);
+                settingsButton.OnClicked += btn => _openSettings();
+                table.Row().SetPadTop(15);
+
                 var quitButton = table.Add(new TextButton("Quit", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
                 quitButton.GetLabel().SetAlignment(Align.Center);
                 quitButton.OnClicked += btn => _quit();
@@ -163,6 +177,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 table.GetCells()[2].SetMinWidth(600);
                 table.GetCells()[3].SetMinWidth(600);
                 table.GetCells()[4].SetMinWidth(600);
+                table.GetCells()[5].SetMinWidth(600);
             }
         }
     }

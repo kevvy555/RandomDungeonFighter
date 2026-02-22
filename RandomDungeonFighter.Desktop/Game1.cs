@@ -131,6 +131,7 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToMultiplayerLobby,
                     _app.Flow.GoToCharacterSelection,
                     _app.Flow.GoToCraftingHub,
+                    _app.Flow.GoToSettings,
                     Exit),
 
                 GameFlowScreen.CraftingHub => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CraftingHubScene(
@@ -155,6 +156,9 @@ namespace RandomDungeonFighter.Desktop
 
                 GameFlowScreen.Forge => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.ForgeScene(
                     _app.Flow.BackFromForge),
+
+                GameFlowScreen.Settings => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SettingsScene(
+                    _app.Flow.GoToMainMenu),
 
                 // Other screens not yet converted to Nez - return null
                 _ => null

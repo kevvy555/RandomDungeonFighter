@@ -122,4 +122,9 @@ public sealed class GameFlowController
     {
         GoToCraftingHub();
     }
+
+    public void GoToSettings()
+    {
+        SetState(new GameFlowState(GameFlowScreen.Settings));
+    }
 }
