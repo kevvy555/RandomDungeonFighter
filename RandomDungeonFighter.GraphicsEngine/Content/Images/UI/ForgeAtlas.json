@@ -1,0 +1,140 @@
+{
+  "frames": [
+    {
+      "filename": "ColumnBorder.png",
+      "frame": {
+        "x": 12,
+        "y": 12,
+        "w": 1412,
+        "h": 916
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1412,
+        "h": 916
+      },
+      "sourceSize": {
+        "w": 1412,
+        "h": 916
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "ClickedButton2.png",
+      "frame": {
+        "x": 12,
+        "y": 952,
+        "w": 459,
+        "h": 117
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 459,
+        "h": 117
+      },
+      "sourceSize": {
+        "w": 459,
+        "h": 117
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "NotClickedButton2.png",
+      "frame": {
+        "x": 12,
+        "y": 1093,
+        "w": 459,
+        "h": 124
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 459,
+        "h": 124
+      },
+      "sourceSize": {
+        "w": 459,
+        "h": 124
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "ButtonHover2.png",
+      "frame": {
+        "x": 495,
+        "y": 952,
+        "w": 457,
+        "h": 123
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 457,
+        "h": 123
+      },
+      "sourceSize": {
+        "w": 457,
+        "h": 123
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "RedBox.png",
+      "frame": {
+        "x": 12,
+        "y": 1241,
+        "w": 300,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 300,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 300,
+        "h": 300
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ],
+  "meta": {
+    "app": "http://free-tex-packer.com",
+    "version": "0.6.7",
+    "image": "ForgeAtlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1436,
+      "h": 1553
+    },
+    "scale": 1
+  }
+}

@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
@@ -44,6 +45,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         protected override void Initialize()
         {
             base.Initialize();
+
+            // Set point filtering to prevent texture bleeding in sprite atlas
+            GraphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
 
             // Initialize services
             System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Starting service initialization...");

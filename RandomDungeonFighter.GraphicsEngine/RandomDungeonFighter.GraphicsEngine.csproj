@@ -20,7 +20,6 @@
     <ProjectReference Include="..\RandomDungeonFighter.CoreGameEngine\RandomDungeonFighter.CoreGameEngine.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Content\Images\UI\ForgeAtlas\" />
     <Folder Include="Utils\" />
   </ItemGroup>
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">
