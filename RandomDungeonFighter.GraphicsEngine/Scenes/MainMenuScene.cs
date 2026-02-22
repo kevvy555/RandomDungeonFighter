@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Nez;
 using Nez.Textures;
+using Nez.Sprites;
 using Nez.UI;
 using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
@@ -14,14 +15,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
     /// - Hiero: https://github.com/libgdx/libgdx/wiki/Hiero
     /// - ShoeBox: http://renderhjs.net/shoebox/
     /// </summary>
-    public class MainMenuScene : Scene
+    public class MainMenuScene : BaseScene
     {
         private readonly Action _startSinglePlayer;
         private readonly Action _startMultiplayer;
         private readonly Action _createSelectCharacter;
         private readonly Action _openCrafting;
         private readonly Action _openSettings;
+        private readonly Action _openUiTesting;
         private readonly Action _quit;
+        private SpriteAtlas _forgeAtlas;
 
         public MainMenuScene(
             Action startSinglePlayer,
@@ -29,6 +32,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action createSelectCharacter,
             Action openCrafting,
             Action openSettings,
+            Action openUiTesting,
             Action quit)
         {
             _startSinglePlayer = startSinglePlayer;
@@ -36,6 +40,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _createSelectCharacter = createSelectCharacter;
             _openCrafting = openCrafting;
             _openSettings = openSettings;
+            _openUiTesting = openUiTesting;
             _quit = quit;
         }
 
@@ -43,8 +48,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         {
             base.Initialize();
 
-            // Set background color
-            ClearColor = new Color(45, 45, 48);
+            InitializeMenuScene();
+
+            try
+            {
+                 _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to load ForgeAtlas: {ex.Message}");
+            }
 
             // Create the UI
             SetupUI();
@@ -52,25 +65,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
         private void SetupUI()
         {
-            // Create a UI entity
-            var uiEntity = CreateEntity("ui");
-
-            // Add UICanvas component
-            var canvas = uiEntity.AddComponent(new UICanvas());
-            canvas.IsFullScreen = true;
-            canvas.RenderLayer = 999; // Render on top
-
-            // Get the Stage (UI root)
-            var stage = canvas.Stage;
-
-            // Create skin with bitmap font applied to all UI elements
-            var skin = CustomSkinHelper.CreateGameSkin(Content);
-
-            // Create a custom text button style with larger font
-            var defaultStyle = skin.Get<TextButtonStyle>();
-            var customButtonStyle = defaultStyle.Clone();
-            customButtonStyle.FontScaleX = 3.0f;  // 3x scale for readability
-            customButtonStyle.FontScaleY = 3.0f;
+            var ui = CreateMenuUi(_forgeAtlas, fontIndex: 2, renderLayer: 999);
+            var stage = ui.Stage;
+            var buttonStyle = ui.ButtonStyle;
 
             // Create a table to layout buttons vertically
             var table = stage.AddElement(new Table());
@@ -80,105 +77,55 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             // Add some padding from the top
             table.Top().PadTop(150);
 
-            // Load and apply background image using Nez's built-in 9-slice support
-            try
-            {
-                var bgTexture = Content.LoadTexture("UI Mocks/9SliceBackground");
-                
-                // Use Nez's built-in NinePatchDrawable
-                // Constructor: NinePatchDrawable(Texture2D texture, int left, int right, int top, int bottom)
-                // The slice sizes (16 pixels) define which parts of the image stretch and which stay fixed
-                var bgDrawable = new NinePatchDrawable(bgTexture, 120, 120, 120, 120);
-                
-                // Create a container with the 9-slice background
-                var backgroundContainer = new Table();
-                backgroundContainer.SetBackground(bgDrawable);
-                backgroundContainer.Pad(40); // Add padding inside the panel
-                
-                // Add the container to the main table
-                table.Add(backgroundContainer);
-                table.Row();
-                
-                // Now add buttons to the background container instead
-                var singlePlayerButton = backgroundContainer.Add(new TextButton("Single Player", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                singlePlayerButton.GetLabel().SetAlignment(Align.Center);
-                singlePlayerButton.OnClicked += btn => _startSinglePlayer();
-                backgroundContainer.Row().SetPadTop(15);
+            var backgroundContainer = new Table();
+            backgroundContainer.Pad(40); // Add padding inside the panel
 
-                var multiplayerButton = backgroundContainer.Add(new TextButton("Multiplayer", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                multiplayerButton.GetLabel().SetAlignment(Align.Center);
-                multiplayerButton.OnClicked += btn => _startMultiplayer();
-                backgroundContainer.Row().SetPadTop(15);
+            table.Add(backgroundContainer);
+            table.Row();
 
-                var characterButton = backgroundContainer.Add(new TextButton("Create/Select Character", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                characterButton.GetLabel().SetAlignment(Align.Center);
-                characterButton.OnClicked += btn => _createSelectCharacter();
-                backgroundContainer.Row().SetPadTop(15);
+            // Now add buttons to the background container instead
+            var singlePlayerButton = new AtlasTextButton("Single Player", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            singlePlayerButton.OnClicked += _ => _startSinglePlayer();
+            backgroundContainer.Add(singlePlayerButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                var craftingButton = backgroundContainer.Add(new TextButton("Crafting Workshop", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                craftingButton.GetLabel().SetAlignment(Align.Center);
-                craftingButton.OnClicked += btn => _openCrafting();
-                backgroundContainer.Row().SetPadTop(15);
+            var multiplayerButton = new AtlasTextButton("Multiplayer", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            multiplayerButton.OnClicked += _ => _startMultiplayer();
+            backgroundContainer.Add(multiplayerButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                var settingsButton = backgroundContainer.Add(new TextButton("Settings", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                settingsButton.GetLabel().SetAlignment(Align.Center);
-                settingsButton.OnClicked += btn => _openSettings();
-                backgroundContainer.Row().SetPadTop(15);
+            var characterButton = new AtlasTextButton("Create/Select Character", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            characterButton.OnClicked += _ => _createSelectCharacter();
+            backgroundContainer.Add(characterButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                var quitButton = backgroundContainer.Add(new TextButton("Quit", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                quitButton.GetLabel().SetAlignment(Align.Center);
-                quitButton.OnClicked += btn => _quit();
+            var craftingButton = new AtlasTextButton("Crafting Workshop", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            craftingButton.OnClicked += _ => _openCrafting();
+            backgroundContainer.Add(craftingButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                // Set button widths to be consistent
-                backgroundContainer.GetCells()[0].SetMinWidth(600);
-                backgroundContainer.GetCells()[1].SetMinWidth(600);
-                backgroundContainer.GetCells()[2].SetMinWidth(600);
-                backgroundContainer.GetCells()[3].SetMinWidth(600);
-                backgroundContainer.GetCells()[4].SetMinWidth(600);
-                backgroundContainer.GetCells()[5].SetMinWidth(600);
-            }
-            catch (Exception ex)
-            {
-                Debug.Error($"Failed to load background: {ex.Message}");
-                
-                // Fallback: Create buttons without background panel
-                var singlePlayerButton = table.Add(new TextButton("Single Player", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                singlePlayerButton.GetLabel().SetAlignment(Align.Center);
-                singlePlayerButton.OnClicked += btn => _startSinglePlayer();
-                table.Row().SetPadTop(15);
+            var settingsButton = new AtlasTextButton("Settings", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            settingsButton.OnClicked += _ => _openSettings();
+            backgroundContainer.Add(settingsButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                var multiplayerButton = table.Add(new TextButton("Multiplayer", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                multiplayerButton.GetLabel().SetAlignment(Align.Center);
-                multiplayerButton.OnClicked += btn => _startMultiplayer();
-                table.Row().SetPadTop(15);
+            var uiTestingButton = new AtlasTextButton("UI Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            uiTestingButton.OnClicked += _ => _openUiTesting();
+            backgroundContainer.Add(uiTestingButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
 
-                var characterButton = table.Add(new TextButton("Create/Select Character", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                characterButton.GetLabel().SetAlignment(Align.Center);
-                characterButton.OnClicked += btn => _createSelectCharacter();
-                table.Row().SetPadTop(15);
+            var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            quitButton.OnClicked += _ => _quit();
+            backgroundContainer.Add(quitButton).Center().Pad(10).Fill(false);
 
-                var craftingButton = table.Add(new TextButton("Crafting Workshop", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                craftingButton.GetLabel().SetAlignment(Align.Center);
-                craftingButton.OnClicked += btn => _openCrafting();
-                table.Row().SetPadTop(15);
-
-                var settingsButton = table.Add(new TextButton("Settings", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                settingsButton.GetLabel().SetAlignment(Align.Center);
-                settingsButton.OnClicked += btn => _openSettings();
-                table.Row().SetPadTop(15);
-
-                var quitButton = table.Add(new TextButton("Quit", customButtonStyle)).SetFillX().SetMinHeight(80).GetElement<TextButton>();
-                quitButton.GetLabel().SetAlignment(Align.Center);
-                quitButton.OnClicked += btn => _quit();
-
-                // Set button widths to be consistent
-                table.GetCells()[0].SetMinWidth(600);
-                table.GetCells()[1].SetMinWidth(600);
-                table.GetCells()[2].SetMinWidth(600);
-                table.GetCells()[3].SetMinWidth(600);
-                table.GetCells()[4].SetMinWidth(600);
-                table.GetCells()[5].SetMinWidth(600);
-            }
+            // Set button widths to be consistent
+            backgroundContainer.GetCells()[0].SetMinWidth(600);
+            backgroundContainer.GetCells()[1].SetMinWidth(600);
+            backgroundContainer.GetCells()[2].SetMinWidth(600);
+            backgroundContainer.GetCells()[3].SetMinWidth(600);
+            backgroundContainer.GetCells()[4].SetMinWidth(600);
+            backgroundContainer.GetCells()[5].SetMinWidth(600);
+            backgroundContainer.GetCells()[6].SetMinWidth(600);
         }
     }
 }

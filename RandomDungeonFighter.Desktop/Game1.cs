@@ -18,6 +18,7 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.Desktop.Screens;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -132,6 +133,7 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToCharacterSelection,
                     _app.Flow.GoToCraftingHub,
                     _app.Flow.GoToSettings,
+                    OnOpenUiTesting,
                     Exit),
 
                 GameFlowScreen.CraftingHub => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CraftingHubScene(
@@ -169,6 +171,19 @@ namespace RandomDungeonFighter.Desktop
         {
             _ = _app.PersistAsync();
             base.OnExiting(sender, args);
+        }
+
+        private void OnOpenUiTesting()
+        {
+            StartSceneTransition(new FadeTransition(() => new UiTestingScene(
+                onBack: _app.Flow.GoToMainMenu,
+                onButtonTesting: OnOpenButtonTesting)));
+        }
+
+        private void OnOpenButtonTesting()
+        {
+            StartSceneTransition(new FadeTransition(() => new ButtonTestingScene(
+                onBack: OnOpenUiTesting)));
         }
 
         protected override void Update(GameTime gameTime)

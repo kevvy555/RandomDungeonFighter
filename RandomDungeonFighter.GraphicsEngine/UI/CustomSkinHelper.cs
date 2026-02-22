@@ -1,8 +1,11 @@
 using Nez;
 using Nez.BitmapFonts;
+using Nez.Sprites;
 using Nez.Systems;
 using Nez.UI;
+using Microsoft.Xna.Framework;
 using System;
+using System.Net;
 
 namespace RandomDungeonFighter.GraphicsEngine.UI
 {
@@ -11,6 +14,20 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
     /// </summary>
     public static class CustomSkinHelper
     {
+        private static readonly Color DefaultButtonTextColor = new(230, 215, 181);
+        private const int DefaultSliceLeft = 20;
+        private const int DefaultSliceRight = 20;
+        private const int DefaultSliceTop = 15;
+        private const int DefaultSliceBottom = 15;
+        private const string DefaultUpSprite = "NotClickedButton2";
+        private const string DefaultOverSprite = "ButtonHover2";
+        private const string DefaultDownSprite = "ClickedButton2";
+
+        public static NinePatchDrawable CreateNinePatch(SpriteAtlas atlas, string spriteName, int left, int right, int top, int bottom)
+        {
+            return UIDrawableManager.GetNineSlice(atlas, spriteName, left, right, top, bottom);
+        }
+
         /// <summary>
         /// Creates a custom skin with the game's bitmap font applied to all UI elements.
         /// </summary>
@@ -75,6 +92,38 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         {
             var style = skin.Get<TextButtonStyle>();
             style.Font = font;
+            style.FontScaleX = 1.0f;
+            style.FontScaleY = 1.0f;
+        }
+
+        public static void UpdateTextButtonStyle(TextButtonStyle style, BitmapFont font, SpriteAtlas atlas,
+            string upSprite,
+            string overSprite,
+            string downSprite,
+            string disabledSprite,
+            string checkedSprite,
+            string checkedOverSprite,
+            int left,
+            int right,
+            int top,
+            int bottom)
+        {
+            if (style == null)
+                return;
+
+            style.Font = font;
+            style.FontColor = style.FontColor == default ? Color.White : style.FontColor;
+            style.OverFontColor = style.OverFontColor == default ? style.FontColor : style.OverFontColor;
+            style.DownFontColor = style.DownFontColor == default ? style.FontColor : style.DownFontColor;
+            style.FontScaleX = 1.0f;
+            style.FontScaleY = 1.0f;
+
+            style.Up = CreateNinePatch(atlas, upSprite, left, right, top, bottom);
+            style.Over = CreateNinePatch(atlas, overSprite, left, right, top, bottom);
+            style.Down = CreateNinePatch(atlas, downSprite, left, right, top, bottom);
+            style.Disabled = CreateNinePatch(atlas, disabledSprite ?? upSprite, left, right, top, bottom);
+            style.Checked = CreateNinePatch(atlas, checkedSprite ?? downSprite, left, right, top, bottom);
+            style.CheckedOver = CreateNinePatch(atlas, checkedOverSprite ?? overSprite, left, right, top, bottom);
         }
 
         private static void UpdateCheckBoxStyle(Skin skin, BitmapFont font)
@@ -93,6 +142,29 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         {
             var style = skin.Get<ListBoxStyle>();
             style.Font = font;
+        }
+
+        public static void ConfigureDefaultAtlasButtonStyle(Skin skin, SpriteAtlas atlas)
+        {
+            if (skin == null)
+                return;
+
+            var style = skin.Get<TextButtonStyle>();
+            style.FontColor = DefaultButtonTextColor;
+            style.OverFontColor = DefaultButtonTextColor;
+            style.DownFontColor = DefaultButtonTextColor;
+
+            UpdateTextButtonStyle(style, style.Font, atlas,
+                upSprite: DefaultUpSprite,
+                overSprite: DefaultOverSprite,
+                downSprite: DefaultDownSprite,
+                disabledSprite: DefaultUpSprite,
+                checkedSprite: DefaultDownSprite,
+                checkedOverSprite: DefaultOverSprite,
+                left: DefaultSliceLeft,
+                right: DefaultSliceRight,
+                top: DefaultSliceTop,
+                bottom: DefaultSliceBottom);
         }
     }
 }

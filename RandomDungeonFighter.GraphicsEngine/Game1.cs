@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
 using RandomDungeonFighter.GraphicsEngine.Services;
 
@@ -89,6 +90,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 createSelectCharacter: OnCreateSelectCharacter,
                 openCrafting: OnOpenCrafting,
                 openSettings: OnOpenSettings,
+                openUiTesting: OnOpenUiTesting,
                 quit: Exit
             );
         }
@@ -120,10 +122,31 @@ namespace RandomDungeonFighter.GraphicsEngine
             GoToSettings();
         }
 
+        private void OnOpenUiTesting()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening UI Testing");
+            GoToUiTesting();
+        }
+
         private void GoToSettings()
         {
-            Scene = new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SettingsScene(
+            Scene = new SettingsScene(
                 onBack: GoToMainMenu
+            );
+        }
+
+        private void GoToUiTesting()
+        {
+            Scene = new UiTestingScene(
+                onBack: GoToMainMenu,
+                onButtonTesting: GoToButtonTesting
+            );
+        }
+
+        private void GoToButtonTesting()
+        {
+            Scene = new ButtonTestingScene(
+                onBack: GoToUiTesting
             );
         }
 

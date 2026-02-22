@@ -4,12 +4,13 @@ using Nez;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
+using Nez.BitmapFonts;
 using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {
-    public class ForgeScene : Scene
+    public class ForgeScene : RandomDungeonFighter.GraphicsEngine.Scenes.BaseScene
     {
         private readonly Action _onBack;
         private Texture2D _backgroundTexture;
@@ -23,6 +24,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Cell _centerColumnCell;
         private Cell _rightColumnCell;
         private Cell _backButtonCell;
+        private BitmapFont _buttonFont;
+        private TextButtonStyle _backButtonStyle;
+        private AtlasTextButton _backButton;
+        private const string BackButtonText = "Back to Workshop";
+        private static readonly Color ForgeShadow = new Color(46, 30, 3);
+        private static readonly Vector2 ShadowOffset = new Vector2(3f, 3f);
 
         public ForgeScene(Action onBack)
         {
@@ -34,9 +41,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             base.Initialize();
 
             // Match the scene to the current window size so UI stays within bounds while resizing.
-            SetDesignResolution(Screen.Width, Screen.Height, SceneResolutionPolicy.None);
-
-            ClearColor = Color.Black;
+            InitializeMenuScene();
 
             try
             {
@@ -50,12 +55,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             try
             {
-                _forgeAtlas = Content.LoadSpriteAtlas("Content/Images/UI/ForgeAtlas.atlas");
+                _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
                 Debug.Log("Successfully loaded ForgeAtlas");
             }
             catch (Exception ex)
             {
                 Debug.Error($"Failed to load ForgeAtlas: {ex.Message}");
+            }
+            
+            try
+            {
+                _buttonFont = Content.LoadBitmapFont("Content/Fonts/CormorantBold_36.fnt");
+                Debug.Log("Successfully loaded CormorantBold_36 font");
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to load CormorantBold_36 font: {ex.Message}");
             }
 
             SetupUI();
@@ -63,12 +78,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void SetupUI()
         {
-            var uiEntity = CreateEntity("ui");
-            _canvas = uiEntity.AddComponent(new UICanvas());
-            _canvas.IsFullScreen = true;
-            _canvas.RenderLayer = 0;
-
-            var stage = _canvas.Stage;
+            var ui = CreateMenuUi(_forgeAtlas);
+            _canvas = ui.Canvas;
+            var stage = ui.Stage;
+            var skin = ui.Skin;
 
             // Background layer - fills entire screen
             if (_backgroundTexture != null)
@@ -79,8 +92,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 _backgroundImage.SetAlignment(Align.Center);
                 stage.AddElement(_backgroundImage);
             }
-
-            var skin = CustomSkinHelper.CreateGameSkin(Content);
 
             // Main layout table that fills the screen
             _mainTable = new Table();
@@ -105,12 +116,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _mainTable.Row();
 
             // Back button with 9-slice and dedicated space
-            var backButtonStyle = CreateAtlasButtonStyle(skin);
-            var backButton = new TextButton("Back to Workshop", backButtonStyle);
-            backButton.GetLabel().SetAlignment(Align.Center);
-            backButton.OnClicked += _ => _onBack();
+            _backButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _forgeAtlas);
+            _backButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            _backButtonStyle.Font = _buttonFont;
+            _backButton = new AtlasTextButton(BackButtonText, _backButtonStyle, ForgeShadow, ShadowOffset);
+            _backButton.OnClicked += _ => _onBack();
             
-            _backButtonCell = _mainTable.Add(backButton).Width(400).Height(80).Center().Pad(20);
+            _backButtonCell = _mainTable.Add(_backButton).Center().Pad(20);
 
             stage.AddElement(_mainTable);
 
@@ -128,7 +141,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (currentSize != _lastScreenSize)
             {
                 _lastScreenSize = currentSize;
-                SetDesignResolution(currentSize.X, currentSize.Y, SceneResolutionPolicy.None);
+                ApplyDesignResolution();
                 ApplyResponsiveLayout();
             }
         }
@@ -162,62 +175,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
         }
 
-        private TextButtonStyle CreateAtlasButtonStyle(Skin skin)
-        {
-            var buttonStyle = skin.Get<TextButtonStyle>().Clone();
-
-            if (_forgeAtlas != null)
-            {
-                try
-                {
-                    var upSprite = _forgeAtlas.GetSprite("NotClickedButton2");
-                    var overSprite = _forgeAtlas.GetSprite("ButtonHover2");
-                    var downSprite = _forgeAtlas.GetSprite("ClickedButton2");
-
-                    if (upSprite != null)
-                    {
-                        // Create 9-slice for button background to scale with text
-                        // 9-slice format: (sprite, left, right, top, bottom)
-                        // These values define the non-scalable edge areas
-                        var upNinePatch = new NinePatchDrawable(upSprite, 20, 20, 15, 15);
-                        buttonStyle.Up = upNinePatch;
-                        Debug.Log("Set up 9-slice sprite for button");
-                    }
-                    else
-                        Debug.Warn("NotClickedButton2 sprite not found in ForgeAtlas");
-
-                    if (overSprite != null)
-                    {
-                        var overNinePatch = new NinePatchDrawable(overSprite, 20, 20, 15, 15);
-                        buttonStyle.Over = overNinePatch;
-                        Debug.Log("Set over 9-slice sprite for button");
-                    }
-                    else
-                        Debug.Warn("ButtonHover2 sprite not found in ForgeAtlas");
-
-                    if (downSprite != null)
-                    {
-                        var downNinePatch = new NinePatchDrawable(downSprite, 20, 20, 15, 15);
-                        buttonStyle.Down = downNinePatch;
-                        Debug.Log("Set down 9-slice sprite for button");
-                    }
-                    else
-                        Debug.Warn("ClickedButton2 sprite not found in ForgeAtlas");
-
-                    Debug.Log("Successfully created 9-slice button style from ForgeAtlas sprites");
-                }
-                catch (Exception ex)
-                {
-                    Debug.Error($"Failed to create button style from ForgeAtlas: {ex.Message}");
-                }
-            }
-
-            buttonStyle.FontScaleX = 2.0f;
-            buttonStyle.FontScaleY = 2.0f;
-
-            return buttonStyle;
-        }
-
         private Table CreateColumn(Skin skin, NinePatchDrawable border)
         {
             var column = new Table();
@@ -240,34 +197,23 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (_mainTable == null || _leftColumnCell == null || _centerColumnCell == null || _rightColumnCell == null)
                 return;
 
-            var screenWidth = Screen.Width;
-            var screenHeight = Screen.Height;
-            var padding = Math.Clamp(screenWidth * 0.04f, 20f, 80f);
-            var columnPad = Math.Clamp(screenWidth * 0.01f, 6f, 12f);
-            var buttonPad = Math.Clamp(screenHeight * 0.02f, 10f, 20f);
+            var metrics = ApplyBaseLayout(_mainTable, _leftColumnCell, _centerColumnCell, _rightColumnCell);
 
-            _mainTable.Pad(padding, padding, padding, padding);
-
-            _leftColumnCell.Pad(columnPad);
-            _centerColumnCell.Pad(columnPad);
-            _rightColumnCell.Pad(columnPad);
-
-            var availableWidth = screenWidth - (padding * 2) - (columnPad * 6);
-            if (availableWidth < 0)
-                availableWidth = 0;
-
-            var sideWidth = availableWidth * 0.25f;
-            var centerWidth = availableWidth * 0.5f;
+            var sideWidth = metrics.AvailableWidth * 0.25f;
+            var centerWidth = metrics.AvailableWidth * 0.5f;
 
             _leftColumnCell.Width(sideWidth).GrowX();
             _centerColumnCell.Width(centerWidth).GrowX();
             _rightColumnCell.Width(sideWidth).GrowX();
 
-            if (_backButtonCell != null)
+            if (_backButtonCell != null && _backButtonStyle?.Font != null && _backButton != null)
             {
-                var buttonWidth = Math.Min(400f, availableWidth);
-                var buttonHeight = Math.Min(80f, screenHeight * 0.08f);
-                _backButtonCell.Width(buttonWidth).Height(buttonHeight).Pad(buttonPad);
+                if (metrics.AvailableWidth > 0)
+                    _backButton.SetMaxWidth(metrics.AvailableWidth, wrapText: false, ellipsis: true);
+
+                var buttonWidth = metrics.AvailableWidth > 0 ? Math.Min(_backButton.PreferredWidth, metrics.AvailableWidth) : _backButton.PreferredWidth;
+                var buttonHeight = _backButton.PreferredHeight;
+                _backButtonCell.Width(buttonWidth).Height(buttonHeight).Pad(metrics.ButtonPad);
             }
 
             _mainTable.InvalidateHierarchy();

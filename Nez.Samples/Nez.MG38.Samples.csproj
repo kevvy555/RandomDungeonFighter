@@ -16,7 +16,7 @@
 		<Compile Update="Shared\ContentPathGenerator.cs">
 			<DependentUpon>ContentPathGenerator.tt</DependentUpon>
 		</Compile>
-		<Compile Include="..\Nez\Nez.Portable\Graphics\SVG\Shapes\Paths\SvgPathBuilder.cs" Link="Shared\SvgPathBuilder.cs" />
+		<Compile Include="..\Nez-master\Nez.Portable\Graphics\SVG\Shapes\Paths\SvgPathBuilder.cs" Link="Shared\SvgPathBuilder.cs" />
 	</ItemGroup>
 
 	<!-- Includes Content folder, Nez default effects and textures -->
