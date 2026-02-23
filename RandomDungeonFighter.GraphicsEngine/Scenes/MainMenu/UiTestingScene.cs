@@ -1,12 +1,12 @@
 using Microsoft.Xna.Framework;
 using Nez;
+using Nez.BitmapFonts;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
 using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 using System.Collections.Generic;
-
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
 {
@@ -15,10 +15,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
         private readonly Action _onBack;
         private readonly Action _onButtonTesting;
         private SpriteAtlas _forgeAtlas;
+
         private UICanvas _canvas;
         private Table _mainTable;
-        private Cell _centerColumnCell;
         private Cell _backButtonCell;
+        private Cell _buttonTestingCell;
+
         private readonly List<AtlasTextButton> _menuButtons = new();
 
         private static readonly Color ButtonTextColor = new(230, 215, 181);
@@ -36,6 +38,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
             base.Initialize();
 
             InitializeMenuScene();
+            ClearColor = Color.Black;
 
             try
             {
@@ -51,40 +54,89 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
 
         private void SetupUI()
         {
-            var ui = CreateMenuUi(_forgeAtlas);
-            _canvas = ui.Canvas;
-            var stage = ui.Stage;
-            var buttonStyle = ui.ButtonStyle;
+            try
+            {
+                var ui = CreateMenuUi(_forgeAtlas);
+                _canvas = ui.Canvas;
+                var stage = ui.Stage;
+                var skin = ui.Skin;
 
-            _mainTable = new Table();
-            _mainTable.SetFillParent(true);
-            _mainTable.Pad(80, 80, 80, 80);
+                _mainTable = new Table();
+                _mainTable.SetFillParent(true);
+                _mainTable.Pad(80, 80, 80, 80);
 
-            stage.AddElement(_mainTable);
+                // Title
+                var titleStyle = CreateButtonStyle(skin, Fonts.Count > 3 ? Fonts[3] : null);
+                var titleLabel = new Label("UI Testing Menu", titleStyle.Font, ButtonTextColor);
+                titleLabel.SetFontScale(1.5f);
+                _mainTable.Add(titleLabel).Center().Pad(20).Expand();
+                _mainTable.Row();
 
-            // Add some padding from the top
-            _mainTable.Top().PadTop(150);
+                // Content container
+                var contentTable = new Table();
+                contentTable.Pad(40);
+                _mainTable.Add(contentTable).Expand().Fill();
+                _mainTable.Row();
 
-            var backgroundContainer = new Table();
-            backgroundContainer.Pad(40); // Add padding inside the panel
+                // Button Testing button
+                var buttonTestingStyle = CreateButtonStyle(skin, Fonts.Count > 2 ? Fonts[2] : null);
+                var buttonTestingButton = new AtlasTextButton("Button Testing", buttonTestingStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
+                buttonTestingButton.OnClicked += _ => _onButtonTesting();
+                _menuButtons.Add(buttonTestingButton);
+                _buttonTestingCell = contentTable.Add(buttonTestingButton).Center().Pad(15).SetMinWidth(400);
+                contentTable.Row();
 
-            _mainTable.Add(backgroundContainer);
-            _mainTable.Row();
+                // Back button
+                var backStyle = CreateButtonStyle(skin, Fonts.Count > 2 ? Fonts[2] : null);
+                var backButton = new AtlasTextButton("Back to Main Menu", backStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
+                backButton.OnClicked += _ => _onBack();
+                _menuButtons.Add(backButton);
+                _backButtonCell = contentTable.Add(backButton).Center().Pad(15).SetMinWidth(400);
 
-            var buttonTestingButton = new AtlasTextButton("Button Testing", buttonStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
-            buttonTestingButton.OnClicked += _ => _onButtonTesting();
-            backgroundContainer.Add(buttonTestingButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+                stage.AddElement(_mainTable);
 
-            var backButton = new AtlasTextButton("Back to Main Menu", buttonStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
-            backButton.OnClicked += _ => _onBack();
-            backgroundContainer.Add(backButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+                ApplyResponsiveLayout();
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"UiTestingScene UI setup failed: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
 
-            // Set button widths to be consistent
-            backgroundContainer.GetCells()[0].SetMinWidth(600);
-            backgroundContainer.GetCells()[1].SetMinWidth(600);
+        public override void Update()
+        {
+            base.Update();
 
+            ApplyDesignResolution();
+            ApplyResponsiveLayout();
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            if (_mainTable == null)
+                return;
+
+            var screenWidth = Screen.Width;
+            var screenHeight = Screen.Height;
+            var padding = Math.Clamp(screenWidth * 0.04f, 40f, 100f);
+            var buttonPad = Math.Clamp(screenHeight * 0.015f, 10f, 20f);
+
+            _mainTable.Pad(padding);
+
+            if (_buttonTestingCell != null)
+                _buttonTestingCell.Pad(buttonPad);
+
+            if (_backButtonCell != null)
+                _backButtonCell.Pad(buttonPad);
+
+            _mainTable.InvalidateHierarchy();
+        }
+
+        private TextButtonStyle CreateButtonStyle(Skin skin, BitmapFont font)
+        {
+            var style = skin.Get<TextButtonStyle>().Clone();
+            style.Font = font;
+            return style;
         }
     }
 }

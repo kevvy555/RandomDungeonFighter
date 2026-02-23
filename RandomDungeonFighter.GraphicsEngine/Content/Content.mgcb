@@ -13,7 +13,16 @@
 #---------------------------------- Content ---------------------------------#
 
 #begin Fonts/FancyFont_0.png
-/copy:Fonts/FancyFont_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/FancyFont_0.png
 
 #begin Fonts/FancyFont.fnt
 /copy:Fonts/FancyFont.fnt
@@ -22,31 +31,76 @@
 /copy:Fonts/CormorantBold_36.fnt
 
 #begin Fonts/CormorantBold_36_0.png
-/copy:Fonts/CormorantBold_36_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/CormorantBold_36_0.png
 
 #begin Fonts/CormorantBold_48.fnt
 /copy:Fonts/CormorantBold_48.fnt
 
 #begin Fonts/CormorantBold_48_0.png
-/copy:Fonts/CormorantBold_48_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/CormorantBold_48_0.png
 
 #begin Fonts/CormorantBold_72.fnt
 /copy:Fonts/CormorantBold_72.fnt
 
 #begin Fonts/CormorantBold_72_0.png
-/copy:Fonts/CormorantBold_72_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/CormorantBold_72_0.png
 
 #begin Fonts/CormorantRegular_22.fnt
 /copy:Fonts/CormorantRegular_22.fnt
 
 #begin Fonts/CormorantRegular_22_0.png
-/copy:Fonts/CormorantRegular_22_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/CormorantRegular_22_0.png
 
 #begin Fonts/CormorantRegular_28.fnt
 /copy:Fonts/CormorantRegular_28.fnt
 
 #begin Fonts/CormorantRegular_28_0.png
-/copy:Fonts/CormorantRegular_28_0.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Fonts/CormorantRegular_28_0.png
 
 #begin Images/Items/Parts/Augment/BlueGem.png
 /importer:TextureImporter

@@ -56,20 +56,24 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             {
                 var font = Content.LoadBitmapFont(assetPath);
                 if (font == null)
+                {
+                    Debug.Error($"Failed to load bitmap font '{assetPath}': Font is null");
                     return null;
+                }
 
                 if (font.Textures == null || font.Textures.Length == 0)
                 {
-                    Debug.Error($"Bitmap font '{assetPath}' has no textures. Ensure the .png is included in Content.mgcb.");
+                    Debug.Error($"Bitmap font '{assetPath}' has no textures. Ensure the .png files are processed in Content.mgcb with TextureImporter/TextureProcessor.");
                     return null;
                 }
 
                 FontCache[assetPath] = font;
+                Debug.Log($"Successfully loaded font '{assetPath}' with {font.Textures.Length} texture(s)");
                 return font;
             }
             catch (Exception ex)
             {
-                Debug.Error($"Failed to load font '{assetPath}': {ex.Message}");
+                Debug.Error($"Failed to load font '{assetPath}': {ex.Message}\n{ex.StackTrace}");
                 return null;
             }
         }
