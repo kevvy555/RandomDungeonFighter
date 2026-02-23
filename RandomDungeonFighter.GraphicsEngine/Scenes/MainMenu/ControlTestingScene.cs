@@ -10,7 +10,7 @@ using System.Collections.Generic;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
 {
-    public class UiTestingScene : BaseScene
+    public class ControlTestingScene : BaseScene
     {
         private readonly Action _onBack;
         private readonly Action _onButtonTesting;
@@ -27,7 +27,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
         private static readonly Color ButtonShadowColor = new(46, 30, 3);
         private static readonly Vector2 ShadowOffset = new(3f, 3f);
 
-        public UiTestingScene(Action onBack, Action onButtonTesting)
+        public ControlTestingScene(Action onBack, Action onButtonTesting)
         {
             _onBack = onBack;
             _onButtonTesting = onButtonTesting;
@@ -67,7 +67,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
 
                 // Title
                 var titleStyle = CreateButtonStyle(skin, Fonts.Count > 3 ? Fonts[3] : null);
-                var titleLabel = new Label("UI Testing Menu", titleStyle.Font, ButtonTextColor);
+                var titleLabel = new Label("Control Testing Menu", titleStyle.Font, ButtonTextColor);
                 titleLabel.SetFontScale(1.5f);
                 _mainTable.Add(titleLabel).Center().Pad(20).Expand();
                 _mainTable.Row();
@@ -99,7 +99,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
             }
             catch (Exception ex)
             {
-                Debug.Error($"UiTestingScene UI setup failed: {ex.Message}\n{ex.StackTrace}");
+                Debug.Error($"ControlTestingScene UI setup failed: {ex.Message}\n{ex.StackTrace}");
             }
         }
 

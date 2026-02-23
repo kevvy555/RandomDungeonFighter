@@ -52,8 +52,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 FontCache.Remove(assetPath);
             }
 
-            try
-            {
+
                 var font = Content.LoadBitmapFont(assetPath);
                 if (font == null)
                 {
@@ -70,12 +69,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 FontCache[assetPath] = font;
                 Debug.Log($"Successfully loaded font '{assetPath}' with {font.Textures.Length} texture(s)");
                 return font;
-            }
-            catch (Exception ex)
-            {
-                Debug.Error($"Failed to load font '{assetPath}': {ex.Message}\n{ex.StackTrace}");
-                return null;
-            }
+
         }
 
         protected List<BitmapFont> LoadFonts(params string[] assetPaths)

@@ -90,7 +90,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 createSelectCharacter: OnCreateSelectCharacter,
                 openCrafting: OnOpenCrafting,
                 openSettings: OnOpenSettings,
-                openUiTesting: OnOpenUiTesting,
+                openControlTesting: OnOpenControlTesting,
                 quit: Exit
             );
         }
@@ -122,10 +122,10 @@ namespace RandomDungeonFighter.GraphicsEngine
             GoToSettings();
         }
 
-        private void OnOpenUiTesting()
+        private void OnOpenControlTesting()
         {
-            System.Diagnostics.Debug.WriteLine("Opening UI Testing");
-            GoToUiTesting();
+            System.Diagnostics.Debug.WriteLine("Opening Control Testing");
+            GoToControlTesting();
         }
 
         private void GoToSettings()
@@ -135,18 +135,18 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
-        private void GoToUiTesting()
-        {
-            Scene = new UiTestingScene(
-                onBack: GoToMainMenu,
-                onButtonTesting: GoToButtonTesting
-            );
-        }
-
         private void GoToButtonTesting()
         {
             Scene = new ButtonTestingScene(
-                onBack: GoToUiTesting
+                onBack: GoToControlTesting
+            );
+        }
+
+        private void GoToControlTesting()
+        {
+            Scene = new ControlTestingScene(
+                onBack: GoToMainMenu,
+                onButtonTesting: GoToButtonTesting
             );
         }
 

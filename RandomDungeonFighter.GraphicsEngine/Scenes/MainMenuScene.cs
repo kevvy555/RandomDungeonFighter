@@ -22,7 +22,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private readonly Action _createSelectCharacter;
         private readonly Action _openCrafting;
         private readonly Action _openSettings;
-        private readonly Action _openUiTesting;
+        private readonly Action _openControlTesting;
         private readonly Action _quit;
         private SpriteAtlas _forgeAtlas;
 
@@ -32,7 +32,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action createSelectCharacter,
             Action openCrafting,
             Action openSettings,
-            Action openUiTesting,
+            Action openControlTesting,
             Action quit)
         {
             _startSinglePlayer = startSinglePlayer;
@@ -40,7 +40,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _createSelectCharacter = createSelectCharacter;
             _openCrafting = openCrafting;
             _openSettings = openSettings;
-            _openUiTesting = openUiTesting;
+            _openControlTesting = openControlTesting;
             _quit = quit;
         }
 
@@ -109,9 +109,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             backgroundContainer.Add(settingsButton).Center().Pad(10).Fill(false);
             backgroundContainer.Row().SetPadTop(15);
 
-            var uiTestingButton = new AtlasTextButton("UI Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            uiTestingButton.OnClicked += _ => _openUiTesting();
-            backgroundContainer.Add(uiTestingButton).Center().Pad(10).Fill(false);
+            var controlTestingButton = new AtlasTextButton("Control Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            controlTestingButton.OnClicked += _ => _openControlTesting();
+            backgroundContainer.Add(controlTestingButton).Center().Pad(10).Fill(false);
             backgroundContainer.Row().SetPadTop(15);
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);

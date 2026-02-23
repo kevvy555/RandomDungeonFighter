@@ -133,7 +133,7 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToCharacterSelection,
                     _app.Flow.GoToCraftingHub,
                     _app.Flow.GoToSettings,
-                    OnOpenUiTesting,
+                    OnOpenControlTesting,
                     Exit),
 
                 GameFlowScreen.CraftingHub => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CraftingHubScene(
@@ -173,17 +173,17 @@ namespace RandomDungeonFighter.Desktop
             base.OnExiting(sender, args);
         }
 
-        private void OnOpenUiTesting()
-        {
-            StartSceneTransition(new FadeTransition(() => new UiTestingScene(
-                onBack: _app.Flow.GoToMainMenu,
-                onButtonTesting: OnOpenButtonTesting)));
-        }
-
         private void OnOpenButtonTesting()
         {
             StartSceneTransition(new FadeTransition(() => new ButtonTestingScene(
-                onBack: OnOpenUiTesting)));
+                onBack: OnOpenControlTesting)));
+        }
+
+        private void OnOpenControlTesting()
+        {
+            StartSceneTransition(new FadeTransition(() => new ControlTestingScene(
+                onBack: _app.Flow.GoToMainMenu,
+                onButtonTesting: OnOpenButtonTesting)));
         }
 
         protected override void Update(GameTime gameTime)
