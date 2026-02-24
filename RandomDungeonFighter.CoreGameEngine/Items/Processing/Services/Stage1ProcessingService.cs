@@ -426,7 +426,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 var yieldBoost = modifierShare * (1 + varianceRoll);
 
                 qualityFactor = Math.Clamp(qualityFactor + qualityBoost, 0.0, 1.5); // Can exceed 100%
-                yieldFactor = Math.Clamp(yieldFactor + yieldBoost, 0.0, 1.5);
+                yieldFactor = Math.Clamp(yieldFactor + yieldBoost, 0.0, 1.0); // Cap at 100% of input quantity
             }
 
             var metrics = new ProcessingMetrics(
@@ -491,6 +491,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             );
 
             var quantity = input.Quantity * outputDef.QuantityMultiplier * yieldFactor;
+            // Cap quantity at input quantity - never produce more than what went in
+            quantity = Math.Min(quantity, input.Quantity);
+            
             var newTier = outputDef.IsWasteOutput ? input.ProcessedTier : input.ProcessedTier + 1;
             var newTags = input.Tags | outputDef.AddTags;
 

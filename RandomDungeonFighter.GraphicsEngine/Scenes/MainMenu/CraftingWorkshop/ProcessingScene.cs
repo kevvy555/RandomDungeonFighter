@@ -33,9 +33,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private LabelStyle _font28Style;
         private LabelStyle _font48Style;
         
+        // Debug system
+        private DebugVisualizationConfig _debugConfig;
+        private Dictionary<string, Table> _debugTables;
+        private Label _debugOverlayLabel;
+        
         // UI Elements
-        private Nez.UI.ListBox<string> _inventoryListBoxWidget;
-        private Nez.UI.ListBox<string> _processingQueueListBoxWidget;
+        private InventoryTableComponent _inventoryTableComponent;
+        private InventoryTableComponent _processingQueueTableComponent;
         private Dictionary<string, MaterialDef> _materialLookup;
         private SelectBox<string> _processTypeSelectBox;
         private Dictionary<string, ProcessType> _processTypeLookup;
@@ -101,6 +106,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
+            
+            // Initialize debug configuration
+            _debugConfig = new DebugVisualizationConfig();
+            _debugTables = new Dictionary<string, Table>();
             
             // Load material atlas for material icons
             try
@@ -427,6 +436,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             // Main container
             var mainTable = stage.AddElement(new Table());
             mainTable.SetFillParent(true);
+            RegisterDebugTable("MainLayout", mainTable);
 
             // Title - use 48pt font
             mainTable.Top();
@@ -437,107 +447,132 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var contentTable = mainTable.Add(new Table()).Expand().Fill().GetElement<Table>();
             
             // Left Panel - Input Material
-            var leftPanel = CreateInputMaterialPanel(skin);
-            contentTable.Add(leftPanel).SetMinWidth(350).Top();
+            var leftPanel = CreateInputMaterialPanel(skin, baseButtonStyle);
+            contentTable.Add(leftPanel).Expand().Fill().Top();
             
             // Center Panel - Controls
             var centerPanel = CreateCenterPanel(skin, baseButtonStyle);
-            contentTable.Add(centerPanel).SetMinWidth(500).Top();
+            RegisterDebugTable("CenterPanel", centerPanel);
+            contentTable.Add(centerPanel).Expand().Fill().Top();
             
             // Right Panel - Output Preview
             var rightPanel = CreateOutputPreviewPanel(skin);
-            contentTable.Add(rightPanel).SetMinWidth(350).Top();
+            RegisterDebugTable("OutputPanel", rightPanel);
+            contentTable.Add(rightPanel).Expand().Fill().Top();
 
             // Bottom bar
             mainTable.Row();
             var resourceBar = CreateResourceBar(skin, baseButtonStyle);
+            RegisterDebugTable("ResourceBar", resourceBar);
             mainTable.Add(resourceBar).Fill().SetMinHeight(40);
 
+            // Debug overlay - top-right corner
+            var debugOverlayTable = stage.AddElement(new Table());
+            debugOverlayTable.Top().Right();
+            debugOverlayTable.Pad(10);
+            _debugOverlayLabel = new Label("DEBUG: All", _font22Style);
+            _debugOverlayLabel.SetColor(Color.Yellow);
+            debugOverlayTable.Add(_debugOverlayLabel);
+
             UpdateAllDisplays();
+            UpdateDebugVisuals(); // Apply initial debug state
         }
 
-        private Table CreateInputMaterialPanel(Skin skin)
+        private Table CreateInputMaterialPanel(Skin skin, TextButtonStyle buttonStyle)
         {
             var panel = new Table();
             panel.Pad(15);
 
             // Header
-            var header = new Label("MATERIAL INVENTORY", _font28Style);
-            panel.Add(header).SetColspan(2);
+            var header = new FancyLabel("Material Inventory", buttonStyle.Font, Color.AntiqueWhite, Color.Black, new Vector2(3f, 3f));
+            panel.Add(header);
             panel.Row().SetPadTop(10);
 
-            // Inventory ListBox
-            var inventoryList = new List<string>();
-            _inventoryListBoxWidget = new Nez.UI.ListBox<string>(skin);
-            _inventoryListBoxWidget.SetItems(inventoryList);
-            _inventoryListBoxWidget.OnChanged += selectedItem => {
-                if (selectedItem != null)
-                {
-                    OnInventoryItemSelected(selectedItem);
-                }
+            // Create inventory table component
+            _inventoryTableComponent = new InventoryTableComponent(_defs);
+            _inventoryTableComponent.OnItemSelected += (material) => {
+                OnInventoryItemSelected(material);
             };
             
-            var inventoryScrollPane = new ScrollPane(_inventoryListBoxWidget, skin);
-            inventoryScrollPane.SetScrollingDisabled(true, false);
-            panel.Add(inventoryScrollPane).SetColspan(2).SetMinHeight(150).SetMinWidth(300).Fill();
+            var inventoryTable = _inventoryTableComponent.Build(skin, buttonStyle);
+            var inventoryNineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 20, 20, 20, 20);
+            if (inventoryNineSlice != null)
+            {
+                inventoryTable.SetBackground(inventoryNineSlice);
+            }
+            RegisterDebugTable("InventoryTable", inventoryTable);
+            panel.Add(inventoryTable).Fill().Expand();
             panel.Row().SetPadTop(10);
 
-            // Add buttons (+1, +10, +100, +1000, +10000, Clear)
+            // Add buttons (+1, +10, +100, +1K, +10K, Clear)
             var buttonTable = new Table();
+            buttonTable.Pad(5);
             
-            var add1Button = new TextButton("+1", skin);
+            var smallButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            smallButtonStyle.Font = _font22Style.Font;
+            smallButtonStyle.FontColor = Color.White;
+            
+            var add1Button = new AtlasTextButton("+1", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add1Button.OnClicked += _ => AddMaterialToProcessing(1);
-            buttonTable.Add(add1Button).SetMinWidth(60);
+            buttonTable.Add(add1Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
             
-            var add10Button = new TextButton("+10", skin);
+            var add10Button = new AtlasTextButton("+10", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add10Button.OnClicked += _ => AddMaterialToProcessing(10);
-            buttonTable.Add(add10Button).SetMinWidth(60);
+            buttonTable.Add(add10Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
             
-            var add100Button = new TextButton("+100", skin);
+            var add100Button = new AtlasTextButton("+100", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add100Button.OnClicked += _ => AddMaterialToProcessing(100);
-            buttonTable.Add(add100Button).SetMinWidth(60);
+            buttonTable.Add(add100Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
             
-            var add1000Button = new TextButton("+1K", skin);
+            var add1000Button = new AtlasTextButton("+1K", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add1000Button.OnClicked += _ => AddMaterialToProcessing(1000);
-            buttonTable.Add(add1000Button).SetMinWidth(60);
+            buttonTable.Add(add1000Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
             
-            var add10000Button = new TextButton("+10K", skin);
+            var add10000Button = new AtlasTextButton("+10K", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add10000Button.OnClicked += _ => AddMaterialToProcessing(10000);
-            buttonTable.Add(add10000Button).SetMinWidth(60);
+            buttonTable.Add(add10000Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
             
-            var clearButton = new TextButton("Clear", skin);
+            var clearButton = new AtlasTextButton("Clear", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             clearButton.OnClicked += _ => ClearProcessingQueue();
-            buttonTable.Add(clearButton).SetMinWidth(60);
+            buttonTable.Add(clearButton).SetMinWidth(55).SetMinHeight(30);
             
-            panel.Add(buttonTable).SetColspan(2);
+            panel.Add(buttonTable).Left();
             panel.Row().SetPadTop(10);
 
             // Processing Queue Label
-            var queueHeader = new Label("PROCESSING QUEUE", _font22Style);
+            var queueHeader = new Label("PROCESSING QUEUE", _font28Style);
             queueHeader.SetColor(Color.Gold);
-            panel.Add(queueHeader).SetColspan(2);
-            panel.Row().SetPadTop(5);
+            panel.Add(queueHeader);
+            panel.Row().SetPadTop(10);
 
-            // Processing Queue ListBox
-            var processingList = new List<string>();
-            _processingQueueListBoxWidget = new Nez.UI.ListBox<string>(skin);
-            _processingQueueListBoxWidget.SetItems(processingList);
+            // Create processing queue table component
+            _processingQueueTableComponent = new InventoryTableComponent(_defs);
+            _processingQueueTableComponent.OnItemSelected += (material) => {
+                // Could add remove-from-queue functionality here if needed
+            };
             
-            var processingScrollPane = new ScrollPane(_processingQueueListBoxWidget, skin);
-            processingScrollPane.SetScrollingDisabled(true, false);
-            panel.Add(processingScrollPane).SetColspan(2).SetMinHeight(100).SetMinWidth(300).Fill();
+            var queueTable = _processingQueueTableComponent.Build(skin, buttonStyle);
+            RegisterDebugTable("ProcessingQueue", queueTable);
+            panel.Add(queueTable).Fill().Expand();
             panel.Row().SetPadTop(10);
 
             // Material details section header
             var detailsHeader = new Label("SELECTED MATERIAL", _font22Style);
-            panel.Add(detailsHeader).SetColspan(2).SetPadTop(10);
+            panel.Add(detailsHeader).SetPadTop(10);
             panel.Row().SetPadTop(5);
 
-            // Material Icon and details
+            // Wrap the icon and details in a container table
+            var selectedMaterialContainer = new Table();
+            selectedMaterialContainer.SetBackground(new PrimitiveDrawable(new Color(30, 30, 30, 100)));
+            selectedMaterialContainer.Pad(10);
+            RegisterDebugTable("SelectedMaterial", selectedMaterialContainer);
+
+            // Material Icon on the left
             _materialIconImage = new Image();
             _materialIconImage.SetScale(0.5f);
-            panel.Add(_materialIconImage).SetMinWidth(64).SetMinHeight(64).Top();
+            selectedMaterialContainer.Add(_materialIconImage).SetMinWidth(64).SetMinHeight(64).Top();
             
+            // Details on the right
             var detailsTable = new Table();
             
             _materialNameLabel = new Label("None Selected", _font28Style);
@@ -565,12 +600,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             
             detailsTable.Add(propsTable).Left().SetPadTop(5);
             
-            panel.Add(detailsTable).Expand().Fill().Top().Left();
+            selectedMaterialContainer.Add(detailsTable).Expand().Fill().Top().Left();
+            
+            panel.Add(selectedMaterialContainer).Fill().SetMinHeight(100);
             panel.Row();
 
             // Base Process section
             var processHeader = new Label("BASE PROCESS", _font28Style);
-            panel.Add(processHeader).SetColspan(2).SetPadTop(15);
+            panel.Add(processHeader).SetPadTop(15);
             panel.Row();
 
             _processTypeSelectBox = new SelectBox<string>(skin);
@@ -588,15 +625,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 }
             };
             
-            panel.Add(_processTypeSelectBox).SetColspan(2).SetMinWidth(300).Left();
+            panel.Add(_processTypeSelectBox).SetMinWidth(300).Left();
             panel.Row().SetPadTop(5);
 
             _processTypeLabel = new Label("Thermal Processing", _font22Style);
-            panel.Add(_processTypeLabel).Left().SetColspan(2);
+            panel.Add(_processTypeLabel).Left();
             panel.Row();
 
             _heatRangeLabel = new Label("Heat: 600C - 1200C", _font22Style);
-            panel.Add(_heatRangeLabel).Left().SetColspan(2);
+            panel.Add(_heatRangeLabel).Left();
 
             // Initialize inventory display
             UpdateInventoryDisplay();
@@ -659,15 +696,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             panel.Add(_heatValueLabel);
             panel.Row();
 
-            // BEGIN PROCESS button - use our successfully loaded font
+            // Begin Process button
             var processButtonStyle = baseButtonStyle.Clone();
-            // Replace the broken font with our working font
-            processButtonStyle.Font = _font28Style.Font;
-            processButtonStyle.FontColor = Color.White; // Make text visible
+            processButtonStyle.Font = _font22Style.Font;
+            processButtonStyle.FontColor = Color.White;
             
-            var processButton = new AtlasTextButton("BEGIN PROCESS", processButtonStyle, Color.Black, new Vector2(2.5f, 2.5f), enableChecked: false);
+            var processButton = new AtlasTextButton("Begin Process", processButtonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
             processButton.OnClicked += _ => BeginProcessing();
-            panel.Add(processButton).SetMinWidth(400).SetMinHeight(80);
+            panel.Add(processButton).SetMinWidth(300).SetMinHeight(50);
 
             return panel;
         }
@@ -810,9 +846,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             table.Add().Expand();
 
-            var backButton = new TextButton("Back", skin.Get<TextButtonStyle>());
+            // Back button - match Begin Process button styling
+            var backButtonStyle = baseButtonStyle.Clone();
+            backButtonStyle.Font = _font22Style.Font;
+            backButtonStyle.FontColor = Color.White;
+            
+            var backButton = new TextButton("Back", backButtonStyle);
             backButton.OnClicked += _ => _onBack();
-            table.Add(backButton).SetMinWidth(120).SetMinHeight(35);
+            table.Add(backButton).SetMinWidth(100).SetMinHeight(40);
 
             return table;
         }
@@ -986,7 +1027,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             Debug.Log($"[BeginProcessing] Removed from queue, queue count after: {_processingQueue.Count}");
             UpdateProcessingQueueDisplay();
 
-            // Add outputs back to inventory as full MaterialInstance objects to preserve properties
+            // Add outputs to inventory
             var outputsCount = 0;
             if (result.PrimaryOutput != null)
             {
@@ -1010,7 +1051,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             Debug.Log($"[BeginProcessing] Added {outputsCount} outputs to inventory");
-            Debug.Log($"[BeginProcessing] Inventory count after outputs: {_materialInventory.Count}");
 
             // Consolidate outputs with existing inventory
             ConsolidateInventory();
@@ -1103,129 +1143,29 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void UpdateInventoryDisplay()
         {
-            if (_inventoryListBoxWidget == null) return;
-
-            var items = new List<string>();
-            
-            // Group by material ID for organization
-            var grouped = _materialInventory.GroupBy(m => m.MaterialId).OrderBy(g => g.Key.Value);
-            
-            foreach (var group in grouped)
-            {
-                if (_defs.TryGetMaterial(group.Key, out var materialDef))
-                {
-                    // Sort by tier (desc), then purity (desc) for consistent presentation
-                    foreach (var instance in group.OrderByDescending(m => m.ProcessedTier)
-                                                  .ThenByDescending(m => m.Purity))
-                    {
-                        // Create clean display: Material | T#P#% State x#qty
-                        var stateStr = instance.State.ToString().Substring(0, 1).ToUpper(); // S, L, G, P
-                        var displayText = $"{materialDef.DisplayName} | T{instance.ProcessedTier} P{instance.Purity:P0} {stateStr} x{instance.Quantity:F0}";
-                        items.Add(displayText);
-                    }
-                }
-            }
-            
-            _inventoryListBoxWidget.SetItems(items);
+            if (_inventoryTableComponent == null) return;
+            _inventoryTableComponent.SetMaterials(_materialInventory);
         }
 
         private void UpdateProcessingQueueDisplay()
         {
-            if (_processingQueueListBoxWidget == null) return;
-
-            var items = new List<string>();
-            
-            // Show each queued material with its properties - already consolidated
-            foreach (var instance in _processingQueue.OrderByDescending(m => m.ProcessedTier)
-                                                     .ThenByDescending(m => m.Purity))
-            {
-                if (_defs.TryGetMaterial(instance.MaterialId, out var materialDef))
-                {
-                    var stateStr = instance.State.ToString().Substring(0, 1).ToUpper();
-                    var displayText = $"{materialDef.DisplayName} | T{instance.ProcessedTier} P{instance.Purity:P0} {stateStr} x{instance.Quantity:F0}";
-                    items.Add(displayText);
-                }
-            }
-            
-            _processingQueueListBoxWidget.SetItems(items);
+            if (_processingQueueTableComponent == null) return;
+            _processingQueueTableComponent.SetMaterials(_processingQueue);
         }
 
-        private void OnInventoryItemSelected(string selectedItem)
+        private void OnInventoryItemSelected(MaterialInstance material)
         {
-            // Find the matching material instance from display text
-            // Display format: "MaterialName | T{Tier} P{Purity}% S x{Qty}"
+            if (material == null) return;
             
-            var pipeIndex = selectedItem.IndexOf('|');
-            if (pipeIndex < 0) return;
-
-            var materialName = selectedItem.Substring(0, pipeIndex).Trim();
+            _selectedMaterialId = material.MaterialId;
+            _selectedMaterialInstance = material;
+            _currentInput = material;
             
-            // Parse tier and purity from the display text
-            // Format: "MaterialName | T{Tier} P{Purity}% S x{Qty}"
-            var afterPipe = selectedItem.Substring(pipeIndex + 1).Trim();
-            var parts = afterPipe.Split(' ');
-            
-            int? parsedTier = null;
-            double? parsedPurity = null;
-            
-            foreach (var part in parts)
-            {
-                if (part.StartsWith("T") && int.TryParse(part.Substring(1), out var tier))
-                {
-                    parsedTier = tier;
-                }
-                if (part.StartsWith("P") && part.EndsWith("%"))
-                {
-                    var purityStr = part.Substring(1, part.Length - 2); // Remove "P" and "%"
-                    if (double.TryParse(purityStr, out var purity))
-                    {
-                        parsedPurity = purity / 100.0; // Convert percentage back to decimal
-                    }
-                }
-            }
-            
-            // Find the material def to get ID
-            if (_defs is StubDefinitionStore stubStore)
-            {
-                var materials = stubStore.GetAllMaterials();
-                var materialDef = materials?.FirstOrDefault(m => m.DisplayName == materialName);
-                
-                if (materialDef != null)
-                {
-                    _selectedMaterialId = materialDef.Id;
-                    
-                    // Find the exact matching instance with this material ID, tier, and purity
-                    MaterialInstance matchingInstance = null;
-                    
-                    if (parsedTier.HasValue && parsedPurity.HasValue)
-                    {
-                        // Find the instance with matching tier and purity (with tolerance)
-                        const double purityTolerance = 0.001; // 0.1% tolerance
-                        matchingInstance = _materialInventory.FirstOrDefault(m => 
-                            m.MaterialId == materialDef.Id &&
-                            m.ProcessedTier == parsedTier.Value &&
-                            Math.Abs(m.Purity - parsedPurity.Value) < purityTolerance);
-                    }
-                    
-                    // Fallback to first instance if parsing failed
-                    if (matchingInstance == null)
-                    {
-                        matchingInstance = _materialInventory.FirstOrDefault(m => m.MaterialId == materialDef.Id);
-                    }
-                    
-                    if (matchingInstance != null)
-                    {
-                        _selectedMaterialInstance = matchingInstance;
-                        _currentInput = matchingInstance;
-                        
-                        // Load recipe and update displays
-                        LoadRecipeForMaterial(_selectedMaterialId);
-                        UpdateMaterialDetailsDisplay();
-                    }
-                }
-            }
+            // Load recipe and update displays
+            LoadRecipeForMaterial(_selectedMaterialId);
+            UpdateMaterialDetailsDisplay();
         }
-
+        
         private void AddMaterialToProcessing(double amount)
         {
             if (_selectedMaterialId == null || _selectedMaterialInstance == null) return;
@@ -1379,7 +1319,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             // Use custom equality comparer for floating-point tolerance
             var comparer = new MaterialStackKeyEqualityComparer();
-            
+
             // Group materials by their properties (everything except Quantity)
             var grouped = _materialInventory
                 .GroupBy(m => new MaterialStackKey(
@@ -1394,18 +1334,183 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             // Rebuild inventory with consolidated stacks
             _materialInventory.Clear();
-            
+
             foreach (var group in grouped)
             {
                 var totalQuantity = group.Sum(m => m.Quantity);
                 var firstInstance = group.First();
-                
+
                 // Create a single consolidated instance with combined quantity
                 var consolidatedInstance = firstInstance with { Quantity = totalQuantity };
                 _materialInventory.Add(consolidatedInstance);
             }
-            
+
             Debug.Log($"Inventory consolidated: {_materialInventory.Count} stacks");
+        }
+
+        // Debug visualization configuration
+        private class DebugVisualizationConfig
+        {
+            public bool ShowMainLayout { get; set; } = true;
+            public bool ShowInventoryTable { get; set; } = true;
+            public bool ShowProcessingQueue { get; set; } = true;
+            public bool ShowSelectedMaterial { get; set; } = true;
+            public bool ShowCenterPanel { get; set; } = true;
+            public bool ShowOutputPanel { get; set; } = true;
+            public bool ShowResourceBar { get; set; } = true;
+
+            public string GetActiveModesString()
+            {
+                var modes = new List<string>();
+                if (ShowMainLayout) modes.Add("Main");
+                if (ShowInventoryTable) modes.Add("Inventory");
+                if (ShowProcessingQueue) modes.Add("Queue");
+                if (ShowSelectedMaterial) modes.Add("Selected");
+                if (ShowCenterPanel) modes.Add("Controls");
+                if (ShowOutputPanel) modes.Add("Output");
+                if (ShowResourceBar) modes.Add("Resources");
+                return string.Join(", ", modes);
+            }
+        }
+
+        public override void Update()
+        {
+            base.Update();
+            HandleDebugInput();
+        }
+
+        private void HandleDebugInput()
+        {
+            // F1: Toggle main layout sections
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F1))
+            {
+                _debugConfig.ShowMainLayout = !_debugConfig.ShowMainLayout;
+                UpdateDebugVisuals();
+            }
+
+            // F2: Toggle inventory table
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F2))
+            {
+                _debugConfig.ShowInventoryTable = !_debugConfig.ShowInventoryTable;
+                UpdateDebugVisuals();
+            }
+
+            // F3: Toggle processing queue
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F3))
+            {
+                _debugConfig.ShowProcessingQueue = !_debugConfig.ShowProcessingQueue;
+                UpdateDebugVisuals();
+            }
+
+            // F4: Toggle selected material
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F4))
+            {
+                _debugConfig.ShowSelectedMaterial = !_debugConfig.ShowSelectedMaterial;
+                UpdateDebugVisuals();
+            }
+
+            // F5: Toggle center panel (controls)
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F5))
+            {
+                _debugConfig.ShowCenterPanel = !_debugConfig.ShowCenterPanel;
+                UpdateDebugVisuals();
+            }
+
+            // F6: Toggle output panel
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F6))
+            {
+                _debugConfig.ShowOutputPanel = !_debugConfig.ShowOutputPanel;
+                UpdateDebugVisuals();
+            }
+
+            // F7: Toggle resource bar
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F7))
+            {
+                _debugConfig.ShowResourceBar = !_debugConfig.ShowResourceBar;
+                UpdateDebugVisuals();
+            }
+
+            // F8: Toggle all debug visuals
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F8))
+            {
+                bool allOn = _debugConfig.ShowMainLayout && _debugConfig.ShowInventoryTable && 
+                             _debugConfig.ShowProcessingQueue && _debugConfig.ShowSelectedMaterial &&
+                             _debugConfig.ShowCenterPanel && _debugConfig.ShowOutputPanel && 
+                             _debugConfig.ShowResourceBar;
+                
+                _debugConfig.ShowMainLayout = !allOn;
+                _debugConfig.ShowInventoryTable = !allOn;
+                _debugConfig.ShowProcessingQueue = !allOn;
+                _debugConfig.ShowSelectedMaterial = !allOn;
+                _debugConfig.ShowCenterPanel = !allOn;
+                _debugConfig.ShowOutputPanel = !allOn;
+                _debugConfig.ShowResourceBar = !allOn;
+                UpdateDebugVisuals();
+            }
+
+            // F9: Show debug info
+            if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F9))
+            {
+                UpdateDebugOverlay();
+            }
+        }
+
+        private void UpdateDebugVisuals()
+        {
+            // Update backgrounds based on debug configuration
+            foreach (var kvp in _debugTables)
+            {
+                var key = kvp.Key;
+                var table = kvp.Value;
+                var shouldShow = key switch
+                {
+                    "MainLayout" => _debugConfig.ShowMainLayout,
+                    "InventoryTable" => _debugConfig.ShowInventoryTable,
+                    "ProcessingQueue" => _debugConfig.ShowProcessingQueue,
+                    "SelectedMaterial" => _debugConfig.ShowSelectedMaterial,
+                    "CenterPanel" => _debugConfig.ShowCenterPanel,
+                    "OutputPanel" => _debugConfig.ShowOutputPanel,
+                    "ResourceBar" => _debugConfig.ShowResourceBar,
+                    _ => true
+                };
+
+                if (table != null)
+                {
+                    // Get the original color based on key
+                    var color = key switch
+                    {
+                        "MainLayout" => new Color(255, 0, 0, shouldShow ? 30 : 0),
+                        "InventoryTable" => new Color(0, 255, 0, shouldShow ? 50 : 0),
+                        "ProcessingQueue" => new Color(0, 255, 0, shouldShow ? 50 : 0),
+                        "SelectedMaterial" => new Color(30, 30, 30, shouldShow ? 100 : 0),
+                        "CenterPanel" => new Color(0, 255, 0, shouldShow ? 30 : 0),
+                        "OutputPanel" => new Color(148, 0, 211, shouldShow ? 30 : 0),
+                        "ResourceBar" => new Color(255, 255, 0, shouldShow ? 30 : 0),
+                        _ => new Color(255, 255, 255, 0)
+                    };
+                    
+                    //table.SetBackground(new PrimitiveDrawable(color));
+                }
+            }
+
+            UpdateDebugOverlay();
+        }
+
+        private void UpdateDebugOverlay()
+        {
+            if (_debugOverlayLabel != null)
+            {
+                var activeText = $"DEBUG: {_debugConfig.GetActiveModesString()}";
+                _debugOverlayLabel.SetText(activeText);
+            }
+        }
+
+        private void RegisterDebugTable(string name, Table table)
+        {
+            if (table != null)
+            {
+                _debugTables[name] = table;
+            }
         }
 
         // Helper record for grouping materials by property values

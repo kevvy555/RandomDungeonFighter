@@ -1,115 +1,44 @@
+{"frames": [
+
 {
-  "frames": [
-    {
-      "filename": "ColumnBorder.png",
-      "frame": {
-        "x": 12,
-        "y": 12,
-        "w": 1411,
-        "h": 916
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 1411,
-        "h": 916
-      },
-      "sourceSize": {
-        "w": 1411,
-        "h": 916
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "ClickedButton2.png",
-      "frame": {
-        "x": 12,
-        "y": 952,
-        "w": 459,
-        "h": 117
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 459,
-        "h": 117
-      },
-      "sourceSize": {
-        "w": 459,
-        "h": 117
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "NotClickedButton2.png",
-      "frame": {
-        "x": 12,
-        "y": 1093,
-        "w": 459,
-        "h": 124
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 459,
-        "h": 124
-      },
-      "sourceSize": {
-        "w": 459,
-        "h": 124
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "filename": "ButtonHover2.png",
-      "frame": {
-        "x": 495,
-        "y": 952,
-        "w": 457,
-        "h": 123
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 457,
-        "h": 123
-      },
-      "sourceSize": {
-        "w": 457,
-        "h": 123
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    }
-  ],
-  "meta": {
-    "app": "http://free-tex-packer.com",
-    "version": "0.6.7",
-    "image": "ForgeAtlas.png",
-    "format": "RGBA8888",
-    "size": {
-      "w": 1435,
-      "h": 1229
-    },
-    "scale": 1
-  }
+	"filename": "ButtonHover2.png",
+	"frame": {"x":8,"y":8,"w":457,"h":123},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":457,"h":123},
+	"sourceSize": {"w":457,"h":123}
+},
+{
+	"filename": "ClickedButton2.png",
+	"frame": {"x":473,"y":8,"w":459,"h":117},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":459,"h":117},
+	"sourceSize": {"w":459,"h":117}
+},
+{
+	"filename": "ColumnBorder.png",
+	"frame": {"x":8,"y":140,"w":1396,"h":656},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1396,"h":656},
+	"sourceSize": {"w":1396,"h":656}
+},
+{
+	"filename": "NotClickedButton2.png",
+	"frame": {"x":940,"y":8,"w":459,"h":124},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":459,"h":124},
+	"sourceSize": {"w":459,"h":124}
+}],
+"meta": {
+	"app": "https://www.codeandweb.com/texturepacker",
+	"version": "1.0",
+	"image": "ForgeAtlas.png",
+	"format": "RGBA8888",
+	"size": {"w":1412,"h":804},
+	"scale": "1",
+	"smartupdate": "$TexturePacker:SmartUpdate:753cc787d01c1363bebf0fa99619f7f4:964c7e379034beb39095826b5e75255b:690411f3bf57032b7a8e383e5c6b4f9a$"
+}
 }
