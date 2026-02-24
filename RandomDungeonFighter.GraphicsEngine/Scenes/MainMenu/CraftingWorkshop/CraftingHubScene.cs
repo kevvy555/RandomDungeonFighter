@@ -98,7 +98,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 "CRAFTING SYSTEM\n\n" +
                 "Create New Item: Assemble items using parts\n" +
                 "Browse Templates: View and load saved item templates\n" +
-                "Manage Materials: Organize crafting materials (Coming Soon)\n" +
+                "Manage Materials: Process raw materials, refine, and extract essence\n" +
                 "Build Parts: Create custom parts for items\n" +
                 "Forge: Smelt, enhance, and repair equipment",
                 skin)).GetElement<Label>();

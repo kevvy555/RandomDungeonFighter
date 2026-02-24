@@ -1,0 +1,136 @@
+{
+  "id": "stage1-material-processing-final-v3",
+  "title": "Stage 1 - Material Processing (Final Spec v3)",
+  "body": "Stage 1 defines all single-material operations that transform gathered resources into usable materials. Stage 1 is explicitly split into: (A) deterministic processing (Mechanical/Thermal/Purification/Stabilisation/Extraction) and (B) optional Magic Augmentation that can be applied to any processing attempt to increase potential outcomes with diminishing returns, added variance, and increased failure risk.\n\nStage 1 does NOT combine multiple different materials together into composites/alloys/super-elements. That belongs to Stage 2.",
+  "children": [
+    {
+      "id": "s1-goals-non-goals",
+      "title": "Goals & Non-Goals",
+      "body": "Goals:\n- Provide a clean, tunable, single-material refinement pipeline.\n- Ensure yield is governed by Purity (usable mass fraction), not by hidden complexity.\n- Ensure material “quality” is derived from effective properties (no stored MQ).\n- Support a universal Magic Augmentation layer that increases outcomes with diminishing returns, introduces variance, and introduces risk.\n- Produce clearly-identifiable Warped outputs on destabilisation failures.\n\nNon-Goals:\n- No multi-material mixing/blending/compatibility checks in Stage 1.\n- No simulation of chemistry or permanent component breakdown.\n- No “magic can do anything” shortcuts that replace core processing; magic augments and risks outcomes.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-material-instance",
+      "title": "Material Instance Requirements",
+      "body": "A material instance is the unit that moves through processing and crafting. It must include:\n\nRequired identity & state:\n- Material Type / Definition ID (links to base template)\n- Material State: Solid | Granular | Liquid | Gas | Energy\n- Quantity (units consistent per state in your game)\n- Purity (0..1): usable fraction of the input that can become primary output during processing\n- Processed Tier (integer, >=0): records how many processing steps have been applied (for gating and UI clarity)\n- Tags (set of flags, e.g. Warped, Stabilized, Purified, Drained, Condensed, Waste)\n- Warped Severity (0..1): present only if Warped tag is set (used for UI, gating, and future rules)\n\nRequired effective properties (processing outputs):\n- Density\n- Structural Strength\n- Durability\n- Flexibility\n- Magical Affinity\n- Magical Conductivity\n- Stability\n- Inherent Essence\n\nNotes:\n- Purity is a mass/yield concept (how much “usable stuff” is inside the input).\n- Quality is NOT stored as MQ; it is computed from effective properties (see next section).",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-effective-properties",
+      "title": "Effective Properties Semantics",
+      "body": "Density:\n- Controls mass/handling later and interacts with physical systems (stress/leverage).\n\nStructural Strength:\n- Baseline resistance to stress and deformation.\n\nDurability:\n- Resistance to wear/erosion/long-term breakdown (also relevant to later combat or tool wear).\n\nFlexibility:\n- Resistance to brittle failure; how much the material can deform before breaking.\n\nMagical Affinity:\n- How receptive the material is to magical influence (helps magic outcomes and can influence risk mitigation if desired).\n\nMagical Conductivity:\n- How well the material carries magic through itself (channeling, flow, future enchant interactions).\n\nStability:\n- How tolerant the material is to process variability and magical interference.\n- Used to widen/narrow safe operating windows and to resist destabilisation.\n\nInherent Essence:\n- The intrinsic extractable magical energy content of the material.\n- Higher for rarer/more supernatural materials.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-derived-quality",
+      "title": "Derived Quality Requirements (No Stored MQ)",
+      "body": "Stage 1 must expose a computed “Quality Score” for UI and decision-making, but it is not stored as a separate attribute.\n\nRequirements:\n- Quality Score must be computed deterministically from effective properties:\n  - Structural Strength\n  - Durability\n  - Flexibility\n  - Magical Affinity\n  - Magical Conductivity\n  - Stability\n- The function should be monotonic with respect to each contributor (improving a contributor should not reduce Quality Score).\n- The function must be stable and tunable (weights per discipline/material family are allowed).\n\nUsage:\n- Display to player as “quality” or “grade”.\n- Compare processed outputs.\n- Drive recipe gating if needed (e.g., certain forging steps require minimum derived quality).\n\nNon-requirements:\n- No separate MQ value stored on the instance.\n- No component-level persistence.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-processing-overview",
+      "title": "Processing Overview & Shared Rules",
+      "body": "All Stage 1 processing is single-input (one material instance) and produces:\n- Primary output material instance (possibly same family, different form/state/template)\n- Optional byproduct(s) (waste, impurities, extracted essence)\n- Updated tags and Processed Tier\n\nShared rules:\n- Inputs and outputs use the same material instance model (state, quantity, purity, properties, tags).\n- “Processed Tier” increments on successful processing outputs (including waste outputs that represent transformation).\n- Processes are recipe-mapped per input material (author-controlled). No freeform “any material can become any output” rules.\n- Without magic augmentation, processing is deterministic (same inputs + same settings = same outputs).",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-mechanical",
+      "title": "Mechanical Processing (Form Conversion)",
+      "body": "Purpose:\n- Physical transformation only. Creates new usable forms. No refinement/quality improvement.\n\nAllowed transitions:\n- Solid → Granular (crush/grind)\n- Granular → Solid (compact/press)\n\nRules:\n- Deterministic force threshold check.\n- On success: output is a new material form/template (e.g., Bone → Bone Powder; Sand → Sandstone Block).\n- Purity is preserved (no improvement, no loss).\n- Effective properties are those of the output material definition; do not apply incremental stat mutation here.\n- No randomness, no destabilisation, no waste on failure.\n\nFailure:\n- If force requirement not met: input is unchanged; any non-material costs (time/tool fatigue) are optional and outside this spec.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-thermal",
+      "title": "Thermal Processing (Heat Window: Under/Over/Optimal)",
+      "body": "Purpose:\n- State conversion and controlled transformation using heat.\n- May produce waste byproducts (e.g., slag, ash, residue) as defined by recipe.\n- May improve effective properties by producing a “refined” template output (still single-material, author-defined).\n\nHeat window model (per recipe):\n- H_min: minimum heat required for the process to succeed\n- H_opt: optimal heat for best outcome\n- H_max: maximum heat; beyond this the batch is ruined\n\nOutcome rules:\n- Underheat (H < H_min): FAIL\n  - Input preserved unchanged\n  - Fuel/consumables are spent\n- Overheat (H > H_max): FAIL\n  - Input consumed into Waste output (ruined batch / slag / ash as defined)\n  - Fuel/consumables are spent\n- In-range (H_min ≤ H ≤ H_max): SUCCESS\n\nQuality vs heat accuracy:\n- Success quality is best near H_opt.\n- Too low or too high (but still in-range) reduces derived quality of the output via selection of a lower-quality output template or via an author-defined quality scaling rule.\n- Stability widens/narrows the effective success window (material with higher Stability tolerates more deviation from H_opt before quality collapses).\n\nYield:\n- Primary output quantity is governed by Purity:\n  - Higher Purity → more primary output, less waste/impurity output.\n- Exact conversion ratios are recipe-defined (author-controlled).\n\nNotes:\n- Thermal remains deterministic unless Magic Augmentation is applied.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-purification",
+      "title": "Purification (Thermal Subtype: Impurity Removal + Condensation)",
+      "body": "Gating:\n- Purification requires Processed Tier ≥ 1 (raw materials must be mechanically/thermally processed first).\n\nPurpose:\n- Remove impurities and produce a cleaner / more consistent output.\n- Split output into:\n  - Purified primary material\n  - Impurity byproduct (slag, brine, tar, ash, etc.)\n\nModel:\n- Uses the same H_min/H_opt/H_max heat-window rules as Thermal processing (underheat preserves; overheat ruins).\n- Purity strictly governs yield:\n  - Purified output amount scales with Purity.\n  - Impurity byproduct amount scales with (1 - Purity) and recipe ratios.\n- Stability affects tolerance (window width) and helps achieve better outcomes near H_opt.\n\nEnergy condensation placement:\n- Condensing Energy into a stable carrier is treated as a Purification recipe applied to Energy-state inputs.\n- Output forms (e.g., condensed crystal / bottled essence) are recipe-defined.\n- This keeps “condense energy” within the controlled, window-based purification workflow rather than as a separate magic-only mode.\n\nNo combining:\n- Purification does not mix different materials.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-stabilisation",
+      "title": "Stabilisation Processing (Permanent Risk Reduction)",
+      "body": "Purpose:\n- Permanently increase Stability of a material to make later processing and magic augmentation safer and more tolerant.\n\nRules:\n- Deterministic.\n- Produces an output material instance with increased Stability (often via a “Stabilized” template variant).\n- Does not change Purity (it does not remove impurities by itself).\n- No randomness and no catastrophic outcomes (this is the safe risk-mitigation step).\n- Typically increments Processed Tier and adds a Stabilized tag.\n\nImpact:\n- Wider effective heat window tolerance.\n- Reduced destabilisation rate when magic is later applied.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-extraction",
+      "title": "Energy Extraction (Deterministic, Non-Augmentable)",
+      "body": "Purpose:\n- Extract Inherent Essence from a material as an Energy-state output.\n\nRules:\n- Deterministic. Same inputs produce the same extracted energy output.\n- Not augmentable by Magic Augmentation (prevents infinite loops and preserves economy).\n- Extraction yield is governed by:\n  - Inherent Essence (primary driver)\n  - Recipe efficiency (station/skill factors if you choose to include them)\n- Produces:\n  - Extracted Energy material (Energy state)\n  - Optionally a Drained/Spent material output (same family, reduced essence capacity) as defined by recipe\n\nRarity interaction:\n- Rare materials have higher Inherent Essence and thus higher extraction yields.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-magic-augmentation",
+      "title": "Magic Augmentation (Universal Layer)",
+      "body": "Magic can be applied at any stage (including before a material is Processed). It is an optional layer applied on top of an existing process attempt.\n\nCore behavior:\n- Increases potential outcomes (yield, derived quality, tolerance) with diminishing returns.\n- Never caps and never flattens: more magic always provides more expected benefit, but at decreasing marginal gains.\n- Introduces randomness into which outputs are improved and by how much.\n- Introduces destabilisation risk that produces Warped outputs.\n- Introduces a rare catastrophic failure risk (always non-zero when magic is used).\n\nDiminishing returns requirement:\n- Use a diminishing curve that never caps (e.g., power-law with exponent < 1 or logarithmic growth).\n- The curve must be tunable per station/material family.\n\nRandom modifier selection requirement:\n- On each magic-augmented attempt, magic randomly selects which modifiers it affects from a process-defined set.\n  Examples of eligible modifiers (per process):\n  - Yield (primary output amount)\n  - Quality (derived quality improvement factor or selection of better template outcome)\n  - Tolerance (effective window widening for that attempt)\n  - Efficiency (waste reduction factor, if modelled)\n- The number of affected modifiers is random, with higher magic increasing the chance that more modifiers are affected.\n\nMagic spread rule:\n- Total magic benefit is distributed across affected modifiers.\n- If more modifiers are affected, each gets a smaller share (the “spread thin” rule).\n\nVariance rule:\n- Even on success, magic introduces variance:\n  - Sometimes you get more than expected, sometimes less.\n- Variance magnitude must increase with magic input.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-failures-warp",
+      "title": "Destabilisation → Warped Output (Failure State)",
+      "body": "When a magic-augmented attempt destabilises:\n- The input does NOT disappear silently.\n- The input transforms into a Warped material output (always identifiable).\n\nWarped output rules:\n- Warped tag is applied.\n- Warped Severity (0..1) is assigned based on the applied magic intensity and the destabilisation event.\n- Effective properties are randomised to produce unpredictable results:\n  - Warps can create junk or unexpectedly powerful materials.\n  - Extremeness of property changes scales with Warped Severity (and thus with magic input).\n- Quantity may also distort (often reduced, sometimes unexpectedly increased) with distortion range increasing with severity.\n- Warped materials should remain usable by the wider crafting system unless explicitly restricted by later-stage rules.\n\nDesign intent:\n- Warped outcomes create emergent “legendary accidents” without hiding that the material is abnormal.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-failures-catastrophic",
+      "title": "Rare Catastrophic Failure (Failure State)",
+      "body": "When magic is used, there is always a non-zero chance of catastrophic failure, even at very small magic inputs.\n\nRules:\n- Catastrophic failure probability increases with magic input (superlinear scaling preferred).\n- On catastrophic failure:\n  - Material is destroyed (no warped output)\n  - A backlash event occurs (details can be implemented later: damage, station harm, area effect, etc.)\n\nDesign intent:\n- Catastrophic failure is the “hard brake” that keeps extreme magic meaningful and dangerous.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    },
+    {
+      "id": "s1-ui-feedback",
+      "title": "UI/UX Feedback Requirements (Stage 1)",
+      "body": "The UI must communicate outcomes clearly so players can make informed decisions.\n\nAlways show:\n- Input material: state, quantity, purity, derived quality score, stability, inherent essence, tags\n- Selected process (mechanical/thermal/purify/stabilise/extract) and its station/tool requirements\n- Predicted outputs (types + quantities + tags) for non-magic deterministic attempts\n\nThermal/Purification windows:\n- Display H_min, H_opt, H_max and current chosen heat setting\n- Indicate underheat vs overheat outcomes:\n  - Underheat: fail, input preserved, fuel lost\n  - Overheat: fail, input ruined into waste\n\nMagic augmentation feedback:\n- Display magic input amount and a qualitative risk indicator\n- Explicitly show:\n  - Destabilisation risk (increasing with magic)\n  - Catastrophic risk (always present, increases with magic)\n- On result:\n  - If Warped: prominently label output as Warped and show Warped Severity\n\nExtraction:\n- Show extractable essence amount and deterministic output before confirming.",
+      "children": [],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-02-23T08:52:03.805142Z"
+    }
+  ],
+  "collapsed": false,
+  "completed": false,
+  "lastEdited": "2026-02-23T08:52:03.805142Z"
+}

@@ -42,7 +42,5 @@
     <Folder Include="images\Items\Augment\" />
     <Folder Include="images\Items\Finishing\" />
     <Folder Include="images\Items\Structural\" />
-    <Folder Include="Models\" />
-    <Folder Include="Networking\" />
   </ItemGroup>
 </Project>

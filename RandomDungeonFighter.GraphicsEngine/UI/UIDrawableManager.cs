@@ -1,6 +1,8 @@
+using Nez;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
+using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.UI
 {
@@ -8,8 +10,20 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
     {
         public static Sprite GetSprite(string atlasPath, string spriteName)
         {
-            var atlas = UiAtlasManager.GetAtlas(atlasPath);
-            return atlas?.GetSprite(spriteName);
+            try
+            {
+                var atlas = UiAtlasManager.GetAtlas(atlasPath);
+                if (atlas == null)
+                    return null;
+                
+                var sprite = atlas.GetSprite(spriteName);
+                return sprite;
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to get sprite '{spriteName}' from atlas '{atlasPath}': {ex.Message}");
+                return null;
+            }
         }
 
         public static NinePatchDrawable GetNineSlice(string atlasPath, string spriteName,
@@ -24,8 +38,16 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
             if (atlas == null || string.IsNullOrWhiteSpace(spriteName))
                 return null;
 
-            var sprite = atlas.GetSprite(spriteName);
-            return sprite == null ? null : new NinePatchDrawable(sprite, left, right, top, bottom);
+            try
+            {
+                var sprite = atlas.GetSprite(spriteName);
+                return sprite == null ? null : new NinePatchDrawable(sprite, left, right, top, bottom);
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to get nine-slice sprite '{spriteName}': {ex.Message}");
+                return null;
+            }
         }
     }
 }

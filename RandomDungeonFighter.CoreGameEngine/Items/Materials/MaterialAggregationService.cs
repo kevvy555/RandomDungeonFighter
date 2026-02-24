@@ -64,7 +64,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
             var influence = Math.Min(0.35, totalAdd / (totalAdd + 10.0)); // diminishing contribution, deterministic
 
             // Compute weighted average of additional props
-            var addProps = new MaterialProps(0,0,0,0,0,0);
+            var addProps = new MaterialProps(0,0,0,0,0,0,0,0);
             foreach (var a in additional.Where(x => x.Quantity > 0).OrderBy(x => x.MaterialId.Value, StringComparer.Ordinal))
             {
                 var m = defs.GetMaterial(a.MaterialId);
@@ -76,7 +76,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
                     addProps.Durability + m.BaseProps.Durability * w,
                     addProps.Flexibility + m.BaseProps.Flexibility * w,
                     addProps.MagicalAffinity + m.BaseProps.MagicalAffinity * w,
-                    addProps.MagicalConductivity + m.BaseProps.MagicalConductivity * w
+                    addProps.MagicalConductivity + m.BaseProps.MagicalConductivity * w,
+                    addProps.Stability + m.BaseProps.Stability * w,
+                    addProps.InherentEssence + m.BaseProps.InherentEssence * w
                 );
             }
 
@@ -87,7 +89,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
                 Lerp(primary.Durability, addProps.Durability, influence),
                 Lerp(primary.Flexibility, addProps.Flexibility, influence),
                 Lerp(primary.MagicalAffinity, addProps.MagicalAffinity, influence),
-                Lerp(primary.MagicalConductivity, addProps.MagicalConductivity, influence)
+                Lerp(primary.MagicalConductivity, addProps.MagicalConductivity, influence),
+                Lerp(primary.Stability, addProps.Stability, influence),
+                Lerp(primary.InherentEssence, addProps.InherentEssence, influence)
             );
         }
 
@@ -116,13 +120,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
             var flexMul = 1.0 + aqD * 0.10; // kept small; true AQ effects should be applied in derived/stress systems
             var affMul  = 1.0 + aqD * 0.10;
 
+            // Stability and InherentEssence are not affected by MQ/AQ in this aggregation context
+            // They are intrinsic to the material and modified only through Stage 1 processing
             return new EffectiveMaterialProps(
                 Density: props.Density * densityMul,
                 StructuralStrength: props.StructuralStrength * strengthMul,
                 Durability: props.Durability * durMul,
                 Flexibility: props.Flexibility * flexMul,
                 MagicalAffinity: props.MagicalAffinity * affMul,
-                MagicalConductivity: props.MagicalConductivity * condMul
+                MagicalConductivity: props.MagicalConductivity * condMul,
+                Stability: props.Stability,
+                InherentEssence: props.InherentEssence
             );
         }
 

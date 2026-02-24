@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 
-namespace RandomDungeonFighter.GraphicsEngine.Services
+namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 {
     /// <summary>
     /// Stub definition store that wraps our existing stub services for testing.
@@ -111,6 +112,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Services
             throw new NotImplementedException("Skills not implemented in stub");
         }
 
+        public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id)
+        {
+            throw new NotImplementedException("Processing recipes not implemented in stub");
+        }
+
+        public ProcessingStationDef GetProcessingStation(DefinitionId id)
+        {
+            throw new NotImplementedException("Processing stations not implemented in stub");
+        }
+
         public bool TryGetMaterial(DefinitionId id, out MaterialDef material)
         {
             if (string.IsNullOrEmpty(id.Value))
@@ -145,6 +156,99 @@ namespace RandomDungeonFighter.GraphicsEngine.Services
             return false;
         }
 
+        public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe)
+        {
+            // Return example recipes for testing
+            recipe = id.Value switch
+            {
+                "recipe_smelt_iron_ore" => ExampleProcessingRecipes.SmeltIronOre,
+                "recipe_smelt_iron_ore_powder" => ExampleProcessingRecipes.SmeltIronOrePowder,
+                "recipe_crush_iron_ore" => ExampleProcessingRecipes.CrushIronOre,
+                "recipe_purify_mithril" => ExampleProcessingRecipes.PurifyMithril,
+                "recipe_purify_molten_iron" => ExampleProcessingRecipes.PurifyMoltenIron,
+                "recipe_stabilize_dragonbone" => ExampleProcessingRecipes.StabilizeDragonbone,
+                "recipe_extract_crystal_essence" => ExampleProcessingRecipes.ExtractCrystalEssence,
+                "recipe_forge_starsteel" => ExampleProcessingRecipes.ForgeStarsteelWithMagic,
+                _ => null
+            };
+            return recipe != null;
+        }
+
+        public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station)
+        {
+            station = null;
+            return false;
+        }
+
+        /// <summary>
+        /// Gets all available processing recipes (stub returns example recipes).
+        /// </summary>
+        private IEnumerable<ProcessingRecipeDef> GetAllRecipes()
+        {
+            yield return ExampleProcessingRecipes.CrushIronOre;
+            yield return ExampleProcessingRecipes.SmeltIronOre;
+            yield return ExampleProcessingRecipes.SmeltIronOrePowder;
+            yield return ExampleProcessingRecipes.PurifyMoltenIron;
+            yield return ExampleProcessingRecipes.PurifyMithril;
+            yield return ExampleProcessingRecipes.StabilizeDragonbone;
+            yield return ExampleProcessingRecipes.ExtractCrystalEssence;
+            yield return ExampleProcessingRecipes.ForgeStarsteelWithMagic;
+        }
+
+        /// <summary>
+        /// Gets all recipes that can process the specified material.
+        /// </summary>
+        public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId)
+        {
+            foreach (var recipe in GetAllRecipes())
+            {
+                if (recipe.InputMaterialId == materialId)
+                {
+                    yield return recipe;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the recipe for processing a specific material with a specific process type.
+        /// Returns null if no matching recipe exists.
+        /// </summary>
+        public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType)
+        {
+            foreach (var recipe in GetAllRecipes())
+            {
+                if (recipe.InputMaterialId == materialId && recipe.ProcessType == processType)
+                {
+                    return recipe;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Gets all available process types for a given material.
+        /// </summary>
+        public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId)
+        {
+            var processTypes = new HashSet<ProcessType>();
+            foreach (var recipe in GetAllRecipes())
+            {
+                if (recipe.InputMaterialId == materialId)
+                {
+                    processTypes.Add(recipe.ProcessType);
+                }
+            }
+            return processTypes;
+        }
+
+        /// <summary>
+        /// Gets all available materials for testing UI dropdowns.
+        /// </summary>
+        public IReadOnlyList<MaterialDef> GetAllMaterials()
+        {
+            return _materialService.GetAllMaterials();
+        }
+
         private static MaterialDef CreateDefaultMaterial()
         {
             // Placeholder material for parts without materials assigned
@@ -157,7 +261,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Services
                     Durability: 50.0,
                     Flexibility: 50.0,
                     MagicalAffinity: 0.0,
-                    MagicalConductivity: 0.0
+                    MagicalConductivity: 0.0,
+                    Stability: 50.0,
+                    InherentEssence: 10.0
                 )
             );
         }

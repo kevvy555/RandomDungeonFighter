@@ -9,6 +9,9 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
@@ -32,6 +35,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         private IMaterialAggregationService _materialAggregationService;
         private IDerivedStatsService _derivedStatsService;
         private SnapBuilderFacade _snapFacade;
+        
+        // Processing service
+        private IStage1ProcessingService _processingService;
 
         public Game1() : base(
             width: 1920,
@@ -66,6 +72,9 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _materialAggregationService = new MaterialAggregationService();
                 _derivedStatsService = new DerivedStatsService(_materialAggregationService);
                 _snapFacade = new SnapBuilderFacade(_queryService, _assemblyService, _validationService, _derivedStatsService);
+                
+                // Initialize processing service
+                _processingService = new Stage1ProcessingService();
                 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -224,7 +233,8 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnManageMaterials()
         {
-            System.Diagnostics.Debug.WriteLine("Manage Materials clicked - coming soon");
+            System.Diagnostics.Debug.WriteLine("Manage Materials clicked - navigating to Processing");
+            GoToProcessing();
         }
 
         private void OnBuildParts()
@@ -249,6 +259,15 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToForge()
         {
             Scene = new ForgeScene(onBack: GoToCraftingHub);
+        }
+        
+        private void GoToProcessing()
+        {
+            Scene = new ProcessingScene(
+                onBack: GoToCraftingHub,
+                defs: _definitionStore,
+                processingService: _processingService
+            );
         }
     }
 }

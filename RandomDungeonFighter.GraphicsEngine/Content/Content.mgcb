@@ -690,8 +690,26 @@
 /processorParam:TextureFormat=Color
 /build:Images/UI/Forge.png
 
+#begin Images/UI/ProcessingBackground.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/ProcessingBackground.png
+
 #begin Images/UI/ForgeAtlas.png
 /copy:Images/UI/ForgeAtlas.png
 
 #begin Images/UI/ForgeAtlas.atlas
 /copy:Images/UI/ForgeAtlas.atlas
+
+#begin Images/UI/MaterialAtlas.png
+/copy:Images/UI/MaterialAtlas.png
+
+#begin Images/UI/MaterialAtlas.atlas
+/copy:Images/UI/MaterialAtlas.atlas

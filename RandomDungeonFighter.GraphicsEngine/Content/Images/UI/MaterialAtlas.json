@@ -1,0 +1,240 @@
+{
+  "frames": [
+    {
+      "filename": "Leather.png",
+      "frame": {
+        "x": 12,
+        "y": 12,
+        "w": 495,
+        "h": 300
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 2,
+        "y": 9,
+        "w": 495,
+        "h": 300
+      },
+      "sourceSize": {
+        "w": 497,
+        "h": 314
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Sand.png",
+      "frame": {
+        "x": 531,
+        "y": 12,
+        "w": 481,
+        "h": 212
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 481,
+        "h": 212
+      },
+      "sourceSize": {
+        "w": 481,
+        "h": 212
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Crystal.png",
+      "frame": {
+        "x": 1036,
+        "y": 12,
+        "w": 480,
+        "h": 368
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 1,
+        "y": 5,
+        "w": 480,
+        "h": 368
+      },
+      "sourceSize": {
+        "w": 489,
+        "h": 377
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "OgreBone.png",
+      "frame": {
+        "x": 531,
+        "y": 248,
+        "w": 479,
+        "h": 335
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 2,
+        "w": 479,
+        "h": 335
+      },
+      "sourceSize": {
+        "w": 479,
+        "h": 337
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Mithril.png",
+      "frame": {
+        "x": 12,
+        "y": 336,
+        "w": 476,
+        "h": 317
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 476,
+        "h": 317
+      },
+      "sourceSize": {
+        "w": 476,
+        "h": 317
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Steel.png",
+      "frame": {
+        "x": 1540,
+        "y": 12,
+        "w": 475,
+        "h": 297
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 3,
+        "w": 475,
+        "h": 297
+      },
+      "sourceSize": {
+        "w": 476,
+        "h": 301
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Iron.png",
+      "frame": {
+        "x": 1540,
+        "y": 333,
+        "w": 470,
+        "h": 303
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 470,
+        "h": 303
+      },
+      "sourceSize": {
+        "w": 470,
+        "h": 303
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "Oakwood.png",
+      "frame": {
+        "x": 1034,
+        "y": 404,
+        "w": 470,
+        "h": 310
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 1,
+        "w": 470,
+        "h": 310
+      },
+      "sourceSize": {
+        "w": 472,
+        "h": 311
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "filename": "IronOre.png",
+      "frame": {
+        "x": 512,
+        "y": 607,
+        "w": 421,
+        "h": 280
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 4,
+        "y": 5,
+        "w": 421,
+        "h": 280
+      },
+      "sourceSize": {
+        "w": 425,
+        "h": 285
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    }
+  ],
+  "meta": {
+    "app": "http://free-tex-packer.com",
+    "version": "0.6.7",
+    "image": "MaterialAtlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2027,
+      "h": 899
+    },
+    "scale": 1
+  }
+}
