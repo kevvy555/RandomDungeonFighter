@@ -26,6 +26,24 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
             }
         }
 
+        public static SpriteDrawable GetSpriteDrawable(string atlasPath, string spriteName)
+        {
+            try
+            {
+                var atlas = UiAtlasManager.GetAtlas(atlasPath);
+                if (atlas == null)
+                    return null;
+
+                var sprite = atlas.GetSprite(spriteName);
+                return sprite == null ? null : new SpriteDrawable(sprite);
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to get sprite drawable '{spriteName}' from atlas '{atlasPath}': {ex.Message}");
+                return null;
+            }
+        }
+
         public static NinePatchDrawable GetNineSlice(string atlasPath, string spriteName,
             int left, int right, int top, int bottom)
         {

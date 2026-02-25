@@ -32,47 +32,137 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         /// Creates a custom skin with the game's bitmap font applied to all UI elements.
         /// </summary>
         /// <param name="contentManager">The content manager to load the font from.</param>
-        /// <returns>A configured Skin instance.</returns>
-        public static Skin CreateGameSkin(NezContentManager contentManager)
+        /// <returns>A configured GameSkin instance with custom font and shadow settings.</returns>
+        public static GameSkin CreateGameSkin(NezContentManager contentManager)
         {
             BitmapFont font;
             
             try
             {
                 // Load bitmap font (NezContentManager handles caching internally)
-                font = contentManager.LoadBitmapFont("Content/Fonts/FancyFont.fnt");
+                font = contentManager.LoadBitmapFont("Content/Fonts/CormorantRegular_28.fnt");
                 
                 // Verify the font loaded properly
                 if (font == null)
                 {
-                    Debug.Error("Failed to load bitmap font, using default skin");
-                    return Skin.CreateDefaultSkin();
+                    Debug.Error("Failed to load bitmap font, using default GameSkin");
+                    return CreateDefaultGameSkin();
                 }
                 
                 if (font.Textures == null || font.Textures.Length == 0)
                 {
                     Debug.Error("Bitmap font loaded but textures are null. Check that FancyFont_0.png exists in Content/Fonts/");
-                    return Skin.CreateDefaultSkin();
+                    return CreateDefaultGameSkin();
                 }
             }
             catch (Exception ex)
             {
                 Debug.Error($"Error loading bitmap font: {ex.Message}");
-                return Skin.CreateDefaultSkin();
+                return CreateDefaultGameSkin();
             }
 
-            // Create default skin as base
-            var skin = Skin.CreateDefaultSkin();
+            // Create GameSkin with default styles initialized
+            var gameSkin = CreateDefaultGameSkin();
 
             // Update all text-based styles to use our custom font
-            UpdateTextFieldStyle(skin, font);
-            UpdateLabelStyle(skin, font);
-            UpdateTextButtonStyle(skin, font);
-            UpdateCheckBoxStyle(skin, font);
-            UpdateSelectBoxStyle(skin, font);
-            UpdateListBoxStyle(skin, font);
+            UpdateTextFieldStyle(gameSkin, font);
+            UpdateLabelStyle(gameSkin, font);
+            UpdateTextButtonStyle(gameSkin, font);
+            UpdateCheckBoxStyle(gameSkin, font);
+            UpdateSelectBoxStyle(gameSkin, font);
+            UpdateListBoxStyle(gameSkin, font);
 
-            return skin;
+            return gameSkin;
+        }
+
+        /// <summary>
+        /// Creates a GameSkin with default Nez Skin styles properly initialized.
+        /// </summary>
+        private static GameSkin CreateDefaultGameSkin()
+        {
+            var gameSkin = new GameSkin();
+            
+            // Initialize GameSkin with default Nez Skin styles
+            var defaultSkin = Skin.CreateDefaultSkin();
+            
+            // Copy default styles to GameSkin
+            CopyStylesFromDefault(gameSkin, defaultSkin);
+            
+            return gameSkin;
+        }
+
+        /// <summary>
+        /// Copies all UI element styles from a source skin to the target skin.
+        /// </summary>
+        private static void CopyStylesFromDefault(Skin targetSkin, Skin sourceSkin)
+        {
+            // Get default styles and add them to the target skin with the "default" key
+            try
+            {
+                var labelStyle = sourceSkin.Get<LabelStyle>();
+                if (labelStyle != null) 
+                    targetSkin.Add("default", labelStyle);
+
+                var textButtonStyle = sourceSkin.Get<TextButtonStyle>();
+                if (textButtonStyle != null) 
+                    targetSkin.Add("default", textButtonStyle);
+
+                var textFieldStyle = sourceSkin.Get<TextFieldStyle>();
+                if (textFieldStyle != null) 
+                    targetSkin.Add("default", textFieldStyle);
+
+                var checkBoxStyle = sourceSkin.Get<CheckBoxStyle>();
+                if (checkBoxStyle != null) 
+                    targetSkin.Add("default", checkBoxStyle);
+
+                var selectBoxStyle = sourceSkin.Get<SelectBoxStyle>();
+                if (selectBoxStyle != null) 
+                    targetSkin.Add("default", selectBoxStyle);
+
+                var listBoxStyle = sourceSkin.Get<ListBoxStyle>();
+                if (listBoxStyle != null) 
+                    targetSkin.Add("default", listBoxStyle);
+
+                var scrollPaneStyle = sourceSkin.Get<ScrollPaneStyle>();
+                if (scrollPaneStyle != null) 
+                    targetSkin.Add("default", scrollPaneStyle);
+
+                var progressBarStyle = sourceSkin.Get<ProgressBarStyle>();
+                if (progressBarStyle != null) 
+                    targetSkin.Add("default", progressBarStyle);
+
+                var sliderStyle = sourceSkin.Get<SliderStyle>();
+                if (sliderStyle != null) 
+                    targetSkin.Add("default", sliderStyle);
+
+                var windowStyle = sourceSkin.Get<WindowStyle>();
+                if (windowStyle != null) 
+                    targetSkin.Add("default", windowStyle);
+
+                var buttonStyle = sourceSkin.Get<ButtonStyle>();
+                if (buttonStyle != null) 
+                    targetSkin.Add("default", buttonStyle);
+
+                var imageButtonStyle = sourceSkin.Get<ImageButtonStyle>();
+                if (imageButtonStyle != null) 
+                    targetSkin.Add("default", imageButtonStyle);
+
+                var imageTextButtonStyle = sourceSkin.Get<ImageTextButtonStyle>();
+                if (imageTextButtonStyle != null) 
+                    targetSkin.Add("default", imageTextButtonStyle);
+
+                var splitPaneStyle = sourceSkin.Get<SplitPaneStyle>();
+                if (splitPaneStyle != null) 
+                    targetSkin.Add("default", splitPaneStyle);
+
+                var textTooltipStyle = sourceSkin.Get<TextTooltipStyle>();
+                if (textTooltipStyle != null) 
+                    targetSkin.Add("default", textTooltipStyle);
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Error copying default skin styles: {ex.Message}");
+            }
         }
 
         private static void UpdateTextFieldStyle(Skin skin, BitmapFont font)
@@ -86,6 +176,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         {
             var style = skin.Get<LabelStyle>();
             style.Font = font;
+            style.FontColor = new Color(232, 230, 209);
         }
 
         private static void UpdateTextButtonStyle(Skin skin, BitmapFont font)

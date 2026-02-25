@@ -11,32 +11,57 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
     /// </summary>
     public class FancyLabel : Table
     {
-        private readonly Label _label;
-        private readonly Label _shadowLabel;
+        private Label _label;
+        private Label _shadowLabel;
+        private Stack _stack;
         private Color _fontColor;
         private Color _shadowColor;
         private Vector2 _shadowOffset;
 
         public FancyLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset)
         {
-            _fontColor = fontColor;
-            _shadowColor = shadowColor;
-            _shadowOffset = shadowOffset;
+            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset);
+        }
+
+        public FancyLabel(string text, GameSkin gameSkin)
+        {
+            var labelStyle = gameSkin.Get<LabelStyle>();
+            var font = labelStyle?.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
+            var fontColor = labelStyle?.FontColor ?? Color.White;
+            var shadowColor = gameSkin.DefaultShadowColor;
+            var shadowOffset = gameSkin.DefaultShadowOffset;
+
+            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset);
+        }
+
+        private void InitializeLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset)
+        {
 
             // Main label
-            _label = new Label(text, font, fontColor);
+            _label = new Label(text, font);
+            _label.GetStyle().FontColor = fontColor;
             _label.SetAlignment(Nez.UI.Align.Center);
 
             // Shadow label (offset behind main label)
-            _shadowLabel = new Label(text, font, shadowColor);
+            _shadowLabel = new Label(text, font);
+            _shadowLabel.GetStyle().FontColor = shadowColor;
             _shadowLabel.SetAlignment(Nez.UI.Align.Center);
 
-            // Stack to layer shadow behind main label
-            var stack = new Stack();
-            stack.Add(_shadowLabel);
-            stack.Add(_label);
+            // Create wrapper tables for each label to control sizing
+            var labelTable = new Table();
+            labelTable.Add(_label).Expand().Fill();
 
-            Add(stack).Expand().Fill();
+            var shadowTable = new Table();
+            shadowTable.PadLeft((int)shadowOffset.X).PadTop((int)shadowOffset.Y);
+            shadowTable.Add(_shadowLabel).Expand().Fill();
+
+            // Stack to layer shadow behind main label
+            _stack = new Stack();
+            _stack.Add(shadowTable);
+            _stack.Add(labelTable);
+
+            // Add stack to this table
+            Add(_stack).Expand().Fill();
         }
 
         public FancyLabel SetText(string text)
@@ -107,21 +132,6 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         public FancyLabel SetFontScale(float scale)
         {
             return SetFontScale(scale, scale);
-        }
-
-        public Color GetFontColor()
-        {
-            return _fontColor;
-        }
-
-        public Color GetShadowColor()
-        {
-            return _shadowColor;
-        }
-
-        public Vector2 GetShadowOffset()
-        {
-            return _shadowOffset;
         }
     }
 }

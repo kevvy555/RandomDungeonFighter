@@ -430,8 +430,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 backgroundTexturePath: "Images/UI/ProcessingBackground");
             
             var stage = ui.Stage;
-            var skin = ui.Skin;
+            var baseSkin = ui.Skin;
             var baseButtonStyle = ui.ButtonStyle;
+            
+            // Create GameSkin for modern UI components
+            var gameSkin = CustomSkinHelper.CreateGameSkin(Core.Content);
 
             // Main container
             var mainTable = stage.AddElement(new Table());
@@ -447,22 +450,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var contentTable = mainTable.Add(new Table()).Expand().Fill().GetElement<Table>();
             
             // Left Panel - Input Material
-            var leftPanel = CreateInputMaterialPanel(skin, baseButtonStyle);
+            var leftPanel = CreateInputMaterialPanel(baseSkin, gameSkin, baseButtonStyle);
             contentTable.Add(leftPanel).Expand().Fill().Top();
             
             // Center Panel - Controls
-            var centerPanel = CreateCenterPanel(skin, baseButtonStyle);
+            var centerPanel = CreateCenterPanel(baseSkin, baseButtonStyle);
             RegisterDebugTable("CenterPanel", centerPanel);
             contentTable.Add(centerPanel).Expand().Fill().Top();
             
             // Right Panel - Output Preview
-            var rightPanel = CreateOutputPreviewPanel(skin);
+            var rightPanel = CreateOutputPreviewPanel(baseSkin);
             RegisterDebugTable("OutputPanel", rightPanel);
             contentTable.Add(rightPanel).Expand().Fill().Top();
 
             // Bottom bar
             mainTable.Row();
-            var resourceBar = CreateResourceBar(skin, baseButtonStyle);
+            var resourceBar = CreateResourceBar(baseSkin, baseButtonStyle);
             RegisterDebugTable("ResourceBar", resourceBar);
             mainTable.Add(resourceBar).Fill().SetMinHeight(40);
 
@@ -478,7 +481,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             UpdateDebugVisuals(); // Apply initial debug state
         }
 
-        private Table CreateInputMaterialPanel(Skin skin, TextButtonStyle buttonStyle)
+        private Table CreateInputMaterialPanel(Skin skin, GameSkin gameSkin, TextButtonStyle buttonStyle)
         {
             var panel = new Table();
             panel.Pad(15);
@@ -494,7 +497,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 OnInventoryItemSelected(material);
             };
             
-            var inventoryTable = _inventoryTableComponent.Build(skin, buttonStyle);
+            var inventoryTable = _inventoryTableComponent.Build(gameSkin);
             var inventoryNineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 20, 20, 20, 20);
             if (inventoryNineSlice != null)
             {
@@ -551,7 +554,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 // Could add remove-from-queue functionality here if needed
             };
             
-            var queueTable = _processingQueueTableComponent.Build(skin, buttonStyle);
+            var queueTable = _processingQueueTableComponent.Build(gameSkin);
             RegisterDebugTable("ProcessingQueue", queueTable);
             panel.Add(queueTable).Fill().Expand();
             panel.Row().SetPadTop(10);

@@ -18,27 +18,99 @@
 },
 {
 	"filename": "ColumnBorder.png",
-	"frame": {"x":8,"y":140,"w":1396,"h":656},
+	"frame": {"x":940,"y":8,"w":749,"h":723},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":1396,"h":656},
-	"sourceSize": {"w":1396,"h":656}
+	"spriteSourceSize": {"x":0,"y":0,"w":749,"h":723},
+	"sourceSize": {"w":749,"h":723}
 },
 {
 	"filename": "NotClickedButton2.png",
-	"frame": {"x":940,"y":8,"w":459,"h":124},
+	"frame": {"x":8,"y":739,"w":459,"h":124},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":459,"h":124},
 	"sourceSize": {"w":459,"h":124}
+},
+{
+	"filename": "SelectionRowBar.png",
+	"frame": {"x":475,"y":739,"w":1298,"h":259},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1298,"h":259},
+	"sourceSize": {"w":1298,"h":259}
+},
+{
+	"filename": "SelectionRowBar1.png",
+	"frame": {"x":8,"y":1006,"w":1261,"h":224},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1261,"h":224},
+	"sourceSize": {"w":1261,"h":224}
+},
+{
+	"filename": "SelectionRowBar46px.png",
+	"frame": {"x":8,"y":1238,"w":1261,"h":46},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1261,"h":46},
+	"sourceSize": {"w":1261,"h":46}
+},
+{
+	"filename": "SelectionRowBar46pxClean.png",
+	"frame": {"x":8,"y":1292,"w":1261,"h":46},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1261,"h":46},
+	"sourceSize": {"w":1261,"h":46}
+},
+{
+	"filename": "SelectionRowBar65px.png",
+	"frame": {"x":8,"y":1346,"w":1261,"h":65},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1261,"h":65},
+	"sourceSize": {"w":1261,"h":65}
+},
+{
+	"filename": "SelectionRowBar84px.png",
+	"frame": {"x":8,"y":1419,"w":1261,"h":84},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1261,"h":84},
+	"sourceSize": {"w":1261,"h":84}
+},
+{
+	"filename": "SelectionRowBarNoBorder.png",
+	"frame": {"x":8,"y":1511,"w":1253,"h":184},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1253,"h":184},
+	"sourceSize": {"w":1253,"h":184}
+},
+{
+	"filename": "SelectionRowBarNoBorder15px.png",
+	"frame": {"x":8,"y":1703,"w":1252,"h":15},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1252,"h":15},
+	"sourceSize": {"w":1252,"h":15}
+},
+{
+	"filename": "SelectionRowBarNoBorder30px.png",
+	"frame": {"x":8,"y":1726,"w":1252,"h":30},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":1252,"h":30},
+	"sourceSize": {"w":1252,"h":30}
 }],
 "meta": {
 	"app": "https://www.codeandweb.com/texturepacker",
 	"version": "1.0",
 	"image": "ForgeAtlas.png",
 	"format": "RGBA8888",
-	"size": {"w":1412,"h":804},
+	"size": {"w":1781,"h":1764},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:753cc787d01c1363bebf0fa99619f7f4:964c7e379034beb39095826b5e75255b:690411f3bf57032b7a8e383e5c6b4f9a$"
+	"smartupdate": "$TexturePacker:SmartUpdate:f609038a5284cfd26eb4ae739e6f7ce6:eb777d5fccd74a80a4b8e7502eb7747a:690411f3bf57032b7a8e383e5c6b4f9a$"
 }
 }

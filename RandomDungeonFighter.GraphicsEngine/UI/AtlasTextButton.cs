@@ -76,6 +76,32 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
             //SetSize(PreferredWidth, PreferredHeight);
         }
 
+        public AtlasTextButton(string text, Skin skin, Color shadowColor, Vector2 shadowOffset,
+            bool enableHover = true, bool enableDown = true, bool enableDisabled = true, bool enableChecked = true)
+            : this(text, skin.Get<TextButtonStyle>(), shadowColor, shadowOffset, enableHover, enableDown, enableDisabled, enableChecked)
+        {
+        }
+
+        public AtlasTextButton(string text, GameSkin gameSkin,
+            bool enableHover = true, bool enableDown = true, bool enableDisabled = true, bool enableChecked = true)
+            : this(text, gameSkin.Get<TextButtonStyle>(), gameSkin.DefaultShadowColor, gameSkin.DefaultShadowOffset, enableHover, enableDown, enableDisabled, enableChecked)
+        {
+        }
+
+        /// <summary>
+        /// Sets all button states (Up, Over, Down, Checked, CheckedOver) to have transparent backgrounds
+        /// </summary>
+        public void SetBackgroundTransparent()
+        {
+            var transparent = new PrimitiveDrawable(new Color(0, 0, 0, 0));
+            _style.Up = transparent;
+            _style.Over = transparent;
+            _style.Down = transparent;
+            _style.Checked = transparent;
+            _style.CheckedOver = transparent;
+            _style.Disabled = transparent;
+        }
+
         public override float PreferredWidth
         {
             get
