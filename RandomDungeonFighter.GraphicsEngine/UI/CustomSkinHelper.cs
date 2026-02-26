@@ -72,6 +72,21 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
             UpdateSelectBoxStyle(gameSkin, font);
             UpdateListBoxStyle(gameSkin, font);
 
+            // Load and configure atlas-based styles
+            try
+            {
+                var forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
+                if (forgeAtlas != null)
+                {
+                    ConfigureDefaultAtlasButtonStyle(gameSkin, forgeAtlas);
+                    ConfigureAtlasSelectBoxStyle(gameSkin, forgeAtlas);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.Warn($"Failed to configure atlas styles: {ex.Message}");
+            }
+
             return gameSkin;
         }
 
@@ -227,12 +242,37 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
         {
             var style = skin.Get<SelectBoxStyle>();
             style.Font = font;
+            style.FontColor = new Color(232, 230, 209); // Match label color
+            
+            // Configure ListStyle if it exists
+            if (style.ListStyle != null)
+            {
+                style.ListStyle.Font = font;
+                
+                // Configure selection highlight
+                if (style.ListStyle.Selection == null)
+                {
+                    style.ListStyle.Selection = new PrimitiveDrawable(new Color(200, 150, 50, 150)); // Gold highlight
+                }
+            }
+            
+            // Configure ScrollStyle if it exists
+            if (style.ScrollStyle != null)
+            {
+                // ScrollPane styling inherited from skin defaults
+            }
         }
 
         private static void UpdateListBoxStyle(Skin skin, BitmapFont font)
         {
             var style = skin.Get<ListBoxStyle>();
             style.Font = font;
+            
+            // Configure selection highlight
+            if (style.Selection == null)
+            {
+                style.Selection = new PrimitiveDrawable(new Color(200, 150, 50, 150)); // Gold highlight
+            }
         }
 
         public static void ConfigureDefaultAtlasButtonStyle(Skin skin, SpriteAtlas atlas)
@@ -256,6 +296,68 @@ namespace RandomDungeonFighter.GraphicsEngine.UI
                 right: DefaultSliceRight,
                 top: DefaultSliceTop,
                 bottom: DefaultSliceBottom);
+        }
+
+        /// <summary>
+        /// Configures SelectBox styling with atlas-based nine-slice backgrounds and colors.
+        /// </summary>
+        public static void ConfigureAtlasSelectBoxStyle(Skin skin, SpriteAtlas atlas)
+        {
+            if (skin == null)
+                return;
+
+            var selectBoxStyle = skin.Get<SelectBoxStyle>();
+
+            // Configure SelectBox background states with 9-slices
+            var background = UIDrawableManager.GetNineSlice(atlas, "DropDownListNormal", 6,6,6,6);
+            background.MinHeight = 30;  // Allow the control to shrink below source image height
+            background.MinWidth = 100;
+
+            var backgroundOver = UIDrawableManager.GetNineSlice(atlas, "DropDownListBackGroundHover", 6, 6, 6, 6);
+            backgroundOver.MinHeight = 30;
+            backgroundOver.MinWidth = 100;
+
+            var backgroundOpen = UIDrawableManager.GetNineSlice(atlas, "DropDownListNormal", 6, 6, 6, 6);
+            backgroundOpen.MinHeight = 30;
+            backgroundOpen.MinWidth = 100;
+
+            var backgroundDisabled = UIDrawableManager.GetNineSlice(atlas, "DropDownListBackGroundDisabled", 6, 6, 6, 6);
+            backgroundDisabled.MinHeight = 30;
+            backgroundDisabled.MinWidth = 100;
+
+            selectBoxStyle.Background = background;
+            selectBoxStyle.BackgroundOver = backgroundOver;
+            selectBoxStyle.BackgroundOpen = backgroundOpen;
+            selectBoxStyle.BackgroundDisabled = backgroundDisabled;
+           
+
+            // Configure font color
+            selectBoxStyle.FontColor = new Color(232, 230, 209);
+
+            // Configure ListStyle for dropdown list
+            if (selectBoxStyle.ListStyle != null)
+            {
+                var listBg = UIDrawableManager.GetNineSlice(atlas, "DropDownListNormal", 6, 6, 6, 6);
+                listBg.MinHeight = 30;
+                listBg.MinWidth = 100;
+                // Zero out layout padding to work around Nez ListBox.GetItemIndexUnderMousePosition
+                // formula bug: it miscalculates item index when Background has non-zero TopHeight/BottomHeight.
+                // The 9-patch still renders its visual borders correctly (uses sprite slice margins, not these).
+                listBg.TopHeight = 0;
+                listBg.BottomHeight = 0;
+
+                var listSelection = UIDrawableManager.GetNineSlice(atlas, "DropDownListBackGroundHover", 6, 6, 6, 6);
+                listSelection.MinHeight = 30;
+                listSelection.MinWidth = 100;
+
+                var listHoverSelection = UIDrawableManager.GetNineSlice(atlas, "DropDownListBackGroundHover", 6, 6, 6, 6);
+                listHoverSelection.MinHeight = 30;
+                listHoverSelection.MinWidth = 100;
+
+                selectBoxStyle.ListStyle.Background = listBg;
+                selectBoxStyle.ListStyle.Selection = listSelection;
+                selectBoxStyle.ListStyle.HoverSelection = listHoverSelection;
+            }
         }
     }
 }

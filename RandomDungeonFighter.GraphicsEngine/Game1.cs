@@ -151,11 +151,19 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
+        private void GoToSelectBoxTesting()
+        {
+            Scene = new SelectBoxTestingScene(
+                onBack: GoToControlTesting
+            );
+        }
+
         private void GoToControlTesting()
         {
             Scene = new ControlTestingScene(
                 onBack: GoToMainMenu,
-                onButtonTesting: GoToButtonTesting
+                onButtonTesting: GoToButtonTesting,
+                onSelectBoxTesting: GoToSelectBoxTesting
             );
         }
 

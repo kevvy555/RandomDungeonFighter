@@ -25,7 +25,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Table _headerRow;
         private ScrollPane _scrollPane;
         private TextField _nameFilter;
-        private SelectBox<string> _tierFilter;
+        private AtlasSelectBox<string> _tierFilter;
         
         private List<MaterialInstance> _allMaterials = new();
         private List<MaterialInstance> _filteredMaterials = new();
@@ -87,10 +87,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var tierLabel = new Label("Tier:", gameSkin.Get<LabelStyle>());
             _filterPanel.Add(tierLabel).Left().SetPadLeft(20);
             
-            _tierFilter = new SelectBox<string>(gameSkin);
+            _tierFilter = new AtlasSelectBox<string>(gameSkin);
             var tierOptions = new List<string> { "All", "0", "1", "2", "3", "4", "5" };
             _tierFilter.SetItems(tierOptions);
             _tierFilter.SetSelected("All");
+
             _tierFilter.OnChanged += _ => ApplyFiltersAndSort();
             _filterPanel.Add(_tierFilter).SetMinWidth(70).SetPadLeft(10);
             

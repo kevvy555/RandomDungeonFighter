@@ -179,11 +179,18 @@ namespace RandomDungeonFighter.Desktop
                 onBack: OnOpenControlTesting)));
         }
 
+        private void OnOpenSelectBoxTesting()
+        {
+            StartSceneTransition(new FadeTransition(() => new SelectBoxTestingScene(
+                onBack: OnOpenControlTesting)));
+        }
+
         private void OnOpenControlTesting()
         {
             StartSceneTransition(new FadeTransition(() => new ControlTestingScene(
                 onBack: _app.Flow.GoToMainMenu,
-                onButtonTesting: OnOpenButtonTesting)));
+                onButtonTesting: OnOpenButtonTesting,
+                onSelectBoxTesting: OnOpenSelectBoxTesting)));
         }
 
         protected override void Update(GameTime gameTime)

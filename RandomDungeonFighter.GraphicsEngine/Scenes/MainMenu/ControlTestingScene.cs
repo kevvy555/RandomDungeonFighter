@@ -14,12 +14,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
     {
         private readonly Action _onBack;
         private readonly Action _onButtonTesting;
+        private readonly Action _onSelectBoxTesting;
         private SpriteAtlas _forgeAtlas;
 
         private UICanvas _canvas;
         private Table _mainTable;
         private Cell _backButtonCell;
         private Cell _buttonTestingCell;
+        private Cell _selectBoxTestingCell;
 
         private readonly List<AtlasTextButton> _menuButtons = new();
 
@@ -27,10 +29,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
         private static readonly Color ButtonShadowColor = new(46, 30, 3);
         private static readonly Vector2 ShadowOffset = new(3f, 3f);
 
-        public ControlTestingScene(Action onBack, Action onButtonTesting)
+        public ControlTestingScene(Action onBack, Action onButtonTesting, Action onSelectBoxTesting)
         {
             _onBack = onBack;
             _onButtonTesting = onButtonTesting;
+            _onSelectBoxTesting = onSelectBoxTesting;
         }
 
         public override void Initialize()
@@ -86,6 +89,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
                 _buttonTestingCell = contentTable.Add(buttonTestingButton).Center().Pad(15).SetMinWidth(400);
                 contentTable.Row();
 
+                // SelectBox Testing button
+                var selectBoxTestingStyle = CreateButtonStyle(skin, Fonts.Count > 2 ? Fonts[2] : null);
+                var selectBoxTestingButton = new AtlasTextButton("SelectBox Testing", selectBoxTestingStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
+                selectBoxTestingButton.OnClicked += _ => _onSelectBoxTesting();
+                _menuButtons.Add(selectBoxTestingButton);
+                _selectBoxTestingCell = contentTable.Add(selectBoxTestingButton).Center().Pad(15).SetMinWidth(400);
+                contentTable.Row();
+
                 // Back button
                 var backStyle = CreateButtonStyle(skin, Fonts.Count > 2 ? Fonts[2] : null);
                 var backButton = new AtlasTextButton("Back to Main Menu", backStyle, ButtonShadowColor, ShadowOffset, enableChecked: false);
@@ -125,6 +136,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
 
             if (_buttonTestingCell != null)
                 _buttonTestingCell.Pad(buttonPad);
+
+            if (_selectBoxTestingCell != null)
+                _selectBoxTestingCell.Pad(buttonPad);
 
             if (_backButtonCell != null)
                 _backButtonCell.Pad(buttonPad);
