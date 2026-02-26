@@ -566,7 +566,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             // Wrap the icon and details in a container table
             var selectedMaterialContainer = new Table();
-            selectedMaterialContainer.SetBackground(new PrimitiveDrawable(new Color(30, 30, 30, 100)));
+            var selectedMatBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            if (selectedMatBg != null)
+                selectedMaterialContainer.SetBackground(selectedMatBg);
             selectedMaterialContainer.Pad(10);
             RegisterDebugTable("SelectedMaterial", selectedMaterialContainer);
 
@@ -609,15 +611,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             panel.Row();
 
             // Base Process section
+            var baseProcessContainer = new Table();
+            baseProcessContainer.Pad(10);
+            var baseProcessBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            if (baseProcessBg != null)
+                baseProcessContainer.SetBackground(baseProcessBg);
+
             var processHeader = new Label("BASE PROCESS", _font28Style);
-            panel.Add(processHeader).SetPadTop(15);
-            panel.Row();
+            baseProcessContainer.Add(processHeader).Left();
+            baseProcessContainer.Row();
 
             _processTypeSelectBox = new SelectBox<string>(skin);
             _processTypeLookup = new Dictionary<string, ProcessType>();
-            
+
             UpdateProcessTypeDropdown();
-            
+
             _processTypeSelectBox.OnChanged += selectedTypeName => {
                 if (!string.IsNullOrEmpty(selectedTypeName) && 
                     _processTypeLookup.TryGetValue(selectedTypeName, out var selectedType) &&
@@ -627,16 +635,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     UpdateAllDisplays();
                 }
             };
-            
-            panel.Add(_processTypeSelectBox).SetMinWidth(300).Left();
-            panel.Row().SetPadTop(5);
+
+            baseProcessContainer.Add(_processTypeSelectBox).SetMinWidth(300).Left();
+            baseProcessContainer.Row().SetPadTop(5);
 
             _processTypeLabel = new Label("Thermal Processing", _font22Style);
-            panel.Add(_processTypeLabel).Left();
-            panel.Row();
+            baseProcessContainer.Add(_processTypeLabel).Left();
+            baseProcessContainer.Row();
 
             _heatRangeLabel = new Label("Heat: 600C - 1200C", _font22Style);
-            panel.Add(_heatRangeLabel).Left();
+            baseProcessContainer.Add(_heatRangeLabel).Left();
+
+            panel.Add(baseProcessContainer).Fill().SetPadTop(15);
 
             // Initialize inventory display
             UpdateInventoryDisplay();
@@ -648,6 +658,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             var panel = new Table();
             panel.Pad(15);
+
+            var centerBorder = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
+            if (centerBorder != null)
+                panel.SetBackground(centerBorder);
 
             // Header - use 28pt font
             var header = new Label("MAGIC AUGMENTATION", _font28Style);
@@ -716,6 +730,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var panel = new Table();
             panel.Pad(15);
 
+            var outputBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            if (outputBg != null)
+                panel.SetBackground(outputBg);
+
             // Header - use 28pt font
             var header = new Label("PROCESSING RESULTS", _font28Style);
             panel.Add(header);
@@ -751,7 +769,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             var panel = new Table();
             panel.Pad(10);
-            panel.SetBackground(new PrimitiveDrawable(new Color(30, 30, 30, 180)));
+            var matDisplayBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            if (matDisplayBg != null)
+                panel.SetBackground(matDisplayBg);
+            else
+                panel.SetBackground(new PrimitiveDrawable(new Color(30, 30, 30, 180)));
 
             // Title
             var titleLabel = new Label(title, _font22Style);

@@ -62,7 +62,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _skin = gameSkin;
             
             // Apply 9-slice border background to main container
-            var nineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 10, 10, 10, 10);
+            var nineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
             if (nineSlice != null)
             {
                 _mainContainer.SetBackground(nineSlice);
@@ -77,8 +77,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _filterPanel.Add(nameLabel).Left();
             
             _nameFilter = new TextField("", gameSkin);
-            _nameFilter.SetMessageText("Material name...");
+            _nameFilter.SetMessageText("Filter...");
             _nameFilter.OnTextChanged += (field, newText) => ApplyFiltersAndSort();
+            _nameFilter.SetAlignment(Align.Center);
+
+            // Apply the same nine-slice background as the dropdown
+            var nameFilterStyle = gameSkin.Get<TextFieldStyle>().Clone();
+            var filterBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            filterBg.MinHeight = 30;
+            filterBg.MinWidth = 100;
+            filterBg.TopHeight = 0;
+            filterBg.BottomHeight = 0;
+            nameFilterStyle.Background = filterBg;
+            nameFilterStyle.FocusedBackground = filterBg;
+            _nameFilter.SetStyle(nameFilterStyle);
+
             _filterPanel.Add(_nameFilter).SetMinWidth(120).SetPadLeft(10);
             
             _filterPanel.Add().Expand(); // Spacer
