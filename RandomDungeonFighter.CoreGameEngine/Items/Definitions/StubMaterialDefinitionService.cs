@@ -38,7 +38,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.2,
                     Stability: 35.0,
                     InherentEssence: 12.0),
-                IconPath: "IronOre"));
+                IconPath: "01_Raw_Iron_Ore"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_ogre_bone"),
@@ -81,7 +81,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.4,
                     Stability: 60.0,
                     InherentEssence: 5.0),
-                IconPath: "Iron"));
+                IconPath: "05_Iron_Ingot"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_steel"),
@@ -95,7 +95,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.3,
                     Stability: 70.0,
                     InherentEssence: 3.0),
-                IconPath: "Steel"));
+                IconPath: "07_Steel_Ingot"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_mithril"),
@@ -185,6 +185,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
             // Processed Materials (outputs from crafting recipes)
             _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_crushed_iron_ore"),
+                DisplayName: "Crushed Iron Ore",
+                BaseProps: new MaterialProps(
+                    Density: 5.1,
+                    StructuralStrength: 0.25,
+                    Durability: 0.35,
+                    Flexibility: 0.08,
+                    MagicalAffinity: 0.1,
+                    MagicalConductivity: 0.2,
+                    Stability: 34.0,
+                    InherentEssence: 12.0),
+                IconPath: "02_Crushed_Iron_Ore"));
+
+            _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_iron_ore_powder"),
                 DisplayName: "Iron Ore Powder",
                 BaseProps: new MaterialProps(
@@ -196,7 +210,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.2,
                     Stability: 33.0,
                     InherentEssence: 12.0),
-                IconPath: "IronOrePowder"));
+                IconPath: "03_Iron_Ore_Powder"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_iron_ingot"),
@@ -210,7 +224,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.4,
                     Stability: 62.0,
                     InherentEssence: 4.0),
-                IconPath: "IronIngot"));
+                IconPath: "05_Iron_Ingot"));
+
+            _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_refined_iron_ingot"),
+                DisplayName: "Refined Iron Ingot",
+                BaseProps: new MaterialProps(
+                    Density: 7.85,
+                    StructuralStrength: 0.82,
+                    Durability: 0.9,
+                    Flexibility: 0.38,
+                    MagicalAffinity: 0.22,
+                    MagicalConductivity: 0.42,
+                    Stability: 68.0,
+                    InherentEssence: 3.5),
+                IconPath: "06_Refined_Iron_Ingot"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_slag"),
@@ -224,7 +252,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.0,
                     Stability: 50.0,
                     InherentEssence: 0.5),
-                IconPath: "Slag"));
+                IconPath: "04_Iron_Slag"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_molten_iron"),
@@ -238,7 +266,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.5,
                     Stability: 40.0,
                     InherentEssence: 6.0),
-                IconPath: "MoltenIron"));
+                IconPath: "14_Molten_Iron"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_pure_iron"),
@@ -252,7 +280,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.45,
                     Stability: 75.0,
                     InherentEssence: 3.0),
-                IconPath: "PureIron"));
+                IconPath: "06_Refined_Iron_Ingot"));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_iron_impurities"),

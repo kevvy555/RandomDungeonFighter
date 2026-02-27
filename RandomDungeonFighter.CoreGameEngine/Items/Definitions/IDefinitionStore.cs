@@ -25,6 +25,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station);
 
         /// <summary>
+        /// Gets all registered material definitions.
+        /// </summary>
+        IReadOnlyList<MaterialDef> GetAllMaterials();
+
+        /// <summary>
         /// Gets all recipes that can process the specified material.
         /// </summary>
         IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId);

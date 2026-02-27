@@ -19,12 +19,12 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
         private Color _shadowColor;
         private Vector2 _shadowOffset;
 
-        public FancyLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset)
+        public FancyLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset, bool showBackground = false)
         {
-            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset);
+            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset, showBackground);
         }
 
-        public FancyLabel(string text, GameSkin gameSkin)
+        public FancyLabel(string text, GameSkin gameSkin, bool showBackground = false)
         {
             var labelStyle = gameSkin.Get<LabelStyle>();
             var font = labelStyle?.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
@@ -32,11 +32,23 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             var shadowColor = gameSkin.DefaultShadowColor;
             var shadowOffset = gameSkin.DefaultShadowOffset;
 
-            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset);
+            InitializeLabel(text, font, fontColor, shadowColor, shadowOffset, showBackground);
         }
 
-        private void InitializeLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset)
+        private void InitializeLabel(string text, BitmapFont font, Color fontColor, Color shadowColor, Vector2 shadowOffset, bool showBackground = false)
         {
+            // Apply 9-slice background if requested
+            if (showBackground)
+            {
+                var bg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+                if (bg != null)
+                {
+                    bg.MinWidth = 0;
+                    bg.MinHeight = 0;
+                    SetBackground(bg);
+                    Pad(4, 8, 4, 8);
+                }
+            }
 
             // Main label
             _label = new Label(text, font);
@@ -133,6 +145,28 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
         public FancyLabel SetFontScale(float scale)
         {
             return SetFontScale(scale, scale);
+        }
+
+        public FancyLabel SetShowBackground(bool show)
+        {
+            if (show)
+            {
+                var bg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+                if (bg != null)
+                {
+                    bg.MinWidth = 0;
+                    bg.MinHeight = 0;
+                    SetBackground(bg);
+                    Pad(4, 8, 4, 8);
+                }
+            }
+            else
+            {
+                SetBackground((Nez.UI.IDrawable)null);
+                Pad(0);
+            }
+            InvalidateHierarchy();
+            return this;
         }
     }
 }
