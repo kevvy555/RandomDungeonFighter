@@ -5,7 +5,7 @@ using Nez.Sprites;
 using Nez.Systems;
 using Nez.Textures;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
 {
     public static class UiAtlasManager
     {

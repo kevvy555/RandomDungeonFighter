@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 using System;
 using System.Net;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
 {
     /// <summary>
     /// Helper class to create custom UI skins with bitmap fonts for the game.

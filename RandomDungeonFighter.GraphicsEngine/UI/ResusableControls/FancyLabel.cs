@@ -2,8 +2,9 @@ using Microsoft.Xna.Framework;
 using Nez;
 using Nez.BitmapFonts;
 using Nez.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
 {
     /// <summary>
     /// A custom label control with drop shadow effect matching the button styling.

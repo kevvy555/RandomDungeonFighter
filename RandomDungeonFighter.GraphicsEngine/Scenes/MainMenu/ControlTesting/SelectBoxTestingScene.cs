@@ -4,12 +4,13 @@ using Nez.BitmapFonts;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
+namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting
 {
     public class SelectBoxTestingScene : BaseScene
     {

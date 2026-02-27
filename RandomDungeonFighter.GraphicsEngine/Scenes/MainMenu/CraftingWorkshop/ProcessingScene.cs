@@ -12,14 +12,15 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
-using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {
-    public class ProcessingScene : RandomDungeonFighter.GraphicsEngine.Scenes.ResponsiveMenuScene
+    public class ProcessingScene : BaseScene
     {
         private readonly Action _onBack;
         private  IDefinitionStore _defs;
@@ -45,20 +46,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private SelectBox<string> _processTypeSelectBox;
         private Dictionary<string, ProcessType> _processTypeLookup;
         private Image _materialIconImage;
-        private Label _materialNameLabel;
-        private Label _purityLabel;
-        private Label _stateLabel;
-        private Label _quantityLabel;
-        private Label _stabilityLabel;
-        private Label _essenceLabel;
-        
-        private Label _processTypeLabel;
-        private Label _heatRangeLabel;
-        
+        private FancyLabel _materialNameLabel;
+
+        private FancyLabel _processTypeLabel;
+        private FancyLabel _heatRangeLabel;
+        private FancyLabel _optimalHeatLabel;
+        private FancyLabel _requiredStateLabel;
+        private FancyLabel _minTierLabel;
+        private FancyLabel _stabilityIncreaseLabel;
+        private FancyLabel _extractionEfficiencyLabel;
+
         private Slider _magicSlider;
         private Label _magicValueLabel;
         private Label _destabChanceLabel;
         private Label _catastrophicChanceLabel;
+        private Label _potentialModifiersLabel;
         
         private Slider _heatSlider;
         private Label _heatValueLabel;
@@ -421,6 +423,46 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             };
         }
 
+        /// <summary>
+        /// Wraps a panel Table in a Stack with an overlapping header bar.
+        /// The header sits on top of the panel's top border, top-aligned, centered, ~75% width, 30px tall.
+        /// </summary>
+        private Stack WrapWithHeader(Table panel, string title)
+        {
+            var stack = new Stack();
+
+            // Panel fills the entire stack area
+            stack.Add(panel);
+
+            // Header overlay — aligns header bar to top-center, ~75% width via 8-column grid
+            var headerOverlay = new Table();
+            headerOverlay.Top();
+
+            // First row: 8 invisible cells to establish 8 equal-width columns
+            for (var i = 0; i < 8; i++)
+                headerOverlay.Add(new Table()).SetExpandX().SetMinHeight(0).SetMaxHeight(0);
+            headerOverlay.Row();
+
+            // Second row: spacer (col 0) | header spanning 6 cols (75%) | spacer (col 7)
+            var bg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            bg.MinHeight = 30;
+
+            var headerBar = new Table();
+            headerBar.SetBackground(bg);
+
+            var headerLabel = new Label(title, _font22Style);
+            headerLabel.SetColor(Color.Gold);
+            headerBar.Add(headerLabel).Center().Expand();
+
+            headerOverlay.Add(new Table()).SetMinHeight(30); // left spacer col 0
+            headerOverlay.Add(headerBar).SetColspan(6).SetMinHeight(30).SetMaxHeight(30).Fill();
+            headerOverlay.Add(new Table()).SetMinHeight(30); // right spacer col 7
+
+            stack.Add(headerOverlay);
+
+            return stack;
+        }
+
         private void SetupUI()
         {
             var ui = CreateMenuUi(
@@ -428,48 +470,64 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 fontIndex: 1, 
                 renderLayer: 999,
                 backgroundTexturePath: "Images/UI/ProcessingBackground");
-            
+
             var stage = ui.Stage;
             var baseSkin = ui.Skin;
             var baseButtonStyle = ui.ButtonStyle;
-            
+
             // Create GameSkin for modern UI components
             var gameSkin = CustomSkinHelper.CreateGameSkin(Core.Content);
+
+            // Shared 9-slice drawables
+            var mainBorder = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
+            var innerBorder = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
 
             // Main container
             var mainTable = stage.AddElement(new Table());
             mainTable.SetFillParent(true);
+            mainTable.Top();
             RegisterDebugTable("MainLayout", mainTable);
 
-            // Title - use 48pt font
-            mainTable.Top();
-            var titleLabel = mainTable.Add(new Label("MATERIAL PROCESSING", _font48Style)).GetElement<Label>();
-            mainTable.Row().SetPadTop(30);
+            // ===== TITLE =====
+            mainTable.Add(new Label("MATERIAL PROCESSING", _font48Style));
+            mainTable.Row().SetPadTop(10);
 
-            // Create three-column layout
-            var contentTable = mainTable.Add(new Table()).Expand().Fill().GetElement<Table>();
-            
-            // Left Panel - Input Material
-            var leftPanel = CreateInputMaterialPanel(baseSkin, gameSkin, baseButtonStyle);
-            contentTable.Add(leftPanel).Expand().Fill().Top();
-            
-            // Center Panel - Controls
-            var centerPanel = CreateCenterPanel(baseSkin, baseButtonStyle);
-            RegisterDebugTable("CenterPanel", centerPanel);
-            contentTable.Add(centerPanel).Expand().Fill().Top();
-            
-            // Right Panel - Output Preview
-            var rightPanel = CreateOutputPreviewPanel(baseSkin);
-            RegisterDebugTable("OutputPanel", rightPanel);
-            contentTable.Add(rightPanel).Expand().Fill().Top();
+            // ===== TOP ROW: [Inventory] [Material Processing Config] =====
+            var topRow = new Table();
 
-            // Bottom bar
+            var inventoryBox = CreateInventoryBox(gameSkin, mainBorder, baseSkin);
+            topRow.Add(WrapWithHeader(inventoryBox, "INVENTORY")).Expand().Fill();
+
+            var configBox = CreateMaterialProcessingConfigBox(baseSkin, gameSkin, mainBorder);
+            topRow.Add(WrapWithHeader(configBox, "MATERIAL PROCESSING CONFIG")).Expand().Fill().SetPadLeft(10);
+
+            mainTable.Add(topRow).Expand().Fill();
+            mainTable.Row().SetPadTop(5);
+
+            // ===== BOTTOM ROW: [Processing Queue] [Magic Augmentation] [Processing Results] =====
+            var bottomRow = new Table();
+
+            var queueBox = CreateProcessingQueueBox(gameSkin, mainBorder);
+            RegisterDebugTable("ProcessingQueue", queueBox);
+            bottomRow.Add(WrapWithHeader(queueBox, "PROCESSING QUEUE")).Expand().Fill();
+
+            var magicBox = CreateMagicAugmentationBox(baseSkin, baseButtonStyle, mainBorder);
+            RegisterDebugTable("CenterPanel", magicBox);
+            bottomRow.Add(WrapWithHeader(magicBox, "MAGIC AUGMENTATION")).Expand().Fill().SetPadLeft(10);
+
+            var resultsBox = CreateProcessingResultsBox(baseSkin, mainBorder, innerBorder);
+            RegisterDebugTable("OutputPanel", resultsBox);
+            bottomRow.Add(WrapWithHeader(resultsBox, "PROCESSING RESULTS")).Expand().Fill().SetPadLeft(10);
+
+            mainTable.Add(bottomRow).Expand().Fill();
             mainTable.Row();
+
+            // ===== RESOURCE BAR =====
             var resourceBar = CreateResourceBar(baseSkin, baseButtonStyle);
             RegisterDebugTable("ResourceBar", resourceBar);
             mainTable.Add(resourceBar).Fill().SetMinHeight(40);
 
-            // Debug overlay - top-right corner
+            // Debug overlay
             var debugOverlayTable = stage.AddElement(new Table());
             debugOverlayTable.Top().Right();
             debugOverlayTable.Pad(10);
@@ -478,148 +536,78 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             debugOverlayTable.Add(_debugOverlayLabel);
 
             UpdateAllDisplays();
-            UpdateDebugVisuals(); // Apply initial debug state
+            UpdateDebugVisuals();
         }
 
-        private Table CreateInputMaterialPanel(Skin skin, GameSkin gameSkin, TextButtonStyle buttonStyle)
+        private Table CreateInventoryBox(GameSkin gameSkin, NinePatchDrawable border, Skin baseSkin)
         {
-            var panel = new Table();
-            panel.Pad(15);
+            var box = new Table();
+            box.Pad(15);
+            if (border != null) box.SetBackground(border);
 
-            // Header
-            var header = new FancyLabel("Material Inventory", buttonStyle.Font, Color.AntiqueWhite, Color.Black, new Vector2(3f, 3f));
-            panel.Add(header);
-            panel.Row().SetPadTop(10);
-
-            // Create inventory table component
             _inventoryTableComponent = new InventoryTableComponent(_defs);
             _inventoryTableComponent.OnItemSelected += (material) => {
                 OnInventoryItemSelected(material);
             };
-            
-            var inventoryTable = _inventoryTableComponent.Build(gameSkin);
-            var inventoryNineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 20, 20, 20, 20);
-            if (inventoryNineSlice != null)
-            {
-                inventoryTable.SetBackground(inventoryNineSlice);
-            }
-            RegisterDebugTable("InventoryTable", inventoryTable);
-            panel.Add(inventoryTable).Fill().Expand();
-            panel.Row().SetPadTop(10);
 
-            // Add buttons (+1, +10, +100, +1K, +10K, Clear)
-            var buttonTable = new Table();
-            buttonTable.Pad(5);
-            
-            var smallButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            var inventoryTable = _inventoryTableComponent.Build(gameSkin);
+            RegisterDebugTable("InventoryTable", inventoryTable);
+            box.Add(inventoryTable).Fill().Expand();
+            box.Row().SetPadTop(5);
+
+            // Add material buttons underneath inventory
+            var smallButtonStyle = baseSkin.Get<TextButtonStyle>().Clone();
             smallButtonStyle.Font = _font22Style.Font;
             smallButtonStyle.FontColor = Color.White;
-            
+
+            var buttonTable = new Table();
+            buttonTable.Pad(5);
+
             var add1Button = new AtlasTextButton("+1", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add1Button.OnClicked += _ => AddMaterialToProcessing(1);
-            buttonTable.Add(add1Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
-            
+            buttonTable.Add(add1Button).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30).SetPadRight(5);
+
             var add10Button = new AtlasTextButton("+10", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add10Button.OnClicked += _ => AddMaterialToProcessing(10);
-            buttonTable.Add(add10Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
-            
+            buttonTable.Add(add10Button).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30).SetPadRight(5);
+
             var add100Button = new AtlasTextButton("+100", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add100Button.OnClicked += _ => AddMaterialToProcessing(100);
-            buttonTable.Add(add100Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
-            
+            buttonTable.Add(add100Button).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30).SetPadRight(5);
+
             var add1000Button = new AtlasTextButton("+1K", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add1000Button.OnClicked += _ => AddMaterialToProcessing(1000);
-            buttonTable.Add(add1000Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
-            
+            buttonTable.Add(add1000Button).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30).SetPadRight(5);
+
             var add10000Button = new AtlasTextButton("+10K", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             add10000Button.OnClicked += _ => AddMaterialToProcessing(10000);
-            buttonTable.Add(add10000Button).SetMinWidth(55).SetMinHeight(30).SetPadRight(5);
-            
+            buttonTable.Add(add10000Button).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30).SetPadRight(5);
+
             var clearButton = new AtlasTextButton("Clear", smallButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
             clearButton.OnClicked += _ => ClearProcessingQueue();
-            buttonTable.Add(clearButton).SetMinWidth(55).SetMinHeight(30);
-            
-            panel.Add(buttonTable).Left();
-            panel.Row().SetPadTop(10);
+            buttonTable.Add(clearButton).SetMinWidth(55).SetMinHeight(30).SetMaxHeight(30);
 
-            // Processing Queue Label
-            var queueHeader = new Label("PROCESSING QUEUE", _font28Style);
-            queueHeader.SetColor(Color.Gold);
-            panel.Add(queueHeader);
-            panel.Row().SetPadTop(10);
+            box.Add(buttonTable).Left().SetMaxHeight(40);
 
-            // Create processing queue table component
-            _processingQueueTableComponent = new InventoryTableComponent(_defs);
-            _processingQueueTableComponent.OnItemSelected += (material) => {
-                // Could add remove-from-queue functionality here if needed
-            };
-            
-            var queueTable = _processingQueueTableComponent.Build(gameSkin);
-            RegisterDebugTable("ProcessingQueue", queueTable);
-            panel.Add(queueTable).Fill().Expand();
-            panel.Row().SetPadTop(10);
+            UpdateInventoryDisplay();
+            return box;
+        }
 
-            // Material details section header
-            var detailsHeader = new Label("SELECTED MATERIAL", _font22Style);
-            panel.Add(detailsHeader).SetPadTop(10);
-            panel.Row().SetPadTop(5);
+        private Table CreateMaterialProcessingConfigBox(Skin skin, GameSkin gameSkin, NinePatchDrawable border)
+        {
+            var box = new Table();
+            box.Pad(20);
+            if (border != null) box.SetBackground(border);
 
-            // Wrap the icon and details in a container table
-            var selectedMaterialContainer = new Table();
-            var selectedMatBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
-            if (selectedMatBg != null)
-                selectedMaterialContainer.SetBackground(selectedMatBg);
-            selectedMaterialContainer.Pad(10);
-            RegisterDebugTable("SelectedMaterial", selectedMaterialContainer);
+            // Two-column layout: left = process config, right = material icon
+            var contentRow = new Table();
 
-            // Material Icon on the left
-            _materialIconImage = new Image();
-            _materialIconImage.SetScale(0.5f);
-            selectedMaterialContainer.Add(_materialIconImage).SetMinWidth(64).SetMinHeight(64).Top();
-            
-            // Details on the right
-            var detailsTable = new Table();
-            
-            _materialNameLabel = new Label("None Selected", _font28Style);
-            detailsTable.Add(_materialNameLabel).Left();
-            detailsTable.Row();
+            // -- Left column: process selection and details --
+            var leftCol = new Table();
 
-            var propsTable = new Table();
-            
-            _purityLabel = new Label("Purity: --", _font22Style);
-            propsTable.Add(_purityLabel).Left().SetPadRight(15);
-            
-            _stateLabel = new Label("State: --", _font22Style);
-            propsTable.Add(_stateLabel).Left();
-            propsTable.Row();
-
-            _quantityLabel = new Label("Available: --", _font22Style);
-            propsTable.Add(_quantityLabel).Left().SetPadRight(15);
-            
-            _stabilityLabel = new Label("Stability: --", _font22Style);
-            propsTable.Add(_stabilityLabel).Left();
-            propsTable.Row();
-
-            _essenceLabel = new Label("Essence: --", _font22Style);
-            propsTable.Add(_essenceLabel).Left().SetColspan(2);
-            
-            detailsTable.Add(propsTable).Left().SetPadTop(5);
-            
-            selectedMaterialContainer.Add(detailsTable).Expand().Fill().Top().Left();
-            
-            panel.Add(selectedMaterialContainer).Fill().SetMinHeight(100);
-            panel.Row();
-
-            // Base Process section
-            var baseProcessContainer = new Table();
-            baseProcessContainer.Pad(10);
-            var baseProcessBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
-            if (baseProcessBg != null)
-                baseProcessContainer.SetBackground(baseProcessBg);
-
-            var processHeader = new Label("BASE PROCESS", _font28Style);
-            baseProcessContainer.Add(processHeader).Left();
-            baseProcessContainer.Row();
+            var selectProcessLabel = new FancyLabel("Select Process", gameSkin);
+            leftCol.Add(selectProcessLabel).Left();
+            leftCol.Row().SetPadTop(5);
 
             _processTypeSelectBox = new SelectBox<string>(skin);
             _processTypeLookup = new Dictionary<string, ProcessType>();
@@ -636,133 +624,192 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 }
             };
 
-            baseProcessContainer.Add(_processTypeSelectBox).SetMinWidth(300).Left();
-            baseProcessContainer.Row().SetPadTop(5);
+            leftCol.Add(_processTypeSelectBox).SetMinWidth(200).Left();
+            leftCol.Row().SetPadTop(5);
 
-            _processTypeLabel = new Label("Thermal Processing", _font22Style);
-            baseProcessContainer.Add(_processTypeLabel).Left();
-            baseProcessContainer.Row();
+            _processTypeLabel = new FancyLabel("Thermal Processing", gameSkin);
+            leftCol.Add(_processTypeLabel).Left();
+            leftCol.Row();
 
-            _heatRangeLabel = new Label("Heat: 600C - 1200C", _font22Style);
-            baseProcessContainer.Add(_heatRangeLabel).Left();
+            _heatRangeLabel = new FancyLabel("Heat: 600C - 1200C", gameSkin);
+            leftCol.Add(_heatRangeLabel).Left();
+            leftCol.Row();
 
-            panel.Add(baseProcessContainer).Fill().SetPadTop(15);
+            _optimalHeatLabel = new FancyLabel("Optimal Heat: --", gameSkin);
+            leftCol.Add(_optimalHeatLabel).Left();
+            leftCol.Row();
 
-            // Initialize inventory display
-            UpdateInventoryDisplay();
+            _requiredStateLabel = new FancyLabel("Needed State: --", gameSkin);
+            leftCol.Add(_requiredStateLabel).Left();
+            leftCol.Row();
 
-            return panel;
+            _minTierLabel = new FancyLabel("Minimum Tier Required: --", gameSkin);
+            leftCol.Add(_minTierLabel).Left();
+            leftCol.Row();
+
+            _stabilityIncreaseLabel = new FancyLabel("", gameSkin);
+            leftCol.Add(_stabilityIncreaseLabel).Left();
+            leftCol.Row();
+
+            _extractionEfficiencyLabel = new FancyLabel("", gameSkin);
+            leftCol.Add(_extractionEfficiencyLabel).Left();
+
+            leftCol.Row();
+            leftCol.Add().Expand();
+
+            contentRow.Add(leftCol).Expand().Fill().Top().Left();
+
+            // -- Right column: material name + icon --
+            var rightCol = new Table();
+
+            _materialNameLabel = new FancyLabel("None Selected", gameSkin);
+            rightCol.Add(_materialNameLabel).Center();
+            rightCol.Row().SetPadTop(5);
+
+            _materialIconImage = new Image();
+            _materialIconImage.SetScale(0.5f);
+            rightCol.Add(_materialIconImage).SetMinWidth(64).SetMinHeight(64).Center();
+
+            contentRow.Add(rightCol).Top().Right();
+
+            box.Add(contentRow).Expand().Fill();
+
+            RegisterDebugTable("MaterialProcessingConfig", box);
+            return box;
         }
 
-        private Table CreateCenterPanel(Skin skin, TextButtonStyle baseButtonStyle)
+        private Table CreateMagicAugmentationBox(Skin skin, TextButtonStyle baseButtonStyle, NinePatchDrawable border)
         {
-            var panel = new Table();
-            panel.Pad(15);
+            var box = new Table();
+            box.Pad(15);
+            if (border != null) box.SetBackground(border);
 
-            var centerBorder = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
-            if (centerBorder != null)
-                panel.SetBackground(centerBorder);
-
-            // Header - use 28pt font
-            var header = new Label("MAGIC AUGMENTATION", _font28Style);
-            panel.Add(header);
-            panel.Row();
-
-            // Magic slider label - use 22pt font
             var magicLabel = new Label("Magic Infusion", _font22Style);
-            panel.Add(magicLabel);
-            panel.Row();
+            box.Add(magicLabel);
+            box.Row();
 
             _magicSlider = new Slider(0f, 100f, 1f, false, skin);
             _magicSlider.OnChanged += value => {
                 _currentMagic = value;
                 UpdateMagicDisplay();
             };
-            panel.Add(_magicSlider).SetMinWidth(400);
-            panel.Row();
+            box.Add(_magicSlider).SetMinWidth(300);
+            box.Row();
 
             _magicValueLabel = new Label("0", _font22Style);
-            panel.Add(_magicValueLabel);
-            panel.Row();
+            box.Add(_magicValueLabel);
+            box.Row();
 
-            // Risk display - use 22pt font
             _destabChanceLabel = new Label("Destabilisation: 0%", _font22Style);
             _destabChanceLabel.SetColor(new Color(255, 140, 0));
-            panel.Add(_destabChanceLabel).Left();
-            panel.Row();
+            box.Add(_destabChanceLabel).Left();
+            box.Row();
 
             _catastrophicChanceLabel = new Label("Catastrophic: 0%", _font22Style);
             _catastrophicChanceLabel.SetColor(Color.Red);
-            panel.Add(_catastrophicChanceLabel).Left();
-            panel.Row();
+            box.Add(_catastrophicChanceLabel).Left();
+            box.Row();
 
-            // Heat control label - use 22pt font
+            _potentialModifiersLabel = new Label("Potential Modifiers: 0", _font22Style);
+            box.Add(_potentialModifiersLabel).Left();
+            box.Row().SetPadTop(10);
+
             var heatLabel = new Label("Heat Control", _font22Style);
-            panel.Add(heatLabel);
-            panel.Row();
+            box.Add(heatLabel);
+            box.Row();
 
             _heatSlider = new Slider(0f, 1500f, 10f, false, skin);
             _heatSlider.OnChanged += value => {
                 _currentHeat = value;
                 UpdateHeatDisplay();
             };
-            panel.Add(_heatSlider).SetMinWidth(400);
-            panel.Row();
+            box.Add(_heatSlider).SetMinWidth(300);
+            box.Row();
 
             _heatValueLabel = new Label("800C", _font22Style);
-            panel.Add(_heatValueLabel);
-            panel.Row();
+            box.Add(_heatValueLabel);
 
-            // Begin Process button
+            box.Row();
+            box.Add().Expand();
+
+            // Begin Processing button at the bottom
+            box.Row().SetPadTop(10);
             var processButtonStyle = baseButtonStyle.Clone();
             processButtonStyle.Font = _font22Style.Font;
             processButtonStyle.FontColor = Color.White;
-            
-            var processButton = new AtlasTextButton("Begin Process", processButtonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
-            processButton.OnClicked += _ => BeginProcessing();
-            panel.Add(processButton).SetMinWidth(300).SetMinHeight(50);
 
-            return panel;
+            var processButton = new AtlasTextButton("Begin Processing", processButtonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
+            processButton.OnClicked += _ => BeginProcessing();
+            box.Add(processButton).SetMinWidth(200).SetMinHeight(40).SetMaxHeight(40);
+
+            return box;
         }
 
-        private Table CreateOutputPreviewPanel(Skin skin)
+        private Table CreateProcessingQueueBox(GameSkin gameSkin, NinePatchDrawable border)
         {
-            var panel = new Table();
-            panel.Pad(15);
+            var box = new Table();
+            box.Pad(15);
+            if (border != null) box.SetBackground(border);
 
-            var outputBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
-            if (outputBg != null)
-                panel.SetBackground(outputBg);
+            _processingQueueTableComponent = new InventoryTableComponent(_defs);
+            _processingQueueTableComponent.OnItemSelected += (material) => { };
 
-            // Header - use 28pt font
-            var header = new Label("PROCESSING RESULTS", _font28Style);
-            panel.Add(header);
-            panel.Row();
+            var queueTable = _processingQueueTableComponent.Build(gameSkin);
+            box.Add(queueTable).Fill().Expand();
 
-            // Outcome label - use 28pt font, will be updated after processing
-            _outcomeLabel = new Label("Ready to process", _font28Style);
+            return box;
+        }
+
+        private Table CreateProcessingResultsBox(Skin skin, NinePatchDrawable border, NinePatchDrawable innerBorder)
+        {
+            var box = new Table();
+            box.Pad(15);
+            if (border != null) box.SetBackground(border);
+
+            _outcomeLabel = new Label("Ready to process", _font22Style);
             _outcomeLabel.SetColor(Color.Gray);
-            panel.Add(_outcomeLabel).SetPadTop(10);
-            panel.Row();
+            box.Add(_outcomeLabel).Left();
+            box.Row().SetPadTop(10);
 
-            // Store reference to output panel for dynamic updates
+            // Two inner panels side by side: Output | Metrics
+            var innerRow = new Table();
+
+            // Output panel (inner border)
             _outputPanel = new Table();
-            panel.Add(_outputPanel).Expand().Fill().Top();
-            panel.Row();
+            _outputPanel.Pad(10);
+            if (innerBorder != null) _outputPanel.SetBackground(innerBorder);
 
-            // Warning messages
+            var outputTitle = new Label("Output", _font22Style);
+            outputTitle.SetColor(Color.Gold);
+            _outputPanel.Add(outputTitle).Left();
+            _outputPanel.Row().SetPadTop(5);
+
             _warningMessagesLabel = new Label("", _font22Style);
             _warningMessagesLabel.SetColor(Color.Orange);
             _warningMessagesLabel.SetWrap(true);
-            panel.Add(_warningMessagesLabel).SetPadTop(10).Fill();
-            panel.Row();
+            _outputPanel.Add(_warningMessagesLabel).Fill().Expand();
 
-            // Metrics display
+            innerRow.Add(_outputPanel).Expand().Fill();
+
+            // Metrics panel (inner border)
+            var metricsPanel = new Table();
+            metricsPanel.Pad(10);
+            if (innerBorder != null) metricsPanel.SetBackground(innerBorder);
+
+            var metricsTitle = new Label("Metrics", _font22Style);
+            metricsTitle.SetColor(Color.Gold);
+            metricsPanel.Add(metricsTitle).Left();
+            metricsPanel.Row().SetPadTop(5);
+
             _metricsLabel = new Label("", _font22Style);
             _metricsLabel.SetWrap(true);
-            panel.Add(_metricsLabel).SetPadTop(10).Fill();
+            metricsPanel.Add(_metricsLabel).Fill().Expand();
 
-            return panel;
+            innerRow.Add(metricsPanel).Expand().Fill().SetPadLeft(10);
+
+            box.Add(innerRow).Expand().Fill();
+
+            return box;
         }
 
         private Table CreateMaterialDisplayPanel(MaterialInstance material, string title, Skin skin = null)
@@ -829,7 +876,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             // Properties - compact layout
             var propsTable = new Table();
-            
+
             var qtyLabel = new Label($"Qty: {material.Quantity:F1}", _font22Style);
             propsTable.Add(qtyLabel).Left();
             propsTable.Row();
@@ -842,6 +889,27 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             propsTable.Add(stateLabel).Left();
             propsTable.Row();
 
+            var tierLabel = new Label($"Tier: {material.ProcessedTier}", _font22Style);
+            propsTable.Add(tierLabel).Left();
+            propsTable.Row();
+
+            var stabilityLabel = new Label($"Stability: {material.EffectiveProps.Stability:F0}%", _font22Style);
+            propsTable.Add(stabilityLabel).Left();
+            propsTable.Row();
+
+            var essenceLabel = new Label($"Essence: {material.EffectiveProps.InherentEssence:F1}", _font22Style);
+            propsTable.Add(essenceLabel).Left();
+            propsTable.Row();
+
+            // Tags
+            if (material.Tags != ProcessingTag.None)
+            {
+                var tagsLabel = new Label($"Tags: {material.Tags}", _font22Style);
+                tagsLabel.SetColor(Color.LightBlue);
+                propsTable.Add(tagsLabel).Left();
+                propsTable.Row();
+            }
+
             if (material.WarpedSeverity.HasValue)
             {
                 var warpLabel = new Label($"WARPED: {material.WarpedSeverity.Value:P0}", _font22Style);
@@ -849,6 +917,35 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 propsTable.Add(warpLabel).Left();
                 propsTable.Row();
             }
+
+            // Effective Properties
+            var props = material.EffectiveProps;
+            var effectivePropsTable = new Table();
+
+            var densityLabel = new Label($"Density: {props.Density:F1}", _font22Style);
+            effectivePropsTable.Add(densityLabel).Left();
+            effectivePropsTable.Row();
+
+            var strengthLabel = new Label($"Strength: {props.StructuralStrength:F1}", _font22Style);
+            effectivePropsTable.Add(strengthLabel).Left();
+            effectivePropsTable.Row();
+
+            var durabilityLabel = new Label($"Durability: {props.Durability:F1}", _font22Style);
+            effectivePropsTable.Add(durabilityLabel).Left();
+            effectivePropsTable.Row();
+
+            var flexLabel = new Label($"Flexibility: {props.Flexibility:F1}", _font22Style);
+            effectivePropsTable.Add(flexLabel).Left();
+            effectivePropsTable.Row();
+
+            var affinityLabel = new Label($"Magic Affinity: {props.MagicalAffinity:F1}", _font22Style);
+            effectivePropsTable.Add(affinityLabel).Left();
+            effectivePropsTable.Row();
+
+            var conductLabel = new Label($"Magic Conductivity: {props.MagicalConductivity:F1}", _font22Style);
+            effectivePropsTable.Add(conductLabel).Left();
+
+            propsTable.Add(effectivePropsTable).Left().SetPadTop(3);
             
             detailsTable.Add(propsTable).Left().SetPadTop(3);
             
@@ -903,34 +1000,52 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (_currentRecipe == null) return;
 
             _processTypeLabel?.SetText($"{_currentRecipe.ProcessType} Process");
-            
+
             // Update the heat/force range label based on process type
             if (_currentRecipe.ProcessType == ProcessType.Mechanical && _currentRecipe.MechanicalForceThreshold.HasValue)
             {
                 var threshold = _currentRecipe.MechanicalForceThreshold.Value;
                 _heatRangeLabel?.SetText($"Force Required: {threshold:F0}N");
+                _optimalHeatLabel?.SetText("");
             }
             else if (_currentRecipe.HeatWindow != null)
             {
                 var window = _currentRecipe.HeatWindow;
                 _heatRangeLabel?.SetText($"Heat: {window.H_min:F0}C - {window.H_max:F0}C");
+                _optimalHeatLabel?.SetText($"Optimal Heat: {window.H_opt:F0}C");
             }
             else
             {
                 _heatRangeLabel?.SetText("");
+                _optimalHeatLabel?.SetText("");
             }
+
+            _requiredStateLabel?.SetText($"Needed State: {_currentRecipe.RequiredInputState}");
+            _minTierLabel?.SetText($"Minimum Tier Required: {_currentRecipe.MinProcessedTier}");
+
+            if (_currentRecipe.StabilityIncrease.HasValue)
+                _stabilityIncreaseLabel?.SetText($"Stability Benefit: +{_currentRecipe.StabilityIncrease.Value:F1}%");
+            else
+                _stabilityIncreaseLabel?.SetText("");
+
+            if (_currentRecipe.ExtractionEfficiency.HasValue)
+                _extractionEfficiencyLabel?.SetText($"Extraction Efficiency: {_currentRecipe.ExtractionEfficiency.Value:P0}");
+            else
+                _extractionEfficiencyLabel?.SetText("");
         }
 
         private void UpdateMagicDisplay()
         {
             _magicValueLabel?.SetText($"Magic: {_currentMagic:F0}");
 
-            var magicParams = MagicAugmentationParams.Default;
+            var magicParams = _currentRecipe?.RecipeMagicOverrides ?? MagicAugmentationParams.Default;
             var destabRisk = magicParams.ComputeDestabilisationRisk(_currentMagic);
             var catRisk = magicParams.ComputeCatastrophicRisk(_currentMagic);
+            var expectedMods = magicParams.ComputeExpectedModifiersAffected(_currentMagic);
 
             _destabChanceLabel?.SetText($"Destabilisation: {destabRisk:P1}");
             _catastrophicChanceLabel?.SetText($"Catastrophic: {catRisk:P2}");
+            _potentialModifiersLabel?.SetText($"Potential Modifiers: {expectedMods:F1}");
 
             UpdateOutputDisplay();
         }
@@ -1297,21 +1412,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             // Get MaterialDef for display name
             MaterialDef materialDef = null;
             _defs?.TryGetMaterial(_selectedMaterialId, out materialDef);
-            
+
             var displayName = materialDef?.DisplayName ?? _selectedMaterialId.Value;
             _materialNameLabel?.SetText(displayName);
-            
-            // Count available quantity from all instances of this material
-            var availableQty = _materialInventory
-                .Where(m => m.MaterialId == _selectedMaterialId)
-                .Sum(m => m.Quantity);
-            
-            _purityLabel?.SetText($"Purity: {_currentInput.Purity:P0}");
-            _stateLabel?.SetText($"State: {_currentInput.State}");
-            _quantityLabel?.SetText($"Available: {availableQty:F1}");
-            _stabilityLabel?.SetText($"Stability: {_currentInput.EffectiveProps.Stability:F0}%");
-            _essenceLabel?.SetText($"Essence: {_currentInput.EffectiveProps.InherentEssence:F1}");
-            
+
             // Update material icon
             UpdateMaterialIcon(materialDef);
         }

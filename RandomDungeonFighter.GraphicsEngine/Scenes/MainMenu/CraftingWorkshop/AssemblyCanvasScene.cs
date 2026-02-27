@@ -15,7 +15,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.GraphicsEngine.Services;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CustomControls;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {

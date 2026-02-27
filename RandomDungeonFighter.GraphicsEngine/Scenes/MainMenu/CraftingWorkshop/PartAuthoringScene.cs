@@ -5,7 +5,7 @@ using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -13,7 +13,7 @@ using System.IO;
 using System.Linq;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes
+namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {
     /// <summary>
     /// Part Authoring Scene - build and edit custom parts for the global library.

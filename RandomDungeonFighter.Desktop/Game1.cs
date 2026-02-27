@@ -19,6 +19,9 @@ using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.Desktop.Screens;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -152,14 +155,14 @@ namespace RandomDungeonFighter.Desktop
                     },
                     _app.Flow.GoToCraftingHub),
 
-                GameFlowScreen.PartAuthoring => new RandomDungeonFighter.GraphicsEngine.Scenes.PartAuthoringScene(
+                GameFlowScreen.PartAuthoring => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.PartAuthoringScene(
                     _partService,
                     _app.Flow.BackFromPartAuthoring),
 
                 GameFlowScreen.Forge => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.ForgeScene(
                     _app.Flow.BackFromForge),
 
-                GameFlowScreen.Settings => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SettingsScene(
+                GameFlowScreen.Settings => new SettingsScene(
                     _app.Flow.GoToMainMenu),
 
                 // Other screens not yet converted to Nez - return null

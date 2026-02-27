@@ -5,8 +5,9 @@ using Microsoft.Xna.Framework;
 using Nez;
 using Nez.BitmapFonts;
 using Nez.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
 {
     /// <summary>
     /// A themeable dropdown/select control extending SelectBox&lt;T&gt; with atlas-based nine-slice styling.

@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework;
 using Nez.UI;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
 {
     /// <summary>
     /// Custom Skin class that extends the base Nez Skin with game-specific styling,

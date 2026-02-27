@@ -2,10 +2,10 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using Nez.UI;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu
+namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
 {
     /// <summary>
     /// Settings scene following the same layout pattern as ForgeScene

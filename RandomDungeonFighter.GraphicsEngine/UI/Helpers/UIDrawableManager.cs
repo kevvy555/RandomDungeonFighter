@@ -4,7 +4,7 @@ using Nez.Textures;
 using Nez.UI;
 using System;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
 {
     public static class UIDrawableManager
     {

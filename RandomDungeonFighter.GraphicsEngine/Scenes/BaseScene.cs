@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nez.BitmapFonts;
 using Nez.Sprites;
 using Nez.Textures;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes
 {
@@ -31,12 +31,27 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             ClearColor = clearColor ?? Color.Black;
 
             if (Fonts.Count == 0)
+            {
+                FontCache.Clear();
                 Fonts.AddRange(LoadFonts(DefaultFontPaths));
+            }
         }
 
         protected void ApplyDesignResolution()
         {
             SetDesignResolution(Screen.Width, Screen.Height, SceneResolutionPolicy.None);
+        }
+
+        protected BitmapFont GetDefaultFont(int index)
+        {
+            BitmapFont font = null;
+            if (index >= 0 && index < Fonts.Count)
+                font = Fonts[index];
+
+            if (font?.Textures == null || font.Textures.Length == 0 || font.Textures[0].IsDisposed)
+                return Graphics.Instance.BitmapFont;
+
+            return font;
         }
 
         protected BitmapFont LoadFont(string assetPath)
@@ -46,7 +61,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
             if (FontCache.TryGetValue(assetPath, out var cachedFont))
             {
-                if (cachedFont?.Textures != null && cachedFont.Textures.Length > 0)
+                if (cachedFont?.Textures != null && cachedFont.Textures.Length > 0
+                    && !cachedFont.Textures[0].IsDisposed)
                     return cachedFont;
 
                 FontCache.Remove(assetPath);
@@ -119,18 +135,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
                 availableWidth = 0;
 
             return new LayoutMetrics(screenWidth, screenHeight, padding, columnPad, buttonPad, availableWidth);
-        }
-
-        protected BitmapFont GetDefaultFont(int index)
-        {
-            BitmapFont font = null;
-            if (index >= 0 && index < Fonts.Count)
-                font = Fonts[index];
-
-            if (font?.Textures == null || font.Textures.Length == 0)
-                return Graphics.Instance.BitmapFont;
-
-            return font;
         }
 
         protected readonly record struct MenuUiContext(UICanvas Canvas, Stage Stage, Skin Skin, TextButtonStyle ButtonStyle);

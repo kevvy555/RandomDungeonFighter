@@ -9,7 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
+namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CustomControls
 {
     /// <summary>
     /// Component that renders the assembly canvas with Core ItemInstance

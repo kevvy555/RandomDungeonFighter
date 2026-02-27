@@ -13,9 +13,15 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
 using RandomDungeonFighter.GraphicsEngine.Services;
 
 namespace RandomDungeonFighter.GraphicsEngine
@@ -38,6 +44,11 @@ namespace RandomDungeonFighter.GraphicsEngine
         
         // Processing service
         private IStage1ProcessingService _processingService;
+
+        // Character services
+        private DesktopStorageClient _desktopStorage;
+        private ICharacterStore _characterStore;
+        private CharacterService _characterService;
 
         public Game1() : base(
             width: 1920,
@@ -75,7 +86,12 @@ namespace RandomDungeonFighter.GraphicsEngine
                 
                 // Initialize processing service
                 _processingService = new Stage1ProcessingService();
-                
+
+                // Initialize character services
+                _desktopStorage = new DesktopStorageClient();
+                _characterStore = new LocalCharacterStore(_desktopStorage);
+                _characterService = new CharacterService(_characterStore);
+
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
             catch (Exception ex)
@@ -116,7 +132,12 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnCreateSelectCharacter()
         {
-            System.Diagnostics.Debug.WriteLine("Create/Select Character clicked - not yet implemented");
+            System.Diagnostics.Debug.WriteLine("Opening Character Creation & Selection");
+            Scene = new CharacterCreationAndSelection(
+                characterStore: _characterStore,
+                characterService: _characterService,
+                onBack: GoToMainMenu
+            );
         }
 
         private void OnOpenCrafting()

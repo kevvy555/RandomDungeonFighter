@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
+namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.Models
 {
     /// <summary>
     /// Represents a part placed on the assembly canvas

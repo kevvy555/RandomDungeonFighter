@@ -5,8 +5,9 @@ using Nez.BitmapFonts;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
-namespace RandomDungeonFighter.GraphicsEngine.UI
+namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
 {
     public class AtlasTextButton : Button
     {

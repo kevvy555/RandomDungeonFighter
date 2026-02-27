@@ -3,7 +3,7 @@ using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
-using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using SharpDX.Direct3D9;
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ using System.Linq;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.ExplorerBar;
 
-namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
+namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
 {
     /// <summary>
     /// Reusable inventory table component with columns, sorting, and filtering.
@@ -39,16 +39,54 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         public event Action<MaterialInstance> OnItemSelected;
         
         // Sorting state
-        private enum SortColumn { Name, Tier, Purity, State, Quantity, Stability, Essence, Warped }
+        public enum SortColumn { Name, Tier, Purity, State, Quantity, Stability, Essence, Warped }
         private SortColumn _currentSortColumn = SortColumn.Tier;
         private bool _sortAscending = false;
 
         SpriteDrawable _rowBackground;
         NinePatchDrawable _headerBackground;
 
+        // Column definitions - ordered list of all columns
+        private static readonly (string Label, SortColumn Column)[] AllColumns = new[]
+        {
+            ("Name", SortColumn.Name),
+            ("Tier", SortColumn.Tier),
+            ("Purity", SortColumn.Purity),
+            ("State", SortColumn.State),
+            ("Quantity", SortColumn.Quantity),
+            ("Stability", SortColumn.Stability),
+            ("Essence", SortColumn.Essence),
+            ("Warped", SortColumn.Warped),
+        };
+
+        // Column visibility - configurable per column
+        private readonly Dictionary<SortColumn, bool> _columnVisibility = new()
+        {
+            { SortColumn.Name, true },
+            { SortColumn.Tier, true },
+            { SortColumn.Purity, false },
+            { SortColumn.State, false },
+            { SortColumn.Quantity, true },
+            { SortColumn.Stability, false },
+            { SortColumn.Essence, false },
+            { SortColumn.Warped, false },
+        };
+
         public InventoryTableComponent(IDefinitionStore defs)
         {
             _defs = defs ?? throw new ArgumentNullException(nameof(defs));
+        }
+
+        public void SetColumnVisible(SortColumn column, bool visible)
+        {
+            _columnVisibility[column] = visible;
+            if (_skin != null)
+                ApplyFiltersAndSort();
+        }
+
+        public bool IsColumnVisible(SortColumn column)
+        {
+            return _columnVisibility.TryGetValue(column, out var visible) && visible;
         }
 
         public Table Build(GameSkin gameSkin)
@@ -58,15 +96,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _headerBackground = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBar84px", 3, 3, 3, 3);
 
             _mainContainer = new Table();
-            _mainContainer.Pad(30);
+            _mainContainer.Pad(10);
             _skin = gameSkin;
-            
-            // Apply 9-slice border background to main container
-            var nineSlice = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
-            if (nineSlice != null)
-            {
-                _mainContainer.SetBackground(nineSlice);
-            }
             
             // Filter panel - make it compact
             _filterPanel = new Table();
@@ -117,25 +148,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _tableContainer.Pad(0); // No padding on table container
 
             // Header row with sortable columns
-            _headerRow = new Table();
-            _headerRow.SetHeight(15);
-            _headerRow.SetBackground(_headerBackground);
-            AddSortableHeader("Name", SortColumn.Name);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Tier", SortColumn.Tier);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Purity", SortColumn.Purity);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("State", SortColumn.State);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Quantity", SortColumn.Quantity);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Stability", SortColumn.Stability);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Essence", SortColumn.Essence);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Warped", SortColumn.Warped);
-            
+            BuildHeaders();
+
             _tableContainer.Add(_headerRow).Fill();
             _tableContainer.Row();
             
@@ -243,6 +257,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _headerRow.Add(separator).Width(1);
         }
 
+        private void BuildHeaders()
+        {
+            _headerRow = new Table();
+            _headerRow.SetHeight(15);
+            _headerRow.SetBackground(_headerBackground);
+
+            bool first = true;
+            foreach (var (label, column) in AllColumns)
+            {
+                if (!IsColumnVisible(column)) continue;
+                if (!first) AddVerticalSeparatorToHeader();
+                AddSortableHeader(label, column);
+                first = false;
+            }
+        }
+
         public void SetMaterials(List<MaterialInstance> materials)
         {
             _allMaterials = new List<MaterialInstance>(materials ?? new List<MaterialInstance>());
@@ -311,25 +341,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _materialRowMap.Clear();
             
             // Rebuild header row
-            _headerRow = new Table();
-            _headerRow.SetHeight(15);
-            _headerRow.SetBackground(_headerBackground);
-            AddSortableHeader("Name", SortColumn.Name);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Tier", SortColumn.Tier);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Purity", SortColumn.Purity);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("State", SortColumn.State);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Quantity", SortColumn.Quantity);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Stability", SortColumn.Stability);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Essence", SortColumn.Essence);
-            AddVerticalSeparatorToHeader();
-            AddSortableHeader("Warped", SortColumn.Warped);
-            
+            BuildHeaders();
+
             _tableContainer.Add(_headerRow).Fill();
             _tableContainer.Row();
             
@@ -384,48 +397,83 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 return cell;
             }
 
-            // Build the row content
+            // Build the row content - only add visible columns
+            bool firstCol = true;
+
             // Name
-            var nameLabel = new FancyLabel(materialDef.DisplayName, _skin);
-            rowContainer.Add(CreateCell(nameLabel)).SetMinWidth(150).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Name))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var nameLabel = new FancyLabel(materialDef.DisplayName, _skin);
+                rowContainer.Add(CreateCell(nameLabel)).SetMinWidth(150).Expand().Fill();
+                firstCol = false;
+            }
 
             // Tier
-            var tierLabel = new FancyLabel(material.ProcessedTier.ToString(), _skin);
-            rowContainer.Add(CreateCell(tierLabel)).SetMinWidth(50).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Tier))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var tierLabel = new FancyLabel(material.ProcessedTier.ToString(), _skin);
+                rowContainer.Add(CreateCell(tierLabel)).SetMinWidth(50).Expand().Fill();
+                firstCol = false;
+            }
 
             // Purity
-            var purityLabel = new FancyLabel($"{material.Purity:P0}", _skin);
-            rowContainer.Add(CreateCell(purityLabel)).SetMinWidth(70).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Purity))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var purityLabel = new FancyLabel($"{material.Purity:P0}", _skin);
+                rowContainer.Add(CreateCell(purityLabel)).SetMinWidth(70).Expand().Fill();
+                firstCol = false;
+            }
 
             // State
-            var stateStr = material.State.ToString().Substring(0, 1).ToUpper();
-            var stateLabel = new FancyLabel(stateStr, _skin);
-            rowContainer.Add(CreateCell(stateLabel)).SetMinWidth(60).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.State))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var stateStr = material.State.ToString().Substring(0, 1).ToUpper();
+                var stateLabel = new FancyLabel(stateStr, _skin);
+                rowContainer.Add(CreateCell(stateLabel)).SetMinWidth(60).Expand().Fill();
+                firstCol = false;
+            }
 
             // Quantity
-            var qtyLabel = new FancyLabel($"{material.Quantity:F0}", _skin);
-            rowContainer.Add(CreateCell(qtyLabel)).SetMinWidth(80).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Quantity))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var qtyLabel = new FancyLabel($"{material.Quantity:F0}", _skin);
+                rowContainer.Add(CreateCell(qtyLabel)).SetMinWidth(80).Expand().Fill();
+                firstCol = false;
+            }
 
             // Stability
-            var stabilityLabel = new FancyLabel($"{material.EffectiveProps.Stability:F0}%", _skin);
-            rowContainer.Add(CreateCell(stabilityLabel)).SetMinWidth(80).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Stability))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var stabilityLabel = new FancyLabel($"{material.EffectiveProps.Stability:F0}%", _skin);
+                rowContainer.Add(CreateCell(stabilityLabel)).SetMinWidth(80).Expand().Fill();
+                firstCol = false;
+            }
 
             // Essence
-            var essenceLabel = new FancyLabel(materialDef.BaseProps.InherentEssence.ToString(), _skin);
-            rowContainer.Add(CreateCell(essenceLabel)).SetMinWidth(70).Expand().Fill();
-            AddVerticalSeparator(rowContainer);
+            if (IsColumnVisible(SortColumn.Essence))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var essenceLabel = new FancyLabel(materialDef.BaseProps.InherentEssence.ToString(), _skin);
+                rowContainer.Add(CreateCell(essenceLabel)).SetMinWidth(70).Expand().Fill();
+                firstCol = false;
+            }
 
-            // Warped status (last column - no separator after)
-            var warpedLabel = new FancyLabel(material.WarpedSeverity.HasValue ? $"{material.WarpedSeverity:P0}" : "-", _skin);
-            if (material.WarpedSeverity.HasValue)
-                warpedLabel.SetColor(Color.Purple);
-            rowContainer.Add(CreateCell(warpedLabel)).SetMinWidth(70).Expand().Fill();
+            // Warped status
+            if (IsColumnVisible(SortColumn.Warped))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var warpedLabel = new FancyLabel(material.WarpedSeverity.HasValue ? $"{material.WarpedSeverity:P0}" : "-", _skin);
+                if (material.WarpedSeverity.HasValue)
+                    warpedLabel.SetColor(Color.Purple);
+                rowContainer.Add(CreateCell(warpedLabel)).SetMinWidth(70).Expand().Fill();
+                firstCol = false;
+            }
             
             // Stack the clickable button underneath the content (no wrapper table needed)
             var stack = new Stack();

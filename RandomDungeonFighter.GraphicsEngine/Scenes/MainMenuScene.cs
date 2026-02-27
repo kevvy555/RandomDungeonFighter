@@ -4,7 +4,9 @@ using Nez.Textures;
 using Nez.Sprites;
 using Nez.UI;
 using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes
 {

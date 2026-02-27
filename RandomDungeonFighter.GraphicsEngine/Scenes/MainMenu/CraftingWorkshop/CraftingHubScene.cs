@@ -5,10 +5,12 @@ using Nez.UI;
 using RandomDungeonFighter.GraphicsEngine.UI;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using System;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {
-    public class CraftingHubScene : RandomDungeonFighter.GraphicsEngine.Scenes.ResponsiveMenuScene
+    public class CraftingHubScene : BaseScene
     {
         private readonly Action _onCreateNewItem;
         private readonly Action _onBrowseTemplates;

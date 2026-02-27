@@ -5,12 +5,13 @@ using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
 using Nez.BitmapFonts;
-using RandomDungeonFighter.GraphicsEngine.UI;
 using System;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {
-    public class ForgeScene : RandomDungeonFighter.GraphicsEngine.Scenes.BaseScene
+    public class ForgeScene : BaseScene
     {
         private readonly Action _onBack;
         private Texture2D _backgroundTexture;
