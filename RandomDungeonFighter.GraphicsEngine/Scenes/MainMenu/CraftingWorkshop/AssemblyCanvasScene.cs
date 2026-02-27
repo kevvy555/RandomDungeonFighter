@@ -52,6 +52,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Table _partPickerPanel;
         private CheckBox _showAnchorsCheckbox;
 
+        // Material picker state
+        private SelectBox<string> _materialSelect;
+        private Dictionary<string, DefinitionId> _materialLookup = new();
+
         // Canvas rendering
         private CanvasRenderComponent _canvasRenderComponent;
         private Rectangle _canvasRect;
@@ -476,7 +480,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             return part.DefinitionId.ToString();
         }
 
-        private void AddPartToCanvas(PartAuthoringDefinition partDef)
+        private void AddPartToCanvas(PartAuthoringDefinition partDef, DefinitionId materialId)
         {
             if (partDef == null)
                 return;
@@ -496,11 +500,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     (float)Math.Sin(radians) * distance);
             }
 
-            // Create new PartInstance
+            // Create new PartInstance with selected material
             var newPart = new PartInstance(
                 EntityId.New(),
                 new DefinitionId(partDef.Id.Value),
-                new DefinitionId(string.Empty), // No material assigned yet
+                materialId,
                 0, // MQ
                 0, // AQ
                 new Transform2D(placementOffset.X, placementOffset.Y, 0, 1.0, 1.0),
@@ -514,7 +518,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _selectedPartId = newPart.PartId;
             _canvasRenderComponent?.SetSelectedPart(_selectedPartId);
 
-            Debug.Log($"Added {partDef.DisplayName} (Category={partDef.Category}) at ({placementOffset.X:F1},{placementOffset.Y:F1})");
+            // Resolve material name for logging
+            var materialName = "(none)";
+            if (!string.IsNullOrEmpty(materialId.Value) && _definitionStore.TryGetMaterial(materialId, out var matDef))
+                materialName = matDef.DisplayName;
+
+            Debug.Log($"Added {partDef.DisplayName} (Category={partDef.Category}, Material={materialName}) at ({placementOffset.X:F1},{placementOffset.Y:F1})");
             Debug.Log($"  Total parts in item: {_item.Parts.Count}");
             
             // Log all parts with their categories
@@ -727,6 +736,28 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var subtitleLabel = new Label(availableParts.Count + " parts available:", skin);
             subtitleLabel.SetFontScale(1.2f);
             _partPickerPanel.Add(subtitleLabel).Left();
+            _partPickerPanel.Row().SetPadTop(15);
+
+            // Material dropdown
+            var materialLabel = new Label("Material:", skin);
+            materialLabel.SetFontScale(1.2f);
+            _partPickerPanel.Add(materialLabel).Left();
+            _partPickerPanel.Row().SetPadTop(5);
+
+            _materialLookup.Clear();
+            var materialNames = new List<string> { "(None)" };
+            _materialLookup["(None)"] = new DefinitionId(string.Empty);
+
+            foreach (var mat in _definitionStore.GetAllMaterials())
+            {
+                materialNames.Add(mat.DisplayName);
+                _materialLookup[mat.DisplayName] = mat.Id;
+            }
+
+            _materialSelect = new SelectBox<string>(skin);
+            _materialSelect.SetItems(materialNames);
+            _materialSelect.SetSelected("(None)");
+            _partPickerPanel.Add(_materialSelect).Width(360).Height(40);
             _partPickerPanel.Row().SetPadTop(20);
 
             var scrollPane = new ScrollPane(null, skin);
@@ -747,7 +778,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             scrollPane.SetWidget(partsTable);
-            _partPickerPanel.Add(scrollPane).Width(360).Height(500);
+            _partPickerPanel.Add(scrollPane).Width(360).Height(400);
             _partPickerPanel.Row().SetPadTop(20);
 
             var cancelBtn = new TextButton("Cancel", btnStyle);
@@ -759,8 +790,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void OnPartPickerSelection(PartAuthoringDefinition selectedPart)
         {
+            // Read material choice before clearing the picker panel
+            var materialId = new DefinitionId(string.Empty);
+            if (_materialSelect != null)
+            {
+                var selected = _materialSelect.GetSelected() ?? "(None)";
+                if (_materialLookup.TryGetValue(selected, out var id))
+                    materialId = id;
+            }
+
             ClosePartPicker();
-            AddPartToCanvas(selectedPart);
+            AddPartToCanvas(selectedPart, materialId);
         }
 
         private void ClosePartPicker()
