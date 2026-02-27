@@ -257,7 +257,23 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnBrowseTemplates()
         {
-            System.Diagnostics.Debug.WriteLine("Browse Templates clicked - not yet implemented");
+            System.Diagnostics.Debug.WriteLine("Browse Templates clicked - navigating to Template Browser");
+            GoToTemplateBrowser();
+        }
+
+        private void GoToTemplateBrowser()
+        {
+            Scene = new TemplateBrowserScene(
+                templateStorage: _templateStorage,
+                onTemplateSelected: OnTemplateSelected,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private void OnTemplateSelected(ItemTemplate template)
+        {
+            System.Diagnostics.Debug.WriteLine($"Template selected: {template.Name}");
+            GoToCraftingHub();
         }
 
         private void OnManageMaterials()
