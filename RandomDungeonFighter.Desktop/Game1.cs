@@ -137,6 +137,7 @@ namespace RandomDungeonFighter.Desktop
                     _app.Flow.GoToCraftingHub,
                     _app.Flow.GoToSettings,
                     OnOpenControlTesting,
+                    () => { /* Save Game - not yet wired in Desktop */ },
                     Exit),
 
                 GameFlowScreen.CraftingHub => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CraftingHubScene(

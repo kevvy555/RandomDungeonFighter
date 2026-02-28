@@ -138,4 +138,26 @@ public sealed class CharacterService
     /// Gets a single item by ID from the backing store.
     /// </summary>
     public ItemInstance? GetItem(EntityId itemId) => _itemStorage.GetItem(itemId);
+
+    /// <summary>
+    /// Persists the current in-memory character state back to the store.
+    /// Updates the existing entry if found, otherwise appends.
+    /// </summary>
+    public async Task SaveCurrentCharacterAsync(CancellationToken cancellationToken = default)
+    {
+        if (_currentCharacter == null)
+            return;
+
+        var doc = await _store.GetAsync(cancellationToken);
+        var dto = _currentCharacter.ToDto();
+
+        var index = doc.Characters.FindIndex(c => c.CharacterId == dto.CharacterId);
+        if (index >= 0)
+            doc.Characters[index] = dto;
+        else
+            doc.Characters.Add(dto);
+
+        await _store.SaveAsync(doc, cancellationToken);
+        System.Diagnostics.Debug.WriteLine($"CharacterService: Saved character '{_currentCharacter.Name}' ({_currentCharacter.Id})");
+    }
 }

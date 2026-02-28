@@ -25,6 +25,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private readonly Action _openCrafting;
         private readonly Action _openSettings;
         private readonly Action _openControlTesting;
+        private readonly Action _saveGame;
         private readonly Action _quit;
         private SpriteAtlas _forgeAtlas;
 
@@ -35,6 +36,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action openCrafting,
             Action openSettings,
             Action openControlTesting,
+            Action saveGame,
             Action quit)
         {
             _startSinglePlayer = startSinglePlayer;
@@ -43,6 +45,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _openCrafting = openCrafting;
             _openSettings = openSettings;
             _openControlTesting = openControlTesting;
+            _saveGame = saveGame;
             _quit = quit;
         }
 
@@ -116,18 +119,19 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             backgroundContainer.Add(controlTestingButton).Center().Pad(10).Fill(false);
             backgroundContainer.Row().SetPadTop(15);
 
+            var saveGameButton = new AtlasTextButton("Save Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            saveGameButton.OnClicked += _ => _saveGame();
+            backgroundContainer.Add(saveGameButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Row().SetPadTop(15);
+
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             quitButton.OnClicked += _ => _quit();
             backgroundContainer.Add(quitButton).Center().Pad(10).Fill(false);
 
             // Set button widths to be consistent
-            backgroundContainer.GetCells()[0].SetMinWidth(600);
-            backgroundContainer.GetCells()[1].SetMinWidth(600);
-            backgroundContainer.GetCells()[2].SetMinWidth(600);
-            backgroundContainer.GetCells()[3].SetMinWidth(600);
-            backgroundContainer.GetCells()[4].SetMinWidth(600);
-            backgroundContainer.GetCells()[5].SetMinWidth(600);
-            backgroundContainer.GetCells()[6].SetMinWidth(600);
+            var cells = backgroundContainer.GetCells();
+            for (var i = 0; i < cells.Count; i++)
+                cells[i].SetMinWidth(600);
         }
     }
 }

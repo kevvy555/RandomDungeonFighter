@@ -17,6 +17,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -54,6 +55,11 @@ namespace RandomDungeonFighter.GraphicsEngine
         private ICharacterStore _characterStore;
         private CharacterService _characterService;
 
+        // Save system
+        private GameSaveService _saveService;
+        private GameDefinitionsStorage _definitionsStorage;
+        private GameDefinitionsDocument _definitionsDocument;
+
         // Multiplayer
         private MultiplayerManager _multiplayer;
 
@@ -88,14 +94,14 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _templateStorage = new TemplateStorageService();
 
                 // Load game definitions from JSON (seed on first run)
-                var defStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
-                var defDoc = defStorage.Load();
-                if (defDoc.Materials.Count == 0)
+                _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
+                _definitionsDocument = _definitionsStorage.Load();
+                if (_definitionsDocument.Materials.Count == 0)
                 {
-                    defDoc = GameDataSeeder.CreateSeedDocument();
-                    defStorage.Save(defDoc);
+                    _definitionsDocument = GameDataSeeder.CreateSeedDocument();
+                    _definitionsStorage.Save(_definitionsDocument);
                 }
-                _definitionStore = new GameDefinitionStore(defDoc, _partService);
+                _definitionStore = new GameDefinitionStore(_definitionsDocument, _partService);
                 
                 // Initialize Core services
                 _assemblyService = new ItemAssemblyService();
@@ -115,6 +121,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 var itemStorage = new ItemStorageService(itemStore);
                 _characterService = new CharacterService(_characterStore, itemStorage);
                 _multiplayer = new MultiplayerManager();
+                _saveService = new GameSaveService(_characterService, _definitionsStorage, _definitionsDocument);
 
                 // Load persisted items
                 _ = itemStorage.LoadAsync();
@@ -143,6 +150,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 openCrafting: OnOpenCrafting,
                 openSettings: OnOpenSettings,
                 openControlTesting: OnOpenControlTesting,
+                saveGame: OnSaveGame,
                 quit: Exit
             );
         }
@@ -242,6 +250,16 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             System.Diagnostics.Debug.WriteLine("Opening Crafting Hub");
             GoToCraftingHub();
+        }
+
+        private async void OnSaveGame()
+        {
+            System.Diagnostics.Debug.WriteLine("Save Game clicked");
+            var result = await _saveService.SaveAllAsync();
+            if (result.Success)
+                System.Diagnostics.Debug.WriteLine("Game saved successfully!");
+            else
+                System.Diagnostics.Debug.WriteLine($"Save completed with errors: {string.Join("; ", result.Errors)}");
         }
 
         private void OnOpenSettings()

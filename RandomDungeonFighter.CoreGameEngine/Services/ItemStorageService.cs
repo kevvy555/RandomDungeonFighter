@@ -72,6 +72,15 @@ public sealed class ItemStorageService
         PersistAsync();
     }
 
+    /// <summary>
+    /// Explicitly flush all in-memory items to the backing store.
+    /// No-op if no backing store is configured.
+    /// </summary>
+    public void FlushToDisk()
+    {
+        PersistAsync();
+    }
+
     private void PersistAsync()
     {
         if (_store == null)
