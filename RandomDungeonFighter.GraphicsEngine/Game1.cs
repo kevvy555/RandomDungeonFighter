@@ -87,10 +87,11 @@ namespace RandomDungeonFighter.GraphicsEngine
                 // Initialize processing service
                 _processingService = new Stage1ProcessingService();
 
-                // Initialize character services
+                // Initialize character services (includes item storage)
+                var itemStorage = new ItemStorageService();
                 _desktopStorage = new DesktopStorageClient();
                 _characterStore = new LocalCharacterStore(_desktopStorage);
-                _characterService = new CharacterService(_characterStore);
+                _characterService = new CharacterService(_characterStore, itemStorage);
 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -136,6 +137,7 @@ namespace RandomDungeonFighter.GraphicsEngine
             Scene = new CharacterCreationAndSelection(
                 characterStore: _characterStore,
                 characterService: _characterService,
+                definitionStore: _definitionStore,
                 onBack: GoToMainMenu
             );
         }
@@ -252,6 +254,19 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void OnItemComplete(ItemInstance item)
         {
             System.Diagnostics.Debug.WriteLine($"Item completed: {item.ItemId}");
+
+            // Store and assign to current character via CharacterService
+            var assigned = _characterService.StoreItemForCurrentCharacter(item);
+            if (assigned)
+            {
+                var currentChar = _characterService.GetCurrentCharacter();
+                System.Diagnostics.Debug.WriteLine($"Item {item.ItemId} added to {currentChar!.Name}'s inventory");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("No current character set - item stored but not assigned");
+            }
+
             GoToCraftingHub();
         }
 

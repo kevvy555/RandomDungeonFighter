@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Dungeon Fighter - Architecture Diagram</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            background: #1a1a2e;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: #e94560; text-align: center; margin-bottom: 5px; }
+        h2 { color: #0f3460; background: #e94560; display: inline-block; padding: 4px 16px; border-radius: 6px; }
+        .subtitle { text-align: center; color: #888; margin-bottom: 30px; font-size: 0.9em; }
+        .diagram-section { 
+            background: #16213e; 
+            border-radius: 12px; 
+            padding: 20px 30px; 
+            margin-bottom: 30px;
+            border: 1px solid #0f3460;
+        }
+        .mermaid { 
+            display: flex; 
+            justify-content: center; 
+        }
+        .mermaid svg { max-width: 100%; }
+    </style>
+</head>
+<body>
+
+<h1>🎮 Random Dungeon Fighter — Architecture</h1>
+<p class="subtitle">Generated from codebase on branch <strong>ImplementCrafting</strong></p>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>1. Solution Projects (High-Level)</h2>
+<pre class="mermaid">
+graph TB
+    subgraph Desktop["🖥️ RandomDungeonFighter.Desktop"]
+        DG1[Game1 - Desktop Entry Point]
+    end
+
+    subgraph GFX["🎨 RandomDungeonFighter.GraphicsEngine"]
+        GG1[Game1 - GFX Entry Point]
+        Scenes[Scenes / UI]
+        GfxServices[Template & UI Services]
+    end
+
+    subgraph Core["⚙️ RandomDungeonFighter.CoreGameEngine"]
+        Gameplay[Gameplay Controllers]
+        Items[Items System]
+        Dungeon[Dungeon System]
+        Networking[Multiplayer / Networking]
+        CoreServices[Character & Item Services]
+        CoreStorage[Storage Interfaces]
+    end
+
+    subgraph DAL["💾 RandomDungeonFighter.DAL"]
+        LocalStores[Local File Stores]
+        Repos[JSON Repositories]
+    end
+
+    subgraph SVC["🔧 RandomDungeonFighter.ServiceLayer"]
+        CharSvc[CharactersService]
+        DungSvc[DungeonService]
+        SettSvc[GameSettingsService]
+    end
+
+    subgraph Common["📦 RandomDungeonFighter.Common"]
+        Shared[Shared Utilities]
+    end
+
+    Desktop --> Core
+    Desktop --> GFX
+    GFX --> Core
+    Core --> DAL
+    SVC --> DAL
+    SVC --> Core
+    DAL --> Common
+
+    style Desktop fill:#2d4059,stroke:#e94560,color:#fff
+    style GFX fill:#2d4059,stroke:#e94560,color:#fff
+    style Core fill:#0f3460,stroke:#e94560,color:#fff
+    style DAL fill:#533483,stroke:#e94560,color:#fff
+    style SVC fill:#533483,stroke:#e94560,color:#fff
+    style Common fill:#1a1a2e,stroke:#e94560,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>2. Character System</h2>
+<pre class="mermaid">
+graph LR
+    subgraph Models["Core Models"]
+        WOB["WorldObjectBase\n─────────\nId, Name, X/Y/Z\nHealth, Durability\nIsActive, IsVisible"]
+        Char["Character\n─────────\nRace, Class\nBaseDamage\nLifeforce, Encumbrance\nStats Dictionary\nInventoryItemIds\nEquippedItemIds"]
+        CharDoc["CharactersDocument\n─────────\nList&lt;Character&gt;"]
+    end
+
+    subgraph Services["Services"]
+        CS["CharacterService\n─────────\nCurrentCharacter\nItemStorage\n─────────\nCreateAsync()\nSetCurrentCharacter()\nAddItemToInventory()\nRemoveItemFromInventory()\nStoreItemForCurrentCharacter()\nGetInventoryItems()\nGetItem()"]
+        ISS["ItemStorageService\n─────────\nDictionary items\n─────────\nStoreItem()\nGetItem()\nGetItemsForCharacter()\nRemoveItem()"]
+    end
+
+    subgraph Controllers["Gameplay Controllers"]
+        CSC["CharacterSelectionController\n─────────\nCharacters list\nSelectedCharacter\nCurrentCharacter\n─────────\nLoadCharactersAsync()\nSelectCharacter()\nCreateCharacterAsync()\nDeleteSelectedAsync()"]
+        GFC["GameFlowController\n─────────\nGameFlowState\n─────────\nGoToMainMenu()\nGoToCharacterSelection()\nGoToDungeon()"]
+        GAC["GameAppController\n─────────\nFlow: GameFlowController\nInitializeAsync()\nPersistAsync()"]
+    end
+
+    subgraph Storage["Persistence"]
+        ICS["ICharacterStore\n(interface)"]
+        LCS["LocalCharacterStore\n(DAL - JSON file)"]
+        DSC["DesktopStorageClient"]
+    end
+
+    WOB -->|inherits| Char
+    Char -->|in list| CharDoc
+    CS -->|manages| Char
+    CS -->|owns| ISS
+    CSC -->|uses| CS
+    CSC -->|reads| ICS
+    GFC -->|uses| CS
+    GAC -->|creates| GFC
+    ICS -->|impl| LCS
+    LCS -->|uses| DSC
+    CS -->|reads/writes| ICS
+
+    style Models fill:#1b4332,stroke:#95d5b2,color:#fff
+    style Services fill:#0f3460,stroke:#48bfe3,color:#fff
+    style Controllers fill:#2d4059,stroke:#e94560,color:#fff
+    style Storage fill:#533483,stroke:#c77dff,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>3. Items System (Crafting Pipeline)</h2>
+<pre class="mermaid">
+graph TB
+    subgraph Definitions["📖 Definitions (Catalog)"]
+        IDS["IDefinitionStore"]
+        SDS["StubDefinitionStore"]
+        PD["PartAuthoringDefinition\nPartDef / PartCategory"]
+        MD["MaterialDef\nDisplayName, BaseProps"]
+        AD["AnchorVisualDef\nSnapRadius, LocalX/Y"]
+        HD["HardLimitsDef\nDefaultHardLimits"]
+        ED["EffectDef"]
+        SD["SkillDef"]
+    end
+
+    subgraph Instances["🔧 Runtime Instances"]
+        II["ItemInstance\n─────────\nItemId, RootPartId\nParts, Connections\nOwnerCharacterId\nLifecycleState\nStressState, MagicState"]
+        PI["PartInstance\n─────────\nPartId, DefinitionId\nMaterialId, MQ, AQ\nTransform2D\nDurability, Instability"]
+        CI["ConnectionInstance\n─────────\nParentPartId\nChildPartId\nAnchorKind, SlotId"]
+        MI["MaterialInstance\n─────────\nProcessing state"]
+        SEI["StatusEffectInstance"]
+    end
+
+    subgraph Crafting["🔨 Assembly & Crafting"]
+        IAS["IItemAssemblyService\n─────────\nCreateEmptyItem()\nAttach() / Detach()\nFinalize()"]
+        AQS["IAssemblyQueryService\n─────────\nGetConnectedParts()\nSnap queries"]
+        SBF["SnapBuilderFacade\n─────────\nGetSnapPreview()\nTryAttachAtBestSnap()"]
+        BC["BuilderContext\nMode, Limits, Version"]
+    end
+
+    subgraph Processing["⚗️ Material Processing"]
+        S1P["IStage1ProcessingService\n─────────\nProcess()\nValidateRequest()\nPredictOutcome()"]
+        MQC["MaterialQualityCalculator"]
+        PRD["ProcessingRecipeDef"]
+    end
+
+    subgraph Validation["✅ Validation"]
+        VS["IValidationService\n─────────\nValidateItemGraph()"]
+        VC["ValidationContext\nGameMode, Scope, Limits"]
+    end
+
+    subgraph Derived["📊 Derived Stats"]
+        DSS["IDerivedStatsService\n─────────\nCompute stats from\nparts + materials"]
+        MAS["IMaterialAggregationService\n─────────\nAggregate material\nproperties"]
+    end
+
+    subgraph Combat["⚔️ Combat & Stress"]
+        SSS["IStructuralStressService\n─────────\nApplyImpact()"]
+        DTS["IDetachmentService\n─────────\nBreak connections"]
+        DEF["DetachmentExtractionFacade"]
+    end
+
+    subgraph Magic["✨ Magic System"]
+        LFS["ILifeforceService"]
+        MDS["IMagicDependencyService"]
+        MRS["IMagicalReinforcementService"]
+        MCS["IMagicCollapseService"]
+    end
+
+    subgraph Facade["🎯 Item System Facade"]
+        ISF["IItemSystemFacade\n─────────\nCreateEmptyItem()\nAttachPart() / Detach()\nFinalizeItem()\nComputeDerived()\nApplyImpact()\nTickMagic()\nApplyEffects()\nSave() / Load()"]
+    end
+
+    SDS -->|implements| IDS
+    SDS -->|wraps| PD
+    SDS -->|wraps| MD
+    II -->|contains| PI
+    II -->|contains| CI
+    PI -->|refs| PD
+    PI -->|refs| MD
+    IAS -->|creates/modifies| II
+    SBF -->|uses| IAS
+    SBF -->|uses| AQS
+    SBF -->|uses| VS
+    SBF -->|uses| DSS
+    DSS -->|uses| MAS
+    S1P -->|transforms| MI
+    ISF -->|delegates to| IAS
+    ISF -->|delegates to| SSS
+    ISF -->|delegates to| DSS
+    ISF -->|delegates to| LFS
+
+    style Definitions fill:#1b4332,stroke:#95d5b2,color:#fff
+    style Instances fill:#0f3460,stroke:#48bfe3,color:#fff
+    style Crafting fill:#7b2d26,stroke:#e94560,color:#fff
+    style Processing fill:#533483,stroke:#c77dff,color:#fff
+    style Validation fill:#2d4059,stroke:#fca311,color:#fff
+    style Derived fill:#264653,stroke:#2a9d8f,color:#fff
+    style Combat fill:#6b0f1a,stroke:#ef233c,color:#fff
+    style Magic fill:#3c096c,stroke:#9d4edd,color:#fff
+    style Facade fill:#1d3557,stroke:#a8dadc,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>4. Dungeon System</h2>
+<pre class="mermaid">
+graph LR
+    subgraph Generation["🗺️ Generation"]
+        DG["DungeonGenerator\n─────────\nGenerate(w,h,seed)\nRooms + Corridors"]
+        DDG["DungeonDensityGenerator\n─────────\nDensity maps per layer"]
+        DGC["DungeonGenerationController\n─────────\nMapWidth/Height\nRoomCount, sizes\nPassageWidth\nLevelCount, RockLayers\nShape toggles"]
+    end
+
+    subgraph MapData["🧱 Map Data"]
+        DM["DungeonMap\n─────────\nTiles[][] (Wall/Floor)"]
+        DDM["DungeonDensityMap\n─────────\nDensity per cell"]
+        DT["DungeonTile"]
+        DTL["DungeonTileLayer"]
+    end
+
+    subgraph Runtime["🎮 Runtime"]
+        DS["DungeonSession\n─────────\nCharacterId\nConfig, Map, TileMap\nTileLayer, World\nLevelMaps[], LevelTileMaps[]\nExposedLayerDepth[][]"]
+        DW["DungeonWorld\n─────────\nPlayerX/Y\nCollisionRadius\n─────────\nTryMove()\nMoveWithSlide()\nIsWalkable()"]
+        DSC2["DungeonSessionConfig\n─────────\nSeed, dimensions\nRoom/passage params"]
+        DSS2["DungeonSessionStore"]
+    end
+
+    subgraph Control["🕹️ Control"]
+        GSC["GameSessionController\n─────────\nSession, World\nFacing, Speed\n─────────\nUpdate(input, dt)\nTryChangePlayerLayer()"]
+        DIS["DungeonInputState\nmovement + actions"]
+        DM2["DungeonMovement\n─────────\nStep() - movement logic"]
+        FD["FacingDirection\nUp/Down/Left/Right"]
+    end
+
+    DG -->|produces| DM
+    DDG -->|produces| DDM
+    DGC -->|configures| DSC2
+    DSC2 -->|creates| DS
+    DS -->|contains| DW
+    DS -->|contains| DM
+    DS -->|contains| DDM
+    DS -->|contains| DTL
+    GSC -->|controls| DS
+    GSC -->|reads| DIS
+    DM2 -->|moves player in| DW
+
+    style Generation fill:#1b4332,stroke:#95d5b2,color:#fff
+    style MapData fill:#0f3460,stroke:#48bfe3,color:#fff
+    style Runtime fill:#2d4059,stroke:#e94560,color:#fff
+    style Control fill:#533483,stroke:#c77dff,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>5. Multiplayer / Networking</h2>
+<pre class="mermaid">
+graph LR
+    subgraph Net["🌐 Networking"]
+        MM["MultiplayerManager\n─────────\nLocalPlayerId/Name\nIsHosting, IsConnected\nMaxPlayers\n─────────\nStartDiscovery()\nHostGame()\nJoinGame()\nUpdateLocalPlayer()\n─────────\nUDP discovery (54545)\nTCP game (54546)"]
+        MLC["MultiplayerLobbyController\n─────────\nLobby management"]
+    end
+
+    subgraph Models2["📋 Models"]
+        PI2["PlayerInfo\nid, name, state"]
+        PS["PlayerState\nposition, facing"]
+        DG2["DiscoveredGame\nhost, name, players"]
+        DSC3["DungeonSessionConfig\nshared seed/params"]
+    end
+
+    MM -->|manages| PI2
+    MM -->|tracks| PS
+    MM -->|discovers| DG2
+    MM -->|shares| DSC3
+    MLC -->|uses| MM
+
+    style Net fill:#6b0f1a,stroke:#ef233c,color:#fff
+    style Models2 fill:#2d4059,stroke:#e94560,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>6. Graphics Engine — Scene Navigation</h2>
+<pre class="mermaid">
+graph TB
+    GG["Game1\n(GraphicsEngine)"]
+
+    MM2["MainMenuScene"]
+    CS2["CharacterCreationAndSelection"]
+    SET["SettingsScene"]
+
+    subgraph CraftingFlow["🔨 Crafting Workshop"]
+        CH["CraftingHubScene"]
+        PL["PartLibraryScene"]
+        AC["AssemblyCanvasScene"]
+        TB["TemplateBrowserScene"]
+        PS2["ProcessingScene"]
+        PA["PartAuthoringScene"]
+        FS["ForgeScene"]
+    end
+
+    subgraph Testing["🧪 Control Testing"]
+        CT["ControlTestingScene"]
+        BT["ButtonTestingScene"]
+        SBT["SelectBoxTestingScene"]
+    end
+
+    GG -->|"Initialize()"| MM2
+    MM2 -->|"Create Character"| CS2
+    MM2 -->|"Crafting"| CH
+    MM2 -->|"Settings"| SET
+    MM2 -->|"Control Testing"| CT
+
+    CS2 -->|"Back"| MM2
+
+    CH -->|"Create New Item"| PL
+    CH -->|"Browse Templates"| TB
+    CH -->|"Manage Materials"| PS2
+    CH -->|"Build Parts"| PA
+    CH -->|"Forge"| FS
+
+    PL -->|"Part Selected"| AC
+    AC -->|"Finalize → OnItemComplete"| CH
+    AC -->|"Back"| CH
+
+    TB -->|"Back"| CH
+    PS2 -->|"Back"| CH
+    PA -->|"Back"| CH
+    FS -->|"Back"| CH
+
+    CT -->|"Buttons"| BT
+    CT -->|"SelectBox"| SBT
+
+    style GG fill:#e94560,stroke:#fff,color:#fff
+    style MM2 fill:#0f3460,stroke:#48bfe3,color:#fff
+    style CraftingFlow fill:#1b4332,stroke:#95d5b2,color:#fff
+    style Testing fill:#533483,stroke:#c77dff,color:#fff
+    style CS2 fill:#2d4059,stroke:#fca311,color:#fff
+    style SET fill:#2d4059,stroke:#fca311,color:#fff
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>7. Item Lifecycle — End-to-End Flow</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant User
+    participant PartLibrary as PartLibraryScene
+    participant Canvas as AssemblyCanvasScene
+    participant Assembly as IItemAssemblyService
+    participant Snap as SnapBuilderFacade
+    participant Validation as IValidationService
+    participant Game1
+    participant CharSvc as CharacterService
+    participant ItemStore as ItemStorageService
+    participant CharPage as CharacterCreation<br/>AndSelection
+
+    User->>PartLibrary: Select root part
+    PartLibrary->>Game1: OnPartSelected(partDef)
+    Game1->>Canvas: new AssemblyCanvasScene(...)
+
+    Note over Canvas: CreateInitialItem()<br/>creates root PartInstance
+
+    Canvas->>Assembly: CreateEmptyItem(rootPart, schema, version)
+    Assembly-->>Canvas: ItemInstance (Draft)
+
+    loop Add & Snap Parts
+        User->>Canvas: Select material + part from picker
+        Note over Canvas: AddPartToCanvas(partDef, materialId)
+        User->>Canvas: Drag part near anchor
+        Canvas->>Snap: GetSnapPreview(item, query, ctx, defs)
+        Snap-->>Canvas: SnapCandidate preview
+        User->>Canvas: Release mouse (drop)
+        Canvas->>Snap: TryAttachAtBestSnap(item, query, ctx, defs)
+        Snap->>Assembly: Attach(item, request, defs, validation, ctx)
+        Snap->>Validation: ValidateItemGraph(item, ctx)
+        Snap-->>Canvas: TryAttachResult
+    end
+
+    User->>Canvas: Click "Finalize Item"
+    Canvas->>Assembly: Finalize(item, defs, validation, ctx)
+    Assembly->>Validation: ValidateItemGraph(item, ctx)
+    Assembly-->>Canvas: AssemblyResult (valid)
+    Canvas->>Game1: _onItemComplete(item)
+
+    Game1->>CharSvc: StoreItemForCurrentCharacter(item)
+    CharSvc->>ItemStore: StoreItem(item)
+    CharSvc->>CharSvc: AddItemToInventory(item.ItemId)
+    Note over CharSvc: Sets item.OwnerCharacterId
+
+    Game1->>Game1: GoToCraftingHub()
+
+    Note over User: Later... navigates to Character page
+    User->>CharPage: View character
+    CharPage->>CharSvc: GetInventoryItems(character)
+    CharSvc->>ItemStore: GetItem(id) for each
+    CharSvc-->>CharPage: List of ItemInstance
+    Note over CharPage: Displays item names,<br/>materials, part count,<br/>lifecycle state
+</pre>
+</div>
+
+<!-- ============================================================ -->
+<div class="diagram-section">
+<h2>8. Data Access Layer (DAL)</h2>
+<pre class="mermaid">
+graph LR
+    subgraph Interfaces["🔌 Abstractions"]
+        ICS2["ICharacterStore"]
+        IGSS["IGameSettingsStore"]
+        IR["IRepository&lt;T&gt;"]
+        ICR["ICharactersRepository"]
+        IGR["IGameSettingsRepository"]
+        IRR["IRequirementsRepository"]
+        IUW["IUnitOfWork"]
+    end
+
+    subgraph Impl["💾 Implementations"]
+        LCS2["LocalCharacterStore\n(JSON file)"]
+        LGSS["LocalGameSettingsStore\n(JSON file)"]
+        DSC4["DesktopStorageClient\n(file path helper)"]
+        JFC["JsonFileCharactersRepository"]
+        JFG["JsonFileGameSettingsRepository"]
+        JFR["JsonFileRequirementsRepository"]
+        UOW["UnitOfWork"]
+        REPO["Repository&lt;T&gt;"]
+        DBCTX["RandomDungeonFighter\nDbContext"]
+    end
+
+    subgraph DALModels["📋 DAL Models"]
+        CM["CharacterModels"]
+        GS["GameSettings"]
+        RM["RequirementModels"]
+        BE["BaseEntity"]
+    end
+
+    ICS2 -->|impl| LCS2
+    IGSS -->|impl| LGSS
+    LCS2 -->|uses| DSC4
+    LGSS -->|uses| DSC4
+    ICR -->|impl| JFC
+    IGR -->|impl| JFG
+    IRR -->|impl| JFR
+    IUW -->|impl| UOW
+    IR -->|impl| REPO
+
+    style Interfaces fill:#0f3460,stroke:#48bfe3,color:#fff
+    style Impl fill:#533483,stroke:#c77dff,color:#fff
+    style DALModels fill:#1b4332,stroke:#95d5b2,color:#fff
+</pre>
+</div>
+
+<script>
+    mermaid.initialize({ 
+        startOnLoad: true, 
+        theme: 'dark',
+        themeVariables: {
+            primaryColor: '#0f3460',
+            primaryTextColor: '#e0e0e0',
+            primaryBorderColor: '#e94560',
+            lineColor: '#48bfe3',
+            secondaryColor: '#533483',
+            tertiaryColor: '#1b4332',
+            noteBkgColor: '#2d4059',
+            noteTextColor: '#fff',
+            noteBorderColor: '#e94560',
+            actorBkg: '#0f3460',
+            actorTextColor: '#fff',
+            actorBorder: '#e94560',
+            signalColor: '#48bfe3',
+            labelBoxBkgColor: '#1a1a2e',
+            labelTextColor: '#e0e0e0'
+        },
+        flowchart: { 
+            curve: 'basis',
+            useMaxWidth: true
+        },
+        sequence: {
+            useMaxWidth: true,
+            actorMargin: 30,
+            messageMargin: 30
+        }
+    });
+</script>
+
+</body>
+</html>

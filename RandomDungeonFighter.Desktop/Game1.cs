@@ -61,7 +61,7 @@ namespace RandomDungeonFighter.Desktop
 
             // Initialize local storage
             _characterStore = new LocalCharacterStore(_storage);
-            _characterService = new CharacterService(_characterStore);
+            _characterService = new CharacterService(_characterStore, new ItemStorageService());
             _gameSettingsStore = new LocalGameSettingsStore(_storage);
             _app = new GameAppController(_characterService, _gameSettingsStore);
             

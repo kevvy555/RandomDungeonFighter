@@ -4,6 +4,9 @@ using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -12,6 +15,7 @@ using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
@@ -21,6 +25,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
     private readonly Action _onBack;
     private readonly ICharacterStore _characterStore;
     private readonly CharacterService _characterService;
+    private readonly IDefinitionStore _definitionStore;
 
     private CharacterSelectionController _controller;
     private SpriteAtlas _forgeAtlas;
@@ -42,6 +47,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
     private Table _previewContainer;
     private Table _actionButtonTable;
     private Table _listActionButtonTable;
+    private Table _inventoryTable;
 
     // Cached styles for list item buttons
     private TextButtonStyle _listItemStyle;
@@ -50,10 +56,15 @@ public sealed class CharacterCreationAndSelection : BaseScene
 
     public Character? CurrentCharacter => _controller?.CurrentCharacter;
 
-    public CharacterCreationAndSelection(ICharacterStore characterStore, CharacterService characterService, Action onBack)
+    public CharacterCreationAndSelection(
+        ICharacterStore characterStore,
+        CharacterService characterService,
+        IDefinitionStore definitionStore,
+        Action onBack)
     {
         _characterStore = characterStore;
         _characterService = characterService;
+        _definitionStore = definitionStore;
         _onBack = onBack;
     }
 
@@ -155,7 +166,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         mainTable.Add(new Label("CHARACTER CREATION & SELECTION", _font48Style));
         mainTable.Row().SetPadTop(10);
 
-        // ===== CONTENT ROW: [Character List] [Character Details] =====
+        // ===== CONTENT ROW: [Character List] [Character Details] [Inventory] =====
         var contentRow = new Table();
 
         var listBox = CreateCharacterListBox(baseSkin, baseButtonStyle, mainBorder);
@@ -163,6 +174,9 @@ public sealed class CharacterCreationAndSelection : BaseScene
 
         var detailsBox = CreateCharacterDetailsBox(baseSkin, gameSkin, baseButtonStyle, mainBorder);
         contentRow.Add(WrapWithHeader(detailsBox, "CHARACTER DETAILS")).Expand().Fill().SetPadLeft(10);
+
+        var inventoryBox = CreateInventoryBox(baseSkin, mainBorder);
+        contentRow.Add(WrapWithHeader(inventoryBox, "INVENTORY")).SetExpandY().Fill().SetMinWidth(300).SetPadLeft(10);
 
         mainTable.Add(contentRow).Expand().Fill();
         mainTable.Row().SetPadTop(10);
@@ -250,6 +264,87 @@ public sealed class CharacterCreationAndSelection : BaseScene
         box.Add(_actionButtonTable);
 
         return box;
+    }
+
+    private Table CreateInventoryBox(Skin baseSkin, NinePatchDrawable border)
+    {
+        var box = new Table();
+        box.Pad(15).PadTop(25);
+        if (border != null) box.SetBackground(border);
+
+        _inventoryTable = new Table();
+        _inventoryTable.Top().Left();
+
+        var noItemsLabel = new Label("No items yet", _font22Style);
+        noItemsLabel.SetColor(Color.Gray);
+        _inventoryTable.Add(noItemsLabel).Left();
+
+        var scrollPane = new ScrollPane(_inventoryTable, baseSkin);
+        scrollPane.SetFadeScrollBars(false);
+        box.Add(scrollPane).Expand().Fill();
+
+        return box;
+    }
+
+    private void RefreshInventoryList()
+    {
+        _inventoryTable.Clear();
+
+        var character = _controller?.SelectedCharacter;
+        if (character == null || character.InventoryItemIds.Count == 0)
+        {
+            var noItemsLabel = new Label("No items yet", _font22Style);
+            noItemsLabel.SetColor(Color.Gray);
+            _inventoryTable.Add(noItemsLabel).Left();
+            return;
+        }
+
+        var items = _characterService.GetInventoryItems(character);
+        if (items.Count == 0)
+        {
+            var noItemsLabel = new Label("No items yet", _font22Style);
+            noItemsLabel.SetColor(Color.Gray);
+            _inventoryTable.Add(noItemsLabel).Left();
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            var displayName = BuildItemDisplayName(item);
+            var stateText = item.LifecycleState.ToString();
+            var partsCount = item.Parts.Count;
+
+            var itemRow = new Table();
+            itemRow.Left();
+
+            var nameLabel = new Label(displayName, _font22Style);
+            nameLabel.SetColor(Color.White);
+            itemRow.Add(nameLabel).Left();
+            itemRow.Row();
+
+            var detailLabel = new Label($"  {partsCount} parts | {stateText}", _font22Style);
+            detailLabel.SetColor(new Color(180, 180, 180));
+            itemRow.Add(detailLabel).Left();
+
+            _inventoryTable.Add(itemRow).Left().SetExpandX().Fill().SetPadBottom(6);
+            _inventoryTable.Row();
+        }
+    }
+
+    private string BuildItemDisplayName(ItemInstance item)
+    {
+        if (_definitionStore.TryGetPart(item.Parts[item.RootPartId].DefinitionId, out var rootDef))
+        {
+            var materialSuffix = "";
+            var rootPart = item.Parts[item.RootPartId];
+            if (!string.IsNullOrEmpty(rootPart.MaterialId.Value) &&
+                _definitionStore.TryGetMaterial(rootPart.MaterialId, out var matDef))
+            {
+                materialSuffix = $" ({matDef.DisplayName})";
+            }
+            return rootDef.DisplayName + materialSuffix;
+        }
+        return $"Item {item.ItemId.Value.ToString()[..8]}...";
     }
 
     private Stack WrapWithHeader(Table panel, string title)
@@ -406,6 +501,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         _classSelectBox?.SetSelectedIndex((int)draft.Class);
 
         UpdateImagePreview();
+        RefreshInventoryList();
     }
 
     private void CreateNewCharacter()
@@ -419,6 +515,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         UpdateImagePreview();
         RefreshCharacterList();
         UpdateActionButtons();
+        RefreshInventoryList();
     }
 
     private async Task CreateCharacter()
