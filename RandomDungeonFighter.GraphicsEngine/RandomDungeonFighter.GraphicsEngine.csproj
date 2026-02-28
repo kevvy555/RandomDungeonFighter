@@ -21,9 +21,14 @@
     <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="GameInput\" />
     <Folder Include="Scenes\MainMenu\Multiplayer\" />
     <Folder Include="Scenes\MainMenu\SinglePlayer\" />
     <Folder Include="Utils\" />
+  </ItemGroup>
+  <!-- Pre-built XNB assets (no source PNGs available) copied to Content output -->
+  <ItemGroup>
+    <Content Include="Content\PreBuilt\**\*.xnb" CopyToOutputDirectory="PreserveNewest" Link="Content\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">
     <Message Text="Restoring dotnet tools (this might take a while depending on your internet speed and should only happen upon building your project for the first time, or after upgrading MonoGame, or clearing your nuget cache)" Importance="High" />

@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Nez;
 using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
@@ -14,6 +15,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
@@ -50,6 +53,15 @@ namespace RandomDungeonFighter.GraphicsEngine
         private DesktopStorageClient _desktopStorage;
         private ICharacterStore _characterStore;
         private CharacterService _characterService;
+
+        // Multiplayer
+        private MultiplayerManager _multiplayer;
+
+        // Fullscreen toggle state
+        private bool _isFullscreenBorderless;
+        private int _windowedWidth = 1920;
+        private int _windowedHeight = 1080;
+        private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
             width: 1920,
@@ -94,6 +106,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 var itemStore = new LocalItemStore(_desktopStorage);
                 var itemStorage = new ItemStorageService(itemStore);
                 _characterService = new CharacterService(_characterStore, itemStorage);
+                _multiplayer = new MultiplayerManager();
 
                 // Load persisted items
                 _ = itemStorage.LoadAsync();
@@ -126,14 +139,84 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
+        protected override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            var currentKeyboard = Keyboard.GetState();
+
+            if (currentKeyboard.IsKeyDown(Keys.F11) && !_previousKeyboardState.IsKeyDown(Keys.F11))
+            {
+                ToggleBorderlessFullscreen();
+            }
+
+            _previousKeyboardState = currentKeyboard;
+        }
+
+        private void ToggleBorderlessFullscreen()
+        {
+            _isFullscreenBorderless = !_isFullscreenBorderless;
+
+            if (_isFullscreenBorderless)
+            {
+                if (!Screen.IsFullscreen)
+                {
+                    _windowedWidth = Screen.Width;
+                    _windowedHeight = Screen.Height;
+                }
+
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Screen.SetSize(displayMode.Width, displayMode.Height);
+                Window.IsBorderless = true;
+                Window.Position = Point.Zero;
+            }
+            else
+            {
+                Window.IsBorderless = false;
+                Screen.SetSize(_windowedWidth, _windowedHeight);
+
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Window.Position = new Point(
+                    (displayMode.Width - _windowedWidth) / 2,
+                    (displayMode.Height - _windowedHeight) / 2);
+            }
+        }
+
         private void OnStartSinglePlayer()
         {
-            System.Diagnostics.Debug.WriteLine("Single Player clicked - not yet implemented");
+            System.Diagnostics.Debug.WriteLine("Single Player clicked - opening dungeon generation");
+
+            var currentCharacter = _characterService.GetCurrentCharacter();
+            var characterId = currentCharacter?.Id ?? CoreGameEngine.Items.Common.EntityId.New();
+
+            GoToDungeonGeneration(characterId);
         }
 
         private void OnStartMultiplayer()
         {
-            System.Diagnostics.Debug.WriteLine("Multiplayer clicked - not yet implemented");
+            System.Diagnostics.Debug.WriteLine("Multiplayer clicked - opening lobby");
+
+            Scene = new MultiplayerLobbyScene(
+                characterStore: _characterStore,
+                multiplayer: _multiplayer,
+                startDungeonGeneration: GoToDungeonGeneration,
+                onCancel: GoToMainMenu);
+        }
+
+        private void GoToDungeonGeneration(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            Scene = new DungeonGenerationScene(
+                characterId: characterId,
+                onComplete: GoToDungeonGame,
+                onCancel: GoToMainMenu);
+        }
+
+        private void GoToDungeonGame()
+        {
+            Scene = new DungeonGameScene(
+                characterService: _characterService,
+                multiplayer: _multiplayer,
+                backToDungeonGen: GoToMainMenu);
         }
 
         private void OnCreateSelectCharacter()

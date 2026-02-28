@@ -1,0 +1,1246 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Nez;
+using Nez.Sprites;
+using Nez.UI;
+using System;
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.GraphicsEngine.GameInput;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
+
+namespace RandomDungeonFighter.GraphicsEngine.Scenes;
+
+/// <summary>
+/// Custom Nez Renderer that delegates drawing to DungeonGameScene.
+/// </summary>
+internal sealed class DungeonRenderer : Renderer
+{
+    private readonly DungeonGameScene _scene;
+    private SpriteBatch? _spriteBatch;
+
+    public DungeonRenderer(DungeonGameScene scene) : base(0)
+    {
+        _scene = scene;
+    }
+
+    public override void OnAddedToScene(Scene scene)
+    {
+        base.OnAddedToScene(scene);
+        _spriteBatch ??= new SpriteBatch(Core.GraphicsDevice);
+    }
+
+    public override void Render(Scene scene)
+    {
+        if (_spriteBatch is null)
+            return;
+
+        Core.GraphicsDevice.Clear(_scene.ClearColor);
+        _scene.RenderDungeon(_spriteBatch);
+    }
+
+    public override void Unload()
+    {
+        _spriteBatch?.Dispose();
+        base.Unload();
+    }
+}
+
+public sealed class DungeonGameScene : BaseScene
+{
+    private readonly Action _backToDungeonGen;
+    private readonly MultiplayerManager _multiplayer;
+    private readonly CharacterService _characterService;
+    private readonly NezInputActionSource _input = new();
+
+    private readonly GameSessionController _sessionController;
+    private readonly DungeonWorld _world;
+
+    private SpriteFont? _font;
+    private Texture2D? _px;
+    private Texture2D? _floorTex;
+    private Texture2D? _wallTex;
+    private Texture2D?[] _brokenRockStages = new Texture2D?[4];
+    private Texture2D? _doorTex;
+    private Texture2D? _doorOpenTex;
+    private Texture2D? _playerTex;
+
+    private Texture2D?[] _tileVariants = new Texture2D?[6];
+    private bool _tileVariantsLoadAttempted;
+
+    private ContourRenderer? _contour;
+
+    private bool _useContours = false;
+    private bool _useContourMask = true;
+    private bool _showDistanceField = false;
+    private bool _showFloor = true;
+    private bool _showInteriorWalls = false;
+    private bool _showExteriorWalls = true;
+    private bool _showPlayer = true;
+    private float _tileSize = 72f;
+    private const float MinTileSize = 12f;
+    private const float MaxTileSize = 200f;
+    private const float ZoomStep = 4f;
+    private const float CameraSmoothing = 8f;
+    private float _playerSizeMultiplier = 2;
+
+    private Vector2 _cameraPx;
+
+    private int _prevScrollValue;
+    private MouseState _prevMouse;
+    private KeyboardState _prevKeyboard;
+
+    private bool _showDebugWindow;
+    private bool _showDebugInfo = true;
+    private bool _showDebugWarnings = true;
+    private bool _showDebugErrors = true;
+    private int _debugViewLayer = -1;
+    private bool _showCellDebug = true;
+
+    private const int HudRenderLayer = 999;
+    private Stage? _hudStage;
+    private SpriteAtlas? _forgeAtlas;
+    private LabelStyle _fontSmallStyle;
+    private LabelStyle _fontMedStyle;
+
+    private AtlasTextButton? _backButton;
+    private AtlasTextButton? _playButton;
+    private Label? _mapInfoValue;
+    private Label? _contoursValue;
+    private Label? _maskValue;
+    private Label? _distFieldValue;
+    private Label? _floorValue;
+    private Label? _intWallsValue;
+    private Label? _extWallsValue;
+    private Label? _playerValue;
+    private Label? _debugLayerValue;
+
+    private Table? _debugWindowRoot;
+    private Label? _debugLayerInfoLabel;
+    private CheckBox? _debugInfoCheck;
+    private CheckBox? _debugWarnCheck;
+    private CheckBox? _debugErrorCheck;
+    private CheckBox? _debugCellCheck;
+    private readonly Label?[] _debugLogLabels = new Label?[50];
+
+    private (int X, int Y)? _hoverTile;
+    private bool _contentLoaded;
+
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen)
+    {
+        _characterService = characterService;
+        _backToDungeonGen = backToDungeonGen;
+        _multiplayer = multiplayer;
+
+        var session = DungeonSessionStore.Current
+                   ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
+
+        _sessionController = new GameSessionController(session, _multiplayer);
+        _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
+        _world = _sessionController.World;
+    }
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        ClearColor = Color.Black;
+        AddRenderer(new DungeonRenderer(this));
+        AddRenderer(new ScreenSpaceRenderer(1, HudRenderLayer));
+    }
+
+    public override void OnStart()
+    {
+        base.OnStart();
+        InitializeMenuScene();
+
+        try
+        {
+            _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
+        }
+        catch (Exception ex)
+        {
+            Nez.Debug.Error($"Failed to load ForgeAtlas: {ex.Message}");
+        }
+
+        try
+        {
+            var font22 = Content.LoadBitmapFont("Content/Fonts/CormorantRegular_22.fnt");
+            var font28 = Content.LoadBitmapFont("Content/Fonts/CormorantRegular_28.fnt");
+            _fontSmallStyle = font22 != null ? new LabelStyle { Font = font22 } : new LabelStyle();
+            _fontMedStyle = font28 != null ? new LabelStyle { Font = font28 } : new LabelStyle();
+        }
+        catch (Exception ex)
+        {
+            Nez.Debug.Error($"Error loading fonts: {ex.Message}");
+            _fontSmallStyle = new LabelStyle();
+            _fontMedStyle = new LabelStyle();
+        }
+
+        SetupHud();
+    }
+
+    public override void Update()
+    {
+        base.Update();
+
+        var mouse = Mouse.GetState();
+        var keyboard = Keyboard.GetState();
+
+        _input.Update();
+
+        if (keyboard.IsKeyDown(Keys.F12) && _prevKeyboard.IsKeyUp(Keys.F12))
+        {
+            _showDebugWindow = !_showDebugWindow;
+            if (!_showDebugWindow)
+                _debugViewLayer = -1;
+            _debugWindowRoot?.SetVisible(_showDebugWindow);
+        }
+
+        var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
+        if (scrollDelta != 0)
+        {
+            _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
+        }
+
+        UpdateHoverTile(mouse);
+
+        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        {
+            var clickedUi = false;
+            if (_hudStage is not null)
+            {
+                var mousePos = _hudStage.GetMousePosition();
+                var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                clickedUi = _hudStage.Hit(stageCoords) is not null;
+            }
+
+            if (!clickedUi)
+            {
+                var damage = _characterService.GetCurrentCharacter()?.BaseDamage ?? 10f;
+                if (_hoverTile is { } target)
+                    _sessionController.TryAttackAt(target.X, target.Y, damage);
+                else
+                    _sessionController.TryAttack(damage);
+            }
+        }
+
+        var input = new DungeonInputState(
+            Up: _input.IsPressed(InputAction.MoveUp),
+            Down: _input.IsPressed(InputAction.MoveDown),
+            Left: _input.IsPressed(InputAction.MoveLeft),
+            Right: _input.IsPressed(InputAction.MoveRight));
+
+        _sessionController.Update(input, Time.DeltaTime);
+
+        if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
+        if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
+        if (_input.WasPressed(InputAction.ToggleDistanceField)) _showDistanceField = !_showDistanceField;
+        if (_input.WasPressed(InputAction.ToggleFloor)) _showFloor = !_showFloor;
+        if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _showInteriorWalls = !_showInteriorWalls;
+        if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _showExteriorWalls = !_showExteriorWalls;
+        if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
+        if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
+        if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
+
+        if (_input.WasPressed(InputAction.Cancel))
+        {
+            _backToDungeonGen();
+        }
+
+        UpdateHudLabels();
+
+        _prevScrollValue = mouse.ScrollWheelValue;
+        _prevMouse = mouse;
+        _prevKeyboard = keyboard;
+    }
+
+    internal void RenderDungeon(SpriteBatch sb)
+    {
+        EnsureLoadedContent();
+
+        var map = _world.Map;
+        var vp = Core.GraphicsDevice.Viewport;
+
+        var viewW = vp.Width;
+        var viewH = vp.Height;
+        var mapWpx = map.Width * _tileSize;
+        var mapHpx = map.Height * _tileSize;
+
+        var playerCenterPx = new Vector2(
+            (_world.Player.X + 0.5f) * _tileSize,
+            (_world.Player.Y + 0.5f) * _tileSize);
+
+        var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
+        var maxCam = new Vector2(
+            MathF.Max(0, mapWpx - viewW),
+            MathF.Max(0, mapHpx - viewH));
+
+        desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
+        desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+
+        var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
+        _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
+
+        var origin = -_cameraPx;
+
+        if (_debugViewLayer >= 0)
+        {
+            DrawLayerDebugView(sb, origin, _debugViewLayer);
+            DrawAttackFocus(sb, origin);
+            DrawTileDurability(sb, origin);
+            return;
+        }
+
+        var playerLayer = GetPlayerLayer();
+        if (playerLayer > 0 && !(_useContourMask && _contour is not null))
+        {
+            DrawLayerDebugView(sb, origin, playerLayer);
+
+            if (_useContours && _contour is not null)
+            {
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                _contour.Draw(sb, _world, origin, _tileSize);
+                sb.End();
+            }
+
+            if (_showPlayer)
+            {
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                DrawPlayerSprite(sb, origin);
+                sb.End();
+            }
+
+            DrawAttackFocus(sb, origin);
+            DrawTileDurability(sb, origin);
+            return;
+        }
+
+        if (_useContourMask && _contour is not null)
+        {
+            DrawContourMaskPath(sb, origin, map);
+            return;
+        }
+
+        DrawBasicTilePath(sb, origin, map);
+    }
+
+    private void DrawContourMaskPath(SpriteBatch sb, Vector2 origin, DungeonDensityMap map)
+    {
+        var device = Core.GraphicsDevice;
+        device.Clear(ClearOptions.Target | ClearOptions.Stencil, Color.Black, 0f, 0);
+
+        var stencilWrite = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Always,
+            StencilPass = StencilOperation.Replace,
+            ReferenceStencil = 1,
+            StencilMask = 0xFF,
+            StencilWriteMask = 0xFF,
+            DepthBufferEnable = false
+        };
+
+        var stencilClear = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Always,
+            StencilPass = StencilOperation.Replace,
+            ReferenceStencil = 0,
+            StencilMask = 0xFF,
+            StencilWriteMask = 0xFF,
+            DepthBufferEnable = false
+        };
+
+        device.BlendState = BlendState.Opaque;
+        device.RasterizerState = RasterizerState.CullNone;
+
+        device.DepthStencilState = stencilWrite;
+        _contour!.DrawStencilMask(_world, origin, _tileSize, isExterior: true);
+
+        device.DepthStencilState = stencilClear;
+        _contour.DrawStencilMask(_world, origin, _tileSize, isExterior: false);
+
+        var stencilInside = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Equal,
+            StencilPass = StencilOperation.Keep,
+            ReferenceStencil = 1,
+            DepthBufferEnable = false
+        };
+
+        var stencilOutside = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.NotEqual,
+            StencilPass = StencilOperation.Keep,
+            ReferenceStencil = 1,
+            DepthBufferEnable = false
+        };
+
+        if (_showFloor)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _floorTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(15, 15, 20));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showInteriorWalls)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var isSolid = map.Sample(x, y) > 0;
+                    if (!isSolid)
+                        continue;
+
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _wallTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(35, 35, 45));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showExteriorWalls)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _wallTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(35, 35, 45));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showDistanceField && _px is not null)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            const float maxDist = 3f;
+            for (var y = 0; y < map.Height; y++)
+            for (var x = 0; x < map.Width; x++)
+            {
+                var cx = x + 0.5f;
+                var cy = y + 0.5f;
+                var dist = _world.GetDistanceToWall(cx, cy);
+                var t = Math.Clamp(1f - (dist / maxDist), 0f, 1f);
+                if (t <= 0f)
+                    continue;
+
+                var r = new Rectangle(
+                    (int)(origin.X + (x * _tileSize)),
+                    (int)(origin.Y + (y * _tileSize)),
+                    (int)_tileSize,
+                    (int)_tileSize);
+
+                sb.Draw(_px, r, new Color(1f, 0f, 0f, t * 0.6f));
+            }
+            sb.End();
+        }
+
+        DrawDoorOverlays(sb, origin, stencilInside);
+        DrawFloorHoles(sb, origin, stencilInside);
+        DrawAttackFocus(sb, origin, stencilInside);
+
+        if (_showPlayer)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            DrawPlayerSprite(sb, origin);
+            DrawRemotePlayers(sb, origin);
+            sb.End();
+        }
+
+        device.DepthStencilState = DepthStencilState.None;
+
+        if (_useContours)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            _contour.Draw(sb, _world, origin, _tileSize);
+            sb.End();
+        }
+
+        DrawAttackFocus(sb, origin);
+        DrawTileDurability(sb, origin);
+    }
+
+    private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DungeonDensityMap map)
+    {
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        if (_px is not null)
+        {
+            for (var y = 0; y < map.Height; y++)
+            for (var x = 0; x < map.Width; x++)
+            {
+                var solid = map.Sample(x, y) > 0;
+
+                if (solid && !_showExteriorWalls)
+                    continue;
+                if (!solid && !_showFloor)
+                    continue;
+
+                var r = new Rectangle(
+                    (int)(origin.X + (x * _tileSize)),
+                    (int)(origin.Y + (y * _tileSize)),
+                    (int)_tileSize,
+                    (int)_tileSize);
+
+                var tex = solid ? _wallTex : _floorTex;
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else
+                    sb.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
+            }
+
+            DrawDoorOverlays(sb, origin);
+            DrawFloorHoles(sb, origin);
+
+            if (_showPlayer)
+            {
+                DrawPlayerSprite(sb, origin);
+                DrawRemotePlayers(sb, origin);
+            }
+        }
+
+        sb.End();
+
+        if (_useContours && _contour is not null)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            _contour.Draw(sb, _world, origin, _tileSize);
+            sb.End();
+        }
+
+        DrawAttackFocus(sb, origin);
+        DrawTileDurability(sb, origin);
+    }
+
+    private void DrawPlayerSprite(SpriteBatch sb, Vector2 origin)
+    {
+        var playerRect = new Rectangle(
+            (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+            (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+            (int)(_tileSize * _playerSizeMultiplier),
+            (int)(_tileSize * _playerSizeMultiplier));
+
+        if (_playerTex is not null)
+            sb.Draw(_playerTex, playerRect, Color.White);
+        else if (_px is not null)
+            sb.Draw(_px, playerRect, Color.Orange);
+    }
+
+    private void DrawRemotePlayers(SpriteBatch sb, Vector2 origin)
+    {
+        foreach (var player in _multiplayer.RemotePlayerStates)
+        {
+            if (player.PlayerId == _multiplayer.LocalPlayerId)
+                continue;
+
+            var remoteRect = new Rectangle(
+                (int)(origin.X + (player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.Y + (player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(_tileSize * _playerSizeMultiplier),
+                (int)(_tileSize * _playerSizeMultiplier));
+
+            if (_playerTex is not null)
+                sb.Draw(_playerTex, remoteRect, Color.LightBlue);
+            else if (_px is not null)
+                sb.Draw(_px, remoteRect, Color.CornflowerBlue);
+        }
+    }
+
+    private void SetupHud()
+    {
+        var ui = CreateMenuUi(_forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
+        _hudStage = ui.Stage;
+        _hudStage.KeyboardEmulatesGamepad = false;
+        var skin = ui.Skin;
+        var buttonStyle = ui.ButtonStyle;
+        var checkBoxStyle = skin.Get<CheckBoxStyle>();
+        var tbStyle = skin.Get<TextButtonStyle>();
+
+        // ===== TOP-LEFT: Title + Help + Back =====
+        var topLeft = _hudStage.AddElement(new Table());
+        topLeft.SetFillParent(true);
+        topLeft.Top().Left().Pad(20);
+        topLeft.SetTouchable(Touchable.ChildrenOnly);
+
+        topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
+        topLeft.Row();
+        topLeft.Add(new Label("WASD/Arrows to move. Esc/Backspace to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Row().SetPadTop(8);
+
+        _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        _backButton.OnClicked += _ => _backToDungeonGen();
+        topLeft.Add(_backButton).SetMinWidth(180).SetMinHeight(40).Left();
+
+        // ===== TOP-RIGHT: Status Panel =====
+        var topRight = _hudStage.AddElement(new Table());
+        topRight.SetFillParent(true);
+        topRight.Top().Right().Pad(20);
+        topRight.SetTouchable(Touchable.Enabled);
+
+        var statusPanel = new Table();
+        statusPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
+        statusPanel.Pad(12);
+        statusPanel.Defaults().Left();
+
+        AddStatusRow(statusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
+        AddStatusHeader(statusPanel, "Rendering");
+        AddStatusRow(statusPanel, "F2 - Contours", out _contoursValue);
+        AddStatusRow(statusPanel, "F3 - Mask", out _maskValue);
+        AddStatusRow(statusPanel, "F4 - DistField", out _distFieldValue);
+        AddStatusHeader(statusPanel, "Layers");
+        AddStatusRow(statusPanel, "F5 - Floor", out _floorValue);
+        AddStatusRow(statusPanel, "F6 - IntWalls", out _intWallsValue);
+        AddStatusRow(statusPanel, "F7 - ExtWalls", out _extWallsValue);
+        AddStatusRow(statusPanel, "F8 - Player", out _playerValue);
+        AddStatusRow(statusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
+        AddStatusHeader(statusPanel, "Controls");
+        AddStatusInfo(statusPanel, "Click to attack");
+        AddStatusInfo(statusPanel, "F12 - Toggle debug");
+        AddStatusInfo(statusPanel, "Esc - Back to lobby");
+
+        topRight.Add(statusPanel);
+
+        // ===== BOTTOM-RIGHT: Play Button =====
+        var bottomRight = _hudStage.AddElement(new Table());
+        bottomRight.SetFillParent(true);
+        bottomRight.Bottom().Right().Pad(20);
+        bottomRight.SetTouchable(Touchable.ChildrenOnly);
+
+        _playButton = new AtlasTextButton("Play", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        _playButton.OnClicked += _ => _sessionController.IsPlaying = true;
+        bottomRight.Add(_playButton).SetMinWidth(120).SetMinHeight(40);
+
+        // ===== DEBUG WINDOW (hidden by default) =====
+        SetupDebugWindow(skin, tbStyle, checkBoxStyle);
+    }
+
+    private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
+    {
+        _debugWindowRoot = _hudStage!.AddElement(new Table());
+        _debugWindowRoot.SetFillParent(true);
+        _debugWindowRoot.Right();
+        _debugWindowRoot.SetTouchable(Touchable.Enabled);
+        _debugWindowRoot.SetVisible(false);
+
+        var panel = new Table();
+        panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 200)));
+        panel.Pad(8).Top();
+
+        // Button row
+        var buttonRow = new Table();
+        var copyBtn = new TextButton("Copy", tbStyle);
+        copyBtn.OnClicked += _ =>
+        {
+            try
+            {
+                System.Windows.Forms.Clipboard.SetText(DebugLog.GetAllText());
+                DebugLog.Log("Copied debug log to clipboard.");
+            }
+            catch (Exception ex)
+            {
+                DebugLog.Log("Failed to copy debug log to clipboard.", DebugLogSeverity.Error, ex);
+            }
+        };
+        buttonRow.Add(copyBtn).SetPadRight(4);
+
+        _debugInfoCheck = new CheckBox("Info", checkBoxStyle);
+        _debugInfoCheck.IsChecked = _showDebugInfo;
+        _debugInfoCheck.OnChanged += v => _showDebugInfo = v;
+        buttonRow.Add(_debugInfoCheck).SetPadRight(4);
+
+        _debugWarnCheck = new CheckBox("Warn", checkBoxStyle);
+        _debugWarnCheck.IsChecked = _showDebugWarnings;
+        _debugWarnCheck.OnChanged += v => _showDebugWarnings = v;
+        buttonRow.Add(_debugWarnCheck).SetPadRight(4);
+
+        _debugErrorCheck = new CheckBox("Error", checkBoxStyle);
+        _debugErrorCheck.IsChecked = _showDebugErrors;
+        _debugErrorCheck.OnChanged += v => _showDebugErrors = v;
+        buttonRow.Add(_debugErrorCheck).SetPadRight(4);
+
+        var layerUpBtn = new TextButton("Layer Up", tbStyle);
+        layerUpBtn.OnClicked += _ =>
+        {
+            var maxLayer = _sessionController.Session.TotalLayers - 1;
+            if (_debugViewLayer < 0)
+                _debugViewLayer = GetPlayerLayer();
+            _debugViewLayer = Math.Max(0, _debugViewLayer - 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+        };
+        buttonRow.Add(layerUpBtn).SetPadRight(4);
+
+        var layerDownBtn = new TextButton("Layer Down", tbStyle);
+        layerDownBtn.OnClicked += _ =>
+        {
+            var maxLayer = _sessionController.Session.TotalLayers - 1;
+            if (_debugViewLayer < 0)
+                _debugViewLayer = GetPlayerLayer();
+            _debugViewLayer = Math.Min(maxLayer, _debugViewLayer + 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+        };
+        buttonRow.Add(layerDownBtn);
+
+        panel.Add(buttonRow).Left();
+        panel.Row().SetPadTop(4);
+
+        _debugCellCheck = new CheckBox("Cell Debug", checkBoxStyle);
+        _debugCellCheck.IsChecked = _showCellDebug;
+        _debugCellCheck.OnChanged += v => _showCellDebug = v;
+        panel.Add(_debugCellCheck).Left();
+        panel.Row().SetPadTop(6);
+
+        _debugLayerInfoLabel = new Label("", _fontSmallStyle);
+        _debugLayerInfoLabel.SetFontColor(Color.LightGray);
+        panel.Add(_debugLayerInfoLabel).Left();
+        panel.Row().SetPadTop(6);
+
+        // Debug log labels pool
+        var logContainer = new Table();
+        logContainer.Top().Left();
+        for (var i = 0; i < _debugLogLabels.Length; i++)
+        {
+            var logLabel = new Label("", _fontSmallStyle);
+            logLabel.SetFontScale(0.85f);
+            logLabel.SetVisible(false);
+            _debugLogLabels[i] = logLabel;
+            logContainer.Add(logLabel).Left().SetExpandX().Fill();
+            logContainer.Row();
+        }
+
+        var scrollPane = new ScrollPane(logContainer, skin);
+        panel.Add(scrollPane).Expand().Fill().SetPadTop(4);
+
+        _debugWindowRoot.Add(panel).Width(Screen.Width * 0.2f).SetExpandY().Fill();
+    }
+
+    private void AddStatusRow(Table table, string label, out Label valueLabel, Color? color = null)
+    {
+        var row = new Table();
+        row.Add(new Label(label, _fontSmallStyle).SetFontColor(Color.LightGray)).Left().SetPadRight(10);
+        valueLabel = new Label("", _fontSmallStyle);
+        valueLabel.SetFontColor(color ?? Color.LightGreen);
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.White)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusInfo(Table table, string text)
+    {
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private static void UpdateToggleLabel(Label? label, bool enabled)
+    {
+        if (label is null) return;
+        label.SetText(enabled ? "ON" : "OFF");
+        label.SetFontColor(enabled ? Color.LightGreen : Color.Gray);
+    }
+
+    private void UpdateHudLabels()
+    {
+        _mapInfoValue?.SetText($"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px");
+        UpdateToggleLabel(_contoursValue, _useContours);
+        UpdateToggleLabel(_maskValue, _useContourMask);
+        UpdateToggleLabel(_distFieldValue, _showDistanceField);
+        UpdateToggleLabel(_floorValue, _showFloor);
+        UpdateToggleLabel(_intWallsValue, _showInteriorWalls);
+        UpdateToggleLabel(_extWallsValue, _showExteriorWalls);
+        UpdateToggleLabel(_playerValue, _showPlayer);
+
+        var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        _debugLayerValue?.SetText($"L{currentLayerDisplay}");
+
+        _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
+
+        if (_showDebugWindow)
+        {
+            var layerInfo = GetDebugLayerInfo();
+            _debugLayerInfoLabel?.SetText(string.Join("\n", layerInfo));
+            RefreshDebugLog();
+        }
+    }
+
+    private void RefreshDebugLog()
+    {
+        var entries = DebugLog.GetSnapshot();
+        var maxLabels = _debugLogLabels.Length;
+
+        var filtered = new List<DebugLogEntry>(maxLabels);
+        for (var i = entries.Count - 1; i >= 0 && filtered.Count < maxLabels; i--)
+        {
+            var entry = entries[i];
+            if (!IsSeverityVisible(entry.Severity))
+                continue;
+            filtered.Add(entry);
+        }
+        filtered.Reverse();
+
+        for (var i = 0; i < maxLabels; i++)
+        {
+            var label = _debugLogLabels[i];
+            if (label is null) continue;
+
+            if (i < filtered.Count)
+            {
+                var entry = filtered[i];
+                label.SetText(entry.ToSingleLineString());
+                label.SetFontColor(entry.Severity switch
+                {
+                    DebugLogSeverity.Error => Color.OrangeRed,
+                    DebugLogSeverity.Warning => Color.Khaki,
+                    _ => Color.LightGray
+                });
+                label.SetVisible(true);
+            }
+            else
+            {
+                label.SetVisible(false);
+            }
+        }
+    }
+
+    private bool IsSeverityVisible(DebugLogSeverity severity)
+    {
+        return severity switch
+        {
+            DebugLogSeverity.Error => _showDebugErrors,
+            DebugLogSeverity.Warning => _showDebugWarnings,
+            _ => _showDebugInfo
+        };
+    }
+
+    private void EnsureLoadedContent()
+    {
+        if (_contentLoaded)
+            return;
+
+        var device = Core.GraphicsDevice;
+        if (device is null)
+            return;
+
+        if (_px is null)
+        {
+            _px = new Texture2D(device, 1, 1);
+            _px.SetData([Color.White]);
+        }
+
+        _font ??= Core.Content.Load<SpriteFont>("Fonts/DefaultFont");
+
+        _floorTex ??= TryLoadTexture("Images/Tiles/Tiles")
+                     ?? TryLoadTexture("Images/Tiles/Rock");
+        _wallTex ??= TryLoadTexture("Images/Tiles/Rock");
+        _brokenRockStages[0] ??= TryLoadTexture("Images/Tiles/BrokenRock1");
+        _brokenRockStages[1] ??= TryLoadTexture("Images/Tiles/BrokenRock2");
+        _brokenRockStages[2] ??= TryLoadTexture("Images/Tiles/BrokenRock3");
+        _brokenRockStages[3] ??= TryLoadTexture("Images/Tiles/BrokenRock4");
+        _doorTex ??= TryLoadTexture("Images/Tiles/DoorTop");
+        _doorOpenTex ??= TryLoadTexture("Images/Tiles/DoorTopRight");
+
+        _playerTex ??= GetPlayerTexture();
+
+        if (!_tileVariantsLoadAttempted)
+        {
+            _tileVariantsLoadAttempted = true;
+            _tileVariants[0] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show");
+            _tileVariants[1] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an");
+            _tileVariants[2] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w");
+            _tileVariants[3] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f");
+            _tileVariants[4] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun");
+            _tileVariants[5] = TryLoadTexture("Images/Tiles/RepeatingTiles/MarbleTile");
+        }
+
+        _contour ??= new ContourRenderer(device);
+
+        _contentLoaded = true;
+    }
+
+    private Texture2D? TryLoadTexture(string assetName)
+    {
+        try
+        {
+            return Core.Content.Load<Texture2D>(assetName);
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Log($"Failed to load texture '{assetName}': {ex.Message}", DebugLogSeverity.Warning);
+            return null;
+        }
+    }
+
+    private Texture2D? GetPlayerTexture()
+    {
+        var currentCharacter = _characterService.GetCurrentCharacter();
+        if (currentCharacter == null)
+        {
+            return TryLoadTexture("Images/Characters/Dwarf_transparent");
+        }
+
+        var imagePath = GetImagePathForCharacter(currentCharacter.Race, currentCharacter.Class);
+        var texture = TryLoadTexture(imagePath);
+
+        if (texture == null)
+        {
+            DebugLog.Log($"Character texture not found: {imagePath}, using fallback", DebugLogSeverity.Warning);
+            texture = TryLoadTexture("Images/Characters/Dwarf_transparent");
+        }
+
+        return texture;
+    }
+
+    private static string GetImagePathForCharacter(CharacterRace race, CharacterClass charClass)
+    {
+        return charClass switch
+        {
+            CharacterClass.Warrior => race switch
+            {
+                CharacterRace.Dwarf => "Images/Characters/DwarfWarriorBack",
+                CharacterRace.Elf => "Images/Characters/ElfWarriorBack",
+                CharacterRace.Human => "Images/Characters/HumanWarriorBack",
+                _ => "Images/Characters/DwarfWarriorBack"
+            },
+            CharacterClass.Wizard => "Images/Characters/Wizard",
+            _ => "Images/Characters/Wizard"
+        };
+    }
+
+    private void DrawDoorOverlays(SpriteBatch sb, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        if (_doorTex is null && _doorOpenTex is null)
+            return;
+
+        var tileLayer = _sessionController.Session.TileLayer;
+        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilState);
+        foreach (var tile in tileLayer.Tiles.Values)
+        {
+            if (tile.ObjectType != "Door")
+                continue;
+
+            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
+            if (tile.LayerDepth != currentExposed)
+                continue;
+
+            var tex = tile.IsOpen ? _doorOpenTex : _doorTex;
+            if (tex is null)
+                continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + (tile.GridX * _tileSize)),
+                (int)(origin.Y + (tile.GridY * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            sb.Draw(tex, r, Color.White);
+        }
+        sb.End();
+    }
+
+    private void DrawFloorHoles(SpriteBatch sb, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        var tileLayer = _sessionController.Session.TileLayer;
+        var exposedLayerDepth = _sessionController.Session.ExposedLayerDepth;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        var depthState = stencilState ?? DepthStencilState.None;
+        sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: depthState);
+        foreach (var tile in tileLayer.Tiles.Values)
+        {
+            if (tile.ObjectType != "Floor" && tile.ObjectType != "Wall" && tile.ObjectType != "Door" && tile.ObjectType != "BrokenRock")
+                continue;
+
+            var currentExposed = exposedLayerDepth[tile.GridY][tile.GridX];
+            if (tile.LayerDepth != currentExposed)
+                continue;
+
+            if (tile.LayerDepth == 0)
+                continue;
+
+            var brightness = MathF.Max(0.15f, 0.6f - (tile.LayerDepth * 0.25f));
+            var color = new Color(brightness, brightness, brightness);
+
+            var r = new Rectangle(
+                (int)(origin.X + (tile.GridX * _tileSize)),
+                (int)(origin.Y + (tile.GridY * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            var viewLayer = GetPlayerLayer();
+            var isMapLayer = _sessionController.Session.IsMapLayer(tile.LayerDepth);
+            if (tile.ObjectType == "BrokenRock")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    sb.Draw(brokenTex, r, color);
+            }
+            else if (isMapLayer && tile.ObjectType == "Floor" && tile.LayerDepth == viewLayer)
+            {
+                var layerVariant = _sessionController.Session.GetLayerTileVariant(tile.LayerDepth);
+                var variantTex = _tileVariants[layerVariant] ?? _wallTex;
+                if (variantTex is not null)
+                    sb.Draw(variantTex, r, color);
+            }
+            else if (isMapLayer && tile.ObjectType == "Floor")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    sb.Draw(brokenTex, r, color);
+            }
+            else if (!isMapLayer && tile.ObjectType == "Floor")
+            {
+                var brokenTex = _brokenRockStages[3] ?? _wallTex;
+                if (brokenTex is not null)
+                    sb.Draw(brokenTex, r, color);
+            }
+            else if (!isMapLayer && tile.ObjectType == "Wall")
+            {
+                var damageTex = GetRockDamageTexture(tile) ?? _wallTex;
+                if (damageTex is not null)
+                    sb.Draw(damageTex, r, color);
+            }
+            else
+            {
+                if (_wallTex is not null)
+                    sb.Draw(_wallTex, r, color);
+            }
+        }
+        sb.End();
+    }
+
+    private Texture2D? GetRockDamageTexture(DungeonTile tile)
+    {
+        if (tile.MaxDurability <= 0)
+            return _wallTex;
+
+        var percent = tile.Durability / tile.MaxDurability;
+        if (percent <= 0.25f)
+            return _brokenRockStages[3] ?? _wallTex;
+        if (percent <= 0.5f)
+            return _brokenRockStages[2] ?? _wallTex;
+        if (percent <= 0.75f)
+            return _brokenRockStages[1] ?? _wallTex;
+        if (percent <= 0.99f)
+            return _brokenRockStages[0] ?? _wallTex;
+
+        return _wallTex;
+    }
+
+    private void DrawTileDurability(SpriteBatch sb, Vector2 origin)
+    {
+        if (_font is null || !_showCellDebug)
+            return;
+
+        var tileLayer = _sessionController.Session.TileLayer;
+        var map = _world.Map;
+        if (tileLayer.Tiles.Count == 0)
+            return;
+
+        var targetLayer = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var isMapLayer = _sessionController.Session.IsMapLayer(targetLayer);
+
+        const float debugScale = 0.9f;
+        var lineHeight = _font.LineSpacing * debugScale;
+
+        sb.Begin();
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            var isWall = true;
+            if (isMapLayer && _sessionController.Session.GeneratedLayers[targetLayer])
+            {
+                var layerMap = _sessionController.Session.LevelMaps[targetLayer];
+                if (layerMap is not null)
+                    isWall = layerMap.Sample(x, y) > 0f;
+            }
+
+            var textColor = isMapLayer
+                ? (isWall ? Color.Yellow : Color.LimeGreen)
+                : Color.OrangeRed;
+
+            var pos = new Vector2(
+                origin.X + (x * _tileSize) + 2,
+                origin.Y + (y * _tileSize) + 2);
+
+            sb.DrawString(_font, $"L{targetLayer}", pos, textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+
+            if (tileLayer.TryGetTile(x, y, targetLayer, out var tile))
+            {
+                var durText = $"{tile.Durability:0}";
+                sb.DrawString(_font, durText, new Vector2(pos.X, pos.Y + lineHeight), textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
+            }
+        }
+        sb.End();
+    }
+
+    private void UpdateHoverTile(MouseState mouse)
+    {
+        var map = _world.Map;
+        var worldX = (mouse.X + _cameraPx.X) / _tileSize;
+        var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+        var x = (int)MathF.Floor(worldX);
+        var y = (int)MathF.Floor(worldY);
+
+        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+        {
+            _hoverTile = null;
+            return;
+        }
+
+        _hoverTile = (x, y);
+    }
+
+    private void DrawAttackFocus(SpriteBatch sb, Vector2 origin, DepthStencilState? stencilState = null)
+    {
+        if (_px is null || _hoverTile is null)
+            return;
+
+        var (x, y) = _hoverTile.Value;
+        var r = new Rectangle(
+            (int)(origin.X + (x * _tileSize)),
+            (int)(origin.Y + (y * _tileSize)),
+            (int)_tileSize,
+            (int)_tileSize);
+
+        const int border = 2;
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.Draw(_px, new Rectangle(r.X, r.Y, r.Width, border), Color.Red);
+        sb.Draw(_px, new Rectangle(r.X, r.Bottom - border, r.Width, border), Color.Red);
+        sb.Draw(_px, new Rectangle(r.X, r.Y, border, r.Height), Color.Red);
+        sb.Draw(_px, new Rectangle(r.Right - border, r.Y, border, r.Height), Color.Red);
+        sb.End();
+    }
+
+    private int GetPlayerLayer()
+    {
+        return _sessionController.PlayerLayer;
+    }
+
+    private void DrawLayerDebugView(SpriteBatch sb, Vector2 origin, int layerDepth)
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var clampedLayer = Math.Clamp(layerDepth, 0, maxLayer);
+
+        if (!session.GeneratedLayers[clampedLayer])
+            session.GenerateLayer(clampedLayer);
+
+        var map = session.LevelMaps[clampedLayer];
+        if (map is null)
+            return;
+
+        var isMapLayer = session.IsMapLayer(clampedLayer);
+        var layerVariant = session.GetLayerTileVariant(clampedLayer);
+        var floorTex = isMapLayer
+            ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex)
+            : (_brokenRockStages[3] ?? _wallTex ?? _floorTex);
+        var wallTex = _wallTex ?? _floorTex;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            var solid = map.Sample(x, y) > 0f;
+            var tex = solid ? wallTex : floorTex;
+            if (!solid && session.TileLayer.TryGetTile(x, y, clampedLayer, out var overrideTile) && overrideTile.ObjectType == "BrokenRock")
+                tex = _brokenRockStages[3] ?? wallTex;
+            if (tex is null)
+                continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + (x * _tileSize)),
+                (int)(origin.Y + (y * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            sb.Draw(tex, r, Color.White);
+        }
+        sb.End();
+    }
+
+    private List<string> GetDebugLayerInfo()
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var currentLayer = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var layerVariant = session.GetLayerTileVariant(currentLayer);
+        var variantName = session.GetLayerTileVariantName(currentLayer);
+        var map = session.LevelMaps[currentLayer];
+        var tileCount = map is null ? 0 : map.Width * map.Height;
+        var layerType = session.IsMapLayer(currentLayer) ? "Map" : "Rock";
+
+        return new List<string>
+        {
+            $"View Layer: {currentLayer}/{maxLayer}",
+            $"Type: {layerType}",
+            $"Texture: {variantName} (#{layerVariant})",
+            $"Tiles: {tileCount}"
+        };
+    }
+}
