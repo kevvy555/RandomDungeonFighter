@@ -1,5 +1,5 @@
-using System;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
@@ -186,7 +186,7 @@ public sealed class DungeonGenerationController
             MaxRockLayersPerLevel: MaxRockLayersPerLevel);
     }
 
-    public DungeonSessionConfig StartSession(Guid characterId, int seed)
+    public DungeonSessionConfig StartSession(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
         DungeonSessionStore.StartNew(characterId, config);

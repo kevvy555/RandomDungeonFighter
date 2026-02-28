@@ -9,12 +9,13 @@ namespace RandomDungeonFighter.DAL.Storage;
 
 /// <summary>
 /// Local file-based storage client for desktop game.
-/// Stores character data and game settings in JSON files in the AppData directory.
+/// Stores character data, items, and game settings in JSON files in the AppData directory.
 /// </summary>
 public sealed class DesktopStorageClient
 {
     private readonly string _appDataPath;
     private readonly SemaphoreSlim _characterGate = new(1, 1);
+    private readonly SemaphoreSlim _itemGate = new(1, 1);
     private readonly SemaphoreSlim _settingsGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -22,6 +23,7 @@ public sealed class DesktopStorageClient
     };
 
     private string CharacterFilePath => Path.Combine(_appDataPath, "characters.json");
+    private string ItemsFilePath => Path.Combine(_appDataPath, "items.json");
     private string SettingsFilePath => Path.Combine(_appDataPath, "settings.json");
 
     public DesktopStorageClient()
@@ -85,6 +87,52 @@ public sealed class DesktopStorageClient
         finally
         {
             _characterGate.Release();
+        }
+    }
+
+    // ========== Items Storage ==========
+
+    public async Task<ItemsDocument> LoadItemsAsync(CancellationToken cancellationToken = default)
+    {
+        await _itemGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!File.Exists(ItemsFilePath))
+                return new ItemsDocument();
+
+            await using var stream = File.OpenRead(ItemsFilePath);
+            return (await JsonSerializer.DeserializeAsync<ItemsDocument>(stream, JsonOptions, cancellationToken))
+                   ?? new ItemsDocument();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error loading items: {ex.Message}");
+            return new ItemsDocument();
+        }
+        finally
+        {
+            _itemGate.Release();
+        }
+    }
+
+    public async Task SaveItemsAsync(ItemsDocument doc, CancellationToken cancellationToken = default)
+    {
+        await _itemGate.WaitAsync(cancellationToken);
+        try
+        {
+            EnsureStorageDirectory();
+            await using var stream = File.Create(ItemsFilePath);
+            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"Items saved to {ItemsFilePath}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving items: {ex.Message}");
+            throw;
+        }
+        finally
+        {
+            _itemGate.Release();
         }
     }
 

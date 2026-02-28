@@ -1,5 +1,7 @@
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.World;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using System;
 using System.Collections.Generic;
@@ -8,7 +10,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
 
 public sealed class DungeonSession
 {
-    public Guid CharacterId { get; }
+    public EntityId CharacterId { get; }
 
     public DungeonSessionConfig Config { get; }
 
@@ -86,7 +88,7 @@ public sealed class DungeonSession
     ];
 
     public DungeonSession(
-        Guid characterId,
+        EntityId characterId,
         DungeonSessionConfig config,
         DungeonDensityMap map,
         DungeonMap tileMap,
@@ -166,7 +168,7 @@ public sealed class DungeonSession
         return TileVariantNames[variant];
     }
 
-    public static DungeonSession Create(Guid characterId, DungeonSessionConfig config)
+    public static DungeonSession Create(EntityId characterId, DungeonSessionConfig config)
     {
         var rng = new Random(config.Seed);
         var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
@@ -325,7 +327,8 @@ public sealed class DungeonSession
         }
 
         var start = DungeonSpawn.FindFirstFloor(baseLayerMap);
-        var world = new DungeonWorld(primaryMap, start.X + 0.5f, start.Y + 0.5f);
+        var player = WorldAdapter.CreateEntity(characterId, start.X + 0.5f, start.Y + 0.5f);
+        var world = new DungeonWorld(primaryMap, player);
 
         return new DungeonSession(
             characterId,

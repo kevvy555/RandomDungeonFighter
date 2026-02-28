@@ -1,8 +1,9 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Commands;
+using RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -14,16 +15,31 @@ public sealed class CharacterService
 {
     private readonly ICharacterStore _store;
     private readonly ItemStorageService _itemStorage;
+    private readonly CommandDispatcher _dispatcher;
     private Character? _currentCharacter;
 
     public Character? CurrentCharacter => _currentCharacter;
     public ItemStorageService ItemStorage => _itemStorage;
+    public CommandDispatcher Dispatcher => _dispatcher;
 
     public CharacterService(ICharacterStore store, ItemStorageService itemStorage)
     {
         _store = store;
         _itemStorage = itemStorage;
+
+        var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage);
+        var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter);
+
+        _dispatcher = new CommandDispatcher();
+        _dispatcher.Register<AddItemToInventoryCommand>(inventoryHandler.HandleAdd);
+        _dispatcher.Register<RemoveItemFromInventoryCommand>(inventoryHandler.HandleRemove);
+        _dispatcher.Register<StoreItemCommand>(inventoryHandler.HandleStore);
+        _dispatcher.Register<EquipItemCommand>(equipmentHandler.HandleEquip);
+        _dispatcher.Register<UnequipItemCommand>(equipmentHandler.HandleUnequip);
     }
+
+    private Character? ResolveCharacter(EntityId id)
+        => _currentCharacter?.Id == id ? _currentCharacter : null;
 
     public async Task<bool> AnyCharactersAsync(CancellationToken cancellationToken = default)
     {
@@ -43,7 +59,7 @@ public sealed class CharacterService
 
         var created = new Character
         {
-            Id = Guid.NewGuid(),
+            Id = EntityId.New(),
             Name = name
         };
 
@@ -67,11 +83,9 @@ public sealed class CharacterService
         if (_currentCharacter == null)
             return false;
 
-        if (_currentCharacter.InventoryItemIds.Contains(itemId))
-            return false;
-
-        _currentCharacter.InventoryItemIds.Add(itemId);
-        return true;
+        var result = _dispatcher.Dispatch<InventoryCommandResult>(
+            new AddItemToInventoryCommand(_currentCharacter.Id, itemId));
+        return result.Success;
     }
 
     public bool RemoveItemFromInventory(EntityId itemId)
@@ -79,7 +93,9 @@ public sealed class CharacterService
         if (_currentCharacter == null)
             return false;
 
-        return _currentCharacter.InventoryItemIds.Remove(itemId);
+        var result = _dispatcher.Dispatch<InventoryCommandResult>(
+            new RemoveItemFromInventoryCommand(_currentCharacter.Id, itemId));
+        return result.Success;
     }
 
     /// <summary>
@@ -88,14 +104,15 @@ public sealed class CharacterService
     /// </summary>
     public bool StoreItemForCurrentCharacter(ItemInstance item)
     {
-        _itemStorage.StoreItem(item);
-
         if (_currentCharacter == null)
+        {
+            _itemStorage.StoreItem(item);
             return false;
+        }
 
-        item.OwnerCharacterId = new EntityId(_currentCharacter.Id);
-        AddItemToInventory(item.ItemId);
-        return true;
+        var result = _dispatcher.Dispatch<StoreItemCommandResult>(
+            new StoreItemCommand(_currentCharacter.Id, item));
+        return result.Success;
     }
 
     /// <summary>
@@ -107,7 +124,7 @@ public sealed class CharacterService
             return [];
 
         var items = new List<ItemInstance>();
-        foreach (var itemId in character.InventoryItemIds)
+        foreach (var itemId in character.Inventory.ItemIds)
         {
             var item = _itemStorage.GetItem(itemId);
             if (item != null)

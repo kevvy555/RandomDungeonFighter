@@ -1,8 +1,7 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Models;
 
@@ -19,7 +18,7 @@ public enum CharacterClass
     Warrior
 }
 
-public sealed class Character : WorldObjectBase
+public sealed class Character : GameEntity
 {
     // Existing gameplay properties
     public CharacterRace Race { get; set; } = CharacterRace.Human;
@@ -44,19 +43,16 @@ public sealed class Character : WorldObjectBase
         ["CraftingSkill"] = 5.0
     };
 
-    // Items system integration - Inventory (simple for now)
-    public List<EntityId> EquippedItemIds { get; } = new();
-    public List<EntityId> InventoryItemIds { get; } = new();
+    // Items system integration - Inventory & Equipment
+    public Inventory Inventory { get; } = new();
+    public Equipment Equipment { get; } = new();
 
     /// <summary>
     /// Converts this gameplay character to the minimal CharacterInstance used by items validation.
     /// </summary>
     public CharacterInstance ToItemsCharacter()
     {
-        // Use existing Guid ID
-        var entityId = new EntityId(this.Id);
-
-        var itemsChar = new CharacterInstance(entityId)
+        var itemsChar = new CharacterInstance(this.Id)
         {
             LifeforceCurrent = this.LifeforceCurrent,
             LifeforceMax = this.LifeforceMax,

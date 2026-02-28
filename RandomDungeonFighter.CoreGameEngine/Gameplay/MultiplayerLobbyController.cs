@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -28,7 +29,7 @@ public sealed class MultiplayerLobbyController
     public CharactersDocument? Characters => _characters;
     public Task? LoadTask => _loadTask;
 
-    public Guid SelectedCharacterId { get; private set; }
+    public EntityId SelectedCharacterId { get; private set; }
     public string SelectedCharacterName { get; private set; } = "Player";
     public int SelectedCharacterIndex { get; private set; }
     public int SelectedGameIndex { get; private set; }

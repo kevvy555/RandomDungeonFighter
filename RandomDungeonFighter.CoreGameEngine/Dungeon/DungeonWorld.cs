@@ -1,4 +1,5 @@
 using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.World;
 
 namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
 
@@ -6,18 +7,17 @@ public sealed class DungeonWorld
 {
     public DungeonDensityMap Map { get; }
 
-    public float PlayerX { get; private set; }
-    public float PlayerY { get; private set; }
-
-    public float CollisionRadiusTiles { get; set; } = 0.35f;
+    /// <summary>
+    /// The player's simulation entity — owns position and collision radius.
+    /// </summary>
+    public CharacterEntity Player { get; }
 
     private float[] _distanceToWall;
 
-    public DungeonWorld(DungeonDensityMap map, float startX, float startY)
+    public DungeonWorld(DungeonDensityMap map, CharacterEntity player)
     {
         Map = map;
-        PlayerX = startX;
-        PlayerY = startY;
+        Player = player ?? throw new ArgumentNullException(nameof(player));
 
         _distanceToWall = BuildDistanceField(map);
     }
@@ -35,7 +35,7 @@ public sealed class DungeonWorld
     public bool IsWalkable(float x, float y)
     {
         var dist = SampleDistanceToWall(x, y);
-        return dist > CollisionRadiusTiles;
+        return dist > Player.CollisionRadius;
     }
 
     public bool TryMove(float dx, float dy)
@@ -43,14 +43,14 @@ public sealed class DungeonWorld
         if (dx == 0 && dy == 0)
             return false;
 
-        var nx = PlayerX + dx;
-        var ny = PlayerY + dy;
+        var nx = Player.X + dx;
+        var ny = Player.Y + dy;
 
         if (!IsWalkable(nx, ny))
             return false;
 
-        PlayerX = nx;
-        PlayerY = ny;
+        Player.X = nx;
+        Player.Y = ny;
         return true;
     }
 

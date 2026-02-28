@@ -252,8 +252,8 @@ public sealed class GameScreen : IScreen
 
         // Camera tries to center the player, but clamps to the map bounds.
         var playerCenterPx = new Vector2(
-            (_world.PlayerX + 0.5f) * _tileSize,
-            (_world.PlayerY + 0.5f) * _tileSize);
+            (_world.Player.X + 0.5f) * _tileSize,
+            (_world.Player.Y + 0.5f) * _tileSize);
 
         var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
         var maxCam = new Vector2(
@@ -295,8 +295,8 @@ public sealed class GameScreen : IScreen
             {
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp);
                 var playerRect = new Rectangle(
-                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
                     (int)(_tileSize * _playerSizeMultiplier),
                     (int)(_tileSize * _playerSizeMultiplier));
 
@@ -323,8 +323,8 @@ public sealed class GameScreen : IScreen
             // Player still drawn as sprite in world-space.
             spriteBatch.Begin(samplerState: SamplerState.PointClamp);
             var pr = new Rectangle(
-                (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
                 (int)(_tileSize * _playerSizeMultiplier),
                 (int)(_tileSize * _playerSizeMultiplier));
 
@@ -511,8 +511,8 @@ public sealed class GameScreen : IScreen
             {
                 spriteBatch.Begin(samplerState: SamplerState.PointClamp);
                 var playerRect = new Rectangle(
-                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
                     (int)(_tileSize * _playerSizeMultiplier),
                     (int)(_tileSize * _playerSizeMultiplier));
 
@@ -593,8 +593,8 @@ public sealed class GameScreen : IScreen
             if (_showPlayer)
             {
                 var pr = new Rectangle(
-                    (int)(origin.X + (_world.PlayerX * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-                    (int)(origin.Y + (_world.PlayerY * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
+                    (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
                     (int)(_tileSize * _playerSizeMultiplier),
                     (int)(_tileSize * _playerSizeMultiplier));
 

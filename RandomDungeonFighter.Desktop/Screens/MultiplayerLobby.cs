@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.Desktop.UI;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,7 +20,7 @@ namespace RandomDungeonFighter.Desktop.Screens;
 public sealed class MultiplayerLobby : IScreen
 {
     private readonly SpriteFont? _font;
-    private readonly Action<Guid> _startDungeonGeneration;
+    private readonly Action<EntityId> _startDungeonGeneration;
     private readonly MultiplayerLobbyController _controller;
     private readonly ControlDrawer _controlDrawer = new();
     private readonly MouseManager _mouse = new();
@@ -41,7 +42,7 @@ public sealed class MultiplayerLobby : IScreen
     private Rectangle _leaveButtonRect;
     private Rectangle _retryButtonRect;
 
-    public MultiplayerLobby(ICharacterStore characterStore, SpriteFont? font, MultiplayerManager multiplayer, Action<Guid> startDungeonGeneration)
+    public MultiplayerLobby(ICharacterStore characterStore, SpriteFont? font, MultiplayerManager multiplayer, Action<EntityId> startDungeonGeneration)
     {
         _font = font;
         _startDungeonGeneration = startDungeonGeneration;

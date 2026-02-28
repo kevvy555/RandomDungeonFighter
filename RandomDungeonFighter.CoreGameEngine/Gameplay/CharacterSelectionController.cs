@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -82,7 +83,7 @@ public sealed class CharacterSelectionController
 
         var newChar = new Character
         {
-            Id = Guid.NewGuid(),
+            Id = EntityId.New(),
             Name = name.Trim(),
             Race = race,
             Class = charClass

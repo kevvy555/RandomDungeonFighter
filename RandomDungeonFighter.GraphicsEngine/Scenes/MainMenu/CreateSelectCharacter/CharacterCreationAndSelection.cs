@@ -291,7 +291,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         _inventoryTable.Clear();
 
         var character = _controller?.SelectedCharacter;
-        if (character == null || character.InventoryItemIds.Count == 0)
+        if (character == null || character.Inventory.Count == 0)
         {
             var noItemsLabel = new Label("No items yet", _font22Style);
             noItemsLabel.SetColor(Color.Gray);

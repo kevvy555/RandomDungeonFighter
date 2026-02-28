@@ -29,7 +29,7 @@ public sealed class GameSessionController
 
     public void SetCollisionRadius(float radiusTiles)
     {
-        World.CollisionRadiusTiles = radiusTiles;
+        World.Player.CollisionRadius = radiusTiles;
     }
 
     public void Update(DungeonInputState input, float deltaSeconds)
@@ -40,14 +40,14 @@ public sealed class GameSessionController
         UpdateActiveLayerMap();
         UpdateFacing(input);
         DungeonMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
-        _multiplayer.UpdateLocalPlayer(World.PlayerX, World.PlayerY);
+        _multiplayer.UpdateLocalPlayer(World.Player.X, World.Player.Y);
     }
 
     public bool TryChangePlayerLayer(int delta)
     {
         var map = World.Map;
-        var x = (int)MathF.Floor(World.PlayerX);
-        var y = (int)MathF.Floor(World.PlayerY);
+        var x = (int)MathF.Floor(World.Player.X);
+        var y = (int)MathF.Floor(World.Player.Y);
         if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
             return false;
 
@@ -74,8 +74,8 @@ public sealed class GameSessionController
     private void UpdateActiveLayerMap()
     {
         var map = World.Map;
-        var x = (int)MathF.Floor(World.PlayerX);
-        var y = (int)MathF.Floor(World.PlayerY);
+        var x = (int)MathF.Floor(World.Player.X);
+        var y = (int)MathF.Floor(World.Player.Y);
         if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
             return;
 
@@ -145,8 +145,8 @@ public sealed class GameSessionController
         // Floor tiles can only be destroyed if adjacent to the player
         if (tile.ObjectType == "Floor")
         {
-            var playerX = (int)MathF.Floor(World.PlayerX);
-            var playerY = (int)MathF.Floor(World.PlayerY);
+            var playerX = (int)MathF.Floor(World.Player.X);
+            var playerY = (int)MathF.Floor(World.Player.Y);
 
             // Check if tile is adjacent (within 1 tile in any direction, including diagonals)
             var distX = MathF.Abs(tx - playerX);
@@ -389,8 +389,8 @@ public sealed class GameSessionController
 
     public (int X, int Y) GetFacingTile()
     {
-        var x = (int)MathF.Floor(World.PlayerX);
-        var y = (int)MathF.Floor(World.PlayerY);
+        var x = (int)MathF.Floor(World.Player.X);
+        var y = (int)MathF.Floor(World.Player.Y);
 
         return Facing switch
         {

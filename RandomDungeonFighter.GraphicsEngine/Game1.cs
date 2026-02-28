@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
+using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
@@ -88,10 +89,14 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _processingService = new Stage1ProcessingService();
 
                 // Initialize character services (includes item storage)
-                var itemStorage = new ItemStorageService();
                 _desktopStorage = new DesktopStorageClient();
                 _characterStore = new LocalCharacterStore(_desktopStorage);
+                var itemStore = new LocalItemStore(_desktopStorage);
+                var itemStorage = new ItemStorageService(itemStore);
                 _characterService = new CharacterService(_characterStore, itemStorage);
+
+                // Load persisted items
+                _ = itemStorage.LoadAsync();
 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -255,15 +260,20 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             System.Diagnostics.Debug.WriteLine($"Item completed: {item.ItemId}");
 
-            // Store and assign to current character via CharacterService
-            var assigned = _characterService.StoreItemForCurrentCharacter(item);
-            if (assigned)
+            var currentChar = _characterService.GetCurrentCharacter();
+            if (currentChar != null)
             {
-                var currentChar = _characterService.GetCurrentCharacter();
-                System.Diagnostics.Debug.WriteLine($"Item {item.ItemId} added to {currentChar!.Name}'s inventory");
+                var result = _characterService.Dispatcher.Dispatch<StoreItemCommandResult>(
+                    new StoreItemCommand(currentChar.Id, item));
+
+                if (result.Success)
+                    System.Diagnostics.Debug.WriteLine($"Item {item.ItemId} added to {currentChar.Name}'s inventory");
+                else
+                    System.Diagnostics.Debug.WriteLine($"Store failed: {result.Error}");
             }
             else
             {
+                _characterService.ItemStorage.StoreItem(item);
                 System.Diagnostics.Debug.WriteLine("No current character set - item stored but not assigned");
             }
 

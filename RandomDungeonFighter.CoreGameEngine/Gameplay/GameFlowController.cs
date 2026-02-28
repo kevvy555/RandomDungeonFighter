@@ -1,4 +1,4 @@
-using System;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -7,7 +7,7 @@ public sealed class GameFlowController
 {
     private readonly CharacterService _characterService;
     private GameFlowState _state = new(GameFlowScreen.MainMenu);
-    private Guid? _lastDungeonCharacterId;
+    private EntityId? _lastDungeonCharacterId;
     private GameFlowScreen _lastDungeonReturnScreen = GameFlowScreen.MainMenu;
 
     public GameFlowController(CharacterService characterService)
@@ -40,7 +40,7 @@ public sealed class GameFlowController
         SetState(new GameFlowState(GameFlowScreen.MultiplayerLobby));
     }
 
-    public void GoToDungeonGeneration(Guid characterId, GameFlowScreen returnScreen)
+    public void GoToDungeonGeneration(EntityId characterId, GameFlowScreen returnScreen)
     {
         _lastDungeonCharacterId = characterId;
         _lastDungeonReturnScreen = returnScreen;
