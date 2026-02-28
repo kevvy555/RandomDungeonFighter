@@ -268,7 +268,7 @@ public sealed class MultiplayerLobbyScene : BaseScene
             return;
         }
 
-        if (_controller.Characters.Characters.Count == 0)
+        if (_controller.Characters.Count == 0)
         {
             var emptyLabel = new Label("No characters found — create one first", _font22Style);
             emptyLabel.SetColor(Color.Gray);
@@ -276,9 +276,9 @@ public sealed class MultiplayerLobbyScene : BaseScene
             return;
         }
 
-        for (var i = 0; i < _controller.Characters.Characters.Count; i++)
+        for (var i = 0; i < _controller.Characters.Count; i++)
         {
-            var character = _controller.Characters.Characters[i];
+            var character = _controller.Characters[i];
             var index = i;
             var isSelected = i == _controller.SelectedCharacterIndex;
 

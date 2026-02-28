@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -15,7 +16,7 @@ public sealed class MultiplayerLobbyController
     private readonly MultiplayerManager _multiplayer;
 
     private Task? _loadTask;
-    private CharactersDocument? _characters;
+    private List<Character>? _characters;
 
     public MultiplayerLobbyController(ICharacterStore characterStore, MultiplayerManager multiplayer)
     {
@@ -26,7 +27,7 @@ public sealed class MultiplayerLobbyController
     }
 
     public string Status { get; private set; }
-    public CharactersDocument? Characters => _characters;
+    public IReadOnlyList<Character>? Characters => _characters;
     public Task? LoadTask => _loadTask;
 
     public EntityId SelectedCharacterId { get; private set; }
@@ -52,19 +53,19 @@ public sealed class MultiplayerLobbyController
 
     public void MoveCharacterSelection(int delta)
     {
-        if (_characters is null || _characters.Characters.Count == 0)
+        if (_characters is null || _characters.Count == 0)
             return;
 
-        SelectedCharacterIndex = Math.Clamp(SelectedCharacterIndex + delta, 0, _characters.Characters.Count - 1);
+        SelectedCharacterIndex = Math.Clamp(SelectedCharacterIndex + delta, 0, _characters.Count - 1);
         UpdateSelectedCharacter();
     }
 
     public void SelectCharacterAt(int index)
     {
-        if (_characters is null || _characters.Characters.Count == 0)
+        if (_characters is null || _characters.Count == 0)
             return;
 
-        SelectedCharacterIndex = Math.Clamp(index, 0, _characters.Characters.Count - 1);
+        SelectedCharacterIndex = Math.Clamp(index, 0, _characters.Count - 1);
         UpdateSelectedCharacter();
     }
 
@@ -111,8 +112,8 @@ public sealed class MultiplayerLobbyController
         try
         {
             var doc = await _characterStore.GetAsync();
-            _characters = doc;
-            Status = _characters.Characters.Count > 0 ? "Ready" : "No characters found - create one in Character Selection";
+            _characters = doc.Characters.Select(dto => dto.ToDomain()).ToList();
+            Status = _characters.Count > 0 ? "Ready" : "No characters found - create one in Character Selection";
             UpdateSelectedCharacter();
         }
         catch (Exception ex)
@@ -124,11 +125,11 @@ public sealed class MultiplayerLobbyController
 
     private void UpdateSelectedCharacter()
     {
-        if (_characters is null || _characters.Characters.Count == 0)
+        if (_characters is null || _characters.Count == 0)
             return;
 
-        SelectedCharacterIndex = Math.Clamp(SelectedCharacterIndex, 0, _characters.Characters.Count - 1);
-        var selected = _characters.Characters[SelectedCharacterIndex];
+        SelectedCharacterIndex = Math.Clamp(SelectedCharacterIndex, 0, _characters.Count - 1);
+        var selected = _characters[SelectedCharacterIndex];
         SelectedCharacterId = selected.Id;
         SelectedCharacterName = selected.Name;
     }

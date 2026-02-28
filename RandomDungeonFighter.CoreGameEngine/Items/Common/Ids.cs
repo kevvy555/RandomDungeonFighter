@@ -11,6 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
         public override string ToString() => Value.ToString("D");
     }
 
+    [JsonConverter(typeof(DefinitionIdJsonConverter))]
     public readonly record struct DefinitionId(string Value)
     {
         public override string ToString() => Value;
@@ -31,6 +32,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
         }
 
         public override void Write(Utf8JsonWriter writer, EntityId value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue(value.Value);
+        }
+    }
+
+    /// <summary>
+    /// Serializes <see cref="DefinitionId"/> as a plain string for JSON compatibility.
+    /// </summary>
+    public sealed class DefinitionIdJsonConverter : JsonConverter<DefinitionId>
+    {
+        public override DefinitionId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return new DefinitionId(reader.GetString() ?? string.Empty);
+        }
+
+        public override void Write(Utf8JsonWriter writer, DefinitionId value, JsonSerializerOptions options)
         {
             writer.WriteStringValue(value.Value);
         }

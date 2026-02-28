@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
@@ -34,9 +35,8 @@ namespace RandomDungeonFighter.GraphicsEngine
     {
         // Services
         private StubPartDefinitionService _partService;
-        private StubMaterialDefinitionService _materialService;
         private TemplateStorageService _templateStorage;
-        private StubDefinitionStore _definitionStore;
+        private IDefinitionStore _definitionStore;
         
         // Core item assembly services
         private IItemAssemblyService _assemblyService;
@@ -85,9 +85,17 @@ namespace RandomDungeonFighter.GraphicsEngine
             try
             {
                 _partService = new StubPartDefinitionService();
-                _materialService = new StubMaterialDefinitionService();
                 _templateStorage = new TemplateStorageService();
-                _definitionStore = new StubDefinitionStore(_partService, _materialService);
+
+                // Load game definitions from JSON (seed on first run)
+                var defStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
+                var defDoc = defStorage.Load();
+                if (defDoc.Materials.Count == 0)
+                {
+                    defDoc = GameDataSeeder.CreateSeedDocument();
+                    defStorage.Save(defDoc);
+                }
+                _definitionStore = new GameDefinitionStore(defDoc, _partService);
                 
                 // Initialize Core services
                 _assemblyService = new ItemAssemblyService();

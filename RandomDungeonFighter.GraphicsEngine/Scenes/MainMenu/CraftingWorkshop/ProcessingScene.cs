@@ -6,6 +6,7 @@ using Nez.Sprites;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
@@ -110,7 +111,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             if (_defs == null)
             {
-                _defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+                var defStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
+                var defDoc = defStorage.Load();
+                if (defDoc.Materials.Count == 0)
+                {
+                    defDoc = GameDataSeeder.CreateSeedDocument();
+                    defStorage.Save(defDoc);
+                }
+                _defs = new GameDefinitionStore(defDoc, new StubPartDefinitionService());
             }
 
             _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");

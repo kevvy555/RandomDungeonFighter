@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -37,16 +38,38 @@ public sealed class CharacterSelectionController
     {
         try
         {
+            await _characterService.ItemStorage.LoadAsync();
+
             var doc = await _characterStore.GetAsync();
             _characters.Clear();
             if (doc.Characters is not null)
-                _characters.AddRange(doc.Characters);
+                _characters.AddRange(doc.Characters.Select(dto => dto.ToDomain()));
             System.Diagnostics.Debug.WriteLine($"Loaded {_characters.Count} characters");
+
+            HydrateInventories();
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
             _characters.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds each character's in-memory Inventory from persisted items
+    /// that have a matching OwnerCharacterId.
+    /// </summary>
+    private void HydrateInventories()
+    {
+        var itemStorage = _characterService.ItemStorage;
+        foreach (var character in _characters)
+        {
+            var ownedItems = itemStorage.GetItemsForCharacter(character.Id);
+            foreach (var item in ownedItems)
+                character.Inventory.Add(item.ItemId);
+
+            if (ownedItems.Count > 0)
+                System.Diagnostics.Debug.WriteLine($"Hydrated {ownedItems.Count} inventory items for {character.Name}");
         }
     }
 
@@ -94,7 +117,7 @@ public sealed class CharacterSelectionController
 
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.ToList() };
+            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
             await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character saved");
 
@@ -126,7 +149,7 @@ public sealed class CharacterSelectionController
 
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.ToList() };
+            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
             await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character updated and saved");
             return true;
@@ -157,7 +180,7 @@ public sealed class CharacterSelectionController
 
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.ToList() };
+            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
             await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character deleted and saved");
 

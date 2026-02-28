@@ -1,0 +1,384 @@
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Models;
+
+namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
+{
+    /// <summary>
+    /// Provides seed data for game definitions. Used by GameDefinitionStore
+    /// to populate definition files on first run. Once the file exists,
+    /// it becomes the authoritative source (hand-editable).
+    /// </summary>
+    public static class GameDataSeeder
+    {
+        public static GameDefinitionsDocument CreateSeedDocument()
+        {
+            return new GameDefinitionsDocument
+            {
+                Materials = SeedMaterials(),
+                Recipes = SeedRecipes(),
+                Stations = SeedStations(),
+                HardLimits = DefaultHardLimits.Create()
+            };
+        }
+
+        private static List<MaterialDef> SeedMaterials()
+        {
+            return
+            [
+                // Raw Materials (for processing)
+                new MaterialDef(
+                    Id: new DefinitionId("mat_iron_ore"),
+                    DisplayName: "Iron Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 5.2, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 35.0, InherentEssence: 12.0),
+                    IconPath: "01_Raw_Iron_Ore"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_ogre_bone"),
+                    DisplayName: "Ogre Bone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.2, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.3,
+                        MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 55.0, InherentEssence: 28.0),
+                    IconPath: "OgreBone"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_sand"),
+                    DisplayName: "Sand",
+                    BaseProps: new MaterialProps(
+                        Density: 1.6, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.0,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 1.0),
+                    IconPath: "Sand"),
+
+                // Metals
+                new MaterialDef(
+                    Id: new DefinitionId("mat_iron"),
+                    DisplayName: "Iron",
+                    BaseProps: new MaterialProps(
+                        Density: 7.8, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
+                        MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 5.0),
+                    IconPath: "05_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_steel"),
+                    DisplayName: "Steel",
+                    BaseProps: new MaterialProps(
+                        Density: 7.9, StructuralStrength: 0.9, Durability: 0.9, Flexibility: 0.4,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.3, Stability: 70.0, InherentEssence: 3.0),
+                    IconPath: "07_Steel_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_mithril"),
+                    DisplayName: "Mithril",
+                    BaseProps: new MaterialProps(
+                        Density: 3.5, StructuralStrength: 1.0, Durability: 1.0, Flexibility: 0.6,
+                        MagicalAffinity: 0.8, MagicalConductivity: 0.9, Stability: 80.0, InherentEssence: 25.0),
+                    IconPath: "Mithril"),
+
+                // Organic
+                new MaterialDef(
+                    Id: new DefinitionId("mat_wood_oak"),
+                    DisplayName: "Oak Wood",
+                    BaseProps: new MaterialProps(
+                        Density: 0.7, StructuralStrength: 0.4, Durability: 0.5, Flexibility: 0.5,
+                        MagicalAffinity: 0.3, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 8.0),
+                    IconPath: "Oakwood"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_wood_ash"),
+                    DisplayName: "Ash Wood",
+                    BaseProps: new MaterialProps(
+                        Density: 0.65, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.7,
+                        MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 45.0, InherentEssence: 10.0),
+                    IconPath: "AshWood"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_leather"),
+                    DisplayName: "Leather",
+                    BaseProps: new MaterialProps(
+                        Density: 0.9, StructuralStrength: 0.3, Durability: 0.6, Flexibility: 0.8,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.1, Stability: 35.0, InherentEssence: 2.0),
+                    IconPath: "Leather"),
+
+                // Exotic
+                new MaterialDef(
+                    Id: new DefinitionId("mat_dragonbone"),
+                    DisplayName: "Dragon Bone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.5, StructuralStrength: 0.8, Durability: 0.9, Flexibility: 0.4,
+                        MagicalAffinity: 0.7, MagicalConductivity: 0.6, Stability: 75.0, InherentEssence: 50.0),
+                    IconPath: "DragonBone"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crystal"),
+                    DisplayName: "Crystal",
+                    BaseProps: new MaterialProps(
+                        Density: 2.6, StructuralStrength: 0.5, Durability: 0.4, Flexibility: 0.1,
+                        MagicalAffinity: 1.0, MagicalConductivity: 1.0, Stability: 30.0, InherentEssence: 100.0),
+                    IconPath: "Crystal"),
+
+                // Processed Materials (outputs from crafting recipes)
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_iron_ore"),
+                    DisplayName: "Crushed Iron Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 5.1, StructuralStrength: 0.25, Durability: 0.35, Flexibility: 0.08,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 34.0, InherentEssence: 12.0),
+                    IconPath: "02_Crushed_Iron_Ore"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_iron_ore_powder"),
+                    DisplayName: "Iron Ore Powder",
+                    BaseProps: new MaterialProps(
+                        Density: 5.0, StructuralStrength: 0.2, Durability: 0.3, Flexibility: 0.05,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 33.0, InherentEssence: 12.0),
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_iron_ingot"),
+                    DisplayName: "Iron Ingot",
+                    BaseProps: new MaterialProps(
+                        Density: 7.8, StructuralStrength: 0.75, Durability: 0.85, Flexibility: 0.35,
+                        MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 62.0, InherentEssence: 4.0),
+                    IconPath: "05_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_refined_iron_ingot"),
+                    DisplayName: "Refined Iron Ingot",
+                    BaseProps: new MaterialProps(
+                        Density: 7.85, StructuralStrength: 0.82, Durability: 0.9, Flexibility: 0.38,
+                        MagicalAffinity: 0.22, MagicalConductivity: 0.42, Stability: 68.0, InherentEssence: 3.5),
+                    IconPath: "06_Refined_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_slag"),
+                    DisplayName: "Slag",
+                    BaseProps: new MaterialProps(
+                        Density: 3.0, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.0,
+                        MagicalAffinity: 0.0, MagicalConductivity: 0.0, Stability: 50.0, InherentEssence: 0.5),
+                    IconPath: "04_Iron_Slag"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_molten_iron"),
+                    DisplayName: "Molten Iron",
+                    BaseProps: new MaterialProps(
+                        Density: 7.0, StructuralStrength: 0.8, Durability: 0.5, Flexibility: 0.9,
+                        MagicalAffinity: 0.15, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 6.0),
+                    IconPath: "14_Molten_Iron"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_pure_iron"),
+                    DisplayName: "Pure Iron",
+                    BaseProps: new MaterialProps(
+                        Density: 7.9, StructuralStrength: 0.9, Durability: 0.95, Flexibility: 0.4,
+                        MagicalAffinity: 0.15, MagicalConductivity: 0.45, Stability: 75.0, InherentEssence: 3.0),
+                    IconPath: "06_Refined_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_iron_impurities"),
+                    DisplayName: "Iron Impurities",
+                    BaseProps: new MaterialProps(
+                        Density: 4.5, StructuralStrength: 0.2, Durability: 0.15, Flexibility: 0.05,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.1, Stability: 30.0, InherentEssence: 0.2),
+                    IconPath: "IronImpurities")
+            ];
+        }
+
+        private static List<ProcessingRecipeDef> SeedRecipes()
+        {
+            return
+            [
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_iron_ore"),
+                    DisplayName: "Crush Iron Ore",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_iron_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_ore_powder"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 100.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_smelt_iron_ore"),
+                    DisplayName: "Smelt Iron Ore",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_iron_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_iron"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 0.8),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.2,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 800.0, H_max: 1200.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_smelt_iron_ore_powder"),
+                    DisplayName: "Smelt Iron Ore Powder",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_iron_ore_powder"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_iron"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 0.8),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.2,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 800.0, H_max: 1200.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_purify_molten_iron"),
+                    DisplayName: "Purify Molten Iron",
+                    ProcessType: ProcessType.Purification,
+                    InputMaterialId: new DefinitionId("mat_molten_iron"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_iron"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 0.9,
+                        AddTags: ProcessingTag.Purified),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 0.1,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 1000.0, H_opt: 1200.0, H_max: 1400.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_purify_mithril"),
+                    DisplayName: "Purify Mithril",
+                    ProcessType: ProcessType.Purification,
+                    InputMaterialId: new DefinitionId("mat_mithril"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_mithril_pure"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.9,
+                        AddTags: ProcessingTag.Purified),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_impurities"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 0.1,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 1000.0, H_opt: 1400.0, H_max: 1800.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_stabilize_dragonbone"),
+                    DisplayName: "Stabilize Dragonbone",
+                    ProcessType: ProcessType.Stabilisation,
+                    InputMaterialId: new DefinitionId("mat_dragonbone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_dragonbone_stabilized"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Stabilized),
+                    StabilityIncrease: 25.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crystal_essence"),
+                    DisplayName: "Extract Crystal Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crystal"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crystal_drained"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.8),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_forge_starsteel"),
+                    DisplayName: "Forge Starsteel (Advanced Magic)",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_mithril"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 2,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_starsteel_forged"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.95),
+                    HeatWindow: new HeatWindowDef(H_min: 2000.0, H_opt: 2500.0, H_max: 3000.0),
+                    RecipeMagicOverrides: new MagicAugmentationParams(
+                        DiminishingReturnsExponent: 0.6,
+                        VarianceMultiplier: 0.2,
+                        DestabilisationRiskMultiplier: 0.15,
+                        CatastrophicRiskMultiplier: 0.02,
+                        CatastrophicRiskExponent: 2.5,
+                        MaxModifiersAffectedBase: 3.0))
+            ];
+        }
+
+        private static List<ProcessingStationDef> SeedStations()
+        {
+            return
+            [
+                new ProcessingStationDef(
+                    Id: new DefinitionId("station_basic_forge"),
+                    DisplayName: "Basic Forge",
+                    SupportedProcessTypes: [ProcessType.Thermal, ProcessType.Purification],
+                    MagicParams: MagicAugmentationParams.Default,
+                    BaseEfficiencyMultiplier: 1.0,
+                    MaxHeatCapacity: 1500.0),
+
+                new ProcessingStationDef(
+                    Id: new DefinitionId("station_arcane_forge"),
+                    DisplayName: "Arcane Forge",
+                    SupportedProcessTypes: [ProcessType.Thermal, ProcessType.Purification, ProcessType.Stabilisation],
+                    MagicParams: new MagicAugmentationParams(
+                        DiminishingReturnsExponent: 0.55,
+                        VarianceMultiplier: 0.1,
+                        DestabilisationRiskMultiplier: 0.08,
+                        CatastrophicRiskMultiplier: 0.008,
+                        MaxModifiersAffectedBase: 2.5),
+                    BaseEfficiencyMultiplier: 1.2,
+                    MaxHeatCapacity: 3000.0),
+
+                new ProcessingStationDef(
+                    Id: new DefinitionId("station_essence_extractor"),
+                    DisplayName: "Essence Extractor",
+                    SupportedProcessTypes: [ProcessType.Extraction],
+                    MagicParams: MagicAugmentationParams.Default,
+                    BaseEfficiencyMultiplier: 1.5,
+                    MaxHeatCapacity: 0.0),
+
+                new ProcessingStationDef(
+                    Id: new DefinitionId("station_mechanical_press"),
+                    DisplayName: "Mechanical Press",
+                    SupportedProcessTypes: [ProcessType.Mechanical],
+                    MagicParams: new MagicAugmentationParams(
+                        DiminishingReturnsExponent: 0.4,
+                        DestabilisationRiskMultiplier: 0.05),
+                    BaseEfficiencyMultiplier: 1.0,
+                    MaxHeatCapacity: 0.0)
+            ];
+        }
+    }
+}

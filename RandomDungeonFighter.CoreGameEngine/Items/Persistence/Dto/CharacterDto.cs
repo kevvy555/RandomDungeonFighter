@@ -7,13 +7,36 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public int SchemaVersion { get; set; }
         public string DefinitionVersion { get; set; } = string.Empty;
 
+        // Identity
         public string CharacterId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
 
+        // Gameplay
+        public int Race { get; set; }
+        public int Class { get; set; }
+        public float BaseDamage { get; set; }
+        public float Health { get; set; }
+        public float MaxHealth { get; set; }
+
+        // Items system - attributes & crafting (forward-compatible)
         public AttributesDto Attributes { get; set; } = new();
         public CraftingDto Crafting { get; set; } = new();
+
+        // Resource states
         public LifeforceDto Lifeforce { get; set; } = new();
         public StaminaDto Stamina { get; set; } = new();
+
+        // Encumbrance
+        public double CurrentCarryMass { get; set; }
+        public double MaxCarryMass { get; set; }
+
+        // Stats (flexible key-value)
+        public Dictionary<string, double> Stats { get; set; } = new();
+
+        // Inventory (items are persisted separately; materials for future use)
         public InventoryDto Inventory { get; set; } = new();
+
+        // Equipment (slot-based)
         public EquipmentDto Equipped { get; set; } = new();
     }
 
@@ -40,6 +63,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
     {
         public double Current { get; set; }
         public double Max { get; set; }
+        public double RegenPerSecond { get; set; }
         public bool IsExhausted { get; set; }
         public double ExhaustionCooldownSecondsRemaining { get; set; }
     }
@@ -52,7 +76,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
     public sealed class InventoryDto
     {
-        public List<string> ItemIds { get; set; } = new();
         public List<MaterialStackDto> Materials { get; set; } = new();
     }
 
@@ -65,8 +88,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
     public sealed class EquipmentDto
     {
-        public string? MainHandItemId { get; set; }
-        public string? OffHandItemId { get; set; }
-        public List<string> ArmorItemIds { get; set; } = new();
+        public Dictionary<string, string> Slots { get; set; } = new();
     }
 }

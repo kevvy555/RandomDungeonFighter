@@ -64,7 +64,7 @@ public sealed class MultiplayerLobby : IScreen
         _controller.UpdateDiscoveredGames();
 
         // Character selection
-        if (_controller.Characters is not null && _controller.Characters.Characters.Count > 0)
+        if (_controller.Characters is not null && _controller.Characters.Count > 0)
         {
             if (_input.WasPressed(InputAction.MenuDown))
                 _controller.MoveCharacterSelection(1);
@@ -163,13 +163,13 @@ public sealed class MultiplayerLobby : IScreen
         {
             spriteBatch.DrawString(_font, "Loading...", new Vector2(charX, charY), Color.White);
         }
-        else if (_controller.Characters.Characters.Count == 0)
+        else if (_controller.Characters.Count == 0)
         {
             _controlDrawer.DrawLabel(spriteBatch, _font, "(empty)", new Vector2(charX, charY));
         }
         else
         {
-            var characterNames = _controller.Characters.Characters.Select(c => c.Name).ToList();
+            var characterNames = _controller.Characters.Select(c => c.Name).ToList();
             _characterItemRects = _controlDrawer.DrawListBox(spriteBatch, _font, characterNames, _controller.SelectedCharacterIndex, new Vector2(charX, charY));
             
             // Draw character navigation buttons

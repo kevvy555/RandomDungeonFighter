@@ -2,92 +2,78 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Models;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 {
     public static partial class DtoMapping
     {
-        public static CharacterDto ToDto(this CharacterInstanceState c)
+        public static CharacterDto ToDto(this Character c)
         {
             return new CharacterDto
             {
-                SchemaVersion = c.SchemaVersion.Value,
-                DefinitionVersion = c.DefinitionVersion.Value,
-                CharacterId = c.CharacterId.Value.ToString("D"),
-                Attributes = new AttributesDto
-                {
-                    Strength = c.Attributes.Strength,
-                    MagicalAttribute = c.Attributes.MagicalAttribute
-                },
-                Crafting = new CraftingDto
-                {
-                    Skills = c.Crafting.Skills.ToDictionary(k => k.Key.Value, v => v.Value),
-                    Aptitudes = new AptitudesDto
-                    {
-                        Physical = c.Crafting.Aptitudes.Physical,
-                        Precision = c.Crafting.Aptitudes.Precision,
-                        Arcane = c.Crafting.Aptitudes.Arcane
-                    }
-                },
+                SchemaVersion = 1,
+                DefinitionVersion = "1.0",
+                CharacterId = c.Id.Value.ToString("D"),
+                Name = c.Name,
+                Race = (int)c.Race,
+                Class = (int)c.Class,
+                BaseDamage = c.BaseDamage,
+                Health = c.Health,
+                MaxHealth = c.MaxHealth,
                 Lifeforce = new LifeforceDto
                 {
-                    Current = c.Lifeforce.Current,
-                    Max = c.Lifeforce.Max,
-                    IsExhausted = c.Lifeforce.IsExhausted,
-                    ExhaustionCooldownSecondsRemaining = c.Lifeforce.ExhaustionCooldownSecondsRemaining
+                    Current = c.LifeforceCurrent,
+                    Max = c.LifeforceMax,
+                    RegenPerSecond = c.LifeforceRegenPerSecond
                 },
-                Stamina = new StaminaDto
-                {
-                    Current = c.Stamina.Current,
-                    Max = c.Stamina.Max
-                },
-                Inventory = new InventoryDto
-                {
-                    ItemIds = c.Inventory.ItemIds.Select(id => id.Value.ToString("D")).ToList(),
-                    Materials = c.Inventory.Materials.Select(m => new MaterialStackDto
-                    {
-                        MaterialId = m.MaterialId.Value,
-                        MQ = m.MQ,
-                        Quantity = m.Quantity
-                    }).ToList()
-                },
+                CurrentCarryMass = c.CurrentCarryMass,
+                MaxCarryMass = c.MaxCarryMass,
+                Stats = new Dictionary<string, double>(c.Stats),
                 Equipped = new EquipmentDto
                 {
-                    MainHandItemId = c.Equipped.MainHandItemId?.Value.ToString("D"),
-                    OffHandItemId = c.Equipped.OffHandItemId?.Value.ToString("D"),
-                    ArmorItemIds = c.Equipped.ArmorItemIds.Select(id => id.Value.ToString("D")).ToList()
+                    Slots = c.Equipment.Slots.ToDictionary(
+                        k => k.Key.ToString(),
+                        v => v.Value.Value.ToString("D"))
                 }
             };
         }
 
-        public static CharacterInstanceState ToDomain(this CharacterDto dto)
+        public static Character ToDomain(this CharacterDto dto)
         {
-            var schema = new SchemaVersion(dto.SchemaVersion);
-            var defVer = new DefinitionVersion(dto.DefinitionVersion);
-            var id = new EntityId(Guid.Parse(dto.CharacterId));
+            var character = new Character
+            {
+                Id = new EntityId(Guid.Parse(dto.CharacterId)),
+                Name = dto.Name ?? string.Empty,
+                Race = (CharacterRace)dto.Race,
+                Class = (CharacterClass)dto.Class,
+                BaseDamage = dto.BaseDamage,
+                Health = dto.Health,
+                MaxHealth = dto.MaxHealth,
+                LifeforceCurrent = dto.Lifeforce.Current,
+                LifeforceMax = dto.Lifeforce.Max,
+                LifeforceRegenPerSecond = dto.Lifeforce.RegenPerSecond,
+                CurrentCarryMass = dto.CurrentCarryMass,
+                MaxCarryMass = dto.MaxCarryMass
+            };
 
-            var skills = (dto.Crafting?.Skills ?? new Dictionary<string, double>())
-                .ToDictionary(k => new DefinitionId(k.Key), v => v.Value);
+            // Restore stats from DTO (replaces defaults)
+            character.Stats.Clear();
+            foreach (var stat in dto.Stats)
+                character.Stats[stat.Key] = stat.Value;
 
-            var apt = dto.Crafting?.Aptitudes ?? new AptitudesDto();
+            // Restore equipment slots
+            if (dto.Equipped?.Slots != null)
+            {
+                foreach (var slot in dto.Equipped.Slots)
+                {
+                    if (Enum.TryParse<EquipmentSlot>(slot.Key, out var slotEnum))
+                        character.Equipment.Equip(slotEnum, new EntityId(Guid.Parse(slot.Value)));
+                }
+            }
 
-            return new CharacterInstanceState(
-                schema,
-                defVer,
-                id,
-                new CharacterAttributes(dto.Attributes.Strength, dto.Attributes.MagicalAttribute),
-                new CraftingProfile(skills, new CraftingAptitudes(apt.Physical, apt.Precision, apt.Arcane)),
-                new LifeforceState(dto.Lifeforce.Current, dto.Lifeforce.Max, dto.Lifeforce.IsExhausted, dto.Lifeforce.ExhaustionCooldownSecondsRemaining),
-                new StaminaState(dto.Stamina.Current, dto.Stamina.Max),
-                new InventoryState(
-                    dto.Inventory.ItemIds.Select(id => new EntityId(Guid.Parse(id))).ToList(),
-                    dto.Inventory.Materials.Select(m => new MaterialStack(new DefinitionId(m.MaterialId), m.MQ, m.Quantity)).ToList()),
-                new EquipmentState(
-                    dto.Equipped.MainHandItemId != null ? new EntityId(Guid.Parse(dto.Equipped.MainHandItemId)) : null,
-                    dto.Equipped.OffHandItemId != null ? new EntityId(Guid.Parse(dto.Equipped.OffHandItemId)) : null,
-                    dto.Equipped.ArmorItemIds.Select(id => new EntityId(Guid.Parse(id))).ToList()));
+            return character;
         }
     }
 }

@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 
@@ -50,7 +51,7 @@ public sealed class CharacterService
     public async Task<List<Character>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var doc = await _store.GetAsync(cancellationToken);
-        return doc.Characters.ToList();
+        return doc.Characters.Select(dto => dto.ToDomain()).ToList();
     }
 
     public async Task<Character> CreateAsync(string name, CancellationToken cancellationToken = default)
@@ -63,7 +64,7 @@ public sealed class CharacterService
             Name = name
         };
 
-        doc.Characters.Add(created);
+        doc.Characters.Add(created.ToDto());
         await _store.SaveAsync(doc, cancellationToken);
         return created;
     }
