@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -123,6 +124,29 @@ public sealed class MultiplayerManager : IDisposable
             return;
 
         var state = new PlayerState(LocalPlayerId, x, y);
+        _playerStates[LocalPlayerId] = state;
+
+        if (IsHosting)
+        {
+            BroadcastToClients(MultiplayerMessageTypes.PlayerState, state);
+        }
+        else if (_serverConnection is not null)
+        {
+            _ = SendAsync(_serverConnection, MultiplayerMessageTypes.PlayerState, state, _cts?.Token ?? CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Segment-aware position update (v4 req 16.2).
+    /// Transmits the full spatial coordinate including segment address.
+    /// </summary>
+    public void UpdateLocalPlayer(SpatialCoordinate position)
+    {
+        if (!IsConnected)
+            return;
+
+        var seg = position.Segment;
+        var state = new PlayerState(LocalPlayerId, position.Local.X, position.Local.Y, seg.SegX, seg.SegY, seg.SegZ);
         _playerStates[LocalPlayerId] = state;
 
         if (IsHosting)

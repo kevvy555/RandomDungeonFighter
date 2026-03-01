@@ -1,6 +1,7 @@
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using System;
@@ -10,6 +11,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
 
 public sealed class DungeonSession
 {
+    /// <summary>
+    /// The spatial manager for this session. Null when created via legacy <see cref="Create"/> path.
+    /// </summary>
+    public SpatialManager? Spatial { get; init; }
+
+    /// <summary>
+    /// The dungeon segment content backing this session. Null when created via legacy path.
+    /// </summary>
+    public DungeonSegmentContent? SegmentContent { get; init; }
     public EntityId CharacterId { get; }
 
     public DungeonSessionConfig Config { get; }
@@ -427,6 +437,71 @@ public sealed class DungeonSession
         {
             TileMap.Tiles[y][x] = sourceTileMap.Tiles[y][x];
         }
+    }
+
+    /// <summary>
+    /// Creates a DungeonSession backed by the spatial engine.
+    /// Sets up a SpatialManager with the default region tree (v4 req 21.1)
+    /// and generates the initial segment via DungeonContentProvider.
+    /// </summary>
+    public static DungeonSession CreateWithSpatial(EntityId characterId, DungeonSessionConfig config)
+    {
+        var spatial = new SpatialManager(config.Seed);
+
+        // Build the default region tree: Galaxy > SolarSystem > CelestialBody > Dungeon
+        var origin = SegmentAddress.Origin;
+        var singleBounds = new RegionBounds(origin, origin);
+
+        var galaxy = new Region(
+            Guid.NewGuid(), "Default Galaxy", RegionType.Galaxy,
+            singleBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
+
+        var solarSystem = new Region(
+            Guid.NewGuid(), "Default System", RegionType.SolarSystem,
+            singleBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
+            parent: galaxy);
+
+        var body = new Region(
+            Guid.NewGuid(), "Dungeon Planet", RegionType.CelestialBody,
+            singleBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
+            parent: solarSystem);
+
+        var dungeon = new Region(
+            Guid.NewGuid(), "The Dungeon", RegionType.Dungeon,
+            singleBounds, SeedDeriver.DeriveRegionSeed(body.DerivedSeed, Guid.Empty),
+            parent: body);
+
+        spatial.AddRootRegion(galaxy);
+
+        // Register the dungeon content provider
+        var provider = new DungeonContentProvider(config, characterId);
+        spatial.RegisterContentProvider(RegionType.Dungeon, provider);
+
+        // Activate the single segment at origin
+        spatial.ActivateSegment(origin);
+
+        var segment = spatial.GetOrCreateSegment(origin);
+        var content = (DungeonSegmentContent)segment.Content!;
+
+        return new DungeonSession(
+            characterId,
+            config,
+            content.Map,
+            content.TileMap,
+            content.TileLayer,
+            content.World,
+            content.LevelMaps,
+            content.LevelTileMaps,
+            content.GeneratedLayers,
+            content.TotalLayers,
+            content.ExposedLayerDepth,
+            content.BaseSeed,
+            content.LayerTileVariants,
+            content.LayerHasMap)
+        {
+            Spatial = spatial,
+            SegmentContent = content
+        };
     }
 
     private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)

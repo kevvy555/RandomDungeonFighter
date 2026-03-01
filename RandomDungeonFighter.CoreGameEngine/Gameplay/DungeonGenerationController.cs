@@ -189,7 +189,7 @@ public sealed class DungeonGenerationController
     public DungeonSessionConfig StartSession(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
-        DungeonSessionStore.StartNew(characterId, config);
+        DungeonSessionStore.StartNewWithSpatial(characterId, config);
         return config;
     }
 }

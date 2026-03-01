@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Networking;
 
@@ -31,7 +32,14 @@ public sealed record LobbyUpdate(IReadOnlyList<PlayerInfo> Players, int MaxPlaye
 
 public sealed record StartGameMessage(Guid GameId, DungeonSessionConfig Config);
 
-public sealed record PlayerState(Guid PlayerId, float X, float Y);
+public sealed record PlayerState(Guid PlayerId, float X, float Y, long SegX = 0, long SegY = 0, long SegZ = 0)
+{
+    /// <summary>
+    /// Returns the full <see cref="SpatialCoordinate"/> for this player state (v4 req 16.2).
+    /// </summary>
+    public SpatialCoordinate ToSpatialCoordinate() =>
+        new(new SegmentAddress(SegX, SegY, SegZ), new LocalPosition(X, Y, 0f));
+}
 
 public sealed record LeaveMessage(Guid PlayerId);
 

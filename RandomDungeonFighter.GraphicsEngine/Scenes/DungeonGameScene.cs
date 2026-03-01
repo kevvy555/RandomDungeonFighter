@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.Application.DungeonGen;
@@ -149,6 +150,8 @@ public sealed class DungeonGameScene : BaseScene
         _sessionController = new GameSessionController(session, _multiplayer);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
         _world = _sessionController.World;
+
+        SubscribeSpatialEvents();
     }
 
     public override void Initialize()
@@ -1242,5 +1245,55 @@ public sealed class DungeonGameScene : BaseScene
             $"Texture: {variantName} (#{layerVariant})",
             $"Tiles: {tileCount}"
         };
+    }
+
+    // -----------------------------------------------------------------------
+    //  Spatial event wiring (v4 req 15.2)
+    // -----------------------------------------------------------------------
+
+    private void SubscribeSpatialEvents()
+    {
+        var spatial = _sessionController.Spatial;
+        if (spatial is null)
+            return;
+
+        spatial.Events.SegmentStateChanged += OnSegmentStateChanged;
+        spatial.Events.EntitySegmentChanged += OnEntitySegmentChanged;
+        spatial.Events.RegionBoundaryCrossed += OnRegionBoundaryCrossed;
+    }
+
+    private void UnsubscribeSpatialEvents()
+    {
+        var spatial = _sessionController.Spatial;
+        if (spatial is null)
+            return;
+
+        spatial.Events.SegmentStateChanged -= OnSegmentStateChanged;
+        spatial.Events.EntitySegmentChanged -= OnEntitySegmentChanged;
+        spatial.Events.RegionBoundaryCrossed -= OnRegionBoundaryCrossed;
+    }
+
+    private void OnSegmentStateChanged(Segment segment, SegmentState oldState, SegmentState newState)
+    {
+        DebugLog.Log($"[SPATIAL] Segment {segment.Address} changed: {oldState} -> {newState}");
+    }
+
+    private void OnEntitySegmentChanged(SegmentAddress from, SegmentAddress to)
+    {
+        DebugLog.Log($"[SPATIAL] Player moved from segment {from} to {to}");
+    }
+
+    private void OnRegionBoundaryCrossed(IReadOnlyList<Region> exited, IReadOnlyList<Region> entered)
+    {
+        foreach (var r in exited)
+            DebugLog.Log($"[SPATIAL] Exited region: {r}");
+        foreach (var r in entered)
+            DebugLog.Log($"[SPATIAL] Entered region: {r}");
+    }
+
+    public override void Unload()
+    {
+        UnsubscribeSpatialEvents();
+        base.Unload();
     }
 }

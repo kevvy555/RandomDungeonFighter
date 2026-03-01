@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.World;
 
@@ -10,14 +11,36 @@ namespace RandomDungeonFighter.CoreGameEngine.World;
 public sealed class CharacterEntity
 {
     public EntityId Id { get; }
-    public float X { get; set; }
-    public float Y { get; set; }
+
+    /// <summary>
+    /// Full universal position: segment address + local offset (v4 req 7.4).
+    /// </summary>
+    public SpatialCoordinate Position { get; set; }
+
+    /// <summary>Local X within the current segment. Delegates to <see cref="Position"/>.</summary>
+    public float X
+    {
+        get => Position.Local.X;
+        set => Position = new SpatialCoordinate(Position.Segment, new LocalPosition(value, Position.Local.Y, Position.Local.Z));
+    }
+
+    /// <summary>Local Y within the current segment. Delegates to <see cref="Position"/>.</summary>
+    public float Y
+    {
+        get => Position.Local.Y;
+        set => Position = new SpatialCoordinate(Position.Segment, new LocalPosition(Position.Local.X, value, Position.Local.Z));
+    }
+
     public float CollisionRadius { get; set; } = 0.35f;
 
     public CharacterEntity(EntityId id, float x, float y)
+        : this(id, new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(x, y, 0f)))
+    {
+    }
+
+    public CharacterEntity(EntityId id, SpatialCoordinate position)
     {
         Id = id;
-        X = x;
-        Y = y;
+        Position = position;
     }
 }

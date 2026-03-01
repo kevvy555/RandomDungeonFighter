@@ -12,5 +12,14 @@ public static class DungeonSessionStore
         return Current;
     }
 
+    /// <summary>
+    /// Creates a new session using the spatial engine (v4 architecture).
+    /// </summary>
+    public static DungeonSession StartNewWithSpatial(EntityId characterId, DungeonSessionConfig config)
+    {
+        Current = DungeonSession.CreateWithSpatial(characterId, config);
+        return Current;
+    }
+
     public static void Clear() => Current = null;
 }

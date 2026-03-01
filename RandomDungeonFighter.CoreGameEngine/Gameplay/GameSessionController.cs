@@ -3,6 +3,7 @@ using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -15,6 +16,12 @@ public sealed class GameSessionController
 
     public DungeonSession Session { get; }
     public DungeonWorld World { get; }
+
+    /// <summary>
+    /// The spatial manager for this session. Null when using the legacy (non-spatial) path.
+    /// </summary>
+    public SpatialManager? Spatial { get; }
+
     public int PlayerLayer => _playerLayer;
     public bool IsPlaying { get; set; } = true;
     public float SpeedTilesPerSecond { get; set; } = 6f;
@@ -25,6 +32,7 @@ public sealed class GameSessionController
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         World = session.World;
+        Spatial = session.Spatial;
     }
 
     public void SetCollisionRadius(float radiusTiles)
@@ -39,8 +47,34 @@ public sealed class GameSessionController
 
         UpdateActiveLayerMap();
         UpdateFacing(input);
+
+        var prevSegment = World.Player.Position.Segment;
         DungeonMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
-        _multiplayer.UpdateLocalPlayer(World.Player.X, World.Player.Y);
+        CheckSegmentTransition(prevSegment);
+
+        if (Spatial is not null)
+            _multiplayer.UpdateLocalPlayer(World.Player.Position);
+        else
+            _multiplayer.UpdateLocalPlayer(World.Player.X, World.Player.Y);
+    }
+
+    /// <summary>
+    /// After movement, checks whether the player has crossed a segment boundary
+    /// and notifies the <see cref="SpatialManager"/> if so (v4 req 8, 9).
+    /// </summary>
+    private void CheckSegmentTransition(SegmentAddress previousSegment)
+    {
+        if (Spatial is null)
+            return;
+
+        var currentSegment = World.Player.Position.Segment;
+        if (currentSegment == previousSegment)
+            return;
+
+        Spatial.NotifyEntitySegmentChanged(previousSegment, currentSegment);
+        Spatial.ActivateSegment(currentSegment);
+        Spatial.SuspendSegment(previousSegment);
+        Spatial.PreloadNeighbours(currentSegment);
     }
 
     public bool TryChangePlayerLayer(int delta)

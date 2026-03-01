@@ -1,0 +1,269 @@
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
+
+/// <summary>
+/// Central orchestrator for the spatial engine (v4 req 6.4, 6.6, 7, 8, 9, 15, 17).
+/// Owns the sparse segment dictionary, the region tree, content-provider registry,
+/// and manages all segment lifecycle transitions and boundary-crossing detection.
+/// </summary>
+public sealed class SpatialManager
+{
+    private readonly Dictionary<SegmentAddress, Segment> _segments = [];
+    private readonly Dictionary<RegionType, ISegmentContentProvider> _providers = [];
+    private readonly List<Region> _rootRegions = [];
+    private readonly int _masterSeed;
+
+    /// <summary>Configurable upper bound on generated segments kept in memory (v4 req 6.6).</summary>
+    public int MaxGeneratedSegments { get; set; } = 256;
+
+    /// <summary>Event hub for spatial state changes.</summary>
+    public SpatialEvents Events { get; } = new();
+
+    public SpatialManager(int masterSeed)
+    {
+        _masterSeed = masterSeed;
+    }
+
+    // -----------------------------------------------------------------------
+    //  Region management
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Adds a top-level region (e.g. Galaxy). Child regions are attached via the
+    /// <see cref="Region"/> constructor's parent parameter.
+    /// </summary>
+    public void AddRootRegion(Region region)
+    {
+        ArgumentNullException.ThrowIfNull(region);
+        if (region.Parent is not null)
+            throw new ArgumentException("Only parentless regions may be added as root regions.", nameof(region));
+        _rootRegions.Add(region);
+    }
+
+    /// <summary>All top-level regions.</summary>
+    public IReadOnlyList<Region> RootRegions => _rootRegions;
+
+    /// <summary>
+    /// Resolves the region stack for a segment address, ordered most-specific (innermost)
+    /// to least-specific (outermost) (v4 req 4.3, 7.5, 9.4).
+    /// </summary>
+    public IReadOnlyList<Region> ResolveRegions(SegmentAddress address)
+    {
+        var stack = new List<Region>();
+        ResolveRegionsRecursive(address, _rootRegions, stack);
+        stack.Reverse(); // innermost first
+        return stack;
+    }
+
+    private static void ResolveRegionsRecursive(
+        SegmentAddress address,
+        IReadOnlyList<Region> regions,
+        List<Region> stack)
+    {
+        foreach (var region in regions)
+        {
+            if (!region.Contains(address))
+                continue;
+
+            stack.Add(region);
+            if (region.Children.Count > 0)
+                ResolveRegionsRecursive(address, region.Children, stack);
+            return; // segments belong to at most one sibling region at each depth
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    //  Content provider registry
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Registers a content provider for a given region type (v4 req 6.5).
+    /// </summary>
+    public void RegisterContentProvider(RegionType regionType, ISegmentContentProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(regionType);
+        ArgumentNullException.ThrowIfNull(provider);
+        _providers[regionType] = provider;
+    }
+
+    // -----------------------------------------------------------------------
+    //  Segment access
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Returns the segment at the given address, creating a <see cref="SegmentState.Stub"/>
+    /// if it does not exist yet (v4 req 3.3 — sparse on-demand creation).
+    /// </summary>
+    public Segment GetOrCreateSegment(SegmentAddress address)
+    {
+        if (_segments.TryGetValue(address, out var existing))
+            return existing;
+
+        var regionStack = ResolveRegions(address);
+        var innermostSeed = regionStack.Count > 0 ? regionStack[0].DerivedSeed : _masterSeed;
+        var segmentSeed = SeedDeriver.DeriveSegmentSeed(innermostSeed, address);
+
+        var segment = new Segment(address, segmentSeed);
+        _segments[address] = segment;
+        return segment;
+    }
+
+    /// <summary>
+    /// Returns the segment if it already exists, otherwise null.
+    /// </summary>
+    public Segment? TryGetSegment(SegmentAddress address)
+        => _segments.TryGetValue(address, out var seg) ? seg : null;
+
+    /// <summary>Total segments currently tracked (all states).</summary>
+    public int TrackedSegmentCount => _segments.Count;
+
+    // -----------------------------------------------------------------------
+    //  Segment lifecycle (v4 req 17.1)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Generates content for a Stub segment, transitioning it to <see cref="SegmentState.Generated"/>.
+    /// </summary>
+    public void GenerateSegment(SegmentAddress address, BorderConstraints? borders = null)
+    {
+        var segment = GetOrCreateSegment(address);
+        if (segment.State is not SegmentState.Stub)
+            return;
+
+        var regionStack = ResolveRegions(address);
+        var provider = ResolveProvider(regionStack);
+        if (provider is null)
+            return;
+
+        segment.Content = provider.Generate(segment, borders);
+        TransitionState(segment, SegmentState.Generated);
+    }
+
+    /// <summary>
+    /// Marks the segment as the active (rendered/simulated) segment.
+    /// If it is still a Stub, generates it first.
+    /// </summary>
+    public void ActivateSegment(SegmentAddress address, BorderConstraints? borders = null)
+    {
+        var segment = GetOrCreateSegment(address);
+
+        if (segment.State is SegmentState.Stub)
+            GenerateSegment(address, borders);
+
+        if (segment.State is SegmentState.Generated or SegmentState.Suspended)
+            TransitionState(segment, SegmentState.Active);
+    }
+
+    /// <summary>
+    /// Suspends an active segment (player left but it stays in memory).
+    /// </summary>
+    public void SuspendSegment(SegmentAddress address)
+    {
+        if (!_segments.TryGetValue(address, out var segment))
+            return;
+
+        if (segment.State is SegmentState.Active)
+            TransitionState(segment, SegmentState.Suspended);
+    }
+
+    /// <summary>
+    /// Evicts a suspended segment back to Stub, clearing its content.
+    /// Modified segments should be serialised before calling this.
+    /// </summary>
+    public void EvictSegment(SegmentAddress address)
+    {
+        if (!_segments.TryGetValue(address, out var segment))
+            return;
+
+        if (segment.State is not SegmentState.Suspended)
+            return;
+
+        segment.Content = null;
+        TransitionState(segment, SegmentState.Stub);
+    }
+
+    /// <summary>
+    /// Pre-generates the six direct neighbours of a segment (v4 req 17.2).
+    /// </summary>
+    public void PreloadNeighbours(SegmentAddress center)
+    {
+        ReadOnlySpan<(long dx, long dy, long dz)> offsets =
+        [
+            ( 1, 0, 0), (-1, 0, 0),
+            ( 0, 1, 0), ( 0,-1, 0),
+            ( 0, 0, 1), ( 0, 0,-1)
+        ];
+
+        foreach (var (dx, dy, dz) in offsets)
+        {
+            var neighbour = center.Offset(dx, dy, dz);
+            var seg = GetOrCreateSegment(neighbour);
+            if (seg.State is SegmentState.Stub)
+                GenerateSegment(neighbour);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    //  Entity segment-change detection (v4 req 8, 9)
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Notifies the manager that an entity has moved from one segment to another.
+    /// Emits <see cref="SpatialEvents.EntitySegmentChanged"/> and, if region membership
+    /// changed, <see cref="SpatialEvents.RegionBoundaryCrossed"/> (v4 req 9.1–9.5).
+    /// </summary>
+    public void NotifyEntitySegmentChanged(SegmentAddress from, SegmentAddress to)
+    {
+        if (from == to)
+            return;
+
+        Events.RaiseEntitySegmentChanged(from, to);
+
+        var oldRegions = ResolveRegions(from);
+        var newRegions = ResolveRegions(to);
+
+        var exited = new List<Region>();
+        var entered = new List<Region>();
+
+        foreach (var r in oldRegions)
+        {
+            if (!newRegions.Contains(r))
+                exited.Add(r);
+        }
+
+        foreach (var r in newRegions)
+        {
+            if (!oldRegions.Contains(r))
+                entered.Add(r);
+        }
+
+        if (exited.Count > 0 || entered.Count > 0)
+        {
+            // Outermost first for event consumers (v4 req 9.5)
+            exited.Reverse();
+            entered.Reverse();
+            Events.RaiseBoundaryCrossed(exited, entered);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    //  Internal helpers
+    // -----------------------------------------------------------------------
+
+    private ISegmentContentProvider? ResolveProvider(IReadOnlyList<Region> regionStack)
+    {
+        // Walk innermost to outermost and return the first matching provider (v4 req 9.4).
+        foreach (var region in regionStack)
+        {
+            if (_providers.TryGetValue(region.Type, out var provider))
+                return provider;
+        }
+        return null;
+    }
+
+    private void TransitionState(Segment segment, SegmentState newState)
+    {
+        var old = segment.State;
+        segment.State = newState;
+        Events.RaiseSegmentStateChanged(segment, old, newState);
+    }
+}
