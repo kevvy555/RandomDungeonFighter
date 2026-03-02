@@ -124,6 +124,7 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _extWallsValue;
     private Label? _playerValue;
     private Label? _debugLayerValue;
+    private Label? _zSliceValue;
 
     private Table? _debugWindowRoot;
     private Label? _debugLayerInfoLabel;
@@ -272,6 +273,17 @@ public sealed class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
         if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
         if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
+
+        if (_input.WasPressed(InputAction.MoveZUp))
+        {
+            if (_sessionController.TryChangeZLevel(-1))
+                _world = _sessionController.World;
+        }
+        if (_input.WasPressed(InputAction.MoveZDown))
+        {
+            if (_sessionController.TryChangeZLevel(1))
+                _world = _sessionController.World;
+        }
 
         if (_input.WasPressed(InputAction.Cancel))
         {
@@ -546,6 +558,10 @@ public sealed class DungeonGameScene : BaseScene
         // In celestial body mode (no dungeon layout), use rock texture for all tiles
         var rockMode = _sessionController.Session.Layout is null && _sessionController.Spatial is not null;
 
+        // Render transparent depth layers showing the sphere curving away
+        if (rockMode)
+            DrawSphereDepthLayers(sb, origin);
+
         sb.Begin(samplerState: SamplerState.PointClamp);
 
         if (_px is not null)
@@ -554,6 +570,10 @@ public sealed class DungeonGameScene : BaseScene
             for (var x = 0; x < map.Width; x++)
             {
                 var solid = map.Sample(x, y) > 0;
+
+                // In rockMode, solid tiles are void (outside sphere) — don't render them
+                if (rockMode && solid)
+                    continue;
 
                 if (solid && !_showExteriorWalls)
                     continue;
@@ -637,6 +657,128 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Renders 3 transparent depth layers below the current Z slice, showing the sphere
+    /// surface curving away. Each layer is a non-overlapping ring of tiles that exist
+    /// at the deeper Z level but not at the current one, with decreasing opacity.
+    /// Depth direction always goes toward the sphere centre so the rings widen outward.
+    /// </summary>
+    private void DrawSphereDepthLayers(SpriteBatch sb, Vector2 origin)
+    {
+        var sphere = _sessionController.FindSphereShape();
+        var zSlice = _sessionController.ZSlice;
+        if (sphere is null || double.IsNaN(zSlice) || _wallTex is null)
+            return;
+
+        var segAddr = _world.Player.Position.Segment;
+        var size = _sessionController.Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+        var radiusSq = sphere.Radius * sphere.Radius;
+
+        var dzCurrent = zSlice - sphere.CenterZ;
+        var currentXYRadiusSq = radiusSq - (dzCurrent * dzCurrent);
+        if (currentXYRadiusSq < 0)
+            return;
+
+        // Depth steps always go toward the sphere centre in Z
+        var depthStep = zSlice >= sphere.CenterZ ? -tileUnit : tileUnit;
+
+        const int depthLayers = 3;
+        ReadOnlySpan<float> opacities = [0.6f, 0.35f, 0.15f];
+
+        // Precompute non-overlapping ring boundaries
+        Span<double> ringInner = stackalloc double[depthLayers];
+        Span<double> ringOuter = stackalloc double[depthLayers];
+        var prevBound = currentXYRadiusSq;
+        var anyRings = false;
+
+        for (var i = 0; i < depthLayers; i++)
+        {
+            var depthZ = zSlice + ((i + 1) * depthStep);
+            var dz = depthZ - sphere.CenterZ;
+            var xyRSq = radiusSq - (dz * dz);
+
+            ringInner[i] = prevBound;
+            ringOuter[i] = xyRSq > prevBound ? xyRSq : prevBound;
+
+            if (ringOuter[i] > ringInner[i])
+                anyRings = true;
+
+            prevBound = ringOuter[i];
+        }
+
+        if (!anyRings)
+            return;
+
+        var segSizePx = size * _tileSize;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        for (var layer = depthLayers - 1; layer >= 0; layer--)
+        {
+            if (ringOuter[layer] <= ringInner[layer])
+                continue;
+
+            var tint = Color.White * opacities[layer];
+
+            // Current segment
+            DrawDepthRing(sb, origin, segAddr, size, tileUnit,
+                sphere, ringInner[layer], ringOuter[layer], tint, 0, 0);
+
+            // Neighbor segments
+            if (_sessionController.Spatial is not null)
+            {
+                for (var ndy = -1; ndy <= 1; ndy++)
+                for (var ndx = -1; ndx <= 1; ndx++)
+                {
+                    if (ndx == 0 && ndy == 0) continue;
+                    var nAddr = segAddr.Offset(ndx, ndy, 0);
+                    var nSeg = _sessionController.Spatial.TryGetSegment(nAddr);
+                    if (nSeg?.Content is SegmentContent)
+                    {
+                        DrawDepthRing(sb, origin, nAddr, size, tileUnit,
+                            sphere, ringInner[layer], ringOuter[layer], tint, ndx, ndy);
+                    }
+                }
+            }
+        }
+
+        sb.End();
+    }
+
+    private void DrawDepthRing(
+        SpriteBatch sb, Vector2 origin,
+        SegmentAddress segAddr, int size, double tileUnit,
+        SphereRegionShape sphere, double innerRadiusSq, double outerRadiusSq,
+        Color color, int segDx, int segDy)
+    {
+        var segSizePx = size * _tileSize;
+        var segOriginX = origin.X + (segDx * segSizePx);
+        var segOriginY = origin.Y + (segDy * segSizePx);
+
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var worldX = segAddr.SegX + (x + 0.5) * tileUnit;
+            var worldY = segAddr.SegY + (y + 0.5) * tileUnit;
+            var dx = worldX - sphere.CenterX;
+            var dy = worldY - sphere.CenterY;
+            var distSq = dx * dx + dy * dy;
+
+            // Only render tiles in this ring: inside outer but outside inner
+            if (distSq <= innerRadiusSq || distSq > outerRadiusSq)
+                continue;
+
+            var r = new Rectangle(
+                (int)(segOriginX + (x * _tileSize)),
+                (int)(segOriginY + (y * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            sb.Draw(_wallTex!, r, color);
+        }
+    }
+
+    /// <summary>
     /// Draws basic tiles from visible neighbor segments for seamless multi-segment rendering.
     /// Only active when using the spatial engine. Each neighbor is drawn at an offset
     /// of (dx * segmentSize * tileSize, dy * segmentSize * tileSize) from the current origin.
@@ -688,6 +830,10 @@ public sealed class DungeonGameScene : BaseScene
             for (var x = startX; x < endX; x++)
             {
                 var solid = neighborMap.Sample(x, y) > 0;
+
+                // In rockMode, solid tiles are void (outside sphere) — don't render them
+                if (rockMode && solid)
+                    continue;
 
                 if (solid && !_showExteriorWalls)
                     continue;
@@ -762,7 +908,7 @@ public sealed class DungeonGameScene : BaseScene
 
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
-        topLeft.Add(new Label("WASD/Arrows to move. Esc/Backspace to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Add(new Label("WASD/Arrows to move. R/F to go up/down. Esc to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
         topLeft.Row().SetPadTop(8);
 
         _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
@@ -791,8 +937,10 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusRow(statusPanel, "F7 - ExtWalls", out _extWallsValue);
         AddStatusRow(statusPanel, "F8 - Player", out _playerValue);
         AddStatusRow(statusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
+        AddStatusRow(statusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
         AddStatusHeader(statusPanel, "Controls");
         AddStatusInfo(statusPanel, "Click to attack");
+        AddStatusInfo(statusPanel, "R/F - Move up/down");
         AddStatusInfo(statusPanel, "F12 - Toggle debug");
         AddStatusInfo(statusPanel, "Esc - Back to lobby");
 
@@ -955,6 +1103,9 @@ public sealed class DungeonGameScene : BaseScene
 
         var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
         _debugLayerValue?.SetText($"L{currentLayerDisplay}");
+
+        var zSlice = _sessionController.ZSlice;
+        _zSliceValue?.SetText(double.IsNaN(zSlice) ? "N/A" : $"{zSlice:F2}");
 
         _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
 

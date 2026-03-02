@@ -11,6 +11,7 @@ public sealed class GameSessionController
     private readonly MultiplayerManager _multiplayer;
     private int _activeMapLayer;
     private int _playerLayer;
+    private double _zSliceZ = double.NaN;
 
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
@@ -53,6 +54,10 @@ public sealed class GameSessionController
         // Detect boundary crossing after movement
         if (Spatial is not null)
             DetectAndHandleBoundaryCrossing(prevSegment);
+
+        // Automatically transition Z level when walking into the sphere boundary
+        if (Spatial is not null)
+            TryAutoZTransition(input);
 
         if (Spatial is not null)
             _multiplayer.UpdateLocalPlayer(World.Player.Position);
@@ -159,6 +164,10 @@ public sealed class GameSessionController
         // Load neighbor density maps for edge collision
         LoadNeighborMaps();
 
+        // Reapply Z-slice so the sphere cross-section stays correct
+        if (!double.IsNaN(_zSliceZ))
+            ApplyZSlice();
+
         DebugLog.Log($"[BOUNDARY] Segment swap complete: now in {newSegment}");
     }
 
@@ -218,6 +227,253 @@ public sealed class GameSessionController
         SetActiveLayer(_playerLayer);
         EnsurePlayerTileWalkable(x, y, _playerLayer);
         return true;
+    }
+
+    /// <summary>
+    /// Current absolute Z position in segment-coordinate space.
+    /// Returns <see cref="double.NaN"/> if not yet initialised (non-spatial mode).
+    /// </summary>
+    public double ZSlice => _zSliceZ;
+
+    /// <summary>
+    /// Moves the player's Z viewing slice by one tile-height increment (up = negative, down = positive).
+    /// Recomputes the density map from the sphere equation at the new Z height so the visible
+    /// circle shrinks/grows smoothly. Performs a segment swap when crossing a segment boundary.
+    /// </summary>
+    public bool TryChangeZLevel(int delta)
+    {
+        if (Spatial is null || delta == 0)
+            return false;
+
+        EnsureZSliceInitialized();
+
+        var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
+        var newZ = _zSliceZ + (delta * tileStep);
+
+        // Find the sphere shape from the region stack
+        var sphere = FindSphereShape();
+        if (sphere is null)
+            return false;
+
+        // Check if the player's current tile would be inside the sphere at the new Z
+        var px = (int)MathF.Floor(World.Player.X);
+        var py = (int)MathF.Floor(World.Player.Y);
+        if (!IsTileInsideSphere(sphere, World.Player.Position.Segment, px, py, newZ))
+        {
+            DebugLog.Log($"[Z-MOVE] Player tile ({px},{py}) would be outside sphere at Z={newZ:F3}, blocking");
+            return false;
+        }
+
+        var currentSeg = World.Player.Position.Segment;
+        var currentSegZ = currentSeg.SegZ;
+        var newSegZ = (long)Math.Floor(newZ);
+
+        // Check if we crossed a segment boundary in Z
+        if (newSegZ != currentSegZ)
+        {
+            var newSegAddr = currentSeg.Offset(0, 0, newSegZ - currentSegZ);
+
+            Spatial.ActivateSegment(newSegAddr);
+            var segment = Spatial.GetOrCreateSegment(newSegAddr);
+            if (segment.Content is not SegmentContent newContent)
+            {
+                DebugLog.Log($"[Z-MOVE] Target segment {newSegAddr} has no content, blocking Z change");
+                return false;
+            }
+
+            var previousSeg = currentSeg;
+            var collisionRadius = World.Player.CollisionRadius;
+            var playerX = World.Player.X;
+            var playerY = World.Player.Y;
+
+            Session.SwapActiveSegment(newContent);
+            World = newContent.World;
+            World.Player.CollisionRadius = collisionRadius;
+            World.Player.Position = new SpatialCoordinate(
+                newSegAddr,
+                new LocalPosition(playerX, playerY, World.Player.Position.Local.Z));
+
+            _activeMapLayer = 0;
+            _playerLayer = 0;
+
+            Spatial.NotifyEntitySegmentChanged(previousSeg, newSegAddr);
+            Spatial.SuspendSegment(previousSeg);
+            Spatial.PreloadNeighbours(newSegAddr);
+            LoadNeighborMaps();
+
+            DebugLog.Log($"[Z-MOVE] Segment swap from Z={previousSeg.SegZ} to Z={newSegAddr.SegZ}");
+        }
+
+        _zSliceZ = newZ;
+        ApplyZSlice();
+
+        DebugLog.Log($"[Z-MOVE] Z slice now {_zSliceZ:F3}");
+        return true;
+    }
+
+    /// <summary>
+    /// Recomputes the density map of the current (and neighbor) segments to match the
+    /// current <see cref="_zSliceZ"/>, then rebuilds the distance field for collision.
+    /// </summary>
+    private void ApplyZSlice()
+    {
+        var sphere = FindSphereShape();
+        if (sphere is null)
+            return;
+
+        ApplyZSliceToMap(sphere, World.Player.Position.Segment, World.Map);
+        World.RebuildDistanceField();
+
+        // Also recompute neighbor maps so edge collision stays correct
+        if (Spatial is null)
+            return;
+
+        World.ClearNeighborMaps();
+        var currentSeg = World.Player.Position.Segment;
+        ReadOnlySpan<(int dx, int dy)> directions =
+        [
+            (1, 0), (-1, 0), (0, 1), (0, -1),
+            (1, 1), (1, -1), (-1, 1), (-1, -1)
+        ];
+
+        foreach (var (dx, dy) in directions)
+        {
+            var neighborAddr = currentSeg.Offset(dx, dy, 0);
+            var neighborSeg = Spatial.TryGetSegment(neighborAddr);
+            if (neighborSeg?.Content is not SegmentContent neighborContent)
+                continue;
+
+            ApplyZSliceToMap(sphere, neighborAddr, neighborContent.Map);
+            World.SetNeighborMap(dx, dy, neighborContent.Map);
+        }
+    }
+
+    /// <summary>
+    /// Overwrites a density map based on the sphere cross-section at the current Z slice.
+    /// Tiles inside the sphere at this Z become floor (-1), tiles outside become wall (+1).
+    /// </summary>
+    private void ApplyZSliceToMap(SphereRegionShape sphere, SegmentAddress segAddr, DensityMap map)
+    {
+        var size = map.Width;
+        var tileSize = 1.0 / size;
+        var radiusSq = sphere.Radius * sphere.Radius;
+        var dz = _zSliceZ - sphere.CenterZ;
+        var xyRadiusSq = radiusSq - (dz * dz);
+
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var tileWorldX = segAddr.SegX + (x + 0.5) * tileSize;
+            var tileWorldY = segAddr.SegY + (y + 0.5) * tileSize;
+            var dx = tileWorldX - sphere.CenterX;
+            var dy = tileWorldY - sphere.CenterY;
+
+            map.At(x, y) = (dx * dx + dy * dy) <= xyRadiusSq ? -1f : 1f;
+        }
+    }
+
+    private bool IsTileInsideSphere(SphereRegionShape sphere, SegmentAddress seg, int tileX, int tileY, double z)
+    {
+        var tileSize = 1.0 / Session.Config.SegmentSizeTiles;
+        var worldX = seg.SegX + (tileX + 0.5) * tileSize;
+        var worldY = seg.SegY + (tileY + 0.5) * tileSize;
+        var dx = worldX - sphere.CenterX;
+        var dy = worldY - sphere.CenterY;
+        var dz = z - sphere.CenterZ;
+        return (dx * dx + dy * dy + dz * dz) <= (sphere.Radius * sphere.Radius);
+    }
+
+    /// <summary>
+    /// Finds the <see cref="SphereRegionShape"/> from the region stack for the current segment.
+    /// Returns null if not in a sphere region or not using spatial mode.
+    /// </summary>
+    public SphereRegionShape? FindSphereShape()
+    {
+        if (Spatial is null)
+            return null;
+
+        var regions = Spatial.ResolveRegions(World.Player.Position.Segment);
+        foreach (var region in regions)
+        {
+            if (region.Shape is SphereRegionShape sphere)
+                return sphere;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// After movement, checks if the player is pushing against the sphere boundary.
+    /// If the tile ahead would be walkable at an adjacent Z level, automatically
+    /// transitions the Z slice so the player can walk onto the sphere surface.
+    /// </summary>
+    private bool TryAutoZTransition(InputState input)
+    {
+        if (double.IsNaN(_zSliceZ))
+            return false;
+
+        // Need directional input
+        var dx = 0f;
+        var dy = 0f;
+        if (input.Left) dx -= 1;
+        if (input.Right) dx += 1;
+        if (input.Up) dy -= 1;
+        if (input.Down) dy += 1;
+        if (dx == 0 && dy == 0)
+            return false;
+
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        dx /= len;
+        dy /= len;
+
+        // Probe slightly ahead of the player in the movement direction
+        var probeDistance = World.Player.CollisionRadius + 0.15f;
+        var probeX = World.Player.X + dx * probeDistance;
+        var probeY = World.Player.Y + dy * probeDistance;
+
+        // If the probe point is already walkable, no transition needed
+        if (World.IsWalkable(probeX, probeY))
+            return false;
+
+        // The probe hit a wall. Check if it's a sphere boundary that opens up at an adjacent Z.
+        var sphere = FindSphereShape();
+        if (sphere is null)
+            return false;
+
+        var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
+        var seg = World.Player.Position.Segment;
+        var probeTileX = (int)MathF.Floor(probeX);
+        var probeTileY = (int)MathF.Floor(probeY);
+        var currentTileX = (int)MathF.Floor(World.Player.X);
+        var currentTileY = (int)MathF.Floor(World.Player.Y);
+
+        // Try both Z directions, prefer toward sphere centre (equator)
+        ReadOnlySpan<int> zDeltas = _zSliceZ >= sphere.CenterZ ? [-1, 1] : [1, -1];
+
+        foreach (var zd in zDeltas)
+        {
+            var candidateZ = _zSliceZ + (zd * tileStep);
+
+            // Target tile must be inside sphere at new Z
+            if (!IsTileInsideSphere(sphere, seg, probeTileX, probeTileY, candidateZ))
+                continue;
+
+            // Player's current tile must remain inside at new Z
+            if (!IsTileInsideSphere(sphere, seg, currentTileX, currentTileY, candidateZ))
+                continue;
+
+            return TryChangeZLevel(zd);
+        }
+
+        return false;
+    }
+
+    private void EnsureZSliceInitialized()
+    {
+        if (!double.IsNaN(_zSliceZ) || Spatial is null)
+            return;
+
+        _zSliceZ = World.Player.Position.Segment.SegZ + 0.5;
     }
 
     private void UpdateActiveLayerMap()

@@ -52,8 +52,9 @@ public sealed class RockContentProvider : ISegmentContentProvider
             }
             else
             {
-                map.At(x, y) = -1f;
-                tileMap.Tiles[y][x] = TileType.Floor;
+                // Outside the region shape (space/void) — solid wall blocks movement
+                map.At(x, y) = 1f;
+                tileMap.Tiles[y][x] = TileType.Wall;
             }
         }
 

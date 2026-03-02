@@ -21,7 +21,6 @@
     <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="GameInput\" />
     <Folder Include="Scenes\MainMenu\Multiplayer\" />
     <Folder Include="Scenes\MainMenu\SinglePlayer\" />
     <Folder Include="Utils\" />

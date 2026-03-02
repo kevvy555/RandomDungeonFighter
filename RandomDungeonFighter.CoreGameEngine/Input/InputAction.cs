@@ -18,6 +18,8 @@ public enum InputAction
     LeaveGame,
     LevelUp,
     LevelDown,
+    MoveZUp,
+    MoveZDown,
     ToggleSdf,
     ToggleContours,
     ToggleMask,
