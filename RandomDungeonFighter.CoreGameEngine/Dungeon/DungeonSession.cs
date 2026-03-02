@@ -19,47 +19,52 @@ public sealed class DungeonSession
     /// <summary>
     /// The dungeon segment content backing this session. Null when created via legacy path.
     /// </summary>
-    public DungeonSegmentContent? SegmentContent { get; init; }
+    public DungeonSegmentContent? SegmentContent { get; private set; }
+
+    /// <summary>
+    /// The layout of dungeon segments. Null when created via legacy path.
+    /// </summary>
+    public DungeonLayout? Layout { get; init; }
     public EntityId CharacterId { get; }
 
     public DungeonSessionConfig Config { get; }
 
-    public DungeonDensityMap Map { get; }
+    public DungeonDensityMap Map { get; private set; }
 
-    public DungeonMap TileMap { get; }
+    public DungeonMap TileMap { get; private set; }
 
-    public DungeonTileLayer TileLayer { get; }
+    public DungeonTileLayer TileLayer { get; private set; }
 
-    public DungeonWorld World { get; }
+    public DungeonWorld World { get; private set; }
 
     /// <summary>
     /// Multiple maps for each level (index 0 = topmost layer, higher indices = deeper).
     /// Maps are generated lazily when first needed.
     /// </summary>
-    public DungeonDensityMap[] LevelMaps { get; }
+    public DungeonDensityMap[] LevelMaps { get; private set; }
 
     /// <summary>
     /// Multiple tile maps for each level.
     /// Maps are generated lazily when first needed.
     /// </summary>
-    public DungeonMap[] LevelTileMaps { get; }
+    public DungeonMap[] LevelTileMaps { get; private set; }
 
     /// <summary>
     /// Tracks which level maps have been generated. Index true = map generated.
     /// </summary>
-    public bool[] GeneratedLayers { get; }
+    public bool[] GeneratedLayers { get; private set; }
 
     /// <summary>
     /// Random depth (number of layers) for this level.
     /// </summary>
-    public int TotalLayers { get; }
+    public int TotalLayers { get; private set; }
 
     /// <summary>
     /// Tracks the topmost exposed layer at each (X, Y) coordinate.
     /// ExposedLayerDepth[y][x] ranges from 0 (topmost) to TotalLayers - 1 (bottom).
     /// When a tile is destroyed, this decrements, exposing the next layer below.
     /// </summary>
-    public int[][] ExposedLayerDepth { get; }
+    public int[][] ExposedLayerDepth { get; private set; }
 
     /// <summary>
     /// Generator instance for lazy layer generation.
@@ -69,23 +74,23 @@ public sealed class DungeonSession
     /// <summary>
     /// Config used for lazy layer generation.
     /// </summary>
-    private readonly DungeonSessionConfig _config;
+    private DungeonSessionConfig _config;
 
     /// <summary>
     /// Base seed for generating layers (used to compute per-layer seeds).
     /// </summary>
-    private readonly int _baseSeed;
+    private int _baseSeed;
 
     /// <summary>
     /// Random generator for tile variants.
     /// </summary>
-    private readonly Random _variantRandom;
+    private Random _variantRandom;
 
     /// <summary>
     /// Tile variant per layer (ensures each layer uses a consistent tile).
     /// </summary>
-    private readonly int[] _layerTileVariants;
-    private readonly bool[] _layerHasMap;
+    private int[] _layerTileVariants;
+    private bool[] _layerHasMap;
 
     public static readonly string[] TileVariantNames =
     [
@@ -182,19 +187,12 @@ public sealed class DungeonSession
     {
         var rng = new Random(config.Seed);
         var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
-        var levelDepths = new int[totalLevels];
-        var totalLayers = 0;
-        for (var i = 0; i < totalLevels; i++)
-        {
-            var rockLayers = rng.Next(config.MinRockLayersPerLevel, config.MaxRockLayersPerLevel + 1);
-            levelDepths[i] = 1 + rockLayers;
-            totalLayers += levelDepths[i];
-        }
+        var totalLayers = totalLevels;
 
         DebugLog.Log("=== DUNGEON SESSION CREATED ===");
         DebugLog.Log($"Total levels: {totalLevels}, Total layers: {totalLayers}");
         DebugLog.Log($"Seed: {config.Seed}");
-        DebugLog.Log($"Level range: {config.MinLevelCount}-{config.MaxLevelCount}, Rock layers per level: {config.MinRockLayersPerLevel}-{config.MaxRockLayersPerLevel}");
+        DebugLog.Log($"Segment size: {config.SegmentSizeTiles}, Level range: {config.MinLevelCount}-{config.MaxLevelCount}");
         DebugLog.Log("Generating Layer 0 immediately, deeper layers will be generated on-demand");
         DebugLog.Log("================================");
 
@@ -207,18 +205,10 @@ public sealed class DungeonSession
         for (var i = 0; i < totalLayers; i++)
             layerTileVariants[i] = -1;
 
-        var layerIndex = 0;
-        for (var level = 0; level < totalLevels; level++)
+        for (var i = 0; i < totalLayers; i++)
         {
-            var depth = levelDepths[level];
-            layerHasMap[layerIndex] = true;
-            for (var offset = 1; offset < depth; offset++)
-            {
-                layerHasMap[layerIndex + offset] = false;
-            }
-
-            DebugLog.Log($"Level {level + 1}/{totalLevels}: depth {depth}, map layer {layerIndex}");
-            layerIndex += depth;
+            layerHasMap[i] = true;
+            DebugLog.Log($"Level {i + 1}/{totalLevels}: map layer {i}");
         }
 
         var gen = new DungeonDensityGenerator();
@@ -227,8 +217,8 @@ public sealed class DungeonSession
         {
             var layerSeed = config.Seed; // Layer 0 uses base seed
             var map = gen.Generate2(
-                config.Width,
-                config.Height,
+                config.SegmentSizeTiles,
+                config.SegmentSizeTiles,
                 layerSeed,
                 config.RoomCount,
                 config.MinRoomSize / 2,
@@ -241,7 +231,7 @@ public sealed class DungeonSession
                 config.MaxPassageWidth);
 
             levelMaps[0] = map;
-            var tileMap = new DungeonMap(config.Width, config.Height);
+            var tileMap = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
             levelTileMaps[0] = tileMap;
             generatedLayers[0] = true;
 
@@ -267,11 +257,11 @@ public sealed class DungeonSession
         const float defaultDoorDurability = 60f;
 
         // Initialize ExposedLayerDepth: start with topmost layer (0) exposed everywhere
-        var exposedLayerDepth = new int[config.Height][];
-        for (int y = 0; y < config.Height; y++)
+        var exposedLayerDepth = new int[config.SegmentSizeTiles][];
+        for (int y = 0; y < config.SegmentSizeTiles; y++)
         {
-            exposedLayerDepth[y] = new int[config.Width];
-            for (int x = 0; x < config.Width; x++)
+            exposedLayerDepth[y] = new int[config.SegmentSizeTiles];
+            for (int x = 0; x < config.SegmentSizeTiles; x++)
             {
                 exposedLayerDepth[y][x] = 0; // Topmost layer initially exposed
             }
@@ -280,8 +270,8 @@ public sealed class DungeonSession
         // Instantiate tiles for the topmost layer (layer 0)
         var layer0Variant = layerTileVariants[0];
 
-        for (var y = 0; y < config.Height; y++)
-        for (var x = 0; x < config.Width; x++)
+        for (var y = 0; y < config.SegmentSizeTiles; y++)
+        for (var x = 0; x < config.SegmentSizeTiles; x++)
         {
             var isWall = baseLayerMap.Sample(x, y) > 0f;
             baseLayerTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
@@ -327,9 +317,9 @@ public sealed class DungeonSession
 
         PlaceDoors(baseLayerTileMap, tileLayer, baseLayerMap, defaultDoorDurability, layerDepth: 0);
 
-        var primaryMap = new DungeonDensityMap(config.Width, config.Height);
+        var primaryMap = new DungeonDensityMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         Array.Copy(baseLayerMap.Density, primaryMap.Density, baseLayerMap.Density.Length);
-        var primaryTileMap = new DungeonMap(config.Width, config.Height);
+        var primaryTileMap = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         for (var y = 0; y < baseLayerTileMap.Height; y++)
         for (var x = 0; x < baseLayerTileMap.Width; x++)
         {
@@ -375,8 +365,8 @@ public sealed class DungeonSession
         {
             var layerSeed = _baseSeed + layerIndex * 1000;
             map = _layerGenerator.Generate2(
-                _config.Width,
-                _config.Height,
+                _config.SegmentSizeTiles,
+                _config.SegmentSizeTiles,
                 layerSeed,
                 _config.RoomCount,
                 _config.MinRoomSize / 2,
@@ -390,14 +380,14 @@ public sealed class DungeonSession
         }
         else
         {
-            map = new DungeonDensityMap(_config.Width, _config.Height);
-            for (var y = 0; y < _config.Height; y++)
-            for (var x = 0; x < _config.Width; x++)
+            map = new DungeonDensityMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
+            for (var y = 0; y < _config.SegmentSizeTiles; y++)
+            for (var x = 0; x < _config.SegmentSizeTiles; x++)
                 map.At(x, y) = 1f;
         }
 
         LevelMaps[layerIndex] = map;
-        LevelTileMaps[layerIndex] = new DungeonMap(_config.Width, _config.Height);
+        LevelTileMaps[layerIndex] = new DungeonMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
         GeneratedLayers[layerIndex] = true;
 
         // Ensure this layer has a consistent tile variant assigned
@@ -440,6 +430,33 @@ public sealed class DungeonSession
     }
 
     /// <summary>
+    /// Swaps the active segment data to the content from a new segment.
+    /// Used when the player crosses a segment boundary in spatial mode.
+    /// </summary>
+    public void SwapActiveSegment(DungeonSegmentContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        SegmentContent = content;
+        Map = content.Map;
+        TileMap = content.TileMap;
+        TileLayer = content.TileLayer;
+        World = content.World;
+        LevelMaps = content.LevelMaps;
+        LevelTileMaps = content.LevelTileMaps;
+        GeneratedLayers = content.GeneratedLayers;
+        TotalLayers = content.TotalLayers;
+        ExposedLayerDepth = content.ExposedLayerDepth;
+        _baseSeed = content.BaseSeed;
+        _layerTileVariants = content.LayerTileVariants;
+        _layerHasMap = content.LayerHasMap;
+        _config = content.Config;
+        _variantRandom = new Random(content.BaseSeed);
+
+        DebugLog.Log($"[SEGMENT SWAP] Swapped to segment content (seed={content.BaseSeed}, layers={content.TotalLayers})");
+    }
+
+    /// <summary>
     /// Creates a DungeonSession backed by the spatial engine.
     /// Sets up a SpatialManager with the default region tree (v4 req 21.1)
     /// and generates the initial segment via DungeonContentProvider.
@@ -448,39 +465,55 @@ public sealed class DungeonSession
     {
         var spatial = new SpatialManager(config.Seed);
 
-        // Build the default region tree: Galaxy > SolarSystem > CelestialBody > Dungeon
-        var origin = SegmentAddress.Origin;
-        var singleBounds = new RegionBounds(origin, origin);
+        // Generate the connected dungeon layout
+        var layout = DungeonLayout.Generate(config, config.Seed);
 
+        DebugLog.Log($"=== DUNGEON LAYOUT ===");
+        DebugLog.Log($"Segments: {layout.Segments.Count}, Bounds: {layout.Bounds}");
+        DebugLog.Log($"Spawn: {layout.SpawnSegment}");
+        DebugLog.Log($"======================");
+
+        // Build the region tree: Galaxy > SolarSystem > CelestialBody > Dungeon
+        // Galaxy/SolarSystem/CelestialBody cover the dungeon bounds (will expand as needed).
+        // The Dungeon region covers exactly the layout bounds.
+        var origin = SegmentAddress.Origin;
+        var dungeonBounds = layout.Bounds;
+
+        // CelestialBody covers the same bounding box (rock fills non-dungeon segments inside it)
         var galaxy = new Region(
-            Guid.NewGuid(), "Default Galaxy", RegionType.Galaxy,
-            singleBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
+            Guid.NewGuid(), config.GalaxyName, RegionType.Galaxy,
+            dungeonBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
 
         var solarSystem = new Region(
-            Guid.NewGuid(), "Default System", RegionType.SolarSystem,
-            singleBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
+            Guid.NewGuid(), config.SolarSystemName, RegionType.SolarSystem,
+            dungeonBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
             parent: galaxy);
 
         var body = new Region(
-            Guid.NewGuid(), "Dungeon Planet", RegionType.CelestialBody,
-            singleBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
+            Guid.NewGuid(), config.CelestialBodyName, RegionType.CelestialBody,
+            dungeonBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
             parent: solarSystem);
 
         var dungeon = new Region(
-            Guid.NewGuid(), "The Dungeon", RegionType.Dungeon,
-            singleBounds, SeedDeriver.DeriveRegionSeed(body.DerivedSeed, Guid.Empty),
+            Guid.NewGuid(), config.DungeonName, RegionType.Dungeon,
+            dungeonBounds, SeedDeriver.DeriveRegionSeed(body.DerivedSeed, Guid.Empty),
             parent: body);
 
         spatial.AddRootRegion(galaxy);
 
-        // Register the dungeon content provider
-        var provider = new DungeonContentProvider(config, characterId);
-        spatial.RegisterContentProvider(RegionType.Dungeon, provider);
+        // Register content providers:
+        // - Dungeon segments get full dungeon generation
+        // - CelestialBody segments (non-dungeon) get solid rock
+        var dungeonProvider = new DungeonContentProvider(config, characterId, layout);
+        spatial.RegisterContentProvider(RegionType.Dungeon, dungeonProvider);
 
-        // Activate the single segment at origin
-        spatial.ActivateSegment(origin);
+        var rockProvider = new RockContentProvider(config.SegmentSizeTiles);
+        spatial.RegisterContentProvider(RegionType.CelestialBody, rockProvider);
 
-        var segment = spatial.GetOrCreateSegment(origin);
+        // Activate the spawn segment
+        spatial.ActivateSegment(layout.SpawnSegment);
+
+        var segment = spatial.GetOrCreateSegment(layout.SpawnSegment);
         var content = (DungeonSegmentContent)segment.Content!;
 
         return new DungeonSession(
@@ -500,7 +533,8 @@ public sealed class DungeonSession
             content.LayerHasMap)
         {
             Spatial = spatial,
-            SegmentContent = content
+            SegmentContent = content,
+            Layout = layout
         };
     }
 

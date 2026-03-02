@@ -66,7 +66,7 @@ public sealed class DungeonGameScene : BaseScene
     private readonly NezInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
-    private readonly DungeonWorld _world;
+    private DungeonWorld _world;
 
     private SpriteFont? _font;
     private Texture2D? _px;
@@ -198,6 +198,9 @@ public sealed class DungeonGameScene : BaseScene
     {
         base.Update();
 
+        // Track the current world reference (may change after segment swap)
+        _world = _sessionController.World;
+
         var mouse = Mouse.GetState();
         var keyboard = Keyboard.GetState();
 
@@ -286,12 +289,16 @@ public sealed class DungeonGameScene : BaseScene
             (_world.Player.Y + 0.5f) * _tileSize);
 
         var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
-        var maxCam = new Vector2(
-            MathF.Max(0, mapWpx - viewW),
-            MathF.Max(0, mapHpx - viewH));
 
-        desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
-        desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+        // Only clamp camera in legacy (non-spatial) mode; spatial mode uses continuous camera
+        if (_sessionController.Spatial is null)
+        {
+            var maxCam = new Vector2(
+                MathF.Max(0, mapWpx - viewW),
+                MathF.Max(0, mapHpx - viewH));
+            desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
+            desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+        }
 
         var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
         _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
@@ -521,6 +528,8 @@ public sealed class DungeonGameScene : BaseScene
 
     private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DungeonDensityMap map)
     {
+        DrawNeighborSegments(sb, origin);
+
         sb.Begin(samplerState: SamplerState.PointClamp);
 
         if (_px is not null)
@@ -569,6 +578,79 @@ public sealed class DungeonGameScene : BaseScene
 
         DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
+    }
+
+    /// <summary>
+    /// Draws basic tiles from visible neighbor segments for seamless multi-segment rendering.
+    /// Only active when using the spatial engine. Each neighbor is drawn at an offset
+    /// of (dx * segmentSize * tileSize, dy * segmentSize * tileSize) from the current origin.
+    /// </summary>
+    private void DrawNeighborSegments(SpriteBatch sb, Vector2 origin)
+    {
+        var spatial = _sessionController.Spatial;
+        if (spatial is null || _px is null)
+            return;
+
+        var currentSeg = _world.Player.Position.Segment;
+        var size = _sessionController.Session.Config.SegmentSizeTiles;
+        var segSizePx = size * _tileSize;
+        var vp = Core.GraphicsDevice.Viewport;
+
+        ReadOnlySpan<(int dx, int dy)> directions =
+        [
+            (-1, -1), (0, -1), (1, -1),
+            (-1,  0),          (1,  0),
+            (-1,  1), (0,  1), (1,  1)
+        ];
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        foreach (var (dx, dy) in directions)
+        {
+            var neighborAddr = currentSeg.Offset(dx, dy, 0);
+            var neighborSeg = spatial.TryGetSegment(neighborAddr);
+            if (neighborSeg?.Content is not DungeonSegmentContent neighborContent)
+                continue;
+
+            var neighborMap = neighborContent.Map;
+            var offsetX = dx * segSizePx;
+            var offsetY = dy * segSizePx;
+
+            var neighborOriginX = origin.X + offsetX;
+            var neighborOriginY = origin.Y + offsetY;
+
+            // Viewport-cull: compute visible tile range for this neighbor
+            var startX = Math.Max(0, (int)((-neighborOriginX) / _tileSize));
+            var startY = Math.Max(0, (int)((-neighborOriginY) / _tileSize));
+            var endX = Math.Min(neighborMap.Width, (int)((vp.Width - neighborOriginX) / _tileSize) + 1);
+            var endY = Math.Min(neighborMap.Height, (int)((vp.Height - neighborOriginY) / _tileSize) + 1);
+
+            if (startX >= endX || startY >= endY)
+                continue;
+
+            for (var y = startY; y < endY; y++)
+            for (var x = startX; x < endX; x++)
+            {
+                var solid = neighborMap.Sample(x, y) > 0;
+
+                if (solid && !_showExteriorWalls)
+                    continue;
+                if (!solid && !_showFloor)
+                    continue;
+
+                var r = new Rectangle(
+                    (int)(neighborOriginX + (x * _tileSize)),
+                    (int)(neighborOriginY + (y * _tileSize)),
+                    (int)_tileSize,
+                    (int)_tileSize);
+
+                var tex = solid ? _wallTex : _floorTex;
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else
+                    sb.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
+            }
+        }
+        sb.End();
     }
 
     private void DrawPlayerSprite(SpriteBatch sb, Vector2 origin)
@@ -1204,6 +1286,8 @@ public sealed class DungeonGameScene : BaseScene
             ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex)
             : (_brokenRockStages[3] ?? _wallTex ?? _floorTex);
         var wallTex = _wallTex ?? _floorTex;
+
+        DrawNeighborSegments(sb, origin);
 
         sb.Begin(samplerState: SamplerState.PointClamp);
         for (var y = 0; y < map.Height; y++)

@@ -15,7 +15,7 @@ public sealed class GameSessionController
     private int _playerLayer;
 
     public DungeonSession Session { get; }
-    public DungeonWorld World { get; }
+    public DungeonWorld World { get; private set; }
 
     /// <summary>
     /// The spatial manager for this session. Null when using the legacy (non-spatial) path.
@@ -33,6 +33,7 @@ public sealed class GameSessionController
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         World = session.World;
         Spatial = session.Spatial;
+        LoadNeighborMaps();
     }
 
     public void SetCollisionRadius(float radiusTiles)
@@ -50,12 +51,47 @@ public sealed class GameSessionController
 
         var prevSegment = World.Player.Position.Segment;
         DungeonMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
-        CheckSegmentTransition(prevSegment);
+
+        // Detect boundary crossing after movement
+        if (Spatial is not null)
+            DetectAndHandleBoundaryCrossing(prevSegment);
 
         if (Spatial is not null)
             _multiplayer.UpdateLocalPlayer(World.Player.Position);
         else
             _multiplayer.UpdateLocalPlayer(World.Player.X, World.Player.Y);
+    }
+
+    /// <summary>
+    /// Detects if the player has moved outside the current segment bounds
+    /// and performs coordinate wrapping + segment swap if needed.
+    /// </summary>
+    private void DetectAndHandleBoundaryCrossing(SegmentAddress previousSegment)
+    {
+        var size = Session.Config.SegmentSizeTiles;
+        var px = World.Player.X;
+        var py = World.Player.Y;
+        var seg = World.Player.Position.Segment;
+
+        long dsx = 0, dsy = 0;
+        if (px < 0) dsx = -1;
+        else if (px >= size) dsx = 1;
+        if (py < 0) dsy = -1;
+        else if (py >= size) dsy = 1;
+
+        if (dsx == 0 && dsy == 0)
+        {
+            CheckSegmentTransition(previousSegment);
+            return;
+        }
+
+        var newSegAddr = seg.Offset(dsx, dsy, 0);
+        var wrappedX = px - (dsx * size);
+        var wrappedY = py - (dsy * size);
+
+        DebugLog.Log($"[BOUNDARY] Crossing from {seg} to {newSegAddr} (wrapped: {wrappedX:F2}, {wrappedY:F2})");
+
+        PerformSegmentSwap(newSegAddr, wrappedX, wrappedY, previousSegment);
     }
 
     /// <summary>
@@ -75,6 +111,87 @@ public sealed class GameSessionController
         Spatial.ActivateSegment(currentSegment);
         Spatial.SuspendSegment(previousSegment);
         Spatial.PreloadNeighbours(currentSegment);
+    }
+
+    /// <summary>
+    /// Performs a full segment swap: loads new segment content, wraps the player position,
+    /// updates the session and world state, and loads neighbor maps for the new segment.
+    /// </summary>
+    private void PerformSegmentSwap(SegmentAddress newSegment, float wrappedX, float wrappedY, SegmentAddress previousSegment)
+    {
+        if (Spatial is null)
+            return;
+
+        // Ensure the target segment is generated and active
+        Spatial.ActivateSegment(newSegment);
+
+        var segment = Spatial.GetOrCreateSegment(newSegment);
+        if (segment.Content is not DungeonSegmentContent newContent)
+        {
+            DebugLog.Log($"[BOUNDARY] Target segment {newSegment} has no dungeon content, blocking crossing");
+            // Revert player position to clamp within current segment
+            var size = Session.Config.SegmentSizeTiles;
+            World.Player.X = Math.Clamp(World.Player.X, 0.5f, size - 0.5f);
+            World.Player.Y = Math.Clamp(World.Player.Y, 0.5f, size - 0.5f);
+            return;
+        }
+
+        // Preserve collision radius
+        var collisionRadius = World.Player.CollisionRadius;
+
+        // Swap session data to new segment
+        Session.SwapActiveSegment(newContent);
+        World = newContent.World;
+        World.Player.CollisionRadius = collisionRadius;
+
+        // Update player position in the new world: new segment + wrapped local coords
+        World.Player.Position = new SpatialCoordinate(
+            newSegment,
+            new LocalPosition(wrappedX, wrappedY, World.Player.Position.Local.Z));
+
+        // Reset layer tracking for the new segment
+        _activeMapLayer = 0;
+        _playerLayer = 0;
+
+        // Notify spatial engine of the segment change
+        Spatial.NotifyEntitySegmentChanged(previousSegment, newSegment);
+        Spatial.SuspendSegment(previousSegment);
+        Spatial.PreloadNeighbours(newSegment);
+
+        // Load neighbor density maps for edge collision
+        LoadNeighborMaps();
+
+        DebugLog.Log($"[BOUNDARY] Segment swap complete: now in {newSegment}");
+    }
+
+    /// <summary>
+    /// Loads density maps from neighbor segments into the world for edge collision.
+    /// Only loads from segments that exist and have dungeon content.
+    /// </summary>
+    private void LoadNeighborMaps()
+    {
+        if (Spatial is null)
+            return;
+
+        World.ClearNeighborMaps();
+
+        var currentSeg = World.Player.Position.Segment;
+        ReadOnlySpan<(int dx, int dy)> directions =
+        [
+            (1, 0), (-1, 0), (0, 1), (0, -1),
+            (1, 1), (1, -1), (-1, 1), (-1, -1)
+        ];
+
+        foreach (var (dx, dy) in directions)
+        {
+            var neighborAddr = currentSeg.Offset(dx, dy, 0);
+            var neighborSeg = Spatial.TryGetSegment(neighborAddr);
+
+            if (neighborSeg?.Content is DungeonSegmentContent neighborContent)
+            {
+                World.SetNeighborMap(dx, dy, neighborContent.Map);
+            }
+        }
     }
 
     public bool TryChangePlayerLayer(int delta)

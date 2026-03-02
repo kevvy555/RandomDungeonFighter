@@ -16,28 +16,27 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
 {
     private readonly DungeonSessionConfig _config;
     private readonly EntityId _characterId;
+    private readonly DungeonLayout? _layout;
 
-    public DungeonContentProvider(DungeonSessionConfig config, EntityId characterId)
+    public DungeonContentProvider(DungeonSessionConfig config, EntityId characterId, DungeonLayout? layout = null)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _characterId = characterId;
+        _layout = layout;
     }
 
     public ISegmentContent Generate(Segment segment, BorderConstraints? borders)
     {
+        // If a layout is set and this segment is not part of the dungeon, return solid rock
+        if (_layout is not null && !_layout.Contains(segment.Address))
+            return new RockSegmentContent(_config.SegmentSizeTiles, segment.DerivedSeed);
+
         var seed = segment.DerivedSeed;
         var config = _config;
 
         var rng = new Random(seed);
         var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
-        var levelDepths = new int[totalLevels];
-        var totalLayers = 0;
-        for (var i = 0; i < totalLevels; i++)
-        {
-            var rockLayers = rng.Next(config.MinRockLayersPerLevel, config.MaxRockLayersPerLevel + 1);
-            levelDepths[i] = 1 + rockLayers;
-            totalLayers += levelDepths[i];
-        }
+        var totalLayers = totalLevels;
 
         DebugLog.Log("=== DUNGEON SEGMENT GENERATED ===");
         DebugLog.Log($"Segment: {segment.Address}, Total levels: {totalLevels}, Total layers: {totalLayers}");
@@ -56,11 +55,8 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
         var layerIndex = 0;
         for (var level = 0; level < totalLevels; level++)
         {
-            var depth = levelDepths[level];
             layerHasMap[layerIndex] = true;
-            for (var offset = 1; offset < depth; offset++)
-                layerHasMap[layerIndex + offset] = false;
-            layerIndex += depth;
+            layerIndex++;
         }
 
         var gen = new DungeonDensityGenerator();
@@ -69,8 +65,8 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
         {
             var layerSeed = seed;
             var map = gen.Generate2(
-                config.Width,
-                config.Height,
+                config.SegmentSizeTiles,
+                config.SegmentSizeTiles,
                 layerSeed,
                 config.RoomCount,
                 config.MinRoomSize / 2,
@@ -83,11 +79,15 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
                 config.MaxPassageWidth);
 
             levelMaps[0] = map;
-            levelTileMaps[0] = new DungeonMap(config.Width, config.Height);
+            levelTileMaps[0] = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
             generatedLayers[0] = true;
 
             var variantRandom = new Random(seed + 7919);
             layerTileVariants[0] = variantRandom.Next(6);
+
+            // Carve edge passages where this segment connects to dungeon neighbors
+            if (_layout is not null)
+                CarveEdgePassages(map, segment.Address, config.SegmentSizeTiles);
         }
 
         for (var i = 1; i < totalLayers; i++)
@@ -103,19 +103,19 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
         const float defaultDoorDurability = 60f;
 
         // Initialize ExposedLayerDepth
-        var exposedLayerDepth = new int[config.Height][];
-        for (var y = 0; y < config.Height; y++)
+        var exposedLayerDepth = new int[config.SegmentSizeTiles][];
+        for (var y = 0; y < config.SegmentSizeTiles; y++)
         {
-            exposedLayerDepth[y] = new int[config.Width];
-            for (var x = 0; x < config.Width; x++)
+            exposedLayerDepth[y] = new int[config.SegmentSizeTiles];
+            for (var x = 0; x < config.SegmentSizeTiles; x++)
                 exposedLayerDepth[y][x] = 0;
         }
 
         // Instantiate tiles for layer 0
         var layer0Variant = layerTileVariants[0];
 
-        for (var y = 0; y < config.Height; y++)
-        for (var x = 0; x < config.Width; x++)
+        for (var y = 0; y < config.SegmentSizeTiles; y++)
+        for (var x = 0; x < config.SegmentSizeTiles; x++)
         {
             var isWall = baseLayerMap.Sample(x, y) > 0f;
             baseLayerTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
@@ -159,9 +159,9 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
         PlaceDoors(baseLayerTileMap, tileLayer, baseLayerMap, defaultDoorDurability, layerDepth: 0);
 
         // Build primary maps (copies for active-layer collision)
-        var primaryMap = new DungeonDensityMap(config.Width, config.Height);
+        var primaryMap = new DungeonDensityMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         Array.Copy(baseLayerMap.Density, primaryMap.Density, baseLayerMap.Density.Length);
-        var primaryTileMap = new DungeonMap(config.Width, config.Height);
+        var primaryTileMap = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         for (var y = 0; y < baseLayerTileMap.Height; y++)
         for (var x = 0; x < baseLayerTileMap.Width; x++)
             primaryTileMap.Tiles[y][x] = baseLayerTileMap.Tiles[y][x];
@@ -185,6 +185,155 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
             layerHasMap,
             seed,
             config);
+    }
+
+    /// <summary>
+    /// Carves floor openings at the edges of the density map where this segment
+    /// connects to a neighbor dungeon segment, then extends a connecting corridor
+    /// inward until it reaches existing dungeon floor, linking the edge passage
+    /// into the main corridor network.
+    /// </summary>
+    private void CarveEdgePassages(DungeonDensityMap map, SegmentAddress address, int size)
+    {
+        if (_layout is null) return;
+
+        const int passageWidth = 4;
+        const int passageDepth = 3;
+        var center = size / 2;
+        var halfWidth = passageWidth / 2;
+
+        // Right edge: neighbor at (+1, 0, 0)
+        if (_layout.Contains(address.Offset(1, 0, 0)))
+        {
+            for (var d = 0; d < passageDepth; d++)
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                var x = size - 1 - d;
+                var y = center + i;
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    map.At(x, y) = -1f;
+            }
+
+            ConnectEdgeToFloor(map, size, center, halfWidth, size - passageDepth - 1, -1, horizontal: true);
+        }
+
+        // Left edge: neighbor at (-1, 0, 0)
+        if (_layout.Contains(address.Offset(-1, 0, 0)))
+        {
+            for (var d = 0; d < passageDepth; d++)
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                var x = d;
+                var y = center + i;
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    map.At(x, y) = -1f;
+            }
+
+            ConnectEdgeToFloor(map, size, center, halfWidth, passageDepth, 1, horizontal: true);
+        }
+
+        // Bottom edge: neighbor at (0, +1, 0)
+        if (_layout.Contains(address.Offset(0, 1, 0)))
+        {
+            for (var d = 0; d < passageDepth; d++)
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                var x = center + i;
+                var y = size - 1 - d;
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    map.At(x, y) = -1f;
+            }
+
+            ConnectEdgeToFloor(map, size, center, halfWidth, size - passageDepth - 1, -1, horizontal: false);
+        }
+
+        // Top edge: neighbor at (0, -1, 0)
+        if (_layout.Contains(address.Offset(0, -1, 0)))
+        {
+            for (var d = 0; d < passageDepth; d++)
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                var x = center + i;
+                var y = d;
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    map.At(x, y) = -1f;
+            }
+
+            ConnectEdgeToFloor(map, size, center, halfWidth, passageDepth, 1, horizontal: false);
+        }
+    }
+
+    /// <summary>
+    /// Scans inward from an edge passage opening until it reaches existing dungeon floor,
+    /// then carves a connecting corridor between the two, ensuring the edge passage is
+    /// linked to the main dungeon corridor network with proper floor tiles.
+    /// </summary>
+    /// <param name="map">The density map to carve into.</param>
+    /// <param name="size">Segment size in tiles.</param>
+    /// <param name="center">Center coordinate (size / 2) for the cross-axis.</param>
+    /// <param name="halfWidth">Half of the passage width.</param>
+    /// <param name="scanStart">First position along the primary axis to begin scanning.</param>
+    /// <param name="scanStep">Direction to scan: -1 toward 0, +1 toward size-1.</param>
+    /// <param name="horizontal">True for left/right edges (scan along X); false for top/bottom (scan along Y).</param>
+    private static void ConnectEdgeToFloor(DungeonDensityMap map, int size, int center, int halfWidth, int scanStart, int scanStep, bool horizontal)
+    {
+        var endPos = scanStart;
+        var foundFloor = false;
+
+        for (var pos = scanStart; pos >= 0 && pos < size; pos += scanStep)
+        {
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                int x, y;
+                if (horizontal)
+                {
+                    x = pos;
+                    y = center + i;
+                }
+                else
+                {
+                    x = center + i;
+                    y = pos;
+                }
+
+                if (x >= 0 && x < size && y >= 0 && y < size && map.Sample(x, y) <= 0f)
+                {
+                    foundFloor = true;
+                    endPos = pos;
+                    break;
+                }
+            }
+
+            if (foundFloor)
+                break;
+        }
+
+        if (!foundFloor)
+            endPos = size / 2;
+
+        var minPos = Math.Min(scanStart, endPos);
+        var maxPos = Math.Max(scanStart, endPos);
+
+        for (var pos = minPos; pos <= maxPos; pos++)
+        {
+            for (var i = -halfWidth; i < halfWidth; i++)
+            {
+                int x, y;
+                if (horizontal)
+                {
+                    x = pos;
+                    y = center + i;
+                }
+                else
+                {
+                    x = center + i;
+                    y = pos;
+                }
+
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    map.At(x, y) = -1f;
+            }
+        }
     }
 
     private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)

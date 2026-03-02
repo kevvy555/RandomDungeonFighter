@@ -1,12 +1,11 @@
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
 public sealed class DungeonGenerationController
 {
-    private const int MinMapSize = 16;
-    private const int MaxMapSize = 512;
     private const int MinRoomCountValue = 1;
     private const int MaxRoomCountValue = 100;
     private const int MinRoomSizeValue = 4;
@@ -15,15 +14,18 @@ public sealed class DungeonGenerationController
     private const int MaxPassageWidthValue = 20;
     private const int MinLevelCountValue = 2;
     private const int MaxLevelCountValue = 10;
-    private const int MinRockLayersValue = 4;
-    private const int MaxRockLayersValue = 10;
+    private const int MinExtentValue = 1;
+    private const int MaxExtentValue = 10;
+    private const int MinMaxSegmentsValue = 1;
+    private const int MaxMaxSegmentsValue = 1000;
 
-    public const int SettingCount = 11;
+    public const int SettingCount = 14;
 
     public int SettingIndex { get; private set; }
 
-    public int MapWidth { get; private set; } = 128;
-    public int MapHeight { get; private set; } = 128;
+    public int SegmentSizeIndex { get; private set; } = SegmentSize.DefaultIndex;
+    public int CurrentSegmentSize => SegmentSize.AtIndex(SegmentSizeIndex);
+
     public int RoomCount { get; private set; } = 20;
     public int MinRoomSize { get; private set; } = 8;
     public int MaxRoomSize { get; private set; } = 24;
@@ -31,8 +33,15 @@ public sealed class DungeonGenerationController
     public int MaxPassageWidth { get; private set; } = 6;
     public int MinLevelCount { get; private set; } = 2;
     public int MaxLevelCount { get; private set; } = 10;
-    public int MinRockLayersPerLevel { get; private set; } = 4;
-    public int MaxRockLayersPerLevel { get; private set; } = 10;
+
+    // Dungeon extent in segments
+    public int MinDungeonWidth { get; private set; } = 1;
+    public int MaxDungeonWidth { get; private set; } = 3;
+    public int MinDungeonLength { get; private set; } = 1;
+    public int MaxDungeonLength { get; private set; } = 3;
+    public int MinDungeonHeight { get; private set; } = 1;
+    public int MaxDungeonHeight { get; private set; } = 3;
+    public int MaxDungeonSegments { get; private set; } = 12;
 
     public bool EnableCircles { get; set; } = true;
     public bool EnableSquares { get; set; } = true;
@@ -41,10 +50,12 @@ public sealed class DungeonGenerationController
 
     public float PlayerSpeedTilesPerSecond { get; set; } = 6f;
 
-    public int MinMapWidth => MinMapSize;
-    public int MaxMapWidth => MaxMapSize;
-    public int MinMapHeight => MinMapSize;
-    public int MaxMapHeight => MaxMapSize;
+    // Region names
+    public string GalaxyName { get; set; } = "Default Galaxy";
+    public string SolarSystemName { get; set; } = "Default System";
+    public string CelestialBodyName { get; set; } = "Dungeon Planet";
+    public string DungeonName { get; set; } = "The Dungeon";
+
     public int MinRoomCount => MinRoomCountValue;
     public int MaxRoomCount => MaxRoomCountValue;
     public int MinRoomSizeMin => MinRoomSizeValue;
@@ -59,14 +70,32 @@ public sealed class DungeonGenerationController
     public int MinLevelCountMax => MaxLevelCountValue;
     public int MaxLevelCountMin => MinLevelCountValue;
     public int MaxLevelCountMax => MaxLevelCountValue;
-    public int MinRockLayersMin => MinRockLayersValue;
-    public int MinRockLayersMax => MaxRockLayersValue;
-    public int MaxRockLayersMin => MinRockLayersValue;
-    public int MaxRockLayersMax => MaxRockLayersValue;
+
+    // Extent min/max accessors
+    public int ExtentMin => MinExtentValue;
+    public int ExtentMax => MaxExtentValue;
+    public int MaxSegmentsMin => MinMaxSegmentsValue;
+    public int MaxSegmentsMax => MaxMaxSegmentsValue;
+
+    /// <summary>
+    /// The theoretical max segments given the current extent settings.
+    /// MaxDungeonSegments is clamped to this.
+    /// </summary>
+    public int TotalPossibleSegments => MaxDungeonWidth * MaxDungeonLength * MaxDungeonHeight;
 
     public void MoveSettingIndex(int delta)
     {
         SettingIndex = Math.Clamp(SettingIndex + delta, 0, SettingCount - 1);
+    }
+
+    public void CycleSegmentSize(int delta)
+    {
+        SegmentSizeIndex = Math.Clamp(SegmentSizeIndex + delta, 0, SegmentSize.AllowedSizes.Length - 1);
+    }
+
+    public void SetSegmentSizeIndex(int index)
+    {
+        SegmentSizeIndex = Math.Clamp(index, 0, SegmentSize.AllowedSizes.Length - 1);
     }
 
     public void AdjustSelectedSetting(int delta)
@@ -74,101 +103,70 @@ public sealed class DungeonGenerationController
         switch (SettingIndex)
         {
             case 0:
-                SetMapWidth(MapWidth + delta);
-                break;
-            case 1:
-                SetMapHeight(MapHeight + delta);
-                break;
-            case 2:
                 SetRoomCount(RoomCount + delta);
                 break;
-            case 3:
+            case 1:
                 SetMinRoomSize(MinRoomSize + delta);
                 break;
-            case 4:
+            case 2:
                 SetMaxRoomSize(MaxRoomSize + delta);
                 break;
-            case 5:
+            case 3:
                 SetMinPassageWidth(MinPassageWidth + delta);
                 break;
-            case 6:
+            case 4:
                 SetMaxPassageWidth(MaxPassageWidth + delta);
                 break;
-            case 7:
+            case 5:
                 SetMinLevelCount(MinLevelCount + delta);
                 break;
-            case 8:
+            case 6:
                 SetMaxLevelCount(MaxLevelCount + delta);
                 break;
+            case 7:
+                SetMinDungeonWidth(MinDungeonWidth + delta);
+                break;
+            case 8:
+                SetMaxDungeonWidth(MaxDungeonWidth + delta);
+                break;
             case 9:
-                SetMinRockLayersPerLevel(MinRockLayersPerLevel + delta);
+                SetMinDungeonLength(MinDungeonLength + delta);
                 break;
             case 10:
-                SetMaxRockLayersPerLevel(MaxRockLayersPerLevel + delta);
+                SetMaxDungeonLength(MaxDungeonLength + delta);
+                break;
+            case 11:
+                SetMinDungeonHeight(MinDungeonHeight + delta);
+                break;
+            case 12:
+                SetMaxDungeonHeight(MaxDungeonHeight + delta);
+                break;
+            case 13:
+                SetMaxDungeonSegments(MaxDungeonSegments + delta);
                 break;
         }
     }
 
-    public void SetMapWidth(int value)
-    {
-        MapWidth = value;
-    }
+    public void SetRoomCount(int value) => RoomCount = value;
+    public void SetMinRoomSize(int value) => MinRoomSize = value;
+    public void SetMaxRoomSize(int value) => MaxRoomSize = value;
+    public void SetMinPassageWidth(int value) => MinPassageWidth = value;
+    public void SetMaxPassageWidth(int value) => MaxPassageWidth = value;
+    public void SetMinLevelCount(int value) => MinLevelCount = value;
+    public void SetMaxLevelCount(int value) => MaxLevelCount = value;
 
-    public void SetMapHeight(int value)
-    {
-        MapHeight = value;
-    }
-
-    public void SetRoomCount(int value)
-    {
-        RoomCount = value;
-    }
-
-    public void SetMinRoomSize(int value)
-    {
-        MinRoomSize = value;
-    }
-
-    public void SetMaxRoomSize(int value)
-    {
-        MaxRoomSize = value;
-    }
-
-    public void SetMinPassageWidth(int value)
-    {
-        MinPassageWidth = value;
-    }
-
-    public void SetMaxPassageWidth(int value)
-    {
-        MaxPassageWidth = value;
-    }
-
-    public void SetMinLevelCount(int value)
-    {
-        MinLevelCount = value;
-    }
-
-    public void SetMaxLevelCount(int value)
-    {
-        MaxLevelCount = value;
-    }
-
-    public void SetMinRockLayersPerLevel(int value)
-    {
-        MinRockLayersPerLevel = value;
-    }
-
-    public void SetMaxRockLayersPerLevel(int value)
-    {
-        MaxRockLayersPerLevel = value;
-    }
+    public void SetMinDungeonWidth(int value) => MinDungeonWidth = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMaxDungeonWidth(int value) => MaxDungeonWidth = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMinDungeonLength(int value) => MinDungeonLength = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMaxDungeonLength(int value) => MaxDungeonLength = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMinDungeonHeight(int value) => MinDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMaxDungeonHeight(int value) => MaxDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
+    public void SetMaxDungeonSegments(int value) => MaxDungeonSegments = Math.Clamp(value, MinMaxSegmentsValue, Math.Min(MaxMaxSegmentsValue, TotalPossibleSegments));
 
     public DungeonSessionConfig BuildConfig(int seed)
     {
         return new DungeonSessionConfig(
-            Width: MapWidth,
-            Height: MapHeight,
+            SegmentSizeTiles: CurrentSegmentSize,
             Seed: seed,
             PlayerSpeedTilesPerSecond: PlayerSpeedTilesPerSecond,
             RoomCount: RoomCount,
@@ -182,8 +180,17 @@ public sealed class DungeonGenerationController
             MaxPassageWidth: MaxPassageWidth,
             MinLevelCount: MinLevelCount,
             MaxLevelCount: MaxLevelCount,
-            MinRockLayersPerLevel: MinRockLayersPerLevel,
-            MaxRockLayersPerLevel: MaxRockLayersPerLevel);
+            MinDungeonWidth: MinDungeonWidth,
+            MaxDungeonWidth: MaxDungeonWidth,
+            MinDungeonLength: MinDungeonLength,
+            MaxDungeonLength: MaxDungeonLength,
+            MinDungeonHeight: MinDungeonHeight,
+            MaxDungeonHeight: MaxDungeonHeight,
+            MaxDungeonSegments: MaxDungeonSegments,
+            GalaxyName: GalaxyName,
+            SolarSystemName: SolarSystemName,
+            CelestialBodyName: CelestialBodyName,
+            DungeonName: DungeonName);
     }
 
     public DungeonSessionConfig StartSession(EntityId characterId, int seed)

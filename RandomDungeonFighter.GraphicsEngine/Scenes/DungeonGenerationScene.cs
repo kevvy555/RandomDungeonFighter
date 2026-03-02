@@ -6,6 +6,7 @@ using System;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
@@ -24,9 +25,16 @@ public sealed class DungeonGenerationScene : BaseScene
     private LabelStyle _font28Style;
     private LabelStyle _font48Style;
 
+    // Segment size selector buttons
+    private AtlasTextButton[] _segmentSizeButtons;
+
+    // Region name text fields
+    private TextField _galaxyNameField;
+    private TextField _solarSystemNameField;
+    private TextField _celestialBodyNameField;
+    private TextField _dungeonNameField;
+
     // Value labels that update when sliders change
-    private Label _mapWidthValue;
-    private Label _mapHeightValue;
     private Label _roomCountValue;
     private Label _minRoomSizeValue;
     private Label _maxRoomSizeValue;
@@ -34,8 +42,15 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _maxPassageValue;
     private Label _minLevelsValue;
     private Label _maxLevelsValue;
-    private Label _minRockLayersValue;
-    private Label _maxRockLayersValue;
+
+    // Dungeon extent labels
+    private Label _minDungeonWidthValue;
+    private Label _maxDungeonWidthValue;
+    private Label _minDungeonLengthValue;
+    private Label _maxDungeonLengthValue;
+    private Label _minDungeonHeightValue;
+    private Label _maxDungeonHeightValue;
+    private Label _maxDungeonSegmentsValue;
 
     public DungeonGenerationScene(EntityId characterId, Action onComplete, Action onCancel)
     {
@@ -101,18 +116,18 @@ public sealed class DungeonGenerationScene : BaseScene
         mainTable.Top();
 
         // ===== TITLE =====
-        mainTable.Add(new Label("DUNGEON GENERATION", _font48Style));
+        mainTable.Add(new Label("UNIVERSE GENERATION", _font48Style));
         mainTable.Row().SetPadTop(5);
-        var subtitle = new Label("Configure your dungeon settings", _font22Style);
+        var subtitle = new Label("Configure your universe and dungeon settings", _font22Style);
         subtitle.SetColor(Color.LightGray);
         mainTable.Add(subtitle);
         mainTable.Row().SetPadTop(10);
 
-        // ===== CONTENT ROW: [Sliders] [Room Types] =====
+        // ===== CONTENT ROW: [Universe + Sliders] [Room Types] =====
         var contentRow = new Table();
 
-        var slidersBox = CreateSlidersPanel(skin, mainBorder);
-        contentRow.Add(slidersBox).SetExpandY().Fill().SetMinWidth(700);
+        var leftPanel = CreateLeftPanel(skin, buttonStyle, mainBorder);
+        contentRow.Add(leftPanel).SetExpandY().Fill().SetMinWidth(700);
 
         var roomTypesBox = CreateRoomTypesPanel(skin, mainBorder);
         contentRow.Add(roomTypesBox).SetExpandY().Fill().SetMinWidth(300).SetPadLeft(10);
@@ -134,18 +149,60 @@ public sealed class DungeonGenerationScene : BaseScene
         mainTable.Add(buttonBar).Fill();
     }
 
-    private Table CreateSlidersPanel(Skin skin, NinePatchDrawable border)
+    private Table CreateLeftPanel(Skin skin, TextButtonStyle buttonStyle, NinePatchDrawable border)
     {
         var box = new Table();
         box.Pad(15).PadTop(25);
         if (border != null) box.SetBackground(border);
+        box.Top();
+
+        // ===== UNIVERSE SETTINGS =====
+        var universeTitle = new Label("Universe", _font28Style);
+        universeTitle.SetColor(Color.Gold);
+        box.Add(universeTitle).Left();
+        box.Row().SetPadTop(10);
+
+        // Segment size selector
+        var segSizeRow = new Table();
+        var segLabel = new Label("Segment Size:", _font22Style);
+        segLabel.SetColor(Color.LightGray);
+        segSizeRow.Add(segLabel).Right().SetPadRight(10);
+
+        _segmentSizeButtons = new AtlasTextButton[SegmentSize.AllowedSizes.Length];
+        for (var i = 0; i < SegmentSize.AllowedSizes.Length; i++)
+        {
+            var size = SegmentSize.AllowedSizes[i];
+            var idx = i;
+            var btn = new AtlasTextButton(size.ToString(), buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: true);
+            btn.IsChecked = idx == _controller.SegmentSizeIndex;
+            btn.OnClicked += _ => SelectSegmentSize(idx);
+            _segmentSizeButtons[i] = btn;
+            segSizeRow.Add(btn).SetMinWidth(60).SetMinHeight(32).SetPadRight(4);
+        }
+
+        box.Add(segSizeRow).Left();
+        box.Row().SetPadTop(10);
+
+        // Region names
+        var textFieldStyle = TextFieldStyle.Create(Color.White, Color.Gold, new Color(80, 80, 120), new Color(30, 30, 40));
+        if (_font22Style.Font != null)
+            textFieldStyle.Font = _font22Style.Font;
+
+        AddTextFieldRow(box, textFieldStyle, "Galaxy:", _controller.GalaxyName, out _galaxyNameField);
+        AddTextFieldRow(box, textFieldStyle, "Solar System:", _controller.SolarSystemName, out _solarSystemNameField);
+        AddTextFieldRow(box, textFieldStyle, "Celestial Body:", _controller.CelestialBodyName, out _celestialBodyNameField);
+        AddTextFieldRow(box, textFieldStyle, "Dungeon:", _controller.DungeonName, out _dungeonNameField);
+
+        box.Row().SetPadTop(15);
+
+        // ===== DUNGEON SETTINGS =====
+        var dungeonTitle = new Label("Dungeon Parameters", _font28Style);
+        dungeonTitle.SetColor(Color.Gold);
+        box.Add(dungeonTitle).Left();
+        box.Row().SetPadTop(10);
 
         var sliderStyle = skin.Get<SliderStyle>();
 
-        AddSliderRow(box, sliderStyle, "Map Width", _controller.MapWidth, _controller.MinMapWidth, _controller.MaxMapWidth,
-            v => _controller.SetMapWidth((int)v), out _mapWidthValue);
-        AddSliderRow(box, sliderStyle, "Map Height", _controller.MapHeight, _controller.MinMapHeight, _controller.MaxMapHeight,
-            v => _controller.SetMapHeight((int)v), out _mapHeightValue);
         AddSliderRow(box, sliderStyle, "Room Count", _controller.RoomCount, _controller.MinRoomCount, _controller.MaxRoomCount,
             v => _controller.SetRoomCount((int)v), out _roomCountValue);
         AddSliderRow(box, sliderStyle, "Min Room Size", _controller.MinRoomSize, _controller.MinRoomSizeMin, _controller.MinRoomSizeMax,
@@ -160,12 +217,54 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMinLevelCount((int)v), out _minLevelsValue);
         AddSliderRow(box, sliderStyle, "Max Levels", _controller.MaxLevelCount, _controller.MaxLevelCountMin, _controller.MaxLevelCountMax,
             v => _controller.SetMaxLevelCount((int)v), out _maxLevelsValue);
-        AddSliderRow(box, sliderStyle, "Min Rock Layers", _controller.MinRockLayersPerLevel, _controller.MinRockLayersMin, _controller.MinRockLayersMax,
-            v => _controller.SetMinRockLayersPerLevel((int)v), out _minRockLayersValue);
-        AddSliderRow(box, sliderStyle, "Max Rock Layers", _controller.MaxRockLayersPerLevel, _controller.MaxRockLayersMin, _controller.MaxRockLayersMax,
-            v => _controller.SetMaxRockLayersPerLevel((int)v), out _maxRockLayersValue);
+
+        box.Row().SetPadTop(15);
+
+        // ===== DUNGEON EXTENT =====
+        var extentTitle = new Label("Dungeon Extent (Segments)", _font28Style);
+        extentTitle.SetColor(Color.Gold);
+        box.Add(extentTitle).Left();
+        box.Row().SetPadTop(10);
+
+        AddSliderRow(box, sliderStyle, "Min Width", _controller.MinDungeonWidth, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMinDungeonWidth((int)v), out _minDungeonWidthValue);
+        AddSliderRow(box, sliderStyle, "Max Width", _controller.MaxDungeonWidth, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMaxDungeonWidth((int)v), out _maxDungeonWidthValue);
+        AddSliderRow(box, sliderStyle, "Min Length", _controller.MinDungeonLength, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMinDungeonLength((int)v), out _minDungeonLengthValue);
+        AddSliderRow(box, sliderStyle, "Max Length", _controller.MaxDungeonLength, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMaxDungeonLength((int)v), out _maxDungeonLengthValue);
+        AddSliderRow(box, sliderStyle, "Min Height", _controller.MinDungeonHeight, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMinDungeonHeight((int)v), out _minDungeonHeightValue);
+        AddSliderRow(box, sliderStyle, "Max Height", _controller.MaxDungeonHeight, _controller.ExtentMin, _controller.ExtentMax,
+            v => _controller.SetMaxDungeonHeight((int)v), out _maxDungeonHeightValue);
+        AddSliderRow(box, sliderStyle, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.TotalPossibleSegments,
+            v => _controller.SetMaxDungeonSegments((int)v), out _maxDungeonSegmentsValue);
 
         return box;
+    }
+
+    private void SelectSegmentSize(int index)
+    {
+        _controller.SetSegmentSizeIndex(index);
+        for (var i = 0; i < _segmentSizeButtons.Length; i++)
+            _segmentSizeButtons[i].IsChecked = i == index;
+    }
+
+    private void AddTextFieldRow(Table parent, TextFieldStyle style, string label, string initialValue, out TextField field)
+    {
+        var row = new Table();
+
+        var nameLabel = new Label(label, _font22Style);
+        nameLabel.SetColor(Color.LightGray);
+        row.Add(nameLabel).Width(140).Right().SetPadRight(10);
+
+        field = new TextField(initialValue, style);
+        field.SetMaxLength(40);
+        row.Add(field).Width(300).SetPadRight(10);
+
+        parent.Add(row).SetExpandX().Fill().Left();
+        parent.Row().SetPadTop(6);
     }
 
     private void AddSliderRow(Table parent, SliderStyle sliderStyle, string label, int initialValue, int min, int max, Action<float> onChanged, out Label valueLabel)
@@ -232,6 +331,11 @@ public sealed class DungeonGenerationScene : BaseScene
 
     private void StartGame()
     {
+        _controller.GalaxyName = _galaxyNameField?.GetText() ?? _controller.GalaxyName;
+        _controller.SolarSystemName = _solarSystemNameField?.GetText() ?? _controller.SolarSystemName;
+        _controller.CelestialBodyName = _celestialBodyNameField?.GetText() ?? _controller.CelestialBodyName;
+        _controller.DungeonName = _dungeonNameField?.GetText() ?? _controller.DungeonName;
+
         _controller.StartSession(_characterId, Environment.TickCount);
         _onComplete();
     }

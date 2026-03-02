@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.World;
 
@@ -5,7 +6,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
 
 public sealed class DungeonWorld
 {
-    public DungeonDensityMap Map { get; }
+    public DungeonDensityMap Map { get; private set; }
 
     /// <summary>
     /// The player's simulation entity — owns position and collision radius.
@@ -14,12 +15,44 @@ public sealed class DungeonWorld
 
     private float[] _distanceToWall;
 
+    /// <summary>
+    /// Neighbor density maps keyed by (dx, dy) offset (-1, 0, or 1).
+    /// Used for cross-segment collision sampling at edges.
+    /// </summary>
+    private readonly Dictionary<(int dx, int dy), DungeonDensityMap> _neighborMaps = new();
+
     public DungeonWorld(DungeonDensityMap map, CharacterEntity player)
     {
         Map = map;
         Player = player ?? throw new ArgumentNullException(nameof(player));
 
         _distanceToWall = BuildDistanceField(map);
+    }
+
+    /// <summary>
+    /// Replaces the current density map and rebuilds the distance field.
+    /// </summary>
+    public void SwapMap(DungeonDensityMap newMap)
+    {
+        ArgumentNullException.ThrowIfNull(newMap);
+        Map = newMap;
+        _distanceToWall = BuildDistanceField(Map);
+    }
+
+    /// <summary>
+    /// Sets a neighbor density map for cross-segment edge collision.
+    /// </summary>
+    public void SetNeighborMap(int dx, int dy, DungeonDensityMap map)
+    {
+        _neighborMaps[(dx, dy)] = map;
+    }
+
+    /// <summary>
+    /// Removes all neighbor density maps.
+    /// </summary>
+    public void ClearNeighborMaps()
+    {
+        _neighborMaps.Clear();
     }
 
     public void RebuildDistanceField()
@@ -71,25 +104,65 @@ public sealed class DungeonWorld
 
     private float SampleDistanceToWall(float x, float y)
     {
-        if (x < 0 || y < 0 || x >= Map.Width - 1 || y >= Map.Height - 1)
+        var w = Map.Width;
+        var h = Map.Height;
+
+        // Fully outside with no chance of neighbor data
+        if (x < -1 || y < -1 || x >= w + 1 || y >= h + 1)
             return 0f;
 
         var x0 = (int)MathF.Floor(x);
         var y0 = (int)MathF.Floor(y);
-        var x1 = Math.Min(x0 + 1, Map.Width - 1);
-        var y1 = Math.Min(y0 + 1, Map.Height - 1);
+        var x1 = x0 + 1;
+        var y1 = y0 + 1;
 
         var tx = x - x0;
         var ty = y - y0;
 
-        var d00 = _distanceToWall[(y0 * Map.Width) + x0];
-        var d10 = _distanceToWall[(y0 * Map.Width) + x1];
-        var d01 = _distanceToWall[(y1 * Map.Width) + x0];
-        var d11 = _distanceToWall[(y1 * Map.Width) + x1];
+        var d00 = SampleDistanceAt(x0, y0);
+        var d10 = SampleDistanceAt(x1, y0);
+        var d01 = SampleDistanceAt(x0, y1);
+        var d11 = SampleDistanceAt(x1, y1);
 
         var dx0 = Lerp(d00, d10, tx);
         var dx1 = Lerp(d01, d11, tx);
         return Lerp(dx0, dx1, ty);
+    }
+
+    /// <summary>
+    /// Samples the distance-to-wall at an integer coordinate.
+    /// For in-bounds coordinates, reads the local distance field.
+    /// For out-of-bounds coordinates, checks neighbor density maps.
+    /// </summary>
+    private float SampleDistanceAt(int x, int y)
+    {
+        var w = Map.Width;
+        var h = Map.Height;
+
+        if (x >= 0 && x < w && y >= 0 && y < h)
+            return _distanceToWall[(y * w) + x];
+
+        // Determine which neighbor direction and wrapped coordinate
+        int dx = 0, dy = 0;
+        var nx = x;
+        var ny = y;
+
+        if (x < 0) { dx = -1; nx = x + w; }
+        else if (x >= w) { dx = 1; nx = x - w; }
+
+        if (y < 0) { dy = -1; ny = y + h; }
+        else if (y >= h) { dy = 1; ny = y - h; }
+
+        if (_neighborMaps.TryGetValue((dx, dy), out var neighborMap))
+        {
+            if (nx >= 0 && nx < neighborMap.Width && ny >= 0 && ny < neighborMap.Height)
+            {
+                var isWall = neighborMap.Sample(nx, ny) > 0;
+                return isWall ? 0f : 2f;
+            }
+        }
+
+        return 0f;
     }
 
     private static float Lerp(float a, float b, float t)
