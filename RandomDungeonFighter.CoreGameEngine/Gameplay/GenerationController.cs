@@ -1,10 +1,9 @@
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
-public sealed class DungeonGenerationController
+public sealed class GenerationController
 {
     private const int MinRoomCountValue = 1;
     private const int MaxRoomCountValue = 100;
@@ -163,9 +162,9 @@ public sealed class DungeonGenerationController
     public void SetMaxDungeonHeight(int value) => MaxDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
     public void SetMaxDungeonSegments(int value) => MaxDungeonSegments = Math.Clamp(value, MinMaxSegmentsValue, Math.Min(MaxMaxSegmentsValue, TotalPossibleSegments));
 
-    public DungeonSessionConfig BuildConfig(int seed)
+    public SessionConfig BuildConfig(int seed)
     {
-        return new DungeonSessionConfig(
+        return new SessionConfig(
             SegmentSizeTiles: CurrentSegmentSize,
             Seed: seed,
             PlayerSpeedTilesPerSecond: PlayerSpeedTilesPerSecond,
@@ -193,10 +192,17 @@ public sealed class DungeonGenerationController
             DungeonName: DungeonName);
     }
 
-    public DungeonSessionConfig StartSession(EntityId characterId, int seed)
+    public SessionConfig StartSession(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
-        DungeonSessionStore.StartNewWithSpatial(characterId, config);
+        GameSessionStore.StartNewWithSpatial(characterId, config);
+        return config;
+    }
+
+    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, int radiusInSegments = 3)
+    {
+        var config = BuildConfig(seed);
+        GameSessionStore.StartOnCelestialBody(characterId, config, radiusInSegments);
         return config;
     }
 }

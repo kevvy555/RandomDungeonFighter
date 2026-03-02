@@ -1,8 +1,8 @@
-using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
-public sealed class DungeonTile : WorldObjectBase
+public sealed class Tile : WorldObjectBase
 {
     public int GridX { get; set; }
     public int GridY { get; set; }

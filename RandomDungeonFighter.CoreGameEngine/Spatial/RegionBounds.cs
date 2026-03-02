@@ -2,7 +2,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>
 /// Axis-aligned bounding box in segment coordinates.
-/// Defines the set of segment addresses a region claims (v4 req 4.4).
+/// Used as a spatial utility and as the default bounding box for regions.
+/// Regions may use an <see cref="IRegionShape"/> for finer-grained overlap and tile masking.
 /// </summary>
 public readonly record struct RegionBounds(SegmentAddress Min, SegmentAddress Max)
 {

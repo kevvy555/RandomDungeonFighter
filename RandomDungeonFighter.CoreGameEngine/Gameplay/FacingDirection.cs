@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
 public enum FacingDirection
 {

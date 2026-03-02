@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Desktop.Rendering.Sdf;
 
@@ -68,7 +68,7 @@ public sealed class SdfRenderer : IDisposable
 
     public void MarkDirty() => _dirty = true;
 
-    public void SetCamera(Vector2 cameraPx, Viewport vp, DungeonWorld world, float tileSizePx)
+    public void SetCamera(Vector2 cameraPx, Viewport vp, SegmentWorld world, float tileSizePx)
     {
         // Camera is top-left in pixels. Convert to tile-space.
         var viewTilesX = (int)MathF.Ceiling(vp.Width / tileSizePx);
@@ -148,7 +148,7 @@ public sealed class SdfRenderer : IDisposable
         _maskTex = new Texture2D(_gd, w, h, false, SurfaceFormat.Color);
     }
 
-    public void Draw(DungeonWorld world, Viewport vp, Vector2 cameraPx, float tileSizePx)
+    public void Draw(SegmentWorld world, Viewport vp, Vector2 cameraPx, float tileSizePx)
     {
         if (_seedA is null || _seedB is null)
             return;
@@ -243,7 +243,7 @@ public sealed class SdfRenderer : IDisposable
         }
     }
 
-    private void BuildMask(DungeonWorld world)
+    private void BuildMask(SegmentWorld world)
     {
         if (_seedA is null)
             return;

@@ -1,12 +1,14 @@
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
 namespace RandomDungeonFighter.Application.DungeonGen;
 
 public sealed class DungeonGenerator
 {
     private const int ResolutionMultiplier = 6;
-    public DungeonMap Generate(int width, int height, int seed)
+    public TileMap Generate(int width, int height, int seed)
     {
         var rng = new Random(seed);
-        var map = new DungeonMap(width, height);
+        var map = new TileMap(width, height);
 
         // Fill with walls.
         for (var y = 0; y < height; y++)
@@ -56,14 +58,14 @@ public sealed class DungeonGenerator
         return map;
     }
 
-    private static void CarveRoom(DungeonMap map, Rect r)
+    private static void CarveRoom(TileMap map, Rect r)
     {
         for (var y = r.Y; y < r.Y + r.H; y++)
             for (var x = r.X; x < r.X + r.W; x++)
                 map.Tiles[y][x] = TileType.Floor;
     }
 
-    private static void CarveHorizontal(DungeonMap map, int x1, int x2, int y, int width)
+    private static void CarveHorizontal(TileMap map, int x1, int x2, int y, int width)
     {
         var start = Math.Min(x1, x2);
         var end = Math.Max(x1, x2);
@@ -74,7 +76,7 @@ public sealed class DungeonGenerator
                     map.Tiles[y + dy][x] = TileType.Floor;
     }
 
-    private static void CarveVertical(DungeonMap map, int y1, int y2, int x, int width)
+    private static void CarveVertical(TileMap map, int y1, int y2, int x, int width)
     {
         var start = Math.Min(y1, y2);
         var end = Math.Max(y1, y2);
@@ -85,7 +87,7 @@ public sealed class DungeonGenerator
                     map.Tiles[y][x + dx] = TileType.Floor;
     }
 
-    private static void EnsureOuterWalls(DungeonMap map)
+    private static void EnsureOuterWalls(TileMap map)
     {
         for (var x = 0; x < map.Width; x++)
         {
@@ -100,7 +102,7 @@ public sealed class DungeonGenerator
         }
     }
 
-    private static void PlaceDoors(DungeonMap map)
+    private static void PlaceDoors(TileMap map)
     {
         for (var y = 1; y < map.Height - 1; y++)
         {

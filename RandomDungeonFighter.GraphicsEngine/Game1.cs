@@ -16,7 +16,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;

@@ -1,12 +1,11 @@
 using System.Collections.Generic;
-using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.World;
 
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
-public sealed class DungeonWorld
+public sealed class SegmentWorld
 {
-    public DungeonDensityMap Map { get; private set; }
+    public DensityMap Map { get; private set; }
 
     /// <summary>
     /// The player's simulation entity — owns position and collision radius.
@@ -19,9 +18,9 @@ public sealed class DungeonWorld
     /// Neighbor density maps keyed by (dx, dy) offset (-1, 0, or 1).
     /// Used for cross-segment collision sampling at edges.
     /// </summary>
-    private readonly Dictionary<(int dx, int dy), DungeonDensityMap> _neighborMaps = new();
+    private readonly Dictionary<(int dx, int dy), DensityMap> _neighborMaps = new();
 
-    public DungeonWorld(DungeonDensityMap map, CharacterEntity player)
+    public SegmentWorld(DensityMap map, CharacterEntity player)
     {
         Map = map;
         Player = player ?? throw new ArgumentNullException(nameof(player));
@@ -32,7 +31,7 @@ public sealed class DungeonWorld
     /// <summary>
     /// Replaces the current density map and rebuilds the distance field.
     /// </summary>
-    public void SwapMap(DungeonDensityMap newMap)
+    public void SwapMap(DensityMap newMap)
     {
         ArgumentNullException.ThrowIfNull(newMap);
         Map = newMap;
@@ -42,7 +41,7 @@ public sealed class DungeonWorld
     /// <summary>
     /// Sets a neighbor density map for cross-segment edge collision.
     /// </summary>
-    public void SetNeighborMap(int dx, int dy, DungeonDensityMap map)
+    public void SetNeighborMap(int dx, int dy, DensityMap map)
     {
         _neighborMaps[(dx, dy)] = map;
     }
@@ -170,7 +169,7 @@ public sealed class DungeonWorld
         return a + ((b - a) * t);
     }
 
-    private static float[] BuildDistanceField(DungeonDensityMap map)
+    private static float[] BuildDistanceField(DensityMap map)
     {
         var width = map.Width;
         var height = map.Height;
@@ -220,6 +219,15 @@ public sealed class DungeonWorld
                     pq.Enqueue((nx, ny), nd);
                 }
             }
+        }
+
+        // Cap remaining infinity to a finite max so bilinear Lerp
+        // doesn't produce NaN (infinity - infinity = NaN).
+        const float maxDist = 1000f;
+        for (var i = 0; i < dist.Length; i++)
+        {
+            if (float.IsPositiveInfinity(dist[i]))
+                dist[i] = maxDist;
         }
 
         return dist;

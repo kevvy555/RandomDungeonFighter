@@ -3,8 +3,8 @@ using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
-using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
 
@@ -45,7 +45,7 @@ public sealed class ContourRenderer
     /// <summary>
     /// Extract and render smooth wall contours from the dungeon map.
     /// </summary>
-    public void Draw(SpriteBatch spriteBatch, DungeonWorld world, Vector2 origin, float tileSize)
+    public void Draw(SpriteBatch spriteBatch, SegmentWorld world, Vector2 origin, float tileSize)
     {
         EnsurePixel();
         
@@ -67,7 +67,7 @@ public sealed class ContourRenderer
         }
     }
 
-    public void DrawStencilMask(DungeonWorld world, Vector2 origin, float tileSize, bool isExterior)
+    public void DrawStencilMask(SegmentWorld world, Vector2 origin, float tileSize, bool isExterior)
     {
         EnsureBasicEffect();
 
@@ -136,7 +136,7 @@ public sealed class ContourRenderer
     /// <summary>
     /// Extract all contours using proper marching squares algorithm.
     /// </summary>
-    private List<List<Vector2>> ExtractContours(DungeonDensityMap map, float tileSize)
+    private List<List<Vector2>> ExtractContours(DensityMap map, float tileSize)
     {
         var contours = new List<List<Vector2>>();
         var visitedEdges = new HashSet<(int x, int y, EdgeDir dir)>();
@@ -195,7 +195,7 @@ public sealed class ContourRenderer
     /// <summary>
     /// Get the marching squares case (0-15) for a 2x2 cell.
     /// </summary>
-    private int GetCellCase(DungeonDensityMap map, int x, int y)
+    private int GetCellCase(DensityMap map, int x, int y)
     {
         int caseIndex = 0;
         if (map.Sample(x, y) > 0) caseIndex |= 1;           // top-left
@@ -240,7 +240,7 @@ public sealed class ContourRenderer
     /// <summary>
     /// Trace a complete contour starting from a given edge.
     /// </summary>
-    private List<Vector2> TraceContour(DungeonDensityMap map, int startX, int startY, EdgeDir startEdge, 
+    private List<Vector2> TraceContour(DensityMap map, int startX, int startY, EdgeDir startEdge, 
         HashSet<(int, int, EdgeDir)> visitedEdges, float tileSize)
     {
         var contour = new List<Vector2>();

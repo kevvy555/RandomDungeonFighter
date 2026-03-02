@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
@@ -35,7 +36,7 @@ public sealed class DungeonLayout
     /// <param name="config">Dungeon session config with extent and max-segment settings.</param>
     /// <param name="seed">Seed for the random growth.</param>
     /// <returns>A connected layout of dungeon segments.</returns>
-    public static DungeonLayout Generate(DungeonSessionConfig config, int seed)
+    public static DungeonLayout Generate(SessionConfig config, int seed)
     {
         var rng = new Random(seed);
 

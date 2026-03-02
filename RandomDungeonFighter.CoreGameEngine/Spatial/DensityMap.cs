@@ -1,6 +1,6 @@
-namespace RandomDungeonFighter.Application.DungeonGen;
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
-public sealed class DungeonDensityMap
+public sealed class DensityMap
 {
     public int Width { get; }
     public int Height { get; }
@@ -11,7 +11,7 @@ public sealed class DungeonDensityMap
     //  density == 0 => boundary
     public float[] Density { get; }
 
-    public DungeonDensityMap(int width, int height)
+    public DensityMap(int width, int height)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Networking;
@@ -30,7 +30,7 @@ public sealed record JoinAccepted(Guid GameId, IReadOnlyList<PlayerInfo> Players
 
 public sealed record LobbyUpdate(IReadOnlyList<PlayerInfo> Players, int MaxPlayers);
 
-public sealed record StartGameMessage(Guid GameId, DungeonSessionConfig Config);
+public sealed record StartGameMessage(Guid GameId, SessionConfig Config);
 
 public sealed record PlayerState(Guid PlayerId, float X, float Y, long SegX = 0, long SegY = 0, long SegZ = 0)
 {

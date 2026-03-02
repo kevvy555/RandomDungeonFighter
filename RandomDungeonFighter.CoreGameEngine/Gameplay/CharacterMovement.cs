@@ -1,8 +1,9 @@
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
-public static class DungeonMovement
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+public static class CharacterMovement
 {
-    public static void Step(DungeonWorld world, in DungeonInputState input, float speedTilesPerSecond, float deltaSeconds)
+    public static void Step(SegmentWorld world, in InputState input, float speedTilesPerSecond, float deltaSeconds)
     {
         if (world is null)
             throw new ArgumentNullException(nameof(world));

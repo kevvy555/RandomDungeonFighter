@@ -18,6 +18,12 @@ public sealed class Region
     /// <summary>Segment-coordinate bounding box this region claims.</summary>
     public RegionBounds Bounds { get; set; }
 
+    /// <summary>
+    /// The geometric shape of this region, used for segment overlap tests and tile masking.
+    /// Defaults to an AABB matching <see cref="Bounds"/> when no explicit shape is provided.
+    /// </summary>
+    public IRegionShape Shape { get; }
+
     /// <summary>Deterministic seed derived from the parent region's seed.</summary>
     public int DerivedSeed { get; }
 
@@ -36,12 +42,14 @@ public sealed class Region
         RegionType type,
         RegionBounds bounds,
         int derivedSeed,
-        Region? parent = null)
+        Region? parent = null,
+        IRegionShape? shape = null)
     {
         Id = id;
         Name = name ?? throw new ArgumentNullException(nameof(name));
         Type = type ?? throw new ArgumentNullException(nameof(type));
         Bounds = bounds;
+        Shape = shape ?? new AabbRegionShape(bounds);
         DerivedSeed = derivedSeed;
         Parent = parent;
 
@@ -49,9 +57,10 @@ public sealed class Region
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> if the given address falls within this region's bounds.
+    /// Returns <see langword="true"/> if the given address falls within this region's shape.
+    /// Delegates to <see cref="Shape"/>.<see cref="IRegionShape.Overlaps"/> for the actual test.
     /// </summary>
-    public bool Contains(SegmentAddress address) => Bounds.Contains(address);
+    public bool Contains(SegmentAddress address) => Shape.Overlaps(address);
 
     public override string ToString() => $"{Type.Name}: {Name}";
 }

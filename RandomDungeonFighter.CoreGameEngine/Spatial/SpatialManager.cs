@@ -15,6 +15,9 @@ public sealed class SpatialManager
     /// <summary>Configurable upper bound on generated segments kept in memory (v4 req 6.6).</summary>
     public int MaxGeneratedSegments { get; set; } = 256;
 
+    /// <summary>Tile grid size per segment, used to compute region tile masks.</summary>
+    public int SegmentSizeTiles { get; set; } = 128;
+
     /// <summary>Event hub for spatial state changes.</summary>
     public SpatialEvents Events { get; } = new();
 
@@ -122,6 +125,9 @@ public sealed class SpatialManager
 
     /// <summary>
     /// Generates content for a Stub segment, transitioning it to <see cref="SegmentState.Generated"/>.
+    /// Runs the outermost-to-innermost painter's algorithm to build a composite
+    /// <see cref="SegmentTileBuffer"/>, then delegates to the innermost provider
+    /// for full content generation.
     /// </summary>
     public void GenerateSegment(SegmentAddress address, BorderConstraints? borders = null)
     {
@@ -129,12 +135,40 @@ public sealed class SpatialManager
         if (segment.State is not SegmentState.Stub)
             return;
 
-        var regionStack = ResolveRegions(address);
-        var provider = ResolveProvider(regionStack);
-        if (provider is null)
+        var regionStack = ResolveRegions(address); // innermost first
+        var resolved = ResolveProviderWithRegion(regionStack);
+        if (resolved is null)
             return;
 
-        segment.Content = provider.Generate(segment, borders);
+        var (provider, region) = resolved.Value;
+
+        // Build outermost-first region list for the context and painter's algorithm
+        var outermostFirst = new List<Region>(regionStack);
+        outermostFirst.Reverse();
+
+        // --- Painter's algorithm: outermost regions paint first, inner overwrite ---
+        var buffer = new SegmentTileBuffer(SegmentSizeTiles);
+
+        foreach (var paintRegion in outermostFirst)
+        {
+            if (!_providers.TryGetValue(paintRegion.Type, out var paintProvider))
+                continue;
+
+            var mask = paintRegion.Shape.ComputeTileMask(address, SegmentSizeTiles);
+            buffer.Paint(paintProvider.BaseTileKind, mask);
+        }
+
+        var context = new SegmentGenerationContext
+        {
+            Segment = segment,
+            Borders = borders,
+            Region = region,
+            RegionStack = outermostFirst,
+            TileMask = region.Shape.ComputeTileMask(address, SegmentSizeTiles),
+            Buffer = buffer
+        };
+
+        segment.Content = provider.Generate(context);
         TransitionState(segment, SegmentState.Generated);
     }
 
@@ -249,13 +283,14 @@ public sealed class SpatialManager
     //  Internal helpers
     // -----------------------------------------------------------------------
 
-    private ISegmentContentProvider? ResolveProvider(IReadOnlyList<Region> regionStack)
+    private (ISegmentContentProvider provider, Region region)? ResolveProviderWithRegion(
+        IReadOnlyList<Region> regionStack)
     {
         // Walk innermost to outermost and return the first matching provider (v4 req 9.4).
         foreach (var region in regionStack)
         {
             if (_providers.TryGetValue(region.Type, out var provider))
-                return provider;
+                return (provider, region);
         }
         return null;
     }

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using Clipboard = System.Windows.Forms.Clipboard;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -16,7 +15,7 @@ using RandomDungeonFighter.Desktop.Rendering.Sdf;
 using RandomDungeonFighter.Desktop.Rendering.Contour;
 using RandomDungeonFighter.Desktop.Input;
 using RandomDungeonFighter.CoreGameEngine.Networking;
-using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.Desktop.Screens;
 
@@ -29,7 +28,7 @@ public sealed class GameScreen : IScreen
     private readonly DesktopInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
-    private readonly DungeonWorld _world;
+    private readonly SegmentWorld _world;
 
     private Texture2D? _px;
     private Texture2D? _floorTex;
@@ -99,7 +98,7 @@ public sealed class GameScreen : IScreen
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
 
-        var session = DungeonSessionStore.Current
+        var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
         _sessionController = new GameSessionController(session, _multiplayer);
@@ -207,7 +206,7 @@ public sealed class GameScreen : IScreen
             }
         }
 
-        var input = new DungeonInputState(
+        var input = new InputState(
             Up: _input.IsPressed(InputAction.MoveUp),
             Down: _input.IsPressed(InputAction.MoveDown),
             Left: _input.IsPressed(InputAction.MoveLeft),
@@ -1134,7 +1133,7 @@ public sealed class GameScreen : IScreen
         spriteBatch.End();
     }
 
-    private Texture2D? GetRockDamageTexture(DungeonTile tile)
+    private Texture2D? GetRockDamageTexture(Tile tile)
     {
         if (tile.MaxDurability <= 0)
             return _wallTex;

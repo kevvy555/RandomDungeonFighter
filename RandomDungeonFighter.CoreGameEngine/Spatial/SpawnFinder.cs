@@ -1,10 +1,9 @@
-using RandomDungeonFighter.Application.DungeonGen;
 
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
-public static class DungeonSpawn
+public static class SpawnFinder
 {
-    public static (int X, int Y) FindFirstFloor(DungeonDensityMap map)
+    public static (int X, int Y) FindFirstFloor(DensityMap map)
     {
         for (var y = 1; y < map.Height - 1; y++)
         for (var x = 1; x < map.Width - 1; x++)

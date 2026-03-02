@@ -1,7 +1,5 @@
 using System;
-using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -14,8 +12,8 @@ public sealed class GameSessionController
     private int _activeMapLayer;
     private int _playerLayer;
 
-    public DungeonSession Session { get; }
-    public DungeonWorld World { get; private set; }
+    public GameSession Session { get; }
+    public SegmentWorld World { get; private set; }
 
     /// <summary>
     /// The spatial manager for this session. Null when using the legacy (non-spatial) path.
@@ -27,7 +25,7 @@ public sealed class GameSessionController
     public float SpeedTilesPerSecond { get; set; } = 6f;
     public FacingDirection Facing { get; private set; } = FacingDirection.Down;
 
-    public GameSessionController(DungeonSession session, MultiplayerManager multiplayer)
+    public GameSessionController(GameSession session, MultiplayerManager multiplayer)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
@@ -41,7 +39,7 @@ public sealed class GameSessionController
         World.Player.CollisionRadius = radiusTiles;
     }
 
-    public void Update(DungeonInputState input, float deltaSeconds)
+    public void Update(InputState input, float deltaSeconds)
     {
         if (!IsPlaying)
             return;
@@ -50,7 +48,7 @@ public sealed class GameSessionController
         UpdateFacing(input);
 
         var prevSegment = World.Player.Position.Segment;
-        DungeonMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
+        CharacterMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
 
         // Detect boundary crossing after movement
         if (Spatial is not null)
@@ -126,7 +124,7 @@ public sealed class GameSessionController
         Spatial.ActivateSegment(newSegment);
 
         var segment = Spatial.GetOrCreateSegment(newSegment);
-        if (segment.Content is not DungeonSegmentContent newContent)
+        if (segment.Content is not SegmentContent newContent)
         {
             DebugLog.Log($"[BOUNDARY] Target segment {newSegment} has no dungeon content, blocking crossing");
             // Revert player position to clamp within current segment
@@ -187,7 +185,7 @@ public sealed class GameSessionController
             var neighborAddr = currentSeg.Offset(dx, dy, 0);
             var neighborSeg = Spatial.TryGetSegment(neighborAddr);
 
-            if (neighborSeg?.Content is DungeonSegmentContent neighborContent)
+            if (neighborSeg?.Content is SegmentContent neighborContent)
             {
                 World.SetNeighborMap(dx, dy, neighborContent.Map);
             }
@@ -413,7 +411,7 @@ public sealed class GameSessionController
         return true;
     }
 
-    private bool TryGetOrCreateLayerTile(int x, int y, int layerDepth, out DungeonTile tile)
+    private bool TryGetOrCreateLayerTile(int x, int y, int layerDepth, out Tile tile)
     {
         if (Session.TileLayer.TryGetTile(x, y, layerDepth, out tile))
             return true;
@@ -434,7 +432,7 @@ public sealed class GameSessionController
         const float defaultFloorDurability = 50f;
         var tileVariant = Session.GetLayerTileVariant(layerDepth);
 
-        tile = new DungeonTile
+        tile = new Tile
         {
             GridX = x,
             GridY = y,
@@ -513,7 +511,7 @@ public sealed class GameSessionController
         var tileVariantName = Session.GetLayerTileVariantName(nextLayerDepth);
         DebugLog.Log($"[LAYER EXPOSURE] Assigned variant {tileVariant} ({tileVariantName}) to layer {nextLayerDepth}");
 
-        var tile = new DungeonTile
+        var tile = new Tile
         {
             GridX = x,
             GridY = y,
@@ -553,7 +551,7 @@ public sealed class GameSessionController
         };
     }
 
-    private void UpdateFacing(DungeonInputState input)
+    private void UpdateFacing(InputState input)
     {
         if (input.Up)
             Facing = FacingDirection.Up;

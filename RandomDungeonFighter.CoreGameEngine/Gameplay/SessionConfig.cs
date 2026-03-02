@@ -1,6 +1,6 @@
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
-public sealed record DungeonSessionConfig(
+public sealed record SessionConfig(
     int SegmentSizeTiles,
     int Seed,
     float PlayerSpeedTilesPerSecond,

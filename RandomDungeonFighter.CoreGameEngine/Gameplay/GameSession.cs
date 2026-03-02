@@ -1,15 +1,17 @@
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using System;
 using System.Collections.Generic;
 
-namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
-public sealed class DungeonSession
+public sealed class GameSession
 {
     /// <summary>
     /// The spatial manager for this session. Null when created via legacy <see cref="Create"/> path.
@@ -19,7 +21,7 @@ public sealed class DungeonSession
     /// <summary>
     /// The dungeon segment content backing this session. Null when created via legacy path.
     /// </summary>
-    public DungeonSegmentContent? SegmentContent { get; private set; }
+    public SegmentContent? SegmentContent { get; private set; }
 
     /// <summary>
     /// The layout of dungeon segments. Null when created via legacy path.
@@ -27,27 +29,27 @@ public sealed class DungeonSession
     public DungeonLayout? Layout { get; init; }
     public EntityId CharacterId { get; }
 
-    public DungeonSessionConfig Config { get; }
+    public SessionConfig Config { get; }
 
-    public DungeonDensityMap Map { get; private set; }
+    public DensityMap Map { get; private set; }
 
-    public DungeonMap TileMap { get; private set; }
+    public TileMap TileMap { get; private set; }
 
-    public DungeonTileLayer TileLayer { get; private set; }
+    public TileLayer TileLayer { get; private set; }
 
-    public DungeonWorld World { get; private set; }
+    public SegmentWorld World { get; private set; }
 
     /// <summary>
     /// Multiple maps for each level (index 0 = topmost layer, higher indices = deeper).
     /// Maps are generated lazily when first needed.
     /// </summary>
-    public DungeonDensityMap[] LevelMaps { get; private set; }
+    public DensityMap[] LevelMaps { get; private set; }
 
     /// <summary>
     /// Multiple tile maps for each level.
     /// Maps are generated lazily when first needed.
     /// </summary>
-    public DungeonMap[] LevelTileMaps { get; private set; }
+    public TileMap[] LevelTileMaps { get; private set; }
 
     /// <summary>
     /// Tracks which level maps have been generated. Index true = map generated.
@@ -74,7 +76,7 @@ public sealed class DungeonSession
     /// <summary>
     /// Config used for lazy layer generation.
     /// </summary>
-    private DungeonSessionConfig _config;
+    private SessionConfig _config;
 
     /// <summary>
     /// Base seed for generating layers (used to compute per-layer seeds).
@@ -102,15 +104,15 @@ public sealed class DungeonSession
         "MarbleTile"
     ];
 
-    public DungeonSession(
+    public GameSession(
         EntityId characterId,
-        DungeonSessionConfig config,
-        DungeonDensityMap map,
-        DungeonMap tileMap,
-        DungeonTileLayer tileLayer,
-        DungeonWorld world,
-        DungeonDensityMap[] levelMaps,
-        DungeonMap[] levelTileMaps,
+        SessionConfig config,
+        DensityMap map,
+        TileMap tileMap,
+        TileLayer tileLayer,
+        SegmentWorld world,
+        DensityMap[] levelMaps,
+        TileMap[] levelTileMaps,
         bool[] generatedLayers,
         int totalLayers,
         int[][] exposedLayerDepth,
@@ -183,7 +185,7 @@ public sealed class DungeonSession
         return TileVariantNames[variant];
     }
 
-    public static DungeonSession Create(EntityId characterId, DungeonSessionConfig config)
+    public static GameSession Create(EntityId characterId, SessionConfig config)
     {
         var rng = new Random(config.Seed);
         var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
@@ -197,8 +199,8 @@ public sealed class DungeonSession
         DebugLog.Log("================================");
 
         // Pre-allocate arrays for all layers, but only generate Layer 0 upfront
-        var levelMaps = new DungeonDensityMap[totalLayers];
-        var levelTileMaps = new DungeonMap[totalLayers];
+        var levelMaps = new DensityMap[totalLayers];
+        var levelTileMaps = new TileMap[totalLayers];
         var generatedLayers = new bool[totalLayers];
         var layerTileVariants = new int[totalLayers];
         var layerHasMap = new bool[totalLayers];
@@ -231,7 +233,7 @@ public sealed class DungeonSession
                 config.MaxPassageWidth);
 
             levelMaps[0] = map;
-            var tileMap = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
+            var tileMap = new TileMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
             levelTileMaps[0] = tileMap;
             generatedLayers[0] = true;
 
@@ -250,7 +252,7 @@ public sealed class DungeonSession
         var baseLayerMap = levelMaps[0];
         var baseLayerTileMap = levelTileMaps[0];
 
-        var tileLayer = new DungeonTileLayer();
+        var tileLayer = new TileLayer();
 
         const float defaultWallDurability = 100f;
         const float defaultFloorDurability = 50f;
@@ -278,7 +280,7 @@ public sealed class DungeonSession
 
             if (isWall)
             {
-                var tile = new DungeonTile
+                var tile = new Tile
                 {
                     GridX = x,
                     GridY = y,
@@ -297,7 +299,7 @@ public sealed class DungeonSession
             else
             {
                 // Also instantiate floor tiles so they can be damaged
-                var tile = new DungeonTile
+                var tile = new Tile
                 {
                     GridX = x,
                     GridY = y,
@@ -317,20 +319,20 @@ public sealed class DungeonSession
 
         PlaceDoors(baseLayerTileMap, tileLayer, baseLayerMap, defaultDoorDurability, layerDepth: 0);
 
-        var primaryMap = new DungeonDensityMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
+        var primaryMap = new DensityMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         Array.Copy(baseLayerMap.Density, primaryMap.Density, baseLayerMap.Density.Length);
-        var primaryTileMap = new DungeonMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
+        var primaryTileMap = new TileMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
         for (var y = 0; y < baseLayerTileMap.Height; y++)
         for (var x = 0; x < baseLayerTileMap.Width; x++)
         {
             primaryTileMap.Tiles[y][x] = baseLayerTileMap.Tiles[y][x];
         }
 
-        var start = DungeonSpawn.FindFirstFloor(baseLayerMap);
+        var start = SpawnFinder.FindFirstFloor(baseLayerMap);
         var player = WorldAdapter.CreateEntity(characterId, start.X + 0.5f, start.Y + 0.5f);
-        var world = new DungeonWorld(primaryMap, player);
+        var world = new SegmentWorld(primaryMap, player);
 
-        return new DungeonSession(
+        return new GameSession(
             characterId,
             config,
             primaryMap,
@@ -360,7 +362,7 @@ public sealed class DungeonSession
 
         DebugLog.Log($"Lazy-generating layer {layerIndex}...");
 
-        DungeonDensityMap map;
+        DensityMap map;
         if (_layerHasMap[layerIndex])
         {
             var layerSeed = _baseSeed + layerIndex * 1000;
@@ -380,14 +382,14 @@ public sealed class DungeonSession
         }
         else
         {
-            map = new DungeonDensityMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
+            map = new DensityMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
             for (var y = 0; y < _config.SegmentSizeTiles; y++)
             for (var x = 0; x < _config.SegmentSizeTiles; x++)
                 map.At(x, y) = 1f;
         }
 
         LevelMaps[layerIndex] = map;
-        LevelTileMaps[layerIndex] = new DungeonMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
+        LevelTileMaps[layerIndex] = new TileMap(_config.SegmentSizeTiles, _config.SegmentSizeTiles);
         GeneratedLayers[layerIndex] = true;
 
         // Ensure this layer has a consistent tile variant assigned
@@ -433,7 +435,7 @@ public sealed class DungeonSession
     /// Swaps the active segment data to the content from a new segment.
     /// Used when the player crosses a segment boundary in spatial mode.
     /// </summary>
-    public void SwapActiveSegment(DungeonSegmentContent content)
+    public void SwapActiveSegment(SegmentContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -450,20 +452,21 @@ public sealed class DungeonSession
         _baseSeed = content.BaseSeed;
         _layerTileVariants = content.LayerTileVariants;
         _layerHasMap = content.LayerHasMap;
-        _config = content.Config;
+        _config = content.Config ?? Config;
         _variantRandom = new Random(content.BaseSeed);
 
         DebugLog.Log($"[SEGMENT SWAP] Swapped to segment content (seed={content.BaseSeed}, layers={content.TotalLayers})");
     }
 
     /// <summary>
-    /// Creates a DungeonSession backed by the spatial engine.
+    /// Creates a GameSession backed by the spatial engine.
     /// Sets up a SpatialManager with the default region tree (v4 req 21.1)
     /// and generates the initial segment via DungeonContentProvider.
     /// </summary>
-    public static DungeonSession CreateWithSpatial(EntityId characterId, DungeonSessionConfig config)
+    public static GameSession CreateWithSpatial(EntityId characterId, SessionConfig config)
     {
         var spatial = new SpatialManager(config.Seed);
+        spatial.SegmentSizeTiles = config.SegmentSizeTiles;
 
         // Generate the connected dungeon layout
         var layout = DungeonLayout.Generate(config, config.Seed);
@@ -514,9 +517,9 @@ public sealed class DungeonSession
         spatial.ActivateSegment(layout.SpawnSegment);
 
         var segment = spatial.GetOrCreateSegment(layout.SpawnSegment);
-        var content = (DungeonSegmentContent)segment.Content!;
+        var content = (SegmentContent)segment.Content!;
 
-        return new DungeonSession(
+        return new GameSession(
             characterId,
             config,
             content.Map,
@@ -538,7 +541,77 @@ public sealed class DungeonSession
         };
     }
 
-    private static void PlaceDoors(DungeonMap tileMap, DungeonTileLayer tileLayer, DungeonDensityMap densityMap, float doorDurability, int layerDepth)
+    /// <summary>
+    /// Creates a GameSession on a basic celestial body (solid rock with a small spawn chamber).
+    /// No dungeon layout — just a spherical celestial body the player can explore by mining.
+    /// </summary>
+    public static GameSession CreateOnCelestialBody(EntityId characterId, SessionConfig config, int radiusInSegments = 3)
+    {
+        var spatial = new SpatialManager(config.Seed);
+        spatial.SegmentSizeTiles = config.SegmentSizeTiles;
+
+        // Sphere centred on the origin segment
+        var sphereShape = new SphereRegionShape(0.5, 0.5, 0.5, radiusInSegments);
+        var sphereBounds = sphereShape.BoundingBox;
+
+        // Galaxy and SolarSystem cover the same bounds (metadata hierarchy, not spatial nesting)
+        var galaxy = new Region(
+            Guid.NewGuid(), config.GalaxyName, RegionType.Galaxy,
+            sphereBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
+
+        var solarSystem = new Region(
+            Guid.NewGuid(), config.SolarSystemName, RegionType.SolarSystem,
+            sphereBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
+            parent: galaxy);
+
+        var body = new Region(
+            Guid.NewGuid(), config.CelestialBodyName, RegionType.CelestialBody,
+            sphereBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
+            parent: solarSystem,
+            shape: sphereShape);
+
+        spatial.AddRootRegion(galaxy);
+
+        // Rock fills the celestial body (walkable surface); space fills everything else
+        spatial.RegisterContentProvider(RegionType.CelestialBody, new RockContentProvider(config.SegmentSizeTiles, walkable: true));
+        spatial.RegisterContentProvider(RegionType.Galaxy, new SpaceContentProvider(config.SegmentSizeTiles));
+
+        // Spawn at the origin — fully inside the sphere, uniform walkable rock surface
+        var spawnAddress = SegmentAddress.Origin;
+        spatial.ActivateSegment(spawnAddress);
+
+        // Preload neighbour segments so edge collision can sample across boundaries
+        spatial.PreloadNeighbours(spawnAddress);
+
+        var segment = spatial.GetOrCreateSegment(spawnAddress);
+        var content = (SegmentContent)segment.Content!;
+
+        var size = config.SegmentSizeTiles;
+        content.World.Player.X = size / 2 + 0.5f;
+        content.World.Player.Y = size / 2 + 0.5f;
+
+        return new GameSession(
+            characterId,
+            config,
+            content.Map,
+            content.TileMap,
+            content.TileLayer,
+            content.World,
+            content.LevelMaps,
+            content.LevelTileMaps,
+            content.GeneratedLayers,
+            content.TotalLayers,
+            content.ExposedLayerDepth,
+            content.BaseSeed,
+            content.LayerTileVariants,
+            content.LayerHasMap)
+        {
+            Spatial = spatial,
+            SegmentContent = content
+        };
+    }
+
+    private static void PlaceDoors(TileMap tileMap, TileLayer tileLayer, DensityMap densityMap, float doorDurability, int layerDepth)
     {
         for (var y = 1; y < tileMap.Height - 1; y++)
         {
@@ -558,7 +631,7 @@ public sealed class DungeonSession
                 if ((verticalDoor || horizontalDoor) && (x + y) % 7 == 0)
                 {
                     tileMap.Doors.Add((x, y));
-                    var tile = new DungeonTile
+                    var tile = new Tile
                     {
                         GridX = x,
                         GridY = y,

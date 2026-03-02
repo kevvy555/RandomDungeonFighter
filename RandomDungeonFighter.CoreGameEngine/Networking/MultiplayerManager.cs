@@ -1,4 +1,4 @@
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 using System.Collections.Concurrent;
@@ -40,7 +40,7 @@ public sealed class MultiplayerManager : IDisposable
     public int MaxPlayers { get; private set; } = 4;
 
     public event Action? LobbyUpdated;
-    public event Action<DungeonSessionConfig>? GameStarted;
+    public event Action<SessionConfig>? GameStarted;
 
     public IReadOnlyCollection<PlayerInfo> Players => _players.Values.ToList();
     public IReadOnlyCollection<PlayerState> RemotePlayerStates => _playerStates.Values.ToList();
@@ -60,7 +60,7 @@ public sealed class MultiplayerManager : IDisposable
         }
     }
 
-    public void StartHosting(DungeonSessionConfig config, string hostName, int maxPlayers = 4, int port = DefaultHostPort)
+    public void StartHosting(SessionConfig config, string hostName, int maxPlayers = 4, int port = DefaultHostPort)
     {
         if (IsHosting)
             return;
@@ -108,7 +108,7 @@ public sealed class MultiplayerManager : IDisposable
         _ = Task.Run(() => ClientReadLoop(_serverConnection, _cts.Token), _cts.Token);
     }
 
-    public void StartGame(DungeonSessionConfig config)
+    public void StartGame(SessionConfig config)
     {
         if (!IsHosting || GameId is null)
             return;

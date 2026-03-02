@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.Application.DungeonGen;
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 public enum TileType
 {
@@ -7,7 +7,7 @@ public enum TileType
     Door = 2
 }
 
-public sealed class DungeonMap
+public sealed class TileMap
 {
     public int Width { get; }
     public int Height { get; }
@@ -16,7 +16,7 @@ public sealed class DungeonMap
 
     public HashSet<(int X, int Y)> Doors { get; } = [];
 
-    public DungeonMap(int width, int height)
+    public TileMap(int width, int height)
     {
         Width = width;
         Height = height;

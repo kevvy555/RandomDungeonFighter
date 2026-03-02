@@ -7,13 +7,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 public interface ISegmentContentProvider
 {
     /// <summary>
-    /// Generates full content for the given segment.
+    /// The base tile kind this provider paints during compositional generation.
+    /// The painter's algorithm fills the <see cref="SegmentTileBuffer"/> with this
+    /// value for every tile inside the owning region's shape.
+    /// Defaults to <see cref="SegmentTileKind.Space"/> (passive — no overwrite).
     /// </summary>
-    /// <param name="segment">The segment to populate.</param>
-    /// <param name="borders">
-    /// Optional border constraints from neighbouring segments for edge stitching (v4 req 18.2).
-    /// Null when no neighbours have been generated yet.
+    SegmentTileKind BaseTileKind => SegmentTileKind.Space;
+
+    /// <summary>
+    /// Generates content for the given segment using the provided generation context.
+    /// </summary>
+    /// <param name="context">
+    /// Contains the segment, border constraints, owning region, region stack,
+    /// and an optional tile mask describing which tiles belong to this region.
     /// </param>
     /// <returns>The generated content to assign to the segment.</returns>
-    ISegmentContent Generate(Segment segment, BorderConstraints? borders);
+    ISegmentContent Generate(SegmentGenerationContext context);
 }

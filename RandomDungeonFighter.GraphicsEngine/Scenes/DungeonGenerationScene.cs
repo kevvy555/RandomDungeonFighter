@@ -3,9 +3,8 @@ using Nez;
 using Nez.Sprites;
 using Nez.UI;
 using System;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
@@ -18,7 +17,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private readonly Action _onComplete;
     private readonly Action _onCancel;
 
-    private DungeonGenerationController _controller;
+    private GenerationController _controller;
     private SpriteAtlas _forgeAtlas;
 
     private LabelStyle _font22Style;
@@ -69,7 +68,7 @@ public sealed class DungeonGenerationScene : BaseScene
         base.OnStart();
         InitializeMenuScene();
 
-        _controller = new DungeonGenerationController();
+        _controller = new GenerationController();
 
         try
         {
@@ -142,9 +141,13 @@ public sealed class DungeonGenerationScene : BaseScene
         backButton.OnClicked += _ => _onCancel();
         buttonBar.Add(backButton).SetMinWidth(200).SetMinHeight(60).Left().SetPadRight(20);
 
+        var exploreButton = new AtlasTextButton("Explore Planet", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        exploreButton.OnClicked += _ => StartOnCelestialBody();
+        buttonBar.Add(exploreButton).SetMinWidth(250).SetMinHeight(60).SetExpandX().Right().SetPadRight(20);
+
         var startButton = new AtlasTextButton("Start Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         startButton.OnClicked += _ => StartGame();
-        buttonBar.Add(startButton).SetMinWidth(250).SetMinHeight(60).SetExpandX().Right();
+        buttonBar.Add(startButton).SetMinWidth(250).SetMinHeight(60).Right();
 
         mainTable.Add(buttonBar).Fill();
     }
@@ -331,12 +334,23 @@ public sealed class DungeonGenerationScene : BaseScene
 
     private void StartGame()
     {
+        ApplyRegionNames();
+        _controller.StartSession(_characterId, Environment.TickCount);
+        _onComplete();
+    }
+
+    private void StartOnCelestialBody()
+    {
+        ApplyRegionNames();
+        _controller.StartSessionOnCelestialBody(_characterId, Environment.TickCount);
+        _onComplete();
+    }
+
+    private void ApplyRegionNames()
+    {
         _controller.GalaxyName = _galaxyNameField?.GetText() ?? _controller.GalaxyName;
         _controller.SolarSystemName = _solarSystemNameField?.GetText() ?? _controller.SolarSystemName;
         _controller.CelestialBodyName = _celestialBodyNameField?.GetText() ?? _controller.CelestialBodyName;
         _controller.DungeonName = _dungeonNameField?.GetText() ?? _controller.DungeonName;
-
-        _controller.StartSession(_characterId, Environment.TickCount);
-        _onComplete();
     }
 }

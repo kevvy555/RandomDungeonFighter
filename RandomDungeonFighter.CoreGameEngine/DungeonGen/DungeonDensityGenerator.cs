@@ -1,15 +1,17 @@
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
 namespace RandomDungeonFighter.Application.DungeonGen;
 
 public sealed class DungeonDensityGenerator
 {
-    public DungeonDensityMap Generate(int width, int height, int seed, 
+    public DensityMap Generate(int width, int height, int seed, 
         int minRoomRadius = 4,
         int maxRoomRadius = 12,
         int minCorridorRadius = 2,
         int maxCorridorRadius = 6)
     {
         var rng = new Random(seed);
-        var map = new DungeonDensityMap(width, height);
+        var map = new DensityMap(width, height);
 
         // Start fully solid.
         for (var i = 0; i < map.Density.Length; i++)
@@ -58,7 +60,7 @@ public sealed class DungeonDensityGenerator
         return map;
     }
 
-    public DungeonDensityMap Generate2(int width, int height, int seed, 
+    public DensityMap Generate2(int width, int height, int seed, 
         int roomCount = 20,
         int minRoomRadius = 4,
         int maxRoomRadius = 12,
@@ -70,7 +72,7 @@ public sealed class DungeonDensityGenerator
         int maxPassageWidth = 6)
     {
         var rng = new Random(seed);
-        var map = new DungeonDensityMap(width, height);
+        var map = new DensityMap(width, height);
 
         // Start fully solid.
         for (var i = 0; i < map.Density.Length; i++)
@@ -218,7 +220,7 @@ public sealed class DungeonDensityGenerator
         return !(right1 < left2 || left1 > right2 || bottom1 < top2 || top1 > bottom2);
     }
 
-    private static void CarveRectangle(DungeonDensityMap map, int cx, int cy, int width, int height)
+    private static void CarveRectangle(DensityMap map, int cx, int cy, int width, int height)
     {
         var halfW = width / 2;
         var halfH = height / 2;
@@ -237,7 +239,7 @@ public sealed class DungeonDensityGenerator
         }
     }
 
-    private static void CarvePolygon(DungeonDensityMap map, int cx, int cy, int radius, Random rng)
+    private static void CarvePolygon(DensityMap map, int cx, int cy, int radius, Random rng)
     {
         // Generate a random convex polygon with 5-8 sides
         var sides = rng.Next(5, 9);
@@ -263,7 +265,7 @@ public sealed class DungeonDensityGenerator
         FillPolygon(map, vertices);
     }
 
-    private static void FillPolygon(DungeonDensityMap map, List<(int X, int Y)> vertices)
+    private static void FillPolygon(DensityMap map, List<(int X, int Y)> vertices)
     {
         if (vertices.Count < 3)
             return;
@@ -325,7 +327,7 @@ public sealed class DungeonDensityGenerator
         }
     }
 
-    private static void CarveCircle(DungeonDensityMap map, int cx, int cy, int radius)
+    private static void CarveCircle(DensityMap map, int cx, int cy, int radius)
     {
         var r2 = radius * radius;
         var minX = Math.Max(0, cx - radius);
@@ -345,7 +347,7 @@ public sealed class DungeonDensityGenerator
         }
     }
 
-    private static void ConnectRooms(DungeonDensityMap map, List<(int X, int Y, int W, int H, RoomShape Shape)> rooms, Random rng, int minPassageWidth, int maxPassageWidth)
+    private static void ConnectRooms(DensityMap map, List<(int X, int Y, int W, int H, RoomShape Shape)> rooms, Random rng, int minPassageWidth, int maxPassageWidth)
     {
         if (rooms.Count < 2)
             return;
@@ -406,7 +408,7 @@ public sealed class DungeonDensityGenerator
         return Math.Sqrt((dx * dx) + (dy * dy));
     }
 
-    private static void CreatePassage(DungeonDensityMap map, (int X, int Y, int W, int H, RoomShape Shape) room1, (int X, int Y, int W, int H, RoomShape Shape) room2, Random rng, int minPassageWidth, int maxPassageWidth)
+    private static void CreatePassage(DensityMap map, (int X, int Y, int W, int H, RoomShape Shape) room1, (int X, int Y, int W, int H, RoomShape Shape) room2, Random rng, int minPassageWidth, int maxPassageWidth)
     {
         // Calculate passage width (capped at 50% of smallest room dimension)
         var minDim1 = Math.Min(room1.W, room1.H);
@@ -420,7 +422,7 @@ public sealed class DungeonDensityGenerator
         CarveStraightPassage(map, room1.X, room1.Y, room2.X, room2.Y, passageWidth);
     }
 
-    private static void CarveStraightPassage(DungeonDensityMap map, int x1, int y1, int x2, int y2, int width)
+    private static void CarveStraightPassage(DensityMap map, int x1, int y1, int x2, int y2, int width)
     {
         var halfWidth = width / 2;
 
@@ -485,7 +487,7 @@ public sealed class DungeonDensityGenerator
         }
     }
 
-    private static void CarveCurvedCorridor(DungeonDensityMap map, int x0, int y0, int x1, int y1, int radius, Random rng)
+    private static void CarveCurvedCorridor(DensityMap map, int x0, int y0, int x1, int y1, int radius, Random rng)
     {
         // Build a simple 3-point polyline with a randomized control point, then carve a tube along it.
         // This keeps the implementation fast and predictable while producing visible curvature.
@@ -513,7 +515,7 @@ public sealed class DungeonDensityGenerator
         CarveTubePolyline(map, [(x0, y0), ((int)Math.Round(cx), (int)Math.Round(cy)), (x1, y1)], radius);
     }
 
-    private static void CarveTubePolyline(DungeonDensityMap map, ReadOnlySpan<(int X, int Y)> pts, int radius)
+    private static void CarveTubePolyline(DensityMap map, ReadOnlySpan<(int X, int Y)> pts, int radius)
     {
         if (pts.Length < 2) return;
 
@@ -525,7 +527,7 @@ public sealed class DungeonDensityGenerator
         }
     }
 
-    private static void CarveTubeSegment(DungeonDensityMap map, int x0, int y0, int x1, int y1, int radius)
+    private static void CarveTubeSegment(DensityMap map, int x0, int y0, int x1, int y1, int radius)
     {
         var dx = x1 - x0;
         var dy = y1 - y0;

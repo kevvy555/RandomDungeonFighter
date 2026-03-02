@@ -7,7 +7,6 @@ using Nez.UI;
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -15,7 +14,6 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Networking;
-using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.GraphicsEngine.GameInput;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -66,7 +64,7 @@ public sealed class DungeonGameScene : BaseScene
     private readonly NezInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
-    private DungeonWorld _world;
+    private SegmentWorld _world;
 
     private SpriteFont? _font;
     private Texture2D? _px;
@@ -83,7 +81,7 @@ public sealed class DungeonGameScene : BaseScene
     private ContourRenderer? _contour;
 
     private bool _useContours = false;
-    private bool _useContourMask = true;
+    private bool _useContourMask = false;
     private bool _showDistanceField = false;
     private bool _showFloor = true;
     private bool _showInteriorWalls = false;
@@ -144,7 +142,7 @@ public sealed class DungeonGameScene : BaseScene
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
 
-        var session = DungeonSessionStore.Current
+        var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
         _sessionController = new GameSessionController(session, _multiplayer);
@@ -242,13 +240,28 @@ public sealed class DungeonGameScene : BaseScene
             }
         }
 
-        var input = new DungeonInputState(
+        var input = new InputState(
             Up: _input.IsPressed(InputAction.MoveUp),
             Down: _input.IsPressed(InputAction.MoveDown),
             Left: _input.IsPressed(InputAction.MoveLeft),
             Right: _input.IsPressed(InputAction.MoveRight));
 
+        var prevSegment = _world.Player.Position.Segment;
+
         _sessionController.Update(input, Time.DeltaTime);
+
+        // Re-sync world reference after potential segment swap
+        _world = _sessionController.World;
+        var newSegment = _world.Player.Position.Segment;
+
+        // When a segment swap wraps the player coordinates, offset the camera by the
+        // same amount so the view stays visually continuous instead of jumping.
+        if (prevSegment != newSegment)
+        {
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            _cameraPx.X -= (float)(newSegment.SegX - prevSegment.SegX) * segSize * _tileSize;
+            _cameraPx.Y -= (float)(newSegment.SegY - prevSegment.SegY) * segSize * _tileSize;
+        }
 
         if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
         if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
@@ -346,7 +359,7 @@ public sealed class DungeonGameScene : BaseScene
         DrawBasicTilePath(sb, origin, map);
     }
 
-    private void DrawContourMaskPath(SpriteBatch sb, Vector2 origin, DungeonDensityMap map)
+    private void DrawContourMaskPath(SpriteBatch sb, Vector2 origin, DensityMap map)
     {
         var device = Core.GraphicsDevice;
         device.Clear(ClearOptions.Target | ClearOptions.Stencil, Color.Black, 0f, 0);
@@ -526,9 +539,12 @@ public sealed class DungeonGameScene : BaseScene
         DrawTileDurability(sb, origin);
     }
 
-    private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DungeonDensityMap map)
+    private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DensityMap map)
     {
         DrawNeighborSegments(sb, origin);
+
+        // In celestial body mode (no dungeon layout), use rock texture for all tiles
+        var rockMode = _sessionController.Session.Layout is null && _sessionController.Spatial is not null;
 
         sb.Begin(samplerState: SamplerState.PointClamp);
 
@@ -550,7 +566,7 @@ public sealed class DungeonGameScene : BaseScene
                     (int)_tileSize,
                     (int)_tileSize);
 
-                var tex = solid ? _wallTex : _floorTex;
+                var tex = (solid || rockMode) ? _wallTex : _floorTex;
                 if (tex is not null)
                     sb.Draw(tex, r, Color.White);
                 else
@@ -578,6 +594,46 @@ public sealed class DungeonGameScene : BaseScene
 
         DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
+        DrawSegmentLabels(sb, origin);
+    }
+
+    /// <summary>
+    /// Draws large coordinate labels in the centre of the current and visible neighbour segments
+    /// so segment transitions are easy to verify visually.
+    /// </summary>
+    private void DrawSegmentLabels(SpriteBatch sb, Vector2 origin)
+    {
+        if (_font is null || _sessionController.Spatial is null)
+            return;
+
+        var currentSeg = _world.Player.Position.Segment;
+        var size = _sessionController.Session.Config.SegmentSizeTiles;
+        var segSizePx = size * _tileSize;
+
+        const float labelScale = 3f;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        // Draw label for the current segment and all 8 neighbours
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            var segAddr = currentSeg.Offset(dx, dy, 0);
+            var label = $"({segAddr.SegX}, {segAddr.SegY}, {segAddr.SegZ})";
+            var textSize = _font.MeasureString(label) * labelScale;
+
+            var centerX = origin.X + (dx * segSizePx) + (segSizePx * 0.5f);
+            var centerY = origin.Y + (dy * segSizePx) + (segSizePx * 0.5f);
+            var textPos = new Vector2(centerX - textSize.X * 0.5f, centerY - textSize.Y * 0.5f);
+
+            // Shadow
+            sb.DrawString(_font, label, textPos + new Vector2(2, 2), Color.Black, 0f, Vector2.Zero, labelScale, SpriteEffects.None, 0f);
+            // Text
+            var color = (dx == 0 && dy == 0) ? Color.Yellow : Color.White;
+            sb.DrawString(_font, label, textPos, color, 0f, Vector2.Zero, labelScale, SpriteEffects.None, 0f);
+        }
+
+        sb.End();
     }
 
     /// <summary>
@@ -595,6 +651,7 @@ public sealed class DungeonGameScene : BaseScene
         var size = _sessionController.Session.Config.SegmentSizeTiles;
         var segSizePx = size * _tileSize;
         var vp = Core.GraphicsDevice.Viewport;
+        var rockMode = _sessionController.Session.Layout is null;
 
         ReadOnlySpan<(int dx, int dy)> directions =
         [
@@ -608,7 +665,7 @@ public sealed class DungeonGameScene : BaseScene
         {
             var neighborAddr = currentSeg.Offset(dx, dy, 0);
             var neighborSeg = spatial.TryGetSegment(neighborAddr);
-            if (neighborSeg?.Content is not DungeonSegmentContent neighborContent)
+            if (neighborSeg?.Content is not SegmentContent neighborContent)
                 continue;
 
             var neighborMap = neighborContent.Map;
@@ -643,7 +700,7 @@ public sealed class DungeonGameScene : BaseScene
                     (int)_tileSize,
                     (int)_tileSize);
 
-                var tex = solid ? _wallTex : _floorTex;
+                var tex = (solid || rockMode) ? _wallTex : _floorTex;
                 if (tex is not null)
                     sb.Draw(tex, r, Color.White);
                 else
@@ -1159,7 +1216,7 @@ public sealed class DungeonGameScene : BaseScene
         sb.End();
     }
 
-    private Texture2D? GetRockDamageTexture(DungeonTile tile)
+    private Texture2D? GetRockDamageTexture(Tile tile)
     {
         if (tile.MaxDurability <= 0)
             return _wallTex;
