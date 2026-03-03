@@ -15,5 +15,18 @@ public readonly record struct RegionBounds(SegmentAddress Min, SegmentAddress Ma
         address.SegY >= Min.SegY && address.SegY <= Max.SegY &&
         address.SegZ >= Min.SegZ && address.SegZ <= Max.SegZ;
 
+    /// <summary>
+    /// Returns the smallest bounding box that contains both <paramref name="a"/> and <paramref name="b"/>.
+    /// </summary>
+    public static RegionBounds Union(RegionBounds a, RegionBounds b) => new(
+        new SegmentAddress(
+            Math.Min(a.Min.SegX, b.Min.SegX),
+            Math.Min(a.Min.SegY, b.Min.SegY),
+            Math.Min(a.Min.SegZ, b.Min.SegZ)),
+        new SegmentAddress(
+            Math.Max(a.Max.SegX, b.Max.SegX),
+            Math.Max(a.Max.SegY, b.Max.SegY),
+            Math.Max(a.Max.SegZ, b.Max.SegZ)));
+
     public override string ToString() => $"[{Min} .. {Max}]";
 }

@@ -544,35 +544,99 @@ public sealed class GameSession
     /// <summary>
     /// Creates a GameSession on a basic celestial body (solid rock with a small spawn chamber).
     /// No dungeon layout — just a spherical celestial body the player can explore by mining.
+    /// Several celestial bodies are placed at varied 3D positions for inter-body travel testing.
     /// </summary>
     public static GameSession CreateOnCelestialBody(EntityId characterId, SessionConfig config, int radiusInSegments = 3)
     {
         var spatial = new SpatialManager(config.Seed);
         spatial.SegmentSizeTiles = config.SegmentSizeTiles;
 
-        // Sphere centred on the origin segment
-        var sphereShape = new SphereRegionShape(0.5, 0.5, 0.5, radiusInSegments);
-        var sphereBounds = sphereShape.BoundingBox;
+        // Primary sphere centred on the origin segment
+        var sphere1Shape = new SphereRegionShape(0.5, 0.5, 0.5, radiusInSegments);
+        var sphere1Bounds = sphere1Shape.BoundingBox;
 
-        // Galaxy and SolarSystem cover the same bounds (metadata hierarchy, not spatial nesting)
+        // Second sphere (a nearby moon) offset along the X axis
+        const int moonRadius = 2;
+        var sphere2Shape = new SphereRegionShape(10.5, 0.5, 0.5, moonRadius);
+        var sphere2Bounds = sphere2Shape.BoundingBox;
+
+        // Gas Giant — far along Y axis
+        var sphere3Shape = new SphereRegionShape(0.5, 14.5, 0.5, 4);
+        var sphere3Bounds = sphere3Shape.BoundingBox;
+
+        // Ice World — offset in all 3 axes, above the ecliptic
+        var sphere4Shape = new SphereRegionShape(-8.5, -5.5, 8.5, 2);
+        var sphere4Bounds = sphere4Shape.BoundingBox;
+
+        // Mining Asteroid — small body below the ecliptic
+        var sphere5Shape = new SphereRegionShape(5.5, 3.5, -6.5, 1);
+        var sphere5Bounds = sphere5Shape.BoundingBox;
+
+        // Distant Star — large, far away in X and Z
+        var sphere6Shape = new SphereRegionShape(22.5, 0.5, 16.5, 5);
+        var sphere6Bounds = sphere6Shape.BoundingBox;
+
+        // Galaxy and SolarSystem bounds cover all spheres and the space between them
+        var systemBounds = RegionBounds.Union(sphere1Bounds, sphere2Bounds);
+        systemBounds = RegionBounds.Union(systemBounds, sphere3Bounds);
+        systemBounds = RegionBounds.Union(systemBounds, sphere4Bounds);
+        systemBounds = RegionBounds.Union(systemBounds, sphere5Bounds);
+        systemBounds = RegionBounds.Union(systemBounds, sphere6Bounds);
+
         var galaxy = new Region(
             Guid.NewGuid(), config.GalaxyName, RegionType.Galaxy,
-            sphereBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
+            systemBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
 
         var solarSystem = new Region(
             Guid.NewGuid(), config.SolarSystemName, RegionType.SolarSystem,
-            sphereBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
+            systemBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
             parent: galaxy);
 
-        var body = new Region(
+        var body1 = new Region(
             Guid.NewGuid(), config.CelestialBodyName, RegionType.CelestialBody,
-            sphereBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
+            sphere1Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
             parent: solarSystem,
-            shape: sphereShape);
+            shape: sphere1Shape);
+
+        // Deterministic but distinct seed for each body
+        var moonSeedId = new Guid("00000000-0000-0000-0000-000000000001");
+        var body2 = new Region(
+            Guid.NewGuid(), "Nearby Moon", RegionType.CelestialBody,
+            sphere2Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, moonSeedId),
+            parent: solarSystem,
+            shape: sphere2Shape);
+
+        var gasGiantSeedId = new Guid("00000000-0000-0000-0000-000000000002");
+        var body3 = new Region(
+            Guid.NewGuid(), "Gas Giant", RegionType.CelestialBody,
+            sphere3Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, gasGiantSeedId),
+            parent: solarSystem,
+            shape: sphere3Shape);
+
+        var iceWorldSeedId = new Guid("00000000-0000-0000-0000-000000000003");
+        var body4 = new Region(
+            Guid.NewGuid(), "Ice World", RegionType.CelestialBody,
+            sphere4Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, iceWorldSeedId),
+            parent: solarSystem,
+            shape: sphere4Shape);
+
+        var asteroidSeedId = new Guid("00000000-0000-0000-0000-000000000004");
+        var body5 = new Region(
+            Guid.NewGuid(), "Mining Asteroid", RegionType.CelestialBody,
+            sphere5Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, asteroidSeedId),
+            parent: solarSystem,
+            shape: sphere5Shape);
+
+        var distantStarSeedId = new Guid("00000000-0000-0000-0000-000000000005");
+        var body6 = new Region(
+            Guid.NewGuid(), "Distant Star", RegionType.CelestialBody,
+            sphere6Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, distantStarSeedId),
+            parent: solarSystem,
+            shape: sphere6Shape);
 
         spatial.AddRootRegion(galaxy);
 
-        // Rock fills the celestial body (walkable surface); space fills everything else
+        // Rock fills both celestial bodies (walkable surface); space fills everything else
         spatial.RegisterContentProvider(RegionType.CelestialBody, new RockContentProvider(config.SegmentSizeTiles, walkable: true));
         spatial.RegisterContentProvider(RegionType.Galaxy, new SpaceContentProvider(config.SegmentSizeTiles));
 

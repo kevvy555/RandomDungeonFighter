@@ -128,6 +128,7 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _debugLayerValue;
     private Label? _zSliceValue;
     private Label? _segmentValue;
+    private Label? _nearestBodyValue;
 
     private Table? _debugWindowRoot;
     private Label? _debugLayerInfoLabel;
@@ -264,7 +265,7 @@ public sealed class DungeonGameScene : BaseScene
         // When a segment swap wraps the player coordinates, offset the camera by the
         // same amount so the view stays visually continuous instead of jumping.
         // In surface mode the player never moves from centre, so no offset is needed.
-        if (prevSegment != newSegment && !_sessionController.IsSurfaceMode)
+        if (prevSegment != newSegment && !_sessionController.IsSurfaceMode && !_sessionController.IsSpaceMode)
         {
             var segSize = _sessionController.Session.Config.SegmentSizeTiles;
             _cameraPx.X -= (float)(newSegment.SegX - prevSegment.SegX) * segSize * _tileSize;
@@ -281,15 +282,32 @@ public sealed class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
         if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
 
-        if (!_sessionController.IsSurfaceMode && _input.WasPressed(InputAction.MoveZUp))
+        if (_sessionController.IsSpaceMode)
         {
-            if (_sessionController.TryChangeZLevel(-1))
-                _world = _sessionController.World;
+            if (_input.IsPressed(InputAction.MoveZUp))
+                _sessionController.AdjustSpaceZ(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+            if (_input.IsPressed(InputAction.MoveZDown))
+                _sessionController.AdjustSpaceZ(-_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
         }
-        if (!_sessionController.IsSurfaceMode && _input.WasPressed(InputAction.MoveZDown))
+        else if (_sessionController.IsSurfaceMode)
         {
-            if (_sessionController.TryChangeZLevel(1))
-                _world = _sessionController.World;
+            if (_input.IsPressed(InputAction.MoveZUp))
+                _sessionController.AdjustAltitude(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+            if (_input.IsPressed(InputAction.MoveZDown))
+                _sessionController.AdjustAltitude(-_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+        }
+        else
+        {
+            if (_input.WasPressed(InputAction.MoveZUp))
+            {
+                if (_sessionController.TryChangeZLevel(-1))
+                    _world = _sessionController.World;
+            }
+            if (_input.WasPressed(InputAction.MoveZDown))
+            {
+                if (_sessionController.TryChangeZLevel(1))
+                    _world = _sessionController.World;
+            }
         }
 
         if (_input.WasPressed(InputAction.Cancel))
@@ -336,7 +354,7 @@ public sealed class DungeonGameScene : BaseScene
         // that wraps when a tile grid boundary is crossed. Camera smoothing would lag
         // behind that wrap, causing a visible hitch every tile. Instant tracking lets
         // the position-wrap and tile-shift cancel out perfectly.
-        if (_sessionController.IsSurfaceMode)
+        if (_sessionController.IsSurfaceMode || _sessionController.IsSpaceMode)
         {
             _cameraPx = desiredCam;
         }
@@ -347,6 +365,12 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         var origin = -_cameraPx;
+
+        if (_sessionController.IsSpaceMode)
+        {
+            DrawSpaceView(sb, origin);
+            return;
+        }
 
         if (_debugViewLayer >= 0)
         {
@@ -584,7 +608,20 @@ public sealed class DungeonGameScene : BaseScene
         if (rockMode && !_sessionController.IsSurfaceMode)
             DrawSphereDepthLayers(sb, origin);
 
+        // Draw departure transition layers (stars + planet disc) behind the fading surface tiles
+        if (_sessionController.IsSurfaceMode && _sessionController.SurfaceAltitude > 0)
+            DrawDepartureTransition(sb);
+
         sb.Begin(samplerState: SamplerState.PointClamp);
+
+        // Compute altitude-based opacity so surface fades as the player flies up
+        var altitudeOpacity = 1f;
+        if (_sessionController.IsSurfaceMode && _sessionController.SurfaceAltitude > 0)
+        {
+            const float maxFadeAltitude = 10f;
+            altitudeOpacity = Math.Max(0f, 1f - (float)(_sessionController.SurfaceAltitude / maxFadeAltitude));
+        }
+        var tint = Color.White * altitudeOpacity;
 
         if (_px is not null)
         {
@@ -615,9 +652,9 @@ public sealed class DungeonGameScene : BaseScene
                     tex = (solid || rockMode) ? _wallTex : _floorTex;
 
                 if (tex is not null)
-                    sb.Draw(tex, r, Color.White);
+                    sb.Draw(tex, r, tint);
                 else
-                    sb.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
+                    sb.Draw(_px, r, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
             }
 
             DrawDoorOverlays(sb, origin);
@@ -646,6 +683,349 @@ public sealed class DungeonGameScene : BaseScene
         {
             DrawSegmentLabels(sb, origin);
             DrawTileCoordinates(sb, origin, map);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    //  Surface-to-space departure transition
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Orchestrates the departure transition layers drawn behind the fading surface tiles.
+    /// As altitude increases: stars fade in, then a shrinking planet disc appears, giving
+    /// the illusion of zooming out from the planet before the space view takes over.
+    /// </summary>
+    private void DrawDepartureTransition(SpriteBatch sb)
+    {
+        var altitude = _sessionController.SurfaceAltitude;
+        if (altitude <= 0)
+            return;
+
+        // Stars fade in over altitude 0 ? 10
+        var starOpacity = (float)Math.Clamp(altitude / 10.0, 0.0, 1.0);
+        if (starOpacity > 0.01f)
+            DrawTransitionStarField(sb, starOpacity);
+
+        // Planet disc fades in over altitude 2 ? 8, then stays visible while shrinking
+        var discOpacity = (float)Math.Clamp((altitude - 2.0) / 6.0, 0.0, 1.0);
+        if (discOpacity > 0.01f)
+            DrawDeparturePlanetDisc(sb, discOpacity);
+    }
+
+    /// <summary>
+    /// Draws a screen-fixed star field for the departure transition.
+    /// Uses a hash offset so these stars don't overlap with the space-mode star field.
+    /// </summary>
+    private void DrawTransitionStarField(SpriteBatch sb, float opacity)
+    {
+        if (_px is null)
+            return;
+
+        var vp = Core.GraphicsDevice.Viewport;
+        var tilesX = (int)(vp.Width / _tileSize) + 2;
+        var tilesY = (int)(vp.Height / _tileSize) + 2;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        for (var ty = 0; ty < tilesY; ty++)
+        for (var tx = 0; tx < tilesX; tx++)
+        {
+            // Offset by 10000 to avoid hash collision with the space star field
+            var h = HashStarPosition(tx + 10000, ty + 10000);
+            if (h % 13 != 0)
+                continue;
+
+            var brightness = (0.3f + (h % 100) / 143f) * opacity;
+            var starSize = 1 + (h % 3);
+            var offsetX = (h % 7) * (_tileSize / 7f);
+            var offsetY = ((h / 7) % 7) * (_tileSize / 7f);
+
+            sb.Draw(_px, new Rectangle(
+                (int)(tx * _tileSize + offsetX),
+                (int)(ty * _tileSize + offsetY),
+                starSize, starSize), Color.White * brightness);
+        }
+        sb.End();
+    }
+
+    /// <summary>
+    /// Draws a planet disc at screen centre that shrinks with altitude using perspective.
+    /// At low altitude the disc fills most of the viewport; as the player rises it shrinks
+    /// to match the size it would appear at in the space view.
+    /// </summary>
+    private void DrawDeparturePlanetDisc(SpriteBatch sb, float opacity)
+    {
+        if (_px is null)
+            return;
+
+        var sphere = _sessionController.FindSphereShape();
+        if (sphere is null)
+            return;
+
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / segSize;
+
+        // Full planet radius in pixels (as if seen from surface distance = 0)
+        var fullRadiusPx = (float)(sphere.Radius * segSize * _tileSize);
+
+        // Player distance from sphere centre in world units
+        var playerDist = sphere.Radius + (_sessionController.SurfaceAltitude * tileUnit);
+        if (playerDist < 0.001)
+            return;
+
+        // Perspective: apparent radius shrinks as player moves away
+        var discPixelRadius = (float)(fullRadiusPx * sphere.Radius / playerDist);
+
+        var vp = Core.GraphicsDevice.Viewport;
+        var centerX = vp.Width * 0.5f;
+        var centerY = vp.Height * 0.5f;
+
+        // Determine the visible tile range around the disc, clamped to viewport
+        var discLeft = centerX - discPixelRadius;
+        var discTop = centerY - discPixelRadius;
+        var discRight = centerX + discPixelRadius;
+        var discBottom = centerY + discPixelRadius;
+
+        var startTx = Math.Max(0, (int)MathF.Floor(discLeft / _tileSize));
+        var startTy = Math.Max(0, (int)MathF.Floor(discTop / _tileSize));
+        var endTx = Math.Min((int)(vp.Width / _tileSize) + 1, (int)MathF.Ceiling(discRight / _tileSize));
+        var endTy = Math.Min((int)(vp.Height / _tileSize) + 1, (int)MathF.Ceiling(discBottom / _tileSize));
+
+        if (startTx >= endTx || startTy >= endTy)
+            return;
+
+        // Pick the planet colour
+        var nearest = _sessionController.FindNearestSphere();
+        var baseColor = nearest is not null ? GetPlanetColor(nearest.Value.Region.Name) : new Color(100, 80, 60);
+        var color = baseColor * opacity;
+        var tex = _wallTex ?? _px;
+        var radiusSq = discPixelRadius * discPixelRadius;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        for (var ty = startTy; ty <= endTy; ty++)
+        for (var tx = startTx; tx <= endTx; tx++)
+        {
+            var tileCenterX = tx * _tileSize + _tileSize * 0.5f;
+            var tileCenterY = ty * _tileSize + _tileSize * 0.5f;
+            var dx = tileCenterX - centerX;
+            var dy = tileCenterY - centerY;
+
+            if (dx * dx + dy * dy > radiusSq)
+                continue;
+
+            sb.Draw(tex!, new Rectangle(
+                (int)(tx * _tileSize),
+                (int)(ty * _tileSize),
+                (int)_tileSize,
+                (int)_tileSize), color);
+        }
+        sb.End();
+    }
+
+    // -----------------------------------------------------------------------
+    //  Space mode rendering
+    // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Renders the space view: black background with star dots, planet discs, and labels.
+    /// </summary>
+    private void DrawSpaceView(SpriteBatch sb, Vector2 origin)
+    {
+        DrawStarField(sb, origin);
+        DrawSpacePlanets(sb, origin);
+
+        if (_showPlayer)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            DrawPlayerSprite(sb, origin);
+            sb.End();
+        }
+
+        DrawPlanetLabels(sb, origin);
+    }
+
+    /// <summary>
+    /// Draws a deterministic star field. Each tile has a hash-based chance of containing a star dot.
+    /// </summary>
+    private void DrawStarField(SpriteBatch sb, Vector2 origin)
+    {
+        if (_px is null) return;
+
+        var vp = Core.GraphicsDevice.Viewport;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+
+        var startTileX = (int)MathF.Floor(-origin.X / _tileSize) - 1;
+        var startTileY = (int)MathF.Floor(-origin.Y / _tileSize) - 1;
+        var endTileX = startTileX + (int)(vp.Width / _tileSize) + 3;
+        var endTileY = startTileY + (int)(vp.Height / _tileSize) + 3;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        for (var ty = startTileY; ty < endTileY; ty++)
+        for (var tx = startTileX; tx < endTileX; tx++)
+        {
+            var absX = seg.SegX * segSize + tx;
+            var absY = seg.SegY * segSize + ty;
+            var h = HashStarPosition(absX, absY);
+            if (h % 13 != 0) continue;
+
+            var brightness = 0.3f + (h % 100) / 143f;
+            var starSize = 1 + (h % 3);
+            var offsetX = (h % 7) * (_tileSize / 7f);
+            var offsetY = ((h / 7) % 7) * (_tileSize / 7f);
+
+            sb.Draw(_px, new Rectangle(
+                (int)(origin.X + tx * _tileSize + offsetX),
+                (int)(origin.Y + ty * _tileSize + offsetY),
+                starSize, starSize), Color.White * brightness);
+        }
+        sb.End();
+    }
+
+    /// <summary>
+    /// Draws planet discs as filled circles of tiles using the wall texture.
+    /// Z-depth is represented by scaling the apparent radius and adjusting brightness —
+    /// planets at the same Z as the player appear at full size; those far in Z shrink.
+    /// </summary>
+    private void DrawSpacePlanets(SpriteBatch sb, Vector2 origin)
+    {
+        if (_px is null || _sessionController.Spatial is null) return;
+
+        var spheres = _sessionController.Spatial.FindAllSphereRegions();
+        if (spheres.Count == 0) return;
+
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerSeg = _world.Player.Position.Segment;
+        var (_, _, playerZ) = _sessionController.GetPlayerAbsolutePosition();
+        var vp = Core.GraphicsDevice.Viewport;
+
+        var visMinX = (int)((-origin.X) / _tileSize) - 1;
+        var visMinY = (int)((-origin.Y) / _tileSize) - 1;
+        var visMaxX = visMinX + (int)(vp.Width / _tileSize) + 3;
+        var visMaxY = visMinY + (int)(vp.Height / _tileSize) + 3;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        foreach (var (region, sphere) in spheres)
+        {
+            var sCenterTileX = (float)((sphere.CenterX - playerSeg.SegX) * segSize);
+            var sCenterTileY = (float)((sphere.CenterY - playerSeg.SegY) * segSize);
+
+            // Z-depth perspective: scale apparent radius based on how far the planet is in Z
+            var dz = Math.Abs(sphere.CenterZ - playerZ);
+            const float perspectiveScale = 3.0f;
+            var zScale = (float)Math.Clamp(perspectiveScale / (perspectiveScale + dz), 0.15, 1.0);
+            var sRadiusTiles = (float)(sphere.Radius * segSize) * zScale;
+            var radiusSq = sRadiusTiles * sRadiusTiles;
+
+            var startX = Math.Max((int)MathF.Floor(sCenterTileX - sRadiusTiles), visMinX);
+            var startY = Math.Max((int)MathF.Floor(sCenterTileY - sRadiusTiles), visMinY);
+            var endX = Math.Min((int)MathF.Ceiling(sCenterTileX + sRadiusTiles), visMaxX);
+            var endY = Math.Min((int)MathF.Ceiling(sCenterTileY + sRadiusTiles), visMaxY);
+
+            if (startX > endX || startY > endY) continue;
+
+            // Dim planets that are far away in Z
+            var depthBrightness = Math.Max(0.3f, zScale);
+            var baseColor = GetPlanetColor(region.Name);
+            var color = new Color(
+                (int)(baseColor.R * depthBrightness),
+                (int)(baseColor.G * depthBrightness),
+                (int)(baseColor.B * depthBrightness));
+            var tex = _wallTex ?? _px;
+
+            for (var ty = startY; ty <= endY; ty++)
+            for (var tx = startX; tx <= endX; tx++)
+            {
+                var dx = tx + 0.5f - sCenterTileX;
+                var dy = ty + 0.5f - sCenterTileY;
+                if (dx * dx + dy * dy > radiusSq) continue;
+
+                sb.Draw(tex!, new Rectangle(
+                    (int)(origin.X + tx * _tileSize),
+                    (int)(origin.Y + ty * _tileSize),
+                    (int)_tileSize,
+                    (int)_tileSize), color);
+            }
+        }
+        sb.End();
+    }
+
+    /// <summary>
+    /// Draws planet name labels at their centres, or directional indicators at screen edges
+    /// for off-screen planets.
+    /// </summary>
+    private void DrawPlanetLabels(SpriteBatch sb, Vector2 origin)
+    {
+        if (_font is null || _sessionController.Spatial is null) return;
+
+        var spheres = _sessionController.Spatial.FindAllSphereRegions();
+        if (spheres.Count == 0) return;
+
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerSeg = _world.Player.Position.Segment;
+        var vp = Core.GraphicsDevice.Viewport;
+        var viewCenter = new Vector2(vp.Width * 0.5f, vp.Height * 0.5f);
+        var (px, py, pz) = _sessionController.GetPlayerAbsolutePosition();
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        foreach (var (region, sphere) in spheres)
+        {
+            var screenX = origin.X + (float)((sphere.CenterX - playerSeg.SegX) * segSize) * _tileSize;
+            var screenY = origin.Y + (float)((sphere.CenterY - playerSeg.SegY) * segSize) * _tileSize;
+
+            var ddx = sphere.CenterX - px;
+            var ddy = sphere.CenterY - py;
+            var ddz = sphere.CenterZ - pz;
+            var dist = Math.Sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+            var zArrow = ddz > 0.5 ? " \u25B2" : ddz < -0.5 ? " \u25BC" : "";
+            var fullLabel = $"{region.Name} ({dist:F1}){zArrow}";
+
+            if (screenX >= 0 && screenX < vp.Width && screenY >= 0 && screenY < vp.Height)
+            {
+                var textSize = _font.MeasureString(fullLabel);
+                var pos = new Vector2(screenX - textSize.X * 0.5f, screenY - textSize.Y * 0.5f);
+                sb.DrawString(_font, fullLabel, pos + Vector2.One, Color.Black);
+                sb.DrawString(_font, fullLabel, pos, Color.White);
+            }
+            else
+            {
+                var dir = new Vector2(screenX - viewCenter.X, screenY - viewCenter.Y);
+                if (dir.LengthSquared() < 1f) continue;
+                dir = Vector2.Normalize(dir);
+
+                var edgeX = Math.Clamp(viewCenter.X + dir.X * (vp.Width * 0.45f), 40, vp.Width - 40);
+                var edgeY = Math.Clamp(viewCenter.Y + dir.Y * (vp.Height * 0.45f), 20, vp.Height - 20);
+
+                var pos = new Vector2(edgeX, edgeY);
+                sb.DrawString(_font, fullLabel, pos + Vector2.One, Color.Black);
+                sb.DrawString(_font, fullLabel, pos, Color.Yellow);
+
+                if (_px is not null)
+                {
+                    var arrowPos = pos - dir * 15f;
+                    sb.Draw(_px, new Rectangle((int)arrowPos.X - 3, (int)arrowPos.Y - 3, 6, 6), Color.Yellow);
+                }
+            }
+        }
+        sb.End();
+    }
+
+    private static Color GetPlanetColor(string name)
+    {
+        var hash = name.GetHashCode();
+        return new Color(
+            80 + Math.Abs(hash % 176),
+            80 + Math.Abs((hash >> 8) % 176),
+            80 + Math.Abs((hash >> 16) % 176));
+    }
+
+    private static int HashStarPosition(long x, long y)
+    {
+        unchecked
+        {
+            var h = (int)(x * 374761393L + y * 668265263L + 17);
+            h = (h ^ (h >> 13)) * 1103515245;
+            h ^= h >> 16;
+            return h & 0x7FFFFFFF;
         }
     }
 
@@ -1013,7 +1393,7 @@ public sealed class DungeonGameScene : BaseScene
 
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
-        topLeft.Add(new Label("WASD/Arrows to move. R/F to go up/down. Esc to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Add(new Label("WASD/Arrows to move. R/F depth (up/down). Esc to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
         topLeft.Row().SetPadTop(8);
 
         _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
@@ -1044,6 +1424,7 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusRow(statusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
         AddStatusRow(statusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
         AddStatusRow(statusPanel, "Segment", out _segmentValue, Color.LightBlue);
+        AddStatusRow(statusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
         AddStatusHeader(statusPanel, "Controls");
         AddStatusInfo(statusPanel, "Click to attack");
         AddStatusInfo(statusPanel, "R/F - Move up/down");
@@ -1211,11 +1592,19 @@ public sealed class DungeonGameScene : BaseScene
         _debugLayerValue?.SetText($"L{currentLayerDisplay}");
 
         var zSlice = _sessionController.ZSlice;
-        if (_sessionController.IsSurfaceMode)
+        if (_sessionController.IsSpaceMode)
+        {
+            var (sx, sy, sz) = _sessionController.GetPlayerAbsolutePosition();
+            var (vx, vy, vz) = _sessionController.SpaceVelocity;
+            var speed = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+            _zSliceValue?.SetText($"Space ({sx:F1}, {sy:F1}, {sz:F1}) v={speed:F2}");
+        }
+        else if (_sessionController.IsSurfaceMode)
         {
             var lat = 90.0 - _sessionController.SphereTheta * (180.0 / Math.PI);
             var lon = _sessionController.SpherePhi * (180.0 / Math.PI);
-            _zSliceValue?.SetText($"{lat:F1}N {lon:F1}E");
+            var alt = _sessionController.SurfaceAltitude;
+            _zSliceValue?.SetText(alt > 0.01 ? $"{lat:F1}N {lon:F1}E Alt:{alt:F1}" : $"{lat:F1}N {lon:F1}E");
         }
         else
         {
@@ -1224,6 +1613,12 @@ public sealed class DungeonGameScene : BaseScene
 
         var seg = _world.Player.Position.Segment;
         _segmentValue?.SetText($"({seg.SegX}, {seg.SegY}, {seg.SegZ})");
+
+        var nearest = _sessionController.FindNearestSphere();
+        if (nearest is { } nb)
+            _nearestBodyValue?.SetText($"{nb.Region.Name} ({nb.SurfaceDistance:F1})");
+        else
+            _nearestBodyValue?.SetText("None");
 
         _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
 

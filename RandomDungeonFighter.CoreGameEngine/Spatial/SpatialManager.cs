@@ -46,6 +46,30 @@ public sealed class SpatialManager
     public IReadOnlyList<Region> RootRegions => _rootRegions;
 
     /// <summary>
+    /// Collects every region in the tree whose shape is a <see cref="SphereRegionShape"/>.
+    /// Useful for finding all celestial bodies regardless of the player's current segment.
+    /// </summary>
+    public IReadOnlyList<(Region Region, SphereRegionShape Sphere)> FindAllSphereRegions()
+    {
+        var results = new List<(Region, SphereRegionShape)>();
+        CollectSphereRegionsRecursive(_rootRegions, results);
+        return results;
+    }
+
+    private static void CollectSphereRegionsRecursive(
+        IReadOnlyList<Region> regions,
+        List<(Region, SphereRegionShape)> results)
+    {
+        foreach (var region in regions)
+        {
+            if (region.Shape is SphereRegionShape sphere)
+                results.Add((region, sphere));
+            if (region.Children.Count > 0)
+                CollectSphereRegionsRecursive(region.Children, results);
+        }
+    }
+
+    /// <summary>
     /// Resolves the region stack for a segment address, ordered most-specific (innermost)
     /// to least-specific (outermost) (v4 req 4.3, 7.5, 9.4).
     /// </summary>

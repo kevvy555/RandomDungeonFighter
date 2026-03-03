@@ -21,6 +21,18 @@ public sealed class GameSessionController
     private byte[,]? _surfaceTileTypes;       // 0 = rock, 1 = grass (per density-map tile)
     private float[,]? _surfaceTileLat;         // per-tile latitude on sphere (debug display)
     private float[,]? _surfaceTileLon;         // per-tile longitude on sphere (debug display)
+    private double _surfaceAltitude;           // tiles above sphere surface (0 = on ground)
+
+    // Free-flight space mode: player position in absolute segment-coordinate space
+    private bool _spaceMode;
+    private double _spaceX, _spaceY, _spaceZ;
+    private double _spaceVX, _spaceVY, _spaceVZ; // velocity (segment-coordinate units/sec)
+    private const double SpaceTransitionAltitude = 20.0;
+    private const double SurfaceReentryDistance = 0.3;
+    private const double SpaceSpeedMultiplier = 10.0;
+    private const double GravityStrength = 0.1;     // gravitational force multiplier
+    private const double SpaceFriction = 0.5;        // velocity damping factor per second
+    private const double MaxSpaceSpeed = 5.0;        // max velocity magnitude (segment-coord units/sec)
 
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
@@ -53,6 +65,15 @@ public sealed class GameSessionController
     /// <summary>Per-tile longitude on the sphere in degrees (-180 to 180). Null when not in surface mode.</summary>
     public float[,]? SurfaceTileLon => _surfaceTileLon;
 
+    /// <summary>Altitude above the sphere surface in tile units (0 = on ground).</summary>
+    public double SurfaceAltitude => _surfaceAltitude;
+
+    /// <summary>True when the player is in free-flight space mode (between celestial bodies).</summary>
+    public bool IsSpaceMode => _spaceMode;
+
+    /// <summary>Current velocity in space mode (segment-coordinate units per second).</summary>
+    public (double VX, double VY, double VZ) SpaceVelocity => (_spaceVX, _spaceVY, _spaceVZ);
+
     public GameSessionController(GameSession session, MultiplayerManager multiplayer)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
@@ -78,6 +99,22 @@ public sealed class GameSessionController
             _surfaceModeChecked = true;
             if (FindSphereShape() is not null)
                 InitializeSurfaceMode();
+        }
+
+        // Free-flight space mode
+        if (_spaceMode)
+        {
+            UpdateFacing(input);
+            UpdateSpaceMovement(input, deltaSeconds);
+
+            // Check for surface re-entry
+            var nearest = FindNearestSphere();
+            if (nearest is { } nb && nb.SurfaceDistance <= SurfaceReentryDistance)
+                TransitionToSurface(nb.Region, nb.Sphere);
+
+            if (Spatial is not null)
+                _multiplayer.UpdateLocalPlayer(World.Player.Position);
+            return;
         }
 
         // Rolling-ball surface mode: movement is rotation on the sphere
@@ -449,6 +486,83 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Result of finding the nearest celestial body sphere to the player.
+    /// <see cref="SurfaceDistance"/> is signed: negative means inside the sphere, positive means outside.
+    /// </summary>
+    public readonly record struct NearestSphereResult(
+        Region Region,
+        SphereRegionShape Sphere,
+        double SurfaceDistance);
+
+    /// <summary>
+    /// Computes the player's current absolute position in segment-coordinate space.
+    /// In surface mode this is derived from (?, ?, altitude) on the current sphere;
+    /// otherwise it is derived from the segment address and local tile position.
+    /// </summary>
+    public (double X, double Y, double Z) GetPlayerAbsolutePosition()
+    {
+        if (_spaceMode)
+            return (_spaceX, _spaceY, _spaceZ);
+
+        var tileUnit = 1.0 / Session.Config.SegmentSizeTiles;
+
+        if (_surfaceMode)
+        {
+            var sphere = FindSphereShape();
+            if (sphere is not null)
+            {
+                var r = sphere.Radius + _surfaceAltitude * tileUnit;
+                return (
+                    sphere.CenterX + r * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi),
+                    sphere.CenterY + r * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi),
+                    sphere.CenterZ + r * Math.Cos(_sphereTheta));
+            }
+        }
+
+        var seg = World.Player.Position.Segment;
+        return (
+            seg.SegX + World.Player.X * tileUnit,
+            seg.SegY + World.Player.Y * tileUnit,
+            double.IsNaN(_zSliceZ) ? seg.SegZ + 0.5 : _zSliceZ);
+    }
+
+    /// <summary>
+    /// Finds the nearest celestial body sphere to the player's current absolute position.
+    /// Returns null if no spheres exist in the region tree.
+    /// </summary>
+    public NearestSphereResult? FindNearestSphere()
+    {
+        if (Spatial is null)
+            return null;
+
+        var spheres = Spatial.FindAllSphereRegions();
+        if (spheres.Count == 0)
+            return null;
+
+        var (px, py, pz) = GetPlayerAbsolutePosition();
+
+        NearestSphereResult? nearest = null;
+        var bestDist = double.MaxValue;
+
+        foreach (var (region, sphere) in spheres)
+        {
+            var dx = px - sphere.CenterX;
+            var dy = py - sphere.CenterY;
+            var dz = pz - sphere.CenterZ;
+            var centerDist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            var surfaceDist = centerDist - sphere.Radius;
+
+            if (surfaceDist < bestDist)
+            {
+                bestDist = surfaceDist;
+                nearest = new NearestSphereResult(region, sphere, surfaceDist);
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
     /// After movement, checks if the player is pushing against the sphere boundary.
     /// If the tile ahead would be walkable at an adjacent Z level, automatically
     /// transitions the Z slice so the player can walk onto the sphere surface.
@@ -517,6 +631,252 @@ public sealed class GameSessionController
     // ??????????????????????????????????????????????????????????????
     //  Rolling-ball surface mode
     // ??????????????????????????????????????????????????????????????
+
+    /// <summary>
+    /// Adjusts the player's altitude above the sphere surface.
+    /// Only effective in surface mode. Altitude is clamped to >= 0.
+    /// </summary>
+    public void AdjustAltitude(double deltaTiles)
+    {
+        if (!_surfaceMode) return;
+        _surfaceAltitude = Math.Max(0, _surfaceAltitude + deltaTiles);
+        if (_surfaceAltitude >= SpaceTransitionAltitude)
+            TransitionToSpace();
+    }
+
+    // ??????????????????????????????????????????????????????????????
+    //  Free-flight space mode
+    // ??????????????????????????????????????????????????????????????
+
+    /// <summary>
+    /// Applies thrust along the Z axis in space mode.
+    /// deltaTiles is pre-multiplied by delta-time (speed * dt in tile units).
+    /// </summary>
+    public void AdjustSpaceZ(double deltaTiles)
+    {
+        if (!_spaceMode) return;
+        _spaceVZ += deltaTiles * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
+    }
+
+    /// <summary>
+    /// Transitions from surface mode to free-flight space mode.
+    /// Converts (?, ?, altitude) to absolute coordinates and gives
+    /// an initial outward velocity so the player launches from the atmosphere.
+    /// </summary>
+    private void TransitionToSpace()
+    {
+        var (x, y, z) = GetPlayerAbsolutePosition();
+        _spaceX = x;
+        _spaceY = y;
+        _spaceZ = z;
+
+        // Launch velocity: radially outward from the sphere at a comfortable speed
+        var sphere = FindSphereShape();
+        if (sphere is not null)
+        {
+            var dx = x - sphere.CenterX;
+            var dy = y - sphere.CenterY;
+            var dz = z - sphere.CenterZ;
+            var dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > 1e-10)
+            {
+                var launchSpeed = SpeedTilesPerSecond * 2.0 / Session.Config.SegmentSizeTiles;
+                _spaceVX = (dx / dist) * launchSpeed;
+                _spaceVY = (dy / dist) * launchSpeed;
+                _spaceVZ = (dz / dist) * launchSpeed;
+            }
+        }
+        else
+        {
+            _spaceVX = _spaceVY = _spaceVZ = 0;
+        }
+
+        _surfaceMode = false;
+        _spaceMode = true;
+        _surfaceAltitude = 0;
+        _surfaceTileTypes = null;
+        _surfaceTileLat = null;
+        _surfaceTileLon = null;
+
+        UpdateSpaceSegmentPosition();
+        ApplySpaceMap();
+
+        DebugLog.Log($"[SPACE] Transitioned to space at ({_spaceX:F3}, {_spaceY:F3}, {_spaceZ:F3}) v=({_spaceVX:F3}, {_spaceVY:F3}, {_spaceVZ:F3})");
+    }
+
+    /// <summary>
+    /// Transitions from space mode to surface mode on the given sphere.
+    /// Converts absolute position to (?, ?) relative to the sphere.
+    /// </summary>
+    private void TransitionToSurface(Region region, SphereRegionShape sphere)
+    {
+        _spaceMode = false;
+        _surfaceMode = true;
+        _spaceVX = _spaceVY = _spaceVZ = 0;
+
+        var dx = _spaceX - sphere.CenterX;
+        var dy = _spaceY - sphere.CenterY;
+        var dz = _spaceZ - sphere.CenterZ;
+        var r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+
+        _sphereTheta = Math.Acos(Math.Clamp(dz / Math.Max(r, 1e-10), -1.0, 1.0));
+        _spherePhi = Math.Atan2(dy, dx);
+        if (_spherePhi < 0) _spherePhi += 2 * Math.PI;
+
+        _surfaceAltitude = SpaceTransitionAltitude;
+
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        var segAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        var prevSeg = World.Player.Position.Segment;
+        if (segAddr != prevSeg)
+            HandleSurfaceSegmentChange(segAddr, prevSeg);
+        else
+            ApplySurfaceProjection(sphere);
+
+        var half = (float)(Session.Config.SegmentSizeTiles / 2);
+        World.Player.Position = new SpatialCoordinate(segAddr, new LocalPosition(half, half, 0f));
+
+        DebugLog.Log($"[SPACE] Re-entered surface of {region.Name} at ?={_sphereTheta:F3}, ?={_spherePhi:F3}");
+    }
+
+    /// <summary>
+    /// Updates player velocity and position in space mode.
+    /// WASD applies thrust, nearby spheres exert gravitational pull,
+    /// and a friction term provides damping so the player coasts to a stop.
+    /// </summary>
+    private void UpdateSpaceMovement(InputState input, float deltaSeconds)
+    {
+        // --- Thrust from player input ---
+        var thrustX = 0.0;
+        var thrustY = 0.0;
+        if (input.Left) thrustX -= 1;
+        if (input.Right) thrustX += 1;
+        if (input.Up) thrustY -= 1;
+        if (input.Down) thrustY += 1;
+
+        if (thrustX != 0 || thrustY != 0)
+        {
+            var len = Math.Sqrt(thrustX * thrustX + thrustY * thrustY);
+            thrustX /= len;
+            thrustY /= len;
+        }
+
+        var accel = SpeedTilesPerSecond * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
+        _spaceVX += thrustX * accel * deltaSeconds;
+        _spaceVY += thrustY * accel * deltaSeconds;
+
+        // --- Gravity from all celestial body spheres ---
+        if (Spatial is not null)
+        {
+            var spheres = Spatial.FindAllSphereRegions();
+            foreach (var (_, sphere) in spheres)
+            {
+                var gx = sphere.CenterX - _spaceX;
+                var gy = sphere.CenterY - _spaceY;
+                var gz = sphere.CenterZ - _spaceZ;
+                var distSq = gx * gx + gy * gy + gz * gz;
+                if (distSq < 1e-6) continue;
+
+                var dist = Math.Sqrt(distSq);
+                // Force proportional to sphere volume (R²) / distance²
+                var force = GravityStrength * (sphere.Radius * sphere.Radius) / distSq;
+
+                _spaceVX += (gx / dist) * force * deltaSeconds;
+                _spaceVY += (gy / dist) * force * deltaSeconds;
+                _spaceVZ += (gz / dist) * force * deltaSeconds;
+            }
+        }
+
+        // --- Friction / damping ---
+        var damping = Math.Exp(-SpaceFriction * deltaSeconds);
+        _spaceVX *= damping;
+        _spaceVY *= damping;
+        _spaceVZ *= damping;
+
+        // --- Speed cap ---
+        var speedSq = _spaceVX * _spaceVX + _spaceVY * _spaceVY + _spaceVZ * _spaceVZ;
+        if (speedSq > MaxSpaceSpeed * MaxSpaceSpeed)
+        {
+            var scale = MaxSpaceSpeed / Math.Sqrt(speedSq);
+            _spaceVX *= scale;
+            _spaceVY *= scale;
+            _spaceVZ *= scale;
+        }
+
+        // --- Integrate position ---
+        _spaceX += _spaceVX * deltaSeconds;
+        _spaceY += _spaceVY * deltaSeconds;
+        _spaceZ += _spaceVZ * deltaSeconds;
+
+        UpdateSpaceSegmentPosition();
+    }
+
+    /// <summary>
+    /// Converts absolute space coordinates to segment address + local position
+    /// and performs segment transitions as needed.
+    /// </summary>
+    private void UpdateSpaceSegmentPosition()
+    {
+        if (Spatial is null) return;
+
+        var segSize = Session.Config.SegmentSizeTiles;
+        var segX = (long)Math.Floor(_spaceX);
+        var segY = (long)Math.Floor(_spaceY);
+        var segZ = (long)Math.Floor(_spaceZ);
+        var localX = (float)((_spaceX - segX) * segSize);
+        var localY = (float)((_spaceY - segY) * segSize);
+
+        var newSegAddr = new SegmentAddress(segX, segY, segZ);
+        var prevSeg = World.Player.Position.Segment;
+
+        if (newSegAddr != prevSeg)
+        {
+            Spatial.ActivateSegment(newSegAddr);
+            var segment = Spatial.GetOrCreateSegment(newSegAddr);
+
+            if (segment.Content is SegmentContent newContent)
+            {
+                var collisionRadius = World.Player.CollisionRadius;
+                Session.SwapActiveSegment(newContent);
+                World = newContent.World;
+                World.Player.CollisionRadius = collisionRadius;
+            }
+
+            _activeMapLayer = 0;
+            _playerLayer = 0;
+
+            Spatial.NotifyEntitySegmentChanged(prevSeg, newSegAddr);
+            Spatial.SuspendSegment(prevSeg);
+            Spatial.PreloadNeighbours(newSegAddr);
+
+            ApplySpaceMap();
+
+            DebugLog.Log($"[SPACE] Segment change: {prevSeg} ? {newSegAddr}");
+        }
+
+        World.Player.Position = new SpatialCoordinate(
+            newSegAddr,
+            new LocalPosition(localX, localY, 0f));
+    }
+
+    /// <summary>
+    /// Makes the current density map all-empty for space rendering.
+    /// </summary>
+    private void ApplySpaceMap()
+    {
+        var map = World.Map;
+        for (var i = 0; i < map.Density.Length; i++)
+            map.Density[i] = -1f;
+        World.RebuildDistanceField();
+    }
 
     /// <summary>
     /// Activates surface mode, placing the player at the north pole of the sphere
