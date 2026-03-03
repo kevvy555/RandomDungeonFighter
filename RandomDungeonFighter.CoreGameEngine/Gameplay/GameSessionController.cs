@@ -13,6 +13,15 @@ public sealed class GameSessionController
     private int _playerLayer;
     private double _zSliceZ = double.NaN;
 
+    // Rolling-ball surface mode: player position on sphere as spherical coordinates
+    private bool _surfaceMode;
+    private bool _surfaceModeChecked;
+    private double _sphereTheta = double.NaN; // polar angle (0 = north pole, ? = south pole)
+    private double _spherePhi;                // azimuthal angle (longitude)
+    private byte[,]? _surfaceTileTypes;       // 0 = rock, 1 = grass (per density-map tile)
+    private float[,]? _surfaceTileLat;         // per-tile latitude on sphere (debug display)
+    private float[,]? _surfaceTileLon;         // per-tile longitude on sphere (debug display)
+
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
 
@@ -25,6 +34,24 @@ public sealed class GameSessionController
     public bool IsPlaying { get; set; } = true;
     public float SpeedTilesPerSecond { get; set; } = 6f;
     public FacingDirection Facing { get; private set; } = FacingDirection.Down;
+
+    /// <summary>True when the player is walking on a sphere surface (rolling-ball mode).</summary>
+    public bool IsSurfaceMode => _surfaceMode;
+
+    /// <summary>Polar angle on the sphere (0 = north pole, ? = south pole).</summary>
+    public double SphereTheta => _sphereTheta;
+
+    /// <summary>Azimuthal angle on the sphere (longitude, 0 to 2?).</summary>
+    public double SpherePhi => _spherePhi;
+
+    /// <summary>Per-tile surface type for the current density map (0 = rock, 1 = grass). Null when not in surface mode.</summary>
+    public byte[,]? SurfaceTileTypes => _surfaceTileTypes;
+
+    /// <summary>Per-tile latitude on the sphere in degrees (-90 to 90). Null when not in surface mode.</summary>
+    public float[,]? SurfaceTileLat => _surfaceTileLat;
+
+    /// <summary>Per-tile longitude on the sphere in degrees (-180 to 180). Null when not in surface mode.</summary>
+    public float[,]? SurfaceTileLon => _surfaceTileLon;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer)
     {
@@ -44,6 +71,25 @@ public sealed class GameSessionController
     {
         if (!IsPlaying)
             return;
+
+        // One-time check: activate surface mode when on a sphere
+        if (!_surfaceModeChecked && Spatial is not null)
+        {
+            _surfaceModeChecked = true;
+            if (FindSphereShape() is not null)
+                InitializeSurfaceMode();
+        }
+
+        // Rolling-ball surface mode: movement is rotation on the sphere
+        if (_surfaceMode)
+        {
+            UpdateFacing(input);
+            UpdateSurfaceMovement(input, deltaSeconds);
+
+            if (Spatial is not null)
+                _multiplayer.UpdateLocalPlayer(World.Player.Position);
+            return;
+        }
 
         UpdateActiveLayerMap();
         UpdateFacing(input);
@@ -466,6 +512,321 @@ public sealed class GameSessionController
         }
 
         return false;
+    }
+
+    // ??????????????????????????????????????????????????????????????
+    //  Rolling-ball surface mode
+    // ??????????????????????????????????????????????????????????????
+
+    /// <summary>
+    /// Activates surface mode, placing the player at the north pole of the sphere
+    /// and generating the initial surface-projection density map.
+    /// </summary>
+    private void InitializeSurfaceMode()
+    {
+        var sphere = FindSphereShape();
+        if (sphere is null) return;
+
+        _surfaceMode = true;
+        _sphereTheta = Math.PI / 2.0; // equator (equal speed in all directions)
+        _spherePhi = 0.0;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var half = size / 2f;
+
+        // Compute 3D position at (?, ?) on the sphere surface
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        var segAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        // Position player at centre of the density map
+        World.Player.Position = new SpatialCoordinate(
+            segAddr,
+            new LocalPosition(half, half, 0f));
+
+        ApplySurfaceProjection(sphere);
+
+        DebugLog.Log($"[SURFACE] Initialized: ?={_sphereTheta:F3}, ?={_spherePhi:F3}, seg={segAddr}");
+    }
+
+    /// <summary>
+    /// Converts directional input into great-circle rotation on the sphere surface.
+    /// The sphere effectively "rolls" under the player who stays at the centre of the map.
+    /// </summary>
+    private void UpdateSurfaceMovement(InputState input, float deltaSeconds)
+    {
+        var sphere = FindSphereShape();
+        if (sphere is null) return;
+
+        var dxInput = 0.0;
+        var dyInput = 0.0;
+        if (input.Left) dxInput -= 1;
+        if (input.Right) dxInput += 1;
+        if (input.Up) dyInput -= 1;
+        if (input.Down) dyInput += 1;
+        if (dxInput == 0 && dyInput == 0) return;
+
+        var len = Math.Sqrt(dxInput * dxInput + dyInput * dyInput);
+        dxInput /= len;
+        dyInput /= len;
+
+        // Angular speed: tile-speed ? segment-speed ? angular speed on sphere
+        var segSize = Session.Config.SegmentSizeTiles;
+        var angularSpeed = SpeedTilesPerSecond / (sphere.Radius * segSize);
+        var delta = angularSpeed * deltaSeconds;
+
+        // Current position on unit sphere
+        var sinT = Math.Sin(_sphereTheta);
+        var cosT = Math.Cos(_sphereTheta);
+        var sinP = Math.Sin(_spherePhi);
+        var cosP = Math.Cos(_spherePhi);
+
+        var nx = sinT * cosP;
+        var ny = sinT * sinP;
+        var nz = cosT;
+
+        // East tangent vector (screen ? right)
+        var ex = -sinP;
+        var ey = cosP;
+        // ez = 0
+
+        // North tangent vector (screen ?)
+        var nthX = -cosT * cosP;
+        var nthY = -cosT * sinP;
+        var nthZ = sinT;
+
+        // Movement direction on the tangent plane
+        var tx = dxInput * ex + (-dyInput) * nthX;
+        var ty = dxInput * ey + (-dyInput) * nthY;
+        var tz = (-dyInput) * nthZ;
+
+        var tLen = Math.Sqrt(tx * tx + ty * ty + tz * tz);
+        if (tLen < 1e-10) return;
+        tx /= tLen; ty /= tLen; tz /= tLen;
+
+        // Great-circle step: n' = n·cos(?) + t·sin(?)
+        var cosD = Math.Cos(delta);
+        var sinD = Math.Sin(delta);
+        var newNx = nx * cosD + tx * sinD;
+        var newNy = ny * cosD + ty * sinD;
+        var newNz = nz * cosD + tz * sinD;
+
+        // Re-normalise (numerical safety)
+        var nLen = Math.Sqrt(newNx * newNx + newNy * newNy + newNz * newNz);
+        newNx /= nLen; newNy /= nLen; newNz /= nLen;
+
+        // Convert back to (?, ?)
+        _sphereTheta = Math.Acos(Math.Clamp(newNz, -1.0, 1.0));
+        _spherePhi = Math.Atan2(newNy, newNx);
+        if (_spherePhi < 0) _spherePhi += 2 * Math.PI;
+
+        // Derive 3D world position on the sphere surface
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        // Determine segment from 3D position
+        var newSegAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        var prevSegAddr = World.Player.Position.Segment;
+
+        if (newSegAddr != prevSegAddr)
+            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        else
+            ApplySurfaceProjection(sphere);
+
+        // Compute fractional grid offset for smooth sub-tile scrolling.
+        // The integer part determines which world tile is at map centre (handled by
+        // ApplySurfaceProjection's HashTileGrid). The fractional part offsets the player
+        // sprite within that tile so the view pans smoothly between grid shifts.
+        var angStep = 1.0 / (segSize * sphere.Radius);
+        var fracPhi = (float)((_spherePhi / angStep) - Math.Floor(_spherePhi / angStep));
+        var fracTheta = (float)((_sphereTheta / angStep) - Math.Floor(_sphereTheta / angStep));
+
+        var half = (float)(segSize / 2);
+        World.Player.Position = new SpatialCoordinate(
+            World.Player.Position.Segment,
+            new LocalPosition(half + fracPhi, half + fracTheta, 0f));
+    }
+
+    /// <summary>
+    /// Generates the density map as a surface projection: a hemisphere circle centred on the
+    /// player. Tiles within angular distance ?/2 from the player are walkable (floor); tiles
+    /// beyond the visible horizon are walls.
+    /// </summary>
+    private void ApplySurfaceProjection(SphereRegionShape sphere)
+    {
+        var map = World.Map;
+        var size = map.Width;
+        var tileSize = 1.0 / size;
+        var R = sphere.Radius;
+
+        // Hemisphere boundary in segment-coordinate units (angular distance ?/2 on sphere)
+        var maxDist = R * Math.PI / 2.0;
+        var maxDistSq = maxDist * maxDist;
+
+        var centerTile = size / 2.0;
+        var centerInt = size / 2;
+
+        // Integer grid for stable tile-type hashing.
+        // angStep = angular distance per tile at projection centre.
+        var angStep = tileSize / R;
+        var playerGridPhi = (long)Math.Floor(_spherePhi / angStep);
+        var playerGridTheta = (long)Math.Floor(_sphereTheta / angStep);
+
+        // Precompute player orientation for inverse projection
+        var sinT = Math.Sin(_sphereTheta);
+        var cosT = Math.Cos(_sphereTheta);
+        var sinP = Math.Sin(_spherePhi);
+        var cosP = Math.Cos(_spherePhi);
+
+        // Player normal on unit sphere
+        var pnx = sinT * cosP;
+        var pny = sinT * sinP;
+        var pnz = cosT;
+
+        // Tangent vectors
+        var ex = -sinP;           // east X
+        var ey = cosP;            // east Y
+        var nnx = -cosT * cosP;   // north X
+        var nny = -cosT * sinP;   // north Y
+        var nnz = sinT;           // north Z
+
+        // Allocate or reuse tile type and debug coordinate maps
+        if (_surfaceTileTypes is null || _surfaceTileTypes.GetLength(0) != size || _surfaceTileTypes.GetLength(1) != size)
+        {
+            _surfaceTileTypes = new byte[size, size];
+            _surfaceTileLat = new float[size, size];
+            _surfaceTileLon = new float[size, size];
+        }
+
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var offsetX = (x + 0.5 - centerTile) * tileSize;
+            var offsetY = (y + 0.5 - centerTile) * tileSize;
+            var distSq = offsetX * offsetX + offsetY * offsetY;
+
+            if (distSq > maxDistSq)
+            {
+                map.At(x, y) = 1f;
+                _surfaceTileTypes[y, x] = 0;
+                _surfaceTileLat![y, x] = 0f;
+                _surfaceTileLon![y, x] = 0f;
+                continue;
+            }
+
+            map.At(x, y) = -1f;
+
+            // Tile type from integer grid — perfectly stable, shifts by 1 tile per grid step
+            var gridPhi = playerGridPhi + (x - centerInt);
+            var gridTheta = playerGridTheta + (y - centerInt);
+            _surfaceTileTypes[y, x] = HashTileGrid(gridPhi, gridTheta);
+
+            // Inverse projection: map tile offset ? direction on tangent plane ? point on sphere
+            var dist = Math.Sqrt(distSq);
+            if (dist < 1e-10)
+            {
+                // Tile is at the player's position — use player's own sphere coordinate
+                _surfaceTileLat![y, x] = (float)(90.0 - _sphereTheta * (180.0 / Math.PI));
+                _surfaceTileLon![y, x] = (float)(_spherePhi * (180.0 / Math.PI));
+                continue;
+            }
+
+            // Angular distance on sphere from player to this tile
+            var alpha = dist / R;
+
+            // Direction on tangent plane (east = +offsetX, north = -offsetY since screen Y is down)
+            var dirE = offsetX / dist;
+            var dirN = -offsetY / dist;
+
+            // 3D direction vector on tangent plane
+            var tdx = dirE * ex + dirN * nnx;
+            var tdy = dirE * ey + dirN * nny;
+            var tdz = dirN * nnz;
+
+            // Point on unit sphere: great-circle step from player normal
+            var cosA = Math.Cos(alpha);
+            var sinA = Math.Sin(alpha);
+            var sx = pnx * cosA + tdx * sinA;
+            var sy = pny * cosA + tdy * sinA;
+            var sz = pnz * cosA + tdz * sinA;
+
+            // Store angular coordinates for debug display
+            var thetaTile = Math.Acos(Math.Clamp(sz, -1.0, 1.0));
+            var phiTile = Math.Atan2(sy, sx);
+            _surfaceTileLat![y, x] = (float)(90.0 - thetaTile * (180.0 / Math.PI));
+            _surfaceTileLon![y, x] = (float)(phiTile * (180.0 / Math.PI));
+        }
+
+        World.RebuildDistanceField();
+    }
+
+    /// <summary>
+    /// Deterministic hash of an integer tile-grid coordinate pair.
+    /// The grid is aligned so that each screen tile maps to exactly one world cell,
+    /// and the pattern shifts by exactly 1 tile when the player crosses a grid boundary.
+    /// Returns 1 (grass) for ~14% of tiles, 0 (rock) otherwise.
+    /// </summary>
+    private static byte HashTileGrid(long gridX, long gridY)
+    {
+        unchecked
+        {
+            var h = (int)(gridX * 374761393L + gridY * 668265263L);
+            h = (h ^ (h >> 13)) * 1103515245;
+            h ^= h >> 16;
+            return (byte)((h & 0x7FFFFFFF) % 7 == 0 ? 1 : 0); // ~14% grass
+        }
+    }
+
+    /// <summary>
+    /// Handles a segment transition caused by the player's 3D sphere-surface position
+    /// moving into a different segment cube.
+    /// </summary>
+    private void HandleSurfaceSegmentChange(SegmentAddress newSegment, SegmentAddress previousSegment)
+    {
+        if (Spatial is null) return;
+
+        Spatial.ActivateSegment(newSegment);
+        var segment = Spatial.GetOrCreateSegment(newSegment);
+
+        if (segment.Content is SegmentContent newContent)
+        {
+            var collisionRadius = World.Player.CollisionRadius;
+            Session.SwapActiveSegment(newContent);
+            World = newContent.World;
+            World.Player.CollisionRadius = collisionRadius;
+        }
+
+        // Set player position in the new segment
+        var half = (float)(Session.Config.SegmentSizeTiles / 2);
+        World.Player.Position = new SpatialCoordinate(
+            newSegment,
+            new LocalPosition(half, half, 0f));
+
+        _activeMapLayer = 0;
+        _playerLayer = 0;
+
+        Spatial.NotifyEntitySegmentChanged(previousSegment, newSegment);
+        Spatial.SuspendSegment(previousSegment);
+        Spatial.PreloadNeighbours(newSegment);
+
+        // Reapply surface projection to the new world's density map
+        var sphere = FindSphereShape();
+        if (sphere is not null)
+            ApplySurfaceProjection(sphere);
+
+        DebugLog.Log($"[SURFACE] Segment change: {previousSegment} ? {newSegment}");
     }
 
     private void EnsureZSliceInitialized()

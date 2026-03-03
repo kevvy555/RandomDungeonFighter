@@ -74,6 +74,7 @@ public sealed class DungeonGameScene : BaseScene
     private Texture2D? _doorTex;
     private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex;
+    private Texture2D? _grassTex;
 
     private Texture2D?[] _tileVariants = new Texture2D?[6];
     private bool _tileVariantsLoadAttempted;
@@ -106,6 +107,7 @@ public sealed class DungeonGameScene : BaseScene
     private bool _showDebugErrors = true;
     private int _debugViewLayer = -1;
     private bool _showCellDebug = true;
+    private bool _showTileCoords;
 
     private const int HudRenderLayer = 999;
     private Stage? _hudStage;
@@ -125,6 +127,7 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _playerValue;
     private Label? _debugLayerValue;
     private Label? _zSliceValue;
+    private Label? _segmentValue;
 
     private Table? _debugWindowRoot;
     private Label? _debugLayerInfoLabel;
@@ -213,6 +216,9 @@ public sealed class DungeonGameScene : BaseScene
             _debugWindowRoot?.SetVisible(_showDebugWindow);
         }
 
+        if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
+            _showTileCoords = !_showTileCoords;
+
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         if (scrollDelta != 0)
         {
@@ -257,7 +263,8 @@ public sealed class DungeonGameScene : BaseScene
 
         // When a segment swap wraps the player coordinates, offset the camera by the
         // same amount so the view stays visually continuous instead of jumping.
-        if (prevSegment != newSegment)
+        // In surface mode the player never moves from centre, so no offset is needed.
+        if (prevSegment != newSegment && !_sessionController.IsSurfaceMode)
         {
             var segSize = _sessionController.Session.Config.SegmentSizeTiles;
             _cameraPx.X -= (float)(newSegment.SegX - prevSegment.SegX) * segSize * _tileSize;
@@ -274,12 +281,12 @@ public sealed class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
         if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
 
-        if (_input.WasPressed(InputAction.MoveZUp))
+        if (!_sessionController.IsSurfaceMode && _input.WasPressed(InputAction.MoveZUp))
         {
             if (_sessionController.TryChangeZLevel(-1))
                 _world = _sessionController.World;
         }
-        if (_input.WasPressed(InputAction.MoveZDown))
+        if (!_sessionController.IsSurfaceMode && _input.WasPressed(InputAction.MoveZDown))
         {
             if (_sessionController.TryChangeZLevel(1))
                 _world = _sessionController.World;
@@ -325,8 +332,19 @@ public sealed class DungeonGameScene : BaseScene
             desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
         }
 
-        var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
-        _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
+        // In surface mode the player position includes a sub-tile fractional offset
+        // that wraps when a tile grid boundary is crossed. Camera smoothing would lag
+        // behind that wrap, causing a visible hitch every tile. Instant tracking lets
+        // the position-wrap and tile-shift cancel out perfectly.
+        if (_sessionController.IsSurfaceMode)
+        {
+            _cameraPx = desiredCam;
+        }
+        else
+        {
+            var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
+            _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
+        }
 
         var origin = -_cameraPx;
 
@@ -553,13 +571,17 @@ public sealed class DungeonGameScene : BaseScene
 
     private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DensityMap map)
     {
-        DrawNeighborSegments(sb, origin);
+        // Skip neighbor rendering in surface mode — neighbors have non-projected density maps
+        if (!_sessionController.IsSurfaceMode)
+            DrawNeighborSegments(sb, origin);
 
         // In celestial body mode (no dungeon layout), use rock texture for all tiles
         var rockMode = _sessionController.Session.Layout is null && _sessionController.Spatial is not null;
+        var surfaceTiles = _sessionController.SurfaceTileTypes;
 
         // Render transparent depth layers showing the sphere curving away
-        if (rockMode)
+        // (only in cross-section mode, not surface mode)
+        if (rockMode && !_sessionController.IsSurfaceMode)
             DrawSphereDepthLayers(sb, origin);
 
         sb.Begin(samplerState: SamplerState.PointClamp);
@@ -586,7 +608,12 @@ public sealed class DungeonGameScene : BaseScene
                     (int)_tileSize,
                     (int)_tileSize);
 
-                var tex = (solid || rockMode) ? _wallTex : _floorTex;
+                Texture2D? tex;
+                if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 1 && _grassTex is not null)
+                    tex = _grassTex;
+                else
+                    tex = (solid || rockMode) ? _wallTex : _floorTex;
+
                 if (tex is not null)
                     sb.Draw(tex, r, Color.White);
                 else
@@ -614,7 +641,12 @@ public sealed class DungeonGameScene : BaseScene
 
         DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
-        DrawSegmentLabels(sb, origin);
+
+        if (_showTileCoords)
+        {
+            DrawSegmentLabels(sb, origin);
+            DrawTileCoordinates(sb, origin, map);
+        }
     }
 
     /// <summary>
@@ -651,6 +683,79 @@ public sealed class DungeonGameScene : BaseScene
             // Text
             var color = (dx == 0 && dy == 0) ? Color.Yellow : Color.White;
             sb.DrawString(_font, label, textPos, color, 0f, Vector2.Zero, labelScale, SpriteEffects.None, 0f);
+        }
+
+        sb.End();
+    }
+
+    /// <summary>
+    /// Draws per-tile coordinate labels. In surface mode, also shows G (grass) / R (rock)
+    /// tile type so movement on the sphere is clearly visible.
+    /// Toggled with F9.
+    /// </summary>
+    private void DrawTileCoordinates(SpriteBatch sb, Vector2 origin, DensityMap map)
+    {
+        if (_font is null)
+            return;
+
+        var vp = Core.GraphicsDevice.Viewport;
+        var surfaceTiles = _sessionController.SurfaceTileTypes;
+        var surfaceMode = _sessionController.IsSurfaceMode;
+        var scale = Math.Max(0.35f, _tileSize / 200f);
+
+        // Compute visible tile range to avoid drawing off-screen text
+        var startX = Math.Max(0, (int)((-origin.X) / _tileSize));
+        var startY = Math.Max(0, (int)((-origin.Y) / _tileSize));
+        var endX = Math.Min(map.Width, (int)((vp.Width - origin.X) / _tileSize) + 1);
+        var endY = Math.Min(map.Height, (int)((vp.Height - origin.Y) / _tileSize) + 1);
+
+        if (startX >= endX || startY >= endY)
+            return;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        for (var y = startY; y < endY; y++)
+        for (var x = startX; x < endX; x++)
+        {
+            var solid = map.Sample(x, y) > 0;
+            if (solid) continue;
+
+            var pos = new Vector2(
+                origin.X + (x * _tileSize) + 2,
+                origin.Y + (y * _tileSize) + 2);
+
+            string label;
+            Color textColor;
+
+            if (surfaceMode)
+            {
+                // Show world-space lat/lon so movement is visible in coordinates
+                var tileLats = _sessionController.SurfaceTileLat;
+                var tileLons = _sessionController.SurfaceTileLon;
+                if (tileLats is not null && tileLons is not null
+                    && y < tileLats.GetLength(0) && x < tileLats.GetLength(1))
+                {
+                    var lat = tileLats[y, x];
+                    var lon = tileLons[y, x];
+                    var type = surfaceTiles is not null && surfaceTiles[y, x] == 1 ? "G" : "R";
+                    label = $"{lat:F0},{lon:F0} {type}";
+                    textColor = surfaceTiles is not null && surfaceTiles[y, x] == 1 ? Color.LimeGreen : Color.LightGray;
+                }
+                else
+                {
+                    label = $"{x},{y}";
+                    textColor = Color.LightGray;
+                }
+            }
+            else
+            {
+                label = $"{x},{y}";
+                textColor = Color.LightGray;
+            }
+
+            // Shadow then text
+            sb.DrawString(_font, label, pos + Vector2.One, Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+            sb.DrawString(_font, label, pos, textColor, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         }
 
         sb.End();
@@ -938,6 +1043,7 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusRow(statusPanel, "F8 - Player", out _playerValue);
         AddStatusRow(statusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
         AddStatusRow(statusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
+        AddStatusRow(statusPanel, "Segment", out _segmentValue, Color.LightBlue);
         AddStatusHeader(statusPanel, "Controls");
         AddStatusInfo(statusPanel, "Click to attack");
         AddStatusInfo(statusPanel, "R/F - Move up/down");
@@ -1105,7 +1211,19 @@ public sealed class DungeonGameScene : BaseScene
         _debugLayerValue?.SetText($"L{currentLayerDisplay}");
 
         var zSlice = _sessionController.ZSlice;
-        _zSliceValue?.SetText(double.IsNaN(zSlice) ? "N/A" : $"{zSlice:F2}");
+        if (_sessionController.IsSurfaceMode)
+        {
+            var lat = 90.0 - _sessionController.SphereTheta * (180.0 / Math.PI);
+            var lon = _sessionController.SpherePhi * (180.0 / Math.PI);
+            _zSliceValue?.SetText($"{lat:F1}N {lon:F1}E");
+        }
+        else
+        {
+            _zSliceValue?.SetText(double.IsNaN(zSlice) ? "N/A" : $"{zSlice:F2}");
+        }
+
+        var seg = _world.Player.Position.Segment;
+        _segmentValue?.SetText($"({seg.SegX}, {seg.SegY}, {seg.SegZ})");
 
         _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
 
@@ -1194,6 +1312,7 @@ public sealed class DungeonGameScene : BaseScene
         _doorOpenTex ??= TryLoadTexture("Images/Tiles/DoorTopRight");
 
         _playerTex ??= GetPlayerTexture();
+        _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
 
         if (!_tileVariantsLoadAttempted)
         {
