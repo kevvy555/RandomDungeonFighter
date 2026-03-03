@@ -27,12 +27,15 @@ public sealed class GameSessionController
     private bool _spaceMode;
     private double _spaceX, _spaceY, _spaceZ;
     private double _spaceVX, _spaceVY, _spaceVZ; // velocity (segment-coordinate units/sec)
-    private const double SpaceTransitionAltitude = 20.0;
+    private double _spaceEntryGraceTimer;            // seconds remaining before re-entry is allowed
+    private const double SpaceTransitionAltitude = 10.0;
     private const double SurfaceReentryDistance = 0.3;
     private const double SpaceSpeedMultiplier = 10.0;
     private const double GravityStrength = 0.1;     // gravitational force multiplier
     private const double SpaceFriction = 0.5;        // velocity damping factor per second
     private const double MaxSpaceSpeed = 5.0;        // max velocity magnitude (segment-coord units/sec)
+    private const double SpaceEntryGracePeriod = 2.0; // seconds after entering space before re-entry can trigger
+    private const double EscapeVelocityMultiplier = 0.5; // outward velocity given on space entry (segment-units/sec)
 
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
@@ -107,10 +110,15 @@ public sealed class GameSessionController
             UpdateFacing(input);
             UpdateSpaceMovement(input, deltaSeconds);
 
-            // Check for surface re-entry
-            var nearest = FindNearestSphere();
-            if (nearest is { } nb && nb.SurfaceDistance <= SurfaceReentryDistance)
-                TransitionToSurface(nb.Region, nb.Sphere);
+            // Check for surface re-entry (disabled during grace period after launch)
+            if (_spaceEntryGraceTimer > 0)
+                _spaceEntryGraceTimer -= deltaSeconds;
+            else
+            {
+                var nearest = FindNearestSphere();
+                if (nearest is { } nb && nb.SurfaceDistance <= SurfaceReentryDistance)
+                    TransitionToSurface(nb.Region, nb.Sphere);
+            }
 
             if (Spatial is not null)
                 _multiplayer.UpdateLocalPlayer(World.Player.Position);
@@ -661,7 +669,8 @@ public sealed class GameSessionController
     /// <summary>
     /// Transitions from surface mode to free-flight space mode.
     /// Converts (?, ?, altitude) to absolute coordinates and gives
-    /// an initial outward velocity so the player launches from the atmosphere.
+    /// a small outward escape velocity so the player drifts away from
+    /// the planet. A grace timer prevents immediate re-entry.
     /// </summary>
     private void TransitionToSpace()
     {
@@ -670,7 +679,8 @@ public sealed class GameSessionController
         _spaceY = y;
         _spaceZ = z;
 
-        // Launch velocity: radially outward from the sphere at a comfortable speed
+        // Give a small outward escape velocity so the player drifts away from
+        // the planet instead of being immediately pulled back by gravity.
         var sphere = FindSphereShape();
         if (sphere is not null)
         {
@@ -680,10 +690,13 @@ public sealed class GameSessionController
             var dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
             if (dist > 1e-10)
             {
-                var launchSpeed = SpeedTilesPerSecond * 2.0 / Session.Config.SegmentSizeTiles;
-                _spaceVX = (dx / dist) * launchSpeed;
-                _spaceVY = (dy / dist) * launchSpeed;
-                _spaceVZ = (dz / dist) * launchSpeed;
+                _spaceVX = (dx / dist) * EscapeVelocityMultiplier;
+                _spaceVY = (dy / dist) * EscapeVelocityMultiplier;
+                _spaceVZ = (dz / dist) * EscapeVelocityMultiplier;
+            }
+            else
+            {
+                _spaceVX = _spaceVY = _spaceVZ = 0;
             }
         }
         else
@@ -691,6 +704,7 @@ public sealed class GameSessionController
             _spaceVX = _spaceVY = _spaceVZ = 0;
         }
 
+        _spaceEntryGraceTimer = SpaceEntryGracePeriod;
         _surfaceMode = false;
         _spaceMode = true;
         _surfaceAltitude = 0;
@@ -701,7 +715,7 @@ public sealed class GameSessionController
         UpdateSpaceSegmentPosition();
         ApplySpaceMap();
 
-        DebugLog.Log($"[SPACE] Transitioned to space at ({_spaceX:F3}, {_spaceY:F3}, {_spaceZ:F3}) v=({_spaceVX:F3}, {_spaceVY:F3}, {_spaceVZ:F3})");
+        DebugLog.Log($"[SPACE] Transitioned to space at ({_spaceX:F3}, {_spaceY:F3}, {_spaceZ:F3})");
     }
 
     /// <summary>

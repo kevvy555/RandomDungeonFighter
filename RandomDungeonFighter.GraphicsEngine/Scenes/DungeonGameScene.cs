@@ -89,7 +89,7 @@ public sealed class DungeonGameScene : BaseScene
     private bool _showExteriorWalls = true;
     private bool _showPlayer = true;
     private float _tileSize = 72f;
-    private const float MinTileSize = 12f;
+    private const float MinTileSize = 1.2f;
     private const float MaxTileSize = 200f;
     private const float ZoomStep = 4f;
     private const float CameraSmoothing = 8f;
@@ -883,8 +883,8 @@ public sealed class DungeonGameScene : BaseScene
 
     /// <summary>
     /// Draws planet discs as filled circles of tiles using the wall texture.
-    /// Z-depth is represented by scaling the apparent radius and adjusting brightness —
-    /// planets at the same Z as the player appear at full size; those far in Z shrink.
+    /// Full 3D distance is used for perspective — planets shrink continuously
+    /// as the player moves away in any direction.
     /// </summary>
     private void DrawSpacePlanets(SpriteBatch sb, Vector2 origin)
     {
@@ -895,7 +895,7 @@ public sealed class DungeonGameScene : BaseScene
 
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var playerSeg = _world.Player.Position.Segment;
-        var (_, _, playerZ) = _sessionController.GetPlayerAbsolutePosition();
+        var (playerAbsX, playerAbsY, playerAbsZ) = _sessionController.GetPlayerAbsolutePosition();
         var vp = Core.GraphicsDevice.Viewport;
 
         var visMinX = (int)((-origin.X) / _tileSize) - 1;
@@ -909,12 +909,18 @@ public sealed class DungeonGameScene : BaseScene
             var sCenterTileX = (float)((sphere.CenterX - playerSeg.SegX) * segSize);
             var sCenterTileY = (float)((sphere.CenterY - playerSeg.SegY) * segSize);
 
-            // Z-depth perspective: scale apparent radius based on how far the planet is in Z
-            var dz = Math.Abs(sphere.CenterZ - playerZ);
+            // 3D perspective: scale apparent radius based on full distance to the planet
+            var pdx = sphere.CenterX - playerAbsX;
+            var pdy = sphere.CenterY - playerAbsY;
+            var pdz = sphere.CenterZ - playerAbsZ;
+            var dist3d = (float)Math.Sqrt(pdx * pdx + pdy * pdy + pdz * pdz);
             const float perspectiveScale = 3.0f;
-            var zScale = (float)Math.Clamp(perspectiveScale / (perspectiveScale + dz), 0.15, 1.0);
-            var sRadiusTiles = (float)(sphere.Radius * segSize) * zScale;
+            var distScale = (float)Math.Clamp(perspectiveScale / (perspectiveScale + dist3d), 0.005, 1.0);
+            var sRadiusTiles = (float)(sphere.Radius * segSize) * distScale;
             var radiusSq = sRadiusTiles * sRadiusTiles;
+
+            // Skip planets that are too small to see (less than ~1 pixel)
+            if (sRadiusTiles * _tileSize < 0.5f) continue;
 
             var startX = Math.Max((int)MathF.Floor(sCenterTileX - sRadiusTiles), visMinX);
             var startY = Math.Max((int)MathF.Floor(sCenterTileY - sRadiusTiles), visMinY);
@@ -923,8 +929,8 @@ public sealed class DungeonGameScene : BaseScene
 
             if (startX > endX || startY > endY) continue;
 
-            // Dim planets that are far away in Z
-            var depthBrightness = Math.Max(0.3f, zScale);
+            // Dim planets that are far away
+            var depthBrightness = Math.Max(0.3f, distScale);
             var baseColor = GetPlanetColor(region.Name);
             var color = new Color(
                 (int)(baseColor.R * depthBrightness),
