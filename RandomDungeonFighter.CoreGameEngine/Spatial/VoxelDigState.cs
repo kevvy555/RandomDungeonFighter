@@ -19,6 +19,7 @@ public sealed class VoxelDigState
 {
     private readonly HashSet<(long X, long Y, long Z)> _dugVoxels = [];
     private readonly HashSet<(long GridPhi, long GridTheta)> _dugSurfaceGrid = [];
+    private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
 
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => _dugVoxels.Count;
@@ -34,6 +35,16 @@ public sealed class VoxelDigState
 
     /// <summary>Marks the voxel at the given absolute tile coordinates as dug out.</summary>
     public void SetDug(long x, long y, long z) => _dugVoxels.Add((x, y, z));
+
+    /// <summary>Returns true if the voxel is a vertical shaft tile (player can go up/down).</summary>
+    public bool IsShaft(long x, long y, long z) => _shaftVoxels.Contains((x, y, z));
+
+    /// <summary>Marks the voxel as a vertical shaft tile and also marks it as dug.</summary>
+    public void SetShaft(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _shaftVoxels.Add((x, y, z));
+    }
 
     /// <summary>Returns true if the surface grid cell has been dug.</summary>
     public bool IsSurfaceDug(long gridPhi, long gridTheta) => _dugSurfaceGrid.Contains((gridPhi, gridTheta));

@@ -572,7 +572,12 @@ public sealed class GameSessionController
                 {
                     var absX = segAddr.SegX * size + x;
                     var absY = segAddr.SegY * size + y;
-                    map.At(x, y) = digState.IsDug(absX, absY, absZ) ? -1f : 1f;
+                    if (digState.IsShaft(absX, absY, absZ))
+                        map.At(x, y) = -2f; // shaft tile (can go up/down)
+                    else if (digState.IsDug(absX, absY, absZ))
+                        map.At(x, y) = -1f; // regular dug floor
+                    else
+                        map.At(x, y) = 1f; // solid rock
                 }
             }
             else

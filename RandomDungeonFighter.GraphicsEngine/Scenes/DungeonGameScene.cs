@@ -755,6 +755,26 @@ public sealed class DungeonGameScene : BaseScene
                         else
                             sb.Draw(_px, r, new Color(35, 35, 45));
                     }
+                    else if (density <= -1.5f)
+                    {
+                        // Shaft tile (density == -2): plain grey so the player knows they can go up/down
+                        sb.Draw(_px, r, new Color(140, 140, 155));
+
+                        if (_font is not null)
+                        {
+                            var arrow = "\u25BC";
+                            var arrowSize = _font.MeasureString(arrow);
+                            var arrowScale = (_tileSize * 0.5f) / Math.Max(arrowSize.X, arrowSize.Y);
+                            var scaledSize = arrowSize * arrowScale;
+                            var arrowPos = new Vector2(
+                                r.X + (r.Width - scaledSize.X) * 0.5f,
+                                r.Y + (r.Height - scaledSize.Y) * 0.5f);
+                            sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f,
+                                0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                            sb.DrawString(_font, arrow, arrowPos, Color.White * 0.7f,
+                                0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                        }
+                    }
                     else
                     {
                         // Inside sphere, dug out floor
@@ -808,13 +828,13 @@ public sealed class DungeonGameScene : BaseScene
                 else
                     sb.Draw(_px, rect, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
 
-                // Darken surface tiles where underground dug areas exist below
+                // Highlight surface entry points with a bright gold overlay so they are easy to find
                 if (!solid && _px is not null
                     && _sessionController.SurfaceDugOverlay is { } dugOverlay
                     && y < dugOverlay.GetLength(0) && x < dugOverlay.GetLength(1)
                     && dugOverlay[y, x])
                 {
-                    sb.Draw(_px, rect, new Color(0, 0, 0, 0.4f) * altitudeOpacity);
+                    sb.Draw(_px, rect, new Color(255, 200, 30, 200) * altitudeOpacity);
                 }
             }
 

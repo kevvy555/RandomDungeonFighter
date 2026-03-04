@@ -660,11 +660,22 @@ public sealed class GameSession
         var spawnAddress = SegmentAddress.Origin;
         spatial.ActivateSegment(spawnAddress);
 
-        // Pre-create empty dig state for every sphere so it's ready when the player digs
+        // Generate dungeons inside each celestial body sphere and collect the dig states
         var allBodies = new[] { body1, body2, body3, body4, body5, body6 };
         var digStates = new Dictionary<Guid, VoxelDigState>();
         foreach (var body in allBodies)
-            digStates[body.Id] = new VoxelDigState();
+        {
+            if (body.Shape is SphereRegionShape bodyShape)
+            {
+                var dungeonResult = SphereDungeonGenerator.Generate(
+                    bodyShape, config, config.SegmentSizeTiles, body.DerivedSeed);
+                digStates[body.Id] = dungeonResult.DigState;
+            }
+            else
+            {
+                digStates[body.Id] = new VoxelDigState();
+            }
+        }
 
         // Preload neighbour segments so edge collision can sample across boundaries
         spatial.PreloadNeighbours(spawnAddress);
