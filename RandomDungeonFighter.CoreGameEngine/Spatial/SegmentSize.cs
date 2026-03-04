@@ -7,10 +7,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 public static class SegmentSize
 {
     /// <summary>Allowed segment side lengths in tiles.</summary>
-    public static readonly int[] AllowedSizes = [64, 128, 256, 512, 1024];
+    public static readonly int[] AllowedSizes = [8, 16, 32, 64, 128, 256];
 
     /// <summary>Default segment size (index into <see cref="AllowedSizes"/>).</summary>
-    public const int DefaultIndex = 0; // 64
+    public const int DefaultIndex = 3; // 64
 
     /// <summary>Default segment side length in tiles.</summary>
     public const int Default = 64;

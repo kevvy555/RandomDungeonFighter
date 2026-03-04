@@ -16,14 +16,32 @@ public sealed class GameSessionController
     // Rolling-ball surface mode: player position on sphere as spherical coordinates
     private bool _surfaceMode;
     private bool _surfaceModeChecked;
+    private bool _undergroundMode; // true when inside a sphere (cross-section mining view)
     private double _sphereTheta = double.NaN; // polar angle (0 = north pole, ? = south pole)
     private double _spherePhi;                // azimuthal angle (longitude)
     private byte[,]? _surfaceTileTypes;       // 0 = rock, 1 = grass (per density-map tile)
     private float[,]? _surfaceTileLat;         // per-tile latitude on sphere (debug display)
     private float[,]? _surfaceTileLon;         // per-tile longitude on sphere (debug display)
     private double _surfaceAltitude;           // tiles above sphere surface (0 = on ground)
+    private float _surfaceCollisionRadius;      // stored when entering underground, restored on exit
+    private bool[,]? _surfaceDugOverlay;        // per-tile overlay: true if dug area below surface
+    private int _lastDigInwardTiles;              // depth in tiles from surface to dig Z-slice (0 = never entered)
+    private double _digEntryTheta;                // ? at underground entry point (for surface overlay)
+    private double _digEntryPhi;                  // ? at underground entry point (for surface overlay)
+    private long _digEntrySegX;                    // segment X of underground entry
+    private long _digEntrySegY;                    // segment Y of underground entry
+    private int _digEntryCenterTileX;              // tile X of underground entry within segment
+    private int _digEntryCenterTileY;              // tile Y of underground entry within segment
+    private double _digEntryZSlice;                 // Z-slice value at underground entry point
+    private int _digEntryDepthSign;                  // +1 or -1: sign to orient depth so positive = deeper into planet
+    private float _surfaceFracPhi;                    // fractional grid offset (phi) computed inside ApplySurfaceProjection
+    private float _surfaceFracTheta;                  // fractional grid offset (theta) computed inside ApplySurfaceProjection
+    private double _unwrappedPhi;                      // cumulative phi without Atan2 branch-cut jumps (for grid computation)
+    private double _unwrappedTheta;                    // cumulative theta without branch-cut jumps (for grid computation)
+    private double _digEntryUnwrappedPhi;               // unwrapped phi at underground entry (for branch-cut-safe exit)
+    private double _digEntryUnwrappedTheta;             // unwrapped theta at underground entry (for branch-cut-safe exit)
 
-    // Free-flight space mode: player position in absolute segment-coordinate space
+    // Free-flight space mode
     private bool _spaceMode;
     private double _spaceX, _spaceY, _spaceZ;
     private double _spaceVX, _spaceVY, _spaceVZ; // velocity (segment-coordinate units/sec)
@@ -73,6 +91,46 @@ public sealed class GameSessionController
 
     /// <summary>True when the player is in free-flight space mode (between celestial bodies).</summary>
     public bool IsSpaceMode => _spaceMode;
+
+    /// <summary>True when the player is underground inside a sphere (cross-section mining view).</summary>
+    public bool IsUndergroundMode => _undergroundMode;
+
+    /// <summary>
+    /// Current underground Z level relative to the sphere centre (0 = centre of planet,
+    /// positive = above centre, negative = below centre). Decreases toward 0 as the
+    /// player digs deeper from the surface toward the core.
+    /// </summary>
+    public int UndergroundDepthLevel
+    {
+        get
+        {
+            if (!_undergroundMode) return 0;
+            var sphere = FindSphereShape();
+            if (sphere is null) return 0;
+            var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
+            return (int)Math.Round((_zSliceZ - sphere.CenterZ) / tileStep);
+        }
+    }
+
+    /// <summary>
+    /// Returns the <see cref="VoxelDigState"/> for the sphere the player is currently in or near.
+    /// Null when not on a celestial body.
+    /// </summary>
+    public VoxelDigState? CurrentDigState
+    {
+        get
+        {
+            if (Spatial is null) return null;
+            var regions = Spatial.ResolveRegions(World.Player.Position.Segment);
+            foreach (var r in regions)
+                if (r.Shape is SphereRegionShape)
+                    return Session.GetDigState(r.Id);
+            return null;
+        }
+    }
+
+    /// <summary>Per-tile overlay: true where a dug area exists below the surface. Null when not in surface mode or no dig data.</summary>
+    public bool[,]? SurfaceDugOverlay => _surfaceDugOverlay;
 
     /// <summary>Current velocity in space mode (segment-coordinate units per second).</summary>
     public (double VX, double VY, double VZ) SpaceVelocity => (_spaceVX, _spaceVY, _spaceVZ);
@@ -136,8 +194,11 @@ public sealed class GameSessionController
             return;
         }
 
-        UpdateActiveLayerMap();
         UpdateFacing(input);
+
+        // Skip dungeon layer management in underground mode (Z-slice density map is authoritative)
+        if (!_undergroundMode)
+            UpdateActiveLayerMap();
 
         var prevSegment = World.Player.Position.Segment;
         CharacterMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
@@ -146,8 +207,18 @@ public sealed class GameSessionController
         if (Spatial is not null)
             DetectAndHandleBoundaryCrossing(prevSegment);
 
+        // When underground, check if the player is walking into the void (outside
+        // the sphere boundary). Transition back to the planet surface — this is
+        // the "walking out the side" exit, complementing the R-key "going up" exit.
+        if (_undergroundMode && Spatial is not null && TryVoidBoundaryExit(input))
+        {
+            _multiplayer.UpdateLocalPlayer(World.Player.Position);
+            return;
+        }
+
         // Automatically transition Z level when walking into the sphere boundary
-        if (Spatial is not null)
+        // (disabled in underground mode where Z changes are explicit via dig/F key)
+        if (Spatial is not null && !_undergroundMode)
             TryAutoZTransition(input);
 
         if (Spatial is not null)
@@ -355,6 +426,32 @@ public sealed class GameSessionController
             return false;
         }
 
+        // In underground mode, auto-dig the player's area at the destination Z
+        if (_undergroundMode)
+        {
+            var digState = CurrentDigState;
+            if (digState is not null)
+            {
+                var seg = World.Player.Position.Segment;
+                var sizeU = Session.Config.SegmentSizeTiles;
+                var absZ = (long)Math.Round(newZ * sizeU);
+
+                // Dig a 3×3 area around the player at the new Z level
+                for (var ddy = -1; ddy <= 1; ddy++)
+                for (var ddx = -1; ddx <= 1; ddx++)
+                {
+                    var tx = px + ddx;
+                    var ty = py + ddy;
+                    if (tx >= 0 && tx < sizeU && ty >= 0 && ty < sizeU)
+                    {
+                        var absX = seg.SegX * sizeU + tx;
+                        var absY = seg.SegY * sizeU + ty;
+                        digState.SetDug(absX, absY, absZ);
+                    }
+                }
+            }
+        }
+
         var currentSeg = World.Player.Position.Segment;
         var currentSegZ = currentSeg.SegZ;
         var newSegZ = (long)Math.Floor(newZ);
@@ -441,7 +538,8 @@ public sealed class GameSessionController
 
     /// <summary>
     /// Overwrites a density map based on the sphere cross-section at the current Z slice.
-    /// Tiles inside the sphere at this Z become floor (-1), tiles outside become wall (+1).
+    /// When underground: inside sphere = wall (+1) unless dug ? floor (-1). Outside sphere = void (+2).
+    /// When on surface (legacy): inside sphere = floor (-1), outside = wall (+1).
     /// </summary>
     private void ApplyZSliceToMap(SphereRegionShape sphere, SegmentAddress segAddr, DensityMap map)
     {
@@ -451,6 +549,9 @@ public sealed class GameSessionController
         var dz = _zSliceZ - sphere.CenterZ;
         var xyRadiusSq = radiusSq - (dz * dz);
 
+        var digState = _undergroundMode ? CurrentDigState : null;
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
         {
@@ -458,8 +559,27 @@ public sealed class GameSessionController
             var tileWorldY = segAddr.SegY + (y + 0.5) * tileSize;
             var dx = tileWorldX - sphere.CenterX;
             var dy = tileWorldY - sphere.CenterY;
+            var insideSphere = (dx * dx + dy * dy) <= xyRadiusSq;
 
-            map.At(x, y) = (dx * dx + dy * dy) <= xyRadiusSq ? -1f : 1f;
+            if (digState is not null)
+            {
+                // Underground mode: inside sphere is solid rock unless dug
+                if (!insideSphere)
+                {
+                    map.At(x, y) = 2f; // outside sphere = void (distinguished from rock)
+                }
+                else
+                {
+                    var absX = segAddr.SegX * size + x;
+                    var absY = segAddr.SegY * size + y;
+                    map.At(x, y) = digState.IsDug(absX, absY, absZ) ? -1f : 1f;
+                }
+            }
+            else
+            {
+                // Surface/legacy mode: inside sphere = walkable
+                map.At(x, y) = insideSphere ? -1f : 1f;
+            }
         }
     }
 
@@ -653,6 +773,403 @@ public sealed class GameSessionController
     }
 
     // ??????????????????????????????????????????????????????????????
+    //  Underground (voxel mining) mode
+    // ??????????????????????????????????????????????????????????????
+
+    /// <summary>
+    /// Transitions from surface mode to underground mode at the player's current (?, ?).
+    /// Steps inward toward the sphere centre in 3D so the Z-slice cross-section has
+    /// meaningful width. Requires that at least one tile has been dug on the surface
+    /// (via <see cref="TryDigSurfaceTile"/>) before entry is possible.
+    /// </summary>
+    public bool EnterUnderground()
+    {
+        if (!_surfaceMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null)
+        {
+            DebugLog.Log("[DIG] No dig state available for current sphere", DebugLogSeverity.Warning);
+            return false;
+        }
+
+        // Require that the player has dug at least one surface tile before entering
+        if (digState.DugCount == 0)
+        {
+            DebugLog.Log("[DIG] No dug tiles on surface — dig first with left click", DebugLogSeverity.Warning);
+            return false;
+        }
+
+        var size = Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+
+        // Compute the surface point in 3D
+        var surfaceX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var surfaceY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var surfaceZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+
+        // Step inward TOWARD the sphere centre (not just in Z) so the cross-section
+        // has a meaningful radius at the player's XY position for any ?.
+        var dirX = sphere.CenterX - surfaceX;
+        var dirY = sphere.CenterY - surfaceY;
+        var dirZ = sphere.CenterZ - surfaceZ;
+        var dirLen = Math.Sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
+        if (dirLen < 1e-10) return false;
+        dirX /= dirLen; dirY /= dirLen; dirZ /= dirLen;
+
+        // Always step 1 tile inward (consistent with TryDigSurfaceTile)
+        var inwardDist = tileUnit;
+        var worldX = surfaceX + dirX * inwardDist;
+        var worldY = surfaceY + dirY * inwardDist;
+        _zSliceZ = surfaceZ + dirZ * inwardDist;
+
+        // Determine the segment we should be in
+        var segAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(_zSliceZ));
+
+        var centerTileX = (int)((worldX - segAddr.SegX) * size);
+        var centerTileY = (int)((worldY - segAddr.SegY) * size);
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
+        // Verify that a dug tile exists near the entry point (the player's position
+        // or one of the immediately adjacent tiles) so we don't drop into solid rock
+        var absXCenter = segAddr.SegX * size + centerTileX;
+        var absYCenter = segAddr.SegY * size + centerTileY;
+        var foundDug = false;
+        for (var dy = -1; dy <= 1 && !foundDug; dy++)
+        for (var dx = -1; dx <= 1 && !foundDug; dx++)
+        {
+            if (digState.IsDug(absXCenter + dx, absYCenter + dy, absZ))
+                foundDug = true;
+        }
+        if (!foundDug)
+        {
+            DebugLog.Log("[DIG] No dug tile at entry point — move closer to a dug area", DebugLogSeverity.Warning);
+            return false;
+        }
+
+        // Store dig entry point and depth for surface overlay
+        _digEntryTheta = _sphereTheta;
+        _digEntryPhi = _spherePhi;
+        _digEntryUnwrappedPhi = _unwrappedPhi;
+        _digEntryUnwrappedTheta = _unwrappedTheta;
+        _lastDigInwardTiles = 1;
+        // Positive = deeper when Z increases (south pole / equatorial entry).
+        // Negative = deeper when Z decreases (north pole entry). Stored so UndergroundDepthLevel
+        // always counts up as the player digs further into the planet.
+        _digEntryDepthSign = dirZ < -0.1 ? -1 : 1;
+        _digEntrySegX = segAddr.SegX;
+        _digEntrySegY = segAddr.SegY;
+        _digEntryCenterTileX = centerTileX;
+        _digEntryCenterTileY = centerTileY;
+        _digEntryZSlice = _zSliceZ;
+
+        // Switch modes
+        _surfaceMode = false;
+        _undergroundMode = true;
+        _surfaceAltitude = 0;
+        _surfaceTileTypes = null;
+        _surfaceTileLat = null;
+        _surfaceTileLon = null;
+
+        // Store surface collision radius and use a smaller one for mining tunnels
+        _surfaceCollisionRadius = World.Player.CollisionRadius;
+        World.Player.CollisionRadius = 0.35f;
+
+        // Perform segment swap if needed
+        var prevSeg = World.Player.Position.Segment;
+        if (segAddr != prevSeg)
+        {
+            if (Spatial is not null)
+            {
+                Spatial.ActivateSegment(segAddr);
+                var segment = Spatial.GetOrCreateSegment(segAddr);
+                if (segment.Content is SegmentContent newContent)
+                {
+                    Session.SwapActiveSegment(newContent);
+                    World = newContent.World;
+                    World.Player.CollisionRadius = 0.35f;
+                }
+
+                Spatial.NotifyEntitySegmentChanged(prevSeg, segAddr);
+                Spatial.SuspendSegment(prevSeg);
+                Spatial.PreloadNeighbours(segAddr);
+            }
+        }
+
+        // Position player at centre of the entry area
+        World.Player.Position = new SpatialCoordinate(
+            segAddr,
+            new LocalPosition(centerTileX + 0.5f, centerTileY + 0.5f, 0f));
+
+        // Apply the inverted Z-slice (solid rock with dug holes)
+        ApplyZSlice();
+        LoadNeighborMaps();
+
+        DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, entry at ({centerTileX},{centerTileY})");
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to return to surface mode from underground.
+    /// Recovers (?, ?) from the player's current 3D position relative to the sphere.
+    /// </summary>
+    public bool TrySurfaceExit()
+    {
+        if (!_undergroundMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+
+        // Derive (?, ?) directly from the player's underground 3D position relative
+        // to the sphere centre.  Underground movement is Cartesian (flat XY at a fixed Z),
+        // so the radial direction from the sphere centre to the player's current world
+        // position always gives the geometrically correct surface point — regardless of
+        // how far the player tunnelled from the original entry point.
+        var seg = World.Player.Position.Segment;
+        var worldX = seg.SegX + World.Player.X * tileUnit;
+        var worldY = seg.SegY + World.Player.Y * tileUnit;
+        var worldZ = _zSliceZ;
+
+        var dx = worldX - sphere.CenterX;
+        var dy = worldY - sphere.CenterY;
+        var dz = worldZ - sphere.CenterZ;
+        var r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (r < 1e-10)
+        {
+            // At sphere centre — return to entry position
+            _sphereTheta = _digEntryTheta;
+            _spherePhi = _digEntryPhi;
+            _unwrappedPhi = _digEntryUnwrappedPhi;
+            _unwrappedTheta = _digEntryUnwrappedTheta;
+        }
+        else
+        {
+            var newTheta = Math.Acos(Math.Clamp(dz / r, -1.0, 1.0));
+            var newPhi = Math.Atan2(dy, dx);
+            if (newPhi < 0) newPhi += 2 * Math.PI;
+
+            _sphereTheta = newTheta;
+            _spherePhi = newPhi;
+
+            // Update unwrapped phi/theta so surface grid computation stays branch-cut-safe
+            var exitDeltaPhi = _spherePhi - _digEntryPhi;
+            if (exitDeltaPhi > Math.PI) exitDeltaPhi -= 2 * Math.PI;
+            if (exitDeltaPhi < -Math.PI) exitDeltaPhi += 2 * Math.PI;
+            _unwrappedPhi = _digEntryUnwrappedPhi + exitDeltaPhi;
+            _unwrappedTheta = _digEntryUnwrappedTheta + (_sphereTheta - _digEntryTheta);
+        }
+
+        _undergroundMode = false;
+        _surfaceMode = true;
+        _surfaceAltitude = 0;
+
+        // Restore surface collision radius
+        World.Player.CollisionRadius = _surfaceCollisionRadius;
+
+        var surfaceWorldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var surfaceWorldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var surfaceWorldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = surfaceWorldZ;
+
+        var newSegAddr = new SegmentAddress(
+            (long)Math.Floor(surfaceWorldX),
+            (long)Math.Floor(surfaceWorldY),
+            (long)Math.Floor(surfaceWorldZ));
+
+        var prevSeg = World.Player.Position.Segment;
+        if (newSegAddr != prevSeg)
+            HandleSurfaceSegmentChange(newSegAddr, prevSeg);
+        else
+            ApplySurfaceProjection(sphere);
+
+        // Compute fractional grid offset for smooth sub-tile positioning (matching UpdateSurfaceMovement)
+        var surfAngStep = 1.0 / (size * sphere.Radius);
+        var fracPhi = (float)((_unwrappedPhi / surfAngStep) - Math.Floor(_unwrappedPhi / surfAngStep));
+        var fracTheta = (float)((_unwrappedTheta / surfAngStep) - Math.Floor(_unwrappedTheta / surfAngStep));
+        _surfaceFracPhi = fracPhi;
+        _surfaceFracTheta = fracTheta;
+        var half = (float)(size / 2);
+        World.Player.Position = new SpatialCoordinate(newSegAddr, new LocalPosition(half + fracPhi, half + fracTheta, 0f));
+
+        DebugLog.Log($"[DIG] Returned to surface at ?={_sphereTheta:F3}, ?={_spherePhi:F3}");
+        return true;
+    }
+
+    /// <summary>
+    /// Checks whether the player is walking toward the void (outside the sphere boundary)
+    /// while underground. If the tile ahead is void (density ? 1.5) or outside the map,
+    /// transitions back to the planet surface via <see cref="TrySurfaceExit"/>.
+    /// This gives the player a natural "walk out the side" exit from underground.
+    /// </summary>
+    private bool TryVoidBoundaryExit(InputState input)
+    {
+        if (!_undergroundMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var dx = 0f;
+        var dy = 0f;
+        if (input.Left) dx -= 1;
+        if (input.Right) dx += 1;
+        if (input.Up) dy -= 1;
+        if (input.Down) dy += 1;
+        if (dx == 0 && dy == 0) return false;
+
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        dx /= len;
+        dy /= len;
+
+        var radius = World.Player.CollisionRadius;
+        // Probe slightly beyond the collision boundary in the movement direction
+        var probeX = World.Player.X + dx * (radius + 0.5f);
+        var probeY = World.Player.Y + dy * (radius + 0.5f);
+
+        var tileX = (int)MathF.Floor(probeX);
+        var tileY = (int)MathF.Floor(probeY);
+
+        // Use actual sphere geometry instead of the density map to decide whether
+        // the probe tile is outside the sphere. The density map is only valid for
+        // the current segment — neighbor segments may not be loaded yet and would
+        // read as void, causing a false exit on segment boundaries.
+        var seg = World.Player.Position.Segment;
+        if (!IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ))
+            return TrySurfaceExit();
+
+        return false;
+    }
+
+    /// <summary>
+    /// Digs a voxel at the specified tile position on the current Z slice.
+    /// Returns true if the voxel was successfully dug (was solid rock).
+    /// Uses the 2D XY cross-section check (consistent with <see cref="ApplyZSliceToMap"/>).
+    /// </summary>
+    public bool TryDigVoxelAt(int tileX, int tileY)
+    {
+        if (!_undergroundMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var seg = World.Player.Position.Segment;
+
+        // Check that the tile is inside the sphere's XY cross-section at current Z
+        // (uses the same 2D check as ApplyZSliceToMap for consistency)
+        var tileSize = 1.0 / size;
+        var radiusSq = sphere.Radius * sphere.Radius;
+        var dz = _zSliceZ - sphere.CenterZ;
+        var xyRadiusSq = radiusSq - (dz * dz);
+        if (xyRadiusSq < 0) return false;
+
+        var worldTileX = seg.SegX + (tileX + 0.5) * tileSize;
+        var worldTileY = seg.SegY + (tileY + 0.5) * tileSize;
+        var dx = worldTileX - sphere.CenterX;
+        var dy = worldTileY - sphere.CenterY;
+        if (dx * dx + dy * dy > xyRadiusSq)
+            return false;
+
+        var absX = seg.SegX * size + tileX;
+        var absY = seg.SegY * size + tileY;
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
+        if (digState.IsDug(absX, absY, absZ))
+            return false; // Already dug
+
+        digState.SetDug(absX, absY, absZ);
+
+        // Refresh the density map so the dug tile becomes walkable
+        ApplyZSlice();
+
+        DebugLog.Log($"[DIG] Voxel dug at ({tileX},{tileY}) Z={_zSliceZ:F3} | Total dug: {digState.DugCount}");
+        return true;
+    }
+
+    /// <summary>
+    /// Digs a single tile on the planet surface at the given screen-tile position.
+    /// Uses the same inverse projection as <see cref="ApplySurfaceProjection"/> to map
+    /// the screen tile to a 3D point on the sphere, steps 1 tile inward, and marks
+    /// the resulting voxel as dug. Returns true if a tile was successfully dug.
+    /// </summary>
+    public bool TryDigSurfaceTile(int screenTileX, int screenTileY)
+    {
+        if (!_surfaceMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+        var R = sphere.Radius;
+        var centerInt = size / 2;
+
+        // Check the tile is within the visible hemisphere (solid = beyond horizon)
+        if (World.Map.Sample(screenTileX, screenTileY) > 0)
+            return false;
+
+        // Compute grid-aligned sphere direction — uses the same integer grid
+        // as the terrain tile hash so dig and overlay are perfectly synchronised.
+        var angStep = tileUnit / R;
+        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
+        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
+        var gridPhi = playerGridPhi + (screenTileX - centerInt);
+        var gridTheta = playerGridTheta + (screenTileY - centerInt);
+
+        // Check uniqueness on the surface grid (avoids pole strips where
+        // many grid-phi values map to the same Cartesian voxel).
+        if (digState.IsSurfaceDug(gridPhi, gridTheta))
+            return false;
+
+        var tilePhi = (gridPhi + 0.5) * angStep;
+        var tileTheta = (gridTheta + 0.5) * angStep;
+        var sinTT = Math.Sin(tileTheta);
+        double sx = sinTT * Math.Cos(tilePhi);
+        double sy = sinTT * Math.Sin(tilePhi);
+        double sz = Math.Cos(tileTheta);
+
+        // Surface point on the sphere, then step 1 tile inward toward centre
+        var surfX = sphere.CenterX + R * sx;
+        var surfY = sphere.CenterY + R * sy;
+        var surfZ = sphere.CenterZ + R * sz;
+        var worldX = surfX - sx * tileUnit;
+        var worldY = surfY - sy * tileUnit;
+        var worldZ = surfZ - sz * tileUnit;
+
+        // Compute voxel coordinates
+        var segX = (long)Math.Floor(worldX);
+        var segY = (long)Math.Floor(worldY);
+        var tileX = (int)((worldX - segX) * size);
+        var tileY = (int)((worldY - segY) * size);
+        var absX = segX * size + tileX;
+        var absY = segY * size + tileY;
+        var absZ = (long)Math.Round(worldZ * size);
+
+        digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
+
+        // Refresh the surface projection so the overlay shows the new dug tile immediately
+        ApplySurfaceProjection(sphere);
+
+        DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) | Total dug: {digState.DugCount}");
+        return true;
+    }
+
+    // ??????????????????????????????????????????????????????????????
     //  Free-flight space mode
     // ??????????????????????????????????????????????????????????????
 
@@ -706,6 +1223,7 @@ public sealed class GameSessionController
 
         _spaceEntryGraceTimer = SpaceEntryGracePeriod;
         _surfaceMode = false;
+        _undergroundMode = false;
         _spaceMode = true;
         _surfaceAltitude = 0;
         _surfaceTileTypes = null;
@@ -726,6 +1244,7 @@ public sealed class GameSessionController
     {
         _spaceMode = false;
         _surfaceMode = true;
+        _undergroundMode = false;
         _spaceVX = _spaceVY = _spaceVZ = 0;
 
         var dx = _spaceX - sphere.CenterX;
@@ -904,6 +1423,8 @@ public sealed class GameSessionController
         _surfaceMode = true;
         _sphereTheta = Math.PI / 2.0; // equator (equal speed in all directions)
         _spherePhi = 0.0;
+        _unwrappedTheta = _sphereTheta;
+        _unwrappedPhi = _spherePhi;
 
         var size = Session.Config.SegmentSizeTiles;
         var half = size / 2f;
@@ -996,9 +1517,23 @@ public sealed class GameSessionController
         newNx /= nLen; newNy /= nLen; newNz /= nLen;
 
         // Convert back to (?, ?)
-        _sphereTheta = Math.Acos(Math.Clamp(newNz, -1.0, 1.0));
-        _spherePhi = Math.Atan2(newNy, newNx);
-        if (_spherePhi < 0) _spherePhi += 2 * Math.PI;
+        var newTheta = Math.Acos(Math.Clamp(newNz, -1.0, 1.0));
+        var newPhi = Math.Atan2(newNy, newNx);
+        if (newPhi < 0) newPhi += 2 * Math.PI;
+
+        // Unwrap phi/theta to avoid Atan2 branch-cut jumps (0?2?) in the
+        // integer grid.  A branch-cut crossing produces a delta near ±2?;
+        // wrapping the delta keeps the cumulative value continuous.
+        var deltaPhi = newPhi - _spherePhi;
+        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
+        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
+        _unwrappedPhi += deltaPhi;
+
+        var deltaTheta = newTheta - _sphereTheta;
+        _unwrappedTheta += deltaTheta;
+
+        _sphereTheta = newTheta;
+        _spherePhi = newPhi;
 
         // Derive 3D world position on the sphere surface
         var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
@@ -1019,13 +1554,10 @@ public sealed class GameSessionController
         else
             ApplySurfaceProjection(sphere);
 
-        // Compute fractional grid offset for smooth sub-tile scrolling.
-        // The integer part determines which world tile is at map centre (handled by
-        // ApplySurfaceProjection's HashTileGrid). The fractional part offsets the player
-        // sprite within that tile so the view pans smoothly between grid shifts.
-        var angStep = 1.0 / (segSize * sphere.Radius);
-        var fracPhi = (float)((_spherePhi / angStep) - Math.Floor(_spherePhi / angStep));
-        var fracTheta = (float)((_sphereTheta / angStep) - Math.Floor(_sphereTheta / angStep));
+        // Use the fractional grid offsets computed inside ApplySurfaceProjection
+        // (same angStep) so camera and terrain always agree on grid boundaries.
+        var fracPhi = _surfaceFracPhi;
+        var fracTheta = _surfaceFracTheta;
 
         var half = (float)(segSize / 2);
         World.Player.Position = new SpatialCoordinate(
@@ -1054,9 +1586,16 @@ public sealed class GameSessionController
 
         // Integer grid for stable tile-type hashing.
         // angStep = angular distance per tile at projection centre.
+        // Use _unwrappedPhi/_unwrappedTheta so the grid changes by ±1 per
+        // tile instead of jumping by thousands at the Atan2 branch cut (0/2?).
         var angStep = tileSize / R;
-        var playerGridPhi = (long)Math.Floor(_spherePhi / angStep);
-        var playerGridTheta = (long)Math.Floor(_sphereTheta / angStep);
+        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
+        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
+
+        // Store fractional offsets using the SAME angStep used for terrain hashing.
+        // This avoids IEEE 754 precision mismatch with an externally recomputed angStep.
+        _surfaceFracPhi = (float)((_unwrappedPhi / angStep) - playerGridPhi);
+        _surfaceFracTheta = (float)((_unwrappedTheta / angStep) - playerGridTheta);
 
         // Precompute player orientation for inverse projection
         var sinT = Math.Sin(_sphereTheta);
@@ -1076,13 +1615,22 @@ public sealed class GameSessionController
         var nny = -cosT * sinP;   // north Y
         var nnz = sinT;           // north Z
 
-        // Allocate or reuse tile type and debug coordinate maps
+        // Allocate or reuse tile type, debug coordinate, and dig overlay maps
         if (_surfaceTileTypes is null || _surfaceTileTypes.GetLength(0) != size || _surfaceTileTypes.GetLength(1) != size)
         {
             _surfaceTileTypes = new byte[size, size];
             _surfaceTileLat = new float[size, size];
             _surfaceTileLon = new float[size, size];
         }
+
+        var digState = CurrentDigState;
+        var hasDug = digState is not null && digState.SurfaceGridCount > 0;
+        if (_surfaceDugOverlay is null || _surfaceDugOverlay.GetLength(0) != size || _surfaceDugOverlay.GetLength(1) != size)
+            _surfaceDugOverlay = new bool[size, size];
+        else
+            Array.Clear(_surfaceDugOverlay);
+
+        var anyDugOverlay = false;
 
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
@@ -1107,44 +1655,77 @@ public sealed class GameSessionController
             var gridTheta = playerGridTheta + (y - centerInt);
             _surfaceTileTypes[y, x] = HashTileGrid(gridPhi, gridTheta);
 
+            // Snow cap from grid-based latitude (stable, same integer grid as grass)
+            var gridThetaAngle = (gridTheta + 0.5) * angStep;
+            var gridLat = 90.0 - gridThetaAngle * (180.0 / Math.PI);
+            if (Math.Abs(gridLat) > 60.0)
+                _surfaceTileTypes[y, x] = 2; // snow cap
+
             // Inverse projection: map tile offset ? direction on tangent plane ? point on sphere
             var dist = Math.Sqrt(distSq);
+            double sx, sy, sz;
             if (dist < 1e-10)
             {
+                sx = pnx; sy = pny; sz = pnz;
                 // Tile is at the player's position — use player's own sphere coordinate
                 _surfaceTileLat![y, x] = (float)(90.0 - _sphereTheta * (180.0 / Math.PI));
                 _surfaceTileLon![y, x] = (float)(_spherePhi * (180.0 / Math.PI));
-                continue;
+            }
+            else
+            {
+                // Angular distance on sphere from player to this tile
+                var alpha = dist / R;
+
+                // Direction on tangent plane (east = +offsetX, north = -offsetY since screen Y is down)
+                var dirE = offsetX / dist;
+                var dirN = -offsetY / dist;
+
+                // 3D direction vector on tangent plane
+                var tdx = dirE * ex + dirN * nnx;
+                var tdy = dirE * ey + dirN * nny;
+                var tdz = dirN * nnz;
+
+                // Point on unit sphere: great-circle step from player normal
+                var cosA = Math.Cos(alpha);
+                var sinA = Math.Sin(alpha);
+                sx = pnx * cosA + tdx * sinA;
+                sy = pny * cosA + tdy * sinA;
+                sz = pnz * cosA + tdz * sinA;
+
+                // Store angular coordinates for debug display
+                var thetaTile = Math.Acos(Math.Clamp(sz, -1.0, 1.0));
+                var phiTile = Math.Atan2(sy, sx);
+                _surfaceTileLat![y, x] = (float)(90.0 - thetaTile * (180.0 / Math.PI));
+                _surfaceTileLon![y, x] = (float)(phiTile * (180.0 / Math.PI));
             }
 
-            // Angular distance on sphere from player to this tile
-            var alpha = dist / R;
-
-            // Direction on tangent plane (east = +offsetX, north = -offsetY since screen Y is down)
-            var dirE = offsetX / dist;
-            var dirN = -offsetY / dist;
-
-            // 3D direction vector on tangent plane
-            var tdx = dirE * ex + dirN * nnx;
-            var tdy = dirE * ey + dirN * nny;
-            var tdz = dirN * nnz;
-
-            // Point on unit sphere: great-circle step from player normal
-            var cosA = Math.Cos(alpha);
-            var sinA = Math.Sin(alpha);
-            var sx = pnx * cosA + tdx * sinA;
-            var sy = pny * cosA + tdy * sinA;
-            var sz = pnz * cosA + tdz * sinA;
-
-            // Store angular coordinates for debug display
-            var thetaTile = Math.Acos(Math.Clamp(sz, -1.0, 1.0));
-            var phiTile = Math.Atan2(sy, sx);
-            _surfaceTileLat![y, x] = (float)(90.0 - thetaTile * (180.0 / Math.PI));
-            _surfaceTileLon![y, x] = (float)(phiTile * (180.0 / Math.PI));
+            // Grid-aligned surface dig check — uses the same integer grid
+            // coordinates as TryDigSurfaceTile so the overlay is perfectly locked
+            // to terrain tiles, even at the poles where many grid-phi values would
+            // otherwise collapse to the same Cartesian voxel.
+            if (hasDug)
+            {
+                var gPhi = playerGridPhi + (x - centerInt);
+                var gTheta = playerGridTheta + (y - centerInt);
+                if (digState!.IsSurfaceDug(gPhi, gTheta))
+                {
+                    _surfaceDugOverlay![y, x] = true;
+                    anyDugOverlay = true;
+                }
+            }
         }
+
+        if (!anyDugOverlay)
+            _surfaceDugOverlay = null;
 
         World.RebuildDistanceField();
     }
+
+    // ComputeSurfaceDigOverlay is integrated into ApplySurfaceProjection's per-tile loop.
+    // Each screen tile uses the same integer grid as the terrain tile hash to compute a
+    // sphere direction, steps 1 tile inward, and checks VoxelDigState. Because the grid
+    // is integer-based and identical for dig + overlay, the overlay is perfectly locked
+    // to the terrain with no flickering or pole distortion.
 
     /// <summary>
     /// Deterministic hash of an integer tile-grid coordinate pair.

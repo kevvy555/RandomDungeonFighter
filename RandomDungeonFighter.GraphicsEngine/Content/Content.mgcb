@@ -710,6 +710,16 @@
 /processorParam:TextureFormat=Color
 /build:Images/Tiles/Grass.png
 
+#begin Images/Tiles/tile_snow.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/tile_snow.png
+
 #begin Images/Tiles/Tiles.png
 /importer:TextureImporter
 /processor:TextureProcessor

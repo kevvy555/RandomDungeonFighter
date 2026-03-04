@@ -42,6 +42,9 @@ public sealed class GenerationController
     public int MaxDungeonHeight { get; private set; } = 3;
     public int MaxDungeonSegments { get; private set; } = 12;
 
+    public int MinPlanetSize { get; private set; } = 2;
+    public int MaxPlanetSize { get; private set; } = 4;
+
     public bool EnableCircles { get; set; } = true;
     public bool EnableSquares { get; set; } = true;
     public bool EnableRectangles { get; set; } = true;
@@ -162,6 +165,9 @@ public sealed class GenerationController
     public void SetMaxDungeonHeight(int value) => MaxDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
     public void SetMaxDungeonSegments(int value) => MaxDungeonSegments = Math.Clamp(value, MinMaxSegmentsValue, Math.Min(MaxMaxSegmentsValue, TotalPossibleSegments));
 
+    public void SetMinPlanetSize(int value) => MinPlanetSize = Math.Clamp(value, 1, 10);
+    public void SetMaxPlanetSize(int value) => MaxPlanetSize = Math.Clamp(value, 1, 10);
+
     public SessionConfig BuildConfig(int seed)
     {
         return new SessionConfig(
@@ -199,10 +205,10 @@ public sealed class GenerationController
         return config;
     }
 
-    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, int radiusInSegments = 3)
+    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
-        GameSessionStore.StartOnCelestialBody(characterId, config, radiusInSegments);
+        GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
         return config;
     }
 }

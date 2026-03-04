@@ -24,9 +24,9 @@ public static class GameSessionStore
     /// <summary>
     /// Creates a new session on a basic celestial body (solid rock with spawn chamber).
     /// </summary>
-    public static GameSession StartOnCelestialBody(EntityId characterId, SessionConfig config, int radiusInSegments = 3)
+    public static GameSession StartOnCelestialBody(EntityId characterId, SessionConfig config, int minRadius = 1, int maxRadius = 5)
     {
-        Current = GameSession.CreateOnCelestialBody(characterId, config, radiusInSegments);
+        Current = GameSession.CreateOnCelestialBody(characterId, config, minRadius, maxRadius);
         return Current;
     }
 

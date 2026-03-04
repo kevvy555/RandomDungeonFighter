@@ -75,6 +75,7 @@ public sealed class DungeonGameScene : BaseScene
     private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex;
     private Texture2D? _grassTex;
+    private Texture2D? _snowTex;
 
     private Texture2D?[] _tileVariants = new Texture2D?[6];
     private bool _tileVariantsLoadAttempted;
@@ -96,6 +97,7 @@ public sealed class DungeonGameScene : BaseScene
     private float _playerSizeMultiplier = 2;
 
     private Vector2 _cameraPx;
+    private bool _wasSurfaceOrSpace;
 
     private int _prevScrollValue;
     private MouseState _prevMouse;
@@ -140,6 +142,11 @@ public sealed class DungeonGameScene : BaseScene
 
     private (int X, int Y)? _hoverTile;
     private bool _contentLoaded;
+
+    private float _digCooldown;
+    private const float DigInterval = 0.15f; // seconds between hold-to-dig ticks
+    private Label? _modeValue;
+    private Label? _digCountValue;
 
     public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen)
     {
@@ -228,7 +235,58 @@ public sealed class DungeonGameScene : BaseScene
 
         UpdateHoverTile(mouse);
 
-        if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
+        if (_sessionController.IsUndergroundMode)
+        {
+            if (mouse.LeftButton == ButtonState.Pressed)
+            {
+                _digCooldown -= Time.DeltaTime;
+                if (_digCooldown <= 0f)
+                {
+                    _digCooldown = DigInterval;
+                    var clickedUi = false;
+                    if (_hudStage is not null)
+                    {
+                        var mousePos = _hudStage.GetMousePosition();
+                        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                        clickedUi = _hudStage.Hit(stageCoords) is not null;
+                    }
+
+                    if (!clickedUi && _hoverTile is { } digTarget)
+                        _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y);
+                }
+            }
+            else
+            {
+                _digCooldown = 0f;
+            }
+        }
+        else if (_sessionController.IsSurfaceMode)
+        {
+            if (mouse.LeftButton == ButtonState.Pressed)
+            {
+                _digCooldown -= Time.DeltaTime;
+                if (_digCooldown <= 0f)
+                {
+                    _digCooldown = DigInterval;
+                    var clickedUi = false;
+                    if (_hudStage is not null)
+                    {
+                        var mousePos = _hudStage.GetMousePosition();
+                        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                        clickedUi = _hudStage.Hit(stageCoords) is not null;
+                    }
+
+                    if (!clickedUi && _hoverTile is { } digTarget)
+                        _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y);
+                }
+            }
+            else
+            {
+                _digCooldown = 0f;
+            }
+        }
+        else if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             var clickedUi = false;
             if (_hudStage is not null)
@@ -293,8 +351,29 @@ public sealed class DungeonGameScene : BaseScene
         {
             if (_input.IsPressed(InputAction.MoveZUp))
                 _sessionController.AdjustAltitude(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
-            if (_input.IsPressed(InputAction.MoveZDown))
-                _sessionController.AdjustAltitude(-_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+            if (_input.WasPressed(InputAction.MoveZDown))
+                _sessionController.EnterUnderground();
+        }
+        else if (_sessionController.IsUndergroundMode)
+        {
+            if (_input.WasPressed(InputAction.MoveZUp))
+            {
+                // Try going up one Z-level first; only exit to surface
+                // if that fails (player is at the topmost underground level).
+                if (_sessionController.TryChangeZLevel(-1))
+                {
+                    _world = _sessionController.World;
+                }
+                else if (_sessionController.TrySurfaceExit())
+                {
+                    _world = _sessionController.World;
+                }
+            }
+            if (_input.WasPressed(InputAction.MoveZDown))
+            {
+                if (_sessionController.TryChangeZLevel(1))
+                    _world = _sessionController.World;
+            }
         }
         else
         {
@@ -354,8 +433,15 @@ public sealed class DungeonGameScene : BaseScene
         // that wraps when a tile grid boundary is crossed. Camera smoothing would lag
         // behind that wrap, causing a visible hitch every tile. Instant tracking lets
         // the position-wrap and tile-shift cancel out perfectly.
-        if (_sessionController.IsSurfaceMode || _sessionController.IsSpaceMode)
+        var isSurfaceOrSpace = _sessionController.IsSurfaceMode || _sessionController.IsSpaceMode;
+        if (isSurfaceOrSpace)
         {
+            _cameraPx = desiredCam;
+        }
+        else if (_wasSurfaceOrSpace)
+        {
+            // Snap camera on the first frame after leaving surface/space mode
+            // (e.g., entering underground) so the transition is seamless.
             _cameraPx = desiredCam;
         }
         else
@@ -363,6 +449,8 @@ public sealed class DungeonGameScene : BaseScene
             var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
             _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
         }
+
+        _wasSurfaceOrSpace = isSurfaceOrSpace;
 
         var origin = -_cameraPx;
 
@@ -602,10 +690,11 @@ public sealed class DungeonGameScene : BaseScene
         // In celestial body mode (no dungeon layout), use rock texture for all tiles
         var rockMode = _sessionController.Session.Layout is null && _sessionController.Spatial is not null;
         var surfaceTiles = _sessionController.SurfaceTileTypes;
+        var underground = _sessionController.IsUndergroundMode;
 
         // Render transparent depth layers showing the sphere curving away
-        // (only in cross-section mode, not surface mode)
-        if (rockMode && !_sessionController.IsSurfaceMode)
+        // (only in cross-section mode, not surface or underground mode)
+        if (rockMode && !_sessionController.IsSurfaceMode && !underground)
             DrawSphereDepthLayers(sb, origin);
 
         // Draw departure transition layers (stars + planet disc) behind the fading surface tiles
@@ -623,12 +712,73 @@ public sealed class DungeonGameScene : BaseScene
         }
         var tint = Color.White * altitudeOpacity;
 
+        // Pre-compute underground depth label (same for all tiles on this Z-level)
+        string? depthLabel = null;
+        float depthLabelScale = 1f;
+        Vector2 depthLabelSize = Vector2.Zero;
+        if (underground && _font is not null)
+        {
+            var depth = _sessionController.UndergroundDepthLevel;
+            depthLabel = depth.ToString();
+            depthLabelSize = _font.MeasureString(depthLabel);
+            // Scale so the label fills ~60% of the tile
+            if (depthLabelSize.X > 0 && depthLabelSize.Y > 0)
+                depthLabelScale = (_tileSize * 0.6f) / Math.Max(depthLabelSize.X, depthLabelSize.Y);
+        }
+
         if (_px is not null)
         {
             for (var y = 0; y < map.Height; y++)
             for (var x = 0; x < map.Width; x++)
             {
-                var solid = map.Sample(x, y) > 0;
+                var density = map.Sample(x, y);
+                var solid = density > 0;
+
+                if (underground)
+                {
+                    // density >= 1.5 means outside the sphere ? void (black)
+                    if (density >= 1.5f)
+                        continue;
+
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    if (solid)
+                    {
+                        // Inside sphere, un-dug rock
+                        var tex = _wallTex;
+                        if (tex is not null)
+                            sb.Draw(tex, r, Color.White);
+                        else
+                            sb.Draw(_px, r, new Color(35, 35, 45));
+                    }
+                    else
+                    {
+                        // Inside sphere, dug out floor
+                        var tex = _floorTex;
+                        if (tex is not null)
+                            sb.Draw(tex, r, Color.White);
+                        else
+                            sb.Draw(_px, r, new Color(15, 15, 20));
+
+                        // Draw Z-level label centered on each dug tile
+                        if (depthLabel is not null)
+                        {
+                            var scaledSize = depthLabelSize * depthLabelScale;
+                            var textPos = new Vector2(
+                                r.X + (r.Width - scaledSize.X) * 0.5f,
+                                r.Y + (r.Height - scaledSize.Y) * 0.5f);
+                            sb.DrawString(_font!, depthLabel, textPos + Vector2.One, Color.Black * 0.5f,
+                                0f, Vector2.Zero, depthLabelScale, SpriteEffects.None, 0f);
+                            sb.DrawString(_font!, depthLabel, textPos, Color.White * 0.35f,
+                                0f, Vector2.Zero, depthLabelScale, SpriteEffects.None, 0f);
+                        }
+                    }
+                    continue;
+                }
 
                 // In rockMode, solid tiles are void (outside sphere) — don't render them
                 if (rockMode && solid)
@@ -639,22 +789,33 @@ public sealed class DungeonGameScene : BaseScene
                 if (!solid && !_showFloor)
                     continue;
 
-                var r = new Rectangle(
+                var rect = new Rectangle(
                     (int)(origin.X + (x * _tileSize)),
                     (int)(origin.Y + (y * _tileSize)),
                     (int)_tileSize,
                     (int)_tileSize);
 
-                Texture2D? tex;
-                if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 1 && _grassTex is not null)
-                    tex = _grassTex;
+                Texture2D? tex2;
+                if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 2 && _snowTex is not null)
+                    tex2 = _snowTex;
+                else if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 1 && _grassTex is not null)
+                    tex2 = _grassTex;
                 else
-                    tex = (solid || rockMode) ? _wallTex : _floorTex;
+                    tex2 = (solid || rockMode) ? _wallTex : _floorTex;
 
-                if (tex is not null)
-                    sb.Draw(tex, r, tint);
+                if (tex2 is not null)
+                    sb.Draw(tex2, rect, tint);
                 else
-                    sb.Draw(_px, r, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
+                    sb.Draw(_px, rect, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
+
+                // Darken surface tiles where underground dug areas exist below
+                if (!solid && _px is not null
+                    && _sessionController.SurfaceDugOverlay is { } dugOverlay
+                    && y < dugOverlay.GetLength(0) && x < dugOverlay.GetLength(1)
+                    && dugOverlay[y, x])
+                {
+                    sb.Draw(_px, rect, new Color(0, 0, 0, 0.4f) * altitudeOpacity);
+                }
             }
 
             DrawDoorOverlays(sb, origin);
@@ -982,7 +1143,7 @@ public sealed class DungeonGameScene : BaseScene
             var ddy = sphere.CenterY - py;
             var ddz = sphere.CenterZ - pz;
             var dist = Math.Sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-            var zArrow = ddz > 0.5 ? " \u25B2" : ddz < -0.5 ? " \u25BC" : "";
+            var zArrow = ddz > 0.5 ? " [UP]" : ddz < -0.5 ? " [DN]" : "";
             var fullLabel = $"{region.Name} ({dist:F1}){zArrow}";
 
             if (screenX >= 0 && screenX < vp.Width && screenY >= 0 && screenY < vp.Height)
@@ -1293,6 +1454,8 @@ public sealed class DungeonGameScene : BaseScene
             (-1,  1), (0,  1), (1,  1)
         ];
 
+        var underground = _sessionController.IsUndergroundMode;
+
         sb.Begin(samplerState: SamplerState.PointClamp);
         foreach (var (dx, dy) in directions)
         {
@@ -1320,7 +1483,39 @@ public sealed class DungeonGameScene : BaseScene
             for (var y = startY; y < endY; y++)
             for (var x = startX; x < endX; x++)
             {
-                var solid = neighborMap.Sample(x, y) > 0;
+                var density = neighborMap.Sample(x, y);
+                var solid = density > 0;
+
+                if (underground)
+                {
+                    // Outside sphere (density >= 1.5) ? void (black)
+                    if (density >= 1.5f)
+                        continue;
+
+                    var r = new Rectangle(
+                        (int)(neighborOriginX + (x * _tileSize)),
+                        (int)(neighborOriginY + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    if (solid)
+                    {
+                        var tex = _wallTex;
+                        if (tex is not null)
+                            sb.Draw(tex, r, Color.White);
+                        else
+                            sb.Draw(_px, r, new Color(35, 35, 45));
+                    }
+                    else
+                    {
+                        var tex = _floorTex;
+                        if (tex is not null)
+                            sb.Draw(tex, r, Color.White);
+                        else
+                            sb.Draw(_px, r, new Color(15, 15, 20));
+                    }
+                    continue;
+                }
 
                 // In rockMode, solid tiles are void (outside sphere) — don't render them
                 if (rockMode && solid)
@@ -1331,17 +1526,17 @@ public sealed class DungeonGameScene : BaseScene
                 if (!solid && !_showFloor)
                     continue;
 
-                var r = new Rectangle(
+                var rect = new Rectangle(
                     (int)(neighborOriginX + (x * _tileSize)),
                     (int)(neighborOriginY + (y * _tileSize)),
                     (int)_tileSize,
                     (int)_tileSize);
 
-                var tex = (solid || rockMode) ? _wallTex : _floorTex;
-                if (tex is not null)
-                    sb.Draw(tex, r, Color.White);
+                var tex2 = (solid || rockMode) ? _wallTex : _floorTex;
+                if (tex2 is not null)
+                    sb.Draw(tex2, rect, Color.White);
                 else
-                    sb.Draw(_px, r, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
+                    sb.Draw(_px, rect, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
             }
         }
         sb.End();
@@ -1399,7 +1594,7 @@ public sealed class DungeonGameScene : BaseScene
 
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
-        topLeft.Add(new Label("WASD/Arrows to move. R/F depth (up/down). Esc to return", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Add(new Label("WASD move, R/F depth, Click dig surface/underground, F enter hole, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
         topLeft.Row().SetPadTop(8);
 
         _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
@@ -1410,7 +1605,7 @@ public sealed class DungeonGameScene : BaseScene
         var topRight = _hudStage.AddElement(new Table());
         topRight.SetFillParent(true);
         topRight.Top().Right().Pad(20);
-        topRight.SetTouchable(Touchable.Enabled);
+        topRight.SetTouchable(Touchable.ChildrenOnly);
 
         var statusPanel = new Table();
         statusPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
@@ -1431,9 +1626,13 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusRow(statusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
         AddStatusRow(statusPanel, "Segment", out _segmentValue, Color.LightBlue);
         AddStatusRow(statusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
+        AddStatusRow(statusPanel, "Mode", out _modeValue, Color.Orange);
+        AddStatusRow(statusPanel, "Dug", out _digCountValue, Color.SandyBrown);
         AddStatusHeader(statusPanel, "Controls");
-        AddStatusInfo(statusPanel, "Click to attack");
+        AddStatusInfo(statusPanel, "Click to dig/attack");
         AddStatusInfo(statusPanel, "R/F - Move up/down");
+        AddStatusInfo(statusPanel, "F (surface) - Enter hole");
+        AddStatusInfo(statusPanel, "R (underground) - Exit");
         AddStatusInfo(statusPanel, "F12 - Toggle debug");
         AddStatusInfo(statusPanel, "Esc - Back to lobby");
 
@@ -1626,6 +1825,20 @@ public sealed class DungeonGameScene : BaseScene
         else
             _nearestBodyValue?.SetText("None");
 
+        // Mode indicator
+        if (_sessionController.IsSpaceMode)
+            _modeValue?.SetText("Space");
+        else if (_sessionController.IsSurfaceMode)
+            _modeValue?.SetText("Surface");
+        else if (_sessionController.IsUndergroundMode)
+            _modeValue?.SetText("Underground");
+        else
+            _modeValue?.SetText("Cross-Section");
+
+        // Dig count
+        var digState = _sessionController.CurrentDigState;
+        _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
+
         _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
 
         if (_showDebugWindow)
@@ -1714,6 +1927,7 @@ public sealed class DungeonGameScene : BaseScene
 
         _playerTex ??= GetPlayerTexture();
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
+        _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
 
         if (!_tileVariantsLoadAttempted)
         {

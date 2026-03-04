@@ -69,6 +69,18 @@ public sealed class GameSession
     public int[][] ExposedLayerDepth { get; private set; }
 
     /// <summary>
+    /// Per-sphere voxel dig state, keyed by the sphere region's <see cref="Region.Id"/>.
+    /// Only populated for sessions created via <see cref="CreateOnCelestialBody"/>.
+    /// </summary>
+    public Dictionary<Guid, VoxelDigState> SphereDigStates { get; } = [];
+
+    /// <summary>
+    /// Returns the <see cref="VoxelDigState"/> for a given sphere region, or null if not tracked.
+    /// </summary>
+    public VoxelDigState? GetDigState(Guid regionId)
+        => SphereDigStates.TryGetValue(regionId, out var state) ? state : null;
+
+    /// <summary>
     /// Generator instance for lazy layer generation.
     /// </summary>
     private readonly DungeonDensityGenerator _layerGenerator = new();
@@ -546,34 +558,38 @@ public sealed class GameSession
     /// No dungeon layout — just a spherical celestial body the player can explore by mining.
     /// Several celestial bodies are placed at varied 3D positions for inter-body travel testing.
     /// </summary>
-    public static GameSession CreateOnCelestialBody(EntityId characterId, SessionConfig config, int radiusInSegments = 3)
+    public static GameSession CreateOnCelestialBody(EntityId characterId, SessionConfig config, int minRadius = 1, int maxRadius = 5)
     {
         var spatial = new SpatialManager(config.Seed);
         spatial.SegmentSizeTiles = config.SegmentSizeTiles;
 
+        // Seeded RNG so the same seed always produces the same planet sizes.
+        // When min == max all planets are the same size.
+        var planetRng = new Random(config.Seed ^ 0x3A7F1B2C);
+        int PickRadius() => minRadius >= maxRadius ? minRadius : planetRng.Next(minRadius, maxRadius + 1);
+
         // Primary sphere centred on the origin segment
-        var sphere1Shape = new SphereRegionShape(0.5, 0.5, 0.5, radiusInSegments);
+        var sphere1Shape = new SphereRegionShape(0.5, 0.5, 0.5, PickRadius());
         var sphere1Bounds = sphere1Shape.BoundingBox;
 
         // Second sphere (a nearby moon) offset along the X axis
-        const int moonRadius = 2;
-        var sphere2Shape = new SphereRegionShape(10.5, 0.5, 0.5, moonRadius);
+        var sphere2Shape = new SphereRegionShape(10.5, 0.5, 0.5, PickRadius());
         var sphere2Bounds = sphere2Shape.BoundingBox;
 
         // Gas Giant — far along Y axis
-        var sphere3Shape = new SphereRegionShape(0.5, 14.5, 0.5, 4);
+        var sphere3Shape = new SphereRegionShape(0.5, 14.5, 0.5, PickRadius());
         var sphere3Bounds = sphere3Shape.BoundingBox;
 
         // Ice World — offset in all 3 axes, above the ecliptic
-        var sphere4Shape = new SphereRegionShape(-8.5, -5.5, 8.5, 2);
+        var sphere4Shape = new SphereRegionShape(-8.5, -5.5, 8.5, PickRadius());
         var sphere4Bounds = sphere4Shape.BoundingBox;
 
         // Mining Asteroid — small body below the ecliptic
-        var sphere5Shape = new SphereRegionShape(5.5, 3.5, -6.5, 1);
+        var sphere5Shape = new SphereRegionShape(5.5, 3.5, -6.5, PickRadius());
         var sphere5Bounds = sphere5Shape.BoundingBox;
 
         // Distant Star — large, far away in X and Z
-        var sphere6Shape = new SphereRegionShape(22.5, 0.5, 16.5, 5);
+        var sphere6Shape = new SphereRegionShape(22.5, 0.5, 16.5, PickRadius());
         var sphere6Bounds = sphere6Shape.BoundingBox;
 
         // Galaxy and SolarSystem bounds cover all spheres and the space between them
@@ -644,6 +660,12 @@ public sealed class GameSession
         var spawnAddress = SegmentAddress.Origin;
         spatial.ActivateSegment(spawnAddress);
 
+        // Pre-create empty dig state for every sphere so it's ready when the player digs
+        var allBodies = new[] { body1, body2, body3, body4, body5, body6 };
+        var digStates = new Dictionary<Guid, VoxelDigState>();
+        foreach (var body in allBodies)
+            digStates[body.Id] = new VoxelDigState();
+
         // Preload neighbour segments so edge collision can sample across boundaries
         spatial.PreloadNeighbours(spawnAddress);
 
@@ -654,7 +676,7 @@ public sealed class GameSession
         content.World.Player.X = size / 2 + 0.5f;
         content.World.Player.Y = size / 2 + 0.5f;
 
-        return new GameSession(
+        var session = new GameSession(
             characterId,
             config,
             content.Map,
@@ -673,6 +695,11 @@ public sealed class GameSession
             Spatial = spatial,
             SegmentContent = content
         };
+
+        foreach (var (id, state) in digStates)
+            session.SphereDigStates[id] = state;
+
+        return session;
     }
 
     private static void PlaceDoors(TileMap tileMap, TileLayer tileLayer, DensityMap densityMap, float doorDurability, int layerDepth)

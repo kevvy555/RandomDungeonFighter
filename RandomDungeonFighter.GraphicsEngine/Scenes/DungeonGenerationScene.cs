@@ -24,8 +24,10 @@ public sealed class DungeonGenerationScene : BaseScene
     private LabelStyle _font28Style;
     private LabelStyle _font48Style;
 
-    // Segment size selector buttons
-    private AtlasTextButton[] _segmentSizeButtons;
+    // Segment size and planet size slider labels
+    private Label _segmentSizeValue;
+    private Label _minPlanetSizeValue;
+    private Label _maxPlanetSizeValue;
 
     // Region name text fields
     private TextField _galaxyNameField;
@@ -125,7 +127,7 @@ public sealed class DungeonGenerationScene : BaseScene
         // ===== CONTENT ROW: [Universe + Sliders] [Room Types] =====
         var contentRow = new Table();
 
-        var leftPanel = CreateLeftPanel(skin, buttonStyle, mainBorder);
+        var leftPanel = CreateLeftPanel(skin, mainBorder);
         contentRow.Add(leftPanel).SetExpandY().Fill().SetMinWidth(700);
 
         var roomTypesBox = CreateRoomTypesPanel(skin, mainBorder);
@@ -152,7 +154,7 @@ public sealed class DungeonGenerationScene : BaseScene
         mainTable.Add(buttonBar).Fill();
     }
 
-    private Table CreateLeftPanel(Skin skin, TextButtonStyle buttonStyle, NinePatchDrawable border)
+    private Table CreateLeftPanel(Skin skin, NinePatchDrawable border)
     {
         var box = new Table();
         box.Pad(15).PadTop(25);
@@ -165,25 +167,19 @@ public sealed class DungeonGenerationScene : BaseScene
         box.Add(universeTitle).Left();
         box.Row().SetPadTop(10);
 
-        // Segment size selector
-        var segSizeRow = new Table();
-        var segLabel = new Label("Segment Size:", _font22Style);
-        segLabel.SetColor(Color.LightGray);
-        segSizeRow.Add(segLabel).Right().SetPadRight(10);
+        var sliderStyle = skin.Get<SliderStyle>();
 
-        _segmentSizeButtons = new AtlasTextButton[SegmentSize.AllowedSizes.Length];
-        for (var i = 0; i < SegmentSize.AllowedSizes.Length; i++)
-        {
-            var size = SegmentSize.AllowedSizes[i];
-            var idx = i;
-            var btn = new AtlasTextButton(size.ToString(), buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: true);
-            btn.IsChecked = idx == _controller.SegmentSizeIndex;
-            btn.OnClicked += _ => SelectSegmentSize(idx);
-            _segmentSizeButtons[i] = btn;
-            segSizeRow.Add(btn).SetMinWidth(60).SetMinHeight(32).SetPadRight(4);
-        }
+        // Segment size slider (discrete steps: 8, 16, 32, 64, 128, 256)
+        AddSliderRow(box, sliderStyle, "Segment Size", _controller.SegmentSizeIndex, 0, SegmentSize.AllowedSizes.Length - 1,
+            v => _controller.SetSegmentSizeIndex((int)v), out _segmentSizeValue,
+            i => SegmentSize.AllowedSizes[i].ToString());
 
-        box.Add(segSizeRow).Left();
+        // Planet size sliders (1–10; when min == max all planets are the same size)
+        AddSliderRow(box, sliderStyle, "Min Planet Size", _controller.MinPlanetSize, 1, 10,
+            v => _controller.SetMinPlanetSize((int)v), out _minPlanetSizeValue);
+        AddSliderRow(box, sliderStyle, "Max Planet Size", _controller.MaxPlanetSize, 1, 10,
+            v => _controller.SetMaxPlanetSize((int)v), out _maxPlanetSizeValue);
+
         box.Row().SetPadTop(10);
 
         // Region names
@@ -203,8 +199,6 @@ public sealed class DungeonGenerationScene : BaseScene
         dungeonTitle.SetColor(Color.Gold);
         box.Add(dungeonTitle).Left();
         box.Row().SetPadTop(10);
-
-        var sliderStyle = skin.Get<SliderStyle>();
 
         AddSliderRow(box, sliderStyle, "Room Count", _controller.RoomCount, _controller.MinRoomCount, _controller.MaxRoomCount,
             v => _controller.SetRoomCount((int)v), out _roomCountValue);
@@ -247,13 +241,6 @@ public sealed class DungeonGenerationScene : BaseScene
         return box;
     }
 
-    private void SelectSegmentSize(int index)
-    {
-        _controller.SetSegmentSizeIndex(index);
-        for (var i = 0; i < _segmentSizeButtons.Length; i++)
-            _segmentSizeButtons[i].IsChecked = i == index;
-    }
-
     private void AddTextFieldRow(Table parent, TextFieldStyle style, string label, string initialValue, out TextField field)
     {
         var row = new Table();
@@ -270,7 +257,7 @@ public sealed class DungeonGenerationScene : BaseScene
         parent.Row().SetPadTop(6);
     }
 
-    private void AddSliderRow(Table parent, SliderStyle sliderStyle, string label, int initialValue, int min, int max, Action<float> onChanged, out Label valueLabel)
+    private void AddSliderRow(Table parent, SliderStyle sliderStyle, string label, int initialValue, int min, int max, Action<float> onChanged, out Label valueLabel, Func<int, string>? formatter = null)
     {
         var row = new Table();
 
@@ -282,7 +269,8 @@ public sealed class DungeonGenerationScene : BaseScene
         slider.SetValue(initialValue);
         row.Add(slider).Width(250).SetPadRight(10);
 
-        valueLabel = new Label(initialValue.ToString(), _font22Style);
+        var displayText = formatter != null ? formatter(initialValue) : initialValue.ToString();
+        valueLabel = new Label(displayText, _font22Style);
         valueLabel.SetColor(Color.Yellow);
         row.Add(valueLabel).Width(60).Left();
 
@@ -290,7 +278,7 @@ public sealed class DungeonGenerationScene : BaseScene
         slider.OnChanged += value =>
         {
             var intValue = (int)value;
-            capturedLabel.SetText(intValue.ToString());
+            capturedLabel.SetText(formatter != null ? formatter(intValue) : intValue.ToString());
             onChanged(intValue);
         };
 
