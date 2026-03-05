@@ -20,6 +20,7 @@ public sealed class VoxelDigState
     private readonly HashSet<(long X, long Y, long Z)> _dugVoxels = [];
     private readonly HashSet<(long GridPhi, long GridTheta)> _dugSurfaceGrid = [];
     private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
+    private readonly HashSet<(long X, long Y, long Z)> _stairsVoxels = [];
 
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => _dugVoxels.Count;
@@ -44,6 +45,16 @@ public sealed class VoxelDigState
     {
         _dugVoxels.Add((x, y, z));
         _shaftVoxels.Add((x, y, z));
+    }
+
+    /// <summary>Returns true if the voxel is a stair tile connecting two dungeon levels.</summary>
+    public bool IsStairs(long x, long y, long z) => _stairsVoxels.Contains((x, y, z));
+
+    /// <summary>Marks the voxel as a stair tile connecting two dungeon levels, and also marks it as dug.</summary>
+    public void SetStairs(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _stairsVoxels.Add((x, y, z));
     }
 
     /// <summary>Returns true if the surface grid cell has been dug.</summary>

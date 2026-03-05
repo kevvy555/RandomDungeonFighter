@@ -330,6 +330,8 @@ public sealed class DungeonGameScene : BaseScene
             _cameraPx.Y -= (float)(newSegment.SegY - prevSegment.SegY) * segSize * _tileSize;
         }
 
+        if (_input.WasPressed(InputAction.SpeedUp)) _sessionController.SpeedTilesPerSecond = Math.Min(40f, _sessionController.SpeedTilesPerSecond + 2f);
+        if (_input.WasPressed(InputAction.SpeedDown)) _sessionController.SpeedTilesPerSecond = Math.Max(2f, _sessionController.SpeedTilesPerSecond - 2f);
         if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
         if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
         if (_input.WasPressed(InputAction.ToggleDistanceField)) _showDistanceField = !_showDistanceField;
@@ -754,6 +756,38 @@ public sealed class DungeonGameScene : BaseScene
                             sb.Draw(tex, r, Color.White);
                         else
                             sb.Draw(_px, r, new Color(35, 35, 45));
+                    }
+                    else if (density <= -2.5f)
+                    {
+                        // Stair tile (density == -3): marble texture with depth tinting.
+                        // Tiles with stairs below are shown darker + 50% transparent (going down),
+                        // tiles with stairs above are shown lighter + 50% transparent (going up).
+                        var marbleTex = _tileVariants[5];
+                        var hasBelow = false;
+                        var hasAbove = false;
+                        var stairDigState = _sessionController.CurrentDigState;
+                        if (stairDigState is not null)
+                        {
+                            var stairSeg = _world.Player.Position.Segment;
+                            var stairSize = _sessionController.Session.Config.SegmentSizeTiles;
+                            var stairAbsX = stairSeg.SegX * stairSize + x;
+                            var stairAbsY = stairSeg.SegY * stairSize + y;
+                            var stairAbsZ = (long)Math.Round(_sessionController.ZSlice * stairSize);
+                            hasBelow = stairDigState.IsStairs(stairAbsX, stairAbsY, stairAbsZ - 1);
+                            hasAbove = stairDigState.IsStairs(stairAbsX, stairAbsY, stairAbsZ + 1);
+                        }
+
+                        var stairColor = (hasBelow, hasAbove) switch
+                        {
+                            (true, false) => new Color(80, 70, 60) * 0.5f,    // stairs below: darker + 50% transparent
+                            (false, true) => new Color(220, 210, 195) * 0.5f, // stairs above: lighter + 50% transparent
+                            _ => Color.White,                                   // column middle or standalone: full opacity
+                        };
+
+                        if (marbleTex is not null)
+                            sb.Draw(marbleTex, r, stairColor);
+                        else
+                            sb.Draw(_px, r, hasBelow ? new Color(80, 70, 60) * 0.5f : new Color(160, 150, 135));
                     }
                     else if (density <= -1.5f)
                     {

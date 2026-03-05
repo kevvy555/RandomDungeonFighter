@@ -65,7 +65,7 @@ public sealed class GameSessionController
 
     public int PlayerLayer => _playerLayer;
     public bool IsPlaying { get; set; } = true;
-    public float SpeedTilesPerSecond { get; set; } = 6f;
+    public float SpeedTilesPerSecond { get; set; } = 12f;
     public FacingDirection Facing { get; private set; } = FacingDirection.Down;
 
     /// <summary>True when the player is walking on a sphere surface (rolling-ball mode).</summary>
@@ -135,6 +135,9 @@ public sealed class GameSessionController
     /// <summary>Current velocity in space mode (segment-coordinate units per second).</summary>
     public (double VX, double VY, double VZ) SpaceVelocity => (_spaceVX, _spaceVY, _spaceVZ);
 
+    private float _stairTransitionCooldown;
+    private const float StairTransitionCooldownSecs = 0.6f;
+
     public GameSessionController(GameSession session, MultiplayerManager multiplayer)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
@@ -153,6 +156,9 @@ public sealed class GameSessionController
     {
         if (!IsPlaying)
             return;
+
+        if (_stairTransitionCooldown > 0f)
+            _stairTransitionCooldown -= deltaSeconds;
 
         // One-time check: activate surface mode when on a sphere
         if (!_surfaceModeChecked && Spatial is not null)
@@ -215,6 +221,11 @@ public sealed class GameSessionController
             _multiplayer.UpdateLocalPlayer(World.Player.Position);
             return;
         }
+
+        // When underground and standing on stair tiles, transition to the connected
+        // level when the player pushes against a wall on the stair column.
+        if (_undergroundMode && Spatial is not null && _stairTransitionCooldown <= 0f)
+            TryStairTransition(input);
 
         // Automatically transition Z level when walking into the sphere boundary
         // (disabled in underground mode where Z changes are explicit via dig/F key)
@@ -572,7 +583,9 @@ public sealed class GameSessionController
                 {
                     var absX = segAddr.SegX * size + x;
                     var absY = segAddr.SegY * size + y;
-                    if (digState.IsShaft(absX, absY, absZ))
+                    if (digState.IsStairs(absX, absY, absZ))
+                        map.At(x, y) = -3f; // stair tile (marble, connects dungeon levels)
+                    else if (digState.IsShaft(absX, absY, absZ))
                         map.At(x, y) = -2f; // shaft tile (can go up/down)
                     else if (digState.IsDug(absX, absY, absZ))
                         map.At(x, y) = -1f; // regular dug floor
@@ -1052,6 +1065,94 @@ public sealed class GameSessionController
             return TrySurfaceExit();
 
         return false;
+    }
+
+    /// <summary>
+    /// When the player is standing on a stair tile and pushes against a wall,
+    /// automatically transitions to the dungeon level at the far end of the stair column.
+    /// The target is found by scanning for the boundary where stair tiles end above or below.
+    /// </summary>
+    private bool TryStairTransition(InputState input)
+    {
+        if (!_undergroundMode) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var seg = World.Player.Position.Segment;
+        var px = (int)MathF.Floor(World.Player.X);
+        var py = (int)MathF.Floor(World.Player.Y);
+        var absX = seg.SegX * size + px;
+        var absY = seg.SegY * size + py;
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
+        if (!digState.IsStairs(absX, absY, absZ)) return false;
+
+        // Check if movement is blocked in the movement direction
+        var mdx = 0f;
+        var mdy = 0f;
+        if (input.Left) mdx -= 1;
+        if (input.Right) mdx += 1;
+        if (input.Up) mdy -= 1;
+        if (input.Down) mdy += 1;
+        if (mdx == 0 && mdy == 0) return false;
+
+        var len = MathF.Sqrt(mdx * mdx + mdy * mdy);
+        mdx /= len;
+        mdy /= len;
+
+        var probeX = World.Player.X + mdx * (World.Player.CollisionRadius + 0.5f);
+        var probeY = World.Player.Y + mdy * (World.Player.CollisionRadius + 0.5f);
+        if (World.IsWalkable(probeX, probeY)) return false;
+
+        // Scan for the lower endpoint of this stair column (decreasing absZ)
+        const int MaxScanSteps = 500;
+        long? lowerEndAbsZ = null;
+        for (var step = 1; step <= MaxScanSteps; step++)
+        {
+            if (!digState.IsStairs(absX, absY, absZ - step))
+            {
+                lowerEndAbsZ = absZ - step + 1;
+                break;
+            }
+        }
+
+        // Scan for the upper endpoint of this stair column (increasing absZ)
+        long? upperEndAbsZ = null;
+        for (var step = 1; step <= MaxScanSteps; step++)
+        {
+            if (!digState.IsStairs(absX, absY, absZ + step))
+            {
+                upperEndAbsZ = absZ + step - 1;
+                break;
+            }
+        }
+
+        // Choose the endpoint that differs from current Z (prefer the nearer one)
+        long? targetAbsZ = null;
+        var lowerValid = lowerEndAbsZ.HasValue && lowerEndAbsZ.Value != absZ;
+        var upperValid = upperEndAbsZ.HasValue && upperEndAbsZ.Value != absZ;
+
+        if (lowerValid && upperValid)
+        {
+            var lowerDist = absZ - lowerEndAbsZ!.Value;
+            var upperDist = upperEndAbsZ!.Value - absZ;
+            targetAbsZ = lowerDist <= upperDist ? lowerEndAbsZ : upperEndAbsZ;
+        }
+        else if (lowerValid)
+            targetAbsZ = lowerEndAbsZ;
+        else if (upperValid)
+            targetAbsZ = upperEndAbsZ;
+
+        if (!targetAbsZ.HasValue) return false;
+
+        var delta = (int)(targetAbsZ.Value - absZ);
+        if (!TryChangeZLevel(delta)) return false;
+
+        _stairTransitionCooldown = StairTransitionCooldownSecs;
+        DebugLog.Log($"[STAIRS] Transitioned from absZ={absZ} to absZ={targetAbsZ.Value} (delta={delta})");
+        return true;
     }
 
     /// <summary>

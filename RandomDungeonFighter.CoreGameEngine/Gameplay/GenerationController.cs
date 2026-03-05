@@ -6,17 +6,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 public sealed class GenerationController
 {
     private const int MinRoomCountValue = 1;
-    private const int MaxRoomCountValue = 100;
-    private const int MinRoomSizeValue = 4;
-    private const int MaxRoomSizeValue = 60;
+    private const int MaxRoomCountValue = 1000;
+    private const int MinRoomSizeValue = 1;
+    private const int MaxRoomSizeValue = 1000;
     private const int MinPassageWidthValue = 1;
     private const int MaxPassageWidthValue = 20;
-    private const int MinLevelCountValue = 2;
-    private const int MaxLevelCountValue = 10;
+    private const int MinLevelCountValue = 1;
+    private const int MaxLevelCountValue = 1000;
     private const int MinExtentValue = 1;
     private const int MaxExtentValue = 10;
     private const int MinMaxSegmentsValue = 1;
     private const int MaxMaxSegmentsValue = 1000;
+    private const int MinRoomSpacingValue = 1;
+    private const int MaxRoomSpacingValue = 1000;
 
     public const int SettingCount = 14;
 
@@ -28,6 +30,8 @@ public sealed class GenerationController
     public int RoomCount { get; private set; } = 20;
     public int MinRoomSize { get; private set; } = 8;
     public int MaxRoomSize { get; private set; } = 24;
+    public int MinRoomSpacing { get; private set; } = 10;
+    public int MaxRoomSpacing { get; private set; } = 100;
     public int MinPassageWidth { get; private set; } = 2;
     public int MaxPassageWidth { get; private set; } = 6;
     public int MinLevelCount { get; private set; } = 2;
@@ -72,6 +76,10 @@ public sealed class GenerationController
     public int MinLevelCountMax => MaxLevelCountValue;
     public int MaxLevelCountMin => MinLevelCountValue;
     public int MaxLevelCountMax => MaxLevelCountValue;
+    public int MinRoomSpacingMin => MinRoomSpacingValue;
+    public int MinRoomSpacingMax => MaxRoomSpacingValue;
+    public int MaxRoomSpacingMin => MinRoomSpacingValue;
+    public int MaxRoomSpacingMax => MaxRoomSpacingValue;
 
     // Extent min/max accessors
     public int ExtentMin => MinExtentValue;
@@ -152,6 +160,8 @@ public sealed class GenerationController
     public void SetRoomCount(int value) => RoomCount = value;
     public void SetMinRoomSize(int value) => MinRoomSize = value;
     public void SetMaxRoomSize(int value) => MaxRoomSize = value;
+    public void SetMinRoomSpacing(int value) => MinRoomSpacing = Math.Clamp(value, MinRoomSpacingValue, MaxRoomSpacingValue);
+    public void SetMaxRoomSpacing(int value) => MaxRoomSpacing = Math.Clamp(value, MinRoomSpacingValue, MaxRoomSpacingValue);
     public void SetMinPassageWidth(int value) => MinPassageWidth = value;
     public void SetMaxPassageWidth(int value) => MaxPassageWidth = value;
     public void SetMinLevelCount(int value) => MinLevelCount = value;
@@ -163,7 +173,7 @@ public sealed class GenerationController
     public void SetMaxDungeonLength(int value) => MaxDungeonLength = Math.Clamp(value, MinExtentValue, MaxExtentValue);
     public void SetMinDungeonHeight(int value) => MinDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
     public void SetMaxDungeonHeight(int value) => MaxDungeonHeight = Math.Clamp(value, MinExtentValue, MaxExtentValue);
-    public void SetMaxDungeonSegments(int value) => MaxDungeonSegments = Math.Clamp(value, MinMaxSegmentsValue, Math.Min(MaxMaxSegmentsValue, TotalPossibleSegments));
+    public void SetMaxDungeonSegments(int value) => MaxDungeonSegments = Math.Clamp(value, MinMaxSegmentsValue, MaxMaxSegmentsValue);
 
     public void SetMinPlanetSize(int value) => MinPlanetSize = Math.Clamp(value, 1, 10);
     public void SetMaxPlanetSize(int value) => MaxPlanetSize = Math.Clamp(value, 1, 10);
@@ -177,6 +187,8 @@ public sealed class GenerationController
             RoomCount: RoomCount,
             MinRoomSize: MinRoomSize,
             MaxRoomSize: MaxRoomSize,
+            MinRoomSpacing: MinRoomSpacing,
+            MaxRoomSpacing: MaxRoomSpacing,
             EnableCircles: EnableCircles,
             EnableSquares: EnableSquares,
             EnableRectangles: EnableRectangles,

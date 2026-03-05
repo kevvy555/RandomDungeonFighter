@@ -213,21 +213,28 @@ public static class SphereDungeonGenerator
                     var roomAbsX = centerAbsX + (long)(dist * Math.Cos(angle));
                     var roomAbsY = centerAbsY + (long)(dist * Math.Sin(angle));
 
-                    // Check overlap with existing rooms on this level
+                    // Check overlap and spacing with existing rooms on this level.
+                    // tooFar starts true when rooms already exist, cleared when any neighbor
+                    // is within MaxRoomSpacing so all placed rooms stay reachable.
                     var overlaps = false;
+                    var tooFar = roomsByLevel[li].Count > 0;
                     foreach (var existing in roomsByLevel[li])
                     {
-                        var dx = roomAbsX - existing.CenterAbsX;
-                        var dy = roomAbsY - existing.CenterAbsY;
-                        var minDist = Math.Max(halfW, halfH) + Math.Max(existing.HalfW, existing.HalfH) + 2;
-                        if (dx * dx + dy * dy < (long)minDist * minDist)
+                        var ndx = roomAbsX - existing.CenterAbsX;
+                        var ndy = roomAbsY - existing.CenterAbsY;
+                        var distSq = ndx * ndx + ndy * ndy;
+                        var minDist = Math.Max(halfW, halfH) + Math.Max(existing.HalfW, existing.HalfH) + config.MinRoomSpacing;
+                        var maxDist = Math.Max(halfW, halfH) + Math.Max(existing.HalfW, existing.HalfH) + config.MaxRoomSpacing;
+                        if (distSq < (long)minDist * minDist)
                         {
                             overlaps = true;
                             break;
                         }
+                        if (distSq <= (long)maxDist * maxDist)
+                            tooFar = false;
                     }
 
-                    if (!overlaps)
+                    if (!overlaps && !tooFar)
                     {
                         roomsByLevel[li].Add(new PlacedRoom(li, roomAbsX, roomAbsY, halfW, halfH, isCircle));
                         placed = true;
@@ -359,8 +366,8 @@ public static class SphereDungeonGenerator
         PlacedRoom roomA, PlacedRoom roomB)
     {
         var halfWidth = rng.Next(
-            Math.Max(1, config.MinPassageWidth / 2),
-            Math.Max(2, config.MaxPassageWidth / 2 + 1));
+            config.MinPassageWidth / 2,
+            Math.Max(config.MinPassageWidth / 2 + 1, config.MaxPassageWidth / 2 + 1));
 
         var x1 = roomA.CenterAbsX;
         var y1 = roomA.CenterAbsY;
@@ -494,7 +501,7 @@ public static class SphereDungeonGenerator
                     var sdy = worldY - sphere.CenterY;
                     if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
 
-                    digState.SetShaft(absX, absY, absZ);
+                    digState.SetStairs(absX, absY, absZ);
                 }
             }
         }
@@ -652,7 +659,7 @@ public static class SphereDungeonGenerator
                     var eDy = eWorldY - sphere.CenterY;
                     if (eDx * eDx + eDy * eDy > pXYRadiusSq) continue;
 
-                    digState.SetShaft(eAbsX, eAbsY, pAbsZ);
+                    digState.SetStairs(eAbsX, eAbsY, pAbsZ);
                 }
             }
 

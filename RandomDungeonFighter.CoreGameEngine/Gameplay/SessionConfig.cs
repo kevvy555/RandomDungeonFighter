@@ -7,6 +7,8 @@ public sealed record SessionConfig(
     int RoomCount = 20,
     int MinRoomSize = 8,
     int MaxRoomSize = 24,
+    int MinRoomSpacing = 10,
+    int MaxRoomSpacing = 100,
     bool EnableCircles = true,
     bool EnableSquares = true,
     bool EnableRectangles = true,

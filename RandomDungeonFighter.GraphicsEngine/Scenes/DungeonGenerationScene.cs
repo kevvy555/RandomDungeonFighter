@@ -39,6 +39,8 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _roomCountValue;
     private Label _minRoomSizeValue;
     private Label _maxRoomSizeValue;
+    private Label _minRoomSpacingValue;
+    private Label _maxRoomSpacingValue;
     private Label _minPassageValue;
     private Label _maxPassageValue;
     private Label _minLevelsValue;
@@ -206,6 +208,10 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMinRoomSize((int)v), out _minRoomSizeValue);
         AddSliderRow(box, sliderStyle, "Max Room Size", _controller.MaxRoomSize, _controller.MaxRoomSizeMin, _controller.MaxRoomSizeMax,
             v => _controller.SetMaxRoomSize((int)v), out _maxRoomSizeValue);
+        AddSliderRow(box, sliderStyle, "Min Room Spacing", _controller.MinRoomSpacing, _controller.MinRoomSpacingMin, _controller.MinRoomSpacingMax,
+            v => _controller.SetMinRoomSpacing((int)v), out _minRoomSpacingValue);
+        AddSliderRow(box, sliderStyle, "Max Room Spacing", _controller.MaxRoomSpacing, _controller.MaxRoomSpacingMin, _controller.MaxRoomSpacingMax,
+            v => _controller.SetMaxRoomSpacing((int)v), out _maxRoomSpacingValue);
         AddSliderRow(box, sliderStyle, "Min Passage", _controller.MinPassageWidth, _controller.MinPassageWidthMin, _controller.MinPassageWidthMax,
             v => _controller.SetMinPassageWidth((int)v), out _minPassageValue);
         AddSliderRow(box, sliderStyle, "Max Passage", _controller.MaxPassageWidth, _controller.MaxPassageWidthMin, _controller.MaxPassageWidthMax,
@@ -235,7 +241,7 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMinDungeonHeight((int)v), out _minDungeonHeightValue);
         AddSliderRow(box, sliderStyle, "Max Height", _controller.MaxDungeonHeight, _controller.ExtentMin, _controller.ExtentMax,
             v => _controller.SetMaxDungeonHeight((int)v), out _maxDungeonHeightValue);
-        AddSliderRow(box, sliderStyle, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.TotalPossibleSegments,
+        AddSliderRow(box, sliderStyle, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.MaxSegmentsMax,
             v => _controller.SetMaxDungeonSegments((int)v), out _maxDungeonSegmentsValue);
 
         return box;

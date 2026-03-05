@@ -27,5 +27,7 @@ public enum InputAction
     ToggleFloor,
     ToggleInteriorWalls,
     ToggleExteriorWalls,
-    TogglePlayer
+    TogglePlayer,
+    SpeedUp,
+    SpeedDown
 }
