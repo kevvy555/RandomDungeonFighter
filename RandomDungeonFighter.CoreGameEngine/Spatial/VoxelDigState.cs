@@ -37,6 +37,9 @@ public sealed class VoxelDigState
     /// <summary>Marks the voxel at the given absolute tile coordinates as dug out.</summary>
     public void SetDug(long x, long y, long z) => _dugVoxels.Add((x, y, z));
 
+    /// <summary>Removes a voxel from the dug set, reverting it to solid rock. Does not affect stair or shaft sets.</summary>
+    public void UndoDug(long x, long y, long z) => _dugVoxels.Remove((x, y, z));
+
     /// <summary>Returns true if the voxel is a vertical shaft tile (player can go up/down).</summary>
     public bool IsShaft(long x, long y, long z) => _shaftVoxels.Contains((x, y, z));
 

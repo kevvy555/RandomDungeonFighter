@@ -7,7 +7,7 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 
 /// <summary>
 /// Generates dungeon structures inside celestial body spheres by pre-populating
-/// a <see cref="VoxelDigState"/> with rooms, passages, vertical shafts, and surface entries.
+/// a <see cref="VoxelDigState"/> with rooms, passages, staircases, and surface entries.
 /// The existing underground rendering pipeline (<c>ApplyZSliceToMap</c>) then displays
 /// these pre-carved structures automatically — dug voxels appear as walkable floor,
 /// undug voxels remain solid rock.
@@ -19,8 +19,6 @@ public static class SphereDungeonGenerator
     private const double UsableRadiusFraction = 0.75;
     private const int RoomHeightHalf = 2;
     private const int BoundaryMargin = 4;
-    private const int ShaftRadius = 2;
-    private const int EntryShaftRadius = 4;
     private const int MaxPlacementAttempts = 20;
 
     private readonly record struct PlacedRoom(
@@ -84,11 +82,11 @@ public static class SphereDungeonGenerator
         for (var i = 0; i < levels.Count; i++)
             CarvePassagesForLevel(sphere, config, segSize, rng, digState, levels[i], roomsByLevel[i]);
 
-        // Phase 5: Vertical shafts between adjacent levels
-        CarveVerticalShafts(sphere, segSize, digState, levels, roomsByLevel);
+        // Phase 5: Horizontal staircases between adjacent levels
+        CarveInterLevelStairs(sphere, config, segSize, rng, digState, levels, roomsByLevel);
 
-        // Phase 6: Surface entries (radial shafts + surface grid overlay)
-        CarveSurfaceEntries(sphere, segSize, digState, levels, roomsByLevel, layout);
+        // Phase 6: Surface entries (staircase from surface + surface grid overlay)
+        CarveSurfaceEntries(sphere, config, segSize, rng, digState, levels, roomsByLevel, layout);
 
         layout.TotalVoxelsDug = digState.DugCount;
         return new GenerationResult(digState, layout);
@@ -436,17 +434,15 @@ public static class SphereDungeonGenerator
     }
 
     // ──────────────────────────────────────────────────────────────
-    //  Phase 5: Vertical shafts between adjacent levels
+    //  Phase 5: Horizontal staircases between adjacent levels
     // ──────────────────────────────────────────────────────────────
 
-    private static void CarveVerticalShafts(
-        SphereRegionShape sphere, int segSize,
-        VoxelDigState digState,
+    private static void CarveInterLevelStairs(
+        SphereRegionShape sphere, SessionConfig config, int segSize,
+        Random rng, VoxelDigState digState,
         List<SphereDungeonLayout.LevelInfo> levels,
         Dictionary<int, List<PlacedRoom>> roomsByLevel)
     {
-        var R = sphere.Radius;
-
         for (var li = 0; li < levels.Count - 1; li++)
         {
             var lowerLevel = levels[li];
@@ -457,44 +453,173 @@ public static class SphereDungeonGenerator
             if (lowerRooms.Count == 0 || upperRooms.Count == 0) continue;
 
             // Find closest pair of rooms between the two levels
-            PlacedRoom bestLower = default, bestUpper = default;
+            PlacedRoom bestUpper = default, bestLower = default;
             var bestDist = double.MaxValue;
 
-            foreach (var lower in lowerRooms)
             foreach (var upper in upperRooms)
+            foreach (var lower in lowerRooms)
             {
-                var dx = lower.CenterAbsX - upper.CenterAbsX;
-                var dy = lower.CenterAbsY - upper.CenterAbsY;
+                var dx = (double)(upper.CenterAbsX - lower.CenterAbsX);
+                var dy = (double)(upper.CenterAbsY - lower.CenterAbsY);
                 var dist = Math.Sqrt(dx * dx + dy * dy);
                 if (dist < bestDist)
                 {
                     bestDist = dist;
-                    bestLower = lower;
                     bestUpper = upper;
+                    bestLower = lower;
                 }
             }
 
-            // Shaft at midpoint of the two rooms
-            var shaftAbsX = (bestLower.CenterAbsX + bestUpper.CenterAbsX) / 2;
-            var shaftAbsY = (bestLower.CenterAbsY + bestUpper.CenterAbsY) / 2;
+            var deltaX = bestLower.CenterAbsX - bestUpper.CenterAbsX;
+            var deltaY = bestLower.CenterAbsY - bestUpper.CenterAbsY;
+            var dZ = upperLevel.AbsZ - lowerLevel.AbsZ;
+            if (dZ <= 0) continue;
 
-            var minZ = Math.Min(lowerLevel.AbsZ, upperLevel.AbsZ);
-            var maxZ = Math.Max(lowerLevel.AbsZ, upperLevel.AbsZ);
-
-            for (var absZ = minZ; absZ <= maxZ; absZ++)
+            // Stairs always run along a single cardinal axis (the one with the
+            // larger room-to-room delta) so they appear perfectly straight.
+            var stairAlongX = Math.Abs(deltaX) >= Math.Abs(deltaY);
+            double stairDirX, stairDirY;
+            if (stairAlongX)
             {
-                var worldZ = absZ / (double)segSize;
-                var dz = worldZ - sphere.CenterZ;
-                var xyRadiusSq = R * R - dz * dz;
-                if (xyRadiusSq <= 0) continue;
+                stairDirX = deltaX >= 0 ? 1.0 : -1.0;
+                stairDirY = 0.0;
+                if (deltaX == 0) stairDirX = rng.Next(2) == 0 ? 1.0 : -1.0;
+            }
+            else
+            {
+                stairDirX = 0.0;
+                stairDirY = deltaY >= 0 ? 1.0 : -1.0;
+                if (deltaY == 0) stairDirY = rng.Next(2) == 0 ? 1.0 : -1.0;
+            }
 
-                for (var dy = -ShaftRadius; dy <= ShaftRadius; dy++)
-                for (var dx = -ShaftRadius; dx <= ShaftRadius; dx++)
+            // Passage half-width (matches same-level passage sizing)
+            var halfWidth = rng.Next(
+                config.MinPassageWidth / 2,
+                Math.Max(config.MinPassageWidth / 2 + 1, config.MaxPassageWidth / 2 + 1));
+
+            // Distance along the stair axis between the two rooms
+            var axisDelta = stairAlongX ? Math.Abs(deltaX) : Math.Abs(deltaY);
+
+            // Staircase starts directly at the upper room — no pre-passage so no
+            // extra floor tiles appear at stair Z levels. Horizontal distance covers
+            // the full axis delta or at least one tile per Z step.
+            var stairHorizDist = Math.Max((long)dZ, (long)axisDelta);
+            var stairStartX = bestUpper.CenterAbsX;
+            var stairStartY = bestUpper.CenterAbsY;
+            var stairEndX = stairStartX + (long)(stairDirX * stairHorizDist);
+            var stairEndY = stairStartY + (long)(stairDirY * stairHorizDist);
+
+            // Staircase: axis-aligned, descending one Z per tread
+            CarveHorizontalStaircase(sphere, segSize, digState,
+                stairStartX, stairStartY, upperLevel.AbsZ,
+                stairEndX, stairEndY, lowerLevel.AbsZ,
+                halfWidth, stairDirX, stairDirY);
+
+            // Clear all non-stair dug tiles in a strip around the staircase
+            var interLevelClearMargin = Math.Max(bestUpper.HalfW, Math.Max(bestUpper.HalfH,
+                Math.Max(bestLower.HalfW, bestLower.HalfH))) + BoundaryMargin;
+            ClearNonStairTilesAlongStaircase(digState,
+                stairStartX, stairStartY, upperLevel.AbsZ,
+                stairEndX, stairEndY, lowerLevel.AbsZ,
+                halfWidth, stairDirX, stairDirY, interLevelClearMargin);
+
+            // Post-passage: L-shaped from stair end to lower room at lower Z only
+            // (no height padding prevents floor tiles appearing at stair tread Z levels).
+            CarveLShapedPassage(sphere, segSize, digState,
+                stairEndX, stairEndY,
+                bestLower.CenterAbsX, bestLower.CenterAbsY,
+                lowerLevel.AbsZ, halfWidth, rng.Next(2) == 0, false);
+        }
+    }
+
+    /// <summary>
+    /// Carves an L-shaped passage (two axis-aligned runs with a 90° corner) from
+    /// (x1,y1) to (x2,y2) at a fixed Z level.
+    /// When <paramref name="heightPadded"/> is true (default) the passage is carved
+    /// at Z ± 1 to match room and corridor height. Pass false for stair connections
+    /// where the extra Z layers would create floor tiles at adjacent stair tread levels.
+    /// </summary>
+    private static void CarveLShapedPassage(
+        SphereRegionShape sphere, int segSize, VoxelDigState digState,
+        long x1, long y1, long x2, long y2,
+        long levelAbsZ, int halfWidth, bool horizontalFirst,
+        bool heightPadded = true)
+    {
+        var R = sphere.Radius;
+        var dzMin = heightPadded ? -1 : 0;
+        var dzMax = heightPadded ? 1 : 0;
+        for (var dz = dzMin; dz <= dzMax; dz++)
+        {
+            var absZ = levelAbsZ + dz;
+            var worldZ = absZ / (double)segSize;
+            var dzSphere = worldZ - sphere.CenterZ;
+            var xyRadiusSq = R * R - dzSphere * dzSphere;
+            if (xyRadiusSq <= 0) continue;
+
+            if (horizontalFirst)
+            {
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y1, halfWidth, absZ, xyRadiusSq);
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x2, halfWidth, absZ, xyRadiusSq);
+            }
+            else
+            {
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x1, halfWidth, absZ, xyRadiusSq);
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y2, halfWidth, absZ, xyRadiusSq);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Carves a straight staircase that descends one Z level at a time along
+    /// a single cardinal axis (dirX/dirY must be axis-aligned: one component ±1,
+    /// the other 0). Each Z level gets a tread (horizontal strip of stair tiles)
+    /// whose length is proportional to the total horizontal distance divided by
+    /// the Z span.
+    /// </summary>
+    private static void CarveHorizontalStaircase(
+        SphereRegionShape sphere, int segSize, VoxelDigState digState,
+        long startAbsX, long startAbsY, long upperAbsZ,
+        long endAbsX, long endAbsY, long lowerAbsZ,
+        int halfWidth, double dirX, double dirY)
+    {
+        var R = sphere.Radius;
+        var perpX = -dirY;
+        var perpY = dirX;
+
+        var dZ = upperAbsZ - lowerAbsZ;
+        if (dZ <= 0) return;
+
+        var totalDx = (double)(endAbsX - startAbsX);
+        var totalDy = (double)(endAbsY - startAbsY);
+        var totalHorizDist = Math.Sqrt(totalDx * totalDx + totalDy * totalDy);
+        if (totalHorizDist < 1) totalHorizDist = 1;
+
+        // Fixed integer tread length so every tread has the same tile width.
+        var stepTiles = Math.Max(1, (int)Math.Ceiling(totalHorizDist / dZ));
+
+        for (var zStep = 0; zStep < dZ; zStep++)
+        {
+            var absZ = upperAbsZ - zStep;
+
+            var iStart = zStep * stepTiles;
+            var iEnd   = iStart + stepTiles - 1;
+
+            var worldZ = absZ / (double)segSize;
+            var dzSphere = worldZ - sphere.CenterZ;
+            var xyRadiusSq = R * R - dzSphere * dzSphere;
+            if (xyRadiusSq <= 0) continue;
+
+            for (var d = iStart; d <= iEnd; d++)
+            {
+                var t = (double)d / totalHorizDist;
+                var cx = startAbsX + (long)Math.Round(totalDx * t);
+                var cy = startAbsY + (long)Math.Round(totalDy * t);
+
+                for (var w = -halfWidth; w <= halfWidth; w++)
                 {
-                    if (dx * dx + dy * dy > ShaftRadius * ShaftRadius) continue;
+                    var absX = cx + (long)Math.Round(perpX * w);
+                    var absY = cy + (long)Math.Round(perpY * w);
 
-                    var absX = shaftAbsX + dx;
-                    var absY = shaftAbsY + dy;
                     var worldX = (absX + 0.5) / segSize;
                     var worldY = (absY + 0.5) / segSize;
                     var sdx = worldX - sphere.CenterX;
@@ -507,13 +632,61 @@ public static class SphereDungeonGenerator
         }
     }
 
+    /// <summary>
+    /// Removes all non-stair dug tiles in a generous strip around the staircase at
+    /// every tread Z level. This ensures no room floor or passage tiles appear
+    /// alongside the stairs — only the staircase itself is visible at those Z levels.
+    /// </summary>
+    private static void ClearNonStairTilesAlongStaircase(
+        VoxelDigState digState,
+        long startAbsX, long startAbsY, long upperAbsZ,
+        long endAbsX, long endAbsY, long lowerAbsZ,
+        int halfWidth, double dirX, double dirY, int clearMargin)
+    {
+        var dZ = upperAbsZ - lowerAbsZ;
+        if (dZ <= 0) return;
+
+        var totalDx = (double)(endAbsX - startAbsX);
+        var totalDy = (double)(endAbsY - startAbsY);
+        var totalHorizDist = Math.Sqrt(totalDx * totalDx + totalDy * totalDy);
+        if (totalHorizDist < 1) totalHorizDist = 1;
+
+        var stepTiles = Math.Max(1, (int)Math.Ceiling(totalHorizDist / dZ));
+        var perpX = -dirY;
+        var perpY = dirX;
+        var clearHalfWidth = halfWidth + clearMargin;
+
+        for (var zStep = 0; zStep < dZ; zStep++)
+        {
+            var absZ = upperAbsZ - zStep;
+            var iStart = zStep * stepTiles;
+            var iEnd = iStart + stepTiles - 1;
+
+            for (var d = iStart; d <= iEnd; d++)
+            {
+                var t = (double)d / totalHorizDist;
+                var cx = startAbsX + (long)Math.Round(totalDx * t);
+                var cy = startAbsY + (long)Math.Round(totalDy * t);
+
+                for (var w = -clearHalfWidth; w <= clearHalfWidth; w++)
+                {
+                    var absX = cx + (long)Math.Round(perpX * w);
+                    var absY = cy + (long)Math.Round(perpY * w);
+
+                    if (!digState.IsStairs(absX, absY, absZ))
+                        digState.UndoDug(absX, absY, absZ);
+                }
+            }
+        }
+    }
+
     // ──────────────────────────────────────────────────────────────
     //  Phase 6: Surface entries
     // ──────────────────────────────────────────────────────────────
 
     private static void CarveSurfaceEntries(
-        SphereRegionShape sphere, int segSize,
-        VoxelDigState digState,
+        SphereRegionShape sphere, SessionConfig config, int segSize,
+        Random rng, VoxelDigState digState,
         List<SphereDungeonLayout.LevelInfo> levels,
         Dictionary<int, List<PlacedRoom>> roomsByLevel,
         SphereDungeonLayout layout)
@@ -535,8 +708,8 @@ public static class SphereDungeonGenerator
         var surfaceY = sphere.CenterY + R * entryNy;
         var surfaceZ = sphere.CenterZ + R * entryNz;
 
-        // Find the dungeon level closest to the entry Z so the shaft connects
-        // to the uppermost level (the first one the player reaches when entering).
+        // Find the dungeon level closest to the entry Z so the staircase connects
+        // to the nearest level (the first one the player reaches when entering).
         var closestLevelIdx = 0;
         var closestZDist = double.MaxValue;
         for (var li = 0; li < levels.Count; li++)
@@ -584,15 +757,10 @@ public static class SphereDungeonGenerator
 
         {
             var (room, level) = (bestRoom, bestLevel);
-            var worldX = (room.CenterAbsX + 0.5) / segSize;
-            var worldY = (room.CenterAbsY + 0.5) / segSize;
-            var worldZ = level.WorldZ;
 
-            for (var gdy = -EntryShaftRadius; gdy <= EntryShaftRadius; gdy++)
-            for (var gdx = -EntryShaftRadius; gdx <= EntryShaftRadius; gdx++)
+            for (var gdy = 0; gdy <= 1; gdy++)
+            for (var gdx = 0; gdx <= 1; gdx++)
             {
-                if (gdx * gdx + gdy * gdy > EntryShaftRadius * EntryShaftRadius) continue;
-
                 var gPhi = gridPhiCenter + gdx;
                 var gTheta = gridThetaCenter + gdy;
 
@@ -619,48 +787,95 @@ public static class SphereDungeonGenerator
                 digState.SetSurfaceDug(gPhi, gTheta, absX, absY, absZ);
             }
 
-            // Carve radial shaft from best room to surface
-            var shaftDist = Math.Sqrt(
-                (surfaceX - worldX) * (surfaceX - worldX) +
-                (surfaceY - worldY) * (surfaceY - worldY) +
-                (surfaceZ - worldZ) * (surfaceZ - worldZ));
-            var shaftSteps = Math.Max(1, (int)(shaftDist * segSize));
+            // Carve axis-aligned staircase from surface inward to the target room.
+            // Stairs run along a single cardinal axis; L-shaped passages handle
+            // the 90° connection to the room if needed.
+            var surfaceAbsX = (long)Math.Floor(surfaceX * segSize);
+            var surfaceAbsY = (long)Math.Floor(surfaceY * segSize);
+            var surfaceAbsZ = (long)Math.Round(surfaceZ * segSize);
+            var roomAbsZ = level.AbsZ;
 
-            for (var s = 0; s <= shaftSteps; s++)
+            // Determine upper/lower Z endpoints
+            long entryUpperZ, entryLowerZ;
+            long upperStartX, upperStartY, lowerEndX, lowerEndY;
+            if (surfaceAbsZ >= roomAbsZ)
             {
-                var t = s / (double)shaftSteps;
-                var px = worldX + (surfaceX - worldX) * t;
-                var py = worldY + (surfaceY - worldY) * t;
-                var pz = worldZ + (surfaceZ - worldZ) * t;
+                entryUpperZ = surfaceAbsZ;
+                entryLowerZ = roomAbsZ;
+                upperStartX = surfaceAbsX;
+                upperStartY = surfaceAbsY;
+                lowerEndX = room.CenterAbsX;
+                lowerEndY = room.CenterAbsY;
+            }
+            else
+            {
+                entryUpperZ = roomAbsZ;
+                entryLowerZ = surfaceAbsZ;
+                upperStartX = room.CenterAbsX;
+                upperStartY = room.CenterAbsY;
+                lowerEndX = surfaceAbsX;
+                lowerEndY = surfaceAbsY;
+            }
 
-                // Must be inside sphere
-                var pdx = px - sphere.CenterX;
-                var pdy = py - sphere.CenterY;
-                var pdz = pz - sphere.CenterZ;
-                if (pdx * pdx + pdy * pdy + pdz * pdz > R * R) continue;
+            // Passage half-width for the entry staircase
+            var entryHalfWidth = rng.Next(
+                config.MinPassageWidth / 2,
+                Math.Max(config.MinPassageWidth / 2 + 1, config.MaxPassageWidth / 2 + 1));
 
-                var pAbsZ = (long)Math.Round(pz * segSize);
-                var pWorldZ = pAbsZ / (double)segSize;
-                var pDz = pWorldZ - sphere.CenterZ;
-                var pXYRadiusSq = R * R - pDz * pDz;
-                if (pXYRadiusSq <= 0) continue;
+            var entryDZ = entryUpperZ - entryLowerZ;
+            if (entryDZ > 0)
+            {
+                var eDeltaX = lowerEndX - upperStartX;
+                var eDeltaY = lowerEndY - upperStartY;
 
-                // Carve a small circle at this Z level
-                for (var edy = -EntryShaftRadius; edy <= EntryShaftRadius; edy++)
-                for (var edx = -EntryShaftRadius; edx <= EntryShaftRadius; edx++)
+                // Pick cardinal axis for the staircase
+                var entryAlongX = Math.Abs(eDeltaX) >= Math.Abs(eDeltaY);
+                double eDirX, eDirY;
+                if (entryAlongX)
                 {
-                    if (edx * edx + edy * edy > EntryShaftRadius * EntryShaftRadius) continue;
-
-                    var eAbsX = (long)Math.Floor(px * segSize) + edx;
-                    var eAbsY = (long)Math.Floor(py * segSize) + edy;
-                    var eWorldX = (eAbsX + 0.5) / segSize;
-                    var eWorldY = (eAbsY + 0.5) / segSize;
-                    var eDx = eWorldX - sphere.CenterX;
-                    var eDy = eWorldY - sphere.CenterY;
-                    if (eDx * eDx + eDy * eDy > pXYRadiusSq) continue;
-
-                    digState.SetStairs(eAbsX, eAbsY, pAbsZ);
+                    eDirX = eDeltaX >= 0 ? 1.0 : -1.0;
+                    eDirY = 0.0;
+                    if (eDeltaX == 0) eDirX = -1.0;
                 }
+                else
+                {
+                    eDirX = 0.0;
+                    eDirY = eDeltaY >= 0 ? 1.0 : -1.0;
+                    if (eDeltaY == 0) eDirY = 1.0;
+                }
+
+                var entryAxisDelta = entryAlongX ? Math.Abs(eDeltaX) : Math.Abs(eDeltaY);
+                var entryStairHorizDist = (long)Math.Max(entryDZ, entryAxisDelta);
+
+                // Staircase starts directly at the upper point — no pre-passage.
+                var eStairStartX = upperStartX;
+                var eStairStartY = upperStartY;
+                var eStairEndX = eStairStartX + (long)(eDirX * entryStairHorizDist);
+                var eStairEndY = eStairStartY + (long)(eDirY * entryStairHorizDist);
+
+                CarveHorizontalStaircase(sphere, segSize, digState,
+                    eStairStartX, eStairStartY, entryUpperZ,
+                    eStairEndX, eStairEndY, entryLowerZ,
+                    entryHalfWidth, eDirX, eDirY);
+
+                // Clear all non-stair dug tiles in a generous strip around the staircase
+                // so only stair tiles are visible at tread Z levels (no room floor or passage tiles).
+                var entryClearMargin = Math.Max(room.HalfW, room.HalfH) + BoundaryMargin;
+                ClearNonStairTilesAlongStaircase(digState,
+                    eStairStartX, eStairStartY, entryUpperZ,
+                    eStairEndX, eStairEndY, entryLowerZ,
+                    entryHalfWidth, eDirX, eDirY, entryClearMargin);
+
+                // Connecting passage at the room's main Z level (flat, no height padding)
+                // so the staircase endpoint reaches the room even with a perpendicular offset.
+                CarveLShapedPassage(sphere, segSize, digState,
+                    eStairEndX, eStairEndY,
+                    room.CenterAbsX, room.CenterAbsY,
+                    level.AbsZ, entryHalfWidth, true, false);
+            }
+            else
+            {
+                // Same Z level — staircase connects directly, no flat passage.
             }
 
             layout.SurfaceEntries.Add(new SphereDungeonLayout.EntryInfo(

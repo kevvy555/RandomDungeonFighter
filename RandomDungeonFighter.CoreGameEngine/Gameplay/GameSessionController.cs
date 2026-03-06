@@ -1068,9 +1068,14 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// When the player is standing on a stair tile and pushes against a wall,
-    /// automatically transitions to the dungeon level at the far end of the stair column.
-    /// The target is found by scanning for the boundary where stair tiles end above or below.
+    /// When the player is standing on a stair tile and moves toward the adjacent tread,
+    /// transitions exactly one Z level in the direction the stair descends or ascends.
+    /// The transition fires as soon as the probe point enters any tile that belongs to
+    /// the neighbouring tread (stairs at Z±1), regardless of whether that tile is a
+    /// wall at the current Z — this prevents the player from physically walking onto
+    /// the overlap zone that renders the adjacent tread's stair texture.
+    /// After transitioning the player is snapped to the probe tile's centre so they
+    /// start on the first walkable tile of the new tread.
     /// </summary>
     private bool TryStairTransition(InputState input)
     {
@@ -1089,7 +1094,6 @@ public sealed class GameSessionController
 
         if (!digState.IsStairs(absX, absY, absZ)) return false;
 
-        // Check if movement is blocked in the movement direction
         var mdx = 0f;
         var mdy = 0f;
         if (input.Left) mdx -= 1;
@@ -1104,54 +1108,34 @@ public sealed class GameSessionController
 
         var probeX = World.Player.X + mdx * (World.Player.CollisionRadius + 0.5f);
         var probeY = World.Player.Y + mdy * (World.Player.CollisionRadius + 0.5f);
-        if (World.IsWalkable(probeX, probeY)) return false;
 
-        // Scan for the lower endpoint of this stair column (decreasing absZ)
-        const int MaxScanSteps = 500;
-        long? lowerEndAbsZ = null;
-        for (var step = 1; step <= MaxScanSteps; step++)
-        {
-            if (!digState.IsStairs(absX, absY, absZ - step))
-            {
-                lowerEndAbsZ = absZ - step + 1;
-                break;
-            }
-        }
+        // Fire as soon as the probe tile is part of the adjacent tread (stairs at Z±1),
+        // covering both the overlap zone (walkable at current Z) and the hard wall
+        // at the tread boundary (non-walkable at current Z).
+        var wallAbsX = seg.SegX * size + (long)MathF.Floor(probeX);
+        var wallAbsY = seg.SegY * size + (long)MathF.Floor(probeY);
 
-        // Scan for the upper endpoint of this stair column (increasing absZ)
-        long? upperEndAbsZ = null;
-        for (var step = 1; step <= MaxScanSteps; step++)
-        {
-            if (!digState.IsStairs(absX, absY, absZ + step))
-            {
-                upperEndAbsZ = absZ + step - 1;
-                break;
-            }
-        }
+        var canGoDown = digState.IsStairs(wallAbsX, wallAbsY, absZ - 1);
+        var canGoUp   = digState.IsStairs(wallAbsX, wallAbsY, absZ + 1);
 
-        // Choose the endpoint that differs from current Z (prefer the nearer one)
-        long? targetAbsZ = null;
-        var lowerValid = lowerEndAbsZ.HasValue && lowerEndAbsZ.Value != absZ;
-        var upperValid = upperEndAbsZ.HasValue && upperEndAbsZ.Value != absZ;
+        if (!canGoDown && !canGoUp) return false;
 
-        if (lowerValid && upperValid)
-        {
-            var lowerDist = absZ - lowerEndAbsZ!.Value;
-            var upperDist = upperEndAbsZ!.Value - absZ;
-            targetAbsZ = lowerDist <= upperDist ? lowerEndAbsZ : upperEndAbsZ;
-        }
-        else if (lowerValid)
-            targetAbsZ = lowerEndAbsZ;
-        else if (upperValid)
-            targetAbsZ = upperEndAbsZ;
+        // Exactly one direction should be valid for a well-formed staircase.
+        var delta = canGoDown && !canGoUp ? -1 : canGoUp && !canGoDown ? 1 : 0;
+        if (delta == 0) return false;
 
-        if (!targetAbsZ.HasValue) return false;
-
-        var delta = (int)(targetAbsZ.Value - absZ);
         if (!TryChangeZLevel(delta)) return false;
 
+        // Snap to the centre of the probe tile so the player lands on the first
+        // walkable tile of the new tread rather than remaining behind the boundary.
+        var probeLocalX = Math.Clamp((int)MathF.Floor(probeX), 0, size - 1);
+        var probeLocalY = Math.Clamp((int)MathF.Floor(probeY), 0, size - 1);
+        World.Player.Position = new SpatialCoordinate(
+            World.Player.Position.Segment,
+            new LocalPosition(probeLocalX + 0.5f, probeLocalY + 0.5f, World.Player.Position.Local.Z));
+
         _stairTransitionCooldown = StairTransitionCooldownSecs;
-        DebugLog.Log($"[STAIRS] Transitioned from absZ={absZ} to absZ={targetAbsZ.Value} (delta={delta})");
+        DebugLog.Log($"[STAIRS] Transitioned Z by {delta} from absZ={absZ}");
         return true;
     }
 

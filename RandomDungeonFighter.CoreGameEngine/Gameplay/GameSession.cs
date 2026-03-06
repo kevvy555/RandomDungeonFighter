@@ -113,7 +113,7 @@ public sealed class GameSession
         "A_pixel_art_top-down_dungeon_floor_tile_features_w",
         "A_pixel_art_top-down_seamless_dungeon_floor_tile_f",
         "A_pixel_art_top-down_seamless_texture_of_stone_dun",
-        "MarbleTile"
+        "Stairs"
     ];
 
     public GameSession(

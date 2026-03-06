@@ -759,35 +759,12 @@ public sealed class DungeonGameScene : BaseScene
                     }
                     else if (density <= -2.5f)
                     {
-                        // Stair tile (density == -3): marble texture with depth tinting.
-                        // Tiles with stairs below are shown darker + 50% transparent (going down),
-                        // tiles with stairs above are shown lighter + 50% transparent (going up).
-                        var marbleTex = _tileVariants[5];
-                        var hasBelow = false;
-                        var hasAbove = false;
-                        var stairDigState = _sessionController.CurrentDigState;
-                        if (stairDigState is not null)
-                        {
-                            var stairSeg = _world.Player.Position.Segment;
-                            var stairSize = _sessionController.Session.Config.SegmentSizeTiles;
-                            var stairAbsX = stairSeg.SegX * stairSize + x;
-                            var stairAbsY = stairSeg.SegY * stairSize + y;
-                            var stairAbsZ = (long)Math.Round(_sessionController.ZSlice * stairSize);
-                            hasBelow = stairDigState.IsStairs(stairAbsX, stairAbsY, stairAbsZ - 1);
-                            hasAbove = stairDigState.IsStairs(stairAbsX, stairAbsY, stairAbsZ + 1);
-                        }
-
-                        var stairColor = (hasBelow, hasAbove) switch
-                        {
-                            (true, false) => new Color(80, 70, 60) * 0.5f,    // stairs below: darker + 50% transparent
-                            (false, true) => new Color(220, 210, 195) * 0.5f, // stairs above: lighter + 50% transparent
-                            _ => Color.White,                                   // column middle or standalone: full opacity
-                        };
-
-                        if (marbleTex is not null)
-                            sb.Draw(marbleTex, r, stairColor);
+                        // Stair tile (density == -3): plain stairs texture
+                        var stairsTex = _tileVariants[5];
+                        if (stairsTex is not null)
+                            sb.Draw(stairsTex, r, Color.White);
                         else
-                            sb.Draw(_px, r, hasBelow ? new Color(80, 70, 60) * 0.5f : new Color(160, 150, 135));
+                            sb.Draw(_px, r, Color.White);
                     }
                     else if (density <= -1.5f)
                     {
@@ -1991,7 +1968,7 @@ public sealed class DungeonGameScene : BaseScene
             _tileVariants[2] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w");
             _tileVariants[3] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f");
             _tileVariants[4] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun");
-            _tileVariants[5] = TryLoadTexture("Images/Tiles/RepeatingTiles/MarbleTile");
+            _tileVariants[5] = TryLoadTexture("Images/Tiles/Stairs");
         }
 
         _contour ??= new ContourRenderer(device);

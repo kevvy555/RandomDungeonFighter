@@ -12,6 +12,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
     public class AtlasTextButton : Button
     {
         public bool DebugShadow { get; set; }
+        public bool IsPressed => _mouseDown;
         private bool _shadowDebugLogged;
 
         private readonly Label _label;

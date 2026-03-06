@@ -770,6 +770,16 @@
 /processorParam:TextureFormat=Color
 /build:Images/Tiles/DoorTopRight.png
 
+#begin Images/Tiles/Stairs.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Stairs.png
+
 #begin Images/Characters/Dwarf_transparent.png
 /importer:TextureImporter
 /processor:TextureProcessor
