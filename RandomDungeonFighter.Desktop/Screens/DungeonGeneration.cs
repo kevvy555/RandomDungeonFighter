@@ -126,8 +126,8 @@ public sealed class DungeonGeneration : IScreen
 
         y = 130f;
 
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Room Count", _controller.RoomCount, _controller.MinRoomCount, _controller.MaxRoomCount, new Vector2(20, y), 0, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetRoomCount(_controlDrawer.GetSliderValue(_font, mouse, "Room Count", _controller.RoomCount, _controller.MinRoomCount, _controller.MaxRoomCount, new Vector2(20, y), _draggedSliderIndex, 0));
+        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Room Count", _controller.RoomCount, _controller.RoomCountMin, _controller.RoomCountMax, new Vector2(20, y), 0, _controller.SettingIndex, ref _draggedSliderIndex);
+        _controller.SetRoomCount(_controlDrawer.GetSliderValue(_font, mouse, "Room Count", _controller.RoomCount, _controller.RoomCountMin, _controller.RoomCountMax, new Vector2(20, y), _draggedSliderIndex, 0));
         y += 48;
         _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min Room Size", _controller.MinRoomSize, _controller.MinRoomSizeMin, _controller.MinRoomSizeMax, new Vector2(20, y), 1, _controller.SettingIndex, ref _draggedSliderIndex);
         _controller.SetMinRoomSize(_controlDrawer.GetSliderValue(_font, mouse, "Min Room Size", _controller.MinRoomSize, _controller.MinRoomSizeMin, _controller.MinRoomSizeMax, new Vector2(20, y), _draggedSliderIndex, 1));
@@ -141,32 +141,11 @@ public sealed class DungeonGeneration : IScreen
         _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max Passage", _controller.MaxPassageWidth, _controller.MaxPassageWidthMin, _controller.MaxPassageWidthMax, new Vector2(20, y), 4, _controller.SettingIndex, ref _draggedSliderIndex);
         _controller.SetMaxPassageWidth(_controlDrawer.GetSliderValue(_font, mouse, "Max Passage", _controller.MaxPassageWidth, _controller.MaxPassageWidthMin, _controller.MaxPassageWidthMax, new Vector2(20, y), _draggedSliderIndex, 4));
         y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min Levels", _controller.MinLevelCount, _controller.MinLevelCountMin, _controller.MinLevelCountMax, new Vector2(20, y), 5, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMinLevelCount(_controlDrawer.GetSliderValue(_font, mouse, "Min Levels", _controller.MinLevelCount, _controller.MinLevelCountMin, _controller.MinLevelCountMax, new Vector2(20, y), _draggedSliderIndex, 5));
+        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min Levels/Dng", _controller.MinDungeonLevels, _controller.MinDungeonLevelsMin, _controller.MinDungeonLevelsMax, new Vector2(20, y), 5, _controller.SettingIndex, ref _draggedSliderIndex);
+        _controller.SetMinDungeonLevels(_controlDrawer.GetSliderValue(_font, mouse, "Min Levels/Dng", _controller.MinDungeonLevels, _controller.MinDungeonLevelsMin, _controller.MinDungeonLevelsMax, new Vector2(20, y), _draggedSliderIndex, 5));
         y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max Levels", _controller.MaxLevelCount, _controller.MaxLevelCountMin, _controller.MaxLevelCountMax, new Vector2(20, y), 6, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMaxLevelCount(_controlDrawer.GetSliderValue(_font, mouse, "Max Levels", _controller.MaxLevelCount, _controller.MaxLevelCountMin, _controller.MaxLevelCountMax, new Vector2(20, y), _draggedSliderIndex, 6));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min D.Width", _controller.MinDungeonWidth, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 7, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMinDungeonWidth(_controlDrawer.GetSliderValue(_font, mouse, "Min D.Width", _controller.MinDungeonWidth, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 7));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max D.Width", _controller.MaxDungeonWidth, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 8, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMaxDungeonWidth(_controlDrawer.GetSliderValue(_font, mouse, "Max D.Width", _controller.MaxDungeonWidth, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 8));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min D.Length", _controller.MinDungeonLength, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 9, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMinDungeonLength(_controlDrawer.GetSliderValue(_font, mouse, "Min D.Length", _controller.MinDungeonLength, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 9));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max D.Length", _controller.MaxDungeonLength, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 10, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMaxDungeonLength(_controlDrawer.GetSliderValue(_font, mouse, "Max D.Length", _controller.MaxDungeonLength, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 10));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Min D.Height", _controller.MinDungeonHeight, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 11, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMinDungeonHeight(_controlDrawer.GetSliderValue(_font, mouse, "Min D.Height", _controller.MinDungeonHeight, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 11));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max D.Height", _controller.MaxDungeonHeight, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), 12, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMaxDungeonHeight(_controlDrawer.GetSliderValue(_font, mouse, "Max D.Height", _controller.MaxDungeonHeight, _controller.ExtentMin, _controller.ExtentMax, new Vector2(20, y), _draggedSliderIndex, 12));
-        y += 48;
-        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.TotalPossibleSegments, new Vector2(20, y), 13, _controller.SettingIndex, ref _draggedSliderIndex);
-        _controller.SetMaxDungeonSegments(_controlDrawer.GetSliderValue(_font, mouse, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.TotalPossibleSegments, new Vector2(20, y), _draggedSliderIndex, 13));
+        _controlDrawer.DrawSlider(spriteBatch, _font, mouse, "Max Levels/Dng", _controller.MaxDungeonLevels, _controller.MaxDungeonLevelsMin, _controller.MaxDungeonLevelsMax, new Vector2(20, y), 6, _controller.SettingIndex, ref _draggedSliderIndex);
+        _controller.SetMaxDungeonLevels(_controlDrawer.GetSliderValue(_font, mouse, "Max Levels/Dng", _controller.MaxDungeonLevels, _controller.MaxDungeonLevelsMin, _controller.MaxDungeonLevelsMax, new Vector2(20, y), _draggedSliderIndex, 6));
         y += 60;
         _controlDrawer.DrawLabel(spriteBatch, _font, "Room Types", new Vector2(20, y));
         y += 28;

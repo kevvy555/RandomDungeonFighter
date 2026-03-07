@@ -2,6 +2,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RandomDungeonFighter.Application.DungeonGen;
 
@@ -16,16 +17,19 @@ public static class SphereDungeonGenerator
 {
     public readonly record struct GenerationResult(VoxelDigState DigState, SphereDungeonLayout Layout);
 
-    private const double UsableRadiusFraction = 0.75;
+    private const double UsableRadiusFraction = 1.0;
     private const int RoomHeightHalf = 2;
     private const int BoundaryMargin = 4;
     private const int MaxPlacementAttempts = 20;
+    private const int DungeonIsolationDistance = 10;
+    private const int MaxDungeonPlacementRetries = 50;
 
     private readonly record struct PlacedRoom(
         int LevelIndex,
         long CenterAbsX, long CenterAbsY,
         int HalfW, int HalfH,
-        bool IsCircle);
+        bool IsCircle,
+        int DungeonIndex);
 
     public static GenerationResult Generate(
         SphereRegionShape sphere,
@@ -37,16 +41,19 @@ public static class SphereDungeonGenerator
         var digState = new VoxelDigState();
         var layout = new SphereDungeonLayout();
         var R = sphere.Radius;
-        var usableR = R * UsableRadiusFraction;
 
-        // Phase 1: Allocate levels (horizontal Z slices within the sphere)
-        var levelCount = rng.Next(
-            Math.Max(1, config.MinLevelCount),
-            Math.Max(2, config.MaxLevelCount + 1));
-        var levels = AllocateLevels(sphere, segSize, usableR, levelCount);
-        layout.Levels.AddRange(levels);
+        // Segment allocation — determine which segments are eligible for dungeon content
+        var allocation = SegmentAllocation.Compute(sphere, config, segSize, rng);
+        foreach (var seg in allocation.AllocatedSegments)
+            layout.AllocatedSegments.Add(seg);
 
-        if (levels.Count == 0)
+        // Compute the allowed Z-slice range (absolute tile coordinates)
+        var sphereMinAbsZ = (long)Math.Ceiling((sphere.CenterZ - R) * segSize);
+        var sphereMaxAbsZ = (long)Math.Floor((sphere.CenterZ + R) * segSize);
+        var minAbsZ = config.MinLevel != 0 ? Math.Max(config.MinLevel, sphereMinAbsZ) : sphereMinAbsZ;
+        var maxAbsZ = config.MaxLevel != 0 ? Math.Min(config.MaxLevel, sphereMaxAbsZ) : sphereMaxAbsZ;
+
+        if (maxAbsZ <= minAbsZ)
             return new GenerationResult(digState, layout);
 
         // Scale room sizes to fit the sphere
@@ -57,54 +64,121 @@ public static class SphereDungeonGenerator
         if (effectiveMinRadius > effectiveMaxRadius)
             effectiveMinRadius = effectiveMaxRadius;
 
-        // Phase 2: Place rooms per level (weighted by cross-section area)
-        var roomsByLevel = PlaceRooms(
-            sphere, config, segSize, rng, levels,
-            effectiveMinRadius, effectiveMaxRadius);
+        // Determine dungeon count
+        var dungeonCount = rng.Next(
+            Math.Max(1, config.MinDungeonCount),
+            Math.Max(2, config.MaxDungeonCount + 1));
 
-        // Ensure every level has at least one room (fallback at cross-section center)
-        var centerAbsX = (long)Math.Floor(sphere.CenterX * segSize);
-        var centerAbsY = (long)Math.Floor(sphere.CenterY * segSize);
-        for (var i = 0; i < levels.Count; i++)
+        // Track all placed rooms across all dungeons for isolation checks
+        var allPreviousDungeonRooms = new List<List<PlacedRoom>>();
+
+        for (var di = 0; di < dungeonCount; di++)
         {
-            if (roomsByLevel[i].Count == 0)
+            // Per-dungeon level count
+            var dungeonLevelCount = rng.Next(
+                Math.Max(1, config.MinDungeonLevels),
+                Math.Max(2, config.MaxDungeonLevels + 1));
+
+            // Phase 1: Allocate levels for this dungeon within the allowed Z range
+            var levels = AllocateLevelsForDungeon(
+                sphere, segSize, minAbsZ, maxAbsZ, dungeonLevelCount, allocation, di);
+
+            if (levels.Count == 0)
+                continue;
+
+            // Phase 2: Place rooms per level (weighted by cross-section area)
+            var roomsByLevel = PlaceRooms(
+                sphere, config, segSize, rng, levels,
+                effectiveMinRadius, effectiveMaxRadius,
+                allocation, allPreviousDungeonRooms, di);
+
+            // Ensure every level has at least one room (fallback at cross-section center)
+            var centerAbsX = (long)Math.Floor(sphere.CenterX * segSize);
+            var centerAbsY = (long)Math.Floor(sphere.CenterY * segSize);
+            for (var i = 0; i < levels.Count; i++)
             {
-                var fallbackRadius = Math.Min(3, effectiveMinRadius);
-                roomsByLevel[i].Add(new PlacedRoom(i, centerAbsX, centerAbsY, fallbackRadius, fallbackRadius, true));
+                if (roomsByLevel[i].Count == 0)
+                {
+                    var fallbackRadius = Math.Min(3, effectiveMinRadius);
+                    var fallbackRoom = new PlacedRoom(i, centerAbsX, centerAbsY, fallbackRadius, fallbackRadius, true, di);
+                    if (!IsTooCloseToExistingDungeons(fallbackRoom, allPreviousDungeonRooms))
+                        roomsByLevel[i].Add(fallbackRoom);
+                }
             }
+
+            // Collect all rooms for this dungeon for future isolation checks
+            var dungeonAllRooms = new List<PlacedRoom>();
+            foreach (var kvp in roomsByLevel)
+                dungeonAllRooms.AddRange(kvp.Value);
+
+            if (dungeonAllRooms.Count == 0)
+                continue;
+
+            allPreviousDungeonRooms.Add(dungeonAllRooms);
+
+            // Add level and room metadata to layout
+            layout.Levels.AddRange(levels);
+
+            // Phase 3: Carve rooms into dig state
+            for (var i = 0; i < levels.Count; i++)
+                CarveRoomsForLevel(sphere, segSize, digState, levels[i], roomsByLevel[i], layout, allocation, di);
+
+            // Phase 4: Connect rooms with passages per level (MST + extra loops)
+            for (var i = 0; i < levels.Count; i++)
+                CarvePassagesForLevel(sphere, config, segSize, rng, digState, levels[i], roomsByLevel[i], allocation);
+
+            // Phase 5: Horizontal staircases between adjacent levels
+            CarveInterLevelStairs(sphere, config, segSize, rng, digState, levels, roomsByLevel, allocation);
+
+            // Phase 6: Surface entries (staircase from surface + surface grid overlay)
+            CarveSurfaceEntries(sphere, config, segSize, rng, digState, levels, roomsByLevel, layout, allocation, di);
+
+            layout.Dungeons.Add(new SphereDungeonLayout.DungeonInfo(di, levels.Count, dungeonAllRooms.Count));
         }
-
-        // Phase 3: Carve rooms into dig state
-        for (var i = 0; i < levels.Count; i++)
-            CarveRoomsForLevel(sphere, segSize, digState, levels[i], roomsByLevel[i], layout);
-
-        // Phase 4: Connect rooms with passages per level (MST + extra loops)
-        for (var i = 0; i < levels.Count; i++)
-            CarvePassagesForLevel(sphere, config, segSize, rng, digState, levels[i], roomsByLevel[i]);
-
-        // Phase 5: Horizontal staircases between adjacent levels
-        CarveInterLevelStairs(sphere, config, segSize, rng, digState, levels, roomsByLevel);
-
-        // Phase 6: Surface entries (staircase from surface + surface grid overlay)
-        CarveSurfaceEntries(sphere, config, segSize, rng, digState, levels, roomsByLevel, layout);
 
         layout.TotalVoxelsDug = digState.DugCount;
         return new GenerationResult(digState, layout);
     }
 
     // ──────────────────────────────────────────────────────────────
-    //  Phase 1: Level allocation
+    //  Dungeon isolation check
     // ──────────────────────────────────────────────────────────────
 
-    private static List<SphereDungeonLayout.LevelInfo> AllocateLevels(
-        SphereRegionShape sphere, int segSize, double usableR, int levelCount)
+    /// <summary>
+    /// Returns true if the candidate room is too close (less than
+    /// <see cref="DungeonIsolationDistance"/> tiles edge-to-edge) to any room
+    /// in a previously generated dungeon.
+    /// </summary>
+    private static bool IsTooCloseToExistingDungeons(
+        PlacedRoom candidate,
+        List<List<PlacedRoom>> previousDungeonRooms)
+    {
+        foreach (var dungeonRooms in previousDungeonRooms)
+        foreach (var existing in dungeonRooms)
+        {
+            var dx = candidate.CenterAbsX - existing.CenterAbsX;
+            var dy = candidate.CenterAbsY - existing.CenterAbsY;
+            var distSq = dx * dx + dy * dy;
+            var minDist = Math.Max(candidate.HalfW, candidate.HalfH)
+                        + Math.Max(existing.HalfW, existing.HalfH)
+                        + DungeonIsolationDistance;
+            if (distSq < (long)minDist * minDist)
+                return true;
+        }
+
+        return false;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Phase 1: Level allocation (per-dungeon)
+    // ──────────────────────────────────────────────────────────────
+
+    private static List<SphereDungeonLayout.LevelInfo> AllocateLevelsForDungeon(
+        SphereRegionShape sphere, int segSize,
+        long minAbsZ, long maxAbsZ, int levelCount,
+        SegmentAllocation allocation, int dungeonIndex)
     {
         var levels = new List<SphereDungeonLayout.LevelInfo>(levelCount);
-
-        var minWorldZ = sphere.CenterZ - usableR;
-        var maxWorldZ = sphere.CenterZ + usableR;
-        var minAbsZ = (long)Math.Ceiling(minWorldZ * segSize);
-        var maxAbsZ = (long)Math.Floor(maxWorldZ * segSize);
 
         var availableRange = maxAbsZ - minAbsZ;
         if (availableRange < 1) return levels;
@@ -125,7 +199,20 @@ public static class SphereDungeonGenerator
             var xyRadiusTiles = Math.Sqrt(xyRadiusSq) * segSize;
             if (xyRadiusTiles < BoundaryMargin + 4) continue;
 
-            levels.Add(new SphereDungeonLayout.LevelInfo(levels.Count, absZ, worldZ, xyRadiusTiles));
+            // Verify that at least one allocated segment covers this Z
+            var segZ = (long)Math.Floor(worldZ);
+            var hasAllocatedSegment = false;
+            var bbox = sphere.BoundingBox;
+            for (var sy = bbox.Min.SegY; sy <= bbox.Max.SegY && !hasAllocatedSegment; sy++)
+            for (var sx = bbox.Min.SegX; sx <= bbox.Max.SegX && !hasAllocatedSegment; sx++)
+            {
+                if (allocation.IsSegmentAllocated(new SegmentAddress(sx, sy, segZ)))
+                    hasAllocatedSegment = true;
+            }
+
+            if (!hasAllocatedSegment) continue;
+
+            levels.Add(new SphereDungeonLayout.LevelInfo(levels.Count, absZ, worldZ, xyRadiusTiles, dungeonIndex));
         }
 
         return levels;
@@ -138,7 +225,10 @@ public static class SphereDungeonGenerator
     private static Dictionary<int, List<PlacedRoom>> PlaceRooms(
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, List<SphereDungeonLayout.LevelInfo> levels,
-        int minRoomRadius, int maxRoomRadius)
+        int minRoomRadius, int maxRoomRadius,
+        SegmentAllocation allocation,
+        List<List<PlacedRoom>> previousDungeonRooms,
+        int dungeonIndex)
     {
         var roomsByLevel = new Dictionary<int, List<PlacedRoom>>();
         for (var i = 0; i < levels.Count; i++)
@@ -165,7 +255,7 @@ public static class SphereDungeonGenerator
         {
             var level = levels[li];
             var weight = level.CrossSectionRadiusTiles * level.CrossSectionRadiusTiles / totalArea;
-            var roomsForLevel = Math.Max(1, (int)Math.Round(config.RoomCount * weight));
+            var roomsForLevel = Math.Max(1, (int)Math.Round(Math.Max(config.MinRoomCount, config.RoomCount) * weight));
             var availableRadius = level.CrossSectionRadiusTiles - BoundaryMargin;
             if (availableRadius < minRoomRadius + 2) continue;
 
@@ -211,9 +301,17 @@ public static class SphereDungeonGenerator
                     var roomAbsX = centerAbsX + (long)(dist * Math.Cos(angle));
                     var roomAbsY = centerAbsY + (long)(dist * Math.Sin(angle));
 
+                    var candidate = new PlacedRoom(li, roomAbsX, roomAbsY, halfW, halfH, isCircle, dungeonIndex);
+
+                    // Verify room centre is in an allocated segment
+                    if (!allocation.IsTileInAllocatedSegment(roomAbsX, roomAbsY, level.AbsZ, segSize))
+                        continue;
+
+                    // Check isolation from other dungeons
+                    if (IsTooCloseToExistingDungeons(candidate, previousDungeonRooms))
+                        continue;
+
                     // Check overlap and spacing with existing rooms on this level.
-                    // tooFar starts true when rooms already exist, cleared when any neighbor
-                    // is within MaxRoomSpacing so all placed rooms stay reachable.
                     var overlaps = false;
                     var tooFar = roomsByLevel[li].Count > 0;
                     foreach (var existing in roomsByLevel[li])
@@ -234,7 +332,7 @@ public static class SphereDungeonGenerator
 
                     if (!overlaps && !tooFar)
                     {
-                        roomsByLevel[li].Add(new PlacedRoom(li, roomAbsX, roomAbsY, halfW, halfH, isCircle));
+                        roomsByLevel[li].Add(candidate);
                         placed = true;
                     }
                 }
@@ -251,7 +349,8 @@ public static class SphereDungeonGenerator
     private static void CarveRoomsForLevel(
         SphereRegionShape sphere, int segSize,
         VoxelDigState digState, SphereDungeonLayout.LevelInfo level,
-        List<PlacedRoom> rooms, SphereDungeonLayout layout)
+        List<PlacedRoom> rooms, SphereDungeonLayout layout,
+        SegmentAllocation allocation, int dungeonIndex)
     {
         foreach (var room in rooms)
         {
@@ -263,19 +362,20 @@ public static class SphereDungeonGenerator
 
             layout.Rooms.Add(new SphereDungeonLayout.RoomInfo(
                 room.LevelIndex, room.CenterAbsX, room.CenterAbsY,
-                Math.Max(room.HalfW, room.HalfH), shape));
+                Math.Max(room.HalfW, room.HalfH), shape, dungeonIndex));
 
             for (var dz = -RoomHeightHalf; dz <= RoomHeightHalf; dz++)
             {
                 var absZ = level.AbsZ + dz;
-                CarveRoomFootprint(sphere, segSize, digState, room, absZ);
+                CarveRoomFootprint(sphere, segSize, digState, room, absZ, allocation);
             }
         }
     }
 
     private static void CarveRoomFootprint(
         SphereRegionShape sphere, int segSize,
-        VoxelDigState digState, PlacedRoom room, long absZ)
+        VoxelDigState digState, PlacedRoom room, long absZ,
+        SegmentAllocation allocation)
     {
         var R = sphere.Radius;
         var worldZ = absZ / (double)segSize;
@@ -292,12 +392,15 @@ public static class SphereDungeonGenerator
             var absX = room.CenterAbsX + dx;
             var absY = room.CenterAbsY + dy;
 
-            // Verify inside sphere (same convention as ApplyZSliceToMap)
+            // Verify inside sphere
             var worldX = (absX + 0.5) / segSize;
             var worldY = (absY + 0.5) / segSize;
             var sdx = worldX - sphere.CenterX;
             var sdy = worldY - sphere.CenterY;
             if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
+
+            // Verify tile is in an allocated segment
+            if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
 
             digState.SetDug(absX, absY, absZ);
         }
@@ -310,7 +413,8 @@ public static class SphereDungeonGenerator
     private static void CarvePassagesForLevel(
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, VoxelDigState digState,
-        SphereDungeonLayout.LevelInfo level, List<PlacedRoom> rooms)
+        SphereDungeonLayout.LevelInfo level, List<PlacedRoom> rooms,
+        SegmentAllocation allocation)
     {
         if (rooms.Count < 2) return;
 
@@ -341,7 +445,7 @@ public static class SphereDungeonGenerator
 
             if (bestFrom < 0 || bestTo < 0) break;
 
-            CarvePassage(sphere, config, segSize, rng, digState, level, rooms[bestFrom], rooms[bestTo]);
+            CarvePassage(sphere, config, segSize, rng, digState, level, rooms[bestFrom], rooms[bestTo], allocation);
             connected.Add(bestTo);
             unconnected.Remove(bestTo);
         }
@@ -353,7 +457,7 @@ public static class SphereDungeonGenerator
             var a = rng.Next(rooms.Count);
             var b = rng.Next(rooms.Count);
             if (a != b)
-                CarvePassage(sphere, config, segSize, rng, digState, level, rooms[a], rooms[b]);
+                CarvePassage(sphere, config, segSize, rng, digState, level, rooms[a], rooms[b], allocation);
         }
     }
 
@@ -361,7 +465,8 @@ public static class SphereDungeonGenerator
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, VoxelDigState digState,
         SphereDungeonLayout.LevelInfo level,
-        PlacedRoom roomA, PlacedRoom roomB)
+        PlacedRoom roomA, PlacedRoom roomB,
+        SegmentAllocation allocation)
     {
         var halfWidth = rng.Next(
             config.MinPassageWidth / 2,
@@ -386,20 +491,21 @@ public static class SphereDungeonGenerator
 
             if (horizontalFirst)
             {
-                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y1, halfWidth, absZ, xyRadiusSq);
-                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x2, halfWidth, absZ, xyRadiusSq);
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y1, halfWidth, absZ, xyRadiusSq, allocation);
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x2, halfWidth, absZ, xyRadiusSq, allocation);
             }
             else
             {
-                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x1, halfWidth, absZ, xyRadiusSq);
-                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y2, halfWidth, absZ, xyRadiusSq);
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x1, halfWidth, absZ, xyRadiusSq, allocation);
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y2, halfWidth, absZ, xyRadiusSq, allocation);
             }
         }
     }
 
     private static void CarveHorizontalRun(
         SphereRegionShape sphere, int segSize, VoxelDigState digState,
-        long minX, long maxX, long fixedY, int halfWidth, long absZ, double xyRadiusSq)
+        long minX, long maxX, long fixedY, int halfWidth, long absZ, double xyRadiusSq,
+        SegmentAllocation allocation)
     {
         for (var x = minX; x <= maxX; x++)
         for (var w = -halfWidth; w <= halfWidth; w++)
@@ -411,13 +517,15 @@ public static class SphereDungeonGenerator
             var dx = worldX - sphere.CenterX;
             var dy = worldY - sphere.CenterY;
             if (dx * dx + dy * dy > xyRadiusSq) continue;
+            if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
             digState.SetDug(absX, absY, absZ);
         }
     }
 
     private static void CarveVerticalRun(
         SphereRegionShape sphere, int segSize, VoxelDigState digState,
-        long minY, long maxY, long fixedX, int halfWidth, long absZ, double xyRadiusSq)
+        long minY, long maxY, long fixedX, int halfWidth, long absZ, double xyRadiusSq,
+        SegmentAllocation allocation)
     {
         for (var y = minY; y <= maxY; y++)
         for (var w = -halfWidth; w <= halfWidth; w++)
@@ -429,6 +537,7 @@ public static class SphereDungeonGenerator
             var dx = worldX - sphere.CenterX;
             var dy = worldY - sphere.CenterY;
             if (dx * dx + dy * dy > xyRadiusSq) continue;
+            if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
             digState.SetDug(absX, absY, absZ);
         }
     }
@@ -441,7 +550,8 @@ public static class SphereDungeonGenerator
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, VoxelDigState digState,
         List<SphereDungeonLayout.LevelInfo> levels,
-        Dictionary<int, List<PlacedRoom>> roomsByLevel)
+        Dictionary<int, List<PlacedRoom>> roomsByLevel,
+        SegmentAllocation allocation)
     {
         for (var li = 0; li < levels.Count - 1; li++)
         {
@@ -475,8 +585,6 @@ public static class SphereDungeonGenerator
             var dZ = upperLevel.AbsZ - lowerLevel.AbsZ;
             if (dZ <= 0) continue;
 
-            // Stairs always run along a single cardinal axis (the one with the
-            // larger room-to-room delta) so they appear perfectly straight.
             var stairAlongX = Math.Abs(deltaX) >= Math.Abs(deltaY);
             double stairDirX, stairDirY;
             if (stairAlongX)
@@ -492,30 +600,23 @@ public static class SphereDungeonGenerator
                 if (deltaY == 0) stairDirY = rng.Next(2) == 0 ? 1.0 : -1.0;
             }
 
-            // Passage half-width (matches same-level passage sizing)
             var halfWidth = rng.Next(
                 config.MinPassageWidth / 2,
                 Math.Max(config.MinPassageWidth / 2 + 1, config.MaxPassageWidth / 2 + 1));
 
-            // Distance along the stair axis between the two rooms
             var axisDelta = stairAlongX ? Math.Abs(deltaX) : Math.Abs(deltaY);
 
-            // Staircase starts directly at the upper room — no pre-passage so no
-            // extra floor tiles appear at stair Z levels. Horizontal distance covers
-            // the full axis delta or at least one tile per Z step.
             var stairHorizDist = Math.Max((long)dZ, (long)axisDelta);
             var stairStartX = bestUpper.CenterAbsX;
             var stairStartY = bestUpper.CenterAbsY;
             var stairEndX = stairStartX + (long)(stairDirX * stairHorizDist);
             var stairEndY = stairStartY + (long)(stairDirY * stairHorizDist);
 
-            // Staircase: axis-aligned, descending one Z per tread
             CarveHorizontalStaircase(sphere, segSize, digState,
                 stairStartX, stairStartY, upperLevel.AbsZ,
                 stairEndX, stairEndY, lowerLevel.AbsZ,
-                halfWidth, stairDirX, stairDirY);
+                halfWidth, stairDirX, stairDirY, allocation);
 
-            // Clear all non-stair dug tiles in a strip around the staircase
             var interLevelClearMargin = Math.Max(bestUpper.HalfW, Math.Max(bestUpper.HalfH,
                 Math.Max(bestLower.HalfW, bestLower.HalfH))) + BoundaryMargin;
             ClearNonStairTilesAlongStaircase(digState,
@@ -523,12 +624,10 @@ public static class SphereDungeonGenerator
                 stairEndX, stairEndY, lowerLevel.AbsZ,
                 halfWidth, stairDirX, stairDirY, interLevelClearMargin);
 
-            // Post-passage: L-shaped from stair end to lower room at lower Z only
-            // (no height padding prevents floor tiles appearing at stair tread Z levels).
             CarveLShapedPassage(sphere, segSize, digState,
                 stairEndX, stairEndY,
                 bestLower.CenterAbsX, bestLower.CenterAbsY,
-                lowerLevel.AbsZ, halfWidth, rng.Next(2) == 0, false);
+                lowerLevel.AbsZ, halfWidth, rng.Next(2) == 0, false, allocation);
         }
     }
 
@@ -543,7 +642,7 @@ public static class SphereDungeonGenerator
         SphereRegionShape sphere, int segSize, VoxelDigState digState,
         long x1, long y1, long x2, long y2,
         long levelAbsZ, int halfWidth, bool horizontalFirst,
-        bool heightPadded = true)
+        bool heightPadded, SegmentAllocation allocation)
     {
         var R = sphere.Radius;
         var dzMin = heightPadded ? -1 : 0;
@@ -558,13 +657,13 @@ public static class SphereDungeonGenerator
 
             if (horizontalFirst)
             {
-                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y1, halfWidth, absZ, xyRadiusSq);
-                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x2, halfWidth, absZ, xyRadiusSq);
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y1, halfWidth, absZ, xyRadiusSq, allocation);
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x2, halfWidth, absZ, xyRadiusSq, allocation);
             }
             else
             {
-                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x1, halfWidth, absZ, xyRadiusSq);
-                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y2, halfWidth, absZ, xyRadiusSq);
+                CarveVerticalRun(sphere, segSize, digState, Math.Min(y1, y2), Math.Max(y1, y2), x1, halfWidth, absZ, xyRadiusSq, allocation);
+                CarveHorizontalRun(sphere, segSize, digState, Math.Min(x1, x2), Math.Max(x1, x2), y2, halfWidth, absZ, xyRadiusSq, allocation);
             }
         }
     }
@@ -580,7 +679,8 @@ public static class SphereDungeonGenerator
         SphereRegionShape sphere, int segSize, VoxelDigState digState,
         long startAbsX, long startAbsY, long upperAbsZ,
         long endAbsX, long endAbsY, long lowerAbsZ,
-        int halfWidth, double dirX, double dirY)
+        int halfWidth, double dirX, double dirY,
+        SegmentAllocation allocation)
     {
         var R = sphere.Radius;
         var perpX = -dirY;
@@ -594,7 +694,6 @@ public static class SphereDungeonGenerator
         var totalHorizDist = Math.Sqrt(totalDx * totalDx + totalDy * totalDy);
         if (totalHorizDist < 1) totalHorizDist = 1;
 
-        // Fixed integer tread length so every tread has the same tile width.
         var stepTiles = Math.Max(1, (int)Math.Ceiling(totalHorizDist / dZ));
 
         for (var zStep = 0; zStep < dZ; zStep++)
@@ -625,6 +724,7 @@ public static class SphereDungeonGenerator
                     var sdx = worldX - sphere.CenterX;
                     var sdy = worldY - sphere.CenterY;
                     if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
+                    if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
 
                     digState.SetStairs(absX, absY, absZ);
                 }
@@ -689,7 +789,8 @@ public static class SphereDungeonGenerator
         Random rng, VoxelDigState digState,
         List<SphereDungeonLayout.LevelInfo> levels,
         Dictionary<int, List<PlacedRoom>> roomsByLevel,
-        SphereDungeonLayout layout)
+        SphereDungeonLayout layout,
+        SegmentAllocation allocation, int dungeonIndex)
     {
         if (levels.Count == 0) return;
 
@@ -697,19 +798,13 @@ public static class SphereDungeonGenerator
         var tileUnit = 1.0 / segSize;
         var angStep = tileUnit / R;
 
-        // The player always spawns at theta=PI/2, phi=0 (equatorial, facing +X direction),
-        // matching InitializeSurfaceMode which sets _sphereTheta=PI/2, _spherePhi=0.
-        // Placing the single entry here means the gold marker appears directly at the
-        // player's starting tile (center of the surface map) — no searching required.
-        const double entryNx = 1.0; // sin(PI/2)*cos(0)
+        const double entryNx = 1.0;
         const double entryNy = 0.0;
-        const double entryNz = 0.0; // cos(PI/2)
+        const double entryNz = 0.0;
         var surfaceX = sphere.CenterX + R * entryNx;
         var surfaceY = sphere.CenterY + R * entryNy;
         var surfaceZ = sphere.CenterZ + R * entryNz;
 
-        // Find the dungeon level closest to the entry Z so the staircase connects
-        // to the nearest level (the first one the player reaches when entering).
         var closestLevelIdx = 0;
         var closestZDist = double.MaxValue;
         for (var li = 0; li < levels.Count; li++)
@@ -722,7 +817,6 @@ public static class SphereDungeonGenerator
             }
         }
 
-        // Pick the room on that level most aligned with the entry direction
         PlacedRoom bestRoom = default;
         var bestLevel = levels[closestLevelIdx];
         var bestDot = double.MinValue;
@@ -748,8 +842,6 @@ public static class SphereDungeonGenerator
 
         if (!found) return;
 
-        // theta = acos(entryNz=0) = PI/2, phi = atan2(0,1) = 0
-        // These match playerGridPhi=0 and playerGridTheta=floor((PI/2)/angStep) exactly.
         var theta = Math.PI / 2.0;
         var phi = 0.0;
         var gridPhiCenter = (long)Math.Floor(phi / angStep);
@@ -764,7 +856,6 @@ public static class SphereDungeonGenerator
                 var gPhi = gridPhiCenter + gdx;
                 var gTheta = gridThetaCenter + gdy;
 
-                // Compute 3D voxel for this grid cell (same as TryDigSurfaceTile)
                 var tilePhi = (gPhi + 0.5) * angStep;
                 var tileTheta = (gTheta + 0.5) * angStep;
                 var sinTT = Math.Sin(tileTheta);
@@ -787,15 +878,11 @@ public static class SphereDungeonGenerator
                 digState.SetSurfaceDug(gPhi, gTheta, absX, absY, absZ);
             }
 
-            // Carve axis-aligned staircase from surface inward to the target room.
-            // Stairs run along a single cardinal axis; L-shaped passages handle
-            // the 90° connection to the room if needed.
             var surfaceAbsX = (long)Math.Floor(surfaceX * segSize);
             var surfaceAbsY = (long)Math.Floor(surfaceY * segSize);
             var surfaceAbsZ = (long)Math.Round(surfaceZ * segSize);
             var roomAbsZ = level.AbsZ;
 
-            // Determine upper/lower Z endpoints
             long entryUpperZ, entryLowerZ;
             long upperStartX, upperStartY, lowerEndX, lowerEndY;
             if (surfaceAbsZ >= roomAbsZ)
@@ -817,7 +904,6 @@ public static class SphereDungeonGenerator
                 lowerEndY = surfaceAbsY;
             }
 
-            // Passage half-width for the entry staircase
             var entryHalfWidth = rng.Next(
                 config.MinPassageWidth / 2,
                 Math.Max(config.MinPassageWidth / 2 + 1, config.MaxPassageWidth / 2 + 1));
@@ -828,7 +914,6 @@ public static class SphereDungeonGenerator
                 var eDeltaX = lowerEndX - upperStartX;
                 var eDeltaY = lowerEndY - upperStartY;
 
-                // Pick cardinal axis for the staircase
                 var entryAlongX = Math.Abs(eDeltaX) >= Math.Abs(eDeltaY);
                 double eDirX, eDirY;
                 if (entryAlongX)
@@ -847,7 +932,6 @@ public static class SphereDungeonGenerator
                 var entryAxisDelta = entryAlongX ? Math.Abs(eDeltaX) : Math.Abs(eDeltaY);
                 var entryStairHorizDist = (long)Math.Max(entryDZ, entryAxisDelta);
 
-                // Staircase starts directly at the upper point — no pre-passage.
                 var eStairStartX = upperStartX;
                 var eStairStartY = upperStartY;
                 var eStairEndX = eStairStartX + (long)(eDirX * entryStairHorizDist);
@@ -856,32 +940,25 @@ public static class SphereDungeonGenerator
                 CarveHorizontalStaircase(sphere, segSize, digState,
                     eStairStartX, eStairStartY, entryUpperZ,
                     eStairEndX, eStairEndY, entryLowerZ,
-                    entryHalfWidth, eDirX, eDirY);
+                    entryHalfWidth, eDirX, eDirY, allocation);
 
-                // Clear all non-stair dug tiles in a generous strip around the staircase
-                // so only stair tiles are visible at tread Z levels (no room floor or passage tiles).
                 var entryClearMargin = Math.Max(room.HalfW, room.HalfH) + BoundaryMargin;
                 ClearNonStairTilesAlongStaircase(digState,
                     eStairStartX, eStairStartY, entryUpperZ,
                     eStairEndX, eStairEndY, entryLowerZ,
                     entryHalfWidth, eDirX, eDirY, entryClearMargin);
 
-                // Connecting passage at the room's main Z level (flat, no height padding)
-                // so the staircase endpoint reaches the room even with a perpendicular offset.
                 CarveLShapedPassage(sphere, segSize, digState,
                     eStairEndX, eStairEndY,
                     room.CenterAbsX, room.CenterAbsY,
-                    level.AbsZ, entryHalfWidth, true, false);
-            }
-            else
-            {
-                // Same Z level — staircase connects directly, no flat passage.
+                    level.AbsZ, entryHalfWidth, true, false, allocation);
             }
 
             layout.SurfaceEntries.Add(new SphereDungeonLayout.EntryInfo(
                 (long)Math.Floor(surfaceX * segSize),
                 (long)Math.Floor(surfaceY * segSize),
-                (long)Math.Round(surfaceZ * segSize)));
+                (long)Math.Round(surfaceZ * segSize),
+                dungeonIndex));
         }
     }
 }

@@ -1,0 +1,414 @@
+{
+  "id": "e4do63id4rp-mmfz43hl",
+  "title": "V3",
+  "body": "This specification defines how a dungeon will be generated randomly",
+  "children": [
+    {
+      "id": "idw216jswed-mmfz43hl",
+      "title": "Corridors",
+      "body": "Corridors are random dungeon connectors used to link stairs, junctions and rooms.\n\nCorridors are always straight and never change direction. Direction changes only occur through junctions.\n\nCorridors are aligned to the dungeon tile grid and must follow one of four orientations: North, South, East or West.\n\nCorridors have a random length between 1-1000 tiles.\n\nCorridors have a random width between 1-20 tiles.\n\nEvery corridor can have doors linked to it, between 0-100.\n\nDoors can be placed on either corridor wall or the corridor end caps.\n\nA corridor will randomly have either a room or a junction linked to it which will be based off a configurable percentage JunctionRoomChancePercentage where:\n0% = always room\n100% = always junction.",
+      "children": [
+        {
+          "id": "lozjw7e4w1-mmfz43hl",
+          "title": "Corridor Doors",
+          "body": "A doorway can be between 1 - 10 tiles wide.\n\nA doorway must never be wider than the corridor length.\n\nA corridor can never have more doorways than its potential length.\n\nDoorways will be placed randomly on corridor walls or end caps.\n\nA doorway will be 1 tile deep.\n\nA doorway must be connected to its corridor.\n\nDoorways cannot overlap each other.\n\nDoorways must maintain a minimum spacing defined by MinimumDoorSpacingTiles.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "8r36cga0elh-mmfz43hl",
+          "title": "Corridor Types",
+          "body": "Corridors may optionally be assigned a type which can influence gameplay, generation weighting or decoration.\n\nExamples include:\nStandard Corridor\nTrap Corridor\nDecorated Corridor\nCollapsed Corridor",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:02:34.542Z"
+    },
+    {
+      "id": "ntdu2db8vwd-mmfz43hl",
+      "title": "Junctions",
+      "body": "Junctions are connectors between corridors, rooms and stairs.\n\nThey are always square.\n\nThey match the width and height of the corridor they are linked to.\n\nThey never have doors on them.\n\nThere are eight variants.",
+      "children": [
+        {
+          "id": "noxudphgo5i-mmfz43hl",
+          "title": "Cross Junction",
+          "body": "Can have four corridors connected to it.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "dk1buoivqa7-mmfz43hl",
+          "title": "T-Junction",
+          "body": "Can have three corridors connected to it.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "k65f7tq3atf-mmfz43hl",
+          "title": "Right Turn",
+          "body": "Can have two corridors connected to it and will always go right.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "7c8mueqzpq5-mmfz43hl",
+          "title": "Left Turn",
+          "body": "Can have two corridors connected to it and will always go left.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "mqhvtd9w0hs-mmfz43hl",
+          "title": "Room Stairs",
+          "body": "This junction appears in a room and has one connector to a set of stairs.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "86o5kgue9se-mmfz43hl",
+          "title": "Corridor to Stairs",
+          "body": "This will link this dungeon level to another dungeon level.\n\nCan have one corridor connected to it and one stairs connected to it.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "a90rg2xmk26-mmfz43hl",
+          "title": "Dungeon Entrance Stairs",
+          "body": "This is the first junction where the dungeon starts.\n\nIt can have one corridor connected to it.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "xi677zdswe-mmfz43hl",
+          "title": "Dead End",
+          "body": "A dead end has just one connector on it.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "w9eaq1fq83j-mmfz8w1r",
+          "title": "Junction Chance",
+          "body": "We should be able to adjust the chance that a junction type is generated.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:04:22.018Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:26:59.436Z"
+    },
+    {
+      "id": "gjmliamy75-mmfz43hl",
+      "title": "Stairs",
+      "body": "Stairs are used to link dungeon levels together.\n\nStairs will be the same width as the corridor they are connected to.\n\nStairs can vary in length.\n\nStairs can have two stairs connected to them.\n\nStairs never have doors.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-03-07T06:59:51.849Z"
+    },
+    {
+      "id": "4hn2rp739f9-mmfz43hl",
+      "title": "Rooms",
+      "body": "Rooms are always linked to by a door or corridor.\n\nRooms can be four different shapes:\nRound\nSquare\nRectangle\nPolygon\n\nRooms can be random size between 1-1000 tiles.",
+      "children": [
+        {
+          "id": "gert52be8d8-mmfz43hl",
+          "title": "Room Dimensions",
+          "body": "Rectangular rooms define width and height separately.\n\nRoomWidth is configurable between 1-1000 tiles.\n\nRoomHeight is configurable between 1-1000 tiles.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "q0y33qc47wb-mmfz43hl",
+          "title": "Room Connections",
+          "body": "Any wall in the room can randomly have a door or corridor linked to it.\n\nAny door in a room will randomly lead to either another room or a corridor.\n\nIf the room leads to a corridor, the corridor always runs alongside the room.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "bkephb3u3qu-mmfz43hl",
+          "title": "Room Door Rules",
+          "body": "Room doors must respect the following configuration:\nMinDoorsPerRoom\nMaxDoorsPerRoom\nMinimumDoorSpacingTiles",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "zog3c2jn4wl-mmfz43hl",
+          "title": "Round Room Rules",
+          "body": "If a room is round then its doors will either be at north, east, south or west points.\n\nDoors on a round room will never be wider than the total tiles on the north, east, south or west points.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "q2grzrlr9w8-mmfz43hl",
+          "title": "Polygon Room Rules",
+          "body": "Polygon rooms use a configurable vertex count.\n\nPolygon room generation must support:\nMinVertices\nMaxVertices\n\nVertices are generated randomly around a centre point while maintaining valid non-intersecting geometry.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "8nffixncaw7-mmfz43hl",
+          "title": "Room Stairs",
+          "body": "Rooms can contain stairs randomly.\n\nRoom will never contain stairs if we have reached the maximum number of allowed dungeon levels.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "wvs2ztf36ep-mmfz43hl",
+          "title": "Room Types",
+          "body": "Rooms may optionally be assigned a type which influences gameplay, generation weighting or content.\n\nExamples include:\nNormal Room\nTreasure Room\nMonster Room\nBoss Room\nPuzzle Room",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "07ibhk28xwq-mmfzz42g",
+          "title": "Structure Spacing",
+          "body": "This specification defines spacing constraints between generated dungeon structures such as rooms, corridors and junctions.",
+          "children": [
+            {
+              "id": "7p16vzymvcg-mmfzz42g",
+              "title": "MinimumStructureSpacing",
+              "body": "Minimum number of tiles that must exist between any two generated structures (rooms, corridors or junctions).\n\nSpacing is measured edge-to-edge between structures.\n\nThis rule prevents walls or structures touching each other and helps maintain clear dungeon layout readability.\n\nConfiguration:\nMin/Max Room Spacing\nMinimumStructureSpacing",
+              "children": [],
+              "collapsed": false,
+              "completed": false,
+              "lastEdited": "2026-03-07T07:24:59.925Z"
+            },
+            {
+              "id": "uzxccklauwj-mmfzz42g",
+              "title": "Room Spacing",
+              "body": "Controls the minimum and maximum spacing allowed between generated rooms.",
+              "children": [
+                {
+                  "id": "tcgekvxr81c-mmfzz42g",
+                  "title": "MinRoomSpacing",
+                  "body": "Minimum allowed distance between rooms.\n\nMeasured edge-to-edge between room boundaries.\n\nEnsures rooms are not placed too closely together.\n\nConfiguration:\nMinRoomSpacing\n",
+                  "children": [],
+                  "collapsed": false,
+                  "completed": false,
+                  "lastEdited": "2026-03-07T07:26:18.057Z"
+                },
+                {
+                  "id": "qq7544ptqg-mmfzz42g",
+                  "title": "MaxRoomSpacing",
+                  "body": "Maximum allowed distance between rooms when generating connecting corridors.\n\nIf a room would be generated beyond this spacing constraint, the generator should instead attempt a nearer placement or convert the connection to a dead end.\n\nConfiguration:\nMaxRoomSpacing",
+                  "children": [],
+                  "collapsed": false,
+                  "completed": false,
+                  "lastEdited": "2026-03-07T07:25:49.545Z"
+                }
+              ],
+              "collapsed": false,
+              "completed": false,
+              "lastEdited": "2026-03-07T07:23:58.936Z"
+            }
+          ],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:23:58.936Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:27:00.321Z"
+    },
+    {
+      "id": "obojt4c8ti-mmfz43hl",
+      "title": "Generation",
+      "body": "Using the concepts of corridors, junctions, rooms and stairs we can generate a dungeon.",
+      "children": [
+        {
+          "id": "5lfrq43mzw-mmfz43hl",
+          "title": "Generation Algorithm",
+          "body": "A dungeon always starts with a set of stairs.\n\nFrom the stairs we generate a corridor of random length based off the min max configuration.\n\nNext we generate any doors that corridor has based off the min max configuration.\n\nNext we generate a junction or room randomly using JunctionRoomChancePercentage, this will be placed at the end of the corridor.\n\nThe junction will have a number of outputs, unless it is a dead end which only has 1 output or it is a room where we will do normal room generation.\n\nOnce we have placed a junction, we need to generate each output from that with a corridor.\n\nFor any doors that were placed, we need to generate a room, which will follow room generation.\n\nWhen generating junctions if we have reached the maximum number of dungeon levels then stairs will never be picked.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "by5v3nlthhc-mmfz43hl",
+          "title": "Generation Queue Model",
+          "body": "Dungeon generation uses a queue based system.\n\nEach unresolved generation point such as a corridor end, room connection or junction output is added to the queue as a generation job.\n\nGeneration continues until the queue is empty or generation limits are reached.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "u3m964f4fh-mmfz43hl",
+          "title": "Completion",
+          "body": "Generation continues until we reach the maximum allowed rooms per dungeon.\n\nGeneration must also support a minimum rooms per dungeon value.\n\nWhen we generate our last room, this will have no doors.\n\nOnce the last room is generated we will check any junctions that have not been completed and complete them with dead ends.\n\nOnce generation of the dungeon is complete we will need to check if another dungeon level is allowed based off the Min/Max Dungeons Levels Configuration, if we have reached the maximum number of levels then generation is complete, if not then we need to generate the stairs to the next dungeon.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "k8q0skru4tm-mmfz43hl",
+          "title": "Stairs to next dungeon",
+          "body": "Based off min max levels between dungeon levels configuration we need to generate a set of stairs connected to the stairs that lead from the existing dungeon.\n\nStairs will be straight.\n\nThey will step down level by level so are not directly connected on a single level but span multiple levels.\n\nOnce all the stairs are generated then we will add a Corridor to Stairs junction and trigger generation of the next dungeon.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "1brb2nku2qu-mmfz43hl",
+          "title": "Overlap",
+          "body": "A room, corridor or junction will never overlap with another room, corridor or junction.\n\nWhen placing rooms if there is not enough space due to overlap detection then we should make the room smaller until it fits.\n\nWhen placing doors we should check if there is space next to it for a room or corridor, if not then do not place it.\n\nWhen we get overlap when trying to place a corridor then we should adjust its length, if fitment is not possible then place a dead end instead.\n\nIf we cannot place a junction because of overlap we should try another junction, if none fit then we convert it to a dead end.\n\nPlacement must also respect Min/Max Room spacing and MinimumStructureSpacing.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        },
+        {
+          "id": "fjzuy3woqat-mmfz43hl",
+          "title": "Stairs",
+          "body": "Every dungeon level will have 2 sets of stairs, one an entrance Dungeon Entrance Stairs and one that leads down to the next level using Corridor to Stairs or Room Stairs.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:27:00.980Z"
+    },
+    {
+      "id": "552tl26a2yt-mmfz43hl",
+      "title": "Placement System",
+      "body": "Procedural placement uses a retry system.",
+      "children": [
+        {
+          "id": "av6qn3b0brv-mmfz43hl",
+          "title": "Placement Attempts",
+          "body": "Every placement operation has a retry limit defined by MaxPlacementAttempts.\n\nIf placement fails after this limit then the structure should be converted into a dead end or skipped depending on the generation context.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T06:59:51.849Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:27:01.647Z"
+    },
+    {
+      "id": "aw0wt1uq247-mmfz43hl",
+      "title": "Connectivity Validation",
+      "body": "After generation completes the dungeon must be validated.\n\nValidation ensures:\nAll rooms are reachable from the dungeon entrance.\nAll stairs are reachable.\nNo isolated dungeon regions exist.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-03-07T06:59:51.849Z"
+    },
+    {
+      "id": "olyibeo3zl-mmfz43hl",
+      "title": "Dungeon Seed",
+      "body": "Dungeon generation must support a configurable random seed.\n\nProviding the same seed must reproduce the same dungeon layout.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-03-07T06:59:51.849Z"
+    },
+    {
+      "id": "322g5csrv45-mmfz43hl",
+      "title": "UI",
+      "body": "There are items which will need to be configured using the Dungeon Generator.",
+      "children": [
+        {
+          "id": "wmo9cwa5ae-mmfz43hl",
+          "title": "Doors",
+          "body": "Door count per corridor is configurable between 0-100, using a slider.\n\nDoor width is configurable between 1-10, using a slider.\n\nMinimumDoorSpacingTiles is configurable. 1-10, using a slider.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:14:23.430Z"
+        },
+        {
+          "id": "uhrzuyrygnl-mmfz43hl",
+          "title": "Corridors",
+          "body": "Corridor Length is configurable between 1-1000, using a slider.\n\nCorridor Width is configurable between 1-1000, using a slider.\n\nJunctionRoomChancePercentage is configurable between 0-100, using a slider.\n",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:14:09.665Z"
+        },
+        {
+          "id": "a0g8jy2g6u-mmfz43hl",
+          "title": "Dungeon",
+          "body": "Min/Max Dungeon Levels Configuration 1-1000, slider.\n\nMin rooms per dungeon is configurable. 1-1000, slider.\n\nMax rooms per dungeon is configurable. 1-1000, slider.\n\nMaxPlacementAttempts is configurable. 1- 100 slider\n\nDungeonSeed is configurable. Text box. Has default random number. Button to regen random seed.\n\nMin/Max Room Spacing  1-1000, slider. (already exists)\n\nMinimumStructureSpacing  1- 100 slider",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:26:21.397Z"
+        },
+        {
+          "id": "eqi4d3eq7v9-mmfzba7a",
+          "title": "Junction",
+          "body": "Junction chance configuration, these sliders are linked, these should total 100%, so the total should be shown below this set of sliders, once reach 100% then the user wil have to reduce one slider before they can increase another.\n\nCross Junction 1 - 100, slider\nT-Junction  1 - 100, slider\nRight Turn  1 - 100, slider\nLeft Turn  1 - 100, slider\nCorridor to Stairs 1 - 100, slider\nDead End  1 - 100, slider\n\nThese two sliders are independently configured.\n\nRoom Stairs Chance  1 - 100, slider\n",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:22:06.406Z"
+        },
+        {
+          "id": "hvxyt0up8n-mmfz43hl",
+          "title": "Rooms",
+          "body": "Room size is configurable between 1-1000, using a slider.\n\nMinDoorsPerRoom and MaxDoorsPerRoom are configurable. 1-1000, using a slider.\n\nPolygon room MinVertices and MaxVertices are configurable. 1-1000, using a slider.\n\nMin/Max RoomSpacing 1-100 , using a slider.\n",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-03-07T07:26:45.046Z"
+        }
+      ],
+      "collapsed": true,
+      "completed": false,
+      "lastEdited": "2026-03-07T07:27:02.706Z"
+    }
+  ],
+  "collapsed": false,
+  "completed": false,
+  "lastEdited": "2026-03-07T07:36:04.495Z"
+}

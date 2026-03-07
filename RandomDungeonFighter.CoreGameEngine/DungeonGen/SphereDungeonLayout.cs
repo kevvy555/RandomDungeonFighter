@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System.Collections.Generic;
 
 namespace RandomDungeonFighter.Application.DungeonGen;
@@ -12,17 +13,23 @@ public sealed class SphereDungeonLayout
 {
     public enum RoomShape { Circle, Square, Rectangle }
 
-    public readonly record struct LevelInfo(int Index, long AbsZ, double WorldZ, double CrossSectionRadiusTiles);
+    public readonly record struct LevelInfo(int Index, long AbsZ, double WorldZ, double CrossSectionRadiusTiles, int DungeonIndex = 0);
 
-    public readonly record struct RoomInfo(int LevelIndex, long CenterAbsX, long CenterAbsY, int RadiusTiles, RoomShape Shape);
+    public readonly record struct RoomInfo(int LevelIndex, long CenterAbsX, long CenterAbsY, int RadiusTiles, RoomShape Shape, int DungeonIndex = 0);
 
-    public readonly record struct EntryInfo(long AbsX, long AbsY, long AbsZ);
+    public readonly record struct EntryInfo(long AbsX, long AbsY, long AbsZ, int DungeonIndex = 0);
+
+    public readonly record struct DungeonInfo(int Index, int LevelCount, int RoomCount);
 
     public List<LevelInfo> Levels { get; } = [];
 
     public List<RoomInfo> Rooms { get; } = [];
 
     public List<EntryInfo> SurfaceEntries { get; } = [];
+
+    public List<DungeonInfo> Dungeons { get; } = [];
+
+    public List<SegmentAddress> AllocatedSegments { get; } = [];
 
     public int TotalVoxelsDug { get; set; }
 }

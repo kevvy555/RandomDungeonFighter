@@ -6,10 +6,13 @@ using Nez.Textures;
 using Nez.UI;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
@@ -27,6 +30,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private LabelStyle _font22Style;
     private LabelStyle _font28Style;
     private LabelStyle _font48Style;
+    private TextButtonStyle _buttonStyle;
 
     // Segment size and planet size slider labels
     private Label _segmentSizeValue;
@@ -41,23 +45,37 @@ public sealed class DungeonGenerationScene : BaseScene
 
     // Value labels that update when sliders change
     private Label _roomCountValue;
+    private Label _minRoomCountValue;
     private Label _minRoomSizeValue;
     private Label _maxRoomSizeValue;
     private Label _minRoomSpacingValue;
     private Label _maxRoomSpacingValue;
     private Label _minPassageValue;
     private Label _maxPassageValue;
-    private Label _minLevelsValue;
-    private Label _maxLevelsValue;
 
-    // Dungeon extent labels
-    private Label _minDungeonWidthValue;
-    private Label _maxDungeonWidthValue;
-    private Label _minDungeonLengthValue;
-    private Label _maxDungeonLengthValue;
-    private Label _minDungeonHeightValue;
-    private Label _maxDungeonHeightValue;
-    private Label _maxDungeonSegmentsValue;
+    // Level allocation labels
+    private Label _minLevelValue;
+    private Label _maxLevelValue;
+
+    // Segment allocation labels
+    private Label _minSegmentsValue;
+    private Label _maxSegmentsValue;
+    private CheckBox _allSegmentsCheckBox;
+    private CheckBox _randomSegmentsCheckBox;
+
+    // Multiple dungeons labels
+    private Label _minDungeonCountValue;
+    private Label _maxDungeonCountValue;
+    private Label _minDungeonLevelsValue;
+    private Label _maxDungeonLevelsValue;
+
+    // Slider references for dynamic-bound sliders (ranges update when planet/settings change)
+    private FineSlider _minLevelSlider;
+    private FineSlider _maxLevelSlider;
+    private FineSlider _minSegmentsSlider;
+    private FineSlider _maxSegmentsSlider;
+    private FineSlider _minDungeonCountSlider;
+    private FineSlider _maxDungeonCountSlider;
 
     // ── Preview state ──
     private DungeonPreviewData _previewData;
@@ -85,6 +103,33 @@ public sealed class DungeonGenerationScene : BaseScene
     private const float HoldRepeatRate = 0.06f;
     private bool _holdFired;
     private bool _wasPressed;
+
+    // Additional slider refs needed for preset apply
+    private FineSlider _segmentSizeSlider;
+    private FineSlider _minPlanetSizeSlider;
+    private FineSlider _maxPlanetSizeSlider;
+    private FineSlider _roomCountSlider;
+    private FineSlider _minRoomCountSlider;
+    private FineSlider _minRoomSizeSlider;
+    private FineSlider _maxRoomSizeSlider;
+    private FineSlider _minRoomSpacingSlider;
+    private FineSlider _maxRoomSpacingSlider;
+    private FineSlider _minPassageSlider;
+    private FineSlider _maxPassageSlider;
+    private FineSlider _minDungeonLevelsSlider;
+    private FineSlider _maxDungeonLevelsSlider;
+
+    // Room type checkboxes (refs needed for preset apply)
+    private CheckBox _cbCircles;
+    private CheckBox _cbSquares;
+    private CheckBox _cbRects;
+    private CheckBox _cbPolygons;
+
+    // Preset UI and state
+    private SelectBox<string> _presetSelectBox;
+    private TextField _presetNameField;
+    private List<DungeonGenerationPreset> _presets = [];
+    private readonly DesktopStorageClient _storage = new();
 
     // Preview tile resolution
     private const int PreviewResolution = 256;
@@ -137,6 +182,9 @@ public sealed class DungeonGenerationScene : BaseScene
 
         LoadPreviewTextures();
         SetupUI();
+
+        _controller.OnDerivedBoundsChanged += RefreshDynamicSliders;
+        LoadPresets();
     }
 
     public override void Update()
@@ -208,6 +256,7 @@ public sealed class DungeonGenerationScene : BaseScene
         var stage = ui.Stage;
         var skin = ui.Skin;
         var buttonStyle = ui.ButtonStyle;
+        _buttonStyle = buttonStyle;
 
         var mainBorder = UIDrawableManager.GetNineSlice(
             "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
@@ -270,6 +319,43 @@ public sealed class DungeonGenerationScene : BaseScene
         if (border != null) box.SetBackground(border);
         box.Top().Left();
 
+        // ===== PRESETS =====
+        var presetsTitle = new Label("Presets", _font28Style);
+        presetsTitle.SetColor(Color.Gold);
+        box.Add(presetsTitle).Left();
+        box.Row().SetPadTop(6);
+
+        var textFieldStyle = TextFieldStyle.Create(Color.White, Color.Gold, new Color(80, 80, 120), new Color(30, 30, 40));
+        if (_font22Style.Font != null)
+            textFieldStyle.Font = _font22Style.Font;
+
+        // Preset dropdown + Delete row
+        var presetSelectRow = new Table();
+        _presetSelectBox = new SelectBox<string>(skin);
+        _presetSelectBox.SetItems("(no presets)");
+        _presetSelectBox.OnChanged = _ => OnPresetSelected();
+        presetSelectRow.Add(_presetSelectBox).SetMinWidth(220).Left().SetPadRight(8);
+
+        var deletePresetBtn = new AtlasTextButton("Delete", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        deletePresetBtn.OnClicked += _ => DeleteSelectedPreset();
+        presetSelectRow.Add(deletePresetBtn).SetMinWidth(100).SetMinHeight(50).Left();
+
+        box.Add(presetSelectRow).Left().SetExpandX().Fill();
+        box.Row().SetPadTop(4);
+
+        // Preset name field + Add Preset row
+        var presetAddRow = new Table();
+        _presetNameField = new TextField("New Preset", textFieldStyle);
+        _presetNameField.SetMaxLength(40);
+        presetAddRow.Add(_presetNameField).Width(220).Left().SetPadRight(8);
+
+        var addPresetBtn = new AtlasTextButton("Add Preset", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        addPresetBtn.OnClicked += _ => AddPreset();
+        presetAddRow.Add(addPresetBtn).SetMinWidth(130).SetMinHeight(50).Left();
+
+        box.Add(presetAddRow).Left().SetExpandX().Fill();
+        box.Row().SetPadTop(10);
+
         // ===== UNIVERSE SETTINGS =====
         var universeTitle = new Label("Universe", _font28Style);
         universeTitle.SetColor(Color.Gold);
@@ -279,21 +365,17 @@ public sealed class DungeonGenerationScene : BaseScene
         var sliderStyle = skin.Get<SliderStyle>();
 
         AddSliderRow(box, sliderStyle, "Segment Size", _controller.SegmentSizeIndex, 0, SegmentSize.AllowedSizes.Length - 1,
-            v => _controller.SetSegmentSizeIndex((int)v), out _segmentSizeValue,
+            v => _controller.SetSegmentSizeIndex((int)v), out _segmentSizeValue, out _segmentSizeSlider,
             i => SegmentSize.AllowedSizes[i].ToString());
 
         AddSliderRow(box, sliderStyle, "Min Planet Size", _controller.MinPlanetSize, 1, 10,
-            v => _controller.SetMinPlanetSize((int)v), out _minPlanetSizeValue);
+            v => _controller.SetMinPlanetSize((int)v), out _minPlanetSizeValue, out _minPlanetSizeSlider);
         AddSliderRow(box, sliderStyle, "Max Planet Size", _controller.MaxPlanetSize, 1, 10,
-            v => _controller.SetMaxPlanetSize((int)v), out _maxPlanetSizeValue);
+            v => _controller.SetMaxPlanetSize((int)v), out _maxPlanetSizeValue, out _maxPlanetSizeSlider);
 
         box.Row().SetPadTop(8);
 
         // Region names
-        var textFieldStyle = TextFieldStyle.Create(Color.White, Color.Gold, new Color(80, 80, 120), new Color(30, 30, 40));
-        if (_font22Style.Font != null)
-            textFieldStyle.Font = _font22Style.Font;
-
         AddTextFieldRow(box, textFieldStyle, "Galaxy:", _controller.GalaxyName, out _galaxyNameField);
         AddTextFieldRow(box, textFieldStyle, "Solar System:", _controller.SolarSystemName, out _solarSystemNameField);
         AddTextFieldRow(box, textFieldStyle, "Celestial Body:", _controller.CelestialBodyName, out _celestialBodyNameField);
@@ -307,47 +389,89 @@ public sealed class DungeonGenerationScene : BaseScene
         box.Add(dungeonTitle).Left();
         box.Row().SetPadTop(8);
 
-        AddSliderRow(box, sliderStyle, "Room Count", _controller.RoomCount, _controller.MinRoomCount, _controller.MaxRoomCount,
-            v => _controller.SetRoomCount((int)v), out _roomCountValue);
+        AddSliderRow(box, sliderStyle, "Min Room Count", _controller.MinRoomCount, _controller.MinRoomCountMin, _controller.MinRoomCountMax,
+            v => _controller.SetMinRoomCount((int)v), out _minRoomCountValue, out _minRoomCountSlider);
+        AddSliderRow(box, sliderStyle, "Room Count", _controller.RoomCount, _controller.RoomCountMin, _controller.RoomCountMax,
+            v => _controller.SetRoomCount((int)v), out _roomCountValue, out _roomCountSlider);
         AddSliderRow(box, sliderStyle, "Min Room Size", _controller.MinRoomSize, _controller.MinRoomSizeMin, _controller.MinRoomSizeMax,
-            v => _controller.SetMinRoomSize((int)v), out _minRoomSizeValue);
+            v => _controller.SetMinRoomSize((int)v), out _minRoomSizeValue, out _minRoomSizeSlider);
         AddSliderRow(box, sliderStyle, "Max Room Size", _controller.MaxRoomSize, _controller.MaxRoomSizeMin, _controller.MaxRoomSizeMax,
-            v => _controller.SetMaxRoomSize((int)v), out _maxRoomSizeValue);
+            v => _controller.SetMaxRoomSize((int)v), out _maxRoomSizeValue, out _maxRoomSizeSlider);
         AddSliderRow(box, sliderStyle, "Min Room Spacing", _controller.MinRoomSpacing, _controller.MinRoomSpacingMin, _controller.MinRoomSpacingMax,
-            v => _controller.SetMinRoomSpacing((int)v), out _minRoomSpacingValue);
+            v => _controller.SetMinRoomSpacing((int)v), out _minRoomSpacingValue, out _minRoomSpacingSlider);
         AddSliderRow(box, sliderStyle, "Max Room Spacing", _controller.MaxRoomSpacing, _controller.MaxRoomSpacingMin, _controller.MaxRoomSpacingMax,
-            v => _controller.SetMaxRoomSpacing((int)v), out _maxRoomSpacingValue);
+            v => _controller.SetMaxRoomSpacing((int)v), out _maxRoomSpacingValue, out _maxRoomSpacingSlider);
         AddSliderRow(box, sliderStyle, "Min Passage", _controller.MinPassageWidth, _controller.MinPassageWidthMin, _controller.MinPassageWidthMax,
-            v => _controller.SetMinPassageWidth((int)v), out _minPassageValue);
+            v => _controller.SetMinPassageWidth((int)v), out _minPassageValue, out _minPassageSlider);
         AddSliderRow(box, sliderStyle, "Max Passage", _controller.MaxPassageWidth, _controller.MaxPassageWidthMin, _controller.MaxPassageWidthMax,
-            v => _controller.SetMaxPassageWidth((int)v), out _maxPassageValue);
-        AddSliderRow(box, sliderStyle, "Min Levels", _controller.MinLevelCount, _controller.MinLevelCountMin, _controller.MinLevelCountMax,
-            v => _controller.SetMinLevelCount((int)v), out _minLevelsValue);
-        AddSliderRow(box, sliderStyle, "Max Levels", _controller.MaxLevelCount, _controller.MaxLevelCountMin, _controller.MaxLevelCountMax,
-            v => _controller.SetMaxLevelCount((int)v), out _maxLevelsValue);
+            v => _controller.SetMaxPassageWidth((int)v), out _maxPassageValue, out _maxPassageSlider);
 
         box.Row().SetPadTop(10);
 
-        // ===== DUNGEON EXTENT =====
-        var extentTitle = new Label("Dungeon Extent (Segments)", _font28Style);
-        extentTitle.SetColor(Color.Gold);
-        box.Add(extentTitle).Left();
+        // ===== LEVEL ALLOCATION =====
+        var levelTitle = new Label("Level Allocation", _font28Style);
+        levelTitle.SetColor(Color.Gold);
+        box.Add(levelTitle).Left();
         box.Row().SetPadTop(8);
 
-        AddSliderRow(box, sliderStyle, "Min Width", _controller.MinDungeonWidth, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMinDungeonWidth((int)v), out _minDungeonWidthValue);
-        AddSliderRow(box, sliderStyle, "Max Width", _controller.MaxDungeonWidth, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMaxDungeonWidth((int)v), out _maxDungeonWidthValue);
-        AddSliderRow(box, sliderStyle, "Min Length", _controller.MinDungeonLength, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMinDungeonLength((int)v), out _minDungeonLengthValue);
-        AddSliderRow(box, sliderStyle, "Max Length", _controller.MaxDungeonLength, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMaxDungeonLength((int)v), out _maxDungeonLengthValue);
-        AddSliderRow(box, sliderStyle, "Min Height", _controller.MinDungeonHeight, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMinDungeonHeight((int)v), out _minDungeonHeightValue);
-        AddSliderRow(box, sliderStyle, "Max Height", _controller.MaxDungeonHeight, _controller.ExtentMin, _controller.ExtentMax,
-            v => _controller.SetMaxDungeonHeight((int)v), out _maxDungeonHeightValue);
-        AddSliderRow(box, sliderStyle, "Max Segments", _controller.MaxDungeonSegments, _controller.MaxSegmentsMin, _controller.MaxSegmentsMax,
-            v => _controller.SetMaxDungeonSegments((int)v), out _maxDungeonSegmentsValue);
+        AddSliderRow(box, sliderStyle, "Min Level (Z)", _controller.MinLevel, _controller.LevelSliderMin, _controller.LevelSliderMax,
+            v => _controller.SetMinLevel((int)v), out _minLevelValue, out _minLevelSlider);
+        AddSliderRow(box, sliderStyle, "Max Level (Z)", _controller.MaxLevel, _controller.LevelSliderMin, _controller.LevelSliderMax,
+            v => _controller.SetMaxLevel((int)v), out _maxLevelValue, out _maxLevelSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== SEGMENT ALLOCATION =====
+        var segTitle = new Label("Segment Allocation", _font28Style);
+        segTitle.SetColor(Color.Gold);
+        box.Add(segTitle).Left();
+        box.Row().SetPadTop(8);
+
+        var checkBoxStyle = skin.Get<CheckBoxStyle>();
+        var segCheckRow = new Table();
+
+        _allSegmentsCheckBox = new CheckBox("All Segments", checkBoxStyle);
+        _allSegmentsCheckBox.IsChecked = _controller.AllSegments;
+        _allSegmentsCheckBox.OnChanged += v =>
+        {
+            _controller.SetAllSegments(v);
+            if (v) _randomSegmentsCheckBox.IsChecked = false;
+        };
+        segCheckRow.Add(_allSegmentsCheckBox).Left().SetPadRight(20);
+
+        _randomSegmentsCheckBox = new CheckBox("Random Segments", checkBoxStyle);
+        _randomSegmentsCheckBox.IsChecked = _controller.RandomSegments;
+        _randomSegmentsCheckBox.OnChanged += v =>
+        {
+            _controller.SetRandomSegments(v);
+            if (v) _allSegmentsCheckBox.IsChecked = false;
+        };
+        segCheckRow.Add(_randomSegmentsCheckBox).Left();
+
+        box.Add(segCheckRow).Left();
+        box.Row().SetPadTop(4);
+
+        AddSliderRow(box, sliderStyle, "Min Segments", _controller.MinSegments, 1, Math.Max(1, _controller.SegmentSliderMax),
+            v => _controller.SetMinSegments((int)v), out _minSegmentsValue, out _minSegmentsSlider);
+        AddSliderRow(box, sliderStyle, "Max Segments", _controller.MaxSegments, 1, Math.Max(1, _controller.SegmentSliderMax),
+            v => _controller.SetMaxSegments((int)v), out _maxSegmentsValue, out _maxSegmentsSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== MULTIPLE DUNGEONS =====
+        var dungeonCountTitle = new Label("Multiple Dungeons", _font28Style);
+        dungeonCountTitle.SetColor(Color.Gold);
+        box.Add(dungeonCountTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Min Dungeons", _controller.MinDungeonCount, 1, Math.Max(1, _controller.DungeonCountSliderMax),
+            v => _controller.SetMinDungeonCount((int)v), out _minDungeonCountValue, out _minDungeonCountSlider);
+        AddSliderRow(box, sliderStyle, "Max Dungeons", _controller.MaxDungeonCount, 1, Math.Max(1, _controller.DungeonCountSliderMax),
+            v => _controller.SetMaxDungeonCount((int)v), out _maxDungeonCountValue, out _maxDungeonCountSlider);
+        AddSliderRow(box, sliderStyle, "Min Levels/Dng", _controller.MinDungeonLevels, _controller.MinDungeonLevelsMin, _controller.MinDungeonLevelsMax,
+            v => _controller.SetMinDungeonLevels((int)v), out _minDungeonLevelsValue, out _minDungeonLevelsSlider);
+        AddSliderRow(box, sliderStyle, "Max Levels/Dng", _controller.MaxDungeonLevels, _controller.MaxDungeonLevelsMin, _controller.MaxDungeonLevelsMax,
+            v => _controller.SetMaxDungeonLevels((int)v), out _maxDungeonLevelsValue, out _maxDungeonLevelsSlider);
 
         box.Row().SetPadTop(10);
 
@@ -357,28 +481,27 @@ public sealed class DungeonGenerationScene : BaseScene
         box.Add(roomTypesTitle).Left();
         box.Row().SetPadTop(8);
 
-        var checkBoxStyle = skin.Get<CheckBoxStyle>();
         var roomTypesRow = new Table();
 
-        var cbCircles = new CheckBox("Circles", checkBoxStyle);
-        cbCircles.IsChecked = _controller.EnableCircles;
-        cbCircles.OnChanged += v => _controller.EnableCircles = v;
-        roomTypesRow.Add(cbCircles).Left().SetPadRight(12);
+        _cbCircles = new CheckBox("Circles", checkBoxStyle);
+        _cbCircles.IsChecked = _controller.EnableCircles;
+        _cbCircles.OnChanged += v => _controller.EnableCircles = v;
+        roomTypesRow.Add(_cbCircles).Left().SetPadRight(12);
 
-        var cbSquares = new CheckBox("Squares", checkBoxStyle);
-        cbSquares.IsChecked = _controller.EnableSquares;
-        cbSquares.OnChanged += v => _controller.EnableSquares = v;
-        roomTypesRow.Add(cbSquares).Left().SetPadRight(12);
+        _cbSquares = new CheckBox("Squares", checkBoxStyle);
+        _cbSquares.IsChecked = _controller.EnableSquares;
+        _cbSquares.OnChanged += v => _controller.EnableSquares = v;
+        roomTypesRow.Add(_cbSquares).Left().SetPadRight(12);
 
-        var cbRects = new CheckBox("Rectangles", checkBoxStyle);
-        cbRects.IsChecked = _controller.EnableRectangles;
-        cbRects.OnChanged += v => _controller.EnableRectangles = v;
-        roomTypesRow.Add(cbRects).Left().SetPadRight(12);
+        _cbRects = new CheckBox("Rectangles", checkBoxStyle);
+        _cbRects.IsChecked = _controller.EnableRectangles;
+        _cbRects.OnChanged += v => _controller.EnableRectangles = v;
+        roomTypesRow.Add(_cbRects).Left().SetPadRight(12);
 
-        var cbPolygons = new CheckBox("Polygons", checkBoxStyle);
-        cbPolygons.IsChecked = _controller.EnablePolygons;
-        cbPolygons.OnChanged += v => _controller.EnablePolygons = v;
-        roomTypesRow.Add(cbPolygons).Left();
+        _cbPolygons = new CheckBox("Polygons", checkBoxStyle);
+        _cbPolygons.IsChecked = _controller.EnablePolygons;
+        _cbPolygons.OnChanged += v => _controller.EnablePolygons = v;
+        roomTypesRow.Add(_cbPolygons).Left();
 
         box.Add(roomTypesRow).Left();
 
@@ -473,15 +596,20 @@ public sealed class DungeonGenerationScene : BaseScene
 
     private void AddSliderRow(Table parent, SliderStyle sliderStyle, string label, int initialValue, int min, int max, Action<float> onChanged, out Label valueLabel, Func<int, string> formatter = null)
     {
+        AddSliderRow(parent, sliderStyle, label, initialValue, min, max, onChanged, out valueLabel, out _, formatter);
+    }
+
+    private void AddSliderRow(Table parent, SliderStyle sliderStyle, string label, int initialValue, int min, int max, Action<float> onChanged, out Label valueLabel, out FineSlider slider, Func<int, string> formatter = null)
+    {
         var row = new Table();
 
         var nameLabel = new Label(label + ":", _font22Style);
         nameLabel.SetColor(Color.LightGray);
         row.Add(nameLabel).Width(150).Right().SetPadRight(8);
 
-        var slider = new Slider(min, max, 1f, false, sliderStyle);
+        slider = new FineSlider(min, max, sliderStyle, _buttonStyle);
         slider.SetValue(initialValue);
-        row.Add(slider).Width(200).SetPadRight(8);
+        row.Add(slider).SetExpandX().Fill().SetPadRight(8);
 
         var displayText = formatter != null ? formatter(initialValue) : initialValue.ToString();
         valueLabel = new Label(displayText, _font22Style);
@@ -498,6 +626,37 @@ public sealed class DungeonGenerationScene : BaseScene
 
         parent.Add(row).SetExpandX().Fill().Left();
         parent.Row().SetPadTop(4);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Dynamic slider range updates
+    // ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Called when <see cref="GenerationController.OnDerivedBoundsChanged"/> fires.
+    /// Updates the min/max of all dynamic-bound sliders and refreshes their value labels.
+    /// </summary>
+    private void RefreshDynamicSliders()
+    {
+        UpdateSliderRange(_minLevelSlider, _minLevelValue, _controller.LevelSliderMin, _controller.LevelSliderMax, _controller.MinLevel);
+        UpdateSliderRange(_maxLevelSlider, _maxLevelValue, _controller.LevelSliderMin, _controller.LevelSliderMax, _controller.MaxLevel);
+
+        var segMax = Math.Max(1, _controller.SegmentSliderMax);
+        UpdateSliderRange(_minSegmentsSlider, _minSegmentsValue, 1, segMax, _controller.MinSegments);
+        UpdateSliderRange(_maxSegmentsSlider, _maxSegmentsValue, 1, segMax, _controller.MaxSegments);
+
+        var dungeonMax = Math.Max(1, _controller.DungeonCountSliderMax);
+        UpdateSliderRange(_minDungeonCountSlider, _minDungeonCountValue, 1, dungeonMax, _controller.MinDungeonCount);
+        UpdateSliderRange(_maxDungeonCountSlider, _maxDungeonCountValue, 1, dungeonMax, _controller.MaxDungeonCount);
+    }
+
+    private static void UpdateSliderRange(FineSlider slider, Label valueLabel, int min, int max, int currentValue)
+    {
+        if (slider is null) return;
+        if (min >= max) max = min + 1;
+        slider.SetMinMax(min, max);
+        slider.SetValue(currentValue);
+        valueLabel?.SetText(currentValue.ToString());
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -619,7 +778,7 @@ public sealed class DungeonGenerationScene : BaseScene
         }
 
         _previewInfoLabel?.SetText($"{planet.Name}  R={planet.Shape.Radius:F1}  " +
-            $"Rooms={planet.Layout.Rooms.Count}  Levels={planet.Layout.Levels.Count}  " +
+            $"Dungeons={planet.Layout.Dungeons.Count}  Rooms={planet.Layout.Rooms.Count}  Levels={planet.Layout.Levels.Count}  " +
             $"Dug tiles={dugAtZ}  Stairs={stairsAtZ}{levelMatch}");
     }
 
@@ -656,5 +815,140 @@ public sealed class DungeonGenerationScene : BaseScene
         _controller.SolarSystemName = _solarSystemNameField?.GetText() ?? _controller.SolarSystemName;
         _controller.CelestialBodyName = _celestialBodyNameField?.GetText() ?? _controller.CelestialBodyName;
         _controller.DungeonName = _dungeonNameField?.GetText() ?? _controller.DungeonName;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Preset management
+    // ──────────────────────────────────────────────────────────────
+
+    private void LoadPresets()
+    {
+        try
+        {
+            var doc = Task.Run(() => _storage.LoadPresetsAsync()).GetAwaiter().GetResult();
+            _presets = doc.Presets;
+        }
+        catch (Exception ex)
+        {
+            Debug.Error($"Failed to load presets: {ex.Message}");
+            _presets = [];
+        }
+        RefreshPresetDropdown();
+    }
+
+    private void SavePresets()
+    {
+        try
+        {
+            Task.Run(() => _storage.SavePresetsAsync(new DungeonPresetsDocument { Presets = _presets })).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Debug.Error($"Failed to save presets: {ex.Message}");
+        }
+    }
+
+    private void RefreshPresetDropdown()
+    {
+        if (_presetSelectBox == null) return;
+
+        if (_presets.Count == 0)
+        {
+            _presetSelectBox.SetItems("(no presets)");
+            return;
+        }
+
+        _presetSelectBox.SetItems(_presets.Select(p => p.Name).ToArray());
+        _presetSelectBox.SetSelectedIndex(0);
+    }
+
+    private void OnPresetSelected()
+    {
+        if (_presets.Count == 0) return;
+
+        var selected = _presetSelectBox?.GetSelected();
+        if (selected == null) return;
+
+        var preset = _presets.FirstOrDefault(p => p.Name == selected);
+        if (preset != null)
+            ApplyPresetToUI(preset);
+    }
+
+    private void AddPreset()
+    {
+        var name = _presetNameField?.GetText()?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+
+        ApplyRegionNames();
+
+        // Replace existing preset with same name, or append
+        var existing = _presets.FindIndex(p => p.Name == name);
+        var preset = _controller.CapturePreset(name);
+        if (existing >= 0)
+            _presets[existing] = preset;
+        else
+            _presets.Add(preset);
+
+        SavePresets();
+        RefreshPresetDropdown();
+
+        // Select the newly added preset
+        var idx = _presets.FindIndex(p => p.Name == name);
+        if (idx >= 0) _presetSelectBox?.SetSelectedIndex(idx);
+    }
+
+    private void DeleteSelectedPreset()
+    {
+        if (_presets.Count == 0) return;
+
+        var selected = _presetSelectBox?.GetSelected();
+        if (selected == null) return;
+
+        _presets.RemoveAll(p => p.Name == selected);
+        SavePresets();
+        RefreshPresetDropdown();
+    }
+
+    private void ApplyPresetToUI(DungeonGenerationPreset preset)
+    {
+        // Apply to controller (fires OnDerivedBoundsChanged once, which updates dynamic slider ranges)
+        _controller.ApplyPreset(preset);
+
+        // Non-dynamic sliders
+        _segmentSizeSlider?.SetValue(preset.SegmentSizeIndex);
+        _minPlanetSizeSlider?.SetValue(preset.MinPlanetSize);
+        _maxPlanetSizeSlider?.SetValue(preset.MaxPlanetSize);
+        _roomCountSlider?.SetValue(preset.RoomCount);
+        _minRoomCountSlider?.SetValue(preset.MinRoomCount);
+        _minRoomSizeSlider?.SetValue(preset.MinRoomSize);
+        _maxRoomSizeSlider?.SetValue(preset.MaxRoomSize);
+        _minRoomSpacingSlider?.SetValue(preset.MinRoomSpacing);
+        _maxRoomSpacingSlider?.SetValue(preset.MaxRoomSpacing);
+        _minPassageSlider?.SetValue(preset.MinPassageWidth);
+        _maxPassageSlider?.SetValue(preset.MaxPassageWidth);
+        _minDungeonLevelsSlider?.SetValue(preset.MinDungeonLevels);
+        _maxDungeonLevelsSlider?.SetValue(preset.MaxDungeonLevels);
+
+        // Dynamic sliders (ranges already updated by RefreshDynamicSliders via OnDerivedBoundsChanged)
+        _minLevelSlider?.SetValue(preset.MinLevel);
+        _maxLevelSlider?.SetValue(preset.MaxLevel);
+        _minSegmentsSlider?.SetValue(preset.MinSegments);
+        _maxSegmentsSlider?.SetValue(preset.MaxSegments);
+        _minDungeonCountSlider?.SetValue(preset.MinDungeonCount);
+        _maxDungeonCountSlider?.SetValue(preset.MaxDungeonCount);
+
+        // Checkboxes
+        if (_allSegmentsCheckBox != null) _allSegmentsCheckBox.IsChecked = preset.AllSegments;
+        if (_randomSegmentsCheckBox != null) _randomSegmentsCheckBox.IsChecked = preset.RandomSegments;
+        if (_cbCircles != null) _cbCircles.IsChecked = preset.EnableCircles;
+        if (_cbSquares != null) _cbSquares.IsChecked = preset.EnableSquares;
+        if (_cbRects != null) _cbRects.IsChecked = preset.EnableRectangles;
+        if (_cbPolygons != null) _cbPolygons.IsChecked = preset.EnablePolygons;
+
+        // Text fields
+        _galaxyNameField?.SetText(preset.GalaxyName);
+        _solarSystemNameField?.SetText(preset.SolarSystemName);
+        _celestialBodyNameField?.SetText(preset.CelestialBodyName);
+        _dungeonNameField?.SetText(preset.DungeonName);
     }
 }
