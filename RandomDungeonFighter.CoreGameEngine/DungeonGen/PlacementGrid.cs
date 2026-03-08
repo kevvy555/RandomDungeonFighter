@@ -12,6 +12,7 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 public sealed class PlacementGrid
 {
     private readonly Dictionary<(long X, long Y), int> _occupied = [];
+    private readonly Dictionary<int, int> _structureParents = [];
     private readonly int _minimumStructureSpacing;
 
     public PlacementGrid(int minimumStructureSpacing)
@@ -24,6 +25,16 @@ public sealed class PlacementGrid
 
     /// <summary>Returns true if the cell is occupied by any structure.</summary>
     public bool IsOccupied(long x, long y) => _occupied.ContainsKey((x, y));
+
+    /// <summary>
+    /// Registers a parent–child relationship so that <see cref="CanPlace"/>
+    /// can automatically exclude sibling structures (children of the same parent)
+    /// from the spacing margin check.
+    /// </summary>
+    public void RegisterParent(int structureId, int parentId)
+    {
+        if (parentId >= 0) _structureParents[structureId] = parentId;
+    }
 
     /// <summary>
     /// Checks whether a rectangular footprint (with required spacing margin)
@@ -43,8 +54,8 @@ public sealed class PlacementGrid
 
     /// <summary>
     /// Checks whether a rectangular footprint (with required spacing margin)
-    /// is free, ignoring cells owned by <paramref name="excludeStructureId"/>.
-    /// Useful when checking a door placement against its own corridor.
+    /// is free, ignoring cells owned by <paramref name="excludeStructureId"/>
+    /// or any sibling (structure sharing the same parent).
     /// </summary>
     public bool CanPlace(long minX, long minY, long maxX, long maxY, int excludeStructureId)
     {
@@ -52,7 +63,9 @@ public sealed class PlacementGrid
         for (var y = minY - margin; y <= maxY + margin; y++)
         for (var x = minX - margin; x <= maxX + margin; x++)
         {
-            if (_occupied.TryGetValue((x, y), out var owner) && owner != excludeStructureId)
+            if (_occupied.TryGetValue((x, y), out var owner)
+                && owner != excludeStructureId
+                && !IsChildOf(owner, excludeStructureId))
                 return false;
         }
         return true;
@@ -60,10 +73,12 @@ public sealed class PlacementGrid
 
     /// <summary>
     /// Checks whether a rectangular footprint (with required spacing margin)
-    /// is free, ignoring cells owned by either <paramref name="excludeId1"/> or
-    /// <paramref name="excludeId2"/>. Used when a structure needs to exclude both
-    /// its parent and grandparent from spacing checks (e.g. a corridor exiting
-    /// a junction must ignore both the junction and the incoming corridor).
+    /// is free, ignoring cells owned by <paramref name="excludeId1"/>,
+    /// <paramref name="excludeId2"/>, or any sibling/uncle (structure that shares
+    /// <paramref name="excludeId1"/> or <paramref name="excludeId2"/> as its
+    /// parent). This prevents output corridors from the same junction from
+    /// blocking each other, and allows deeper structures in one branch to be
+    /// placed near "uncle" corridors from the same grandparent junction.
     /// </summary>
     public bool CanPlace(long minX, long minY, long maxX, long maxY, int excludeId1, int excludeId2)
     {
@@ -71,7 +86,11 @@ public sealed class PlacementGrid
         for (var y = minY - margin; y <= maxY + margin; y++)
         for (var x = minX - margin; x <= maxX + margin; x++)
         {
-            if (_occupied.TryGetValue((x, y), out var owner) && owner != excludeId1 && owner != excludeId2)
+            if (_occupied.TryGetValue((x, y), out var owner)
+                && owner != excludeId1
+                && owner != excludeId2
+                && !IsChildOf(owner, excludeId1)
+                && !IsChildOf(owner, excludeId2))
                 return false;
         }
         return true;
@@ -102,6 +121,18 @@ public sealed class PlacementGrid
     {
         foreach (var (x, y) in cells)
             _occupied[(x, y)] = structureId;
+    }
+
+    /// <summary>
+    /// Returns true if <paramref name="structureId"/> is a child of
+    /// <paramref name="parentId"/> (i.e. they are siblings of whatever
+    /// structure is being placed).
+    /// </summary>
+    private bool IsChildOf(int structureId, int parentId)
+    {
+        return parentId >= 0
+            && _structureParents.TryGetValue(structureId, out var p)
+            && p == parentId;
     }
 
     /// <summary>

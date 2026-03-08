@@ -193,12 +193,13 @@ public sealed class DungeonLevelGenerator
                 return;
             }
 
-            // Enqueue outputs
+            // Eagerly place output corridors so all junction arms are reserved
+            // before any single branch expands depth-first.
             var outputs = PlacementGrid.GetJunctionOutputs(junction.Value.Type, junction.Value.IncomingDirection);
             foreach (var outDir in outputs)
             {
                 var (ox, oy) = StepFrom(junction.Value.CenterAbsX, junction.Value.CenterAbsY, junction.Value.Size, outDir);
-                _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
+                ProcessCorridor(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
             }
 
             // CorridorToStairs: enqueue stairs
@@ -288,6 +289,7 @@ public sealed class DungeonLevelGenerator
 
         var id = _digState.NextStructureId();
         _grid.Occupy(minX, minY, maxX, maxY, id);
+        _grid.RegisterParent(id, parentStructureId);
         CarveRect(minX, minY, maxX, maxY, _digState.SetCorridor);
 
         // Set direction on all corridor tiles
@@ -335,6 +337,7 @@ public sealed class DungeonLevelGenerator
 
         var id = _digState.NextStructureId();
         _grid.Occupy(minX, minY, maxX, maxY, id);
+        _grid.RegisterParent(id, parentStructureId);
 
         var subtype = (byte)type;
         for (var jy = minY; jy <= maxY; jy++)
@@ -362,6 +365,7 @@ public sealed class DungeonLevelGenerator
 
         var junction = new PlacedJunction(id, _level.Index, _dungeonIndex, centerX, centerY, size, type, incoming);
         _junctions.Add(junction);
+
         _layout.Junctions.Add(new SphereDungeonLayout.JunctionInfo(_level.Index, centerX, centerY, size, type, _dungeonIndex));
         _digState.RegisterStructure(id, new StructureDisplayInfo("Junction", [
             ("Dungeon Index", $"{_dungeonIndex}"),
@@ -412,6 +416,7 @@ public sealed class DungeonLevelGenerator
                 absCells.Add((cx + dx, cy + dy));
 
             _grid.Occupy(absCells, id);
+            _grid.RegisterParent(id, parentStructureId);
             foreach (var (ax, ay) in absCells)
             {
                 _digState.SetRoom(ax, ay, _level.AbsZ);
@@ -576,6 +581,7 @@ public sealed class DungeonLevelGenerator
 
         var id = _digState.NextStructureId();
         _grid.Occupy(minX, minY, maxX, maxY, id);
+        _grid.RegisterParent(id, parentStructureId);
 
         for (var py = minY; py <= maxY; py++)
         for (var px = minX; px <= maxX; px++)
