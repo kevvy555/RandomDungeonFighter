@@ -575,28 +575,64 @@ public sealed class GameSessionController
             if (digState is not null)
             {
                 // Underground mode: inside sphere is solid rock unless dug
-                if (!insideSphere)
-                {
-                    map.At(x, y) = 2f; // outside sphere = void (distinguished from rock)
+                    if (!insideSphere)
+                    {
+                        map.At(x, y) = 1f;                                    // solid for collision/SDF
+                        map.AtType(x, y) = (byte)VoxelTileType.OutsideSphere; // void beyond sphere boundary
+                        map.AtDirection(x, y) = 255;
+                        map.AtMarker(x, y) = 0;
+                        map.AtStructureId(x, y) = -1;
+                    }
+                    else
+                    {
+                        var absX = segAddr.SegX * size + x;
+                        var absY = segAddr.SegY * size + y;
+                        VoxelTileType tileType;
+                        if (digState.IsStairs(absX, absY, absZ))
+                            tileType = VoxelTileType.Stairs;
+                        else if (digState.IsShaft(absX, absY, absZ))
+                            tileType = VoxelTileType.Shaft;
+                        else if (digState.IsDoor(absX, absY, absZ))
+                            tileType = VoxelTileType.Door;
+                        else if (digState.IsJunction(absX, absY, absZ))
+                        {
+                            var subtype = digState.GetJunctionSubtype(absX, absY, absZ);
+                            tileType = subtype switch
+                            {
+                                0 => VoxelTileType.JunctionCross,
+                                1 => VoxelTileType.JunctionT,
+                                2 => VoxelTileType.JunctionRight,
+                                3 => VoxelTileType.JunctionLeft,
+                                4 => VoxelTileType.JunctionStairs,
+                                5 => VoxelTileType.JunctionDeadEnd,
+                                6 => VoxelTileType.JunctionEntrance,
+                                7 => VoxelTileType.JunctionRoomStairs,
+                                _ => VoxelTileType.Corridor,
+                            };
+                        }
+                        else if (digState.IsCorridor(absX, absY, absZ))
+                            tileType = VoxelTileType.Corridor;
+                        else if (digState.IsRoom(absX, absY, absZ))
+                            tileType = VoxelTileType.Room;
+                        else if (digState.IsDug(absX, absY, absZ))
+                            tileType = VoxelTileType.Floor;
+                        else
+                            tileType = VoxelTileType.Rock;
+                        map.At(x, y) = tileType == VoxelTileType.Rock ? 1f : -1f;
+                        map.AtType(x, y) = (byte)tileType;
+                        map.AtDirection(x, y) = digState.GetDirection(absX, absY, absZ);
+                        map.AtMarker(x, y) = digState.GetMarker(absX, absY, absZ);
+                        map.AtStructureId(x, y) = digState.GetStructureId(absX, absY, absZ);
+                    }
                 }
                 else
                 {
-                    var absX = segAddr.SegX * size + x;
-                    var absY = segAddr.SegY * size + y;
-                    if (digState.IsStairs(absX, absY, absZ))
-                        map.At(x, y) = -3f; // stair tile (marble, connects dungeon levels)
-                    else if (digState.IsShaft(absX, absY, absZ))
-                        map.At(x, y) = -2f; // shaft tile (can go up/down)
-                    else if (digState.IsDug(absX, absY, absZ))
-                        map.At(x, y) = -1f; // regular dug floor
-                    else
-                        map.At(x, y) = 1f; // solid rock
-                }
-            }
-            else
-            {
-                // Surface/legacy mode: inside sphere = walkable
-                map.At(x, y) = insideSphere ? -1f : 1f;
+                    // Surface/legacy mode: inside sphere = walkable
+                    map.At(x, y) = insideSphere ? -1f : 1f;
+                    map.AtType(x, y) = (byte)(insideSphere ? VoxelTileType.Floor : VoxelTileType.Rock);
+                    map.AtDirection(x, y) = 255;
+                    map.AtMarker(x, y) = 0;
+                    map.AtStructureId(x, y) = -1;
             }
         }
     }
@@ -920,16 +956,53 @@ public sealed class GameSessionController
             }
         }
 
-        // Position player at centre of the entry area
-        World.Player.Position = new SpatialCoordinate(
-            segAddr,
-            new LocalPosition(centerTileX + 0.5f, centerTileY + 0.5f, 0f));
+        // Try to spawn at the first generated stairs on this Z level
+        var stairs = digState.FindFirstStairsAtZ(absZ);
+        if (stairs is { } stairsPos)
+        {
+            var stairsSegAddr = new SegmentAddress(
+                (long)Math.Floor((double)stairsPos.X / size),
+                (long)Math.Floor((double)stairsPos.Y / size),
+                segAddr.SegZ);
+            var stairsTileX = (int)(stairsPos.X - stairsSegAddr.SegX * size);
+            var stairsTileY = (int)(stairsPos.Y - stairsSegAddr.SegY * size);
+
+            // Perform an additional segment swap if stairs are in a different segment
+            if (stairsSegAddr != segAddr && Spatial is not null)
+            {
+                Spatial.ActivateSegment(stairsSegAddr);
+                var stairsSeg = Spatial.GetOrCreateSegment(stairsSegAddr);
+                if (stairsSeg.Content is SegmentContent stairsContent)
+                {
+                    Session.SwapActiveSegment(stairsContent);
+                    World = stairsContent.World;
+                    World.Player.CollisionRadius = 0.35f;
+                }
+                Spatial.NotifyEntitySegmentChanged(segAddr, stairsSegAddr);
+                Spatial.SuspendSegment(segAddr);
+                Spatial.PreloadNeighbours(stairsSegAddr);
+            }
+
+            var spawnSeg = stairsSegAddr;
+            World.Player.Position = new SpatialCoordinate(
+                spawnSeg,
+                new LocalPosition(stairsTileX + 0.5f, stairsTileY + 0.5f, 0f));
+
+            DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, spawned at stairs ({stairsTileX},{stairsTileY}) seg {spawnSeg}");
+        }
+        else
+        {
+            // Fallback: position player at centre of the entry area
+            World.Player.Position = new SpatialCoordinate(
+                segAddr,
+                new LocalPosition(centerTileX + 0.5f, centerTileY + 0.5f, 0f));
+
+            DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, entry at ({centerTileX},{centerTileY}) (no stairs found)");
+        }
 
         // Apply the inverted Z-slice (solid rock with dug holes)
         ApplyZSlice();
         LoadNeighborMaps();
-
-        DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, entry at ({centerTileX},{centerTileY})");
         return true;
     }
 

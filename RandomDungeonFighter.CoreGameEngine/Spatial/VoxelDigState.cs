@@ -3,6 +3,11 @@ using System.Collections.Generic;
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>
+/// Lightweight display info for a placed dungeon structure, keyed by structure ID.
+/// </summary>
+public sealed record StructureDisplayInfo(string Kind, IReadOnlyList<(string Label, string Value)> Properties);
+
+/// <summary>
 /// Sparse storage for dug-out voxel blocks within a single celestial body sphere.
 /// Coordinates are absolute tile positions:
 ///   absX = segX * segmentSize + tileX,
@@ -21,6 +26,15 @@ public sealed class VoxelDigState
     private readonly HashSet<(long GridPhi, long GridTheta)> _dugSurfaceGrid = [];
     private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
     private readonly HashSet<(long X, long Y, long Z)> _stairsVoxels = [];
+    private readonly HashSet<(long X, long Y, long Z)> _roomVoxels = [];
+    private readonly HashSet<(long X, long Y, long Z)> _corridorVoxels = [];
+    private readonly HashSet<(long X, long Y, long Z)> _doorVoxels = [];
+    private readonly Dictionary<(long X, long Y, long Z), byte> _junctionVoxels = [];
+    private readonly Dictionary<(long X, long Y, long Z), byte> _voxelDirections = [];
+    private readonly Dictionary<(long X, long Y, long Z), byte> _voxelMarkers = [];
+    private readonly Dictionary<(long X, long Y, long Z), int> _voxelStructureIds = [];
+    private readonly Dictionary<int, StructureDisplayInfo> _structureInfos = [];
+    private int _nextStructureId;
 
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => _dugVoxels.Count;
@@ -58,6 +72,90 @@ public sealed class VoxelDigState
     {
         _dugVoxels.Add((x, y, z));
         _stairsVoxels.Add((x, y, z));
+    }
+
+    /// <summary>Returns true if the voxel is a room tile.</summary>
+    public bool IsRoom(long x, long y, long z) => _roomVoxels.Contains((x, y, z));
+
+    /// <summary>Marks the voxel as a room tile and also marks it as dug.</summary>
+    public void SetRoom(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _roomVoxels.Add((x, y, z));
+    }
+
+    /// <summary>Returns true if the voxel is a corridor tile.</summary>
+    public bool IsCorridor(long x, long y, long z) => _corridorVoxels.Contains((x, y, z));
+
+    /// <summary>Marks the voxel as a corridor tile and also marks it as dug.</summary>
+    public void SetCorridor(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _corridorVoxels.Add((x, y, z));
+    }
+
+    /// <summary>Returns true if the voxel is a door tile.</summary>
+    public bool IsDoor(long x, long y, long z) => _doorVoxels.Contains((x, y, z));
+
+    /// <summary>Marks the voxel as a door tile and also marks it as dug.</summary>
+    public void SetDoor(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _doorVoxels.Add((x, y, z));
+    }
+
+    /// <summary>Returns true if the voxel is a junction tile.</summary>
+    public bool IsJunction(long x, long y, long z) => _junctionVoxels.ContainsKey((x, y, z));
+
+    /// <summary>Returns the junction subtype byte (JunctionType ordinal), or 0 if not a junction.</summary>
+    public byte GetJunctionSubtype(long x, long y, long z) => _junctionVoxels.TryGetValue((x, y, z), out var v) ? v : (byte)0;
+
+    /// <summary>Marks the voxel as a junction tile with the given subtype and also marks it as dug.</summary>
+    public void SetJunction(long x, long y, long z, byte subtype)
+    {
+        _dugVoxels.Add((x, y, z));
+        _junctionVoxels[(x, y, z)] = subtype;
+    }
+
+    /// <summary>Returns the stored direction (CardinalDirection ordinal) for the voxel, or 255 if none.</summary>
+    public byte GetDirection(long x, long y, long z) => _voxelDirections.TryGetValue((x, y, z), out var v) ? v : (byte)255;
+
+    /// <summary>Sets the direction (CardinalDirection ordinal) for the voxel.</summary>
+    public void SetDirection(long x, long y, long z, byte direction) => _voxelDirections[(x, y, z)] = direction;
+
+    /// <summary>Returns the stored marker for the voxel: 0=none, 1=center, 2=input, 3=output.</summary>
+    public byte GetMarker(long x, long y, long z) => _voxelMarkers.TryGetValue((x, y, z), out var v) ? v : (byte)0;
+
+    /// <summary>Sets the marker for the voxel: 1=center, 2=input, 3=output.</summary>
+    public void SetMarker(long x, long y, long z, byte marker) => _voxelMarkers[(x, y, z)] = marker;
+
+    /// <summary>Returns the structure ID for the voxel, or -1 if none.</summary>
+    public int GetStructureId(long x, long y, long z) => _voxelStructureIds.TryGetValue((x, y, z), out var v) ? v : -1;
+
+    /// <summary>Sets the structure ID for the voxel.</summary>
+    public void SetStructureId(long x, long y, long z, int structureId) => _voxelStructureIds[(x, y, z)] = structureId;
+
+    /// <summary>Registers display info for a placed structure.</summary>
+    public void RegisterStructure(int structureId, StructureDisplayInfo info) => _structureInfos[structureId] = info;
+
+    /// <summary>Returns the display info for a structure, or null if not registered.</summary>
+    public StructureDisplayInfo? GetStructureInfo(int structureId) => _structureInfos.TryGetValue(structureId, out var v) ? v : null;
+
+    /// <summary>Allocates and returns the next globally unique structure ID.</summary>
+    public int NextStructureId() => _nextStructureId++;
+
+    /// <summary>
+    /// Finds the first stairs voxel at the given absolute Z level.
+    /// Returns the (X, Y) absolute tile coordinates, or null if no stairs exist at that Z.
+    /// </summary>
+    public (long X, long Y)? FindFirstStairsAtZ(long absZ)
+    {
+        foreach (var (x, y, z) in _stairsVoxels)
+        {
+            if (z == absZ)
+                return (x, y);
+        }
+        return null;
     }
 
     /// <summary>Returns true if the surface grid cell has been dug.</summary>

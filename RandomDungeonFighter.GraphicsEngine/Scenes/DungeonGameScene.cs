@@ -118,7 +118,6 @@ public sealed class DungeonGameScene : BaseScene
     private LabelStyle _fontMedStyle;
 
     private AtlasTextButton? _backButton;
-    private AtlasTextButton? _playButton;
     private Label? _mapInfoValue;
     private Label? _contoursValue;
     private Label? _maskValue;
@@ -658,7 +657,6 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        DrawDoorOverlays(sb, origin, stencilInside);
         DrawFloorHoles(sb, origin, stencilInside);
         DrawAttackFocus(sb, origin, stencilInside);
 
@@ -714,20 +712,6 @@ public sealed class DungeonGameScene : BaseScene
         }
         var tint = Color.White * altitudeOpacity;
 
-        // Pre-compute underground depth label (same for all tiles on this Z-level)
-        string? depthLabel = null;
-        float depthLabelScale = 1f;
-        Vector2 depthLabelSize = Vector2.Zero;
-        if (underground && _font is not null)
-        {
-            var depth = _sessionController.UndergroundDepthLevel;
-            depthLabel = depth.ToString();
-            depthLabelSize = _font.MeasureString(depthLabel);
-            // Scale so the label fills ~60% of the tile
-            if (depthLabelSize.X > 0 && depthLabelSize.Y > 0)
-                depthLabelScale = (_tileSize * 0.6f) / Math.Max(depthLabelSize.X, depthLabelSize.Y);
-        }
-
         if (_px is not null)
         {
             for (var y = 0; y < map.Height; y++)
@@ -738,8 +722,8 @@ public sealed class DungeonGameScene : BaseScene
 
                 if (underground)
                 {
-                    // density >= 1.5 means outside the sphere ? void (black)
-                    if (density >= 1.5f)
+                    var tileType = map.SampleType(x, y);
+                    if (tileType == VoxelTileType.OutsideSphere)
                         continue;
 
                     var r = new Rectangle(
@@ -748,65 +732,55 @@ public sealed class DungeonGameScene : BaseScene
                         (int)_tileSize,
                         (int)_tileSize);
 
-                    if (solid)
+                    var tileColor = tileType switch
                     {
-                        // Inside sphere, un-dug rock
-                        var tex = _wallTex;
-                        if (tex is not null)
-                            sb.Draw(tex, r, Color.White);
-                        else
-                            sb.Draw(_px, r, new Color(35, 35, 45));
-                    }
-                    else if (density <= -2.5f)
-                    {
-                        // Stair tile (density == -3): plain stairs texture
-                        var stairsTex = _tileVariants[5];
-                        if (stairsTex is not null)
-                            sb.Draw(stairsTex, r, Color.White);
-                        else
-                            sb.Draw(_px, r, Color.White);
-                    }
-                    else if (density <= -1.5f)
-                    {
-                        // Shaft tile (density == -2): plain grey so the player knows they can go up/down
-                        sb.Draw(_px, r, new Color(140, 140, 155));
+                        VoxelTileType.Rock      => new Color(80, 80, 80),
+                        VoxelTileType.Floor     => new Color(128, 0, 200),
+                        VoxelTileType.Shaft     => new Color(220, 50, 50),
+                        VoxelTileType.Stairs    => Color.White,
+                        VoxelTileType.Room      => new Color(30, 160, 60),
+                        VoxelTileType.Corridor  => new Color(100, 180, 220),
+                        VoxelTileType.Door      => new Color(160, 100, 40),
+                        VoxelTileType.JunctionCross => new Color(255, 105, 180),
+                        VoxelTileType.JunctionT     => new Color(255, 220, 50),
+                        VoxelTileType.JunctionRight => new Color(255, 140, 0),
+                        VoxelTileType.JunctionLeft  => new Color(0, 0, 139),
+                        VoxelTileType.JunctionDeadEnd    => new Color(180, 30, 30),
+                        VoxelTileType.JunctionEntrance   => Color.White,
+                        VoxelTileType.JunctionStairs     => new Color(200, 200, 255),
+                        VoxelTileType.JunctionRoomStairs => new Color(200, 200, 255),
+                        _                       => new Color(50, 50, 50),
+                    };
+                    sb.Draw(_px, r, tileColor);
 
-                        if (_font is not null)
-                        {
-                            var arrow = "\u25BC";
-                            var arrowSize = _font.MeasureString(arrow);
-                            var arrowScale = (_tileSize * 0.5f) / Math.Max(arrowSize.X, arrowSize.Y);
-                            var scaledSize = arrowSize * arrowScale;
-                            var arrowPos = new Vector2(
-                                r.X + (r.Width - scaledSize.X) * 0.5f,
-                                r.Y + (r.Height - scaledSize.Y) * 0.5f);
-                            sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f,
-                                0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
-                            sb.DrawString(_font, arrow, arrowPos, Color.White * 0.7f,
-                                0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
-                        }
-                    }
-                    else
+                    if (tileType == VoxelTileType.Shaft && _font is not null)
                     {
-                        // Inside sphere, dug out floor
-                        var tex = _floorTex;
-                        if (tex is not null)
-                            sb.Draw(tex, r, Color.White);
-                        else
-                            sb.Draw(_px, r, new Color(15, 15, 20));
+                        var arrow = "v";
+                        var arrowSize = _font.MeasureString(arrow);
+                        var arrowScale = (_tileSize * 0.5f) / Math.Max(arrowSize.X, arrowSize.Y);
+                        var scaledSize = arrowSize * arrowScale;
+                        var arrowPos = new Vector2(
+                            r.X + (r.Width - scaledSize.X) * 0.5f,
+                            r.Y + (r.Height - scaledSize.Y) * 0.5f);
+                        sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                        sb.DrawString(_font, arrow, arrowPos, Color.White * 0.7f,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                    }
 
-                        // Draw Z-level label centered on each dug tile
-                        if (depthLabel is not null)
-                        {
-                            var scaledSize = depthLabelSize * depthLabelScale;
-                            var textPos = new Vector2(
-                                r.X + (r.Width - scaledSize.X) * 0.5f,
-                                r.Y + (r.Height - scaledSize.Y) * 0.5f);
-                            sb.DrawString(_font!, depthLabel, textPos + Vector2.One, Color.Black * 0.5f,
-                                0f, Vector2.Zero, depthLabelScale, SpriteEffects.None, 0f);
-                            sb.DrawString(_font!, depthLabel, textPos, Color.White * 0.35f,
-                                0f, Vector2.Zero, depthLabelScale, SpriteEffects.None, 0f);
-                        }
+                    var tileMarker = map.SampleMarker(x, y);
+                    if (tileMarker == 1 && _font is not null)
+                    {
+                        DrawDirectionArrow(sb, r, map.SampleDirection(x, y));
+                    }
+                    else if (tileMarker >= 2 && _px is not null)
+                    {
+                        var mSize = Math.Max(2, (int)(_tileSize * 0.2f));
+                        var mRect = new Rectangle(
+                            r.X + (r.Width - mSize) / 2,
+                            r.Y + (r.Height - mSize) / 2,
+                            mSize, mSize);
+                        sb.Draw(_px, mRect, tileMarker == 2 ? Color.Black : Color.LightGray);
                     }
                     continue;
                 }
@@ -849,7 +823,6 @@ public sealed class DungeonGameScene : BaseScene
                 }
             }
 
-            DrawDoorOverlays(sb, origin);
             DrawFloorHoles(sb, origin);
 
             if (_showPlayer)
@@ -870,6 +843,13 @@ public sealed class DungeonGameScene : BaseScene
 
         DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
+
+        if (underground)
+        {
+            DrawStructureHoverOutline(sb, origin, map);
+            DrawStructureInfoPanel(sb, map);
+            DrawTileLegend(sb);
+        }
 
         if (_showTileCoords)
         {
@@ -1519,8 +1499,8 @@ public sealed class DungeonGameScene : BaseScene
 
                 if (underground)
                 {
-                    // Outside sphere (density >= 1.5) ? void (black)
-                    if (density >= 1.5f)
+                    var tileType = neighborMap.SampleType(x, y);
+                    if (tileType == VoxelTileType.OutsideSphere)
                         continue;
 
                     var r = new Rectangle(
@@ -1529,21 +1509,40 @@ public sealed class DungeonGameScene : BaseScene
                         (int)_tileSize,
                         (int)_tileSize);
 
-                    if (solid)
+                    var tileColor = tileType switch
                     {
-                        var tex = _wallTex;
-                        if (tex is not null)
-                            sb.Draw(tex, r, Color.White);
-                        else
-                            sb.Draw(_px, r, new Color(35, 35, 45));
+                        VoxelTileType.Rock      => new Color(80, 80, 80),
+                        VoxelTileType.Floor     => new Color(128, 0, 200),
+                        VoxelTileType.Shaft     => new Color(220, 50, 50),
+                        VoxelTileType.Stairs    => Color.White,
+                        VoxelTileType.Room      => new Color(30, 160, 60),
+                        VoxelTileType.Corridor  => new Color(100, 180, 220),
+                        VoxelTileType.Door      => new Color(160, 100, 40),
+                        VoxelTileType.JunctionCross => new Color(255, 105, 180),
+                        VoxelTileType.JunctionT     => new Color(255, 220, 50),
+                        VoxelTileType.JunctionRight => new Color(255, 140, 0),
+                        VoxelTileType.JunctionLeft  => new Color(0, 0, 139),
+                        VoxelTileType.JunctionDeadEnd    => new Color(180, 30, 30),
+                        VoxelTileType.JunctionEntrance   => Color.White,
+                        VoxelTileType.JunctionStairs     => new Color(200, 200, 255),
+                        VoxelTileType.JunctionRoomStairs => new Color(200, 200, 255),
+                        _                       => new Color(50, 50, 50),
+                    };
+                    sb.Draw(_px, r, tileColor);
+
+                    var nMarker = neighborMap.SampleMarker(x, y);
+                    if (nMarker == 1 && _font is not null)
+                    {
+                        DrawDirectionArrow(sb, r, neighborMap.SampleDirection(x, y));
                     }
-                    else
+                    else if (nMarker >= 2 && _px is not null)
                     {
-                        var tex = _floorTex;
-                        if (tex is not null)
-                            sb.Draw(tex, r, Color.White);
-                        else
-                            sb.Draw(_px, r, new Color(15, 15, 20));
+                        var mSize = Math.Max(2, (int)(_tileSize * 0.2f));
+                        var mRect = new Rectangle(
+                            r.X + (r.Width - mSize) / 2,
+                            r.Y + (r.Height - mSize) / 2,
+                            mSize, mSize);
+                        sb.Draw(_px, mRect, nMarker == 2 ? Color.Black : Color.LightGray);
                     }
                     continue;
                 }
@@ -1570,6 +1569,220 @@ public sealed class DungeonGameScene : BaseScene
                     sb.Draw(_px, rect, solid ? new Color(35, 35, 45) : new Color(15, 15, 20));
             }
         }
+        sb.End();
+    }
+
+    private void DrawTileLegend(SpriteBatch sb)
+    {
+        if (_px is null || _font is null) return;
+
+        var vp = Core.GraphicsDevice.Viewport;
+        var entries = new (Color Color, string Label)[]
+        {
+            (new Color(80, 80, 80), "Rock"),
+            (new Color(128, 0, 200), "Floor"),
+            (new Color(220, 50, 50), "Shaft"),
+            (Color.White, "Stairs"),
+            (new Color(30, 160, 60), "Room"),
+            (new Color(100, 180, 220), "Corridor"),
+            (new Color(160, 100, 40), "Door"),
+            (new Color(255, 105, 180), "Cross Junction"),
+            (new Color(255, 220, 50), "T-Junction"),
+            (new Color(255, 140, 0), "Right Turn"),
+            (new Color(0, 0, 139), "Left Turn"),
+            (new Color(180, 30, 30), "Dead End"),
+            (new Color(200, 200, 255), "Stair Junction"),
+        };
+
+        const int swatchSize = 14;
+        const int padding = 4;
+        const float textScale = 0.5f;
+        var lineHeight = swatchSize + padding;
+        var totalHeight = entries.Length * lineHeight + padding;
+        var startY = vp.Height - totalHeight - padding;
+        var startX = padding;
+
+        // Background panel
+        var maxTextWidth = 0f;
+        foreach (var (_, label) in entries)
+        {
+            var tw = _font.MeasureString(label).X * textScale;
+            if (tw > maxTextWidth) maxTextWidth = tw;
+        }
+        var panelWidth = (int)(swatchSize + padding * 3 + maxTextWidth);
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.Draw(_px, new Rectangle(startX, startY, panelWidth, totalHeight), Color.Black * 0.6f);
+
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var (color, label) = entries[i];
+            var y = startY + padding + i * lineHeight;
+
+            sb.Draw(_px, new Rectangle(startX + padding, y, swatchSize, swatchSize), color);
+            // 1px black outline for swatch
+            sb.Draw(_px, new Rectangle(startX + padding, y, swatchSize, 1), Color.Black);
+            sb.Draw(_px, new Rectangle(startX + padding, y + swatchSize - 1, swatchSize, 1), Color.Black);
+            sb.Draw(_px, new Rectangle(startX + padding, y, 1, swatchSize), Color.Black);
+            sb.Draw(_px, new Rectangle(startX + padding + swatchSize - 1, y, 1, swatchSize), Color.Black);
+
+            var textPos = new Vector2(startX + padding + swatchSize + padding, y + (swatchSize - _font.MeasureString(label).Y * textScale) * 0.5f);
+            sb.DrawString(_font, label, textPos + Vector2.One, Color.Black * 0.7f,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+            sb.DrawString(_font, label, textPos, Color.White,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+        }
+        sb.End();
+    }
+
+    private void DrawStructureHoverOutline(SpriteBatch sb, Vector2 origin, DensityMap map)
+    {
+        if (_px is null || _hoverTile is null) return;
+
+        var (hx, hy) = _hoverTile.Value;
+        var hoveredStructureId = map.SampleStructureId(hx, hy);
+        if (hoveredStructureId < 0) return;
+
+        const int border = 2;
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            if (map.SampleStructureId(x, y) != hoveredStructureId) continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + x * _tileSize),
+                (int)(origin.Y + y * _tileSize),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            // Draw black border only on edges that face a non-matching tile
+            if (map.SampleStructureId(x, y - 1) != hoveredStructureId)
+                sb.Draw(_px, new Rectangle(r.X, r.Y, r.Width, border), Color.Black);
+            if (map.SampleStructureId(x, y + 1) != hoveredStructureId)
+                sb.Draw(_px, new Rectangle(r.X, r.Bottom - border, r.Width, border), Color.Black);
+            if (map.SampleStructureId(x - 1, y) != hoveredStructureId)
+                sb.Draw(_px, new Rectangle(r.X, r.Y, border, r.Height), Color.Black);
+            if (map.SampleStructureId(x + 1, y) != hoveredStructureId)
+                sb.Draw(_px, new Rectangle(r.Right - border, r.Y, border, r.Height), Color.Black);
+        }
+        sb.End();
+    }
+
+    private void DrawDirectionArrow(SpriteBatch sb, Rectangle r, byte direction)
+    {
+        if (_font is null || direction > 3) return;
+        var arrowStr = direction switch
+        {
+            0 => "N",
+            1 => "E",
+            2 => "S",
+            _ => "W",
+        };
+        var arrowSize = _font.MeasureString(arrowStr);
+        var arrowScale = (_tileSize * 0.4f) / Math.Max(arrowSize.X, arrowSize.Y);
+        var scaledSize = arrowSize * arrowScale;
+        var arrowPos = new Vector2(
+            r.X + (r.Width - scaledSize.X) * 0.5f,
+            r.Y + (r.Height - scaledSize.Y) * 0.5f);
+        sb.DrawString(_font, arrowStr, arrowPos + Vector2.One, Color.Black * 0.5f,
+            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+        sb.DrawString(_font, arrowStr, arrowPos, Color.White * 0.8f,
+            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+    }
+
+    private void DrawStructureInfoPanel(SpriteBatch sb, DensityMap map)
+    {
+        if (_px is null || _font is null || _hoverTile is null) return;
+
+        var (hx, hy) = _hoverTile.Value;
+        var structureId = map.SampleStructureId(hx, hy);
+        var digState = _sessionController.CurrentDigState;
+        var tileType = (VoxelTileType)map.SampleType(hx, hy);
+
+        // Nothing to show for outside-sphere or rock with no structure
+        if (tileType == VoxelTileType.OutsideSphere) return;
+
+        var info = structureId >= 0 && digState is not null
+            ? digState.GetStructureInfo(structureId)
+            : null;
+
+        const float textScale = 0.5f;
+        const int padding = 6;
+        const int panelX = 10;
+        const int panelStartY = 70; // below title and help text
+
+        var lines = new List<(string Text, Color Color)>();
+
+        // ?? Structure section ??
+        if (info is not null)
+        {
+            lines.Add(($"--- {info.Kind} ---", Color.Yellow));
+            foreach (var (label, value) in info.Properties)
+                lines.Add(($"{label}: {value}", Color.White));
+        }
+
+        // ?? Tile section ??
+        lines.Add(("--- Tile ---", Color.Cyan));
+        lines.Add(($"Type: {tileType}", Color.White));
+
+        var tileColorName = tileType switch
+        {
+            VoxelTileType.Rock => "Grey",
+            VoxelTileType.Floor => "Purple",
+            VoxelTileType.Shaft => "Red",
+            VoxelTileType.Stairs => "White",
+            VoxelTileType.Room => "Green",
+            VoxelTileType.Corridor => "Blue",
+            VoxelTileType.Door => "Brown",
+            VoxelTileType.JunctionCross => "Pink",
+            VoxelTileType.JunctionT => "Yellow",
+            VoxelTileType.JunctionRight => "Orange",
+            VoxelTileType.JunctionLeft => "Dark Blue",
+            VoxelTileType.JunctionDeadEnd => "Dark Red",
+            VoxelTileType.JunctionEntrance => "White",
+            VoxelTileType.JunctionStairs => "Light Blue",
+            VoxelTileType.JunctionRoomStairs => "Light Blue",
+            _ => "None",
+        };
+        lines.Add(($"Texture: {tileColorName}", Color.White));
+
+        // Compute absolute location
+        var seg = _world.Player.Position.Segment;
+        var size = _world.Map.Width;
+        var absX = seg.SegX * size + hx;
+        var absY = seg.SegY * size + hy;
+        lines.Add(($"Location: ({absX}, {absY})", Color.White));
+        lines.Add(($"Level: {_sessionController.UndergroundDepthLevel}", Color.White));
+
+        // Measure panel size
+        var lineHeight = (int)(_font.MeasureString("A").Y * textScale) + 2;
+        var panelHeight = padding * 2 + lines.Count * lineHeight;
+        var maxTextWidth = 0f;
+        foreach (var (text, _) in lines)
+        {
+            var w = _font.MeasureString(text).X * textScale;
+            if (w > maxTextWidth) maxTextWidth = w;
+        }
+        var panelWidth = (int)(maxTextWidth + padding * 2);
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        // Background
+        sb.Draw(_px, new Rectangle(panelX, panelStartY, panelWidth, panelHeight), Color.Black * 0.7f);
+
+        // Lines
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var (text, color) = lines[i];
+            var pos = new Vector2(panelX + padding, panelStartY + padding + i * lineHeight);
+            sb.DrawString(_font, text, pos + Vector2.One, Color.Black * 0.6f,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+            sb.DrawString(_font, text, pos, color,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+        }
+
         sb.End();
     }
 
@@ -1626,11 +1839,6 @@ public sealed class DungeonGameScene : BaseScene
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
         topLeft.Add(new Label("WASD move, R/F depth, Click dig surface/underground, F enter hole, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
-        topLeft.Row().SetPadTop(8);
-
-        _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-        _backButton.OnClicked += _ => _backToDungeonGen();
-        topLeft.Add(_backButton).SetMinWidth(180).SetMinHeight(40).Left();
 
         // ===== TOP-RIGHT: Status Panel =====
         var topRight = _hudStage.AddElement(new Table());
@@ -1669,15 +1877,15 @@ public sealed class DungeonGameScene : BaseScene
 
         topRight.Add(statusPanel);
 
-        // ===== BOTTOM-RIGHT: Play Button =====
+        // ===== BOTTOM-RIGHT: Back to Lobby =====
         var bottomRight = _hudStage.AddElement(new Table());
         bottomRight.SetFillParent(true);
         bottomRight.Bottom().Right().Pad(20);
         bottomRight.SetTouchable(Touchable.ChildrenOnly);
 
-        _playButton = new AtlasTextButton("Play", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-        _playButton.OnClicked += _ => _sessionController.IsPlaying = true;
-        bottomRight.Add(_playButton).SetMinWidth(120).SetMinHeight(40);
+        _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        _backButton.OnClicked += _ => _backToDungeonGen();
+        bottomRight.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
 
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
@@ -1869,8 +2077,6 @@ public sealed class DungeonGameScene : BaseScene
         // Dig count
         var digState = _sessionController.CurrentDigState;
         _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
-
-        _playButton?.SetText(_sessionController.IsPlaying ? "Playing" : "Play");
 
         if (_showDebugWindow)
         {

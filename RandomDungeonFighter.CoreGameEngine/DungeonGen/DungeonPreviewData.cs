@@ -24,7 +24,7 @@ public sealed class DungeonPreviewData
     /// Computes the density values for a horizontal Z-slice cross-section of the given planet.
     /// Returns a flat array (row-major) of size <paramref name="resolution"/> × <paramref name="resolution"/>.
     /// Density conventions match <c>ApplyZSliceToMap</c>:
-    ///   -3 = stairs, -2 = shaft, -1 = dug floor, +1 = solid rock, +2 = void (outside sphere).
+    ///   -6 = door, -5 = corridor, -4 = room, -3 = stairs, -2 = shaft, -1 = dug floor, +1 = solid rock, +2 = void (outside sphere).
     /// Also outputs the world-space origin (minWorldX, minWorldY) and tile size for rendering.
     /// </summary>
     public float[] ComputeZSlice(
@@ -79,6 +79,12 @@ public sealed class DungeonPreviewData
                     density[y * resolution + x] = -3f;
                 else if (digState.IsShaft(tileAbsX, tileAbsY, absZ))
                     density[y * resolution + x] = -2f;
+                else if (digState.IsDoor(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -6f;
+                else if (digState.IsCorridor(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -5f;
+                else if (digState.IsRoom(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -4f;
                 else if (digState.IsDug(tileAbsX, tileAbsY, absZ))
                     density[y * resolution + x] = -1f;
                 else

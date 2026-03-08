@@ -35,6 +35,40 @@ public sealed class DungeonGenerationPreset
     public string SolarSystemName { get; set; } = "Default System";
     public string CelestialBodyName { get; set; } = "Dungeon Planet";
     public string DungeonName { get; set; } = "The Dungeon";
+
+    // Corridor parameters
+    public int MinCorridorLength { get; set; } = 5;
+    public int MaxCorridorLength { get; set; } = 50;
+    public int MinCorridorWidth { get; set; } = 2;
+    public int MaxCorridorWidth { get; set; } = 6;
+
+    // Junction chance percentages
+    public int JunctionRoomChancePercent { get; set; } = 50;
+    public int CrossJunctionPercent { get; set; } = 20;
+    public int TJunctionPercent { get; set; } = 20;
+    public int RightTurnPercent { get; set; } = 15;
+    public int LeftTurnPercent { get; set; } = 15;
+    public int CorridorToStairsPercent { get; set; } = 15;
+    public int DeadEndPercent { get; set; } = 15;
+    public int RoomStairsChancePercent { get; set; } = 10;
+
+    // Door parameters
+    public int MinDoorsPerCorridor { get; set; }
+    public int MaxDoorsPerCorridor { get; set; } = 3;
+    public int MinDoorsPerRoom { get; set; } = 1;
+    public int MaxDoorsPerRoom { get; set; } = 4;
+    public int MinDoorWidth { get; set; } = 1;
+    public int MaxDoorWidth { get; set; } = 3;
+    public int MinimumDoorSpacing { get; set; } = 3;
+
+    // Polygon room parameters
+    public int MinPolygonVertices { get; set; } = 5;
+    public int MaxPolygonVertices { get; set; } = 12;
+
+    // Spacing and placement
+    public int MinimumStructureSpacing { get; set; } = 2;
+    public int MaxPlacementAttempts { get; set; } = 20;
+    public int DungeonSeed { get; set; }
 }
 
 public sealed class DungeonPresetsDocument

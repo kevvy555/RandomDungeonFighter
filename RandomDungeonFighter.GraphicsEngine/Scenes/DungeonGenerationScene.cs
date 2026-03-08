@@ -4,6 +4,7 @@ using Nez;
 using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
+using Nez.UI.Containers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -125,11 +126,74 @@ public sealed class DungeonGenerationScene : BaseScene
     private CheckBox _cbRects;
     private CheckBox _cbPolygons;
 
+    // Corridor parameter sliders and labels
+    private FineSlider _minCorridorLengthSlider;
+    private FineSlider _maxCorridorLengthSlider;
+    private FineSlider _minCorridorWidthSlider;
+    private FineSlider _maxCorridorWidthSlider;
+    private Label _minCorridorLengthValue;
+    private Label _maxCorridorLengthValue;
+    private Label _minCorridorWidthValue;
+    private Label _maxCorridorWidthValue;
+
+    // Junction parameter sliders and labels
+    private FineSlider _junctionRoomChanceSlider;
+    private FineSlider _crossJunctionSlider;
+    private FineSlider _tJunctionSlider;
+    private FineSlider _rightTurnSlider;
+    private FineSlider _leftTurnSlider;
+    private FineSlider _corridorToStairsSlider;
+    private FineSlider _deadEndSlider;
+    private FineSlider _roomStairsChanceSlider;
+    private Label _junctionRoomChanceValue;
+    private Label _crossJunctionValue;
+    private Label _tJunctionValue;
+    private Label _rightTurnValue;
+    private Label _leftTurnValue;
+    private Label _corridorToStairsValue;
+    private Label _deadEndValue;
+    private Label _roomStairsChanceValue;
+    private Label _junctionTotalLabel;
+
+    // Door parameter sliders and labels
+    private FineSlider _minDoorsPerCorridorSlider;
+    private FineSlider _maxDoorsPerCorridorSlider;
+    private FineSlider _minDoorsPerRoomSlider;
+    private FineSlider _maxDoorsPerRoomSlider;
+    private FineSlider _minDoorWidthSlider;
+    private FineSlider _maxDoorWidthSlider;
+    private FineSlider _minDoorSpacingSlider;
+    private Label _minDoorsPerCorridorValue;
+    private Label _maxDoorsPerCorridorValue;
+    private Label _minDoorsPerRoomValue;
+    private Label _maxDoorsPerRoomValue;
+    private Label _minDoorWidthValue;
+    private Label _maxDoorWidthValue;
+    private Label _minDoorSpacingValue;
+
+    // Polygon parameter sliders and labels
+    private FineSlider _minPolygonVerticesSlider;
+    private FineSlider _maxPolygonVerticesSlider;
+    private Label _minPolygonVerticesValue;
+    private Label _maxPolygonVerticesValue;
+
+    // Spacing and placement sliders and labels
+    private FineSlider _minStructureSpacingSlider;
+    private FineSlider _maxPlacementAttemptsSlider;
+    private Label _minStructureSpacingValue;
+    private Label _maxPlacementAttemptsValue;
+    private TextField _dungeonSeedField;
+
     // Preset UI and state
     private SelectBox<string> _presetSelectBox;
     private TextField _presetNameField;
     private List<DungeonGenerationPreset> _presets = [];
     private readonly DesktopStorageClient _storage = new();
+
+    // Inspector popup state
+    private Stage _stage;
+    private Skin _skin;
+    private Window _inspectorWindow;
 
     // Preview tile resolution
     private const int PreviewResolution = 256;
@@ -257,6 +321,8 @@ public sealed class DungeonGenerationScene : BaseScene
         var skin = ui.Skin;
         var buttonStyle = ui.ButtonStyle;
         _buttonStyle = buttonStyle;
+        _stage = stage;
+        _skin = skin;
 
         var mainBorder = UIDrawableManager.GetNineSlice(
             "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
@@ -271,11 +337,14 @@ public sealed class DungeonGenerationScene : BaseScene
         mainTable.Add(titleRow).SetExpandX().Fill();
         mainTable.Row().SetPadTop(5);
 
-        // ===== CONTENT ROW: 30 % config | 70 % preview =====
+        // ===== CONTENT ROW: 25% settings | 25% settings | 50% preview =====
         var contentRow = new Table();
 
         var leftPanel = CreateLeftPanel(skin, mainBorder);
-        contentRow.Add(leftPanel).SetExpandY().Fill().Width(Value.PercentWidth(0.30f, mainTable));
+        contentRow.Add(leftPanel).SetExpandY().Fill().Width(Value.PercentWidth(0.25f, mainTable));
+
+        var middlePanel = CreateMiddlePanel(skin, mainBorder);
+        contentRow.Add(middlePanel).SetExpandY().Fill().Width(Value.PercentWidth(0.25f, mainTable)).SetPadLeft(8);
 
         var rightPanel = CreatePreviewPanel(skin, mainBorder, buttonStyle);
         contentRow.Add(rightPanel).SetExpandX().SetExpandY().Fill().SetPadLeft(8);
@@ -293,6 +362,10 @@ public sealed class DungeonGenerationScene : BaseScene
         var previewButton = new AtlasTextButton("Preview", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         previewButton.OnClicked += _ => RunPreview();
         buttonBar.Add(previewButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+
+        var inspectButton = new AtlasTextButton("Inspect", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        inspectButton.OnClicked += _ => ShowLayoutInspector();
+        buttonBar.Add(inspectButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
 
         var exploreButton = new AtlasTextButton("Explore Planet", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         exploreButton.OnClicked += _ => StartOnCelestialBody();
@@ -473,9 +546,34 @@ public sealed class DungeonGenerationScene : BaseScene
         AddSliderRow(box, sliderStyle, "Max Levels/Dng", _controller.MaxDungeonLevels, _controller.MaxDungeonLevelsMin, _controller.MaxDungeonLevelsMax,
             v => _controller.SetMaxDungeonLevels((int)v), out _maxDungeonLevelsValue, out _maxDungeonLevelsSlider);
 
-        box.Row().SetPadTop(10);
+        scroll.SetWidget(box);
+        var wrapper = new Table();
+        wrapper.Add(scroll).Expand().Fill();
+        return wrapper;
+    }
 
-        // ===== ROOM TYPES (single line) =====
+    // ──────────────────────────────────────────────────────────────
+    //  Middle panel — room types, corridors, doors, junctions,
+    //  polygon rooms, spacing & placement
+    // ──────────────────────────────────────────────────────────────
+
+    private Table CreateMiddlePanel(Skin skin, NinePatchDrawable border)
+    {
+        var scroll = new ScrollPane(null);
+        scroll.SetScrollingDisabled(true, false);
+
+        var box = new Table();
+        box.Pad(10).PadTop(15);
+        if (border != null) box.SetBackground(border);
+        box.Top().Left();
+
+        var sliderStyle = skin.Get<SliderStyle>();
+        var checkBoxStyle = skin.Get<CheckBoxStyle>();
+        var textFieldStyle = TextFieldStyle.Create(Color.White, Color.Gold, new Color(80, 80, 120), new Color(30, 30, 40));
+        if (_font22Style.Font != null)
+            textFieldStyle.Font = _font22Style.Font;
+
+        // ===== ROOM TYPES =====
         var roomTypesTitle = new Label("Room Types", _font28Style);
         roomTypesTitle.SetColor(Color.Gold);
         box.Add(roomTypesTitle).Left();
@@ -504,11 +602,133 @@ public sealed class DungeonGenerationScene : BaseScene
         roomTypesRow.Add(_cbPolygons).Left();
 
         box.Add(roomTypesRow).Left();
+        box.Row().SetPadTop(10);
+
+        // ===== CORRIDOR PARAMETERS =====
+        var corridorTitle = new Label("Corridors", _font28Style);
+        corridorTitle.SetColor(Color.Gold);
+        box.Add(corridorTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Min Corridor Len", _controller.MinCorridorLength, _controller.MinCorridorLengthMin, _controller.MinCorridorLengthMax,
+            v => _controller.SetMinCorridorLength((int)v), out _minCorridorLengthValue, out _minCorridorLengthSlider);
+        AddSliderRow(box, sliderStyle, "Max Corridor Len", _controller.MaxCorridorLength, _controller.MaxCorridorLengthMin, _controller.MaxCorridorLengthMax,
+            v => _controller.SetMaxCorridorLength((int)v), out _maxCorridorLengthValue, out _maxCorridorLengthSlider);
+        AddSliderRow(box, sliderStyle, "Min Corridor W", _controller.MinCorridorWidth, _controller.MinCorridorWidthMin, _controller.MinCorridorWidthMax,
+            v => _controller.SetMinCorridorWidth((int)v), out _minCorridorWidthValue, out _minCorridorWidthSlider);
+        AddSliderRow(box, sliderStyle, "Max Corridor W", _controller.MaxCorridorWidth, _controller.MaxCorridorWidthMin, _controller.MaxCorridorWidthMax,
+            v => _controller.SetMaxCorridorWidth((int)v), out _maxCorridorWidthValue, out _maxCorridorWidthSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== DOOR PARAMETERS =====
+        var doorTitle = new Label("Doors", _font28Style);
+        doorTitle.SetColor(Color.Gold);
+        box.Add(doorTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Min Doors/Corr", _controller.MinDoorsPerCorridor, _controller.MinDoorsPerCorridorMin, _controller.MinDoorsPerCorridorMax,
+            v => _controller.SetMinDoorsPerCorridor((int)v), out _minDoorsPerCorridorValue, out _minDoorsPerCorridorSlider);
+        AddSliderRow(box, sliderStyle, "Max Doors/Corr", _controller.MaxDoorsPerCorridor, _controller.MaxDoorsPerCorridorMin, _controller.MaxDoorsPerCorridorMax,
+            v => _controller.SetMaxDoorsPerCorridor((int)v), out _maxDoorsPerCorridorValue, out _maxDoorsPerCorridorSlider);
+        AddSliderRow(box, sliderStyle, "Min Doors/Room", _controller.MinDoorsPerRoom, _controller.MinDoorsPerRoomMin, _controller.MinDoorsPerRoomMax,
+            v => _controller.SetMinDoorsPerRoom((int)v), out _minDoorsPerRoomValue, out _minDoorsPerRoomSlider);
+        AddSliderRow(box, sliderStyle, "Max Doors/Room", _controller.MaxDoorsPerRoom, _controller.MaxDoorsPerRoomMin, _controller.MaxDoorsPerRoomMax,
+            v => _controller.SetMaxDoorsPerRoom((int)v), out _maxDoorsPerRoomValue, out _maxDoorsPerRoomSlider);
+        AddSliderRow(box, sliderStyle, "Min Door Width", _controller.MinDoorWidth, _controller.MinDoorWidthMin, _controller.MinDoorWidthMax,
+            v => _controller.SetMinDoorWidth((int)v), out _minDoorWidthValue, out _minDoorWidthSlider);
+        AddSliderRow(box, sliderStyle, "Max Door Width", _controller.MaxDoorWidth, _controller.MaxDoorWidthMin, _controller.MaxDoorWidthMax,
+            v => _controller.SetMaxDoorWidth((int)v), out _maxDoorWidthValue, out _maxDoorWidthSlider);
+        AddSliderRow(box, sliderStyle, "Door Spacing", _controller.MinimumDoorSpacing, _controller.MinimumDoorSpacingMin, _controller.MinimumDoorSpacingMax,
+            v => _controller.SetMinimumDoorSpacing((int)v), out _minDoorSpacingValue, out _minDoorSpacingSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== JUNCTION PARAMETERS =====
+        var junctionTitle = new Label("Junctions", _font28Style);
+        junctionTitle.SetColor(Color.Gold);
+        box.Add(junctionTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Junction/Room %", _controller.JunctionRoomChancePercent, 0, 100,
+            v => _controller.SetJunctionRoomChancePercent((int)v), out _junctionRoomChanceValue, out _junctionRoomChanceSlider);
+
+        box.Row().SetPadTop(4);
+        var junctionLinkedTitle = new Label("Junction Type % (must sum to 100)", _font22Style);
+        junctionLinkedTitle.SetColor(Color.LightGray);
+        box.Add(junctionLinkedTitle).Left();
+        box.Row().SetPadTop(4);
+
+        AddSliderRow(box, sliderStyle, "Cross %", _controller.CrossJunctionPercent, 0, 100,
+            v => { _controller.SetCrossJunctionPercent((int)v); UpdateJunctionTotal(); }, out _crossJunctionValue, out _crossJunctionSlider);
+        AddSliderRow(box, sliderStyle, "T-Junction %", _controller.TJunctionPercent, 0, 100,
+            v => { _controller.SetTJunctionPercent((int)v); UpdateJunctionTotal(); }, out _tJunctionValue, out _tJunctionSlider);
+        AddSliderRow(box, sliderStyle, "Right Turn %", _controller.RightTurnPercent, 0, 100,
+            v => { _controller.SetRightTurnPercent((int)v); UpdateJunctionTotal(); }, out _rightTurnValue, out _rightTurnSlider);
+        AddSliderRow(box, sliderStyle, "Left Turn %", _controller.LeftTurnPercent, 0, 100,
+            v => { _controller.SetLeftTurnPercent((int)v); UpdateJunctionTotal(); }, out _leftTurnValue, out _leftTurnSlider);
+        AddSliderRow(box, sliderStyle, "Corr->Stairs %", _controller.CorridorToStairsPercent, 0, 100,
+            v => { _controller.SetCorridorToStairsPercent((int)v); UpdateJunctionTotal(); }, out _corridorToStairsValue, out _corridorToStairsSlider);
+        AddSliderRow(box, sliderStyle, "Dead End %", _controller.DeadEndPercent, 0, 100,
+            v => { _controller.SetDeadEndPercent((int)v); UpdateJunctionTotal(); }, out _deadEndValue, out _deadEndSlider);
+
+        _junctionTotalLabel = new Label($"Total: {_controller.JunctionPercentTotal}%", _font22Style);
+        _junctionTotalLabel.SetColor(_controller.JunctionPercentTotal == 100 ? Color.LightGreen : Color.Red);
+        box.Add(_junctionTotalLabel).Left();
+        box.Row().SetPadTop(4);
+
+        AddSliderRow(box, sliderStyle, "Room Stairs %", _controller.RoomStairsChancePercent, 0, 100,
+            v => _controller.SetRoomStairsChancePercent((int)v), out _roomStairsChanceValue, out _roomStairsChanceSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== POLYGON PARAMETERS =====
+        var polyTitle = new Label("Polygon Rooms", _font28Style);
+        polyTitle.SetColor(Color.Gold);
+        box.Add(polyTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Min Vertices", _controller.MinPolygonVertices, _controller.MinPolygonVerticesMin, _controller.MinPolygonVerticesMax,
+            v => _controller.SetMinPolygonVertices((int)v), out _minPolygonVerticesValue, out _minPolygonVerticesSlider);
+        AddSliderRow(box, sliderStyle, "Max Vertices", _controller.MaxPolygonVertices, _controller.MaxPolygonVerticesMin, _controller.MaxPolygonVerticesMax,
+            v => _controller.SetMaxPolygonVertices((int)v), out _maxPolygonVerticesValue, out _maxPolygonVerticesSlider);
+
+        box.Row().SetPadTop(10);
+
+        // ===== SPACING & PLACEMENT =====
+        var spacingTitle = new Label("Spacing & Placement", _font28Style);
+        spacingTitle.SetColor(Color.Gold);
+        box.Add(spacingTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Structure Spacing", _controller.MinimumStructureSpacing, _controller.MinimumStructureSpacingMin, _controller.MinimumStructureSpacingMax,
+            v => _controller.SetMinimumStructureSpacing((int)v), out _minStructureSpacingValue, out _minStructureSpacingSlider);
+        AddSliderRow(box, sliderStyle, "Place Attempts", _controller.MaxPlacementAttempts, _controller.MaxPlacementAttemptsMin, _controller.MaxPlacementAttemptsMax,
+            v => _controller.SetMaxPlacementAttempts((int)v), out _maxPlacementAttemptsValue, out _maxPlacementAttemptsSlider);
+
+        // Dungeon Seed text field
+        box.Row().SetPadTop(4);
+        var seedRow = new Table();
+        var seedLabel = new Label("Dungeon Seed:", _font22Style);
+        seedLabel.SetColor(Color.LightGray);
+        seedRow.Add(seedLabel).Width(150).Right().SetPadRight(8);
+        _dungeonSeedField = new TextField(_controller.DungeonSeed.ToString(), textFieldStyle);
+        _dungeonSeedField.SetMaxLength(12);
+        seedRow.Add(_dungeonSeedField).Width(140).SetPadRight(8);
+        var regenSeedBtn = new AtlasTextButton("Regen", _buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
+        regenSeedBtn.OnClicked += _ =>
+        {
+            var newSeed = Environment.TickCount;
+            _controller.SetDungeonSeed(newSeed);
+            _dungeonSeedField?.SetText(newSeed.ToString());
+        };
+        seedRow.Add(regenSeedBtn).SetMinWidth(80).SetMinHeight(40).Left();
+        box.Add(seedRow).SetExpandX().Fill().Left();
 
         scroll.SetWidget(box);
-        var wrapper = new Table();
-        wrapper.Add(scroll).Expand().Fill();
-        return wrapper;
+        var wrapper2 = new Table();
+        wrapper2.Add(scroll).Expand().Fill();
+        return wrapper2;
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -659,6 +879,14 @@ public sealed class DungeonGenerationScene : BaseScene
         valueLabel?.SetText(currentValue.ToString());
     }
 
+    private void UpdateJunctionTotal()
+    {
+        if (_junctionTotalLabel == null) return;
+        var total = _controller.JunctionPercentTotal;
+        _junctionTotalLabel.SetText($"Total: {total}%");
+        _junctionTotalLabel.SetColor(total == 100 ? Color.LightGreen : Color.Red);
+    }
+
     // ──────────────────────────────────────────────────────────────
     //  Preview generation and rendering
     // ──────────────────────────────────────────────────────────────
@@ -741,6 +969,12 @@ public sealed class DungeonGenerationScene : BaseScene
                 pixels[i] = Color.Black; // void (outside sphere)
             else if (d >= 0.5f)
                 pixels[i] = new Color(35, 35, 45); // solid rock
+            else if (d <= -5.5f)
+                pixels[i] = new Color(160, 100, 60); // door
+            else if (d <= -4.5f)
+                pixels[i] = new Color(100, 90, 75); // corridor
+            else if (d <= -3.5f)
+                pixels[i] = new Color(90, 80, 110); // room
             else if (d <= -2.5f)
                 pixels[i] = new Color(180, 160, 130); // stairs
             else if (d <= -1.5f)
@@ -815,6 +1049,9 @@ public sealed class DungeonGenerationScene : BaseScene
         _controller.SolarSystemName = _solarSystemNameField?.GetText() ?? _controller.SolarSystemName;
         _controller.CelestialBodyName = _celestialBodyNameField?.GetText() ?? _controller.CelestialBodyName;
         _controller.DungeonName = _dungeonNameField?.GetText() ?? _controller.DungeonName;
+
+        if (int.TryParse(_dungeonSeedField?.GetText(), out var seedVal))
+            _controller.SetDungeonSeed(seedVal);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -950,5 +1187,195 @@ public sealed class DungeonGenerationScene : BaseScene
         _solarSystemNameField?.SetText(preset.SolarSystemName);
         _celestialBodyNameField?.SetText(preset.CelestialBodyName);
         _dungeonNameField?.SetText(preset.DungeonName);
+
+        // New corridor/junction/door/polygon/spacing sliders
+        _minCorridorLengthSlider?.SetValue(preset.MinCorridorLength);
+        _maxCorridorLengthSlider?.SetValue(preset.MaxCorridorLength);
+        _minCorridorWidthSlider?.SetValue(preset.MinCorridorWidth);
+        _maxCorridorWidthSlider?.SetValue(preset.MaxCorridorWidth);
+        _junctionRoomChanceSlider?.SetValue(preset.JunctionRoomChancePercent);
+        _crossJunctionSlider?.SetValue(preset.CrossJunctionPercent);
+        _tJunctionSlider?.SetValue(preset.TJunctionPercent);
+        _rightTurnSlider?.SetValue(preset.RightTurnPercent);
+        _leftTurnSlider?.SetValue(preset.LeftTurnPercent);
+        _corridorToStairsSlider?.SetValue(preset.CorridorToStairsPercent);
+        _deadEndSlider?.SetValue(preset.DeadEndPercent);
+        _roomStairsChanceSlider?.SetValue(preset.RoomStairsChancePercent);
+        _minDoorsPerCorridorSlider?.SetValue(preset.MinDoorsPerCorridor);
+        _maxDoorsPerCorridorSlider?.SetValue(preset.MaxDoorsPerCorridor);
+        _minDoorsPerRoomSlider?.SetValue(preset.MinDoorsPerRoom);
+        _maxDoorsPerRoomSlider?.SetValue(preset.MaxDoorsPerRoom);
+        _minDoorWidthSlider?.SetValue(preset.MinDoorWidth);
+        _maxDoorWidthSlider?.SetValue(preset.MaxDoorWidth);
+        _minDoorSpacingSlider?.SetValue(preset.MinimumDoorSpacing);
+        _minPolygonVerticesSlider?.SetValue(preset.MinPolygonVertices);
+        _maxPolygonVerticesSlider?.SetValue(preset.MaxPolygonVertices);
+        _minStructureSpacingSlider?.SetValue(preset.MinimumStructureSpacing);
+        _maxPlacementAttemptsSlider?.SetValue(preset.MaxPlacementAttempts);
+        _dungeonSeedField?.SetText(preset.DungeonSeed.ToString());
+        UpdateJunctionTotal();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Layout Inspector popup
+    // ──────────────────────────────────────────────────────────────
+
+    private void ShowLayoutInspector()
+    {
+        if (_previewData == null || _previewData.Planets.Count == 0)
+            return;
+
+        CloseLayoutInspector();
+
+        var planet = _previewData.Planets[_previewPlanetIndex];
+        var layout = planet.Layout;
+
+        var windowStyle = new WindowStyle
+        {
+            TitleFont = _font28Style.Font ?? Graphics.Instance.BitmapFont,
+            TitleFontColor = Color.Gold,
+            Background = new PrimitiveDrawable(new Color(20, 20, 30), 6f, 6f),
+            StageBackground = new PrimitiveDrawable(new Color(0, 0, 0, 150))
+        };
+
+        _inspectorWindow = new Window("Dungeon Inspector", windowStyle);
+        _inspectorWindow.SetMovable(true);
+        _inspectorWindow.SetResizable(true);
+        _inspectorWindow.PadTop(40).Pad(10);
+
+        var treeStyle = new TreeStyle
+        {
+            Plus = new PrimitiveDrawable(10, 10, Color.LightGreen),
+            Minus = new PrimitiveDrawable(10, 10, Color.Orange),
+            Selection = new PrimitiveDrawable(new Color(60, 60, 100)),
+            Over = new PrimitiveDrawable(new Color(40, 40, 70))
+        };
+
+        var tree = new Tree(treeStyle);
+        tree.SetYSpacing(4);
+        tree.SetPadding(4);
+
+        // Planet root
+        var planetNode = MakeNode($"{planet.Name}  (R={planet.Shape.Radius:F1})", Color.White);
+        tree.Add(planetNode);
+
+        // Summary
+        var summaryNode = MakeNode("Summary", Color.Gold);
+        planetNode.Add(summaryNode);
+        summaryNode.Add(MakeLeaf($"Dungeons: {layout.Dungeons.Count}"));
+        summaryNode.Add(MakeLeaf($"Levels: {layout.Levels.Count}"));
+        summaryNode.Add(MakeLeaf($"Rooms: {layout.Rooms.Count}"));
+        summaryNode.Add(MakeLeaf($"Corridors: {layout.Corridors.Count}"));
+        summaryNode.Add(MakeLeaf($"Junctions: {layout.Junctions.Count}"));
+        summaryNode.Add(MakeLeaf($"Doors: {layout.Doors.Count}"));
+        summaryNode.Add(MakeLeaf($"Surface Entries: {layout.SurfaceEntries.Count}"));
+        summaryNode.Add(MakeLeaf($"Allocated Segments: {layout.AllocatedSegments.Count}"));
+        summaryNode.Add(MakeLeaf($"Total Voxels Dug: {layout.TotalVoxelsDug:N0}"));
+
+        // Group by dungeon
+        foreach (var dungeon in layout.Dungeons)
+        {
+            var dNode = MakeNode($"Dungeon {dungeon.Index}  (Levels: {dungeon.LevelCount}, Rooms: {dungeon.RoomCount})", Color.Gold);
+            planetNode.Add(dNode);
+
+            var levels = layout.Levels.Where(l => l.DungeonIndex == dungeon.Index).ToList();
+            if (levels.Count > 0)
+            {
+                var levelsNode = MakeNode($"Levels ({levels.Count})", Color.LightBlue);
+                dNode.Add(levelsNode);
+                foreach (var lv in levels)
+                    levelsNode.Add(MakeLeaf($"Level {lv.Index} > Z={lv.AbsZ}, WorldZ={lv.WorldZ:F2}, CrossSection={lv.CrossSectionRadiusTiles:F1}"));
+            }
+
+            var rooms = layout.Rooms.Where(r => r.DungeonIndex == dungeon.Index).ToList();
+            if (rooms.Count > 0)
+            {
+                var roomsNode = MakeNode($"Rooms ({rooms.Count})", Color.LightBlue);
+                dNode.Add(roomsNode);
+                foreach (var rm in rooms)
+                    roomsNode.Add(MakeLeaf($"({rm.CenterAbsX}, {rm.CenterAbsY}) Radius={rm.RadiusTiles} {rm.Shape}"));
+            }
+
+            var corridors = layout.Corridors.Where(c => c.DungeonIndex == dungeon.Index).ToList();
+            if (corridors.Count > 0)
+            {
+                var corrsNode = MakeNode($"Corridors ({corridors.Count})", Color.LightBlue);
+                dNode.Add(corrsNode);
+                foreach (var cr in corridors)
+                    corrsNode.Add(MakeLeaf($"({cr.StartAbsX}, {cr.StartAbsY}) L={cr.Length} W={cr.Width} {cr.Direction}"));
+            }
+
+            var junctions = layout.Junctions.Where(j => j.DungeonIndex == dungeon.Index).ToList();
+            if (junctions.Count > 0)
+            {
+                var juncNode = MakeNode($"Junctions ({junctions.Count})", Color.LightBlue);
+                dNode.Add(juncNode);
+                foreach (var jn in junctions)
+                    juncNode.Add(MakeLeaf($"({jn.CenterAbsX}, {jn.CenterAbsY}) Size={jn.Size} {jn.Type}"));
+            }
+
+            var doors = layout.Doors.Where(d => d.DungeonIndex == dungeon.Index).ToList();
+            if (doors.Count > 0)
+            {
+                var doorsNode = MakeNode($"Doors ({doors.Count})", Color.LightBlue);
+                dNode.Add(doorsNode);
+                foreach (var dr in doors)
+                    doorsNode.Add(MakeLeaf($"({dr.AbsX}, {dr.AbsY}) W={dr.Width} {dr.FaceDirection}"));
+            }
+        }
+
+        // Surface entries (not grouped by dungeon)
+        if (layout.SurfaceEntries.Count > 0)
+        {
+            var entriesNode = MakeNode($"Surface Entries ({layout.SurfaceEntries.Count})", Color.Gold);
+            planetNode.Add(entriesNode);
+            foreach (var entry in layout.SurfaceEntries)
+                entriesNode.Add(MakeLeaf($"({entry.AbsX}, {entry.AbsY}, {entry.AbsZ}) Dungeon {entry.DungeonIndex}"));
+        }
+
+        // Expand root and summary
+        planetNode.SetExpanded(true);
+        summaryNode.SetExpanded(true);
+
+        var scroll = new ScrollPane(tree);
+        _inspectorWindow.Add(scroll).Expand().Fill();
+        _inspectorWindow.Row().SetPadTop(8);
+
+        var closeBtn = new AtlasTextButton("Close", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        closeBtn.OnClicked += _ => CloseLayoutInspector();
+        _inspectorWindow.Add(closeBtn).SetMinWidth(150).SetMinHeight(50).Right();
+
+        var screenW = _stage.GetWidth();
+        var screenH = _stage.GetHeight();
+        var winW = screenW * 0.7f;
+        var winH = screenH * 0.85f;
+        _inspectorWindow.SetBounds((screenW - winW) / 2f, (screenH - winH) / 2f, winW, winH);
+
+        _stage.AddElement(_inspectorWindow);
+    }
+
+    private Node MakeNode(string text, Color color)
+    {
+        var label = new Label(text, _font22Style);
+        label.SetColor(color);
+        var node = new Node(label);
+        node.SetSelectable(false);
+        return node;
+    }
+
+    private Node MakeLeaf(string text)
+    {
+        var label = new Label(text, _font22Style);
+        label.SetColor(Color.LightGray);
+        return new Node(label);
+    }
+
+    private void CloseLayoutInspector()
+    {
+        if (_inspectorWindow != null)
+        {
+            _inspectorWindow.Remove();
+            _inspectorWindow = null;
+        }
     }
 }

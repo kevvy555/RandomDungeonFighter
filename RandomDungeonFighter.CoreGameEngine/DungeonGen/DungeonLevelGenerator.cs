@@ -1,0 +1,729 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RandomDungeonFighter.Application.DungeonGen;
+
+/// <summary>
+/// Generates a single dungeon level using a depth-first growth algorithm.
+/// Starting from an entrance position, it traces each branch to completion
+/// before moving to the next, ensuring natural connectivity. All placed
+/// structures are carved into a
+/// <see cref="VoxelDigState"/> and recorded in a <see cref="SphereDungeonLayout"/>.
+/// </summary>
+public sealed class DungeonLevelGenerator
+{
+    private readonly SphereRegionShape _sphere;
+    private readonly SessionConfig _config;
+    private readonly int _segSize;
+    private readonly Random _rng;
+    private readonly VoxelDigState _digState;
+    private readonly SphereDungeonLayout _layout;
+    private readonly SegmentAllocation _allocation;
+    private readonly PlacementGrid _grid;
+    private readonly SphereDungeonLayout.LevelInfo _level;
+    private readonly int _dungeonIndex;
+
+    private readonly Stack<GenerationJob> _stack = new();
+    private int _roomCount;
+    private readonly int _maxRooms;
+    private readonly int _minRooms;
+    private readonly bool _canGenerateStairs;
+
+    private readonly List<PlacedCorridor> _corridors = [];
+    private readonly List<PlacedJunction> _junctions = [];
+    private readonly List<PlacedRoom> _rooms = [];
+    private readonly List<PlacedDoor> _doors = [];
+
+    // Shapes enabled by config
+    private readonly List<DungeonRoomShape> _enabledShapes = [];
+
+    public DungeonLevelGenerator(
+        SphereRegionShape sphere, SessionConfig config, int segSize,
+        Random rng, VoxelDigState digState, SphereDungeonLayout layout,
+        SegmentAllocation allocation, SphereDungeonLayout.LevelInfo level,
+        int dungeonIndex, bool canGenerateStairs)
+    {
+        _sphere = sphere;
+        _config = config;
+        _segSize = segSize;
+        _rng = rng;
+        _digState = digState;
+        _layout = layout;
+        _allocation = allocation;
+        _level = level;
+        _dungeonIndex = dungeonIndex;
+        _canGenerateStairs = canGenerateStairs;
+        _grid = new PlacementGrid(config.MinimumStructureSpacing);
+        _maxRooms = config.RoomCount;
+        _minRooms = config.MinRoomCount;
+
+        if (config.EnableCircles) _enabledShapes.Add(DungeonRoomShape.Circle);
+        if (config.EnableSquares) _enabledShapes.Add(DungeonRoomShape.Square);
+        if (config.EnableRectangles) _enabledShapes.Add(DungeonRoomShape.Rectangle);
+        if (config.EnablePolygons) _enabledShapes.Add(DungeonRoomShape.Polygon);
+        if (_enabledShapes.Count == 0)
+            _enabledShapes.AddRange([DungeonRoomShape.Circle, DungeonRoomShape.Square, DungeonRoomShape.Rectangle]);
+    }
+
+    /// <summary>Stairs that were placed during generation and need to be connected to the next level.</summary>
+    public List<PlacedStairs> StairsOut { get; } = [];
+
+    /// <summary>
+    /// Generates the level starting from the given entrance position and direction.
+    /// </summary>
+    public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir)
+    {
+        // Place entrance junction
+        var entranceSize = _rng.Next(
+            Math.Max(1, _config.MinCorridorWidth),
+            Math.Max(2, _config.MaxCorridorWidth + 1));
+
+        var entranceJunction = TryPlaceJunction(
+            entranceX, entranceY, entranceSize,
+            JunctionType.DungeonEntranceStairs, entranceDir, -1);
+
+        if (entranceJunction == null)
+            return;
+
+        // Enqueue corridor from entrance
+        var outputs = PlacementGrid.GetJunctionOutputs(JunctionType.DungeonEntranceStairs, entranceDir);
+        foreach (var outDir in outputs)
+        {
+            var (ox, oy) = StepFrom(entranceX, entranceY, entranceSize, outDir);
+            _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, entranceSize, entranceJunction.Value.Id));
+        }
+
+        // Process stack (depth-first: fully trace each branch before the next)
+        while (_stack.Count > 0)
+        {
+            var job = _stack.Pop();
+
+            switch (job.Kind)
+            {
+                case GenerationJobKind.Corridor:
+                    ProcessCorridor(job);
+                    break;
+                case GenerationJobKind.JunctionOrRoom:
+                    ProcessJunctionOrRoom(job);
+                    break;
+                case GenerationJobKind.RoomFromDoor:
+                    ProcessRoomFromDoor(job);
+                    break;
+                case GenerationJobKind.Stairs:
+                    ProcessStairs(job);
+                    break;
+            }
+        }
+
+        // Close any incomplete junctions as dead ends (already handled by queue exhaustion)
+        // Ensure minimum rooms met by forcing placement near existing structures
+        while (_roomCount < _minRooms)
+        {
+            if (!ForceRoomPlacement())
+                break;
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Queue processors
+    // ──────────────────────────────────────────────────────────────
+
+    private void ProcessCorridor(GenerationJob job)
+    {
+        var corridorWidth = Math.Max(1, job.CorridorWidth);
+        var minLen = Math.Max(1, _config.MinCorridorLength);
+        var maxLen = Math.Max(minLen + 1, _config.MaxCorridorLength + 1);
+        var desiredLength = _rng.Next(minLen, maxLen);
+
+        // Try placing the corridor, shrinking length on overlap
+        PlacedCorridor? placed = null;
+        for (var len = desiredLength; len >= 1; len--)
+        {
+            placed = TryPlaceCorridor(job.AbsX, job.AbsY, len, corridorWidth, job.Direction, job.ParentStructureId, job.GrandparentStructureId);
+            if (placed != null) break;
+        }
+
+        if (placed == null)
+        {
+            // Can't place even a 1-tile corridor — place dead end junction
+            TryPlaceJunction(job.AbsX, job.AbsY, corridorWidth, JunctionType.DeadEnd, PlacementGrid.Opposite(job.Direction), job.ParentStructureId, job.GrandparentStructureId);
+            return;
+        }
+
+        var corridor = placed.Value;
+
+        // Place doors along corridor
+        PlaceCorridorDoors(corridor);
+
+        // At corridor end: junction or room
+        var (endX, endY) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
+        var (nextX, nextY) = Step(endX, endY, corridor.Direction);
+        _stack.Push(new GenerationJob(
+            GenerationJobKind.JunctionOrRoom, _level.Index, _dungeonIndex,
+            nextX, nextY, corridor.Direction, corridorWidth, corridor.Id, job.ParentStructureId));
+    }
+
+    private void ProcessJunctionOrRoom(GenerationJob job)
+    {
+        if (_roomCount >= _maxRooms)
+        {
+            // Max rooms reached — place dead end
+            TryPlaceJunction(job.AbsX, job.AbsY, job.CorridorWidth, JunctionType.DeadEnd, PlacementGrid.Opposite(job.Direction), job.ParentStructureId, job.GrandparentStructureId);
+            return;
+        }
+
+        // Roll: junction vs room
+        var junctionChance = _config.JunctionRoomChancePercent;
+        var roll = _rng.Next(100);
+
+        if (roll < junctionChance)
+        {
+            // Place a junction
+            var jType = PickJunctionType();
+            var entrySide = PlacementGrid.Opposite(job.Direction);
+            var junction = TryPlaceJunction(job.AbsX, job.AbsY, job.CorridorWidth, jType, entrySide, job.ParentStructureId, job.GrandparentStructureId);
+
+            if (junction == null)
+            {
+                // Fallback: dead end
+                TryPlaceJunction(job.AbsX, job.AbsY, job.CorridorWidth, JunctionType.DeadEnd, entrySide, job.ParentStructureId, job.GrandparentStructureId);
+                return;
+            }
+
+            // Enqueue outputs
+            var outputs = PlacementGrid.GetJunctionOutputs(junction.Value.Type, junction.Value.IncomingDirection);
+            foreach (var outDir in outputs)
+            {
+                var (ox, oy) = StepFrom(junction.Value.CenterAbsX, junction.Value.CenterAbsY, junction.Value.Size, outDir);
+                _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
+            }
+
+            // CorridorToStairs: enqueue stairs
+            if (junction.Value.Type == JunctionType.CorridorToStairs && _canGenerateStairs)
+            {
+                _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
+                    junction.Value.CenterAbsX, junction.Value.CenterAbsY,
+                    job.Direction, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
+            }
+        }
+        else
+        {
+            // Place a room
+            var room = TryPlaceRoom(job.AbsX, job.AbsY, job.ParentStructureId, job.GrandparentStructureId);
+            if (room == null)
+            {
+                TryPlaceJunction(job.AbsX, job.AbsY, job.CorridorWidth, JunctionType.DeadEnd, PlacementGrid.Opposite(job.Direction), job.ParentStructureId, job.GrandparentStructureId);
+                return;
+            }
+
+            // Room doors → enqueue RoomFromDoor jobs
+            PlaceRoomDoors(room.Value, job.CorridorWidth);
+
+            // Room stairs chance
+            if (_canGenerateStairs && _rng.Next(100) < _config.RoomStairsChancePercent)
+            {
+                _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
+                    room.Value.CenterAbsX, room.Value.CenterAbsY,
+                    (CardinalDirection)_rng.Next(4), job.CorridorWidth, room.Value.Id, job.ParentStructureId));
+            }
+        }
+    }
+
+    private void ProcessRoomFromDoor(GenerationJob job)
+    {
+        if (_roomCount >= _maxRooms) return;
+
+        // From a door, either a room or a tangent corridor
+        var roll = _rng.Next(2);
+        if (roll == 0)
+        {
+            // Direct room
+            var room = TryPlaceRoom(job.AbsX, job.AbsY, job.ParentStructureId, job.GrandparentStructureId);
+            if (room != null)
+                PlaceRoomDoors(room.Value, job.CorridorWidth);
+        }
+        else
+        {
+            // Tangent corridor alongside the room wall
+            _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex,
+                job.AbsX, job.AbsY, job.Direction, job.CorridorWidth, job.ParentStructureId, job.GrandparentStructureId));
+        }
+    }
+
+    private void ProcessStairs(GenerationJob job)
+    {
+        if (!_canGenerateStairs) return;
+
+        var stairsId = _digState.NextStructureId();
+        StairsOut.Add(new PlacedStairs(
+            stairsId, _dungeonIndex,
+            job.AbsX, job.AbsY,
+            _level.AbsZ, _level.AbsZ, // upper/lower Z filled in by StairGenerator
+            job.CorridorWidth, job.Direction));
+        _digState.RegisterStructure(stairsId, new StructureDisplayInfo("Stairs", [
+            ("Dungeon Index", $"{_dungeonIndex}"),
+            ("Level Index", $"{_level.Index}"),
+            ("Width", $"{job.CorridorWidth}"),
+            ("Start", $"({job.AbsX}, {job.AbsY})"),
+            ("Upper Z", $"{_level.AbsZ}"),
+            ("Lower Z", $"{_level.AbsZ}"),
+        ]));
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Structure placement helpers
+    // ──────────────────────────────────────────────────────────────
+
+    private PlacedCorridor? TryPlaceCorridor(
+        long startX, long startY, int length, int width, CardinalDirection dir, int parentStructureId = -1, int grandparentStructureId = -1)
+    {
+        var (minX, minY, maxX, maxY) = PlacementGrid.CorridorBounds(startX, startY, length, width, dir);
+
+        // Check sphere bounds and allocation
+        if (!IsFootprintValid(minX, minY, maxX, maxY)) return null;
+        if (!_grid.CanPlace(minX, minY, maxX, maxY, parentStructureId, grandparentStructureId)) return null;
+
+        var id = _digState.NextStructureId();
+        _grid.Occupy(minX, minY, maxX, maxY, id);
+        CarveRect(minX, minY, maxX, maxY, _digState.SetCorridor);
+
+        // Set direction on all corridor tiles
+        for (var cy = minY; cy <= maxY; cy++)
+        for (var cx = minX; cx <= maxX; cx++)
+        {
+            _digState.SetDirection(cx, cy, _level.AbsZ, (byte)dir);
+            _digState.SetStructureId(cx, cy, _level.AbsZ, id);
+        }
+
+        // Center tile: direction arrow marker
+        var (corEndX, corEndY) = PlacementGrid.CorridorEnd(startX, startY, length, dir);
+        _digState.SetMarker((startX + corEndX) / 2, (startY + corEndY) / 2, _level.AbsZ, 1);
+
+        // Input (start) and output (end) markers
+        _digState.SetMarker(startX, startY, _level.AbsZ, 2);
+        _digState.SetMarker(corEndX, corEndY, _level.AbsZ, 3);
+
+        var corridor = new PlacedCorridor(id, _level.Index, _dungeonIndex, startX, startY, length, width, dir, CorridorType.Standard);
+        _corridors.Add(corridor);
+        _layout.Corridors.Add(new SphereDungeonLayout.CorridorInfo(_level.Index, startX, startY, length, width, dir, _dungeonIndex));
+        _digState.RegisterStructure(id, new StructureDisplayInfo("Corridor", [
+            ("Dungeon Index", $"{_dungeonIndex}"),
+            ("Level Index", $"{_level.Index}"),
+            ("Direction", $"{dir}"),
+            ("Length", $"{length}"),
+            ("Width", $"{width}"),
+            ("Type", $"{CorridorType.Standard}"),
+            ("Start", $"({startX}, {startY})"),
+        ]));
+        return corridor;
+    }
+
+    private PlacedJunction? TryPlaceJunction(
+        long centerX, long centerY, int size, JunctionType type, CardinalDirection incoming, int parentStructureId = -1, int grandparentStructureId = -1)
+    {
+        var half = size / 2;
+        var minX = centerX - half;
+        var minY = centerY - half;
+        var maxX = centerX + half;
+        var maxY = centerY + half;
+
+        if (!IsFootprintValid(minX, minY, maxX, maxY)) return null;
+        if (!_grid.CanPlace(minX, minY, maxX, maxY, parentStructureId, grandparentStructureId)) return null;
+
+        var id = _digState.NextStructureId();
+        _grid.Occupy(minX, minY, maxX, maxY, id);
+
+        var subtype = (byte)type;
+        for (var jy = minY; jy <= maxY; jy++)
+        for (var jx = minX; jx <= maxX; jx++)
+        {
+            _digState.SetJunction(jx, jy, _level.AbsZ, subtype);
+            _digState.SetDirection(jx, jy, _level.AbsZ, (byte)incoming);
+            _digState.SetStructureId(jx, jy, _level.AbsZ, id);
+        }
+
+        // Center tile: direction arrow marker
+        _digState.SetMarker(centerX, centerY, _level.AbsZ, 1);
+
+        // Input marker on the incoming edge
+        var (inDx, inDy) = RoomShapeGenerator.DirectionOffset(incoming);
+        _digState.SetMarker(centerX + inDx * half, centerY + inDy * half, _level.AbsZ, 2);
+
+        // Output markers on each output edge
+        var junctionOutputs = PlacementGrid.GetJunctionOutputs(type, incoming);
+        foreach (var outDir in junctionOutputs)
+        {
+            var (oDx, oDy) = RoomShapeGenerator.DirectionOffset(outDir);
+            _digState.SetMarker(centerX + oDx * half, centerY + oDy * half, _level.AbsZ, 3);
+        }
+
+        var junction = new PlacedJunction(id, _level.Index, _dungeonIndex, centerX, centerY, size, type, incoming);
+        _junctions.Add(junction);
+        _layout.Junctions.Add(new SphereDungeonLayout.JunctionInfo(_level.Index, centerX, centerY, size, type, _dungeonIndex));
+        _digState.RegisterStructure(id, new StructureDisplayInfo("Junction", [
+            ("Dungeon Index", $"{_dungeonIndex}"),
+            ("Level Index", $"{_level.Index}"),
+            ("Direction", $"{incoming}"),
+        ]));
+        return junction;
+    }
+
+    private PlacedRoom? TryPlaceRoom(long nearX, long nearY, int parentStructureId = -1, int grandparentStructureId = -1)
+    {
+        for (var attempt = 0; attempt < _config.MaxPlacementAttempts; attempt++)
+        {
+            var shape = _enabledShapes[_rng.Next(_enabledShapes.Count)];
+            var minRadius = Math.Max(1, _config.MinRoomSize / 2);
+            var maxRadius = Math.Max(minRadius + 1, _config.MaxRoomSize / 2 + 1);
+            var halfW = _rng.Next(minRadius, maxRadius);
+            var halfH = shape == DungeonRoomShape.Rectangle ? _rng.Next(minRadius, maxRadius) : halfW;
+
+            IReadOnlyList<(int DX, int DY)>? polyVerts;
+            var footprint = RoomShapeGenerator.Generate(shape, halfW, halfH,
+                _config.MinPolygonVertices, _config.MaxPolygonVertices, _rng, out polyVerts);
+
+            // Position the room so a random footprint tile lands on the anchor,
+            // guaranteeing physical connectivity to the corridor network.
+            var anchorTile = footprint[_rng.Next(footprint.Count)];
+            var cx = nearX - anchorTile.DX;
+            var cy = nearY - anchorTile.DY;
+
+            // Compute bounding box of footprint
+            long fMinX = long.MaxValue, fMinY = long.MaxValue, fMaxX = long.MinValue, fMaxY = long.MinValue;
+            foreach (var (dx, dy) in footprint)
+            {
+                var ax = cx + dx;
+                var ay = cy + dy;
+                if (ax < fMinX) fMinX = ax;
+                if (ay < fMinY) fMinY = ay;
+                if (ax > fMaxX) fMaxX = ax;
+                if (ay > fMaxY) fMaxY = ay;
+            }
+
+            if (!IsFootprintValid(fMinX, fMinY, fMaxX, fMaxY)) continue;
+            if (!_grid.CanPlace(fMinX, fMinY, fMaxX, fMaxY, parentStructureId, grandparentStructureId)) continue;
+
+            var id = _digState.NextStructureId();
+            var absCells = new List<(long, long)>(footprint.Count);
+            foreach (var (dx, dy) in footprint)
+                absCells.Add((cx + dx, cy + dy));
+
+            _grid.Occupy(absCells, id);
+            foreach (var (ax, ay) in absCells)
+            {
+                _digState.SetRoom(ax, ay, _level.AbsZ);
+                _digState.SetStructureId(ax, ay, _level.AbsZ, id);
+            }
+
+            var layoutShape = shape switch
+            {
+                DungeonRoomShape.Circle => SphereDungeonLayout.RoomShape.Circle,
+                DungeonRoomShape.Square => SphereDungeonLayout.RoomShape.Square,
+                DungeonRoomShape.Rectangle => SphereDungeonLayout.RoomShape.Rectangle,
+                _ => SphereDungeonLayout.RoomShape.Polygon
+            };
+
+            var room = new PlacedRoom(id, _level.Index, _dungeonIndex, cx, cy, halfW, halfH, shape, RoomType.Normal, polyVerts, footprint);
+            _rooms.Add(room);
+            _roomCount++;
+            _layout.Rooms.Add(new SphereDungeonLayout.RoomInfo(_level.Index, cx, cy, Math.Max(halfW, halfH), layoutShape, _dungeonIndex));
+            _digState.RegisterStructure(id, new StructureDisplayInfo("Room", [
+                ("Dungeon Index", $"{_dungeonIndex}"),
+                ("Level Index", $"{_level.Index}"),
+                ("Width", $"{halfW * 2}"),
+                ("Height", $"{halfH * 2}"),
+                ("Shape", $"{shape}"),
+                ("CenterAbsX", $"{cx}"),
+                ("CenterAbsY", $"{cy}"),
+            ]));
+
+            return room;
+        }
+
+        return null;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Door placement
+    // ──────────────────────────────────────────────────────────────
+
+    private void PlaceCorridorDoors(PlacedCorridor corridor)
+    {
+        var minDoors = Math.Max(0, _config.MinDoorsPerCorridor);
+        var maxDoors = Math.Max(minDoors, _config.MaxDoorsPerCorridor);
+        var doorCount = _rng.Next(minDoors, maxDoors + 1);
+        doorCount = Math.Min(doorCount, corridor.Length);
+
+        if (doorCount <= 0) return;
+
+        // Pick random positions along corridor for doors on either wall
+        var positions = new List<int>();
+        for (var i = 0; i < corridor.Length; i++)
+            positions.Add(i);
+
+        Shuffle(positions, _rng);
+
+        var placedCount = 0;
+        var doorPositions = new List<long>(); // track absolute positions for spacing
+
+        foreach (var pos in positions)
+        {
+            if (placedCount >= doorCount) break;
+
+            // Pick a wall side (left or right of corridor direction)
+            var side = _rng.Next(2) == 0
+                ? PlacementGrid.TurnRight(corridor.Direction)
+                : PlacementGrid.TurnLeft(corridor.Direction);
+
+            var (dx, dy) = RoomShapeGenerator.DirectionOffset(corridor.Direction);
+            var (sx, sy) = RoomShapeGenerator.DirectionOffset(side);
+            var halfW = corridor.Width / 2;
+
+            var doorAbsX = corridor.StartAbsX + (long)(dx * pos) + (long)(sx * (halfW + 1));
+            var doorAbsY = corridor.StartAbsY + (long)(dy * pos) + (long)(sy * (halfW + 1));
+
+            // Check minimum door spacing
+            var tooClose = false;
+            foreach (var prev in doorPositions)
+            {
+                if (Math.Abs(pos - prev) < _config.MinimumDoorSpacing)
+                {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (tooClose) continue;
+
+            var doorWidth = _rng.Next(
+                Math.Max(1, _config.MinDoorWidth),
+                Math.Max(2, _config.MaxDoorWidth + 1));
+            doorWidth = Math.Min(doorWidth, corridor.Length);
+
+            var door = TryPlaceDoor(doorAbsX, doorAbsY, doorWidth, side, corridor.Id);
+            if (door != null)
+            {
+                doorPositions.Add(pos);
+                placedCount++;
+
+                // Enqueue room from this door
+                var (stepX, stepY) = Step(doorAbsX, doorAbsY, side);
+                _stack.Push(new GenerationJob(GenerationJobKind.RoomFromDoor, _level.Index, _dungeonIndex,
+                    stepX, stepY, side, corridor.Width, door.Value.Id, corridor.Id));
+            }
+        }
+    }
+
+    private void PlaceRoomDoors(PlacedRoom room, int corridorWidth)
+    {
+        if (_roomCount >= _maxRooms) return;
+
+        var minDoors = Math.Max(0, _config.MinDoorsPerRoom);
+        var maxDoors = Math.Max(minDoors, _config.MaxDoorsPerRoom);
+        var doorCount = _rng.Next(minDoors, maxDoors + 1);
+
+        if (doorCount <= 0) return;
+
+        // Use the stored footprint to get accurate wall tiles (avoids polygon RNG drift)
+        var footprint = room.Footprint;
+
+        var faces = new[] { CardinalDirection.North, CardinalDirection.East, CardinalDirection.South, CardinalDirection.West };
+        var placedCount = 0;
+
+        for (var attempt = 0; attempt < doorCount * 3 && placedCount < doorCount; attempt++)
+        {
+            var face = faces[_rng.Next(faces.Length)];
+            var wallTiles = RoomShapeGenerator.GetWallTiles(room.CenterAbsX, room.CenterAbsY, footprint, face);
+            if (wallTiles.Count == 0) continue;
+
+            var wallIdx = _rng.Next(wallTiles.Count);
+            var (doorX, doorY) = wallTiles[wallIdx];
+            var (outsideX, outsideY) = Step(doorX, doorY, face);
+
+            var doorWidth = _rng.Next(
+                Math.Max(1, _config.MinDoorWidth),
+                Math.Max(2, _config.MaxDoorWidth + 1));
+
+            var door = TryPlaceDoor(outsideX, outsideY, doorWidth, face, room.Id);
+            if (door != null)
+            {
+                placedCount++;
+                var (stepX, stepY) = Step(outsideX, outsideY, face);
+                _stack.Push(new GenerationJob(
+                    _rng.Next(2) == 0 ? GenerationJobKind.RoomFromDoor : GenerationJobKind.Corridor,
+                    _level.Index, _dungeonIndex,
+                    stepX, stepY, face, corridorWidth, door.Value.Id, room.Id));
+            }
+        }
+    }
+
+    private PlacedDoor? TryPlaceDoor(long absX, long absY, int width, CardinalDirection face, int parentStructureId)
+    {
+        // Door is 1 tile deep, width tiles wide perpendicular to face
+        var (perpX, perpY) = face is CardinalDirection.North or CardinalDirection.South
+            ? (1, 0) : (0, 1);
+
+        var halfW = width / 2;
+        var minX = absX - perpX * halfW;
+        var minY = absY - perpY * halfW;
+        var maxX = absX + perpX * halfW;
+        var maxY = absY + perpY * halfW;
+
+        if (!IsFootprintValid(minX, minY, maxX, maxY)) return null;
+        if (!_grid.CanPlace(minX, minY, maxX, maxY, parentStructureId)) return null;
+
+        var id = _digState.NextStructureId();
+        _grid.Occupy(minX, minY, maxX, maxY, id);
+
+        for (var py = minY; py <= maxY; py++)
+        for (var px = minX; px <= maxX; px++)
+        {
+            _digState.SetDoor(px, py, _level.AbsZ);
+            _digState.SetStructureId(px, py, _level.AbsZ, id);
+        }
+
+        var door = new PlacedDoor(id, _level.Index, _dungeonIndex, absX, absY, width, face);
+        _doors.Add(door);
+        _layout.Doors.Add(new SphereDungeonLayout.DoorInfo(_level.Index, absX, absY, width, face, _dungeonIndex));
+        _digState.RegisterStructure(id, new StructureDisplayInfo("Door", [
+            ("Dungeon Index", $"{_dungeonIndex}"),
+            ("Level Index", $"{_level.Index}"),
+            ("Width", $"{width}"),
+            ("AbsX", $"{absX}"),
+            ("AbsY", $"{absY}"),
+        ]));
+        return door;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Junction type selection (weighted percentages)
+    // ──────────────────────────────────────────────────────────────
+
+    private JunctionType PickJunctionType()
+    {
+        var roll = _rng.Next(100);
+        var cumulative = 0;
+
+        cumulative += _config.CrossJunctionPercent;
+        if (roll < cumulative) return JunctionType.Cross;
+
+        cumulative += _config.TJunctionPercent;
+        if (roll < cumulative) return JunctionType.TJunction;
+
+        cumulative += _config.RightTurnPercent;
+        if (roll < cumulative) return JunctionType.RightTurn;
+
+        cumulative += _config.LeftTurnPercent;
+        if (roll < cumulative) return JunctionType.LeftTurn;
+
+        if (_canGenerateStairs)
+        {
+            cumulative += _config.CorridorToStairsPercent;
+            if (roll < cumulative) return JunctionType.CorridorToStairs;
+        }
+
+        return JunctionType.DeadEnd;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Force room placement (to meet MinRoomCount)
+    // ──────────────────────────────────────────────────────────────
+
+    private bool ForceRoomPlacement()
+    {
+        // Try placing a room near an existing corridor end or junction output
+        var candidates = new List<(long X, long Y, int ParentId)>();
+        foreach (var c in _corridors)
+        {
+            var (ex, ey) = PlacementGrid.CorridorEnd(c.StartAbsX, c.StartAbsY, c.Length, c.Direction);
+            var (nx, ny) = Step(ex, ey, c.Direction);
+            candidates.Add((nx, ny, c.Id));
+        }
+        foreach (var j in _junctions)
+        {
+            var outputs = PlacementGrid.GetJunctionOutputs(j.Type, j.IncomingDirection);
+            foreach (var outDir in outputs)
+            {
+                var (ox, oy) = StepFrom(j.CenterAbsX, j.CenterAbsY, j.Size, outDir);
+                candidates.Add((ox, oy, j.Id));
+            }
+        }
+
+        Shuffle(candidates, _rng);
+
+        foreach (var (cx, cy, pid) in candidates)
+        {
+            var room = TryPlaceRoom(cx, cy, pid);
+            if (room != null) return true;
+        }
+
+        return false;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Validation helpers
+    // ──────────────────────────────────────────────────────────────
+
+    private bool IsFootprintValid(long minX, long minY, long maxX, long maxY)
+    {
+        // Check that the footprint is within the sphere cross-section
+        var R = _sphere.Radius;
+        var worldZ = _level.AbsZ / (double)_segSize;
+        var dz = worldZ - _sphere.CenterZ;
+        var xyRadiusSq = R * R - dz * dz;
+        if (xyRadiusSq <= 0) return false;
+
+        // Check corners
+        foreach (var (tx, ty) in new[] { (minX, minY), (maxX, minY), (minX, maxY), (maxX, maxY) })
+        {
+            var worldX = (tx + 0.5) / _segSize;
+            var worldY = (ty + 0.5) / _segSize;
+            var dx = worldX - _sphere.CenterX;
+            var dy = worldY - _sphere.CenterY;
+            if (dx * dx + dy * dy > xyRadiusSq) return false;
+
+            if (!_allocation.IsTileInAllocatedSegment(tx, ty, _level.AbsZ, _segSize))
+                return false;
+        }
+
+        return true;
+    }
+
+    private void CarveRect(long minX, long minY, long maxX, long maxY, Action<long, long, long> setter)
+    {
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
+            setter(x, y, _level.AbsZ);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Utility
+    // ──────────────────────────────────────────────────────────────
+
+    private static (long X, long Y) Step(long x, long y, CardinalDirection dir)
+    {
+        var (dx, dy) = RoomShapeGenerator.DirectionOffset(dir);
+        return (x + dx, y + dy);
+    }
+
+    /// <summary>
+    /// Steps from the edge of a structure (square with given size) in the given direction.
+    /// </summary>
+    private static (long X, long Y) StepFrom(long centerX, long centerY, int size, CardinalDirection dir)
+    {
+        var half = size / 2 + 1;
+        var (dx, dy) = RoomShapeGenerator.DirectionOffset(dir);
+        return (centerX + dx * half, centerY + dy * half);
+    }
+
+    private static void Shuffle<T>(List<T> list, Random rng)
+    {
+        for (var i = list.Count - 1; i > 0; i--)
+        {
+            var j = rng.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+}

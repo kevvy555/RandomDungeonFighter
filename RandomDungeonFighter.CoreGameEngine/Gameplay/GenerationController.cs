@@ -18,6 +18,22 @@ public sealed class GenerationController
     private const int MinDungeonLevelsValue = 1;
     private const int MaxDungeonLevelsValue = 1000;
     private const int MinDungeonCountValue = 1;
+    private const int MinCorridorLengthValue = 1;
+    private const int MaxCorridorLengthValue = 1000;
+    private const int MinCorridorWidthValue = 1;
+    private const int MaxCorridorWidthValue = 20;
+    private const int MinDoorWidthValue = 1;
+    private const int MaxDoorWidthValue = 10;
+    private const int MinDoorCountValue = 0;
+    private const int MaxDoorCountValue = 100;
+    private const int MinDoorSpacingValue = 1;
+    private const int MaxDoorSpacingValue = 10;
+    private const int MinPolygonVerticesValue = 3;
+    private const int MaxPolygonVerticesValue = 32;
+    private const int MinStructureSpacingValue = 0;
+    private const int MaxStructureSpacingValue = 100;
+    private const int MinPlacementAttemptsValue = 1;
+    private const int MaxPlacementAttemptsValue = 100;
 
     public const int SettingCount = 7;
 
@@ -61,6 +77,40 @@ public sealed class GenerationController
     public bool EnableRectangles { get; set; } = true;
     public bool EnablePolygons { get; set; } = true;
 
+    // Corridor parameters
+    public int MinCorridorLength { get; private set; } = 5;
+    public int MaxCorridorLength { get; private set; } = 50;
+    public int MinCorridorWidth { get; private set; } = 2;
+    public int MaxCorridorWidth { get; private set; } = 6;
+
+    // Junction chance percentages (must sum to 100)
+    public int JunctionRoomChancePercent { get; private set; } = 50;
+    public int CrossJunctionPercent { get; private set; } = 20;
+    public int TJunctionPercent { get; private set; } = 20;
+    public int RightTurnPercent { get; private set; } = 15;
+    public int LeftTurnPercent { get; private set; } = 15;
+    public int CorridorToStairsPercent { get; private set; } = 15;
+    public int DeadEndPercent { get; private set; } = 15;
+    public int RoomStairsChancePercent { get; private set; } = 10;
+
+    // Door parameters
+    public int MinDoorsPerCorridor { get; private set; }
+    public int MaxDoorsPerCorridor { get; private set; } = 3;
+    public int MinDoorsPerRoom { get; private set; } = 1;
+    public int MaxDoorsPerRoom { get; private set; } = 4;
+    public int MinDoorWidth { get; private set; } = 1;
+    public int MaxDoorWidth { get; private set; } = 3;
+    public int MinimumDoorSpacing { get; private set; } = 3;
+
+    // Polygon room parameters
+    public int MinPolygonVertices { get; private set; } = 5;
+    public int MaxPolygonVertices { get; private set; } = 12;
+
+    // Spacing and placement
+    public int MinimumStructureSpacing { get; private set; } = 2;
+    public int MaxPlacementAttempts { get; private set; } = 20;
+    public int DungeonSeed { get; private set; }
+
     public float PlayerSpeedTilesPerSecond { get; set; } = 6f;
 
     // Region names
@@ -91,6 +141,36 @@ public sealed class GenerationController
     public int MinDungeonLevelsMax => MaxDungeonLevelsValue;
     public int MaxDungeonLevelsMin => MinDungeonLevelsValue;
     public int MaxDungeonLevelsMax => MaxDungeonLevelsValue;
+    public int MinCorridorLengthMin => MinCorridorLengthValue;
+    public int MinCorridorLengthMax => MaxCorridorLengthValue;
+    public int MaxCorridorLengthMin => MinCorridorLengthValue;
+    public int MaxCorridorLengthMax => MaxCorridorLengthValue;
+    public int MinCorridorWidthMin => MinCorridorWidthValue;
+    public int MinCorridorWidthMax => MaxCorridorWidthValue;
+    public int MaxCorridorWidthMin => MinCorridorWidthValue;
+    public int MaxCorridorWidthMax => MaxCorridorWidthValue;
+    public int MinDoorWidthMin => MinDoorWidthValue;
+    public int MinDoorWidthMax => MaxDoorWidthValue;
+    public int MaxDoorWidthMin => MinDoorWidthValue;
+    public int MaxDoorWidthMax => MaxDoorWidthValue;
+    public int MinDoorsPerCorridorMin => MinDoorCountValue;
+    public int MinDoorsPerCorridorMax => MaxDoorCountValue;
+    public int MaxDoorsPerCorridorMin => MinDoorCountValue;
+    public int MaxDoorsPerCorridorMax => MaxDoorCountValue;
+    public int MinDoorsPerRoomMin => MinDoorCountValue;
+    public int MinDoorsPerRoomMax => MaxDoorCountValue;
+    public int MaxDoorsPerRoomMin => MinDoorCountValue;
+    public int MaxDoorsPerRoomMax => MaxDoorCountValue;
+    public int MinimumDoorSpacingMin => MinDoorSpacingValue;
+    public int MinimumDoorSpacingMax => MaxDoorSpacingValue;
+    public int MinPolygonVerticesMin => MinPolygonVerticesValue;
+    public int MinPolygonVerticesMax => MaxPolygonVerticesValue;
+    public int MaxPolygonVerticesMin => MinPolygonVerticesValue;
+    public int MaxPolygonVerticesMax => MaxPolygonVerticesValue;
+    public int MinimumStructureSpacingMin => MinStructureSpacingValue;
+    public int MinimumStructureSpacingMax => MaxStructureSpacingValue;
+    public int MaxPlacementAttemptsMin => MinPlacementAttemptsValue;
+    public int MaxPlacementAttemptsMax => MaxPlacementAttemptsValue;
 
     // ── Auto-calculated bounds (recalculated when planet size changes) ──
 
@@ -185,6 +265,36 @@ public sealed class GenerationController
 
     public void SetMinDungeonLevels(int value) { MinDungeonLevels = Math.Clamp(value, MinDungeonLevelsValue, MaxDungeonLevelsValue); RecalculateDungeonCountMax(); }
     public void SetMaxDungeonLevels(int value) { MaxDungeonLevels = Math.Clamp(value, MinDungeonLevelsValue, MaxDungeonLevelsValue); RecalculateDungeonCountMax(); }
+
+    public void SetMinCorridorLength(int value) => MinCorridorLength = Math.Clamp(value, MinCorridorLengthValue, MaxCorridorLengthValue);
+    public void SetMaxCorridorLength(int value) => MaxCorridorLength = Math.Clamp(value, MinCorridorLengthValue, MaxCorridorLengthValue);
+    public void SetMinCorridorWidth(int value) => MinCorridorWidth = Math.Clamp(value, MinCorridorWidthValue, MaxCorridorWidthValue);
+    public void SetMaxCorridorWidth(int value) => MaxCorridorWidth = Math.Clamp(value, MinCorridorWidthValue, MaxCorridorWidthValue);
+
+    public void SetJunctionRoomChancePercent(int value) => JunctionRoomChancePercent = Math.Clamp(value, 0, 100);
+    public void SetCrossJunctionPercent(int value) => CrossJunctionPercent = Math.Clamp(value, 0, 100);
+    public void SetTJunctionPercent(int value) => TJunctionPercent = Math.Clamp(value, 0, 100);
+    public void SetRightTurnPercent(int value) => RightTurnPercent = Math.Clamp(value, 0, 100);
+    public void SetLeftTurnPercent(int value) => LeftTurnPercent = Math.Clamp(value, 0, 100);
+    public void SetCorridorToStairsPercent(int value) => CorridorToStairsPercent = Math.Clamp(value, 0, 100);
+    public void SetDeadEndPercent(int value) => DeadEndPercent = Math.Clamp(value, 0, 100);
+    public void SetRoomStairsChancePercent(int value) => RoomStairsChancePercent = Math.Clamp(value, 0, 100);
+    public int JunctionPercentTotal => CrossJunctionPercent + TJunctionPercent + RightTurnPercent + LeftTurnPercent + CorridorToStairsPercent + DeadEndPercent;
+
+    public void SetMinDoorsPerCorridor(int value) => MinDoorsPerCorridor = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
+    public void SetMaxDoorsPerCorridor(int value) => MaxDoorsPerCorridor = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
+    public void SetMinDoorsPerRoom(int value) => MinDoorsPerRoom = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
+    public void SetMaxDoorsPerRoom(int value) => MaxDoorsPerRoom = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
+    public void SetMinDoorWidth(int value) => MinDoorWidth = Math.Clamp(value, MinDoorWidthValue, MaxDoorWidthValue);
+    public void SetMaxDoorWidth(int value) => MaxDoorWidth = Math.Clamp(value, MinDoorWidthValue, MaxDoorWidthValue);
+    public void SetMinimumDoorSpacing(int value) => MinimumDoorSpacing = Math.Clamp(value, MinDoorSpacingValue, MaxDoorSpacingValue);
+
+    public void SetMinPolygonVertices(int value) => MinPolygonVertices = Math.Clamp(value, MinPolygonVerticesValue, MaxPolygonVerticesValue);
+    public void SetMaxPolygonVertices(int value) => MaxPolygonVertices = Math.Clamp(value, MinPolygonVerticesValue, MaxPolygonVerticesValue);
+
+    public void SetMinimumStructureSpacing(int value) => MinimumStructureSpacing = Math.Clamp(value, MinStructureSpacingValue, MaxStructureSpacingValue);
+    public void SetMaxPlacementAttempts(int value) => MaxPlacementAttempts = Math.Clamp(value, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
+    public void SetDungeonSeed(int value) => DungeonSeed = value;
 
     public void SetMinPlanetSize(int value)
     {
@@ -325,6 +435,30 @@ public sealed class GenerationController
             EnablePolygons: EnablePolygons,
             MinPassageWidth: MinPassageWidth,
             MaxPassageWidth: MaxPassageWidth,
+            MinCorridorLength: MinCorridorLength,
+            MaxCorridorLength: MaxCorridorLength,
+            MinCorridorWidth: MinCorridorWidth,
+            MaxCorridorWidth: MaxCorridorWidth,
+            JunctionRoomChancePercent: JunctionRoomChancePercent,
+            CrossJunctionPercent: CrossJunctionPercent,
+            TJunctionPercent: TJunctionPercent,
+            RightTurnPercent: RightTurnPercent,
+            LeftTurnPercent: LeftTurnPercent,
+            CorridorToStairsPercent: CorridorToStairsPercent,
+            DeadEndPercent: DeadEndPercent,
+            RoomStairsChancePercent: RoomStairsChancePercent,
+            MinDoorsPerCorridor: MinDoorsPerCorridor,
+            MaxDoorsPerCorridor: MaxDoorsPerCorridor,
+            MinDoorsPerRoom: MinDoorsPerRoom,
+            MaxDoorsPerRoom: MaxDoorsPerRoom,
+            MinDoorWidth: MinDoorWidth,
+            MaxDoorWidth: MaxDoorWidth,
+            MinimumDoorSpacing: MinimumDoorSpacing,
+            MinPolygonVertices: MinPolygonVertices,
+            MaxPolygonVertices: MaxPolygonVertices,
+            MinimumStructureSpacing: MinimumStructureSpacing,
+            MaxPlacementAttempts: MaxPlacementAttempts,
+            DungeonSeed: DungeonSeed,
             MinLevel: MinLevel,
             MaxLevel: MaxLevel,
             MinSegments: MinSegments,
@@ -423,6 +557,30 @@ public sealed class GenerationController
         SolarSystemName = SolarSystemName,
         CelestialBodyName = CelestialBodyName,
         DungeonName = DungeonName,
+        MinCorridorLength = MinCorridorLength,
+        MaxCorridorLength = MaxCorridorLength,
+        MinCorridorWidth = MinCorridorWidth,
+        MaxCorridorWidth = MaxCorridorWidth,
+        JunctionRoomChancePercent = JunctionRoomChancePercent,
+        CrossJunctionPercent = CrossJunctionPercent,
+        TJunctionPercent = TJunctionPercent,
+        RightTurnPercent = RightTurnPercent,
+        LeftTurnPercent = LeftTurnPercent,
+        CorridorToStairsPercent = CorridorToStairsPercent,
+        DeadEndPercent = DeadEndPercent,
+        RoomStairsChancePercent = RoomStairsChancePercent,
+        MinDoorsPerCorridor = MinDoorsPerCorridor,
+        MaxDoorsPerCorridor = MaxDoorsPerCorridor,
+        MinDoorsPerRoom = MinDoorsPerRoom,
+        MaxDoorsPerRoom = MaxDoorsPerRoom,
+        MinDoorWidth = MinDoorWidth,
+        MaxDoorWidth = MaxDoorWidth,
+        MinimumDoorSpacing = MinimumDoorSpacing,
+        MinPolygonVertices = MinPolygonVertices,
+        MaxPolygonVertices = MaxPolygonVertices,
+        MinimumStructureSpacing = MinimumStructureSpacing,
+        MaxPlacementAttempts = MaxPlacementAttempts,
+        DungeonSeed = DungeonSeed,
     };
 
     /// <summary>
@@ -455,6 +613,31 @@ public sealed class GenerationController
         SolarSystemName = preset.SolarSystemName;
         CelestialBodyName = preset.CelestialBodyName;
         DungeonName = preset.DungeonName;
+
+        MinCorridorLength = Math.Clamp(preset.MinCorridorLength, MinCorridorLengthValue, MaxCorridorLengthValue);
+        MaxCorridorLength = Math.Clamp(preset.MaxCorridorLength, MinCorridorLengthValue, MaxCorridorLengthValue);
+        MinCorridorWidth = Math.Clamp(preset.MinCorridorWidth, MinCorridorWidthValue, MaxCorridorWidthValue);
+        MaxCorridorWidth = Math.Clamp(preset.MaxCorridorWidth, MinCorridorWidthValue, MaxCorridorWidthValue);
+        JunctionRoomChancePercent = Math.Clamp(preset.JunctionRoomChancePercent, 0, 100);
+        CrossJunctionPercent = Math.Clamp(preset.CrossJunctionPercent, 0, 100);
+        TJunctionPercent = Math.Clamp(preset.TJunctionPercent, 0, 100);
+        RightTurnPercent = Math.Clamp(preset.RightTurnPercent, 0, 100);
+        LeftTurnPercent = Math.Clamp(preset.LeftTurnPercent, 0, 100);
+        CorridorToStairsPercent = Math.Clamp(preset.CorridorToStairsPercent, 0, 100);
+        DeadEndPercent = Math.Clamp(preset.DeadEndPercent, 0, 100);
+        RoomStairsChancePercent = Math.Clamp(preset.RoomStairsChancePercent, 0, 100);
+        MinDoorsPerCorridor = Math.Clamp(preset.MinDoorsPerCorridor, MinDoorCountValue, MaxDoorCountValue);
+        MaxDoorsPerCorridor = Math.Clamp(preset.MaxDoorsPerCorridor, MinDoorCountValue, MaxDoorCountValue);
+        MinDoorsPerRoom = Math.Clamp(preset.MinDoorsPerRoom, MinDoorCountValue, MaxDoorCountValue);
+        MaxDoorsPerRoom = Math.Clamp(preset.MaxDoorsPerRoom, MinDoorCountValue, MaxDoorCountValue);
+        MinDoorWidth = Math.Clamp(preset.MinDoorWidth, MinDoorWidthValue, MaxDoorWidthValue);
+        MaxDoorWidth = Math.Clamp(preset.MaxDoorWidth, MinDoorWidthValue, MaxDoorWidthValue);
+        MinimumDoorSpacing = Math.Clamp(preset.MinimumDoorSpacing, MinDoorSpacingValue, MaxDoorSpacingValue);
+        MinPolygonVertices = Math.Clamp(preset.MinPolygonVertices, MinPolygonVerticesValue, MaxPolygonVerticesValue);
+        MaxPolygonVertices = Math.Clamp(preset.MaxPolygonVertices, MinPolygonVerticesValue, MaxPolygonVerticesValue);
+        MinimumStructureSpacing = Math.Clamp(preset.MinimumStructureSpacing, MinStructureSpacingValue, MaxStructureSpacingValue);
+        MaxPlacementAttempts = Math.Clamp(preset.MaxPlacementAttempts, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
+        DungeonSeed = preset.DungeonSeed;
 
         // Bypass sentinels: set non-zero values so RecalculateDerivedBounds doesn't default to full range
         MinLevel = 1;
