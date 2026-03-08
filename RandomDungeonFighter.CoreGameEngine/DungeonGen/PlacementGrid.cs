@@ -56,6 +56,8 @@ public sealed class PlacementGrid
     /// Checks whether a rectangular footprint (with required spacing margin)
     /// is free, ignoring cells owned by <paramref name="excludeStructureId"/>
     /// or any sibling (structure sharing the same parent).
+    /// Inside the footprint itself, only the immediate parent may overlap to
+    /// prevent structures from landing on top of each other.
     /// </summary>
     public bool CanPlace(long minX, long minY, long maxX, long maxY, int excludeStructureId)
     {
@@ -63,8 +65,19 @@ public sealed class PlacementGrid
         for (var y = minY - margin; y <= maxY + margin; y++)
         for (var x = minX - margin; x <= maxX + margin; x++)
         {
-            if (_occupied.TryGetValue((x, y), out var owner)
-                && owner != excludeStructureId
+            if (!_occupied.TryGetValue((x, y), out var owner))
+                continue;
+
+            // Inside the footprint: only the immediate parent may overlap
+            if (x >= minX && x <= maxX && y >= minY && y <= maxY)
+            {
+                if (owner != excludeStructureId)
+                    return false;
+                continue;
+            }
+
+            // Margin zone: parent and siblings excluded
+            if (owner != excludeStructureId
                 && !IsChildOf(owner, excludeStructureId))
                 return false;
         }
@@ -73,12 +86,12 @@ public sealed class PlacementGrid
 
     /// <summary>
     /// Checks whether a rectangular footprint (with required spacing margin)
-    /// is free, ignoring cells owned by <paramref name="excludeId1"/>,
-    /// <paramref name="excludeId2"/>, or any sibling/uncle (structure that shares
-    /// <paramref name="excludeId1"/> or <paramref name="excludeId2"/> as its
-    /// parent). This prevents output corridors from the same junction from
-    /// blocking each other, and allows deeper structures in one branch to be
-    /// placed near "uncle" corridors from the same grandparent junction.
+    /// is free. Inside the footprint itself, only the immediate parent
+    /// (<paramref name="excludeId1"/>) may overlap — this prevents rooms and
+    /// corridors from landing on top of each other through grandparent or
+    /// sibling exclusions. In the margin zone, the full exclusion set applies:
+    /// <paramref name="excludeId1"/>, <paramref name="excludeId2"/>, siblings
+    /// (children of excludeId1), and uncles (children of excludeId2).
     /// </summary>
     public bool CanPlace(long minX, long minY, long maxX, long maxY, int excludeId1, int excludeId2)
     {
@@ -86,8 +99,19 @@ public sealed class PlacementGrid
         for (var y = minY - margin; y <= maxY + margin; y++)
         for (var x = minX - margin; x <= maxX + margin; x++)
         {
-            if (_occupied.TryGetValue((x, y), out var owner)
-                && owner != excludeId1
+            if (!_occupied.TryGetValue((x, y), out var owner))
+                continue;
+
+            // Inside the footprint: only the immediate parent may overlap
+            if (x >= minX && x <= maxX && y >= minY && y <= maxY)
+            {
+                if (owner != excludeId1)
+                    return false;
+                continue;
+            }
+
+            // Margin zone: full exclusion set applies
+            if (owner != excludeId1
                 && owner != excludeId2
                 && !IsChildOf(owner, excludeId1)
                 && !IsChildOf(owner, excludeId2))

@@ -389,6 +389,8 @@ public sealed class DungeonLevelGenerator
             var footprint = RoomShapeGenerator.Generate(shape, halfW, halfH,
                 _config.MinPolygonVertices, _config.MaxPolygonVertices, _rng, out polyVerts);
 
+            if (footprint.Count == 0) continue; // Skip degenerate shapes
+
             // Position the room so a random footprint tile lands on the anchor,
             // guaranteeing physical connectivity to the corridor network.
             var anchorTile = footprint[_rng.Next(footprint.Count)];
@@ -410,12 +412,29 @@ public sealed class DungeonLevelGenerator
             if (!IsFootprintValid(fMinX, fMinY, fMaxX, fMaxY)) continue;
             if (!_grid.CanPlace(fMinX, fMinY, fMaxX, fMaxY, parentStructureId, grandparentStructureId)) continue;
 
+            // Strict check: no room footprint cell may physically overlap any
+            // existing structure, even the parent.  The margin-based CanPlace
+            // above ensures spacing is respected; this prevents the room from
+            // growing back over the corridor that spawned it.
+            var footprintOverlaps = false;
+            foreach (var (dx, dy) in footprint)
+            {
+                if (_grid.IsOccupied(cx + dx, cy + dy))
+                {
+                    footprintOverlaps = true;
+                    break;
+                }
+            }
+            if (footprintOverlaps) continue;
+
             var id = _digState.NextStructureId();
             var absCells = new List<(long, long)>(footprint.Count);
             foreach (var (dx, dy) in footprint)
                 absCells.Add((cx + dx, cy + dy));
 
-            _grid.Occupy(absCells, id);
+            // Occupy the full bounding box so that corridors cannot slip
+            // through gaps between footprint cells (e.g. circle corners).
+            _grid.Occupy(fMinX, fMinY, fMaxX, fMaxY, id);
             _grid.RegisterParent(id, parentStructureId);
             foreach (var (ax, ay) in absCells)
             {
