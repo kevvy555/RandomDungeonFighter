@@ -4,63 +4,9 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 
 public sealed class DungeonDensityGenerator
 {
+
+
     public DensityMap Generate(int width, int height, int seed, 
-        int minRoomRadius = 4,
-        int maxRoomRadius = 12,
-        int minCorridorRadius = 2,
-        int maxCorridorRadius = 6)
-    {
-        var rng = new Random(seed);
-        var map = new DensityMap(width, height);
-
-        // Start fully solid.
-        for (var i = 0; i < map.Density.Length; i++)
-            map.Density[i] = 1f;
-
-        // Phase-2: carve a few round rooms, then connect them with curved (piecewise) corridors.
-        var roomCount = Math.Clamp((width * height) / 500, 4, 100);
-        var rooms = new List<(int X, int Y, int R)>(roomCount);
-
-        for (var i = 0; i < roomCount; i++)
-        {
-            // Use absolute room sizes
-            var r = rng.Next(minRoomRadius, maxRoomRadius + 1);
-            var cx = rng.Next(r + 1, Math.Max(r + 2, width - r - 1));
-            var cy = rng.Next(r + 1, Math.Max(r + 2, height - r - 1));
-
-            rooms.Add((cx, cy, r));
-            CarveCircle(map, cx, cy, r);
-        }
-
-        if (rooms.Count >= 2)
-        {
-            // Connect in a randomized chain to guarantee connectivity.
-            for (var i = 1; i < rooms.Count; i++)
-            {
-                var a = rooms[i - 1];
-                var b = rooms[i];
-                var corridorRadius = rng.Next(minCorridorRadius, maxCorridorRadius + 1);
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: corridorRadius, rng);
-            }
-
-            // Add a couple extra links for loops.
-            var extra = Math.Clamp(rooms.Count / 3, 1, 3);
-            for (var k = 0; k < extra; k++)
-            {
-                var i = rng.Next(rooms.Count);
-                var j = rng.Next(rooms.Count);
-                if (i == j) continue;
-                var a = rooms[i];
-                var b = rooms[j];
-                var corridorRadius = rng.Next(minCorridorRadius, maxCorridorRadius + 1);
-                CarveCurvedCorridor(map, a.X, a.Y, b.X, b.Y, radius: corridorRadius, rng);
-            }
-        }
-
-        return map;
-    }
-
-    public DensityMap Generate2(int width, int height, int seed, 
         int roomCount = 20,
         int minRoomRadius = 4,
         int maxRoomRadius = 12,

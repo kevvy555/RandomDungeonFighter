@@ -1,4 +1,5 @@
 using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using static RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen.GenerationTestHelper;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen;

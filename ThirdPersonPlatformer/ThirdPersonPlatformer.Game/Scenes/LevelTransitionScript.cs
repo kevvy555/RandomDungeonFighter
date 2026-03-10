@@ -1,9 +1,9 @@
-using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using ThirdPersonPlatformer.Rendering;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Input;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 
 namespace ThirdPersonPlatformer.Scenes;
 

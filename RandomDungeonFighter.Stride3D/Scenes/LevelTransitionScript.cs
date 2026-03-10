@@ -1,4 +1,4 @@
-using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.Stride3D.Rendering;
 using Stride.Core.Mathematics;

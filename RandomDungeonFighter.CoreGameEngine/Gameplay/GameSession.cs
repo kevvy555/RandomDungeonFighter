@@ -230,7 +230,7 @@ public sealed class GameSession
         // Only generate Layer 0 upfront
         {
             var layerSeed = config.Seed; // Layer 0 uses base seed
-            var map = gen.Generate2(
+            var map = gen.Generate(
                 config.SegmentSizeTiles,
                 config.SegmentSizeTiles,
                 layerSeed,
@@ -378,7 +378,7 @@ public sealed class GameSession
         if (_layerHasMap[layerIndex])
         {
             var layerSeed = _baseSeed + layerIndex * 1000;
-            map = _layerGenerator.Generate2(
+            map = _layerGenerator.Generate(
                 _config.SegmentSizeTiles,
                 _config.SegmentSizeTiles,
                 layerSeed,

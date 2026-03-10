@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
@@ -30,7 +31,11 @@ public sealed class DungeonLevelGenerator
     private int _roomCount;
     private readonly int _maxRooms;
     private readonly int _minRooms;
-    private readonly bool _canGenerateStairs;
+    private int _remainingLevels;
+    private bool _stairPlaced;
+    private readonly long _minAbsZ;
+    private readonly long _maxAbsZ;
+    private bool _canGenerateStairs => _remainingLevels > 0 && !_stairPlaced;
 
     private readonly List<PlacedCorridor> _corridors = [];
     private readonly List<PlacedJunction> _junctions = [];
@@ -44,7 +49,7 @@ public sealed class DungeonLevelGenerator
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, VoxelDigState digState, SphereDungeonLayout layout,
         SegmentAllocation allocation, SphereDungeonLayout.LevelInfo level,
-        int dungeonIndex, bool canGenerateStairs)
+        int dungeonIndex, int remainingLevels, long minAbsZ, long maxAbsZ)
     {
         _sphere = sphere;
         _config = config;
@@ -55,7 +60,9 @@ public sealed class DungeonLevelGenerator
         _allocation = allocation;
         _level = level;
         _dungeonIndex = dungeonIndex;
-        _canGenerateStairs = canGenerateStairs;
+        _remainingLevels = remainingLevels;
+        _minAbsZ = minAbsZ;
+        _maxAbsZ = maxAbsZ;
         _grid = new PlacementGrid(config.MinimumStructureSpacing);
         _maxRooms = config.RoomCount;
         _minRooms = config.MinRoomCount;
@@ -125,6 +132,10 @@ public sealed class DungeonLevelGenerator
             if (!ForceRoomPlacement())
                 break;
         }
+
+        // If no stair was placed during normal generation, force one on the
+        // last room or corridor so the dungeon continues to the next level.
+        ForceStairPlacement();
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -269,20 +280,56 @@ public sealed class DungeonLevelGenerator
     {
         if (!_canGenerateStairs) return;
 
+        // Compute the next level Z dynamically
+        var spacing = _config.MaxLevelSpacing > _config.MinLevelSpacing
+            ? _rng.Next(Math.Max(1, _config.MinLevelSpacing), _config.MaxLevelSpacing + 1)
+            : Math.Max(1, _config.MinLevelSpacing);
+
+        var nextLevelIndex = _level.Index + 1;
+        var nextLevel = TryComputeNextLevel(
+            _sphere, _segSize, _level.AbsZ, _minAbsZ, _maxAbsZ,
+            spacing, _dungeonIndex, nextLevelIndex, _allocation);
+
+        if (nextLevel == null) return;
+
+        _stairPlaced = true;
+        var next = nextLevel.Value;
+
+        // Carve the staircase between this level and the next
+        var upperZ = Math.Max(_level.AbsZ, next.AbsZ);
+        var lowerZ = Math.Min(_level.AbsZ, next.AbsZ);
+
+        StairGenerator.CarveStaircase(
+            _sphere, _segSize, _digState, _allocation,
+            job.AbsX, job.AbsY,
+            upperZ, lowerZ,
+            job.CorridorWidth, job.Direction, job.StairOrigin);
+
         var stairsId = _digState.NextStructureId();
         StairsOut.Add(new PlacedStairs(
             stairsId, _dungeonIndex,
             job.AbsX, job.AbsY,
-            _level.AbsZ, _level.AbsZ, // upper/lower Z filled in by StairGenerator
+            upperZ, lowerZ,
             job.CorridorWidth, job.Direction, job.StairOrigin));
         _digState.RegisterStructure(stairsId, new StructureDisplayInfo("Stairs", [
             ("Dungeon Index", $"{_dungeonIndex}"),
             ("Level Index", $"{_level.Index}"),
             ("Width", $"{job.CorridorWidth}"),
             ("Start", $"({job.AbsX}, {job.AbsY})"),
-            ("Upper Z", $"{_level.AbsZ}"),
-            ("Lower Z", $"{_level.AbsZ}"),
+            ("Upper Z", $"{upperZ}"),
+            ("Lower Z", $"{lowerZ}"),
         ]));
+
+        // Register the new level in the layout
+        _layout.Levels.Add(next);
+
+        // Recursively generate the next level
+        var entranceDir = PlacementGrid.Opposite(job.Direction);
+        var childGen = new DungeonLevelGenerator(
+            _sphere, _config, _segSize, _rng, _digState, _layout,
+            _allocation, next, _dungeonIndex,
+            _remainingLevels - 1, _minAbsZ, _maxAbsZ);
+        childGen.Generate(job.AbsX, job.AbsY, entranceDir);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -738,6 +785,54 @@ public sealed class DungeonLevelGenerator
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  Force stair placement (when queue exhausts without stairs)
+    // ──────────────────────────────────────────────────────────────
+
+    private void ForceStairPlacement()
+    {
+        if (_stairPlaced || _remainingLevels <= 0) return;
+
+        // Determine anchor: last room or last corridor, whichever was placed later (higher Id)
+        long anchorX, anchorY;
+        CardinalDirection anchorDir;
+        int anchorWidth;
+        JunctionType origin;
+
+        var lastRoom = _rooms.Count > 0 ? _rooms[^1] : (PlacedRoom?)null;
+        var lastCorridor = _corridors.Count > 0 ? _corridors[^1] : (PlacedCorridor?)null;
+
+        if (lastRoom != null && (lastCorridor == null || lastRoom.Value.Id > lastCorridor.Value.Id))
+        {
+            var room = lastRoom.Value;
+            anchorX = room.CenterAbsX;
+            anchorY = room.CenterAbsY;
+            anchorDir = (CardinalDirection)_rng.Next(4);
+            anchorWidth = Math.Max(1, _config.MinCorridorWidth);
+            origin = JunctionType.RoomStairs;
+        }
+        else if (lastCorridor != null)
+        {
+            var corridor = lastCorridor.Value;
+            var (endX, endY) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
+            anchorX = endX;
+            anchorY = endY;
+            anchorDir = corridor.Direction;
+            anchorWidth = corridor.Width;
+            origin = JunctionType.CorridorToStairs;
+        }
+        else
+        {
+            return; // No structures placed at all — nothing to attach stairs to
+        }
+
+        // Use the same logic as ProcessStairs
+        ProcessStairs(new GenerationJob(
+            GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
+            anchorX, anchorY, anchorDir, anchorWidth, -1, -1,
+            StairOrigin: origin));
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  Validation helpers
     // ──────────────────────────────────────────────────────────────
 
@@ -771,6 +866,52 @@ public sealed class DungeonLevelGenerator
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
             setter(x, y, _level.AbsZ);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Next-level computation (dynamic Z allocation)
+    // ──────────────────────────────────────────────────────────────
+
+    private const int BoundaryMargin = 4;
+
+    /// <summary>
+    /// Computes the next level's Z position by stepping toward the sphere center.
+    /// Returns null if the candidate Z is outside the valid range or has an
+    /// insufficient cross-section.
+    /// </summary>
+    internal static SphereDungeonLayout.LevelInfo? TryComputeNextLevel(
+        SphereRegionShape sphere, int segSize,
+        long currentAbsZ, long minAbsZ, long maxAbsZ,
+        int spacing, int dungeonIndex, int levelIndex,
+        SegmentAllocation allocation)
+    {
+        var centerAbsZ = (long)Math.Round(sphere.CenterZ * segSize);
+        var nextAbsZ = currentAbsZ < centerAbsZ
+            ? currentAbsZ + spacing
+            : currentAbsZ - spacing;
+
+        if (nextAbsZ < minAbsZ || nextAbsZ > maxAbsZ)
+            return null;
+
+        var worldZ = nextAbsZ / (double)segSize;
+        var dz = worldZ - sphere.CenterZ;
+        var xyRadiusSq = sphere.Radius * sphere.Radius - dz * dz;
+        if (xyRadiusSq <= 0) return null;
+
+        var xyRadiusTiles = Math.Sqrt(xyRadiusSq) * segSize;
+        if (xyRadiusTiles < BoundaryMargin + 4) return null;
+
+        // Verify at least one allocated segment covers this Z
+        var segZ = (long)Math.Floor(worldZ);
+        var bbox = sphere.BoundingBox;
+        for (var sy = bbox.Min.SegY; sy <= bbox.Max.SegY; sy++)
+        for (var sx = bbox.Min.SegX; sx <= bbox.Max.SegX; sx++)
+        {
+            if (allocation.IsSegmentAllocated(new SegmentAddress(sx, sy, segZ)))
+                return new SphereDungeonLayout.LevelInfo(levelIndex, nextAbsZ, worldZ, xyRadiusTiles, dungeonIndex);
+        }
+
+        return null;
     }
 
     // ──────────────────────────────────────────────────────────────

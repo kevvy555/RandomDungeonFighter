@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 

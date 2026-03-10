@@ -1,12 +1,12 @@
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System.Collections.Generic;
 
-namespace RandomDungeonFighter.Application.DungeonGen;
+namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 
 /// <summary>
 /// Metadata describing a generated dungeon inside a celestial body sphere.
 /// Used for debugging, minimap display, and diagnostics — not for rendering
-/// (the <see cref="RandomDungeonFighter.CoreGameEngine.Spatial.VoxelDigState"/>
+/// (the <see cref="VoxelDigState"/>
 /// is the authoritative source for the underground rendering pipeline).
 /// </summary>
 public sealed class SphereDungeonLayout

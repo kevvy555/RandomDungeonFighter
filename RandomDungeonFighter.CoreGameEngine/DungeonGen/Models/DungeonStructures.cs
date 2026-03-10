@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace RandomDungeonFighter.Application.DungeonGen;
+namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 
 // ──────────────────────────────────────────────────────────────
 //  Cardinal direction on the tile grid

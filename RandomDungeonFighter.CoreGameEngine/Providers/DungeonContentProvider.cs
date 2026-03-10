@@ -82,7 +82,7 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
         // Generate Layer 0
         {
             var layerSeed = seed;
-            var map = gen.Generate2(
+            var map = gen.Generate(
                 config.SegmentSizeTiles,
                 config.SegmentSizeTiles,
                 layerSeed,

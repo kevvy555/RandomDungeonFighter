@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using System;
 using System.Collections.Generic;
 
