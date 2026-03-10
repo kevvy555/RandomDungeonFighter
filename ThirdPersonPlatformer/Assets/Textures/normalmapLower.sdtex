@@ -1,0 +1,7 @@
+!Texture
+Id: 414c4557-3f10-4a6a-bcd0-f29349fa6935
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../Resources/Textures/normalmapLower.png
+Type: !NormalMapTextureType {}
+IsStreamable: false

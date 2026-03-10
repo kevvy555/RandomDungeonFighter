@@ -37,7 +37,9 @@ public sealed class NezInputActionSource : IInputActionSource
         [InputAction.ToggleExteriorWalls] = [Keys.F7],
         [InputAction.TogglePlayer] = [Keys.F8],
         [InputAction.SpeedUp] = [Keys.Z],
-        [InputAction.SpeedDown] = [Keys.X]
+        [InputAction.SpeedDown] = [Keys.X],
+        [InputAction.CycleEntryNext] = [Keys.E],
+        [InputAction.CycleEntryPrev] = [Keys.Q]
     };
 
     private KeyboardState _previous;

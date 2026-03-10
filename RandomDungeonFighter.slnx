@@ -16,4 +16,7 @@
   <Project Path="RandomDungeonFighter.GraphicsEngine/RandomDungeonFighter.GraphicsEngine.csproj" Id="08dbe74b-d367-4c8d-8c7d-c87fa918355c" />
   <Project Path="RandomDungeonFighter.ServiceLayer.Tests/RandomDungeonFighter.ServiceLayer.Tests.csproj" />
   <Project Path="RandomDungeonFighter.ServiceLayer/RandomDungeonFighter.ServiceLayer.csproj" />
+  <Project Path="RandomDungeonFighter.Stride3D/RandomDungeonFighter.Stride3D.csproj" />
+  <Project Path="ThirdPersonPlatformer/ThirdPersonPlatformer.Game/ThirdPersonPlatformer.Game.csproj" />
+  <Project Path="ThirdPersonPlatformer/ThirdPersonPlatformer.Windows/ThirdPersonPlatformer.Windows.csproj" />
 </Solution>

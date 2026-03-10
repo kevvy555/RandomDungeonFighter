@@ -24,6 +24,8 @@ public sealed class VoxelDigState
 {
     private readonly HashSet<(long X, long Y, long Z)> _dugVoxels = [];
     private readonly HashSet<(long GridPhi, long GridTheta)> _dugSurfaceGrid = [];
+    private readonly HashSet<(long GridPhi, long GridTheta)> _surfaceEntryGrid = [];
+    private readonly List<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> _surfaceEntries = [];
     private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
     private readonly HashSet<(long X, long Y, long Z)> _stairsVoxels = [];
     private readonly HashSet<(long X, long Y, long Z)> _roomVoxels = [];
@@ -104,6 +106,14 @@ public sealed class VoxelDigState
         _doorVoxels.Add((x, y, z));
     }
 
+    /// <summary>Removes a door voxel, reverting it to undug rock. Also clears structure ID metadata.</summary>
+    public void UnsetDoor(long x, long y, long z)
+    {
+        _doorVoxels.Remove((x, y, z));
+        _dugVoxels.Remove((x, y, z));
+        _voxelStructureIds.Remove((x, y, z));
+    }
+
     /// <summary>Returns true if the voxel is a junction tile.</summary>
     public bool IsJunction(long x, long y, long z) => _junctionVoxels.ContainsKey((x, y, z));
 
@@ -167,4 +177,17 @@ public sealed class VoxelDigState
         _dugSurfaceGrid.Add((gridPhi, gridTheta));
         _dugVoxels.Add((voxelX, voxelY, voxelZ));
     }
+
+    /// <summary>Returns true if the surface grid cell is a dungeon entry point (staircase to underground).</summary>
+    public bool IsSurfaceEntry(long gridPhi, long gridTheta) => _surfaceEntryGrid.Contains((gridPhi, gridTheta));
+
+    /// <summary>Marks a surface grid cell as a dungeon entry point.</summary>
+    public void SetSurfaceEntry(long gridPhi, long gridTheta) => _surfaceEntryGrid.Add((gridPhi, gridTheta));
+
+    /// <summary>Adds a surface entry position with spherical coordinates for cycling.</summary>
+    public void AddSurfaceEntryPosition(double theta, double phi, long absX, long absY, long absZ, int dungeonIndex)
+        => _surfaceEntries.Add((theta, phi, absX, absY, absZ, dungeonIndex));
+
+    /// <summary>All registered surface dungeon entry positions.</summary>
+    public IReadOnlyList<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> SurfaceEntryPositions => _surfaceEntries;
 }

@@ -76,6 +76,7 @@ public sealed class DungeonGameScene : BaseScene
     private Texture2D? _playerTex;
     private Texture2D? _grassTex;
     private Texture2D? _snowTex;
+    private Texture2D? _stairsTex;
 
     private Texture2D?[] _tileVariants = new Texture2D?[6];
     private bool _tileVariantsLoadAttempted;
@@ -98,6 +99,13 @@ public sealed class DungeonGameScene : BaseScene
 
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
+
+    // Debug inspection camera (T/G = Z layer, U/H/J/K = free pan, R = reset)
+    private int _debugZOffset;
+    private Vector2 _debugCameraOffsetTiles;
+    private DensityMap? _debugMap;
+    private bool _debugMapDirty;
+    private const float DebugCameraSpeed = 15f;
 
     private int _prevScrollValue;
     private MouseState _prevMouse;
@@ -354,14 +362,44 @@ public sealed class DungeonGameScene : BaseScene
                 _sessionController.AdjustAltitude(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
             if (_input.WasPressed(InputAction.MoveZDown))
                 _sessionController.EnterUnderground();
+            if (_input.WasPressed(InputAction.CycleEntryNext))
+            {
+                _sessionController.CycleSurfaceEntry(1);
+                _world = _sessionController.World;
+            }
+            if (_input.WasPressed(InputAction.CycleEntryPrev))
+            {
+                _sessionController.CycleSurfaceEntry(-1);
+                _world = _sessionController.World;
+            }
         }
         else if (_sessionController.IsUndergroundMode)
         {
-            if (_input.WasPressed(InputAction.MoveZUp))
+            // Debug inspection: T/G = Z layer up/down, U/H/J/K = free camera pan, R = reset
+            var tPressed = keyboard.IsKeyDown(Keys.T) && _prevKeyboard.IsKeyUp(Keys.T);
+            var gPressed = keyboard.IsKeyDown(Keys.G) && _prevKeyboard.IsKeyUp(Keys.G);
+            var rPressed = keyboard.IsKeyDown(Keys.R) && _prevKeyboard.IsKeyUp(Keys.R);
+            if (tPressed) { _debugZOffset++; _debugMapDirty = true; }
+            if (gPressed) { _debugZOffset--; _debugMapDirty = true; }
+            if (keyboard.IsKeyDown(Keys.U)) _debugCameraOffsetTiles.Y -= DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.J)) _debugCameraOffsetTiles.Y += DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.H)) _debugCameraOffsetTiles.X -= DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.K)) _debugCameraOffsetTiles.X += DebugCameraSpeed * Time.DeltaTime;
+            var rConsumedByDebug = false;
+            if (rPressed && (_debugZOffset != 0 || _debugCameraOffsetTiles != Vector2.Zero))
+            {
+                _debugZOffset = 0;
+                _debugCameraOffsetTiles = Vector2.Zero;
+                _debugMap = null;
+                _debugMapDirty = false;
+                rConsumedByDebug = true;
+            }
+
+            if (_input.WasPressed(InputAction.MoveZUp) && !rConsumedByDebug)
             {
                 // Try going up one Z-level first; only exit to surface
                 // if that fails (player is at the topmost underground level).
-                if (_sessionController.TryChangeZLevel(-1))
+                if (_sessionController.TryStairsZLevel(-1))
                 {
                     _world = _sessionController.World;
                 }
@@ -372,7 +410,7 @@ public sealed class DungeonGameScene : BaseScene
             }
             if (_input.WasPressed(InputAction.MoveZDown))
             {
-                if (_sessionController.TryChangeZLevel(1))
+                if (_sessionController.TryStairsZLevel(1))
                     _world = _sessionController.World;
             }
         }
@@ -407,6 +445,23 @@ public sealed class DungeonGameScene : BaseScene
         EnsureLoadedContent();
 
         var map = _world.Map;
+
+        // When inspecting a different Z layer, build a separate density map for that slice
+        if (_debugZOffset != 0)
+        {
+            if (_debugMap is null || _debugMap.Width != map.Width || _debugMap.Height != map.Height)
+            {
+                _debugMap = new DensityMap(map.Width, map.Height);
+                _debugMapDirty = true;
+            }
+            if (_debugMapDirty)
+            {
+                _sessionController.BuildDebugMap(_debugZOffset, _debugMap);
+                _debugMapDirty = false;
+            }
+            map = _debugMap;
+        }
+
         var vp = Core.GraphicsDevice.Viewport;
 
         var viewW = vp.Width;
@@ -453,7 +508,7 @@ public sealed class DungeonGameScene : BaseScene
 
         _wasSurfaceOrSpace = isSurfaceOrSpace;
 
-        var origin = -_cameraPx;
+        var origin = -_cameraPx - _debugCameraOffsetTiles * _tileSize;
 
         if (_sessionController.IsSpaceMode)
         {
@@ -732,12 +787,18 @@ public sealed class DungeonGameScene : BaseScene
                         (int)_tileSize,
                         (int)_tileSize);
 
+                    // Stairs get a dedicated texture with rotation and subtype tint
+                    if (tileType == VoxelTileType.Stairs)
+                    {
+                        DrawStairTile(sb, r, map.SampleDirection(x, y), map.SampleMarker(x, y));
+                        continue;
+                    }
+
                     var tileColor = tileType switch
                     {
                         VoxelTileType.Rock      => new Color(80, 80, 80),
                         VoxelTileType.Floor     => new Color(128, 0, 200),
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
-                        VoxelTileType.Stairs    => Color.White,
                         VoxelTileType.Room      => new Color(30, 160, 60),
                         VoxelTileType.Corridor  => new Color(100, 180, 220),
                         VoxelTileType.Door      => new Color(160, 100, 40),
@@ -773,7 +834,7 @@ public sealed class DungeonGameScene : BaseScene
                     {
                         DrawDirectionArrow(sb, r, map.SampleDirection(x, y));
                     }
-                    else if (tileMarker >= 2 && _px is not null)
+                    else if (tileMarker >= 2 && tileMarker <= 3 && _px is not null)
                     {
                         var mSize = Math.Max(2, (int)(_tileSize * 0.2f));
                         var mRect = new Rectangle(
@@ -781,6 +842,10 @@ public sealed class DungeonGameScene : BaseScene
                             r.Y + (r.Height - mSize) / 2,
                             mSize, mSize);
                         sb.Draw(_px, mRect, tileMarker == 2 ? Color.Black : Color.LightGray);
+                    }
+                    {
+                        var jEdgeSides = JunctionConnectedSides(tileType, map.SampleDirection(x, y));
+                        if (jEdgeSides != 0) DrawEdgeLines(sb, r, jEdgeSides);
                     }
                     continue;
                 }
@@ -813,8 +878,30 @@ public sealed class DungeonGameScene : BaseScene
                 else
                     sb.Draw(_px, rect, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
 
-                // Highlight surface entry points with a bright gold overlay so they are easy to find
+                // Draw surface dungeon entries as stairs markers
                 if (!solid && _px is not null
+                    && _sessionController.SurfaceEntryOverlay is { } entryOverlay
+                    && y < entryOverlay.GetLength(0) && x < entryOverlay.GetLength(1)
+                    && entryOverlay[y, x])
+                {
+                    sb.Draw(_px, rect, new Color(160, 120, 60, 220) * altitudeOpacity);
+                    if (_font is not null)
+                    {
+                        var arrow = "v";
+                        var arrowSize = _font.MeasureString(arrow);
+                        var arrowScale = (_tileSize * 0.6f) / Math.Max(arrowSize.X, arrowSize.Y);
+                        var scaledSize = arrowSize * arrowScale;
+                        var arrowPos = new Vector2(
+                            rect.X + (rect.Width - scaledSize.X) * 0.5f,
+                            rect.Y + (rect.Height - scaledSize.Y) * 0.5f);
+                        sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f * altitudeOpacity,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                        sb.DrawString(_font, arrow, arrowPos, Color.White * altitudeOpacity,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                    }
+                }
+                // Highlight other dug surface areas with gold overlay (non-entry digs)
+                else if (!solid && _px is not null
                     && _sessionController.SurfaceDugOverlay is { } dugOverlay
                     && y < dugOverlay.GetLength(0) && x < dugOverlay.GetLength(1)
                     && dugOverlay[y, x])
@@ -1509,12 +1596,18 @@ public sealed class DungeonGameScene : BaseScene
                         (int)_tileSize,
                         (int)_tileSize);
 
+                    // Stairs get a dedicated texture with rotation and subtype tint
+                    if (tileType == VoxelTileType.Stairs)
+                    {
+                        DrawStairTile(sb, r, neighborMap.SampleDirection(x, y), neighborMap.SampleMarker(x, y));
+                        continue;
+                    }
+
                     var tileColor = tileType switch
                     {
                         VoxelTileType.Rock      => new Color(80, 80, 80),
                         VoxelTileType.Floor     => new Color(128, 0, 200),
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
-                        VoxelTileType.Stairs    => Color.White,
                         VoxelTileType.Room      => new Color(30, 160, 60),
                         VoxelTileType.Corridor  => new Color(100, 180, 220),
                         VoxelTileType.Door      => new Color(160, 100, 40),
@@ -1535,7 +1628,7 @@ public sealed class DungeonGameScene : BaseScene
                     {
                         DrawDirectionArrow(sb, r, neighborMap.SampleDirection(x, y));
                     }
-                    else if (nMarker >= 2 && _px is not null)
+                    else if (nMarker >= 2 && nMarker <= 3 && _px is not null)
                     {
                         var mSize = Math.Max(2, (int)(_tileSize * 0.2f));
                         var mRect = new Rectangle(
@@ -1543,6 +1636,10 @@ public sealed class DungeonGameScene : BaseScene
                             r.Y + (r.Height - mSize) / 2,
                             mSize, mSize);
                         sb.Draw(_px, mRect, nMarker == 2 ? Color.Black : Color.LightGray);
+                    }
+                    {
+                        var jEdgeSides = JunctionConnectedSides(tileType, neighborMap.SampleDirection(x, y));
+                        if (jEdgeSides != 0) DrawEdgeLines(sb, r, jEdgeSides);
                     }
                     continue;
                 }
@@ -1692,6 +1789,102 @@ public sealed class DungeonGameScene : BaseScene
             0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
     }
 
+    /// <summary>
+    /// Draws a stair tile using the Stairs.png image rotated to match the cardinal
+    /// direction, with a transparent colour tint based on the stair origin type.
+    /// Marker stores the JunctionType ordinal that spawned the stairs:
+    /// 4 = CorridorToStairs (green), 6 = DungeonEntranceStairs (pink), 7 = RoomStairs (red).
+    /// </summary>
+    private void DrawStairTile(SpriteBatch sb, Rectangle r, byte direction, byte originMarker)
+    {
+        var tex = _stairsTex;
+        if (tex is null)
+        {
+            // Fallback: draw a white pixel if Stairs.png failed to load
+            if (_px is not null)
+                sb.Draw(_px, r, Color.White);
+            return;
+        }
+
+        // Rotation based on cardinal direction (radians)
+        // 0=North(0°), 1=East(90°), 2=South(180°), 3=West(270°)
+        var rotation = direction <= 3
+            ? direction * MathF.PI / 2f
+            : 0f;
+
+        var center = new Vector2(r.X + r.Width / 2f, r.Y + r.Height / 2f);
+        var texOrigin = new Vector2(tex.Width / 2f, tex.Height / 2f);
+        var scale = new Vector2(r.Width / (float)tex.Width, r.Height / (float)tex.Height);
+
+        // Draw the stair image rotated to face the correct direction
+        sb.Draw(tex, center, null, Color.White,
+            rotation, texOrigin, scale, SpriteEffects.None, 0f);
+
+        // Draw transparent subtype tint overlay using JunctionType ordinals
+        if (_px is not null)
+        {
+            var tintColor = originMarker switch
+            {
+                4 => new Color(0, 200, 0, 100),     // CorridorToStairs ? green
+                6 => new Color(255, 105, 180, 100),  // DungeonEntranceStairs ? pink
+                7 => new Color(255, 0, 0, 100),      // RoomStairs ? red
+                _ => new Color(255, 255, 255, 60),   // Unknown ? faint white
+            };
+            sb.Draw(_px, r, tintColor);
+        }
+
+        // Direction letter (N/E/S/W) centred on the tile
+        DrawDirectionArrow(sb, r, direction);
+
+        // Blue edge lines on both the descent and ascent sides
+        if (direction <= 3)
+        {
+            var sides = (1 << direction) | (1 << ((direction + 2) % 4));
+            DrawEdgeLines(sb, r, sides);
+        }
+    }
+
+    /// <summary>
+    /// Draws a 2-pixel blue line along each edge flagged in <paramref name="sidesMask"/>
+    /// (bit 0=North, bit 1=East, bit 2=South, bit 3=West). Lines stay within tile bounds.
+    /// </summary>
+    private void DrawEdgeLines(SpriteBatch sb, Rectangle r, int sidesMask)
+    {
+        if (_px is null || sidesMask == 0) return;
+        const int t = 2;
+        var c = new Color(0, 80, 255);
+        if ((sidesMask & 1) != 0) sb.Draw(_px, new Rectangle(r.X,         r.Y,          r.Width, t),       c); // North
+        if ((sidesMask & 2) != 0) sb.Draw(_px, new Rectangle(r.Right - t, r.Y,          t,       r.Height), c); // East
+        if ((sidesMask & 4) != 0) sb.Draw(_px, new Rectangle(r.X,         r.Bottom - t, r.Width, t),       c); // South
+        if ((sidesMask & 8) != 0) sb.Draw(_px, new Rectangle(r.X,         r.Y,          t,       r.Height), c); // West
+    }
+
+    /// <summary>
+    /// Returns a bitmask of connected sides for a junction tile based on its type and
+    /// the incoming direction (bit 0=N, bit 1=E, bit 2=S, bit 3=W).
+    /// Includes the incoming side plus all exits produced by the junction logic.
+    /// </summary>
+    private static int JunctionConnectedSides(VoxelTileType tileType, byte incomingDir)
+    {
+        if (incomingDir > 3) return 0;
+        var inc = 1 << incomingDir;
+        var fwd = 1 << ((incomingDir + 2) % 4);
+        var rgt = 1 << ((incomingDir + 1) % 4);
+        var lft = 1 << ((incomingDir + 3) % 4);
+        return tileType switch
+        {
+            VoxelTileType.JunctionCross      => inc | fwd | rgt | lft,
+            VoxelTileType.JunctionT          => inc | rgt | lft,
+            VoxelTileType.JunctionRight      => inc | rgt,
+            VoxelTileType.JunctionLeft       => inc | lft,
+            VoxelTileType.JunctionDeadEnd    => inc,
+            VoxelTileType.JunctionEntrance   => inc | fwd,
+            VoxelTileType.JunctionStairs     => inc,
+            VoxelTileType.JunctionRoomStairs => inc,
+            _ => 0,
+        };
+    }
+
     private void DrawStructureInfoPanel(SpriteBatch sb, DensityMap map)
     {
         if (_px is null || _font is null || _hoverTile is null) return;
@@ -1732,7 +1925,7 @@ public sealed class DungeonGameScene : BaseScene
             VoxelTileType.Rock => "Grey",
             VoxelTileType.Floor => "Purple",
             VoxelTileType.Shaft => "Red",
-            VoxelTileType.Stairs => "White",
+            VoxelTileType.Stairs => "Stairs (image)",
             VoxelTileType.Room => "Green",
             VoxelTileType.Corridor => "Blue",
             VoxelTileType.Door => "Brown",
@@ -2052,7 +2245,8 @@ public sealed class DungeonGameScene : BaseScene
         }
         else
         {
-            _zSliceValue?.SetText(double.IsNaN(zSlice) ? "N/A" : $"{zSlice:F2}");
+            var debugSuffix = _debugZOffset != 0 ? $" [DBG:{_debugZOffset:+0;-0}]" : string.Empty;
+            _zSliceValue?.SetText(double.IsNaN(zSlice) ? $"N/A{debugSuffix}" : $"{zSlice:F2}{debugSuffix}");
         }
 
         var seg = _world.Player.Position.Segment;
@@ -2165,6 +2359,7 @@ public sealed class DungeonGameScene : BaseScene
         _playerTex ??= GetPlayerTexture();
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
         _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
+        _stairsTex ??= TryLoadTexture("Images/Tiles/Stairs");
 
         if (!_tileVariantsLoadAttempted)
         {

@@ -25,6 +25,8 @@ public sealed class GameSessionController
     private double _surfaceAltitude;           // tiles above sphere surface (0 = on ground)
     private float _surfaceCollisionRadius;      // stored when entering underground, restored on exit
     private bool[,]? _surfaceDugOverlay;        // per-tile overlay: true if dug area below surface
+    private bool[,]? _surfaceEntryOverlay;      // per-tile overlay: true if surface dungeon entry (stairs)
+    private int _currentSurfaceEntryIndex = -1; // index into VoxelDigState.SurfaceEntryPositions for Q/E cycling
     private int _lastDigInwardTiles;              // depth in tiles from surface to dig Z-slice (0 = never entered)
     private double _digEntryTheta;                // ? at underground entry point (for surface overlay)
     private double _digEntryPhi;                  // ? at underground entry point (for surface overlay)
@@ -132,11 +134,14 @@ public sealed class GameSessionController
     /// <summary>Per-tile overlay: true where a dug area exists below the surface. Null when not in surface mode or no dig data.</summary>
     public bool[,]? SurfaceDugOverlay => _surfaceDugOverlay;
 
+    /// <summary>Per-tile overlay: true where a surface dungeon entry (stairs) exists. Null when not in surface mode or no entries.</summary>
+    public bool[,]? SurfaceEntryOverlay => _surfaceEntryOverlay;
+
     /// <summary>Current velocity in space mode (segment-coordinate units per second).</summary>
     public (double VX, double VY, double VZ) SpaceVelocity => (_spaceVX, _spaceVY, _spaceVZ);
 
     private float _stairTransitionCooldown;
-    private const float StairTransitionCooldownSecs = 0.6f;
+    private const float StairTransitionCooldownSecs = 0.15f;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer)
     {
@@ -437,32 +442,6 @@ public sealed class GameSessionController
             return false;
         }
 
-        // In underground mode, auto-dig the player's area at the destination Z
-        if (_undergroundMode)
-        {
-            var digState = CurrentDigState;
-            if (digState is not null)
-            {
-                var seg = World.Player.Position.Segment;
-                var sizeU = Session.Config.SegmentSizeTiles;
-                var absZ = (long)Math.Round(newZ * sizeU);
-
-                // Dig a 3×3 area around the player at the new Z level
-                for (var ddy = -1; ddy <= 1; ddy++)
-                for (var ddx = -1; ddx <= 1; ddx++)
-                {
-                    var tx = px + ddx;
-                    var ty = py + ddy;
-                    if (tx >= 0 && tx < sizeU && ty >= 0 && ty < sizeU)
-                    {
-                        var absX = seg.SegX * sizeU + tx;
-                        var absY = seg.SegY * sizeU + ty;
-                        digState.SetDug(absX, absY, absZ);
-                    }
-                }
-            }
-        }
-
         var currentSeg = World.Player.Position.Segment;
         var currentSegZ = currentSeg.SegZ;
         var newSegZ = (long)Math.Floor(newZ);
@@ -511,6 +490,94 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Attempts to change the Z level only when the player is standing on a stair or shaft tile.
+    /// Used by the R/F keys so the player cannot freely dig through earth.
+    /// </summary>
+    public bool TryStairsZLevel(int delta)
+    {
+        if (!_undergroundMode)
+            return TryChangeZLevel(delta);
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var seg = World.Player.Position.Segment;
+        var px = (int)MathF.Floor(World.Player.X);
+        var py = (int)MathF.Floor(World.Player.Y);
+        var absX = seg.SegX * size + px;
+        var absY = seg.SegY * size + py;
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
+        if (!digState.IsStairs(absX, absY, absZ) && !digState.IsShaft(absX, absY, absZ))
+            return false;
+
+        return TryChangeZLevel(delta);
+    }
+
+    /// <summary>
+    /// Cycles the player's surface position to the next or previous dungeon entry on the
+    /// current celestial body. <paramref name="direction"/> is +1 for next, -1 for previous.
+    /// </summary>
+    public bool CycleSurfaceEntry(int direction)
+    {
+        if (!_surfaceMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var entries = digState.SurfaceEntryPositions;
+        if (entries.Count == 0) return false;
+
+        if (_currentSurfaceEntryIndex < 0)
+            _currentSurfaceEntryIndex = 0;
+        else
+            _currentSurfaceEntryIndex = ((_currentSurfaceEntryIndex + direction) % entries.Count + entries.Count) % entries.Count;
+
+        var entry = entries[_currentSurfaceEntryIndex];
+        var targetTheta = entry.Theta;
+        var targetPhi = entry.Phi;
+        if (targetPhi < 0) targetPhi += 2 * Math.PI;
+
+        var deltaPhi = targetPhi - _spherePhi;
+        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
+        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
+        _unwrappedPhi += deltaPhi;
+        _unwrappedTheta += (targetTheta - _sphereTheta);
+
+        _sphereTheta = targetTheta;
+        _spherePhi = targetPhi;
+
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        var newSegAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        var prevSegAddr = World.Player.Position.Segment;
+        if (newSegAddr != prevSegAddr)
+            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        else
+            ApplySurfaceProjection(sphere);
+
+        var size = Session.Config.SegmentSizeTiles;
+        var half = (float)(size / 2);
+        World.Player.Position = new SpatialCoordinate(
+            World.Player.Position.Segment,
+            new LocalPosition(half + _surfaceFracPhi, half + _surfaceFracTheta, 0f));
+
+        DebugLog.Log($"[ENTRY] Cycled to surface entry {_currentSurfaceEntryIndex} (dungeon {entry.DungeonIndex})");
+        return true;
+    }
+
+    /// <summary>
     /// Recomputes the density map of the current (and neighbor) segments to match the
     /// current <see cref="_zSliceZ"/>, then rebuilds the distance field for collision.
     /// </summary>
@@ -553,15 +620,32 @@ public sealed class GameSessionController
     /// When on surface (legacy): inside sphere = floor (-1), outside = wall (+1).
     /// </summary>
     private void ApplyZSliceToMap(SphereRegionShape sphere, SegmentAddress segAddr, DensityMap map)
+        => ApplyZSliceToMapAtZ(sphere, segAddr, map, _zSliceZ);
+
+    /// <summary>
+    /// Builds a density map for a Z slice that is <paramref name="zDelta"/> tile-steps
+    /// away from the player's current Z, without changing <see cref="_zSliceZ"/>.
+    /// Used by the debug camera to inspect dungeon layers without moving the player.
+    /// </summary>
+    public void BuildDebugMap(int zDelta, DensityMap target)
+    {
+        if (!_undergroundMode) return;
+        var sphere = FindSphereShape();
+        if (sphere is null) return;
+        var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
+        ApplyZSliceToMapAtZ(sphere, World.Player.Position.Segment, target, _zSliceZ + zDelta * tileStep);
+    }
+
+    private void ApplyZSliceToMapAtZ(SphereRegionShape sphere, SegmentAddress segAddr, DensityMap map, double sliceZ)
     {
         var size = map.Width;
         var tileSize = 1.0 / size;
         var radiusSq = sphere.Radius * sphere.Radius;
-        var dz = _zSliceZ - sphere.CenterZ;
+        var dz = sliceZ - sphere.CenterZ;
         var xyRadiusSq = radiusSq - (dz * dz);
 
         var digState = _undergroundMode ? CurrentDigState : null;
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var absZ = (long)Math.Round(sliceZ * size);
 
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
@@ -1143,11 +1227,9 @@ public sealed class GameSessionController
     /// <summary>
     /// When the player is standing on a stair tile and moves toward the adjacent tread,
     /// transitions exactly one Z level in the direction the stair descends or ascends.
-    /// The transition fires as soon as the probe point enters any tile that belongs to
-    /// the neighbouring tread (stairs at Z±1), regardless of whether that tile is a
-    /// wall at the current Z — this prevents the player from physically walking onto
-    /// the overlap zone that renders the adjacent tread's stair texture.
-    /// After transitioning the player is snapped to the probe tile's centre so they
+    /// Uses a multi-distance probe sweep so that even thin (1–2 tile wide) staircases
+    /// trigger reliably without the probe overshooting past the stair column.
+    /// After transitioning the player is snapped to the hit tile's centre so they
     /// start on the first walkable tile of the new tread.
     /// </summary>
     private bool TryStairTransition(InputState input)
@@ -1179,33 +1261,93 @@ public sealed class GameSessionController
         mdx /= len;
         mdy /= len;
 
-        var probeX = World.Player.X + mdx * (World.Player.CollisionRadius + 0.5f);
-        var probeY = World.Player.Y + mdy * (World.Player.CollisionRadius + 0.5f);
+        // Determine the stair descent direction (upper Z ? lower Z).
+        // First try the stored direction, then infer from adjacent treads.
+        int stairDirX = 0, stairDirY = 0;
+        var dirByte = digState.GetDirection(absX, absY, absZ);
+        if (dirByte <= 3)
+        {
+            (stairDirX, stairDirY) = dirByte switch
+            {
+                0 => (0, -1),  // North
+                1 => (1, 0),   // East
+                2 => (0, 1),   // South
+                3 => (-1, 0),  // West
+                _ => (0, 0)
+            };
+        }
+        else
+        {
+            // Infer direction from adjacent stair tiles: the next tread down
+            // is 1 tile offset from the current tread in the descent direction.
+            ReadOnlySpan<(int dx, int dy)> cardinals = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+            foreach (var (ddx, ddy) in cardinals)
+            {
+                if (digState.IsStairs(absX + ddx, absY + ddy, absZ - 1))
+                {
+                    stairDirX = ddx;
+                    stairDirY = ddy;
+                    break;
+                }
+            }
+            // If at the bottom tread, check Z+1 for the previous tread and reverse
+            if (stairDirX == 0 && stairDirY == 0)
+            {
+                foreach (var (ddx, ddy) in cardinals)
+                {
+                    if (digState.IsStairs(absX + ddx, absY + ddy, absZ + 1))
+                    {
+                        stairDirX = -ddx;
+                        stairDirY = -ddy;
+                        break;
+                    }
+                }
+            }
+            if (stairDirX == 0 && stairDirY == 0) return false;
+        }
 
-        // Fire as soon as the probe tile is part of the adjacent tread (stairs at Z±1),
-        // covering both the overlap zone (walkable at current Z) and the hard wall
-        // at the tread boundary (non-walkable at current Z).
-        var wallAbsX = seg.SegX * size + (long)MathF.Floor(probeX);
-        var wallAbsY = seg.SegY * size + (long)MathF.Floor(probeY);
+        // Dot product of movement with stair direction:
+        // positive = moving in descent direction, negative = ascent
+        var dot = mdx * stairDirX + mdy * stairDirY;
+        if (Math.Abs(dot) < 0.3f) return false; // perpendicular to stairs
 
-        var canGoDown = digState.IsStairs(wallAbsX, wallAbsY, absZ - 1);
-        var canGoUp   = digState.IsStairs(wallAbsX, wallAbsY, absZ + 1);
+        var delta = dot > 0 ? -1 : 1;
+        var targetZ = absZ + delta;
 
-        if (!canGoDown && !canGoUp) return false;
+        // Compute the expected next tread position along the staircase
+        var stepSign = dot > 0 ? 1 : -1;
+        var nextAbsX = absX + (long)(stairDirX * stepSign);
+        var nextAbsY = absY + (long)(stairDirY * stepSign);
 
-        // Exactly one direction should be valid for a well-formed staircase.
-        var delta = canGoDown && !canGoUp ? -1 : canGoUp && !canGoDown ? 1 : 0;
-        if (delta == 0) return false;
+        // Check if the target Z has stairs (normal mid-staircase transition)
+        // or a dug tile (bottom/top endpoint ? dungeon room transition)
+        var hasStairsAtNext = digState.IsStairs(nextAbsX, nextAbsY, targetZ)
+                           || digState.IsStairs(absX, absY, targetZ);
+        var hasDugAtNext = digState.IsDug(nextAbsX, nextAbsY, targetZ)
+                        || digState.IsDug(absX, absY, targetZ);
+
+        if (!hasStairsAtNext && !hasDugAtNext) return false;
 
         if (!TryChangeZLevel(delta)) return false;
 
-        // Snap to the centre of the probe tile so the player lands on the first
-        // walkable tile of the new tread rather than remaining behind the boundary.
-        var probeLocalX = Math.Clamp((int)MathF.Floor(probeX), 0, size - 1);
-        var probeLocalY = Math.Clamp((int)MathF.Floor(probeY), 0, size - 1);
+        // Snap to the next tread or dungeon room entry position
+        long snapAbsX, snapAbsY;
+        if (digState.IsDug(nextAbsX, nextAbsY, targetZ))
+        {
+            snapAbsX = nextAbsX;
+            snapAbsY = nextAbsY;
+        }
+        else
+        {
+            snapAbsX = absX;
+            snapAbsY = absY;
+        }
+
+        var snapLocalX = Math.Clamp((int)(snapAbsX - seg.SegX * size), 0, size - 1);
+        var snapLocalY = Math.Clamp((int)(snapAbsY - seg.SegY * size), 0, size - 1);
         World.Player.Position = new SpatialCoordinate(
             World.Player.Position.Segment,
-            new LocalPosition(probeLocalX + 0.5f, probeLocalY + 0.5f, World.Player.Position.Local.Z));
+            new LocalPosition(snapLocalX + 0.5f, snapLocalY + 0.5f, World.Player.Position.Local.Z));
 
         _stairTransitionCooldown = StairTransitionCooldownSecs;
         DebugLog.Log($"[STAIRS] Transitioned Z by {delta} from absZ={absZ}");
@@ -1788,12 +1930,19 @@ public sealed class GameSessionController
 
         var digState = CurrentDigState;
         var hasDug = digState is not null && digState.SurfaceGridCount > 0;
+        var hasEntries = digState is not null && digState.SurfaceEntryPositions.Count > 0;
         if (_surfaceDugOverlay is null || _surfaceDugOverlay.GetLength(0) != size || _surfaceDugOverlay.GetLength(1) != size)
             _surfaceDugOverlay = new bool[size, size];
         else
             Array.Clear(_surfaceDugOverlay);
 
+        if (_surfaceEntryOverlay is null || _surfaceEntryOverlay.GetLength(0) != size || _surfaceEntryOverlay.GetLength(1) != size)
+            _surfaceEntryOverlay = new bool[size, size];
+        else
+            Array.Clear(_surfaceEntryOverlay);
+
         var anyDugOverlay = false;
+        var anySurfaceEntry = false;
 
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
@@ -1866,20 +2015,28 @@ public sealed class GameSessionController
             // coordinates as TryDigSurfaceTile so the overlay is perfectly locked
             // to terrain tiles, even at the poles where many grid-phi values would
             // otherwise collapse to the same Cartesian voxel.
-            if (hasDug)
+            if (hasDug || hasEntries)
             {
                 var gPhi = playerGridPhi + (x - centerInt);
                 var gTheta = playerGridTheta + (y - centerInt);
-                if (digState!.IsSurfaceDug(gPhi, gTheta))
+                if (hasDug && digState!.IsSurfaceDug(gPhi, gTheta))
                 {
                     _surfaceDugOverlay![y, x] = true;
                     anyDugOverlay = true;
+                }
+                if (hasEntries && digState!.IsSurfaceEntry(gPhi, gTheta))
+                {
+                    _surfaceEntryOverlay![y, x] = true;
+                    anySurfaceEntry = true;
                 }
             }
         }
 
         if (!anyDugOverlay)
             _surfaceDugOverlay = null;
+
+        if (!anySurfaceEntry)
+            _surfaceEntryOverlay = null;
 
         World.RebuildDistanceField();
     }

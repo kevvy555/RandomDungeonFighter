@@ -4,61 +4,65 @@ public sealed record SessionConfig(
     int SegmentSizeTiles,
     int Seed,
     float PlayerSpeedTilesPerSecond,
-    int RoomCount = 20,
-    int MinRoomCount = 1,
-    int MinRoomSize = 8,
-    int MaxRoomSize = 24,
+    int RoomCount = 44,
+    int MinRoomCount = 48,
+    int MinRoomSize = 7,
+    int MaxRoomSize = 7,
     int MinRoomSpacing = 10,
-    int MaxRoomSpacing = 100,
-    bool EnableCircles = true,
+    int MaxRoomSpacing = 50,
+    bool EnableCircles = false,
     bool EnableSquares = true,
-    bool EnableRectangles = true,
-    bool EnablePolygons = true,
-    int MinPassageWidth = 2,
-    int MaxPassageWidth = 6,
+    bool EnableRectangles = false,
+    bool EnablePolygons = false,
+    int MinPassageWidth = 1,
+    int MaxPassageWidth = 1,
 
     // Corridor parameters
-    int MinCorridorLength = 5,
-    int MaxCorridorLength = 50,
-    int MinCorridorWidth = 2,
-    int MaxCorridorWidth = 6,
+    int MinCorridorLength = 10,
+    int MaxCorridorLength = 20,
+    int MinCorridorWidth = 1,
+    int MaxCorridorWidth = 1,
 
     // Junction chance percentages (must sum to 100)
-    int JunctionRoomChancePercent = 50,
-    int CrossJunctionPercent = 20,
-    int TJunctionPercent = 20,
-    int RightTurnPercent = 15,
-    int LeftTurnPercent = 15,
-    int CorridorToStairsPercent = 15,
-    int DeadEndPercent = 15,
-    int RoomStairsChancePercent = 10,
+    int JunctionRoomChancePercent = 47,
+    int CrossJunctionPercent = 9,
+    int TJunctionPercent = 25,
+    int RightTurnPercent = 34,
+    int LeftTurnPercent = 24,
+    int CorridorToStairsPercent = 0,
+    int DeadEndPercent = 8,
+    int RoomStairsChancePercent = 0,
 
     // Door parameters
-    int MinDoorsPerCorridor = 0,
-    int MaxDoorsPerCorridor = 3,
+    int MinDoorsPerCorridor = 1,
+    int MaxDoorsPerCorridor = 1,
     int MinDoorsPerRoom = 1,
-    int MaxDoorsPerRoom = 4,
+    int MaxDoorsPerRoom = 1,
     int MinDoorWidth = 1,
-    int MaxDoorWidth = 3,
-    int MinimumDoorSpacing = 3,
+    int MaxDoorWidth = 1,
+    int MinimumDoorSpacing = 2,
 
     // Polygon room parameters
     int MinPolygonVertices = 5,
-    int MaxPolygonVertices = 12,
+    int MaxPolygonVertices = 24,
 
     // Spacing and placement
-    int MinimumStructureSpacing = 2,
-    int MaxPlacementAttempts = 20,
+    int MinimumStructureSpacing = 1,
+    int MaxPlacementAttempts = 24,
     int DungeonSeed = 0,
+
+    // Level spacing — Z-tile gap between dungeon levels is randomised in [MinLevelSpacing, MaxLevelSpacing].
+    int MinLevelSpacing = 1,
+    int MaxLevelSpacing = 1,
 
     // Level allocation — Z-slice range (absolute tile Z coordinates).
     // 0 = "use full sphere range" (sentinel, auto-calculated from sphere).
-    int MinLevel = 0,
-    int MaxLevel = 0,
+    int MinLevel = -64,
+    int MaxLevel = 192,
 
     // Segment allocation — how many of the sphere's spatial segments are eligible.
     int MinSegments = 1,
-    int MaxSegments = 0,
+    int MaxSegments = 27,
     bool AllSegments = true,
     bool RandomSegments = false,
 
@@ -67,8 +71,8 @@ public sealed record SessionConfig(
     int MaxDungeonCount = 1,
 
     // Per-dungeon level count — how many Z-slice levels a single dungeon can have.
-    int MinDungeonLevels = 2,
-    int MaxDungeonLevels = 10,
+    int MinDungeonLevels = 1,
+    int MaxDungeonLevels = 144,
 
     // Legacy parameters — used by the CreateWithSpatial / DungeonLayout.Generate path only.
     int MinLevelCount = 2,

@@ -29,5 +29,7 @@ public enum InputAction
     ToggleExteriorWalls,
     TogglePlayer,
     SpeedUp,
-    SpeedDown
+    SpeedDown,
+    CycleEntryNext,
+    CycleEntryPrev
 }

@@ -16,7 +16,9 @@ public sealed class GenerationController
     private const int MinRoomSpacingValue = 1;
     private const int MaxRoomSpacingValue = 1000;
     private const int MinDungeonLevelsValue = 1;
-    private const int MaxDungeonLevelsValue = 1000;
+    private const int MaxDungeonLevelsValue = 100;
+    private const int MinLevelSpacingValue = 1;
+    private const int MaxLevelSpacingValue = 50;
     private const int MinDungeonCountValue = 1;
     private const int MinCorridorLengthValue = 1;
     private const int MaxCorridorLengthValue = 1000;
@@ -68,6 +70,10 @@ public sealed class GenerationController
     // Per-dungeon level count
     public int MinDungeonLevels { get; private set; } = 2;
     public int MaxDungeonLevels { get; private set; } = 10;
+
+    // Level spacing — per-level gap is randomised between Min and Max
+    public int MinLevelSpacing { get; private set; } = 1;
+    public int MaxLevelSpacing { get; private set; } = 3;
 
     public int MinPlanetSize { get; private set; } = 2;
     public int MaxPlanetSize { get; private set; } = 4;
@@ -141,6 +147,10 @@ public sealed class GenerationController
     public int MinDungeonLevelsMax => MaxDungeonLevelsValue;
     public int MaxDungeonLevelsMin => MinDungeonLevelsValue;
     public int MaxDungeonLevelsMax => MaxDungeonLevelsValue;
+    public int MinLevelSpacingMin => MinLevelSpacingValue;
+    public int MinLevelSpacingMax => MaxLevelSpacingValue;
+    public int MaxLevelSpacingMin => MinLevelSpacingValue;
+    public int MaxLevelSpacingMax => MaxLevelSpacingValue;
     public int MinCorridorLengthMin => MinCorridorLengthValue;
     public int MinCorridorLengthMax => MaxCorridorLengthValue;
     public int MaxCorridorLengthMin => MinCorridorLengthValue;
@@ -265,6 +275,8 @@ public sealed class GenerationController
 
     public void SetMinDungeonLevels(int value) { MinDungeonLevels = Math.Clamp(value, MinDungeonLevelsValue, MaxDungeonLevelsValue); RecalculateDungeonCountMax(); }
     public void SetMaxDungeonLevels(int value) { MaxDungeonLevels = Math.Clamp(value, MinDungeonLevelsValue, MaxDungeonLevelsValue); RecalculateDungeonCountMax(); }
+    public void SetMinLevelSpacing(int value) { MinLevelSpacing = Math.Clamp(value, MinLevelSpacingValue, MaxLevelSpacingValue); RecalculateDungeonCountMax(); }
+    public void SetMaxLevelSpacing(int value) { MaxLevelSpacing = Math.Clamp(value, MinLevelSpacingValue, MaxLevelSpacingValue); RecalculateDungeonCountMax(); }
 
     public void SetMinCorridorLength(int value) => MinCorridorLength = Math.Clamp(value, MinCorridorLengthValue, MaxCorridorLengthValue);
     public void SetMaxCorridorLength(int value) => MaxCorridorLength = Math.Clamp(value, MinCorridorLengthValue, MaxCorridorLengthValue);
@@ -469,6 +481,8 @@ public sealed class GenerationController
             MaxDungeonCount: MaxDungeonCount,
             MinDungeonLevels: MinDungeonLevels,
             MaxDungeonLevels: MaxDungeonLevels,
+            MinLevelSpacing: MinLevelSpacing,
+            MaxLevelSpacing: MaxLevelSpacing,
             GalaxyName: GalaxyName,
             SolarSystemName: SolarSystemName,
             CelestialBodyName: CelestialBodyName,
@@ -549,6 +563,8 @@ public sealed class GenerationController
         MaxDungeonCount = MaxDungeonCount,
         MinDungeonLevels = MinDungeonLevels,
         MaxDungeonLevels = MaxDungeonLevels,
+        MinLevelSpacing = MinLevelSpacing,
+        MaxLevelSpacing = MaxLevelSpacing,
         EnableCircles = EnableCircles,
         EnableSquares = EnableSquares,
         EnableRectangles = EnableRectangles,
@@ -605,6 +621,8 @@ public sealed class GenerationController
         RandomSegments = preset.RandomSegments;
         MinDungeonLevels = Math.Clamp(preset.MinDungeonLevels, MinDungeonLevelsValue, MaxDungeonLevelsValue);
         MaxDungeonLevels = Math.Clamp(preset.MaxDungeonLevels, MinDungeonLevelsValue, MaxDungeonLevelsValue);
+        MinLevelSpacing = Math.Clamp(preset.MinLevelSpacing, MinLevelSpacingValue, MaxLevelSpacingValue);
+        MaxLevelSpacing = Math.Clamp(preset.MaxLevelSpacing, MinLevelSpacingValue, MaxLevelSpacingValue);
         EnableCircles = preset.EnableCircles;
         EnableSquares = preset.EnableSquares;
         EnableRectangles = preset.EnableRectangles;

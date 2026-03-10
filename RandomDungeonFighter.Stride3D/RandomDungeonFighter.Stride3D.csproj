@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Stride.Engine" Version="4.2.0.2188" />
+    <PackageReference Include="Stride.Shaders.Compiler" Version="4.2.0.2188" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RandomDungeonFighter.CoreGameEngine\RandomDungeonFighter.CoreGameEngine.csproj" />
+  </ItemGroup>
+
+  <!--
+    Copy Stride shader sources (.sdsl/.sdfx) from the NuGet cache to the output
+    directory's shaders/ folder. The runtime shader compiler needs these files to
+    compile shader permutations on the fly (code-only project without Game Studio).
+  -->
+  <Target Name="CopyStrideShaders" AfterTargets="Build"
+          Condition="Exists('$(NuGetPackageRoot)stride.rendering\4.2.0.2188')">
+    <ItemGroup>
+      <_StrideShader Include="$(NuGetPackageRoot)stride.rendering\4.2.0.2188\**\*.sdsl" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.rendering\4.2.0.2188\**\*.sdfx" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.shaders\4.2.0.2188\**\*.sdsl" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.shaders\4.2.0.2188\**\*.sdfx" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.engine\4.2.0.2188\**\*.sdsl" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.engine\4.2.0.2188\**\*.sdfx" />
+      <_StrideShader Include="$(NuGetPackageRoot)stride.graphics\4.2.0.2188\**\*.sdsl" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_StrideShader)"
+          DestinationFiles="@(_StrideShader->'$(OutputPath)shaders\%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

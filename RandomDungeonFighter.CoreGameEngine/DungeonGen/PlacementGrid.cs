@@ -139,6 +139,16 @@ public sealed class PlacementGrid
     }
 
     /// <summary>
+    /// Removes occupied cells in the given rectangular region.
+    /// </summary>
+    public void Unoccupy(long minX, long minY, long maxX, long maxY)
+    {
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
+            _occupied.Remove((x, y));
+    }
+
+    /// <summary>
     /// Marks a set of individual cells as occupied.
     /// </summary>
     public void Occupy(IEnumerable<(long X, long Y)> cells, int structureId)

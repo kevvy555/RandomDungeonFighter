@@ -24,6 +24,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private readonly EntityId _characterId;
     private readonly Action _onComplete;
     private readonly Action _onCancel;
+    private readonly Action<SessionConfig>? _onExplore3D;
 
     private GenerationController _controller;
     private SpriteAtlas _forgeAtlas;
@@ -69,8 +70,10 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _maxDungeonCountValue;
     private Label _minDungeonLevelsValue;
     private Label _maxDungeonLevelsValue;
+    private Label _minLevelSpacingValue;
+    private Label _maxLevelSpacingValue;
 
-    // Slider references for dynamic-bound sliders (ranges update when planet/settings change)
+    // Slider references for dynamic-bound sliders
     private FineSlider _minLevelSlider;
     private FineSlider _maxLevelSlider;
     private FineSlider _minSegmentsSlider;
@@ -198,11 +201,12 @@ public sealed class DungeonGenerationScene : BaseScene
     // Preview tile resolution
     private const int PreviewResolution = 256;
 
-    public DungeonGenerationScene(EntityId characterId, Action onComplete, Action onCancel)
+    public DungeonGenerationScene(EntityId characterId, Action onComplete, Action onCancel, Action<SessionConfig>? onExplore3D = null)
     {
         _characterId = characterId;
         _onComplete = onComplete;
         _onCancel = onCancel;
+        _onExplore3D = onExplore3D;
     }
 
     public override void Initialize()
@@ -366,6 +370,13 @@ public sealed class DungeonGenerationScene : BaseScene
         var inspectButton = new AtlasTextButton("Inspect", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         inspectButton.OnClicked += _ => ShowLayoutInspector();
         buttonBar.Add(inspectButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+
+        if (_onExplore3D != null)
+        {
+            var explore3dButton = new AtlasTextButton("Explore 3D", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            explore3dButton.OnClicked += _ => Launch3DExplore();
+            buttonBar.Add(explore3dButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+        }
 
         var exploreButton = new AtlasTextButton("Explore Planet", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         exploreButton.OnClicked += _ => StartOnCelestialBody();
@@ -545,6 +556,10 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMinDungeonLevels((int)v), out _minDungeonLevelsValue, out _minDungeonLevelsSlider);
         AddSliderRow(box, sliderStyle, "Max Levels/Dng", _controller.MaxDungeonLevels, _controller.MaxDungeonLevelsMin, _controller.MaxDungeonLevelsMax,
             v => _controller.SetMaxDungeonLevels((int)v), out _maxDungeonLevelsValue, out _maxDungeonLevelsSlider);
+        AddSliderRow(box, sliderStyle, "Min Lvl Gap", _controller.MinLevelSpacing, _controller.MinLevelSpacingMin, _controller.MinLevelSpacingMax,
+            v => _controller.SetMinLevelSpacing((int)v), out _minLevelSpacingValue, out _);
+        AddSliderRow(box, sliderStyle, "Max Lvl Gap", _controller.MaxLevelSpacing, _controller.MaxLevelSpacingMin, _controller.MaxLevelSpacingMax,
+            v => _controller.SetMaxLevelSpacing((int)v), out _maxLevelSpacingValue, out _);
 
         scroll.SetWidget(box);
         var wrapper = new Table();
@@ -1041,6 +1056,13 @@ public sealed class DungeonGenerationScene : BaseScene
         ApplyRegionNames();
         _controller.StartSessionOnCelestialBody(_characterId, Environment.TickCount);
         _onComplete();
+    }
+
+    private void Launch3DExplore()
+    {
+        ApplyRegionNames();
+        var config = _controller.BuildConfig(Environment.TickCount);
+        _onExplore3D?.Invoke(config);
     }
 
     private void ApplyRegionNames()

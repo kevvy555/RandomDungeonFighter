@@ -108,6 +108,8 @@ public readonly record struct PlacedDoor(
 /// A staircase connecting two dungeon levels. The staircase descends
 /// from <see cref="UpperAbsZ"/> to <see cref="LowerAbsZ"/> along a
 /// single cardinal axis.
+/// <see cref="Origin"/> records which <see cref="JunctionType"/> spawned
+/// the stairs so the renderer can tint them accordingly.
 /// </summary>
 public readonly record struct PlacedStairs(
     int Id,
@@ -117,7 +119,8 @@ public readonly record struct PlacedStairs(
     long UpperAbsZ,
     long LowerAbsZ,
     int Width,
-    CardinalDirection Direction);
+    CardinalDirection Direction,
+    JunctionType Origin = JunctionType.CorridorToStairs);
 
 // ──────────────────────────────────────────────────────────────
 //  Generation queue job
@@ -151,4 +154,5 @@ public readonly record struct GenerationJob(
     CardinalDirection Direction,
     int CorridorWidth,
     int ParentStructureId = -1,
-    int GrandparentStructureId = -1);
+    int GrandparentStructureId = -1,
+    JunctionType StairOrigin = JunctionType.CorridorToStairs);

@@ -207,7 +207,8 @@ public sealed class DungeonLevelGenerator
             {
                 _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
                     junction.Value.CenterAbsX, junction.Value.CenterAbsY,
-                    job.Direction, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
+                    job.Direction, job.CorridorWidth, junction.Value.Id, job.ParentStructureId,
+                    StairOrigin: JunctionType.CorridorToStairs));
             }
         }
         else
@@ -228,29 +229,39 @@ public sealed class DungeonLevelGenerator
             {
                 _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
                     room.Value.CenterAbsX, room.Value.CenterAbsY,
-                    (CardinalDirection)_rng.Next(4), job.CorridorWidth, room.Value.Id, job.ParentStructureId));
+                    (CardinalDirection)_rng.Next(4), job.CorridorWidth, room.Value.Id, job.ParentStructureId,
+                    StairOrigin: JunctionType.RoomStairs));
             }
         }
     }
 
     private void ProcessRoomFromDoor(GenerationJob job)
     {
-        if (_roomCount >= _maxRooms) return;
-
-        // From a door, either a room or a tangent corridor
-        var roll = _rng.Next(2);
-        if (roll == 0)
+        // Find the parent door so we can remove it if room placement fails
+        PlacedDoor? parentDoor = null;
+        foreach (var d in _doors)
         {
-            // Direct room
-            var room = TryPlaceRoom(job.AbsX, job.AbsY, job.ParentStructureId, job.GrandparentStructureId);
-            if (room != null)
-                PlaceRoomDoors(room.Value, job.CorridorWidth);
+            if (d.Id == job.ParentStructureId)
+            {
+                parentDoor = d;
+                break;
+            }
+        }
+
+        if (_roomCount >= _maxRooms)
+        {
+            if (parentDoor is not null) RemovePlacedDoor(parentDoor.Value);
+            return;
+        }
+
+        var room = TryPlaceRoom(job.AbsX, job.AbsY, job.ParentStructureId, job.GrandparentStructureId);
+        if (room != null)
+        {
+            PlaceRoomDoors(room.Value, job.CorridorWidth);
         }
         else
         {
-            // Tangent corridor alongside the room wall
-            _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex,
-                job.AbsX, job.AbsY, job.Direction, job.CorridorWidth, job.ParentStructureId, job.GrandparentStructureId));
+            if (parentDoor is not null) RemovePlacedDoor(parentDoor.Value);
         }
     }
 
@@ -263,7 +274,7 @@ public sealed class DungeonLevelGenerator
             stairsId, _dungeonIndex,
             job.AbsX, job.AbsY,
             _level.AbsZ, _level.AbsZ, // upper/lower Z filled in by StairGenerator
-            job.CorridorWidth, job.Direction));
+            job.CorridorWidth, job.Direction, job.StairOrigin));
         _digState.RegisterStructure(stairsId, new StructureDisplayInfo("Stairs", [
             ("Dungeon Index", $"{_dungeonIndex}"),
             ("Level Index", $"{_level.Index}"),
@@ -343,8 +354,15 @@ public sealed class DungeonLevelGenerator
         for (var jy = minY; jy <= maxY; jy++)
         for (var jx = minX; jx <= maxX; jx++)
         {
-            _digState.SetJunction(jx, jy, _level.AbsZ, subtype);
-            _digState.SetDirection(jx, jy, _level.AbsZ, (byte)incoming);
+            // Skip junction/direction on tiles already marked as stairs (e.g. bottom
+            // landing pad of a staircase from the previous level) so the stair
+            // direction is preserved. IsStairs is checked before IsJunction in
+            // rendering, so the junction flag would be hidden anyway.
+            if (!_digState.IsStairs(jx, jy, _level.AbsZ))
+            {
+                _digState.SetJunction(jx, jy, _level.AbsZ, subtype);
+                _digState.SetDirection(jx, jy, _level.AbsZ, (byte)incoming);
+            }
             _digState.SetStructureId(jx, jy, _level.AbsZ, id);
         }
 
@@ -496,6 +514,7 @@ public sealed class DungeonLevelGenerator
         foreach (var pos in positions)
         {
             if (placedCount >= doorCount) break;
+            if (_roomCount >= _maxRooms) break;
 
             // Pick a wall side (left or right of corridor direction)
             var side = _rng.Next(2) == 0
@@ -527,15 +546,21 @@ public sealed class DungeonLevelGenerator
             doorWidth = Math.Min(doorWidth, corridor.Length);
 
             var door = TryPlaceDoor(doorAbsX, doorAbsY, doorWidth, side, corridor.Id);
-            if (door != null)
+            if (door == null) continue;
+
+            // Try to place a room behind the door immediately.
+            // If the room fails, remove the door to prevent orphaned doors.
+            var (stepX, stepY) = Step(doorAbsX, doorAbsY, side);
+            var room = TryPlaceRoom(stepX, stepY, door.Value.Id, corridor.Id);
+            if (room != null)
             {
                 doorPositions.Add(pos);
                 placedCount++;
-
-                // Enqueue room from this door
-                var (stepX, stepY) = Step(doorAbsX, doorAbsY, side);
-                _stack.Push(new GenerationJob(GenerationJobKind.RoomFromDoor, _level.Index, _dungeonIndex,
-                    stepX, stepY, side, corridor.Width, door.Value.Id, corridor.Id));
+                PlaceRoomDoors(room.Value, corridor.Width);
+            }
+            else
+            {
+                RemovePlacedDoor(door.Value);
             }
         }
     }
@@ -576,7 +601,7 @@ public sealed class DungeonLevelGenerator
                 placedCount++;
                 var (stepX, stepY) = Step(outsideX, outsideY, face);
                 _stack.Push(new GenerationJob(
-                    _rng.Next(2) == 0 ? GenerationJobKind.RoomFromDoor : GenerationJobKind.Corridor,
+                    GenerationJobKind.Corridor,
                     _level.Index, _dungeonIndex,
                     stepX, stepY, face, corridorWidth, door.Value.Id, room.Id));
             }
@@ -620,6 +645,31 @@ public sealed class DungeonLevelGenerator
             ("AbsY", $"{absY}"),
         ]));
         return door;
+    }
+
+    /// <summary>
+    /// Removes a previously placed door: clears its voxels from the dig state,
+    /// frees its grid cells, and removes it from the layout and local tracking lists.
+    /// Used when a door's target room could not be placed, preventing orphaned doors.
+    /// </summary>
+    private void RemovePlacedDoor(PlacedDoor door)
+    {
+        var (perpX, perpY) = door.FaceDirection is CardinalDirection.North or CardinalDirection.South
+            ? (1, 0) : (0, 1);
+        var halfW = door.Width / 2;
+        var minX = door.AbsX - perpX * halfW;
+        var minY = door.AbsY - perpY * halfW;
+        var maxX = door.AbsX + perpX * halfW;
+        var maxY = door.AbsY + perpY * halfW;
+
+        for (var py = minY; py <= maxY; py++)
+        for (var px = minX; px <= maxX; px++)
+            _digState.UnsetDoor(px, py, _level.AbsZ);
+
+        _grid.Unoccupy(minX, minY, maxX, maxY);
+        _doors.Remove(door);
+        _layout.Doors.RemoveAll(d => d.AbsX == door.AbsX && d.AbsY == door.AbsY
+                                  && d.LevelIndex == door.LevelIndex && d.DungeonIndex == door.DungeonIndex);
     }
 
     // ──────────────────────────────────────────────────────────────

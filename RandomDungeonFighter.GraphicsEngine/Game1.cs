@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -224,7 +225,8 @@ namespace RandomDungeonFighter.GraphicsEngine
             Scene = new DungeonGenerationScene(
                 characterId: characterId,
                 onComplete: GoToDungeonGame,
-                onCancel: GoToMainMenu);
+                onCancel: GoToMainMenu,
+                onExplore3D: LaunchStride3D);
         }
 
         private void GoToDungeonGame()
@@ -233,6 +235,78 @@ namespace RandomDungeonFighter.GraphicsEngine
                 characterService: _characterService,
                 multiplayer: _multiplayer,
                 backToDungeonGen: GoToMainMenu);
+        }
+
+        private void LaunchStride3D(SessionConfig config)
+        {
+            try
+            {
+                var exePath = FindStrideExe();
+                if (exePath == null)
+                {
+                    var searchRoot = FindSolutionRoot(AppContext.BaseDirectory) ?? AppContext.BaseDirectory;
+                    System.Console.Error.WriteLine($"[Explore 3D] Stride exe not found. Searched under: {searchRoot}");
+                    System.Console.Error.WriteLine($"[Explore 3D] Expected: ThirdPersonPlatformer\\ThirdPersonPlatformer.Windows\\bin\\Debug\\net10.0-windows\\ThirdPersonPlatformer.Windows.exe");
+                    Nez.Debug.Error("Explore 3D: Stride exe not found — build ThirdPersonPlatformer.Windows first (see console for details).");
+                    return;
+                }
+
+                System.Console.WriteLine($"[Explore 3D] Launching: {exePath}");
+
+                var tempFile = Path.Combine(Path.GetTempPath(), $"rdf_stride_{Environment.TickCount}.json");
+                File.WriteAllText(tempFile, SessionConfigSerializer.ToJson(config));
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exePath)
+                {
+                    Arguments = $"--config \"{tempFile}\"",
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(exePath)!
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Console.Error.WriteLine($"[Explore 3D] Launch failed: {ex}");
+                Nez.Debug.Error($"Explore 3D launch failed: {ex.Message}");
+            }
+        }
+
+        private static string? FindStrideExe()
+        {
+            return "C:\\Users\\Kevin\\source\\repos\\RandomDungeonFighter2\\ThirdPersonPlatformer\\Bin\\Windows\\Debug\\win-x64\\ThirdPersonPlatformer.Windows.exe";
+
+            //var root = FindSolutionRoot(AppContext.BaseDirectory);
+            //if (root == null) return null;
+
+            //foreach (var cfg in new[] { "Debug", "Release" })
+            //{
+            //    foreach (var rid in new[] { "win-x64", "win-x86", "win" })
+            //    {
+            //        // Stride Game Studio output path
+            //        var stridePath = Path.Combine(root,
+            //            "ThirdPersonPlatformer", "Bin", "Windows", cfg, rid,
+            //            "ThirdPersonPlatformer.Windows.exe");
+            //        if (File.Exists(stridePath)) return stridePath;
+
+            //        // Standard .NET output path (fallback)
+            //        var dotnetPath = Path.Combine(root,
+            //            "ThirdPersonPlatformer", "ThirdPersonPlatformer.Windows",
+            //            "bin", cfg, "net10.0-windows",
+            //            "ThirdPersonPlatformer.Windows.exe");
+            //        if (File.Exists(dotnetPath)) return dotnetPath;
+            //    }
+            //}
+            //return null;
+        }
+
+        private static string? FindSolutionRoot(string startDir)
+        {
+            var dir = new DirectoryInfo(startDir);
+            while (dir != null)
+            {
+                if (dir.GetFiles("*.sln").Length > 0) return dir.FullName;
+                dir = dir.Parent;
+            }
+            return null;
         }
 
         private void OnCreateSelectCharacter()

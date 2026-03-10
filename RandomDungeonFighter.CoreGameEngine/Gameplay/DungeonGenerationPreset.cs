@@ -27,6 +27,8 @@ public sealed class DungeonGenerationPreset
     public int MaxDungeonCount { get; set; }
     public int MinDungeonLevels { get; set; }
     public int MaxDungeonLevels { get; set; }
+    public int MinLevelSpacing { get; set; } = 1;
+    public int MaxLevelSpacing { get; set; } = 3;
     public bool EnableCircles { get; set; }
     public bool EnableSquares { get; set; }
     public bool EnableRectangles { get; set; }
