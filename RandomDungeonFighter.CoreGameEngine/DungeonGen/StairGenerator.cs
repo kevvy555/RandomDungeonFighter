@@ -10,6 +10,9 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 /// matching the corridor width they connect from.
 /// A <c>width × width</c> landing pad is carved at both the top and bottom Z
 /// levels so the full junction footprint is covered with stair tiles.
+/// The top pad is marked <see cref="JunctionType.CorridorToStairsTop"/> and the
+/// bottom pad is marked <see cref="JunctionType.CorridorToStairsBottom"/> so
+/// the renderer and navigation code can distinguish them.
 /// </summary>
 public static class StairGenerator
 {
@@ -18,18 +21,20 @@ public static class StairGenerator
     /// <paramref name="lowerAbsZ"/> at the given (startX, startY) position.
     /// Each Z step gets a horizontal tread of tiles. The stair width matches
     /// the originating corridor.
+    /// Returns the absolute position of the bottom landing pad so the caller
+    /// can spawn the next level's entrance at the correct location.
     /// </summary>
-    public static void CarveStaircase(
+    public static (long BottomX, long BottomY) CarveStaircase(
         SphereRegionShape sphere, int segSize,
         VoxelDigState digState, SegmentAllocation allocation,
         long startX, long startY,
         long upperAbsZ, long lowerAbsZ,
         int width, CardinalDirection direction,
-        JunctionType origin = JunctionType.CorridorToStairs)
+        JunctionType origin = JunctionType.CorridorToStairsTop)
     {
         var R = sphere.Radius;
         var dZ = upperAbsZ - lowerAbsZ;
-        if (dZ <= 0) return;
+        if (dZ <= 0) return (startX, startY);
 
         var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(direction);
         var halfW = width / 2;
@@ -39,9 +44,9 @@ public static class StairGenerator
         if (dirX != 0) { perpX = 0; perpY = 1; }
         else { perpX = 1; perpY = 0; }
 
-        // Top landing: width × width pad at upperAbsZ, covering the junction footprint
+        // Top landing: width × width pad at upperAbsZ, marked as stair-top
         CarveStairPad(sphere, segSize, digState, allocation,
-            startX, startY, upperAbsZ, halfW, direction, origin);
+            startX, startY, upperAbsZ, halfW, direction, JunctionType.CorridorToStairsTop);
 
         // Intermediate treads: 1 × width per Z step
         for (var zStep = 1; zStep < dZ; zStep++)
@@ -74,10 +79,15 @@ public static class StairGenerator
             }
         }
 
-        // Bottom landing: width × width pad at lowerAbsZ, centred on the start
-        // position so it aligns with the entrance junction on the next level.
+        // Bottom landing: width × width pad at lowerAbsZ, positioned at the
+        // end of the tread sequence so it is adjacent to the last intermediate
+        // tread and allows the player to navigate back up the staircase.
+        var bottomX = startX + (long)(dirX * dZ);
+        var bottomY = startY + (long)(dirY * dZ);
         CarveStairPad(sphere, segSize, digState, allocation,
-            startX, startY, lowerAbsZ, halfW, direction, origin);
+            bottomX, bottomY, lowerAbsZ, halfW, direction, JunctionType.CorridorToStairsBottom);
+
+        return (bottomX, bottomY);
     }
 
     /// <summary>

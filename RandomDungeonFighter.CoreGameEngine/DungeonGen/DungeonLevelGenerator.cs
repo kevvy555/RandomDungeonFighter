@@ -213,13 +213,13 @@ public sealed class DungeonLevelGenerator
                 ProcessCorridor(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
             }
 
-            // CorridorToStairs: enqueue stairs
-            if (junction.Value.Type == JunctionType.CorridorToStairs && _canGenerateStairs)
+            // CorridorToStairsTop: enqueue stairs
+            if (junction.Value.Type == JunctionType.CorridorToStairsTop && _canGenerateStairs)
             {
                 _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
                     junction.Value.CenterAbsX, junction.Value.CenterAbsY,
                     job.Direction, job.CorridorWidth, junction.Value.Id, job.ParentStructureId,
-                    StairOrigin: JunctionType.CorridorToStairs));
+                    StairOrigin: JunctionType.CorridorToStairsTop));
             }
         }
         else
@@ -323,13 +323,17 @@ public sealed class DungeonLevelGenerator
         // Register the new level in the layout
         _layout.Levels.Add(next);
 
-        // Recursively generate the next level
+        // Recursively generate the next level from the bottom of the staircase
+        var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(job.Direction);
+        var dZ = upperZ - lowerZ;
+        var bottomX = job.AbsX + (long)(dirX * dZ);
+        var bottomY = job.AbsY + (long)(dirY * dZ);
         var entranceDir = PlacementGrid.Opposite(job.Direction);
         var childGen = new DungeonLevelGenerator(
             _sphere, _config, _segSize, _rng, _digState, _layout,
             _allocation, next, _dungeonIndex,
             _remainingLevels - 1, _minAbsZ, _maxAbsZ);
-        childGen.Generate(job.AbsX, job.AbsY, entranceDir);
+        childGen.Generate(bottomX, bottomY, entranceDir);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -743,7 +747,7 @@ public sealed class DungeonLevelGenerator
         if (_canGenerateStairs)
         {
             cumulative += _config.CorridorToStairsPercent;
-            if (roll < cumulative) return JunctionType.CorridorToStairs;
+            if (roll < cumulative) return JunctionType.CorridorToStairsTop;
         }
 
         return JunctionType.DeadEnd;
@@ -818,7 +822,7 @@ public sealed class DungeonLevelGenerator
             anchorY = endY;
             anchorDir = corridor.Direction;
             anchorWidth = corridor.Width;
-            origin = JunctionType.CorridorToStairs;
+            origin = JunctionType.CorridorToStairsTop;
         }
         else
         {

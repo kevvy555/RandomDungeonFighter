@@ -691,6 +691,7 @@ public sealed class GameSessionController
                                 5 => VoxelTileType.JunctionDeadEnd,
                                 6 => VoxelTileType.JunctionEntrance,
                                 7 => VoxelTileType.JunctionRoomStairs,
+                                8 => VoxelTileType.JunctionStairs,     // CorridorToStairsBottom
                                 _ => VoxelTileType.Corridor,
                             };
                         }

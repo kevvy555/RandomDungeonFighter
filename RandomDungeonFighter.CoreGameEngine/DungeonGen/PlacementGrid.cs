@@ -265,10 +265,11 @@ public sealed class PlacementGrid
             JunctionType.TJunction => [right, left],
             JunctionType.RightTurn => [right],
             JunctionType.LeftTurn => [left],
-            JunctionType.CorridorToStairs => [],   // stairs are handled separately
+            JunctionType.CorridorToStairsTop => [],   // stairs are handled separately
             JunctionType.DeadEnd => [],
             JunctionType.DungeonEntranceStairs => [forward],
             JunctionType.RoomStairs => [],          // stairs inside room
+            JunctionType.CorridorToStairsBottom => [],  // bottom of staircase
             _ => []
         };
     }

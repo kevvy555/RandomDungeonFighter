@@ -1793,7 +1793,8 @@ public sealed class DungeonGameScene : BaseScene
     /// Draws a stair tile using the Stairs.png image rotated to match the cardinal
     /// direction, with a transparent colour tint based on the stair origin type.
     /// Marker stores the JunctionType ordinal that spawned the stairs:
-    /// 4 = CorridorToStairs (green), 6 = DungeonEntranceStairs (pink), 7 = RoomStairs (red).
+    /// 4 = CorridorToStairsTop (green), 6 = DungeonEntranceStairs (pink),
+    /// 7 = RoomStairs (red), 8 = CorridorToStairsBottom (cyan).
     /// </summary>
     private void DrawStairTile(SpriteBatch sb, Rectangle r, byte direction, byte originMarker)
     {
@@ -1825,9 +1826,10 @@ public sealed class DungeonGameScene : BaseScene
         {
             var tintColor = originMarker switch
             {
-                4 => new Color(0, 200, 0, 100),     // CorridorToStairs ? green
+                4 => new Color(0, 200, 0, 100),     // CorridorToStairsTop ? green
                 6 => new Color(255, 105, 180, 100),  // DungeonEntranceStairs ? pink
                 7 => new Color(255, 0, 0, 100),      // RoomStairs ? red
+                8 => new Color(0, 200, 200, 100),    // CorridorToStairsBottom ? cyan
                 _ => new Color(255, 255, 255, 60),   // Unknown ? faint white
             };
             sb.Draw(_px, r, tintColor);

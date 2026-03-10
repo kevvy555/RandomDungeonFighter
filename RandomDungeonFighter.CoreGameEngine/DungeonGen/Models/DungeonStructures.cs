@@ -18,10 +18,11 @@ public enum JunctionType
     TJunction,
     RightTurn,
     LeftTurn,
-    CorridorToStairs,
+    CorridorToStairsTop,
     DeadEnd,
     DungeonEntranceStairs,
-    RoomStairs
+    RoomStairs,
+    CorridorToStairsBottom
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -120,7 +121,7 @@ public readonly record struct PlacedStairs(
     long LowerAbsZ,
     int Width,
     CardinalDirection Direction,
-    JunctionType Origin = JunctionType.CorridorToStairs);
+    JunctionType Origin = JunctionType.CorridorToStairsTop);
 
 // ──────────────────────────────────────────────────────────────
 //  Generation queue job
@@ -155,4 +156,4 @@ public readonly record struct GenerationJob(
     int CorridorWidth,
     int ParentStructureId = -1,
     int GrandparentStructureId = -1,
-    JunctionType StairOrigin = JunctionType.CorridorToStairs);
+    JunctionType StairOrigin = JunctionType.CorridorToStairsTop);

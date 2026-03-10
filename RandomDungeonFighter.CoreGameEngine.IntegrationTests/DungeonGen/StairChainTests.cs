@@ -7,12 +7,12 @@ using static RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen.Gen
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen;
 
 /// <summary>
-/// Validates a deterministic corridor → CorridorToStairs → staircase → DungeonEntranceStairs → corridor
+/// Validates a deterministic corridor → CorridorToStairsTop → staircase → DungeonEntranceStairs → corridor
 /// chain by directly carving structures into a <see cref="VoxelDigState"/> and verifying:
 /// <list type="bullet">
 ///   <item>Every tile in every structure exists in the dig state with the correct type</item>
 ///   <item>All direction bytes match the expected cardinal direction</item>
-///   <item>Junction subtypes match (CorridorToStairs / DungeonEntranceStairs)</item>
+///   <item>Junction subtypes match (CorridorToStairsTop / DungeonEntranceStairs)</item>
 ///   <item>There are no gaps between adjacent structures (the last tile of one is adjacent to the first of the next)</item>
 ///   <item>Stair tiles overwrite junction tiles at the landing pads (IsStairs takes priority)</item>
 /// </list>
@@ -42,7 +42,7 @@ public class StairChainTests
         // Entry corridor: tiles from CorridorStart → CorridorEnd in Direction
         long CorridorStartX, long CorridorStartY,
         long CorridorEndX, long CorridorEndY,
-        // Top junction (CorridorToStairs) at upper Z
+        // Top junction (CorridorToStairsTop) at upper Z
         long TopJunctionX, long TopJunctionY,
         // Stair treads (intermediate, between top and bottom pads)
         List<(long X, long Y, long Z)> StairTreads,
@@ -53,7 +53,7 @@ public class StairChainTests
         long ExitCorridorEndX, long ExitCorridorEndY);
 
     /// <summary>
-    /// Builds a deterministic chain: corridor → CorridorToStairs junction → staircase →
+    /// Builds a deterministic chain: corridor → CorridorToStairsTop junction → staircase →
     /// DungeonEntranceStairs junction → corridor.
     /// All structures travel in <paramref name="direction"/>.
     /// The staircase descends from <paramref name="upperAbsZ"/> to <paramref name="lowerAbsZ"/>.
@@ -94,21 +94,21 @@ public class StairChainTests
             digState.SetDirection(tx, ty, upperAbsZ, (byte)direction);
         }
 
-        // ── 2. Top junction (CorridorToStairs) — one step past corridor end ──
+        // ── 2. Top junction (CorridorToStairsTop) — one step past corridor end ──
         var topJuncX = corEndX + dirX;
         var topJuncY = corEndY + dirY;
 
         // For width=1, halfW=0, so the junction is a single tile
-        digState.SetJunction(topJuncX, topJuncY, upperAbsZ, (byte)JunctionType.CorridorToStairs);
+        digState.SetJunction(topJuncX, topJuncY, upperAbsZ, (byte)JunctionType.CorridorToStairsTop);
         digState.SetDirection(topJuncX, topJuncY, upperAbsZ, (byte)incoming);
 
-        // ── 3. Bottom junction (DungeonEntranceStairs) at lowerAbsZ ──
+        // ── 3. Bottom junction (DungeonEntranceStairs) at lowerAbsZ at the bottom pad position ──
         // Placed BEFORE the staircase so the stair pad's SetDirection overwrites the
-        // junction's incoming direction. In the real pipeline, the next level's entrance
-        // junction is placed after the staircase, which is a bug — TryPlaceJunction should
-        // skip direction on stair tiles (fixed separately in DungeonLevelGenerator).
-        var botJuncX = topJuncX;
-        var botJuncY = topJuncY;
+        // junction's incoming direction. The bottom pad is at the end of the staircase
+        // progression (dZ steps along the direction from the top junction).
+        var dZ = upperAbsZ - lowerAbsZ;
+        var botJuncX = topJuncX + (long)(dirX * dZ);
+        var botJuncY = topJuncY + (long)(dirY * dZ);
 
         digState.SetJunction(botJuncX, botJuncY, lowerAbsZ, (byte)JunctionType.DungeonEntranceStairs);
         digState.SetDirection(botJuncX, botJuncY, lowerAbsZ, (byte)incoming);
@@ -118,11 +118,10 @@ public class StairChainTests
             sphere, SegSize, digState, allocation,
             topJuncX, topJuncY,
             upperAbsZ, lowerAbsZ,
-            CorridorWidth, direction, JunctionType.CorridorToStairs);
+            CorridorWidth, direction, JunctionType.CorridorToStairsTop);
 
         // Collect expected intermediate tread positions
         var treads = new List<(long X, long Y, long Z)>();
-        var dZ = upperAbsZ - lowerAbsZ;
         for (var zStep = 1; zStep < dZ; zStep++)
         {
             treads.Add((
@@ -131,7 +130,7 @@ public class StairChainTests
                 upperAbsZ - zStep));
         }
 
-        // ── 5. Exit corridor (at lowerAbsZ, continuing in same direction from bottom junction) ──
+        // ── 5. Exit corridor (at lowerAbsZ, continuing in same direction from bottom pad) ──
         var exitStartX = botJuncX + dirX;
         var exitStartY = botJuncY + dirY;
         var exitEndX = exitStartX + (long)(dirX * (CorridorLength - 1));
@@ -265,13 +264,23 @@ public class StairChainTests
                 $"Stair tread {i} Z should be one below tread {i - 1}");
         }
 
-        // Gap 4: bottom pad tile is dug and the exit corridor starts adjacent to it
+        // Gap 4: last tread → bottom pad (adjacent in direction, one Z below)
+        if (c.StairTreads.Count > 0)
+        {
+            var lastTread = c.StairTreads[^1];
+            Assert.That(c.BottomJunctionX, Is.EqualTo(lastTread.X + dirX),
+                "Bottom pad X should be one step past last tread in direction");
+            Assert.That(c.BottomJunctionY, Is.EqualTo(lastTread.Y + dirY),
+                "Bottom pad Y should be one step past last tread in direction");
+        }
+
+        // Gap 5: bottom pad tile is dug and the exit corridor starts adjacent to it
         Assert.That(c.DigState.IsDug(c.BottomJunctionX, c.BottomJunctionY, c.LowerAbsZ), Is.True,
             "Bottom pad tile should be dug");
         Assert.That(c.ExitCorridorStartX, Is.EqualTo(c.BottomJunctionX + dirX),
-            "Exit corridor start X should be one step past bottom junction in direction");
+            "Exit corridor start X should be one step past bottom pad in direction");
         Assert.That(c.ExitCorridorStartY, Is.EqualTo(c.BottomJunctionY + dirY),
-            "Exit corridor start Y should be one step past bottom junction in direction");
+            "Exit corridor start Y should be one step past bottom pad in direction");
         Assert.That(c.DigState.IsDug(c.ExitCorridorStartX, c.ExitCorridorStartY, c.LowerAbsZ), Is.True,
             "First exit corridor tile should be dug");
     }
