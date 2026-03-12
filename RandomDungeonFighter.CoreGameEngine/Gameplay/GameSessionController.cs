@@ -1089,7 +1089,7 @@ public sealed class GameSessionController
         _surfaceTileLon   = null;
 
         _surfaceCollisionRadius      = World.Player.CollisionRadius;
-        World.Player.CollisionRadius = 0.45f;
+        World.Player.CollisionRadius = 0.5f;
     }
 
     /// <summary>

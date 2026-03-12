@@ -84,13 +84,29 @@ public sealed class SegmentWorld
         // The bilinear distance field underestimates at floor tiles surrounded
         // by walls on multiple sides (dead ends, stair bottoms, sphere-edge
         // entrances) because neighbouring wall tiles contribute 0 to the blend.
-        // Fall back to a tile-bounds check: if the player centre is within a
-        // floor tile and stays a collision-radius margin from each edge, allow it.
+        // Fall back to a tile-bounds check: enforce a per-edge margin of 0.5
+        // toward any neighbouring wall (matching sprite half-width) and a
+        // small margin toward open neighbours so the player stays centered.
         var tx = x - tileX;
         var ty = y - tileY;
-        var margin = Player.CollisionRadius;
-        return tx >= margin && tx <= 1f - margin
-            && ty >= margin && ty <= 1f - margin;
+
+        // Check each edge: if the neighbor tile is a wall, keep 0.5 (sprite
+        // half-width) from that edge; otherwise use a small default margin.
+        const float wallMargin = 0.5f;   // sprite half-width — no visual overlap
+        const float openMargin = 0.05f;  // stay slightly inside the tile
+
+        bool wallLeft  = tileX <= 0                || Map.Sample(tileX - 1, tileY) > 0;
+        bool wallRight = tileX >= Map.Width  - 1   || Map.Sample(tileX + 1, tileY) > 0;
+        bool wallUp    = tileY <= 0                || Map.Sample(tileX, tileY - 1) > 0;
+        bool wallDown  = tileY >= Map.Height - 1   || Map.Sample(tileX, tileY + 1) > 0;
+
+        float marginLeft  = wallLeft  ? wallMargin : openMargin;
+        float marginRight = wallRight ? wallMargin : openMargin;
+        float marginUp    = wallUp    ? wallMargin : openMargin;
+        float marginDown  = wallDown  ? wallMargin : openMargin;
+
+        return tx >= marginLeft  && tx <= 1f - marginRight
+            && ty >= marginUp    && ty <= 1f - marginDown;
     }
 
     public bool TryMove(float dx, float dy)

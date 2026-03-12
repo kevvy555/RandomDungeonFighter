@@ -470,8 +470,8 @@ public sealed class DungeonGameScene : BaseScene
         var mapHpx = map.Height * _tileSize;
 
         var playerCenterPx = new Vector2(
-            (_world.Player.X + 0.5f) * _tileSize,
-            (_world.Player.Y + 0.5f) * _tileSize);
+            _world.Player.X * _tileSize,
+            _world.Player.Y * _tileSize);
 
         var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
 
