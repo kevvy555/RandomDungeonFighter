@@ -36,6 +36,7 @@ public sealed class VoxelDigState
     private readonly Dictionary<(long X, long Y, long Z), byte> _voxelMarkers = [];
     private readonly Dictionary<(long X, long Y, long Z), int> _voxelStructureIds = [];
     private readonly Dictionary<int, StructureDisplayInfo> _structureInfos = [];
+    private readonly Dictionary<int, (long X, long Y, long Z)> _dungeonEntrances = [];
     private int _nextStructureId;
 
     /// <summary>Number of voxels that have been dug out.</summary>
@@ -167,6 +168,38 @@ public sealed class VoxelDigState
         }
         return null;
     }
+
+    /// <summary>
+    /// Finds the DungeonEntranceStairs junction tile (subtype 6) nearest to the given
+    /// absolute (X, Y) surface position. Returns null if no such junction exists.
+    /// </summary>
+    public (long X, long Y, long Z)? FindEntranceJunctionNear(long absX, long absY)
+    {
+        const byte EntranceSubtype = 6; // JunctionType.DungeonEntranceStairs ordinal
+        (long X, long Y, long Z)? best = null;
+        var bestDist = long.MaxValue;
+        foreach (var ((x, y, z), subtype) in _junctionVoxels)
+        {
+            if (subtype != EntranceSubtype) continue;
+            var dx = x - absX;
+            var dy = y - absY;
+            var dist = dx * dx + dy * dy;
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = (x, y, z);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Stores the confirmed underground entrance junction position for a dungeon.</summary>
+    public void SetDungeonEntrance(int dungeonIndex, long x, long y, long z)
+        => _dungeonEntrances[dungeonIndex] = (x, y, z);
+
+    /// <summary>Returns the underground entrance position for a dungeon, or null if not stored.</summary>
+    public (long X, long Y, long Z)? GetDungeonEntrance(int dungeonIndex)
+        => _dungeonEntrances.TryGetValue(dungeonIndex, out var v) ? v : null;
 
     /// <summary>Returns true if the surface grid cell has been dug.</summary>
     public bool IsSurfaceDug(long gridPhi, long gridTheta) => _dugSurfaceGrid.Contains((gridPhi, gridTheta));

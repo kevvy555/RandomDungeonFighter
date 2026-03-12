@@ -659,7 +659,9 @@ public sealed class GameSessionController
             if (digState is not null)
             {
                 // Underground mode: inside sphere is solid rock unless dug
-                    if (!insideSphere)
+                    var absX = segAddr.SegX * size + x;
+                    var absY = segAddr.SegY * size + y;
+                    if (!insideSphere && !digState.IsDug(absX, absY, absZ))
                     {
                         map.At(x, y) = 1f;                                    // solid for collision/SDF
                         map.AtType(x, y) = (byte)VoxelTileType.OutsideSphere; // void beyond sphere boundary
@@ -669,8 +671,6 @@ public sealed class GameSessionController
                     }
                     else
                     {
-                        var absX = segAddr.SegX * size + x;
-                        var absY = segAddr.SegY * size + y;
                         VoxelTileType tileType;
                         if (digState.IsStairs(absX, absY, absZ))
                             tileType = VoxelTileType.Stairs;
@@ -935,37 +935,95 @@ public sealed class GameSessionController
             return false;
         }
 
-        // Require that the player has dug at least one surface tile before entering
         if (digState.DugCount == 0)
         {
             DebugLog.Log("[DIG] No dug tiles on surface — dig first with left click", DebugLogSeverity.Warning);
             return false;
         }
 
+        var entry = ComputeInwardEntryPoint(sphere);
+        if (entry is null) return false;
+
+        var (segAddr, centerTileX, centerTileY, absZ, absXCenter, absYCenter, dirZ) = entry.Value;
+
+        if (!HasDugTileNearEntry(digState, absXCenter, absYCenter, absZ))
+        {
+            DebugLog.Log("[DIG] No dug tile at entry point — move closer to a dug area", DebugLogSeverity.Warning);
+            return false;
+        }
+
+        StoreUndergroundEntryMetadata(segAddr, centerTileX, centerTileY, dirZ);
+        CommitUndergroundModeSwitch();
+
+        var prevSeg = World.Player.Position.Segment;
+        SwitchToUndergroundSegment(segAddr, prevSeg);
+
+        var (spawnSeg, spawnTileX, spawnTileY, spawnZ) =
+            ResolveDungeonSpawnPosition(digState, segAddr, absZ, absXCenter, absYCenter, centerTileX, centerTileY);
+
+        _zSliceZ = spawnZ;
+
+        if (spawnSeg != segAddr)
+            SwitchToUndergroundSegment(spawnSeg, segAddr);
+
+        World.Player.Position = new SpatialCoordinate(
+            spawnSeg,
+            new LocalPosition(spawnTileX + 0.5f, spawnTileY + 0.5f, 0f));
+
+        ApplyZSlice();
+        LoadNeighborMaps();
+        return true;
+    }
+
+    /// <summary>
+    /// Computes the 3D entry point one tile inward from the dungeon's surface entry position.
+    /// Uses the stored surface entry absolute coordinates (rather than the player's current
+    /// spherical angles) so the correct entry point is used regardless of where the player
+    /// is standing on the surface.
+    /// Returns null if the entry direction is degenerate (player at exact sphere centre).
+    /// </summary>
+    private (SegmentAddress SegAddr, int CenterTileX, int CenterTileY, long AbsZ,
+             long AbsXCenter, long AbsYCenter, double DirZ)?
+        ComputeInwardEntryPoint(SphereRegionShape sphere)
+    {
         var size = Session.Config.SegmentSizeTiles;
         var tileUnit = 1.0 / size;
 
-        // Compute the surface point in 3D
-        var surfaceX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var surfaceY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var surfaceZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        // Derive the surface position from the stored dungeon entry rather than
+        // _sphereTheta/_spherePhi, which may not reflect the entry location if the
+        // player walked away from the hole after cycling to it.
+        var digState = CurrentDigState;
+        var entries  = digState?.SurfaceEntryPositions;
+        double surfaceX, surfaceY, surfaceZ;
+        if (entries is { Count: > 0 } &&
+            _currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
+        {
+            var e = entries[_currentSurfaceEntryIndex];
+            surfaceX = e.AbsX * tileUnit;
+            surfaceY = e.AbsY * tileUnit;
+            surfaceZ = e.AbsZ * tileUnit;
+        }
+        else
+        {
+            // Fallback: derive from spherical angles (original behaviour)
+            surfaceX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+            surfaceY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+            surfaceZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        }
 
-        // Step inward TOWARD the sphere centre (not just in Z) so the cross-section
-        // has a meaningful radius at the player's XY position for any ?.
+        // Normalised inward direction (toward sphere centre)
         var dirX = sphere.CenterX - surfaceX;
         var dirY = sphere.CenterY - surfaceY;
         var dirZ = sphere.CenterZ - surfaceZ;
         var dirLen = Math.Sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
-        if (dirLen < 1e-10) return false;
+        if (dirLen < 1e-10) return null;
         dirX /= dirLen; dirY /= dirLen; dirZ /= dirLen;
 
-        // Always step 1 tile inward (consistent with TryDigSurfaceTile)
-        var inwardDist = tileUnit;
-        var worldX = surfaceX + dirX * inwardDist;
-        var worldY = surfaceY + dirY * inwardDist;
-        _zSliceZ = surfaceZ + dirZ * inwardDist;
+        // Step 1 tile inward (consistent with TryDigSurfaceTile)
+        var worldX = surfaceX + dirX * tileUnit;
+        var worldY = surfaceY + dirY * tileUnit;
+        _zSliceZ   = surfaceZ + dirZ * tileUnit;
 
-        // Determine the segment we should be in
         var segAddr = new SegmentAddress(
             (long)Math.Floor(worldX),
             (long)Math.Floor(worldY),
@@ -973,122 +1031,179 @@ public sealed class GameSessionController
 
         var centerTileX = (int)((worldX - segAddr.SegX) * size);
         var centerTileY = (int)((worldY - segAddr.SegY) * size);
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var absZ        = (long)Math.Round(_zSliceZ * size);
+        var absXCenter  = segAddr.SegX * size + centerTileX;
+        var absYCenter  = segAddr.SegY * size + centerTileY;
 
-        // Verify that a dug tile exists near the entry point (the player's position
-        // or one of the immediately adjacent tiles) so we don't drop into solid rock
-        var absXCenter = segAddr.SegX * size + centerTileX;
-        var absYCenter = segAddr.SegY * size + centerTileY;
-        var foundDug = false;
-        for (var dy = -1; dy <= 1 && !foundDug; dy++)
-        for (var dx = -1; dx <= 1 && !foundDug; dx++)
+        return (segAddr, centerTileX, centerTileY, absZ, absXCenter, absYCenter, dirZ);
+    }
+
+    /// <summary>
+    /// Returns true if at least one dug tile exists in the 3×3 neighbourhood around
+    /// (absXCenter, absYCenter) at the given absolute Z.
+    /// </summary>
+    private static bool HasDugTileNearEntry(VoxelDigState digState, long absXCenter, long absYCenter, long absZ)
+    {
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dx = -1; dx <= 1; dx++)
         {
             if (digState.IsDug(absXCenter + dx, absYCenter + dy, absZ))
-                foundDug = true;
+                return true;
         }
-        if (!foundDug)
-        {
-            DebugLog.Log("[DIG] No dug tile at entry point — move closer to a dug area", DebugLogSeverity.Warning);
-            return false;
-        }
+        return false;
+    }
 
-        // Store dig entry point and depth for surface overlay
-        _digEntryTheta = _sphereTheta;
-        _digEntryPhi = _spherePhi;
-        _digEntryUnwrappedPhi = _unwrappedPhi;
+    /// <summary>
+    /// Persists all fields that describe the underground entry point so that
+    /// <see cref="TrySurfaceExit"/> can reconstruct the surface position on exit.
+    /// </summary>
+    private void StoreUndergroundEntryMetadata(SegmentAddress segAddr, int centerTileX, int centerTileY, double dirZ)
+    {
+        _digEntryTheta          = _sphereTheta;
+        _digEntryPhi            = _spherePhi;
+        _digEntryUnwrappedPhi   = _unwrappedPhi;
         _digEntryUnwrappedTheta = _unwrappedTheta;
-        _lastDigInwardTiles = 1;
+        _lastDigInwardTiles     = 1;
         // Positive = deeper when Z increases (south pole / equatorial entry).
         // Negative = deeper when Z decreases (north pole entry). Stored so UndergroundDepthLevel
         // always counts up as the player digs further into the planet.
-        _digEntryDepthSign = dirZ < -0.1 ? -1 : 1;
-        _digEntrySegX = segAddr.SegX;
-        _digEntrySegY = segAddr.SegY;
-        _digEntryCenterTileX = centerTileX;
-        _digEntryCenterTileY = centerTileY;
-        _digEntryZSlice = _zSliceZ;
+        _digEntryDepthSign      = dirZ < -0.1 ? -1 : 1;
+        _digEntrySegX           = segAddr.SegX;
+        _digEntrySegY           = segAddr.SegY;
+        _digEntryCenterTileX    = centerTileX;
+        _digEntryCenterTileY    = centerTileY;
+        _digEntryZSlice         = _zSliceZ;
+    }
 
-        // Switch modes
-        _surfaceMode = false;
-        _undergroundMode = true;
-        _surfaceAltitude = 0;
+    /// <summary>
+    /// Flips the session from surface mode to underground mode and shrinks the player's
+    /// collision radius for narrow tunnels.
+    /// </summary>
+    private void CommitUndergroundModeSwitch()
+    {
+        _surfaceMode      = false;
+        _undergroundMode  = true;
+        _surfaceAltitude  = 0;
         _surfaceTileTypes = null;
-        _surfaceTileLat = null;
-        _surfaceTileLon = null;
+        _surfaceTileLat   = null;
+        _surfaceTileLon   = null;
 
-        // Store surface collision radius and use a smaller one for mining tunnels
-        _surfaceCollisionRadius = World.Player.CollisionRadius;
+        _surfaceCollisionRadius      = World.Player.CollisionRadius;
         World.Player.CollisionRadius = 0.35f;
+    }
 
-        // Perform segment swap if needed
-        var prevSeg = World.Player.Position.Segment;
-        if (segAddr != prevSeg)
+    /// <summary>
+    /// Activates <paramref name="newSeg"/>, swaps the active world content, then suspends
+    /// <paramref name="prevSeg"/> and preloads its neighbours. Used for underground
+    /// segment transitions where the tunnel collision radius (0.35f) must be preserved.
+    /// </summary>
+    private void SwitchToUndergroundSegment(SegmentAddress newSeg, SegmentAddress prevSeg)
+    {
+        if (Spatial is null) return;
+
+        Spatial.ActivateSegment(newSeg);
+        var segment = Spatial.GetOrCreateSegment(newSeg);
+        if (segment.Content is SegmentContent newContent)
         {
-            if (Spatial is not null)
-            {
-                Spatial.ActivateSegment(segAddr);
-                var segment = Spatial.GetOrCreateSegment(segAddr);
-                if (segment.Content is SegmentContent newContent)
-                {
-                    Session.SwapActiveSegment(newContent);
-                    World = newContent.World;
-                    World.Player.CollisionRadius = 0.35f;
-                }
+            Session.SwapActiveSegment(newContent);
+            World = newContent.World;
+            World.Player.CollisionRadius = 0.35f;
+        }
 
-                Spatial.NotifyEntitySegmentChanged(prevSeg, segAddr);
-                Spatial.SuspendSegment(prevSeg);
-                Spatial.PreloadNeighbours(segAddr);
+        if (newSeg != prevSeg)
+        {
+            Spatial.NotifyEntitySegmentChanged(prevSeg, newSeg);
+            Spatial.SuspendSegment(prevSeg);
+        }
+
+        Spatial.PreloadNeighbours(newSeg);
+    }
+
+    /// <summary>
+    /// Determines where the player should spawn after entering the dungeon.
+    /// Priority: DungeonEntranceStairs junction ? any stair at entry Z ? centre of entry area.
+    /// Returns (segment, tileX, tileY, zSliceZ) for the chosen spawn point.
+    /// </summary>
+    private (SegmentAddress SpawnSeg, int TileX, int TileY, double ZSlice)
+        ResolveDungeonSpawnPosition(
+            VoxelDigState digState, SegmentAddress entrySeg,
+            long absZ, long absXCenter, long absYCenter,
+            int centerTileX, int centerTileY)
+    {
+        var size = Session.Config.SegmentSizeTiles;
+
+        // 1. Direct lookup: find the DungeonEntranceStairs junction stored at generation time.
+        //    Use the dungeonIndex from the currently selected surface entry to guarantee we
+        //    land in the correct dungeon, regardless of how many dungeons share this body.
+        var entries = digState.SurfaceEntryPositions;
+        if (_currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
+        {
+            var dungeonIndex = entries[_currentSurfaceEntryIndex].DungeonIndex;
+            var entrance = digState.GetDungeonEntrance(dungeonIndex);
+            if (entrance is { } ej)
+            {
+                var ejSeg = new SegmentAddress(
+                    (long)Math.Floor((double)ej.X / size),
+                    (long)Math.Floor((double)ej.Y / size),
+                    (long)Math.Floor((double)ej.Z / size));
+                var tileX  = (int)(ej.X - ejSeg.SegX * size);
+                var tileY  = (int)(ej.Y - ejSeg.SegY * size);
+                var zSlice = ej.Z / (double)size;
+                DebugLog.Log($"[DIG] Spawned at DungeonEntranceStairs ({tileX},{tileY}) seg {ejSeg} Z={zSlice:F3} dungeonIndex={dungeonIndex}");
+                return (ejSeg, tileX, tileY, zSlice);
             }
         }
 
-        // Try to spawn at the first generated stairs on this Z level
+        // 2. Fall back to the first stair voxel at the entry Z level
         var stairs = digState.FindFirstStairsAtZ(absZ);
-        if (stairs is { } stairsPos)
+        if (stairs is { } st)
         {
-            var stairsSegAddr = new SegmentAddress(
-                (long)Math.Floor((double)stairsPos.X / size),
-                (long)Math.Floor((double)stairsPos.Y / size),
-                segAddr.SegZ);
-            var stairsTileX = (int)(stairsPos.X - stairsSegAddr.SegX * size);
-            var stairsTileY = (int)(stairsPos.Y - stairsSegAddr.SegY * size);
+            var stSeg  = new SegmentAddress(
+                (long)Math.Floor((double)st.X / size),
+                (long)Math.Floor((double)st.Y / size),
+                entrySeg.SegZ);
+            var tileX  = (int)(st.X - stSeg.SegX * size);
+            var tileY  = (int)(st.Y - stSeg.SegY * size);
+            DebugLog.Log($"[DIG] Spawned at stairs ({tileX},{tileY}) seg {stSeg} Z={_zSliceZ:F3}");
+            return (stSeg, tileX, tileY, _zSliceZ);
+        }
 
-            // Perform an additional segment swap if stairs are in a different segment
-            if (stairsSegAddr != segAddr && Spatial is not null)
+        // 3. Last resort: centre of the surface entry area
+        DebugLog.Log($"[DIG] Spawned at entry centre ({centerTileX},{centerTileY}) (no stairs found) Z={_zSliceZ:F3}");
+        return (entrySeg, centerTileX, centerTileY, _zSliceZ);
+    }
+
+    /// <summary>
+    /// Returns the absolute (X, Y) of the surface entry for the dungeon the player is
+    /// currently at. Uses <see cref="_currentSurfaceEntryIndex"/> when valid, otherwise
+    /// falls back to the closest entry by XY distance.
+    /// </summary>
+    private (long AbsX, long AbsY) ResolveDungeonEntryCoords(VoxelDigState digState, long fallbackX, long fallbackY)
+    {
+        var entries = digState.SurfaceEntryPositions;
+
+        if (_currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
+        {
+            var e = entries[_currentSurfaceEntryIndex];
+            return (e.AbsX, e.AbsY);
+        }
+
+        if (entries.Count > 0)
+        {
+            var bestIdx  = 0;
+            var bestDist = long.MaxValue;
+            for (var i = 0; i < entries.Count; i++)
             {
-                Spatial.ActivateSegment(stairsSegAddr);
-                var stairsSeg = Spatial.GetOrCreateSegment(stairsSegAddr);
-                if (stairsSeg.Content is SegmentContent stairsContent)
-                {
-                    Session.SwapActiveSegment(stairsContent);
-                    World = stairsContent.World;
-                    World.Player.CollisionRadius = 0.35f;
-                }
-                Spatial.NotifyEntitySegmentChanged(segAddr, stairsSegAddr);
-                Spatial.SuspendSegment(segAddr);
-                Spatial.PreloadNeighbours(stairsSegAddr);
+                var e  = entries[i];
+                var dx = e.AbsX - fallbackX;
+                var dy = e.AbsY - fallbackY;
+                var d  = dx * dx + dy * dy;
+                if (d < bestDist) { bestDist = d; bestIdx = i; }
             }
-
-            var spawnSeg = stairsSegAddr;
-            World.Player.Position = new SpatialCoordinate(
-                spawnSeg,
-                new LocalPosition(stairsTileX + 0.5f, stairsTileY + 0.5f, 0f));
-
-            DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, spawned at stairs ({stairsTileX},{stairsTileY}) seg {spawnSeg}");
-        }
-        else
-        {
-            // Fallback: position player at centre of the entry area
-            World.Player.Position = new SpatialCoordinate(
-                segAddr,
-                new LocalPosition(centerTileX + 0.5f, centerTileY + 0.5f, 0f));
-
-            DebugLog.Log($"[DIG] Entered underground at Z={_zSliceZ:F3}, entry at ({centerTileX},{centerTileY}) (no stairs found)");
+            return (entries[bestIdx].AbsX, entries[bestIdx].AbsY);
         }
 
-        // Apply the inverted Z-slice (solid rock with dug holes)
-        ApplyZSlice();
-        LoadNeighborMaps();
-        return true;
+        return (fallbackX, fallbackY);
     }
 
     /// <summary>
@@ -1220,7 +1335,38 @@ public sealed class GameSessionController
         // read as void, causing a false exit on segment boundaries.
         var seg = World.Player.Position.Segment;
         if (!IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ))
+        {
+            // Do NOT exit if the player is standing on or adjacent to a dug dungeon tile.
+            // The entrance junction is placed near the sphere edge, so probe tiles ahead
+            // can be outside the sphere even though the player is legitimately inside
+            // the dungeon — especially in the 1–2 tiles immediately past the entrance.
+            var size = Session.Config.SegmentSizeTiles;
+            var playerTileX = (int)MathF.Floor(World.Player.X);
+            var playerTileY = (int)MathF.Floor(World.Player.Y);
+            var absZ = (long)Math.Round(_zSliceZ * size);
+
+            var digState = CurrentDigState;
+            if (digState != null)
+            {
+                // Check if the probe tile itself is dug — player is heading toward a dungeon tile
+                var probeAbsX = seg.SegX * size + tileX;
+                var probeAbsY = seg.SegY * size + tileY;
+                if (digState.IsDug(probeAbsX, probeAbsY, absZ))
+                    return false;
+
+                // Also check 3×3 neighborhood around the player — near entrance/sphere edge
+                for (var ny = -1; ny <= 1; ny++)
+                for (var nx = -1; nx <= 1; nx++)
+                {
+                    var absX = seg.SegX * size + playerTileX + nx;
+                    var absY = seg.SegY * size + playerTileY + ny;
+                    if (digState.IsDug(absX, absY, absZ))
+                        return false;
+                }
+            }
+
             return TrySurfaceExit();
+        }
 
         return false;
     }

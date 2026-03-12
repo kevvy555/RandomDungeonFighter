@@ -121,6 +121,10 @@ public sealed class DungeonLevelGenerator
         if (entranceJunction == null)
             return;
 
+        // Record the confirmed entrance position so EnterUnderground can look it up directly
+        // without a proximity search (which could return the wrong dungeon's entrance).
+        _digState.SetDungeonEntrance(_dungeonIndex, ex, ey, _level.AbsZ);
+
         // Enqueue corridor from entrance (use actual placed position)
         var outputs = PlacementGrid.GetJunctionOutputs(JunctionType.DungeonEntranceStairs, entranceDir);
         foreach (var outDir in outputs)
