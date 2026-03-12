@@ -95,9 +95,7 @@ public sealed class GenerationController
     public int TJunctionPercent { get; private set; } = 20;
     public int RightTurnPercent { get; private set; } = 15;
     public int LeftTurnPercent { get; private set; } = 15;
-    public int CorridorToStairsPercent { get; private set; } = 15;
     public int DeadEndPercent { get; private set; } = 15;
-    public int RoomStairsChancePercent { get; private set; } = 10;
 
     // Door parameters
     public int MinDoorsPerCorridor { get; private set; }
@@ -288,10 +286,8 @@ public sealed class GenerationController
     public void SetTJunctionPercent(int value) => TJunctionPercent = Math.Clamp(value, 0, 100);
     public void SetRightTurnPercent(int value) => RightTurnPercent = Math.Clamp(value, 0, 100);
     public void SetLeftTurnPercent(int value) => LeftTurnPercent = Math.Clamp(value, 0, 100);
-    public void SetCorridorToStairsPercent(int value) => CorridorToStairsPercent = Math.Clamp(value, 0, 100);
     public void SetDeadEndPercent(int value) => DeadEndPercent = Math.Clamp(value, 0, 100);
-    public void SetRoomStairsChancePercent(int value) => RoomStairsChancePercent = Math.Clamp(value, 0, 100);
-    public int JunctionPercentTotal => CrossJunctionPercent + TJunctionPercent + RightTurnPercent + LeftTurnPercent + CorridorToStairsPercent + DeadEndPercent;
+    public int JunctionPercentTotal => CrossJunctionPercent + TJunctionPercent + RightTurnPercent + LeftTurnPercent + DeadEndPercent;
 
     public void SetMinDoorsPerCorridor(int value) => MinDoorsPerCorridor = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
     public void SetMaxDoorsPerCorridor(int value) => MaxDoorsPerCorridor = Math.Clamp(value, MinDoorCountValue, MaxDoorCountValue);
@@ -456,9 +452,7 @@ public sealed class GenerationController
             TJunctionPercent: TJunctionPercent,
             RightTurnPercent: RightTurnPercent,
             LeftTurnPercent: LeftTurnPercent,
-            CorridorToStairsPercent: CorridorToStairsPercent,
             DeadEndPercent: DeadEndPercent,
-            RoomStairsChancePercent: RoomStairsChancePercent,
             MinDoorsPerCorridor: MinDoorsPerCorridor,
             MaxDoorsPerCorridor: MaxDoorsPerCorridor,
             MinDoorsPerRoom: MinDoorsPerRoom,
@@ -582,9 +576,7 @@ public sealed class GenerationController
         TJunctionPercent = TJunctionPercent,
         RightTurnPercent = RightTurnPercent,
         LeftTurnPercent = LeftTurnPercent,
-        CorridorToStairsPercent = CorridorToStairsPercent,
         DeadEndPercent = DeadEndPercent,
-        RoomStairsChancePercent = RoomStairsChancePercent,
         MinDoorsPerCorridor = MinDoorsPerCorridor,
         MaxDoorsPerCorridor = MaxDoorsPerCorridor,
         MinDoorsPerRoom = MinDoorsPerRoom,
@@ -641,9 +633,7 @@ public sealed class GenerationController
         TJunctionPercent = Math.Clamp(preset.TJunctionPercent, 0, 100);
         RightTurnPercent = Math.Clamp(preset.RightTurnPercent, 0, 100);
         LeftTurnPercent = Math.Clamp(preset.LeftTurnPercent, 0, 100);
-        CorridorToStairsPercent = Math.Clamp(preset.CorridorToStairsPercent, 0, 100);
         DeadEndPercent = Math.Clamp(preset.DeadEndPercent, 0, 100);
-        RoomStairsChancePercent = Math.Clamp(preset.RoomStairsChancePercent, 0, 100);
         MinDoorsPerCorridor = Math.Clamp(preset.MinDoorsPerCorridor, MinDoorCountValue, MaxDoorCountValue);
         MaxDoorsPerCorridor = Math.Clamp(preset.MaxDoorsPerCorridor, MinDoorCountValue, MaxDoorCountValue);
         MinDoorsPerRoom = Math.Clamp(preset.MinDoorsPerRoom, MinDoorCountValue, MaxDoorCountValue);

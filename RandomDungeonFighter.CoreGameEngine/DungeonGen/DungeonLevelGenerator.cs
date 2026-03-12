@@ -83,24 +83,50 @@ public sealed class DungeonLevelGenerator
     /// </summary>
     public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir)
     {
-        // Place entrance junction
-        var entranceSize = _rng.Next(
+        // Place entrance junction — try the random size first, then fall back
+        // to smaller sizes and nudge inward if the position is near the sphere
+        // edge and the footprint doesn't fit.
+        var corridorWidth = _rng.Next(
             Math.Max(1, _config.MinCorridorWidth),
             Math.Max(2, _config.MaxCorridorWidth + 1));
+        var entranceSize = corridorWidth;
 
-        var entranceJunction = TryPlaceJunction(
-            entranceX, entranceY, entranceSize,
-            JunctionType.DungeonEntranceStairs, entranceDir, -1);
+        PlacedJunction? entranceJunction = null;
+        var ex = entranceX;
+        var ey = entranceY;
+        // Nudge inward (forward from entrance = opposite of incoming direction)
+        var forwardDir = PlacementGrid.Opposite(entranceDir);
+        var (stepDx, stepDy) = RoomShapeGenerator.DirectionOffset(forwardDir);
+
+        for (var nudge = 0; nudge < 32 && entranceJunction == null; nudge++)
+        {
+            // Try decreasing sizes at each nudge position
+            for (var sz = entranceSize; sz >= 1 && entranceJunction == null; sz--)
+            {
+                entranceJunction = TryPlaceJunction(
+                    ex, ey, sz,
+                    JunctionType.DungeonEntranceStairs, entranceDir, -1);
+                if (entranceJunction != null)
+                    entranceSize = sz;
+            }
+
+            if (entranceJunction == null)
+            {
+                // Step one tile inward (toward sphere center)
+                ex += stepDx;
+                ey += stepDy;
+            }
+        }
 
         if (entranceJunction == null)
             return;
 
-        // Enqueue corridor from entrance
+        // Enqueue corridor from entrance (use actual placed position)
         var outputs = PlacementGrid.GetJunctionOutputs(JunctionType.DungeonEntranceStairs, entranceDir);
         foreach (var outDir in outputs)
         {
-            var (ox, oy) = StepFrom(entranceX, entranceY, entranceSize, outDir);
-            _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, entranceSize, entranceJunction.Value.Id));
+            var (ox, oy) = StepFrom(ex, ey, entranceSize, outDir);
+            _stack.Push(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, corridorWidth, entranceJunction.Value.Id));
         }
 
         // Process stack (depth-first: fully trace each branch before the next)
@@ -213,15 +239,7 @@ public sealed class DungeonLevelGenerator
                 ProcessCorridor(new GenerationJob(GenerationJobKind.Corridor, _level.Index, _dungeonIndex, ox, oy, outDir, job.CorridorWidth, junction.Value.Id, job.ParentStructureId));
             }
 
-            // CorridorToStairsTop: enqueue stairs
-            if (junction.Value.Type == JunctionType.CorridorToStairsTop && _canGenerateStairs)
-            {
-                _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
-                    junction.Value.CenterAbsX, junction.Value.CenterAbsY,
-                    job.Direction, job.CorridorWidth, junction.Value.Id, job.ParentStructureId,
-                    StairOrigin: JunctionType.CorridorToStairsTop));
             }
-        }
         else
         {
             // Place a room
@@ -234,15 +252,6 @@ public sealed class DungeonLevelGenerator
 
             // Room doors → enqueue RoomFromDoor jobs
             PlaceRoomDoors(room.Value, job.CorridorWidth);
-
-            // Room stairs chance
-            if (_canGenerateStairs && _rng.Next(100) < _config.RoomStairsChancePercent)
-            {
-                _stack.Push(new GenerationJob(GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
-                    room.Value.CenterAbsX, room.Value.CenterAbsY,
-                    (CardinalDirection)_rng.Next(4), job.CorridorWidth, room.Value.Id, job.ParentStructureId,
-                    StairOrigin: JunctionType.RoomStairs));
-            }
         }
     }
 
@@ -743,12 +752,6 @@ public sealed class DungeonLevelGenerator
 
         cumulative += _config.LeftTurnPercent;
         if (roll < cumulative) return JunctionType.LeftTurn;
-
-        if (_canGenerateStairs)
-        {
-            cumulative += _config.CorridorToStairsPercent;
-            if (roll < cumulative) return JunctionType.CorridorToStairsTop;
-        }
 
         return JunctionType.DeadEnd;
     }

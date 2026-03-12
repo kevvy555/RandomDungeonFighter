@@ -29,9 +29,7 @@ public sealed record SessionConfig(
     int TJunctionPercent = 25,
     int RightTurnPercent = 34,
     int LeftTurnPercent = 24,
-    int CorridorToStairsPercent = 0,
     int DeadEndPercent = 8,
-    int RoomStairsChancePercent = 0,
 
     // Door parameters
     int MinDoorsPerCorridor = 1,

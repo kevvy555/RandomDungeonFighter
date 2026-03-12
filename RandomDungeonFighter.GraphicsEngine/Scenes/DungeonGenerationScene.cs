@@ -145,17 +145,13 @@ public sealed class DungeonGenerationScene : BaseScene
     private FineSlider _tJunctionSlider;
     private FineSlider _rightTurnSlider;
     private FineSlider _leftTurnSlider;
-    private FineSlider _corridorToStairsSlider;
     private FineSlider _deadEndSlider;
-    private FineSlider _roomStairsChanceSlider;
     private Label _junctionRoomChanceValue;
     private Label _crossJunctionValue;
     private Label _tJunctionValue;
     private Label _rightTurnValue;
     private Label _leftTurnValue;
-    private Label _corridorToStairsValue;
     private Label _deadEndValue;
-    private Label _roomStairsChanceValue;
     private Label _junctionTotalLabel;
 
     // Door parameter sliders and labels
@@ -200,6 +196,21 @@ public sealed class DungeonGenerationScene : BaseScene
 
     // Preview tile resolution
     private const int PreviewResolution = 256;
+
+    // ── Zoom / pan state ──
+    private float _previewZoom = 1f;
+    private double _previewPanX;
+    private double _previewPanY;
+    private bool _isDragging;
+    private Vector2 _dragLastPos;
+
+    // ── Dungeon selector + entrance highlight ──
+    private SelectBox<string> _dungeonSelectBox;
+    private int _selectedDungeonIndex = -1;
+    private float _entranceHighlightTimer;
+    private long _entranceHighlightAbsX;
+    private long _entranceHighlightAbsY;
+    private const float EntranceHighlightDuration = 3f;
 
     public DungeonGenerationScene(EntityId characterId, Action onComplete, Action onCancel, Action<SessionConfig>? onExplore3D = null)
     {
@@ -290,6 +301,61 @@ public sealed class DungeonGenerationScene : BaseScene
         {
             _wasPressed = false;
         }
+
+        // ── Zoom with mouse scroll wheel ──
+        if (_previewData != null)
+        {
+            var wheelDelta = Input.MouseWheelDelta;
+            if (wheelDelta != 0)
+            {
+                var zoomFactor = wheelDelta > 0 ? 1.15f : 1f / 1.15f;
+                _previewZoom = Math.Clamp(_previewZoom * zoomFactor, 0.25f, 16f);
+                UpdatePreviewImage();
+            }
+        }
+
+        // ── Pan with right-click drag ──
+        if (_previewData != null)
+        {
+            if (Input.RightMouseButtonPressed)
+            {
+                _isDragging = true;
+                _dragLastPos = Input.ScaledMousePosition;
+            }
+
+            if (_isDragging && Input.RightMouseButtonDown)
+            {
+                var currentPos = Input.ScaledMousePosition;
+                var dx = currentPos.X - _dragLastPos.X;
+                var dy = currentPos.Y - _dragLastPos.Y;
+                _dragLastPos = currentPos;
+
+                if (Math.Abs(dx) > 0.01f || Math.Abs(dy) > 0.01f)
+                {
+                    // Convert pixel delta to world-space delta
+                    var planet = _previewData.Planets[_previewPlanetIndex];
+                    var diameter = planet.Shape.Radius * 2;
+                    var viewDiameter = diameter / _previewZoom;
+
+                    // Estimate the on-screen preview image size (Scaling.Fit inside the Image widget)
+                    var imageWidth = _previewImage?.GetWidth() ?? PreviewResolution;
+                    var imageHeight = _previewImage?.GetHeight() ?? PreviewResolution;
+                    var displaySize = Math.Min(imageWidth, imageHeight);
+
+                    var worldPerPixel = viewDiameter / displaySize;
+                    _previewPanX -= dx * worldPerPixel;
+                    _previewPanY -= dy * worldPerPixel;
+                    UpdatePreviewImage();
+                }
+            }
+
+            if (!Input.RightMouseButtonDown)
+                _isDragging = false;
+        }
+
+        // ── Tick entrance highlight timer ──
+        if (_entranceHighlightTimer > 0)
+            UpdatePreviewImage();
     }
 
     private void LoadPreviewTextures()
@@ -682,8 +748,6 @@ public sealed class DungeonGenerationScene : BaseScene
             v => { _controller.SetRightTurnPercent((int)v); UpdateJunctionTotal(); }, out _rightTurnValue, out _rightTurnSlider);
         AddSliderRow(box, sliderStyle, "Left Turn %", _controller.LeftTurnPercent, 0, 100,
             v => { _controller.SetLeftTurnPercent((int)v); UpdateJunctionTotal(); }, out _leftTurnValue, out _leftTurnSlider);
-        AddSliderRow(box, sliderStyle, "Corr->Stairs %", _controller.CorridorToStairsPercent, 0, 100,
-            v => { _controller.SetCorridorToStairsPercent((int)v); UpdateJunctionTotal(); }, out _corridorToStairsValue, out _corridorToStairsSlider);
         AddSliderRow(box, sliderStyle, "Dead End %", _controller.DeadEndPercent, 0, 100,
             v => { _controller.SetDeadEndPercent((int)v); UpdateJunctionTotal(); }, out _deadEndValue, out _deadEndSlider);
 
@@ -691,9 +755,6 @@ public sealed class DungeonGenerationScene : BaseScene
         _junctionTotalLabel.SetColor(_controller.JunctionPercentTotal == 100 ? Color.LightGreen : Color.Red);
         box.Add(_junctionTotalLabel).Left();
         box.Row().SetPadTop(4);
-
-        AddSliderRow(box, sliderStyle, "Room Stairs %", _controller.RoomStairsChancePercent, 0, 100,
-            v => _controller.SetRoomStairsChancePercent((int)v), out _roomStairsChanceValue, out _roomStairsChanceSlider);
 
         box.Row().SetPadTop(10);
 
@@ -792,11 +853,35 @@ public sealed class DungeonGenerationScene : BaseScene
         box.Add(controlsRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
 
+        // Dungeon selector row
+        var dungeonRow = new Table();
+
+        var dungeonLabel = new Label("Dungeon:", _font22Style);
+        dungeonLabel.SetColor(Color.LightGray);
+        dungeonRow.Add(dungeonLabel).Left().SetPadRight(8);
+
+        _dungeonSelectBox = new SelectBox<string>(skin);
+        _dungeonSelectBox.SetItems("(all)");
+        _dungeonSelectBox.OnChanged = OnDungeonChanged;
+        dungeonRow.Add(_dungeonSelectBox).SetMinWidth(200).Left().SetPadRight(20);
+
+        var resetViewBtn = new AtlasTextButton("Reset View", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
+        resetViewBtn.SetTextPadding(8f, 4f);
+        resetViewBtn.OnClicked += _ => ResetPreviewView();
+        dungeonRow.Add(resetViewBtn).SetMinWidth(120).SetMinHeight(40).Left();
+
+        box.Add(dungeonRow).Left().SetExpandX().Fill();
+        box.Row().SetPadTop(4);
+
         // Info label
         _previewInfoLabel = new Label("Click Preview to generate", _font22Style);
         _previewInfoLabel.SetColor(Color.LightGray);
         _previewInfoLabel.SetWrap(true);
         box.Add(_previewInfoLabel).SetExpandX().Fill().Left();
+        box.Row().SetPadTop(4);
+
+        // Tile legend (matches in-game dungeon renderer colors)
+        box.Add(CreatePreviewLegend()).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
 
         // Preview image (placeholder)
@@ -933,6 +1018,14 @@ public sealed class DungeonGenerationScene : BaseScene
             (_previewMinZ, _previewMaxZ) = _previewData.GetZRange(0);
         }
 
+        // Reset zoom/pan and populate dungeon dropdown
+        _previewZoom = 1f;
+        _previewPanX = 0;
+        _previewPanY = 0;
+        _selectedDungeonIndex = -1;
+        _entranceHighlightTimer = 0;
+        PopulateDungeonDropdown();
+
         UpdatePreviewImage();
     }
 
@@ -953,6 +1046,14 @@ public sealed class DungeonGenerationScene : BaseScene
                 else
                     _previewAbsZ = _previewData.GetCenterAbsZ(i);
 
+                // Reset zoom/pan and repopulate dungeon dropdown
+                _previewZoom = 1f;
+                _previewPanX = 0;
+                _previewPanY = 0;
+                _selectedDungeonIndex = -1;
+                _entranceHighlightTimer = 0;
+                PopulateDungeonDropdown();
+
                 UpdatePreviewImage();
                 return;
             }
@@ -967,35 +1068,185 @@ public sealed class DungeonGenerationScene : BaseScene
         UpdatePreviewImage();
     }
 
+    private void OnDungeonChanged(string selected)
+    {
+        if (_previewData == null || _previewPlanetIndex < 0 || _previewPlanetIndex >= _previewData.Planets.Count)
+            return;
+
+        if (selected == "(all)")
+        {
+            _selectedDungeonIndex = -1;
+            _entranceHighlightTimer = 0;
+            return;
+        }
+
+        // Parse dungeon index from "Dungeon 0", "Dungeon 1", etc.
+        var parts = selected.Split(' ');
+        if (parts.Length < 2 || !int.TryParse(parts[^1], out var dungeonIndex))
+            return;
+
+        _selectedDungeonIndex = dungeonIndex;
+
+        var layout = _previewData.Planets[_previewPlanetIndex].Layout;
+
+        // Find the entrance for this dungeon
+        var entry = layout.SurfaceEntries.FirstOrDefault(e => e.DungeonIndex == dungeonIndex);
+        if (entry != default)
+        {
+            // Navigate to the first level Z for this dungeon
+            var firstLevel = layout.Levels.FirstOrDefault(l => l.DungeonIndex == dungeonIndex);
+            if (firstLevel != default)
+                _previewAbsZ = firstLevel.AbsZ;
+            else
+                _previewAbsZ = entry.AbsZ;
+
+            _previewAbsZ = Math.Clamp(_previewAbsZ, _previewMinZ, _previewMaxZ);
+
+            // Set up entrance highlight
+            _entranceHighlightAbsX = entry.AbsX;
+            _entranceHighlightAbsY = entry.AbsY;
+            _entranceHighlightTimer = EntranceHighlightDuration;
+        }
+
+        UpdatePreviewImage();
+    }
+
+    private void ResetPreviewView()
+    {
+        _previewZoom = 1f;
+        _previewPanX = 0;
+        _previewPanY = 0;
+        _isDragging = false;
+        _entranceHighlightTimer = 0;
+        UpdatePreviewImage();
+    }
+
+    private void PopulateDungeonDropdown()
+    {
+        if (_dungeonSelectBox == null) return;
+
+        var items = new List<string> { "(all)" };
+        if (_previewData != null && _previewPlanetIndex >= 0 && _previewPlanetIndex < _previewData.Planets.Count)
+        {
+            var layout = _previewData.Planets[_previewPlanetIndex].Layout;
+            foreach (var d in layout.Dungeons)
+                items.Add($"Dungeon {d.Index}");
+        }
+        _dungeonSelectBox.SetItems(items);
+    }
+
+    private Table CreatePreviewLegend()
+    {
+        var legendTable = new Table();
+        legendTable.Left().PadTop(2);
+
+        var entries = new (Color Color, string Label)[]
+        {
+            (new Color(80, 80, 80),   "Rock"),
+            (new Color(128, 0, 200),  "Floor"),
+            (new Color(220, 50, 50),  "Shaft"),
+            (Color.White,             "Stairs"),
+            (new Color(30, 160, 60),  "Room"),
+            (new Color(100, 180, 220),"Corridor"),
+            (new Color(160, 100, 40), "Door"),
+            (new Color(255, 105, 180),"Cross"),
+            (new Color(255, 220, 50), "T-Junc"),
+            (new Color(255, 140, 0),  "R-Turn"),
+            (new Color(0, 0, 139),    "L-Turn"),
+            (new Color(180, 30, 30),  "Dead End"),
+            (new Color(200, 200, 255),"Stair Junc"),
+        };
+
+        const int perRow = 7;
+        for (var i = 0; i < entries.Length; i++)
+        {
+            if (i > 0 && i % perRow == 0)
+                legendTable.Row().SetPadTop(3);
+
+            var (color, label) = entries[i];
+            var swatch = new Image(new SpriteDrawable(new Sprite(_px)));
+            swatch.SetColor(color);
+            legendTable.Add(swatch).Width(12).Height(12).SetPadRight(3).SetPadLeft(i % perRow == 0 ? 0 : 8);
+            var lbl = new Label(label, _font22Style);
+            lbl.SetColor(Color.LightGray);
+            legendTable.Add(lbl).Left();
+        }
+
+        return legendTable;
+    }
+
     private void UpdatePreviewImage()
     {
         if (_previewData == null || _previewData.Planets.Count == 0) return;
 
-        var density = _previewData.ComputeZSlice(
-            _previewPlanetIndex, _previewAbsZ, PreviewResolution,
-            out _, out _, out _);
+        var planet = _previewData.Planets[_previewPlanetIndex];
+        var sphere = planet.Shape;
+        var diameter = sphere.Radius * 2;
+        var viewDiameter = diameter / _previewZoom;
+        var viewCenterX = sphere.CenterX + _previewPanX;
+        var viewCenterY = sphere.CenterY + _previewPanY;
 
-        // Render density to pixel data
+        var tileTypes = _previewData.ComputeZSliceTileTypes(
+            _previewPlanetIndex, _previewAbsZ, PreviewResolution,
+            viewCenterX, viewCenterY, viewDiameter);
+
+        // Render tile types to pixel data using the same colors as the in-game dungeon renderer
         var pixels = new Color[PreviewResolution * PreviewResolution];
-        for (var i = 0; i < density.Length; i++)
+        var dugAtZ = 0;
+        var stairsAtZ = 0;
+        for (var i = 0; i < tileTypes.Length; i++)
         {
-            var d = density[i];
-            if (d >= 1.5f)
-                pixels[i] = Color.Black; // void (outside sphere)
-            else if (d >= 0.5f)
-                pixels[i] = new Color(35, 35, 45); // solid rock
-            else if (d <= -5.5f)
-                pixels[i] = new Color(160, 100, 60); // door
-            else if (d <= -4.5f)
-                pixels[i] = new Color(100, 90, 75); // corridor
-            else if (d <= -3.5f)
-                pixels[i] = new Color(90, 80, 110); // room
-            else if (d <= -2.5f)
-                pixels[i] = new Color(180, 160, 130); // stairs
-            else if (d <= -1.5f)
-                pixels[i] = new Color(140, 140, 155); // shaft
-            else
-                pixels[i] = new Color(80, 70, 60); // dug floor
+            var t = tileTypes[i];
+            if (t != VoxelTileType.Rock && t != VoxelTileType.OutsideSphere) dugAtZ++;
+            if (t == VoxelTileType.Stairs) stairsAtZ++;
+            pixels[i] = t switch
+            {
+                VoxelTileType.OutsideSphere      => Color.Black,
+                VoxelTileType.Rock               => new Color(80, 80, 80),
+                VoxelTileType.Floor              => new Color(128, 0, 200),
+                VoxelTileType.Shaft              => new Color(220, 50, 50),
+                VoxelTileType.Stairs             => Color.White,
+                VoxelTileType.Room               => new Color(30, 160, 60),
+                VoxelTileType.Corridor           => new Color(100, 180, 220),
+                VoxelTileType.Door               => new Color(160, 100, 40),
+                VoxelTileType.JunctionCross      => new Color(255, 105, 180),
+                VoxelTileType.JunctionT          => new Color(255, 220, 50),
+                VoxelTileType.JunctionRight      => new Color(255, 140, 0),
+                VoxelTileType.JunctionLeft       => new Color(0, 0, 139),
+                VoxelTileType.JunctionDeadEnd    => new Color(180, 30, 30),
+                VoxelTileType.JunctionEntrance   => Color.White,
+                VoxelTileType.JunctionStairs     => new Color(200, 200, 255),
+                VoxelTileType.JunctionRoomStairs => new Color(200, 200, 255),
+                _                                => new Color(50, 50, 50),
+            };
+        }
+
+        // Draw entrance highlight red box
+        if (_entranceHighlightTimer > 0)
+        {
+            _entranceHighlightTimer -= Time.DeltaTime;
+            var minWorldX = viewCenterX - viewDiameter / 2;
+            var minWorldY = viewCenterY - viewDiameter / 2;
+            var tileSize = viewDiameter / PreviewResolution;
+
+            // Convert entrance abs tile coordinates to world coordinates
+            var entWorldX = _entranceHighlightAbsX / (double)_previewData.SegmentSize;
+            var entWorldY = _entranceHighlightAbsY / (double)_previewData.SegmentSize;
+
+            // Convert to pixel coordinates
+            var px = (int)((entWorldX - minWorldX) / tileSize);
+            var py = (int)((entWorldY - minWorldY) / tileSize);
+
+            // Draw a hollow red box (8 pixel radius)
+            var boxRadius = Math.Max(3, (int)(8 / _previewZoom * _previewZoom));
+            var highlightColor = new Color(255, 40, 40);
+            for (var side = -boxRadius; side <= boxRadius; side++)
+            {
+                SetPixelSafe(pixels, px + side, py - boxRadius, highlightColor);
+                SetPixelSafe(pixels, px + side, py + boxRadius, highlightColor);
+                SetPixelSafe(pixels, px - boxRadius, py + side, highlightColor);
+                SetPixelSafe(pixels, px + boxRadius, py + side, highlightColor);
+            }
         }
 
         // Update or recreate the texture
@@ -1005,7 +1256,6 @@ public sealed class DungeonGenerationScene : BaseScene
         _previewTexture.SetData(pixels);
 
         // Update labels
-        var planet = _previewData.Planets[_previewPlanetIndex];
         _previewZLabel?.SetText($"Z: {_previewAbsZ}  ({_previewMinZ} to {_previewMaxZ})");
 
         var levelMatch = "";
@@ -1018,17 +1268,16 @@ public sealed class DungeonGenerationScene : BaseScene
             }
         }
 
-        var dugAtZ = 0;
-        var stairsAtZ = 0;
-        for (var i = 0; i < density.Length; i++)
-        {
-            if (density[i] <= -0.5f) dugAtZ++;
-            if (density[i] <= -2.5f) stairsAtZ++;
-        }
-
+        var zoomLabel = _previewZoom > 1.01f || _previewZoom < 0.99f ? $"  Zoom={_previewZoom:F1}x" : "";
         _previewInfoLabel?.SetText($"{planet.Name}  R={planet.Shape.Radius:F1}  " +
             $"Dungeons={planet.Layout.Dungeons.Count}  Rooms={planet.Layout.Rooms.Count}  Levels={planet.Layout.Levels.Count}  " +
-            $"Dug tiles={dugAtZ}  Stairs={stairsAtZ}{levelMatch}");
+            $"Dug tiles={dugAtZ}  Stairs={stairsAtZ}{levelMatch}{zoomLabel}");
+    }
+
+    private void SetPixelSafe(Color[] pixels, int x, int y, Color color)
+    {
+        if (x >= 0 && x < PreviewResolution && y >= 0 && y < PreviewResolution)
+            pixels[y * PreviewResolution + x] = color;
     }
 
     private Texture2D CreateBlankTexture(int w, int h)
@@ -1220,9 +1469,7 @@ public sealed class DungeonGenerationScene : BaseScene
         _tJunctionSlider?.SetValue(preset.TJunctionPercent);
         _rightTurnSlider?.SetValue(preset.RightTurnPercent);
         _leftTurnSlider?.SetValue(preset.LeftTurnPercent);
-        _corridorToStairsSlider?.SetValue(preset.CorridorToStairsPercent);
         _deadEndSlider?.SetValue(preset.DeadEndPercent);
-        _roomStairsChanceSlider?.SetValue(preset.RoomStairsChancePercent);
         _minDoorsPerCorridorSlider?.SetValue(preset.MinDoorsPerCorridor);
         _maxDoorsPerCorridorSlider?.SetValue(preset.MaxDoorsPerCorridor);
         _minDoorsPerRoomSlider?.SetValue(preset.MinDoorsPerRoom);

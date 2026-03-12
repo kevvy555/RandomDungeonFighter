@@ -50,9 +50,7 @@ public sealed class DungeonGenerationPreset
     public int TJunctionPercent { get; set; } = 20;
     public int RightTurnPercent { get; set; } = 15;
     public int LeftTurnPercent { get; set; } = 15;
-    public int CorridorToStairsPercent { get; set; } = 15;
     public int DeadEndPercent { get; set; } = 15;
-    public int RoomStairsChancePercent { get; set; } = 10;
 
     // Door parameters
     public int MinDoorsPerCorridor { get; set; }

@@ -25,7 +25,7 @@ public sealed class DungeonPreviewData
     /// Computes the density values for a horizontal Z-slice cross-section of the given planet.
     /// Returns a flat array (row-major) of size <paramref name="resolution"/> × <paramref name="resolution"/>.
     /// Density conventions match <c>ApplyZSliceToMap</c>:
-    ///   -6 = door, -5 = corridor, -4 = room, -3 = stairs, -2 = shaft, -1 = dug floor, +1 = solid rock, +2 = void (outside sphere).
+    ///   -7 = junction, -6 = door, -5 = corridor, -4 = room, -3 = stairs, -2 = shaft, -1 = dug floor, +1 = solid rock, +2 = void (outside sphere).
     /// Also outputs the world-space origin (minWorldX, minWorldY) and tile size for rendering.
     /// </summary>
     public float[] ComputeZSlice(
@@ -86,6 +86,8 @@ public sealed class DungeonPreviewData
                     density[y * resolution + x] = -5f;
                 else if (digState.IsRoom(tileAbsX, tileAbsY, absZ))
                     density[y * resolution + x] = -4f;
+                else if (digState.IsJunction(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -7f;
                 else if (digState.IsDug(tileAbsX, tileAbsY, absZ))
                     density[y * resolution + x] = -1f;
                 else
@@ -95,6 +97,160 @@ public sealed class DungeonPreviewData
 
         return density;
     }
+
+    /// <summary>
+    /// Computes a Z-slice over an arbitrary viewport defined by a world-space centre and visible diameter.
+    /// Used by the preview panel when zoom / pan are active.
+    /// Same density conventions as the primary overload.
+    /// </summary>
+    public float[] ComputeZSlice(
+        int planetIndex, long absZ, int resolution,
+        double viewCenterX, double viewCenterY, double viewDiameter)
+    {
+        var density = new float[resolution * resolution];
+
+        if (planetIndex < 0 || planetIndex >= Planets.Count)
+        {
+            Array.Fill(density, 2f);
+            return density;
+        }
+
+        var planet = Planets[planetIndex];
+        var sphere = planet.Shape;
+        var digState = planet.DigState;
+        var R = sphere.Radius;
+
+        var tileSize = viewDiameter / resolution;
+        var minWorldX = viewCenterX - viewDiameter / 2;
+        var minWorldY = viewCenterY - viewDiameter / 2;
+
+        var worldZ = absZ / (double)SegmentSize;
+        var dz = worldZ - sphere.CenterZ;
+        var xyRadiusSq = R * R - dz * dz;
+
+        for (var y = 0; y < resolution; y++)
+        for (var x = 0; x < resolution; x++)
+        {
+            var worldX = minWorldX + (x + 0.5) * tileSize;
+            var worldY = minWorldY + (y + 0.5) * tileSize;
+            var dx = worldX - sphere.CenterX;
+            var dy = worldY - sphere.CenterY;
+            var insideSphere = xyRadiusSq > 0 && (dx * dx + dy * dy) <= xyRadiusSq;
+
+            if (!insideSphere)
+            {
+                density[y * resolution + x] = 2f;
+            }
+            else
+            {
+                var tileAbsX = (long)Math.Floor(worldX * SegmentSize);
+                var tileAbsY = (long)Math.Floor(worldY * SegmentSize);
+
+                if (digState.IsStairs(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -3f;
+                else if (digState.IsShaft(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -2f;
+                else if (digState.IsDoor(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -6f;
+                else if (digState.IsCorridor(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -5f;
+                else if (digState.IsRoom(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -4f;
+                else if (digState.IsJunction(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -7f;
+                else if (digState.IsDug(tileAbsX, tileAbsY, absZ))
+                    density[y * resolution + x] = -1f;
+                else
+                    density[y * resolution + x] = 1f;
+            }
+        }
+
+        return density;
+    }
+
+    /// <summary>
+    /// Computes the <see cref="VoxelTileType"/> for each pixel in a Z-slice viewport,
+    /// with full junction subtype resolution.
+    /// Use this instead of <c>ComputeZSlice</c> when game-accurate colors are needed.
+    /// </summary>
+    public VoxelTileType[] ComputeZSliceTileTypes(
+        int planetIndex, long absZ, int resolution,
+        double viewCenterX, double viewCenterY, double viewDiameter)
+    {
+        var types = new VoxelTileType[resolution * resolution];
+
+        if (planetIndex < 0 || planetIndex >= Planets.Count)
+        {
+            Array.Fill(types, VoxelTileType.OutsideSphere);
+            return types;
+        }
+
+        var planet = Planets[planetIndex];
+        var sphere = planet.Shape;
+        var digState = planet.DigState;
+        var R = sphere.Radius;
+
+        var tileSize = viewDiameter / resolution;
+        var minWorldX = viewCenterX - viewDiameter / 2;
+        var minWorldY = viewCenterY - viewDiameter / 2;
+
+        var worldZ = absZ / (double)SegmentSize;
+        var dz = worldZ - sphere.CenterZ;
+        var xyRadiusSq = R * R - dz * dz;
+
+        for (var y = 0; y < resolution; y++)
+        for (var x = 0; x < resolution; x++)
+        {
+            var worldX = minWorldX + (x + 0.5) * tileSize;
+            var worldY = minWorldY + (y + 0.5) * tileSize;
+            var dx = worldX - sphere.CenterX;
+            var dy = worldY - sphere.CenterY;
+            var insideSphere = xyRadiusSq > 0 && (dx * dx + dy * dy) <= xyRadiusSq;
+
+            if (!insideSphere)
+            {
+                types[y * resolution + x] = VoxelTileType.OutsideSphere;
+                continue;
+            }
+
+            var tileAbsX = (long)Math.Floor(worldX * SegmentSize);
+            var tileAbsY = (long)Math.Floor(worldY * SegmentSize);
+
+            VoxelTileType tileType;
+            if (digState.IsStairs(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Stairs;
+            else if (digState.IsShaft(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Shaft;
+            else if (digState.IsDoor(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Door;
+            else if (digState.IsCorridor(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Corridor;
+            else if (digState.IsRoom(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Room;
+            else if (digState.IsJunction(tileAbsX, tileAbsY, absZ))
+                tileType = JunctionSubtypeToTileType(digState.GetJunctionSubtype(tileAbsX, tileAbsY, absZ));
+            else if (digState.IsDug(tileAbsX, tileAbsY, absZ))
+                tileType = VoxelTileType.Floor;
+            else
+                tileType = VoxelTileType.Rock;
+
+            types[y * resolution + x] = tileType;
+        }
+
+        return types;
+    }
+
+    private static VoxelTileType JunctionSubtypeToTileType(byte subtype) => subtype switch
+    {
+        0 => VoxelTileType.JunctionCross,
+        1 => VoxelTileType.JunctionT,
+        2 => VoxelTileType.JunctionRight,
+        3 => VoxelTileType.JunctionLeft,
+        5 => VoxelTileType.JunctionDeadEnd,
+        6 => VoxelTileType.JunctionEntrance,
+        7 => VoxelTileType.JunctionRoomStairs,
+        _ => VoxelTileType.JunctionStairs, // 4=CorridorToStairsTop, 8=CorridorToStairsBottom
+    };
 
     /// <summary>
     /// Returns the minimum and maximum absolute Z values that contain any dug content

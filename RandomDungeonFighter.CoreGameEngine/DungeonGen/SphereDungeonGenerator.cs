@@ -85,92 +85,72 @@ public static class SphereDungeonGenerator
         CarveSurfaceVoxels(sphere, segSize, digState, layout, di,
             normal.Phi, normal.Theta, normal.Nx, normal.Ny, normal.Nz);
 
-        // Compute the first level Z at one spacing below/above the surface
+        // Level 0 starts at or near the surface Z — generation starts right at
+        // the entrance. If the cross-section at surfaceAbsZ is too narrow for
+        // structures, step Z toward the sphere center until there's enough room.
+        var surfaceWorldX = sphere.CenterX + sphere.Radius * normal.Nx;
+        var surfaceWorldY = sphere.CenterY + sphere.Radius * normal.Ny;
         var surfaceWorldZ = sphere.CenterZ + sphere.Radius * normal.Nz;
         var surfaceAbsZ = (long)Math.Round(surfaceWorldZ * segSize);
+        surfaceAbsZ = Math.Clamp(surfaceAbsZ, minAbsZ, maxAbsZ);
 
-        // Clamp the starting Z to the valid range so TryComputeNextLevel steps from a valid position
-        var clampedStartZ = Math.Clamp(surfaceAbsZ, minAbsZ, maxAbsZ);
+        var centerAbsZ = (long)Math.Round(sphere.CenterZ * segSize);
+        var zStep = surfaceAbsZ < centerAbsZ ? 1L : -1L;
+        var level0AbsZ = surfaceAbsZ;
+        double xyRadiusTiles = 0;
 
-        var firstSpacing = config.MaxLevelSpacing > config.MinLevelSpacing
-            ? rng.Next(Math.Max(1, config.MinLevelSpacing), config.MaxLevelSpacing + 1)
-            : Math.Max(1, config.MinLevelSpacing);
-
-        var firstLevel = DungeonLevelGenerator.TryComputeNextLevel(
-            sphere, segSize, clampedStartZ, minAbsZ, maxAbsZ,
-            firstSpacing, di, 0, allocation);
-
-        if (firstLevel == null)
+        // Minimum cross-section needed: enough for the boundary margin plus
+        // a corridor width on each side so structures can actually be placed.
+        var minCrossSection = BoundaryMargin + Math.Max(4, config.MaxRoomSize + 2);
+        for (var attempt = 0; attempt < 128; attempt++)
         {
-            // Try placing the level directly at the clamped start Z
-            var worldZ = clampedStartZ / (double)segSize;
-            var dz = worldZ - sphere.CenterZ;
-            var xyRadiusSq = sphere.Radius * sphere.Radius - dz * dz;
-            if (xyRadiusSq <= 0) return;
-            var xyRadiusTiles = Math.Sqrt(xyRadiusSq) * segSize;
-            if (xyRadiusTiles < BoundaryMargin + 4) return;
-            firstLevel = new SphereDungeonLayout.LevelInfo(0, clampedStartZ, worldZ, xyRadiusTiles, di);
+            var wz = level0AbsZ / (double)segSize;
+            var dzC = wz - sphere.CenterZ;
+            var rSq = sphere.Radius * sphere.Radius - dzC * dzC;
+            if (rSq > 0)
+            {
+                xyRadiusTiles = Math.Sqrt(rSq) * segSize;
+                if (xyRadiusTiles >= minCrossSection) break;
+            }
+            level0AbsZ += zStep;
+            if (level0AbsZ < minAbsZ || level0AbsZ > maxAbsZ) break;
         }
 
-        var level0 = firstLevel.Value;
+        if (xyRadiusTiles < BoundaryMargin + 4) return;
+
+        var worldZ = level0AbsZ / (double)segSize;
+        var level0 = new SphereDungeonLayout.LevelInfo(0, level0AbsZ, worldZ, xyRadiusTiles, di);
         layout.Levels.Add(level0);
 
-        // Project surface normal onto XY plane to determine entrance direction
+        // Inward direction (toward sphere center) — the dungeon grows inward
         var xyLen = Math.Sqrt(normal.Nx * normal.Nx + normal.Ny * normal.Ny);
         var nxNorm = xyLen > 1e-10 ? normal.Nx / xyLen : 1.0;
         var nyNorm = xyLen > 1e-10 ? normal.Ny / xyLen : 0.0;
-
-        // Inward direction (toward sphere center) is opposite the surface normal
         var inwardDir = Math.Abs(nxNorm) >= Math.Abs(nyNorm)
             ? (nxNorm >= 0 ? CardinalDirection.West : CardinalDirection.East)
             : (nyNorm >= 0 ? CardinalDirection.North : CardinalDirection.South);
 
-        // Entrance position: project surface XY into the level
-        var surfaceWorldX = sphere.CenterX + sphere.Radius * normal.Nx;
-        var surfaceWorldY = sphere.CenterY + sphere.Radius * normal.Ny;
-        var centerAbsX = (long)Math.Floor(sphere.CenterX * segSize);
-        var centerAbsY = (long)Math.Floor(sphere.CenterY * segSize);
-        var entranceX = (long)Math.Round(surfaceWorldX * segSize);
-        var entranceY = (long)Math.Round(surfaceWorldY * segSize);
+        // Entrance is right at the sphere surface. Structures that don't fit
+        // at the edge will simply fail IsFootprintValid and the generator will
+        // try another structure — the existing retry logic handles this naturally.
+        var entranceAbsX = (long)Math.Round(surfaceWorldX * segSize);
+        var entranceAbsY = (long)Math.Round(surfaceWorldY * segSize);
 
-        // Clamp entrance to stay well within the cross-section so structures
-        // can be placed around the entrance junction (50% of radius leaves room
-        // for the junction footprint and initial corridors).
-        var clampDx = entranceX - centerAbsX;
-        var clampDy = entranceY - centerAbsY;
-        var clampDist = Math.Sqrt((double)(clampDx * clampDx + clampDy * clampDy));
-        var maxDist = Math.Max(BoundaryMargin + 1, level0.CrossSectionRadiusTiles * 0.5);
-        if (clampDist > maxDist)
-        {
-            entranceX = centerAbsX + (long)Math.Round(clampDx / clampDist * maxDist);
-            entranceY = centerAbsY + (long)Math.Round(clampDy / clampDist * maxDist);
-        }
+        // The entrance direction passed to Generate is the "incoming" direction —
+        // where the player enters from (the surface, outward). The junction's
+        // forward output will be opposite of incoming, i.e. inward toward the
+        // sphere center, which is where the dungeon should grow.
+        var outwardDir = PlacementGrid.Opposite(inwardDir);
 
-        // Carve surface-to-first-level staircase if the first level isn't at the surface
-        var surfaceAbsX = (long)Math.Floor(surfaceWorldX * segSize);
-        var surfaceAbsY = (long)Math.Floor(surfaceWorldY * segSize);
-        if (surfaceAbsZ != level0.AbsZ)
-        {
-            var upperZ = Math.Max(surfaceAbsZ, level0.AbsZ);
-            var lowerZ = Math.Min(surfaceAbsZ, level0.AbsZ);
-            var entryWidth = rng.Next(
-                Math.Max(1, config.MinCorridorWidth),
-                Math.Max(2, config.MaxCorridorWidth + 1));
-            StairGenerator.CarveStaircase(
-                sphere, segSize, digState, allocation,
-                surfaceAbsZ >= level0.AbsZ ? surfaceAbsX : entranceX,
-                surfaceAbsZ >= level0.AbsZ ? surfaceAbsY : entranceY,
-                upperZ, lowerZ,
-                entryWidth, inwardDir, JunctionType.DungeonEntranceStairs);
-        }
-
-        // Generate the entire dungeon recursively from level 0
+        // Generate the entire dungeon starting right at the surface entry.
+        // The first structure placed will be the dungeon entrance junction,
+        // then corridors/rooms/stairs grow naturally from there.
         var remainingLevels = Math.Max(0, dungeonLevelCount - 1);
         var levelGen = new DungeonLevelGenerator(
             sphere, config, segSize, rng, digState, layout, allocation,
             level0, di, remainingLevels, minAbsZ, maxAbsZ);
 
-        levelGen.Generate(entranceX, entranceY, inwardDir);
+        levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
 
         // Count final rooms and levels
         var totalRooms = layout.Rooms.Count(r => r.DungeonIndex == di);
