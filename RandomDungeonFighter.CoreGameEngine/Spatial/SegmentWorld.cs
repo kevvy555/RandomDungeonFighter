@@ -66,8 +66,31 @@ public sealed class SegmentWorld
 
     public bool IsWalkable(float x, float y)
     {
+        // Reject wall tiles immediately — the bilinear distance field is
+        // continuous across floor/wall boundaries and can report high distance
+        // values even inside wall tiles (especially when approaching from
+        // the floor side going north or west).  This prevents clipping.
+        var tileX = (int)MathF.Floor(x);
+        var tileY = (int)MathF.Floor(y);
+        if (tileX < 0 || tileX >= Map.Width || tileY < 0 || tileY >= Map.Height)
+            return false;
+        if (Map.Sample(tileX, tileY) > 0)
+            return false;
+
         var dist = SampleDistanceToWall(x, y);
-        return dist > Player.CollisionRadius;
+        if (dist > Player.CollisionRadius)
+            return true;
+
+        // The bilinear distance field underestimates at floor tiles surrounded
+        // by walls on multiple sides (dead ends, stair bottoms, sphere-edge
+        // entrances) because neighbouring wall tiles contribute 0 to the blend.
+        // Fall back to a tile-bounds check: if the player centre is within a
+        // floor tile and stays a collision-radius margin from each edge, allow it.
+        var tx = x - tileX;
+        var ty = y - tileY;
+        var margin = Player.CollisionRadius;
+        return tx >= margin && tx <= 1f - margin
+            && ty >= margin && ty <= 1f - margin;
     }
 
     public bool TryMove(float dx, float dy)

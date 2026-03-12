@@ -95,7 +95,7 @@ public sealed class DungeonGameScene : BaseScene
     private const float MaxTileSize = 200f;
     private const float ZoomStep = 4f;
     private const float CameraSmoothing = 8f;
-    private float _playerSizeMultiplier = 2;
+    private float _playerSizeMultiplier = 1;
 
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
