@@ -179,8 +179,10 @@ public sealed class DungeonGenerationScene : BaseScene
     // Spacing and placement sliders and labels
     private FineSlider _minStructureSpacingSlider;
     private FineSlider _maxPlacementAttemptsSlider;
+    private FineSlider _stairChanceSlider;
     private Label _minStructureSpacingValue;
     private Label _maxPlacementAttemptsValue;
+    private Label _stairChanceValue;
     private TextField _dungeonSeedField;
 
     // Preset UI and state
@@ -399,13 +401,13 @@ public sealed class DungeonGenerationScene : BaseScene
 
         var mainTable = stage.AddElement(new Table());
         mainTable.SetFillParent(true);
-        mainTable.Top().Pad(8);
+        mainTable.Top().Pad(8).PadLeft(12).PadRight(12);
 
         // ===== TITLE =====
         var titleRow = new Table();
         titleRow.Add(new Label("UNIVERSE GENERATION", _font48Style)).SetExpandX();
         mainTable.Add(titleRow).SetExpandX().Fill();
-        mainTable.Row().SetPadTop(5);
+        mainTable.Row().SetPadTop(4);
 
         // ===== CONTENT ROW: 25% settings | 25% settings | 50% preview =====
         var contentRow = new Table();
@@ -414,43 +416,49 @@ public sealed class DungeonGenerationScene : BaseScene
         contentRow.Add(leftPanel).SetExpandY().Fill().Width(Value.PercentWidth(0.25f, mainTable));
 
         var middlePanel = CreateMiddlePanel(skin, mainBorder);
-        contentRow.Add(middlePanel).SetExpandY().Fill().Width(Value.PercentWidth(0.25f, mainTable)).SetPadLeft(8);
+        contentRow.Add(middlePanel).SetExpandY().Fill().Width(Value.PercentWidth(0.25f, mainTable)).SetPadLeft(7);
 
         var rightPanel = CreatePreviewPanel(skin, mainBorder, buttonStyle);
-        contentRow.Add(rightPanel).SetExpandX().SetExpandY().Fill().SetPadLeft(8);
+        contentRow.Add(rightPanel).SetExpandX().SetExpandY().Fill().SetPadLeft(7);
 
         mainTable.Add(contentRow).Expand().Fill();
-        mainTable.Row().SetPadTop(8);
+        mainTable.Row().SetPadTop(7);
 
         // ===== BUTTON BAR =====
         var buttonBar = new Table();
 
         var backButton = new AtlasTextButton("Back", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        backButton.SetTextPadding(8f, 2f);
         backButton.OnClicked += _ => _onCancel();
-        buttonBar.Add(backButton).SetMinWidth(200).SetMinHeight(60).Left().SetPadRight(20);
+        buttonBar.Add(backButton).SetMinWidth(200).Left().SetPadRight(20);
 
         var previewButton = new AtlasTextButton("Preview", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        previewButton.SetTextPadding(8f, 2f);
         previewButton.OnClicked += _ => RunPreview();
-        buttonBar.Add(previewButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+        buttonBar.Add(previewButton).SetMinWidth(200).SetPadRight(20);
 
         var inspectButton = new AtlasTextButton("Inspect", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        inspectButton.SetTextPadding(8f, 2f);
         inspectButton.OnClicked += _ => ShowLayoutInspector();
-        buttonBar.Add(inspectButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+        buttonBar.Add(inspectButton).SetMinWidth(200).SetPadRight(20);
 
         if (_onExplore3D != null)
         {
             var explore3dButton = new AtlasTextButton("Explore 3D", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            explore3dButton.SetTextPadding(8f, 2f);
             explore3dButton.OnClicked += _ => Launch3DExplore();
-            buttonBar.Add(explore3dButton).SetMinWidth(200).SetMinHeight(60).SetPadRight(20);
+            buttonBar.Add(explore3dButton).SetMinWidth(200).SetPadRight(20);
         }
 
         var exploreButton = new AtlasTextButton("Explore Planet", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        exploreButton.SetTextPadding(8f, 2f);
         exploreButton.OnClicked += _ => StartOnCelestialBody();
-        buttonBar.Add(exploreButton).SetMinWidth(250).SetMinHeight(60).SetExpandX().Right().SetPadRight(20);
+        buttonBar.Add(exploreButton).SetMinWidth(250).SetExpandX().Right().SetPadRight(20);
 
         var startButton = new AtlasTextButton("Start Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        startButton.SetTextPadding(8f, 2f);
         startButton.OnClicked += _ => StartGame();
-        buttonBar.Add(startButton).SetMinWidth(250).SetMinHeight(60).Right();
+        buttonBar.Add(startButton).SetMinWidth(250).Right();
 
         mainTable.Add(buttonBar).SetExpandX().Fill();
     }
@@ -465,7 +473,7 @@ public sealed class DungeonGenerationScene : BaseScene
         scroll.SetScrollingDisabled(true, false);
 
         var box = new Table();
-        box.Pad(10).PadTop(15);
+        box.Pad(9).PadTop(14);
         if (border != null) box.SetBackground(border);
         box.Top().Left();
 
@@ -487,8 +495,9 @@ public sealed class DungeonGenerationScene : BaseScene
         presetSelectRow.Add(_presetSelectBox).SetMinWidth(220).Left().SetPadRight(8);
 
         var deletePresetBtn = new AtlasTextButton("Delete", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        deletePresetBtn.SetTextPadding(8f, 2f);
         deletePresetBtn.OnClicked += _ => DeleteSelectedPreset();
-        presetSelectRow.Add(deletePresetBtn).SetMinWidth(100).SetMinHeight(50).Left();
+        presetSelectRow.Add(deletePresetBtn).SetMinWidth(100).Left();
 
         box.Add(presetSelectRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
@@ -500,8 +509,9 @@ public sealed class DungeonGenerationScene : BaseScene
         presetAddRow.Add(_presetNameField).Width(220).Left().SetPadRight(8);
 
         var addPresetBtn = new AtlasTextButton("Add Preset", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        addPresetBtn.SetTextPadding(8f, 2f);
         addPresetBtn.OnClicked += _ => AddPreset();
-        presetAddRow.Add(addPresetBtn).SetMinWidth(130).SetMinHeight(50).Left();
+        presetAddRow.Add(addPresetBtn).SetMinWidth(130).Left();
 
         box.Add(presetAddRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(10);
@@ -644,7 +654,7 @@ public sealed class DungeonGenerationScene : BaseScene
         scroll.SetScrollingDisabled(true, false);
 
         var box = new Table();
-        box.Pad(10).PadTop(15);
+        box.Pad(9).PadTop(14);
         if (border != null) box.SetBackground(border);
         box.Top().Left();
 
@@ -792,14 +802,20 @@ public sealed class DungeonGenerationScene : BaseScene
         _dungeonSeedField.SetMaxLength(12);
         seedRow.Add(_dungeonSeedField).Width(140).SetPadRight(8);
         var regenSeedBtn = new AtlasTextButton("Regen", _buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
+        regenSeedBtn.SetTextPadding(8f, 2f);
         regenSeedBtn.OnClicked += _ =>
         {
             var newSeed = Environment.TickCount;
             _controller.SetDungeonSeed(newSeed);
             _dungeonSeedField?.SetText(newSeed.ToString());
         };
-        seedRow.Add(regenSeedBtn).SetMinWidth(80).SetMinHeight(40).Left();
+        seedRow.Add(regenSeedBtn).SetMinWidth(80).Left();
         box.Add(seedRow).SetExpandX().Fill().Left();
+
+        // Stair chance slider
+        box.Row().SetPadTop(4);
+        AddSliderRow(box, sliderStyle, "Stair Chance %", _controller.StairChancePercent, 1, 100,
+            v => _controller.SetStairChancePercent((int)v), out _stairChanceValue, out _stairChanceSlider);
 
         scroll.SetWidget(box);
         var wrapper2 = new Table();
@@ -814,7 +830,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private Table CreatePreviewPanel(Skin skin, NinePatchDrawable border, TextButtonStyle buttonStyle)
     {
         var box = new Table();
-        box.Pad(10).PadTop(15);
+        box.Pad(9).PadTop(14);
         if (border != null) box.SetBackground(border);
         box.Top();
 
@@ -837,14 +853,14 @@ public sealed class DungeonGenerationScene : BaseScene
         controlsRow.Add(_planetSelectBox).SetMinWidth(200).Left().SetPadRight(20);
 
         _downBtn = new AtlasTextButton("Down", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
-        _downBtn.SetTextPadding(8f, 4f);
+        _downBtn.SetTextPadding(8f, 2f);
         _downBtn.OnClicked += _ => StepZ(-1);
-        controlsRow.Add(_downBtn).SetMinWidth(100).SetMinHeight(40).Left().SetPadRight(8);
+        controlsRow.Add(_downBtn).SetMinWidth(100).Left().SetPadRight(8);
 
         _upBtn = new AtlasTextButton("Up", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
-        _upBtn.SetTextPadding(8f, 4f);
+        _upBtn.SetTextPadding(8f, 2f);
         _upBtn.OnClicked += _ => StepZ(1);
-        controlsRow.Add(_upBtn).SetMinWidth(100).SetMinHeight(40).Left().SetPadRight(12);
+        controlsRow.Add(_upBtn).SetMinWidth(100).Left().SetPadRight(12);
 
         _previewZLabel = new Label("Z: -", _font22Style);
         _previewZLabel.SetColor(Color.Yellow);
@@ -866,9 +882,9 @@ public sealed class DungeonGenerationScene : BaseScene
         dungeonRow.Add(_dungeonSelectBox).SetMinWidth(200).Left().SetPadRight(20);
 
         var resetViewBtn = new AtlasTextButton("Reset View", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
-        resetViewBtn.SetTextPadding(8f, 4f);
+        resetViewBtn.SetTextPadding(8f, 2f);
         resetViewBtn.OnClicked += _ => ResetPreviewView();
-        dungeonRow.Add(resetViewBtn).SetMinWidth(120).SetMinHeight(40).Left();
+        dungeonRow.Add(resetViewBtn).SetMinWidth(120).Left();
 
         box.Add(dungeonRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
@@ -1481,6 +1497,7 @@ public sealed class DungeonGenerationScene : BaseScene
         _maxPolygonVerticesSlider?.SetValue(preset.MaxPolygonVertices);
         _minStructureSpacingSlider?.SetValue(preset.MinimumStructureSpacing);
         _maxPlacementAttemptsSlider?.SetValue(preset.MaxPlacementAttempts);
+        _stairChanceSlider?.SetValue(preset.StairChancePercent);
         _dungeonSeedField?.SetText(preset.DungeonSeed.ToString());
         UpdateJunctionTotal();
     }

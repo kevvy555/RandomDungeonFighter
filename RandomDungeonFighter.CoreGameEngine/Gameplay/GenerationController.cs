@@ -110,6 +110,9 @@ public sealed class GenerationController
     public int MinPolygonVertices { get; private set; } = 5;
     public int MaxPolygonVertices { get; private set; } = 12;
 
+    // Stair generation
+    public int StairChancePercent { get; private set; } = 15;
+
     // Spacing and placement
     public int MinimumStructureSpacing { get; private set; } = 2;
     public int MaxPlacementAttempts { get; private set; } = 20;
@@ -303,6 +306,7 @@ public sealed class GenerationController
     public void SetMinimumStructureSpacing(int value) => MinimumStructureSpacing = Math.Clamp(value, MinStructureSpacingValue, MaxStructureSpacingValue);
     public void SetMaxPlacementAttempts(int value) => MaxPlacementAttempts = Math.Clamp(value, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
     public void SetDungeonSeed(int value) => DungeonSeed = value;
+    public void SetStairChancePercent(int value) => StairChancePercent = Math.Clamp(value, 1, 100);
 
     public void SetMinPlanetSize(int value)
     {
@@ -465,6 +469,7 @@ public sealed class GenerationController
             MinimumStructureSpacing: MinimumStructureSpacing,
             MaxPlacementAttempts: MaxPlacementAttempts,
             DungeonSeed: DungeonSeed,
+            StairChancePercent: StairChancePercent,
             MinLevel: MinLevel,
             MaxLevel: MaxLevel,
             MinSegments: MinSegments,
@@ -589,6 +594,7 @@ public sealed class GenerationController
         MinimumStructureSpacing = MinimumStructureSpacing,
         MaxPlacementAttempts = MaxPlacementAttempts,
         DungeonSeed = DungeonSeed,
+        StairChancePercent = StairChancePercent,
     };
 
     /// <summary>
@@ -646,6 +652,7 @@ public sealed class GenerationController
         MinimumStructureSpacing = Math.Clamp(preset.MinimumStructureSpacing, MinStructureSpacingValue, MaxStructureSpacingValue);
         MaxPlacementAttempts = Math.Clamp(preset.MaxPlacementAttempts, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
         DungeonSeed = preset.DungeonSeed;
+        StairChancePercent = Math.Clamp(preset.StairChancePercent, 1, 100);
 
         // Bypass sentinels: set non-zero values so RecalculateDerivedBounds doesn't default to full range
         MinLevel = 1;

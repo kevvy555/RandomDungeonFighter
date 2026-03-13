@@ -145,10 +145,16 @@ public static class SphereDungeonGenerator
         // Generate the entire dungeon starting right at the surface entry.
         // The first structure placed will be the dungeon entrance junction,
         // then corridors/rooms/stairs grow naturally from there.
+        // Lock the Z direction for the entire dungeon: entrances above the
+        // sphere center grow downward (-1), entrances below grow upward (+1).
+        // This direction is passed through all child level generators so it
+        // never reverses mid-dungeon, preventing level overlap/duplication.
+        var zDirection = level0AbsZ < centerAbsZ ? 1 : -1;
+
         var remainingLevels = Math.Max(0, dungeonLevelCount - 1);
         var levelGen = new DungeonLevelGenerator(
             sphere, config, segSize, rng, digState, layout, allocation,
-            level0, di, remainingLevels, minAbsZ, maxAbsZ);
+            level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection);
 
         levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
 

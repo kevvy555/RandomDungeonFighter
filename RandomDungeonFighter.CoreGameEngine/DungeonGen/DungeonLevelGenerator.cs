@@ -35,6 +35,7 @@ public sealed class DungeonLevelGenerator
     private bool _stairPlaced;
     private readonly long _minAbsZ;
     private readonly long _maxAbsZ;
+    private readonly int _zDirection;
     private bool _canGenerateStairs => _remainingLevels > 0 && !_stairPlaced;
 
     private readonly List<PlacedCorridor> _corridors = [];
@@ -49,7 +50,8 @@ public sealed class DungeonLevelGenerator
         SphereRegionShape sphere, SessionConfig config, int segSize,
         Random rng, VoxelDigState digState, SphereDungeonLayout layout,
         SegmentAllocation allocation, SphereDungeonLayout.LevelInfo level,
-        int dungeonIndex, int remainingLevels, long minAbsZ, long maxAbsZ)
+        int dungeonIndex, int remainingLevels, long minAbsZ, long maxAbsZ,
+        int zDirection = 0)
     {
         _sphere = sphere;
         _config = config;
@@ -63,6 +65,7 @@ public sealed class DungeonLevelGenerator
         _remainingLevels = remainingLevels;
         _minAbsZ = minAbsZ;
         _maxAbsZ = maxAbsZ;
+        _zDirection = zDirection;
         _grid = new PlacementGrid(config.MinimumStructureSpacing);
         _maxRooms = config.RoomCount;
         _minRooms = config.MinRoomCount;
@@ -338,7 +341,7 @@ public sealed class DungeonLevelGenerator
         var nextLevelIndex = _level.Index + 1;
         var nextLevel = TryComputeNextLevel(
             _sphere, _segSize, _level.AbsZ, _minAbsZ, _maxAbsZ,
-            spacing, _dungeonIndex, nextLevelIndex, _allocation);
+            spacing, _dungeonIndex, nextLevelIndex, _allocation, _zDirection);
 
         if (nextLevel == null) return;
 
@@ -361,9 +364,10 @@ public sealed class DungeonLevelGenerator
             job.AbsX, job.AbsY,
             upperZ, lowerZ,
             job.CorridorWidth, job.Direction, job.StairOrigin));
-        _digState.RegisterStructure(stairsId, new StructureDisplayInfo("Stairs", [
+        _digState.RegisterStructure(stairsId, new StructureDisplayInfo($"Stairs ({job.StairOrigin})", [
             ("Dungeon Index", $"{_dungeonIndex}"),
             ("Level Index", $"{_level.Index}"),
+            ("Origin", $"{job.StairOrigin}"),
             ("Width", $"{job.CorridorWidth}"),
             ("Start", $"({job.AbsX}, {job.AbsY})"),
             ("Upper Z", $"{upperZ}"),
@@ -382,7 +386,7 @@ public sealed class DungeonLevelGenerator
         var childGen = new DungeonLevelGenerator(
             _sphere, _config, _segSize, _rng, _digState, _layout,
             _allocation, next, _dungeonIndex,
-            _remainingLevels - 1, _minAbsZ, _maxAbsZ);
+            _remainingLevels - 1, _minAbsZ, _maxAbsZ, _zDirection);
         childGen.Generate(bottomX, bottomY, entranceDir, isSurfaceEntrance: false);
     }
 
@@ -486,9 +490,10 @@ public sealed class DungeonLevelGenerator
         _junctions.Add(junction);
 
         _layout.Junctions.Add(new SphereDungeonLayout.JunctionInfo(_level.Index, centerX, centerY, size, type, _dungeonIndex));
-        _digState.RegisterStructure(id, new StructureDisplayInfo("Junction", [
+        _digState.RegisterStructure(id, new StructureDisplayInfo($"Junction ({type})", [
             ("Dungeon Index", $"{_dungeonIndex}"),
             ("Level Index", $"{_level.Index}"),
+            ("Type", $"{type}"),
             ("Direction", $"{incoming}"),
         ]));
         return junction;
@@ -923,7 +928,10 @@ public sealed class DungeonLevelGenerator
     private const int BoundaryMargin = 4;
 
     /// <summary>
-    /// Computes the next level's Z position by stepping toward the sphere center.
+    /// Computes the next level's Z position by stepping in the given Z direction.
+    /// The direction is determined once when the dungeon is created (based on
+    /// whether the entrance is above or below the sphere center) and is kept
+    /// consistent for all subsequent levels to prevent overlap.
     /// Returns null if the candidate Z is outside the valid range or has an
     /// insufficient cross-section.
     /// </summary>
@@ -931,12 +939,9 @@ public sealed class DungeonLevelGenerator
         SphereRegionShape sphere, int segSize,
         long currentAbsZ, long minAbsZ, long maxAbsZ,
         int spacing, int dungeonIndex, int levelIndex,
-        SegmentAllocation allocation)
+        SegmentAllocation allocation, int zDirection)
     {
-        var centerAbsZ = (long)Math.Round(sphere.CenterZ * segSize);
-        var nextAbsZ = currentAbsZ < centerAbsZ
-            ? currentAbsZ + spacing
-            : currentAbsZ - spacing;
+        var nextAbsZ = currentAbsZ + (long)zDirection * spacing;
 
         if (nextAbsZ < minAbsZ || nextAbsZ > maxAbsZ)
             return null;

@@ -69,6 +69,7 @@ public sealed class DungeonGenerationPreset
     public int MinimumStructureSpacing { get; set; } = 2;
     public int MaxPlacementAttempts { get; set; } = 20;
     public int DungeonSeed { get; set; }
+    public int StairChancePercent { get; set; } = 15;
 }
 
 public sealed class DungeonPresetsDocument
