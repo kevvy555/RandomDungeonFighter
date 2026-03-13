@@ -269,7 +269,7 @@ public sealed class PlacementGrid
             JunctionType.DeadEnd => [],
             JunctionType.DungeonEntranceStairs => [forward],
             JunctionType.RoomStairs => [],          // stairs inside room
-            JunctionType.CorridorToStairsBottom => [],  // bottom of staircase
+            JunctionType.CorridorToStairsBottom => [forward],  // bottom landing grows the next level forward
             _ => []
         };
     }

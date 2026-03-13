@@ -81,7 +81,13 @@ public sealed class DungeonLevelGenerator
     /// <summary>
     /// Generates the level starting from the given entrance position and direction.
     /// </summary>
-    public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir)
+    /// <param name="isSurfaceEntrance">
+    /// <c>true</c> for the first level of a dungeon (the one connected to the
+    /// planet surface). Child levels reached via staircases pass <c>false</c> so
+    /// that their landing junction is marked <see cref="JunctionType.CorridorToStairsBottom"/>
+    /// instead of <see cref="JunctionType.DungeonEntranceStairs"/>.
+    /// </param>
+    public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true)
     {
         // Place entrance junction — try the random size first, then fall back
         // to smaller sizes and nudge inward if the position is near the sphere
@@ -90,6 +96,12 @@ public sealed class DungeonLevelGenerator
             Math.Max(1, _config.MinCorridorWidth),
             Math.Max(2, _config.MaxCorridorWidth + 1));
         var entranceSize = corridorWidth;
+
+        // Surface entrance uses DungeonEntranceStairs; stair landings on deeper
+        // levels use CorridorToStairsBottom so only one entrance exists per dungeon.
+        var junctionType = isSurfaceEntrance
+            ? JunctionType.DungeonEntranceStairs
+            : JunctionType.CorridorToStairsBottom;
 
         PlacedJunction? entranceJunction = null;
         var ex = entranceX;
@@ -105,7 +117,7 @@ public sealed class DungeonLevelGenerator
             {
                 entranceJunction = TryPlaceJunction(
                     ex, ey, sz,
-                    JunctionType.DungeonEntranceStairs, entranceDir, -1);
+                    junctionType, entranceDir, -1);
                 if (entranceJunction != null)
                     entranceSize = sz;
             }
@@ -121,12 +133,14 @@ public sealed class DungeonLevelGenerator
         if (entranceJunction == null)
             return;
 
-        // Record the confirmed entrance position so EnterUnderground can look it up directly
-        // without a proximity search (which could return the wrong dungeon's entrance).
-        _digState.SetDungeonEntrance(_dungeonIndex, ex, ey, _level.AbsZ);
+        // Record the confirmed entrance position so EnterUnderground can look it up
+        // directly — only for the actual surface entrance (level 0) so that deeper
+        // levels don't overwrite it with their stair landing coordinates.
+        if (isSurfaceEntrance)
+            _digState.SetDungeonEntrance(_dungeonIndex, ex, ey, _level.AbsZ);
 
         // Enqueue corridor from entrance (use actual placed position)
-        var outputs = PlacementGrid.GetJunctionOutputs(JunctionType.DungeonEntranceStairs, entranceDir);
+        var outputs = PlacementGrid.GetJunctionOutputs(junctionType, entranceDir);
         foreach (var outDir in outputs)
         {
             var (ox, oy) = StepFrom(ex, ey, entranceSize, outDir);
@@ -369,7 +383,7 @@ public sealed class DungeonLevelGenerator
             _sphere, _config, _segSize, _rng, _digState, _layout,
             _allocation, next, _dungeonIndex,
             _remainingLevels - 1, _minAbsZ, _maxAbsZ);
-        childGen.Generate(bottomX, bottomY, entranceDir);
+        childGen.Generate(bottomX, bottomY, entranceDir, isSurfaceEntrance: false);
     }
 
     // ──────────────────────────────────────────────────────────────

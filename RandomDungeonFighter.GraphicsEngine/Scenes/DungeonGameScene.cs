@@ -794,6 +794,26 @@ public sealed class DungeonGameScene : BaseScene
                         continue;
                     }
 
+                    // Stair-related junctions: use the stair texture with the
+                    // appropriate subtype tint instead of a flat colour block.
+                    if (tileType == VoxelTileType.JunctionEntrance)
+                    {
+                        DrawStairTile(sb, r, map.SampleDirection(x, y), (byte)6);
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionStairs)
+                    {
+                        // Could be CorridorToStairsTop (4) or CorridorToStairsBottom (8);
+                        // use the marker stored on the tile for the correct tint.
+                        DrawStairTile(sb, r, map.SampleDirection(x, y), map.SampleMarker(x, y));
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionRoomStairs)
+                    {
+                        DrawStairTile(sb, r, map.SampleDirection(x, y), (byte)7);
+                        continue;
+                    }
+
                     var tileColor = tileType switch
                     {
                         VoxelTileType.Rock      => new Color(80, 80, 80),
@@ -807,9 +827,6 @@ public sealed class DungeonGameScene : BaseScene
                         VoxelTileType.JunctionRight => new Color(255, 140, 0),
                         VoxelTileType.JunctionLeft  => new Color(0, 0, 139),
                         VoxelTileType.JunctionDeadEnd    => new Color(180, 30, 30),
-                        VoxelTileType.JunctionEntrance   => Color.White,
-                        VoxelTileType.JunctionStairs     => new Color(200, 200, 255),
-                        VoxelTileType.JunctionRoomStairs => new Color(200, 200, 255),
                         _                       => new Color(50, 50, 50),
                     };
                     sb.Draw(_px, r, tileColor);
@@ -1603,6 +1620,24 @@ public sealed class DungeonGameScene : BaseScene
                         continue;
                     }
 
+                    // Stair-related junctions: use the stair texture with the
+                    // appropriate subtype tint instead of a flat colour block.
+                    if (tileType == VoxelTileType.JunctionEntrance)
+                    {
+                        DrawStairTile(sb, r, neighborMap.SampleDirection(x, y), (byte)6);
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionStairs)
+                    {
+                        DrawStairTile(sb, r, neighborMap.SampleDirection(x, y), neighborMap.SampleMarker(x, y));
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionRoomStairs)
+                    {
+                        DrawStairTile(sb, r, neighborMap.SampleDirection(x, y), (byte)7);
+                        continue;
+                    }
+
                     var tileColor = tileType switch
                     {
                         VoxelTileType.Rock      => new Color(80, 80, 80),
@@ -1616,9 +1651,6 @@ public sealed class DungeonGameScene : BaseScene
                         VoxelTileType.JunctionRight => new Color(255, 140, 0),
                         VoxelTileType.JunctionLeft  => new Color(0, 0, 139),
                         VoxelTileType.JunctionDeadEnd    => new Color(180, 30, 30),
-                        VoxelTileType.JunctionEntrance   => Color.White,
-                        VoxelTileType.JunctionStairs     => new Color(200, 200, 255),
-                        VoxelTileType.JunctionRoomStairs => new Color(200, 200, 255),
                         _                       => new Color(50, 50, 50),
                     };
                     sb.Draw(_px, r, tileColor);
