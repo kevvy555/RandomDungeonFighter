@@ -72,9 +72,9 @@ public sealed class SegmentWorld
         // the floor side going north or west).  This prevents clipping.
         var tileX = (int)MathF.Floor(x);
         var tileY = (int)MathF.Floor(y);
-        if (tileX < 0 || tileX >= Map.Width || tileY < 0 || tileY >= Map.Height)
-            return false;
-        if (Map.Sample(tileX, tileY) > 0)
+
+        // Check if the tile is within the current segment or a neighbor
+        if (!IsTileFloor(tileX, tileY))
             return false;
 
         var dist = SampleDistanceToWall(x, y);
@@ -95,10 +95,10 @@ public sealed class SegmentWorld
         const float wallMargin = 0.5f;   // sprite half-width — no visual overlap
         const float openMargin = 0.05f;  // stay slightly inside the tile
 
-        bool wallLeft  = tileX <= 0                || Map.Sample(tileX - 1, tileY) > 0;
-        bool wallRight = tileX >= Map.Width  - 1   || Map.Sample(tileX + 1, tileY) > 0;
-        bool wallUp    = tileY <= 0                || Map.Sample(tileX, tileY - 1) > 0;
-        bool wallDown  = tileY >= Map.Height - 1   || Map.Sample(tileX, tileY + 1) > 0;
+        bool wallLeft  = !IsTileFloor(tileX - 1, tileY);
+        bool wallRight = !IsTileFloor(tileX + 1, tileY);
+        bool wallUp    = !IsTileFloor(tileX, tileY - 1);
+        bool wallDown  = !IsTileFloor(tileX, tileY + 1);
 
         float marginLeft  = wallLeft  ? wallMargin : openMargin;
         float marginRight = wallRight ? wallMargin : openMargin;
@@ -107,6 +107,36 @@ public sealed class SegmentWorld
 
         return tx >= marginLeft  && tx <= 1f - marginRight
             && ty >= marginUp    && ty <= 1f - marginDown;
+    }
+
+    /// <summary>
+    /// Checks if a tile is a floor (non-wall) tile, supporting both local
+    /// coordinates and cross-segment neighbor lookups.
+    /// </summary>
+    private bool IsTileFloor(int tileX, int tileY)
+    {
+        // In-bounds: check local map
+        if (tileX >= 0 && tileX < Map.Width && tileY >= 0 && tileY < Map.Height)
+            return Map.Sample(tileX, tileY) <= 0;
+
+        // Out-of-bounds: check neighbor segment maps
+        int dx = 0, dy = 0;
+        var nx = tileX;
+        var ny = tileY;
+
+        if (tileX < 0) { dx = -1; nx = tileX + Map.Width; }
+        else if (tileX >= Map.Width) { dx = 1; nx = tileX - Map.Width; }
+
+        if (tileY < 0) { dy = -1; ny = tileY + Map.Height; }
+        else if (tileY >= Map.Height) { dy = 1; ny = tileY - Map.Height; }
+
+        if (_neighborMaps.TryGetValue((dx, dy), out var neighborMap))
+        {
+            if (nx >= 0 && nx < neighborMap.Width && ny >= 0 && ny < neighborMap.Height)
+                return neighborMap.Sample(nx, ny) <= 0;
+        }
+
+        return false; // No neighbor data — treat as wall
     }
 
     public bool TryMove(float dx, float dy)

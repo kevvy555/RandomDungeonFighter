@@ -72,6 +72,12 @@ public sealed record SessionConfig(
     int MinDungeonLevels = 1,
     int MaxDungeonLevels = 144,
 
+    // Stair generation — percentage chance (0-100) that stairs to the next level
+    // are placed after each corridor or room during normal generation.  Once one
+    // staircase succeeds the roll is disabled for the rest of the level.
+    // ForceStairPlacement still acts as a fallback if the roll never fires.
+    int StairChancePercent = 50,
+
     // Legacy parameters — used by the CreateWithSpatial / DungeonLayout.Generate path only.
     int MinLevelCount = 2,
     int MaxLevelCount = 10,

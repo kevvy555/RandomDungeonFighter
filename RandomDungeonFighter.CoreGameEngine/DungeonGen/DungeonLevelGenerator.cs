@@ -199,12 +199,23 @@ public sealed class DungeonLevelGenerator
         // Place doors along corridor
         PlaceCorridorDoors(corridor);
 
-        // At corridor end: junction or room
+        // At corridor end: junction or room — unless the stair roll fires
         var (endX, endY) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
         var (nextX, nextY) = Step(endX, endY, corridor.Direction);
-        _stack.Push(new GenerationJob(
-            GenerationJobKind.JunctionOrRoom, _level.Index, _dungeonIndex,
-            nextX, nextY, corridor.Direction, corridorWidth, corridor.Id, job.ParentStructureId));
+
+        if (_canGenerateStairs && _rng.Next(100) < _config.StairChancePercent)
+        {
+            _stack.Push(new GenerationJob(
+                GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
+                nextX, nextY, corridor.Direction, corridorWidth, corridor.Id, job.ParentStructureId,
+                StairOrigin: JunctionType.CorridorToStairsTop));
+        }
+        else
+        {
+            _stack.Push(new GenerationJob(
+                GenerationJobKind.JunctionOrRoom, _level.Index, _dungeonIndex,
+                nextX, nextY, corridor.Direction, corridorWidth, corridor.Id, job.ParentStructureId));
+        }
     }
 
     private void ProcessJunctionOrRoom(GenerationJob job)
@@ -254,8 +265,20 @@ public sealed class DungeonLevelGenerator
                 return;
             }
 
-            // Room doors → enqueue RoomFromDoor jobs
-            PlaceRoomDoors(room.Value, job.CorridorWidth);
+            // Stair roll: 50/50 (configurable) chance to place stairs from the room
+            if (_canGenerateStairs && _rng.Next(100) < _config.StairChancePercent)
+            {
+                _stack.Push(new GenerationJob(
+                    GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
+                    room.Value.CenterAbsX, room.Value.CenterAbsY,
+                    job.Direction, job.CorridorWidth, room.Value.Id, job.ParentStructureId,
+                    StairOrigin: JunctionType.RoomStairs));
+            }
+            else
+            {
+                // Room doors → enqueue RoomFromDoor jobs
+                PlaceRoomDoors(room.Value, job.CorridorWidth);
+            }
         }
     }
 
