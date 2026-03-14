@@ -20,7 +20,7 @@ public sealed class DungeonLevelGenerator
     private readonly SessionConfig _config;
     private readonly int _segSize;
     private readonly Random _rng;
-    private readonly VoxelDigState _digState;
+    private readonly CelestialBodyState _digState;
     private readonly SphereDungeonLayout _layout;
     private readonly SegmentAllocation _allocation;
     private readonly PlacementGrid _grid;
@@ -48,7 +48,7 @@ public sealed class DungeonLevelGenerator
 
     public DungeonLevelGenerator(
         SphereRegionShape sphere, SessionConfig config, int segSize,
-        Random rng, VoxelDigState digState, SphereDungeonLayout layout,
+        Random rng, CelestialBodyState digState, SphereDungeonLayout layout,
         SegmentAllocation allocation, SphereDungeonLayout.LevelInfo level,
         int dungeonIndex, int remainingLevels, long minAbsZ, long maxAbsZ,
         int zDirection = 0)
@@ -469,6 +469,7 @@ public sealed class DungeonLevelGenerator
                 _digState.SetDirection(jx, jy, _level.AbsZ, (byte)incoming);
             }
             _digState.SetStructureId(jx, jy, _level.AbsZ, id);
+            AssignMaterial(jx, jy, _level.AbsZ);
         }
 
         // Center tile: direction arrow marker
@@ -564,6 +565,7 @@ public sealed class DungeonLevelGenerator
             {
                 _digState.SetRoom(ax, ay, _level.AbsZ);
                 _digState.SetStructureId(ax, ay, _level.AbsZ, id);
+                AssignMaterial(ax, ay, _level.AbsZ);
             }
 
             var layoutShape = shape switch
@@ -738,6 +740,7 @@ public sealed class DungeonLevelGenerator
         {
             _digState.SetDoor(px, py, _level.AbsZ);
             _digState.SetStructureId(px, py, _level.AbsZ, id);
+            AssignMaterial(px, py, _level.AbsZ);
         }
 
         var door = new PlacedDoor(id, _level.Index, _dungeonIndex, absX, absY, width, face);
@@ -918,7 +921,23 @@ public sealed class DungeonLevelGenerator
     {
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
+        {
             setter(x, y, _level.AbsZ);
+            AssignMaterial(x, y, _level.AbsZ);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the natural material for the given voxel position using the body's
+    /// <see cref="BodyMaterialProfile"/> and assigns it to the dig state.
+    /// No-op if no profile is configured.
+    /// </summary>
+    private void AssignMaterial(long absX, long absY, long absZ)
+    {
+        var profile = _digState.MaterialProfile;
+        if (profile is null) return;
+        var materialId = MaterialResolver.Resolve(profile, _sphere, _segSize, absX, absY, absZ);
+        _digState.SetMaterialId(absX, absY, absZ, materialId);
     }
 
     // ──────────────────────────────────────────────────────────────

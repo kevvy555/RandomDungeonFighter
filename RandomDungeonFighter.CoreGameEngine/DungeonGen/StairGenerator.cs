@@ -26,7 +26,7 @@ public static class StairGenerator
     /// </summary>
     public static (long BottomX, long BottomY) CarveStaircase(
         SphereRegionShape sphere, int segSize,
-        VoxelDigState digState, SegmentAllocation allocation,
+        CelestialBodyState digState, SegmentAllocation allocation,
         long startX, long startY,
         long upperAbsZ, long lowerAbsZ,
         int width, CardinalDirection direction,
@@ -76,6 +76,7 @@ public static class StairGenerator
                 digState.SetStairs(absX, absY, absZ);
                 digState.SetDirection(absX, absY, absZ, (byte)direction);
                 digState.SetMarker(absX, absY, absZ, (byte)origin);
+                AssignMaterial(digState, sphere, segSize, absX, absY, absZ);
             }
         }
 
@@ -96,7 +97,7 @@ public static class StairGenerator
     /// </summary>
     private static void CarveStairPad(
         SphereRegionShape sphere, int segSize,
-        VoxelDigState digState, SegmentAllocation allocation,
+        CelestialBodyState digState, SegmentAllocation allocation,
         long centerX, long centerY, long absZ,
         int halfW, CardinalDirection direction, JunctionType origin)
     {
@@ -122,6 +123,17 @@ public static class StairGenerator
             digState.SetStairs(ax, ay, absZ);
             digState.SetDirection(ax, ay, absZ, (byte)direction);
             digState.SetMarker(ax, ay, absZ, (byte)origin);
+            AssignMaterial(digState, sphere, segSize, ax, ay, absZ);
         }
+    }
+
+    private static void AssignMaterial(
+        CelestialBodyState digState, SphereRegionShape sphere, int segSize,
+        long absX, long absY, long absZ)
+    {
+        var profile = digState.MaterialProfile;
+        if (profile is null) return;
+        var materialId = MaterialResolver.Resolve(profile, sphere, segSize, absX, absY, absZ);
+        digState.SetMaterialId(absX, absY, absZ, materialId);
     }
 }

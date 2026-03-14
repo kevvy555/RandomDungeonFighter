@@ -16,7 +16,7 @@ namespace RandomDungeonFighter.Application.DungeonGen;
 /// </summary>
 public static class SphereDungeonGenerator
 {
-    public readonly record struct GenerationResult(VoxelDigState DigState, SphereDungeonLayout Layout);
+    public readonly record struct GenerationResult(CelestialBodyState DigState, SphereDungeonLayout Layout);
 
     private const int BoundaryMargin = 4;
 
@@ -29,7 +29,8 @@ public static class SphereDungeonGenerator
         int seed)
     {
         var rng = new Random(config.DungeonSeed != 0 ? config.DungeonSeed : seed);
-        var digState = new VoxelDigState();
+        var digState = new CelestialBodyState();
+        digState.MaterialProfile = BodyMaterialProfile.CreateDefault();
         var layout = new SphereDungeonLayout();
         var R = sphere.Radius;
 
@@ -75,7 +76,7 @@ public static class SphereDungeonGenerator
 
     private static void GenerateSingleDungeon(
         SphereRegionShape sphere, SessionConfig config, int segSize,
-        Random rng, VoxelDigState digState, SphereDungeonLayout layout,
+        Random rng, CelestialBodyState digState, SphereDungeonLayout layout,
         SegmentAllocation allocation, int di, int dungeonCount,
         int dungeonLevelCount, long minAbsZ, long maxAbsZ, int effectiveSeed)
     {
@@ -197,7 +198,7 @@ public static class SphereDungeonGenerator
 
     private static void CarveSurfaceVoxels(
         SphereRegionShape sphere, int segSize,
-        VoxelDigState digState, SphereDungeonLayout layout, int dungeonIndex,
+        CelestialBodyState digState, SphereDungeonLayout layout, int dungeonIndex,
         double entryPhi, double entryTheta,
         double entryNx, double entryNy, double entryNz)
     {

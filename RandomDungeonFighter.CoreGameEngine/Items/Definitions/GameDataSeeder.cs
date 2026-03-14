@@ -183,7 +183,100 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 4.5, StructuralStrength: 0.2, Durability: 0.15, Flexibility: 0.05,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.1, Stability: 30.0, InherentEssence: 0.2),
-                    IconPath: "IronImpurities")
+                    IconPath: "IronImpurities"),
+
+                // ── World-Block Materials (mineable rock, ore deposits, soft ground) ──
+
+                // Common Rock
+                new MaterialDef(
+                    Id: new DefinitionId("mat_granite"),
+                    DisplayName: "Granite",
+                    BaseProps: new MaterialProps(
+                        Density: 2.7, StructuralStrength: 0.8, Durability: 0.85, Flexibility: 0.05,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 70.0, InherentEssence: 2.0),
+                    MapColor: 0xFF828282),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_sandstone"),
+                    DisplayName: "Sandstone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.3, StructuralStrength: 0.4, Durability: 0.45, Flexibility: 0.1,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 45.0, InherentEssence: 1.5),
+                    MapColor: 0xFFC2A46C),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_limestone"),
+                    DisplayName: "Limestone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.5, StructuralStrength: 0.5, Durability: 0.5, Flexibility: 0.08,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.08, Stability: 50.0, InherentEssence: 3.0),
+                    MapColor: 0xFFD2C8AA),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_obsidian"),
+                    DisplayName: "Obsidian",
+                    BaseProps: new MaterialProps(
+                        Density: 2.4, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.02,
+                        MagicalAffinity: 0.4, MagicalConductivity: 0.35, Stability: 55.0, InherentEssence: 15.0),
+                    MapColor: 0xFF321446),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_basalt"),
+                    DisplayName: "Basalt",
+                    BaseProps: new MaterialProps(
+                        Density: 3.0, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.05,
+                        MagicalAffinity: 0.08, MagicalConductivity: 0.06, Stability: 65.0, InherentEssence: 2.5),
+                    MapColor: 0xFF37373C),
+
+                // Ore Deposits
+                new MaterialDef(
+                    Id: new DefinitionId("mat_coal"),
+                    DisplayName: "Coal",
+                    BaseProps: new MaterialProps(
+                        Density: 1.3, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.05,
+                        MagicalAffinity: 0.02, MagicalConductivity: 0.01, Stability: 25.0, InherentEssence: 1.0),
+                    MapColor: 0xFF231E1E),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_copper_ore"),
+                    DisplayName: "Copper Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 4.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.15,
+                        MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 38.0, InherentEssence: 8.0),
+                    MapColor: 0xFF468C78),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_gold_ore"),
+                    DisplayName: "Gold Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 6.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.2,
+                        MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 42.0, InherentEssence: 20.0),
+                    MapColor: 0xFFC8B43C),
+
+                // Soft Ground Materials
+                new MaterialDef(
+                    Id: new DefinitionId("mat_dirt"),
+                    DisplayName: "Dirt",
+                    BaseProps: new MaterialProps(
+                        Density: 1.5, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.15,
+                        MagicalAffinity: 0.02, MagicalConductivity: 0.02, Stability: 15.0, InherentEssence: 0.5),
+                    MapColor: 0xFF785532),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_clay"),
+                    DisplayName: "Clay",
+                    BaseProps: new MaterialProps(
+                        Density: 1.8, StructuralStrength: 0.15, Durability: 0.2, Flexibility: 0.3,
+                        MagicalAffinity: 0.08, MagicalConductivity: 0.05, Stability: 22.0, InherentEssence: 1.0),
+                    MapColor: 0xFFAA6E46),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_gravel"),
+                    DisplayName: "Gravel",
+                    BaseProps: new MaterialProps(
+                        Density: 1.8, StructuralStrength: 0.12, Durability: 0.15, Flexibility: 0.02,
+                        MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 18.0, InherentEssence: 0.3),
+                    MapColor: 0xFF96918C)
             ];
         }
 

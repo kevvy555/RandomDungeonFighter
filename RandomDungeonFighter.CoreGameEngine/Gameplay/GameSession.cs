@@ -72,12 +72,12 @@ public sealed class GameSession
     /// Per-sphere voxel dig state, keyed by the sphere region's <see cref="Region.Id"/>.
     /// Only populated for sessions created via <see cref="CreateOnCelestialBody"/>.
     /// </summary>
-    public Dictionary<Guid, VoxelDigState> SphereDigStates { get; } = [];
+    public Dictionary<Guid, CelestialBodyState> SphereDigStates { get; } = [];
 
     /// <summary>
-    /// Returns the <see cref="VoxelDigState"/> for a given sphere region, or null if not tracked.
+    /// Returns the <see cref="CelestialBodyState"/> for a given sphere region, or null if not tracked.
     /// </summary>
-    public VoxelDigState? GetDigState(Guid regionId)
+    public CelestialBodyState? GetDigState(Guid regionId)
         => SphereDigStates.TryGetValue(regionId, out var state) ? state : null;
 
     /// <summary>
@@ -662,7 +662,7 @@ public sealed class GameSession
 
         // Generate dungeons inside each celestial body sphere and collect the dig states
         var allBodies = new[] { body1, body2, body3, body4, body5, body6 };
-        var digStates = new Dictionary<Guid, VoxelDigState>();
+        var digStates = new Dictionary<Guid, CelestialBodyState>();
         foreach (var body in allBodies)
         {
             if (body.Shape is SphereRegionShape bodyShape)
@@ -673,7 +673,7 @@ public sealed class GameSession
             }
             else
             {
-                digStates[body.Id] = new VoxelDigState();
+                digStates[body.Id] = new CelestialBodyState();
             }
         }
 

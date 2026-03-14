@@ -3,7 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 namespace RandomDungeonFighter.Stride3D.Rendering;
 
 /// <summary>
-/// Converts a <see cref="VoxelDigState"/> Z-slice into a <see cref="DensityMap"/>.
+/// Converts a <see cref="CelestialBodyState"/> Z-slice into a <see cref="DensityMap"/>.
 /// Replicates the <c>ApplyZSliceToMap</c> logic from <c>GameSessionController</c>
 /// so the Stride3D project can operate independently.
 /// </summary>
@@ -23,7 +23,7 @@ public static class ZSliceBaker
     /// <param name="map">Density map to overwrite (must be segSize × segSize).</param>
     public static void Bake(
         SphereRegionShape sphere,
-        VoxelDigState digState,
+        CelestialBodyState digState,
         long segX, long segY,
         long absZ, int segSize,
         DensityMap map)
@@ -51,6 +51,7 @@ public static class ZSliceBaker
                 map.AtDirection(x, y) = 255;
                 map.AtMarker(x, y) = 0;
                 map.AtStructureId(x, y) = -1;
+                map.AtMaterialId(x, y) = default;
             }
             else
             {
@@ -95,6 +96,7 @@ public static class ZSliceBaker
                 map.AtDirection(x, y) = digState.GetDirection(ax, ay, absZ);
                 map.AtMarker(x, y) = digState.GetMarker(ax, ay, absZ);
                 map.AtStructureId(x, y) = digState.GetStructureId(ax, ay, absZ);
+                map.AtMaterialId(x, y) = digState.GetMaterialId(ax, ay, absZ);
             }
         }
     }

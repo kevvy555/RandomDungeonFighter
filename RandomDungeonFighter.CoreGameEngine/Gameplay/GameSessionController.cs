@@ -1,10 +1,22 @@
 using System;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+
+/// <summary>
+/// Result of a player-initiated voxel mining action.
+/// <see cref="MaterialId"/> identifies the material that was at the voxel; callers
+/// can use it to create a <see cref="Items.Processing.Records.MaterialInstance"/>
+/// and add it to the player's inventory.
+/// </summary>
+public readonly record struct MineVoxelResult(
+    bool Success,
+    DefinitionId MaterialId,
+    long AbsX, long AbsY, long AbsZ);
 
 public sealed class GameSessionController
 {
@@ -115,10 +127,10 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Returns the <see cref="VoxelDigState"/> for the sphere the player is currently in or near.
+    /// Returns the <see cref="CelestialBodyState"/> for the sphere the player is currently in or near.
     /// Null when not on a celestial body.
     /// </summary>
-    public VoxelDigState? CurrentDigState
+    public CelestialBodyState? CurrentDigState
     {
         get
         {
@@ -668,6 +680,7 @@ public sealed class GameSessionController
                         map.AtDirection(x, y) = 255;
                         map.AtMarker(x, y) = 0;
                         map.AtStructureId(x, y) = -1;
+                        map.AtMaterialId(x, y) = default;
                     }
                     else
                     {
@@ -708,6 +721,14 @@ public sealed class GameSessionController
                         map.AtDirection(x, y) = digState.GetDirection(absX, absY, absZ);
                         map.AtMarker(x, y) = digState.GetMarker(absX, absY, absZ);
                         map.AtStructureId(x, y) = digState.GetStructureId(absX, absY, absZ);
+
+                        var matId = digState.GetMaterialId(absX, absY, absZ);
+                        if (matId == default && tileType == VoxelTileType.Rock
+                            && digState.MaterialProfile is { } resolveProfile)
+                        {
+                            matId = MaterialResolver.Resolve(resolveProfile, sphere, size, absX, absY, absZ);
+                        }
+                        map.AtMaterialId(x, y) = matId;
                     }
                 }
                 else
@@ -718,6 +739,7 @@ public sealed class GameSessionController
                     map.AtDirection(x, y) = 255;
                     map.AtMarker(x, y) = 0;
                     map.AtStructureId(x, y) = -1;
+                    map.AtMaterialId(x, y) = default;
             }
         }
     }
@@ -1042,7 +1064,7 @@ public sealed class GameSessionController
     /// Returns true if at least one dug tile exists in the 3×3 neighbourhood around
     /// (absXCenter, absYCenter) at the given absolute Z.
     /// </summary>
-    private static bool HasDugTileNearEntry(VoxelDigState digState, long absXCenter, long absYCenter, long absZ)
+    private static bool HasDugTileNearEntry(CelestialBodyState digState, long absXCenter, long absYCenter, long absZ)
     {
         for (var dy = -1; dy <= 1; dy++)
         for (var dx = -1; dx <= 1; dx++)
@@ -1126,7 +1148,7 @@ public sealed class GameSessionController
     /// </summary>
     private (SegmentAddress SpawnSeg, int TileX, int TileY, double ZSlice)
         ResolveDungeonSpawnPosition(
-            VoxelDigState digState, SegmentAddress entrySeg,
+            CelestialBodyState digState, SegmentAddress entrySeg,
             long absZ, long absXCenter, long absYCenter,
             int centerTileX, int centerTileY)
     {
@@ -1178,7 +1200,7 @@ public sealed class GameSessionController
     /// currently at. Uses <see cref="_currentSurfaceEntryIndex"/> when valid, otherwise
     /// falls back to the closest entry by XY distance.
     /// </summary>
-    private (long AbsX, long AbsY) ResolveDungeonEntryCoords(VoxelDigState digState, long fallbackX, long fallbackY)
+    private (long AbsX, long AbsY) ResolveDungeonEntryCoords(CelestialBodyState digState, long fallbackX, long fallbackY)
     {
         var entries = digState.SurfaceEntryPositions;
 
@@ -1503,18 +1525,19 @@ public sealed class GameSessionController
 
     /// <summary>
     /// Digs a voxel at the specified tile position on the current Z slice.
-    /// Returns true if the voxel was successfully dug (was solid rock).
+    /// Returns a <see cref="MineVoxelResult"/> indicating success and the material
+    /// that occupied the voxel (for inventory yield).
     /// Uses the 2D XY cross-section check (consistent with <see cref="ApplyZSliceToMap"/>).
     /// </summary>
-    public bool TryDigVoxelAt(int tileX, int tileY)
+    public MineVoxelResult TryDigVoxelAt(int tileX, int tileY)
     {
-        if (!_undergroundMode) return false;
+        if (!_undergroundMode) return default;
 
         var sphere = FindSphereShape();
-        if (sphere is null) return false;
+        if (sphere is null) return default;
 
         var digState = CurrentDigState;
-        if (digState is null) return false;
+        if (digState is null) return default;
 
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
@@ -1525,46 +1548,53 @@ public sealed class GameSessionController
         var radiusSq = sphere.Radius * sphere.Radius;
         var dz = _zSliceZ - sphere.CenterZ;
         var xyRadiusSq = radiusSq - (dz * dz);
-        if (xyRadiusSq < 0) return false;
+        if (xyRadiusSq < 0) return default;
 
         var worldTileX = seg.SegX + (tileX + 0.5) * tileSize;
         var worldTileY = seg.SegY + (tileY + 0.5) * tileSize;
         var dx = worldTileX - sphere.CenterX;
         var dy = worldTileY - sphere.CenterY;
         if (dx * dx + dy * dy > xyRadiusSq)
-            return false;
+            return default;
 
         var absX = seg.SegX * size + tileX;
         var absY = seg.SegY * size + tileY;
         var absZ = (long)Math.Round(_zSliceZ * size);
 
         if (digState.IsDug(absX, absY, absZ))
-            return false; // Already dug
+            return default; // Already dug
+
+        // Capture the material before digging (explicit assignment or depth-resolved)
+        var materialId = digState.GetMaterialId(absX, absY, absZ);
+        if (materialId == default && digState.MaterialProfile is { } profile)
+            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
 
         digState.SetDug(absX, absY, absZ);
+        digState.RemoveMaterialId(absX, absY, absZ);
 
         // Refresh the density map so the dug tile becomes walkable
         ApplyZSlice();
 
-        DebugLog.Log($"[DIG] Voxel dug at ({tileX},{tileY}) Z={_zSliceZ:F3} | Total dug: {digState.DugCount}");
-        return true;
+        DebugLog.Log($"[DIG] Voxel dug at ({tileX},{tileY}) Z={_zSliceZ:F3} mat={materialId} | Total dug: {digState.DugCount}");
+        return new MineVoxelResult(true, materialId, absX, absY, absZ);
     }
 
     /// <summary>
     /// Digs a single tile on the planet surface at the given screen-tile position.
     /// Uses the same inverse projection as <see cref="ApplySurfaceProjection"/> to map
     /// the screen tile to a 3D point on the sphere, steps 1 tile inward, and marks
-    /// the resulting voxel as dug. Returns true if a tile was successfully dug.
+    /// the resulting voxel as dug. Returns a <see cref="MineVoxelResult"/> indicating
+    /// success and the material that occupied the voxel.
     /// </summary>
-    public bool TryDigSurfaceTile(int screenTileX, int screenTileY)
+    public MineVoxelResult TryDigSurfaceTile(int screenTileX, int screenTileY)
     {
-        if (!_surfaceMode) return false;
+        if (!_surfaceMode) return default;
 
         var sphere = FindSphereShape();
-        if (sphere is null) return false;
+        if (sphere is null) return default;
 
         var digState = CurrentDigState;
-        if (digState is null) return false;
+        if (digState is null) return default;
 
         var size = Session.Config.SegmentSizeTiles;
         var tileUnit = 1.0 / size;
@@ -1573,7 +1603,7 @@ public sealed class GameSessionController
 
         // Check the tile is within the visible hemisphere (solid = beyond horizon)
         if (World.Map.Sample(screenTileX, screenTileY) > 0)
-            return false;
+            return default;
 
         // Compute grid-aligned sphere direction — uses the same integer grid
         // as the terrain tile hash so dig and overlay are perfectly synchronised.
@@ -1586,7 +1616,7 @@ public sealed class GameSessionController
         // Check uniqueness on the surface grid (avoids pole strips where
         // many grid-phi values map to the same Cartesian voxel).
         if (digState.IsSurfaceDug(gridPhi, gridTheta))
-            return false;
+            return default;
 
         var tilePhi = (gridPhi + 0.5) * angStep;
         var tileTheta = (gridTheta + 0.5) * angStep;
@@ -1612,13 +1642,19 @@ public sealed class GameSessionController
         var absY = segY * size + tileY;
         var absZ = (long)Math.Round(worldZ * size);
 
+        // Capture the material before digging (surface tiles use depth-based resolution)
+        var materialId = digState.GetMaterialId(absX, absY, absZ);
+        if (materialId == default && digState.MaterialProfile is { } profile)
+            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
+        digState.RemoveMaterialId(absX, absY, absZ);
 
         // Refresh the surface projection so the overlay shows the new dug tile immediately
         ApplySurfaceProjection(sphere);
 
-        DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) | Total dug: {digState.DugCount}");
-        return true;
+        DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
+        return new MineVoxelResult(true, materialId, absX, absY, absZ);
     }
 
     // ??????????????????????????????????????????????????????????????

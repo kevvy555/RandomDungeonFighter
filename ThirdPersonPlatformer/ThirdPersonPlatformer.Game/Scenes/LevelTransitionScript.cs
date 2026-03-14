@@ -13,7 +13,7 @@ namespace ThirdPersonPlatformer.Scenes;
 public sealed class LevelTransitionScript : SyncScript
 {
     private SphereRegionShape _sphere = null!;
-    private VoxelDigState _digState = null!;
+    private CelestialBodyState _digState = null!;
     private SphereDungeonLayout _layout = null!;
     private int _segSize;
     private SegmentWorld _world = null!;
@@ -23,7 +23,7 @@ public sealed class LevelTransitionScript : SyncScript
 
     public void Init(
         SphereRegionShape sphere,
-        VoxelDigState digState,
+        CelestialBodyState digState,
         SphereDungeonLayout layout,
         int segSize,
         SegmentWorld world,

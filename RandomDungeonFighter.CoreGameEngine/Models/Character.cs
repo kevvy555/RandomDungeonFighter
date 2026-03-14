@@ -47,6 +47,28 @@ public sealed class Character : GameEntity
     public Inventory Inventory { get; } = new();
     public Equipment Equipment { get; } = new();
 
+    // Raw material storage (mined resources before processing)
+    private readonly List<MaterialStack> _materialBag = new();
+    public IReadOnlyList<MaterialStack> MaterialBag => _materialBag;
+
+    /// <summary>
+    /// Adds a raw material to the bag. If the same <see cref="MaterialStack.MaterialId"/>
+    /// and <see cref="MaterialStack.MQ"/> already exist, quantities are merged.
+    /// </summary>
+    public void AddMaterial(MaterialStack stack)
+    {
+        for (var i = 0; i < _materialBag.Count; i++)
+        {
+            var existing = _materialBag[i];
+            if (existing.MaterialId == stack.MaterialId && existing.MQ == stack.MQ)
+            {
+                _materialBag[i] = existing with { Quantity = existing.Quantity + stack.Quantity };
+                return;
+            }
+        }
+        _materialBag.Add(stack);
+    }
+
     /// <summary>
     /// Converts this gameplay character to the minimal CharacterInstance used by items validation.
     /// </summary>

@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen;
 
 /// <summary>
 /// Validates a deterministic corridor → CorridorToStairsTop → staircase → DungeonEntranceStairs → corridor
-/// chain by directly carving structures into a <see cref="VoxelDigState"/> and verifying:
+/// chain by directly carving structures into a <see cref="CelestialBodyState"/> and verifying:
 /// <list type="bullet">
 ///   <item>Every tile in every structure exists in the dig state with the correct type</item>
 ///   <item>All direction bytes match the expected cardinal direction</item>
@@ -35,7 +35,7 @@ public class StairChainTests
     /// computed positions needed for verification.
     /// </summary>
     private sealed record ChainResult(
-        VoxelDigState DigState,
+        CelestialBodyState DigState,
         CardinalDirection Direction,
         long UpperAbsZ,
         long LowerAbsZ,
@@ -76,7 +76,7 @@ public class StairChainTests
 
         var config = DefaultConfig();
         var allocation = SegmentAllocation.Compute(sphere, config with { AllSegments = true }, SegSize, new Random(42));
-        var digState = new VoxelDigState();
+        var digState = new CelestialBodyState();
 
         var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(direction);
         var incoming = PlacementGrid.Opposite(direction);

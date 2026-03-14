@@ -140,6 +140,19 @@ public sealed class CharacterService
     public ItemInstance? GetItem(EntityId itemId) => _itemStorage.GetItem(itemId);
 
     /// <summary>
+    /// Adds a raw <see cref="MaterialStack"/> to the current character's material bag.
+    /// Returns <c>false</c> if no current character is set.
+    /// </summary>
+    public bool AddMaterialToCurrentCharacter(MaterialStack stack)
+    {
+        if (_currentCharacter == null)
+            return false;
+
+        _currentCharacter.AddMaterial(stack);
+        return true;
+    }
+
+    /// <summary>
     /// Persists the current in-memory character state back to the store.
     /// Updates the existing entry if found, otherwise appends.
     /// </summary>

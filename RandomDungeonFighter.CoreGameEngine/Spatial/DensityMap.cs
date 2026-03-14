@@ -1,3 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>
@@ -50,6 +52,9 @@ public sealed class DensityMap
     // Per-tile structure ID (row-major): -1=none, >=0 = generation structure id.
     public int[] TileStructureIds { get; }
 
+    // Per-tile material ID (row-major): default(DefinitionId) = use body default material.
+    public DefinitionId[] TileMaterialIds { get; }
+
     public DensityMap(int width, int height)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
@@ -62,6 +67,7 @@ public sealed class DensityMap
         TileDirections = new byte[width * height];
         TileMarkers = new byte[width * height];
         TileStructureIds = new int[width * height];
+        TileMaterialIds = new DefinitionId[width * height];
         Array.Fill(TileDirections, (byte)255);
         Array.Fill(TileStructureIds, -1);
     }
@@ -75,6 +81,8 @@ public sealed class DensityMap
     public ref byte AtMarker(int x, int y) => ref TileMarkers[(y * Width) + x];
 
     public ref int AtStructureId(int x, int y) => ref TileStructureIds[(y * Width) + x];
+
+    public ref DefinitionId AtMaterialId(int x, int y) => ref TileMaterialIds[(y * Width) + x];
 
     public float Sample(int x, int y)
     {
@@ -114,5 +122,13 @@ public sealed class DensityMap
             return -1;
 
         return TileStructureIds[(y * Width) + x];
+    }
+
+    public DefinitionId SampleMaterialId(int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= Width || y >= Height)
+            return default;
+
+        return TileMaterialIds[(y * Width) + x];
     }
 }

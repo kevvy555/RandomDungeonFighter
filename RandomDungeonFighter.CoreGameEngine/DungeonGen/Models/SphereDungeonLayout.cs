@@ -6,7 +6,7 @@ namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 /// <summary>
 /// Metadata describing a generated dungeon inside a celestial body sphere.
 /// Used for debugging, minimap display, and diagnostics — not for rendering
-/// (the <see cref="VoxelDigState"/>
+/// (the <see cref="CelestialBodyState"/>
 /// is the authoritative source for the underground rendering pipeline).
 /// </summary>
 public sealed class SphereDungeonLayout

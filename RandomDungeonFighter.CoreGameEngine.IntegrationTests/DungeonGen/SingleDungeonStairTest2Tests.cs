@@ -302,7 +302,7 @@ public class SingleDungeonStairTest2Tests
 
     /// <summary>2-D flood-fill at a fixed Z; returns all (X,Y) positions reachable.</summary>
     private static HashSet<(long X, long Y)> BfsReachableAtZ(
-        VoxelDigState digState, long startX, long startY, long z)
+        CelestialBodyState digState, long startX, long startY, long z)
     {
         var visited = new HashSet<(long X, long Y)>();
         if (!digState.IsDug(startX, startY, z)) return visited;
@@ -333,7 +333,7 @@ public class SingleDungeonStairTest2Tests
     /// are not 6-adjacent between consecutive treads.
     /// </summary>
     private static HashSet<(long X, long Y, long Z)> Bfs3DPositions(
-        VoxelDigState digState, long startX, long startY, long startZ)
+        CelestialBodyState digState, long startX, long startY, long startZ)
     {
         var visited = new HashSet<(long X, long Y, long Z)>();
         if (!digState.IsDug(startX, startY, startZ)) return visited;

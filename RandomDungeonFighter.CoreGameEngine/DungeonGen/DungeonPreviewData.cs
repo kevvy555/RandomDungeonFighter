@@ -14,7 +14,7 @@ public sealed class DungeonPreviewData
     public readonly record struct PlanetPreview(
         string Name,
         SphereRegionShape Shape,
-        VoxelDigState DigState,
+        CelestialBodyState DigState,
         SphereDungeonLayout Layout);
 
     public List<PlanetPreview> Planets { get; } = [];

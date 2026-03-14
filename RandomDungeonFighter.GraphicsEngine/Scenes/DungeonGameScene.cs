@@ -9,6 +9,9 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -61,6 +64,8 @@ public sealed class DungeonGameScene : BaseScene
     private readonly Action _backToDungeonGen;
     private readonly MultiplayerManager _multiplayer;
     private readonly CharacterService _characterService;
+    private readonly MaterialColorLookup? _materialColors;
+    private readonly MiningYieldService? _miningYield;
     private readonly NezInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
@@ -155,11 +160,13 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _modeValue;
     private Label? _digCountValue;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
+        _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
+        _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
 
         var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
@@ -260,7 +267,10 @@ public sealed class DungeonGameScene : BaseScene
                     }
 
                     if (!clickedUi && _hoverTile is { } digTarget)
-                        _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y);
+                    {
+                        var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y);
+                        DepositMinedMaterial(result);
+                    }
                 }
             }
             else
@@ -285,7 +295,10 @@ public sealed class DungeonGameScene : BaseScene
                     }
 
                     if (!clickedUi && _hoverTile is { } digTarget)
-                        _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y);
+                    {
+                        var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y);
+                        DepositMinedMaterial(result);
+                    }
                 }
             }
             else
@@ -816,7 +829,7 @@ public sealed class DungeonGameScene : BaseScene
 
                     var tileColor = tileType switch
                     {
-                        VoxelTileType.Rock      => new Color(80, 80, 80),
+                        VoxelTileType.Rock      => MaterialTileColor(map, x, y, new Color(80, 80, 80)),
                         VoxelTileType.Floor     => new Color(128, 0, 200),
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
                         VoxelTileType.Room      => new Color(30, 160, 60),
@@ -1822,6 +1835,31 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Returns the map colour for a tile based on its material, or the fallback colour
+    /// if no <see cref="MaterialColorLookup"/> is available or the tile has no material.
+    /// </summary>
+    private Color MaterialTileColor(DensityMap map, int x, int y, Color fallback)
+    {
+        if (_materialColors is null)
+            return fallback;
+
+        var matId = map.SampleMaterialId(x, y);
+        if (matId == default)
+            return fallback;
+
+        var packed = _materialColors.GetColor(matId);
+        if (packed == _materialColors.DefaultColor)
+            return fallback;
+
+        // Packed is ARGB: 0xAARRGGBB
+        var a = (byte)((packed >> 24) & 0xFF);
+        var r = (byte)((packed >> 16) & 0xFF);
+        var g = (byte)((packed >> 8) & 0xFF);
+        var b = (byte)(packed & 0xFF);
+        return new Color(r, g, b, a);
+    }
+
+    /// <summary>
     /// Draws a stair tile using the Stairs.png image rotated to match the cardinal
     /// direction, with a transparent colour tint based on the stair origin type.
     /// Marker stores the JunctionType ordinal that spawned the stairs:
@@ -2630,6 +2668,15 @@ public sealed class DungeonGameScene : BaseScene
             }
         }
         sb.End();
+    }
+
+    private void DepositMinedMaterial(MineVoxelResult result)
+    {
+        if (_miningYield is null) return;
+        var mat = _miningYield.CreateYield(result);
+        if (mat is null) return;
+        var stack = MaterialInstanceAdapter.InstanceToStack(mat);
+        _characterService.AddMaterialToCurrentCharacter(stack);
     }
 
     private void UpdateHoverTile(MouseState mouse)

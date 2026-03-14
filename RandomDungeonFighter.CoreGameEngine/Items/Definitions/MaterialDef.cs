@@ -6,7 +6,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         DefinitionId Id,
         string DisplayName,
         MaterialProps BaseProps,
-        string? IconPath = null); // Path to icon in atlas or texture file
+        string? IconPath = null,
+        uint MapColor = 0); // Packed ARGB colour for the 2D tile map (0 = use default)
 
     /// <summary>
     /// Base material properties (Stage 1 spec - updated to include Stability and InherentEssence).

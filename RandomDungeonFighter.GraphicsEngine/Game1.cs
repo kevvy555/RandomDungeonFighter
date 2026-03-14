@@ -94,10 +94,11 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _partService = new StubPartDefinitionService();
                 _templateStorage = new TemplateStorageService();
 
-                // Load game definitions from JSON (seed on first run)
+                // Load game definitions from JSON (seed on first run, or re-seed if stale)
                 _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
                 _definitionsDocument = _definitionsStorage.Load();
-                if (_definitionsDocument.Materials.Count == 0)
+                if (_definitionsDocument.Materials.Count == 0
+                    || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0))
                 {
                     _definitionsDocument = GameDataSeeder.CreateSeedDocument();
                     _definitionsStorage.Save(_definitionsDocument);
@@ -234,7 +235,8 @@ namespace RandomDungeonFighter.GraphicsEngine
             Scene = new DungeonGameScene(
                 characterService: _characterService,
                 multiplayer: _multiplayer,
-                backToDungeonGen: GoToMainMenu);
+                backToDungeonGen: GoToMainMenu,
+                definitionStore: _definitionStore);
         }
 
         private void LaunchStride3D(SessionConfig config)
