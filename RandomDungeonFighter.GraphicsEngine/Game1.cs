@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -225,13 +226,31 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new DungeonGenerationScene(
                 characterId: characterId,
-                onComplete: GoToDungeonGame,
+                onComplete: () => GoToDungeonGame(characterId),
                 onCancel: GoToMainMenu,
                 onExplore3D: LaunchStride3D);
         }
 
-        private void GoToDungeonGame()
+        private async void GoToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
         {
+            // Ensure the character for this session is set as current before entering the dungeon.
+            // This guarantees mined materials are deposited to the correct character even if the
+            // user never explicitly clicked "Set Current" in the character selection screen.
+            if (_characterService.GetCurrentCharacter()?.Id != characterId)
+            {
+                var all = await _characterService.GetAllAsync();
+                var character = all.FirstOrDefault(c => c.Id == characterId);
+                if (character != null)
+                {
+                    _characterService.SetCurrentCharacter(character);
+                    System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId})");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Character {characterId} not found in store – proceeding without setting current.");
+                }
+            }
+
             Scene = new DungeonGameScene(
                 characterService: _characterService,
                 multiplayer: _multiplayer,
@@ -521,7 +540,8 @@ namespace RandomDungeonFighter.GraphicsEngine
             Scene = new ProcessingScene(
                 onBack: GoToCraftingHub,
                 defs: _definitionStore,
-                processingService: _processingService
+                processingService: _processingService,
+                character: _characterService.GetCurrentCharacter()
             );
         }
     }

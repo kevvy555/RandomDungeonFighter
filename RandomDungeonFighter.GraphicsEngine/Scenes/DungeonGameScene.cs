@@ -1653,7 +1653,7 @@ public sealed class DungeonGameScene : BaseScene
 
                     var tileColor = tileType switch
                     {
-                        VoxelTileType.Rock      => new Color(80, 80, 80),
+                        VoxelTileType.Rock      => MaterialTileColor(neighborMap, x, y, new Color(80, 80, 80)),
                         VoxelTileType.Floor     => new Color(128, 0, 200),
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
                         VoxelTileType.Room      => new Color(30, 160, 60),
@@ -2687,7 +2687,10 @@ public sealed class DungeonGameScene : BaseScene
         var x = (int)MathF.Floor(worldX);
         var y = (int)MathF.Floor(worldY);
 
-        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+        // Accept tiles within the current segment AND immediate neighbour segments
+        // so the player can dig into adjacent segments without crossing first.
+        var maxReach = map.Width + map.Width; // one extra segment in each direction
+        if (x < -map.Width || y < -map.Height || x >= maxReach || y >= maxReach)
         {
             _hoverTile = null;
             return;

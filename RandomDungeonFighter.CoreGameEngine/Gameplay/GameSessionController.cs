@@ -315,8 +315,10 @@ public sealed class GameSessionController
         if (Spatial is null)
             return;
 
-        // Ensure the target segment is generated and active
+        // Ensure the target segment is generated and active.
+        // This handles Stub (first visit) and Suspended (returning to a prior segment).
         Spatial.ActivateSegment(newSegment);
+        Spatial.PreloadNeighbours(newSegment); // ensure the 5×5 ring exists before we read it
 
         var segment = Spatial.GetOrCreateSegment(newSegment);
         if (segment.Content is not SegmentContent newContent)
@@ -327,6 +329,18 @@ public sealed class GameSessionController
             World.Player.X = Math.Clamp(World.Player.X, 0.5f, size - 0.5f);
             World.Player.Y = Math.Clamp(World.Player.Y, 0.5f, size - 0.5f);
             return;
+        }
+
+        // PRE-SWAP Z-SLICE: Slice the new segment and its entire visible ring BEFORE
+        // swapping World. This eliminates the one-frame raw-content flash and ensures
+        // neighbour maps already have correct data the moment the renderer reads them.
+        // FindSphereShape uses World.Player.Position.Segment (still the old segment),
+        // which is fine — both segments share the same celestial-body sphere.
+        if (!double.IsNaN(_zSliceZ))
+        {
+            var sphere = FindSphereShape();
+            if (sphere is not null)
+                PreSliceSegmentRing(sphere, newSegment);
         }
 
         // Preserve collision radius
@@ -349,16 +363,36 @@ public sealed class GameSessionController
         // Notify spatial engine of the segment change
         Spatial.NotifyEntitySegmentChanged(previousSegment, newSegment);
         Spatial.SuspendSegment(previousSegment);
-        Spatial.PreloadNeighbours(newSegment);
 
-        // Load neighbor density maps for edge collision
-        LoadNeighborMaps();
-
-        // Reapply Z-slice so the sphere cross-section stays correct
+        // Post-swap ApplyZSlice: rebuilds the distance field on the new World and
+        // re-registers all neighbour maps for collision. The Z-slice data itself is
+        // already written (pre-swap above), so this is cheap — no visual change.
         if (!double.IsNaN(_zSliceZ))
             ApplyZSlice();
 
         DebugLog.Log($"[BOUNDARY] Segment swap complete: now in {newSegment}");
+    }
+
+    /// <summary>
+    /// Writes Z-slice data into <paramref name="centerSeg"/> and its full 5×5 ring
+    /// without touching <see cref="World"/> or rebuilding the distance field.
+    /// Used as a pre-swap step so maps are valid before the renderer reads them.
+    /// </summary>
+    private void PreSliceSegmentRing(SphereRegionShape sphere, SegmentAddress centerSeg)
+    {
+        if (Spatial is null)
+            return;
+
+        for (var nx = -2; nx <= 2; nx++)
+        for (var ny = -2; ny <= 2; ny++)
+        {
+            var addr = centerSeg.Offset(nx, ny, 0);
+            var seg  = Spatial.TryGetSegment(addr);
+            if (seg?.Content is not SegmentContent content)
+                continue;
+
+            ApplyZSliceToMap(sphere, addr, content.Map);
+        }
     }
 
     /// <summary>
@@ -623,6 +657,24 @@ public sealed class GameSessionController
 
             ApplyZSliceToMap(sphere, neighborAddr, neighborContent.Map);
             World.SetNeighborMap(dx, dy, neighborContent.Map);
+        }
+
+        // Re-slice the 2-deep ring (radius 2) so DrawNeighborSegments always has
+        // fresh Z-slice data for every segment it can render. Without this, a
+        // segment 2 tiles away keeps stale (all-rock) data after the player moves.
+        for (var nx = -2; nx <= 2; nx++)
+        for (var ny = -2; ny <= 2; ny++)
+        {
+            // Skip the inner 3×3 block already handled above (|dx|<=1 && |dy|<=1)
+            if (nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1)
+                continue;
+
+            var farAddr = currentSeg.Offset(nx, ny, 0);
+            var farSeg  = Spatial.TryGetSegment(farAddr);
+            if (farSeg?.Content is not SegmentContent farContent)
+                continue;
+
+            ApplyZSliceToMap(sphere, farAddr, farContent.Map);
         }
     }
 
@@ -992,8 +1044,10 @@ public sealed class GameSessionController
             spawnSeg,
             new LocalPosition(spawnTileX + 0.5f, spawnTileY + 0.5f, 0f));
 
+        // ApplyZSlice sets the current map AND all neighbour maps correctly.
+        // LoadNeighborMaps must NOT be called after it — doing so would overwrite
+        // the correctly Z-sliced neighbour maps with raw (un-sliced) content.
         ApplyZSlice();
-        LoadNeighborMaps();
         return true;
     }
 
@@ -1542,6 +1596,14 @@ public sealed class GameSessionController
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
 
+        // Resolve tile coordinates: tileX/tileY may be out-of-bounds (into a neighbour
+        // segment) when the player clicks on a rendered neighbour tile.
+        var segOffsetX = (long)Math.Floor((double)tileX / size);
+        var segOffsetY = (long)Math.Floor((double)tileY / size);
+        var localX = tileX - (int)(segOffsetX * size);
+        var localY = tileY - (int)(segOffsetY * size);
+        var targetSeg = seg.Offset(segOffsetX, segOffsetY, 0);
+
         // Check that the tile is inside the sphere's XY cross-section at current Z
         // (uses the same 2D check as ApplyZSliceToMap for consistency)
         var tileSize = 1.0 / size;
@@ -1550,15 +1612,15 @@ public sealed class GameSessionController
         var xyRadiusSq = radiusSq - (dz * dz);
         if (xyRadiusSq < 0) return default;
 
-        var worldTileX = seg.SegX + (tileX + 0.5) * tileSize;
-        var worldTileY = seg.SegY + (tileY + 0.5) * tileSize;
+        var worldTileX = targetSeg.SegX + (localX + 0.5) * tileSize;
+        var worldTileY = targetSeg.SegY + (localY + 0.5) * tileSize;
         var dx = worldTileX - sphere.CenterX;
         var dy = worldTileY - sphere.CenterY;
         if (dx * dx + dy * dy > xyRadiusSq)
             return default;
 
-        var absX = seg.SegX * size + tileX;
-        var absY = seg.SegY * size + tileY;
+        var absX = targetSeg.SegX * size + localX;
+        var absY = targetSeg.SegY * size + localY;
         var absZ = (long)Math.Round(_zSliceZ * size);
 
         if (digState.IsDug(absX, absY, absZ))
@@ -1575,7 +1637,7 @@ public sealed class GameSessionController
         // Refresh the density map so the dug tile becomes walkable
         ApplyZSlice();
 
-        DebugLog.Log($"[DIG] Voxel dug at ({tileX},{tileY}) Z={_zSliceZ:F3} mat={materialId} | Total dug: {digState.DugCount}");
+        DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ);
     }
 

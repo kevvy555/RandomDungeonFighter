@@ -244,16 +244,23 @@ public sealed class SpatialManager
     /// </summary>
     public void PreloadNeighbours(SegmentAddress center)
     {
-        ReadOnlySpan<(long dx, long dy, long dz)> offsets =
-        [
-            ( 1, 0, 0), (-1, 0, 0),
-            ( 0, 1, 0), ( 0,-1, 0),
-            ( 0, 0, 1), ( 0, 0,-1)
-        ];
-
-        foreach (var (dx, dy, dz) in offsets)
+        // Generate the full 5×5 XY ring (radius 2) plus Z neighbours.
+        // The renderer shows up to 2 segments in every direction, and
+        // ApplyZSlice re-slices all of them — they must exist first.
+        for (var dx = -2L; dx <= 2L; dx++)
+        for (var dy = -2L; dy <= 2L; dy++)
         {
-            var neighbour = center.Offset(dx, dy, dz);
+            if (dx == 0 && dy == 0) continue;
+            var neighbour = center.Offset(dx, dy, 0);
+            var seg = GetOrCreateSegment(neighbour);
+            if (seg.State is SegmentState.Stub)
+                GenerateSegment(neighbour);
+        }
+
+        // Also keep Z neighbours for level-transition logic
+        foreach (var dz in (ReadOnlySpan<long>)[1L, -1L])
+        {
+            var neighbour = center.Offset(0, 0, dz);
             var seg = GetOrCreateSegment(neighbour);
             if (seg.State is SegmentState.Stub)
                 GenerateSegment(neighbour);

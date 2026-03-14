@@ -35,7 +35,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 5.2, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 35.0, InherentEssence: 12.0),
-                    IconPath: "01_Raw_Iron_Ore"),
+                    IconPath: "01_Raw_Iron_Ore",
+                    MapColor: 0xFFAA4422),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_ogre_bone"),

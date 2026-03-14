@@ -34,12 +34,58 @@ public static class MaterialResolver
         for (var i = 0; i < bands.Count; i++)
         {
             var band = bands[i];
-            if (depthFraction >= band.MinDepthPercent && depthFraction < band.MaxDepthPercent)
-                return band.PrimaryMaterialId;
+            if (depthFraction < band.MinDepthPercent || depthFraction >= band.MaxDepthPercent)
+                continue;
+
+            // Evaluate ore veins within this band
+            var veins = band.VeinEntries;
+            for (var v = 0; v < veins.Count; v++)
+            {
+                var vein = veins[v];
+
+                // Scale coordinates by NoiseFrequency to control vein blob size
+                var fx = (long)(absX * vein.NoiseFrequency);
+                var fy = (long)(absY * vein.NoiseFrequency);
+                var fz = (long)(absZ * vein.NoiseFrequency);
+
+                // Spatial noise determines vein shape — must exceed threshold
+                var shapeNoise = HashNoise(fx, fy, fz, v);
+                if (shapeNoise < vein.NoiseThreshold)
+                    continue;
+
+                // Secondary hash controls per-tile rarity within the vein blob
+                var chanceNoise = HashNoise(absX, absY, absZ, v + 1000);
+                if (chanceNoise < 1f - vein.Chance)
+                    continue;
+
+                return vein.MaterialId;
+            }
+
+            return band.PrimaryMaterialId;
         }
 
         // No band matched — use the body's default material
         return profile.DefaultMaterialId;
+    }
+
+    /// <summary>
+    /// Deterministic hash-based noise returning a float in [0, 1) for the given
+    /// integer coordinates and seed. Uses a Wang hash mix for good spatial distribution.
+    /// </summary>
+    private static float HashNoise(long x, long y, long z, int seed)
+    {
+        unchecked
+        {
+            var h = (ulong)seed * 2654435761UL;
+            h ^= (ulong)(x * 1640531527L);
+            h ^= (ulong)(y * 2246822519L);
+            h ^= (ulong)(z * 3266489917L);
+            // Wang hash finalisation
+            h = (h ^ (h >> 30)) * 0xbf58476d1ce4e5b9UL;
+            h = (h ^ (h >> 27)) * 0x94d049bb133111ebUL;
+            h ^= h >> 31;
+            return (h & 0x00FFFFFFU) / (float)0x01000000U;
+        }
     }
 
     /// <summary>

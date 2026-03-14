@@ -13,6 +13,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +28,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private readonly Action _onBack;
         private  IDefinitionStore _defs;
         private IStage1ProcessingService _processingService;
+        private readonly Character _character;
 
         private SpriteAtlas _forgeAtlas;
         private SpriteAtlas _materialAtlas;
@@ -43,7 +46,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         // UI Elements
         private InventoryTableComponent _inventoryTableComponent;
         private InventoryTableComponent _processingQueueTableComponent;
-        private Dictionary<string, MaterialDef> _materialLookup;
         private SelectBox<string> _processTypeSelectBox;
         private Dictionary<string, ProcessType> _processTypeLookup;
         private FancyLabel _heatRangeLabel;
@@ -94,16 +96,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private double _currentMagic = 0.0;
         private Stage1ProcessResult _lastProcessingResult;
 
-        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService)
+        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null)
         {
             _onBack = onBack;
             _defs = defs ?? throw new ArgumentNullException(nameof(defs));
             _processingService = processingService ?? throw new ArgumentNullException(nameof(processingService));
+            _character = character;
         }
 
         public override void Initialize()
         {
             base.Initialize();
+        }
+
+        public override void OnStart()
+        {
+            base.OnStart();
             InitializeMenuScene();
 
             if (_processingService == null)
@@ -201,47 +209,59 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             // Initialize inventory and processing queue
             _materialInventory = new List<MaterialInstance>();
             _processingQueue = new List<MaterialInstance>();
-            
-            // Load initial inventory with example materials
-            LoadExampleInventory();
+
+            // Load inventory: use the character's mined material bag, fall back to example data if none
+            LoadInventoryFromCharacter();
             LoadExampleRecipe();
-            
+
             // Consolidate materials with identical properties into stacks
             ConsolidateInventory();
 
             SetupUI();
         }
 
-        private void LoadExampleInventory()
+        private void LoadInventoryFromCharacter()
         {
-            var rng = new System.Random();
-            var allMaterials = _defs.GetAllMaterials();
-
-            foreach (var mat in allMaterials)
+            if (_character != null && _character.MaterialBag.Count > 0)
             {
-                var quantity = rng.Next(1, 10001);
-                var purity = rng.NextDouble() * (0.50 - 0.10) + 0.10;
-                var bp = mat.BaseProps;
+                foreach (var stack in _character.MaterialBag)
+                {
+                    if (stack.Quantity <= 0) continue;
 
-                _materialInventory.Add(new MaterialInstance(
-                    MaterialId: mat.Id,
-                    State: MaterialState.Solid,
-                    Quantity: quantity,
-                    Purity: Math.Round(purity, 2),
-                    ProcessedTier: 0,
-                    Tags: ProcessingTag.None,
-                    EffectiveProps: new ProcessedMaterialProps(
-                        Density: bp.Density,
-                        StructuralStrength: bp.StructuralStrength * 100.0,
-                        Durability: bp.Durability * 100.0,
-                        Flexibility: bp.Flexibility * 100.0,
-                        MagicalAffinity: bp.MagicalAffinity * 100.0,
-                        MagicalConductivity: bp.MagicalConductivity * 100.0,
-                        Stability: bp.Stability,
-                        InherentEssence: bp.InherentEssence),
-                    WarpedSeverity: null));
+                    if (!_defs.TryGetMaterial(stack.MaterialId, out var mat))
+                    {
+                        Debug.Warn($"[ProcessingScene] Material '{stack.MaterialId.Value}' in character bag not found in definitions – skipped.");
+                        continue;
+                    }
+
+                    var bp = mat.BaseProps;
+                    _materialInventory.Add(new MaterialInstance(
+                        MaterialId: stack.MaterialId,
+                        State: MaterialState.Solid,
+                        Quantity: stack.Quantity,
+                        Purity: Math.Round(Math.Clamp((stack.MQ / 100.0), 0.0, 1.0), 2),
+                        ProcessedTier: 0,
+                        Tags: ProcessingTag.None,
+                        EffectiveProps: new ProcessedMaterialProps(
+                            Density: bp.Density,
+                            StructuralStrength: bp.StructuralStrength * 100.0,
+                            Durability: bp.Durability * 100.0,
+                            Flexibility: bp.Flexibility * 100.0,
+                            MagicalAffinity: bp.MagicalAffinity * 100.0,
+                            MagicalConductivity: bp.MagicalConductivity * 100.0,
+                            Stability: bp.Stability,
+                            InherentEssence: bp.InherentEssence),
+                        WarpedSeverity: null));
+                }
+
+                Debug.Log($"[ProcessingScene] Loaded {_materialInventory.Count} material type(s) from character '{_character.Name}'");
+            }
+            else
+            {
+                Debug.Warn("[ProcessingScene] No character material bag available – inventory will be empty.");
             }
         }
+
 
         private void LoadExampleRecipe()
         {
@@ -256,7 +276,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void LoadRecipeForMaterial(DefinitionId materialId)
         {
-            if (materialId == null) return;
+            if (materialId == default) return;
 
             // Get all available recipes for this material
             var availableRecipes = _defs.GetRecipesForMaterial(materialId);
@@ -298,7 +318,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void LoadRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType)
         {
-            if (materialId == null) return;
+            if (materialId == default) return;
             
             var recipe = _defs.GetRecipeForMaterialAndProcess(materialId, processType);
             
@@ -325,7 +345,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void UpdateProcessTypeDropdown()
         {
-            if (_processTypeSelectBox == null || _selectedMaterialId == null) return;
+            if (_processTypeSelectBox == null || _selectedMaterialId == default) return;
             
             _processTypeLookup.Clear();
             var processTypeNames = new List<string>();
@@ -594,7 +614,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _processTypeSelectBox.OnChanged += selectedTypeName => {
                 if (!string.IsNullOrEmpty(selectedTypeName) && 
                     _processTypeLookup.TryGetValue(selectedTypeName, out var selectedType) &&
-                    _selectedMaterialId != null)
+                        _selectedMaterialId != default)
                 {
                     LoadRecipeForMaterialAndProcess(_selectedMaterialId, selectedType);
                     UpdateAllDisplays();
@@ -1111,7 +1131,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         
         private void AddMaterialToProcessing(double amount)
         {
-            if (_selectedMaterialId == null || _selectedMaterialInstance == null) return;
+            if (_selectedMaterialId == default || _selectedMaterialInstance == null) return;
 
             // Find how many total instances of this material we have available
             var availableInstances = _materialInventory
@@ -1210,7 +1230,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void UpdateMaterialDetailsDisplay()
         {
-            if (_currentInput == null || _selectedMaterialId == null) return;
+            if (_currentInput == null || _selectedMaterialId == default) return;
 
             MaterialDef materialDef = null;
             _defs?.TryGetMaterial(_selectedMaterialId, out materialDef);
