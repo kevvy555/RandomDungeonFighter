@@ -14,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -47,6 +48,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private BuilderContext _builderContext;
         private ValidationContext _validationContext;
 
+        // Derived stats services (instantiated locally — no DI required)
+        private readonly DerivedStatsService _derivedStatsService;
+        private readonly MaterialAggregationService _materialAggregationService;
+
         // UI
         private UICanvas _canvas;
         private Label _statusLabel;
@@ -55,6 +60,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private TextButton _finalizeBtn;
         private Table _partPickerPanel;
         private CheckBox _showAnchorsCheckbox;
+
+        // Left panel part picker controls
+        private SelectBox<string> _categorySelect;
+        private Table _partPickerInlineArea;
 
         // Material picker state
         private SelectBox<string> _materialSelect;
@@ -67,6 +76,49 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Image _partPreviewImage;
         private Label _partPickerErrorLabel;
         private PartCategory _currentPickerCategory;
+
+        // Summary panel
+        private Table _summaryPanel;
+        // General Info
+        private Label _sumNumParts;
+        private Label _sumMaxTolerance;
+        private Label _sumComplexityScore;
+        private Label _sumInstabilityRisk;
+        // Magic
+        private Label _sumCurrentEnergy;
+        private Label _sumMaxEnergy;
+        private Label _sumInstabilityLevel;
+        private Label _sumMagicDependentJoints;
+        private Label _sumIsMagicDependent;
+        private Label _sumPassiveDrainEstimate;
+        private Label _sumMagicalAffinity;
+        private Label _sumMagicalConductivity;
+        private Label _sumInherentEssence;
+        // Attributes
+        private Label _sumDurability;
+        private Label _sumDensity;
+        private Label _sumStructuralStrength;
+        private Label _sumFlexibility;
+        private Label _sumDamagePotential;
+        private Label _sumAttackSpeedFactor;
+        private Label _sumEstDrainPerHit;
+        private Label _sumEstPassiveDrainPerMin;
+        // Quality
+        private Label _sumAssemblyQuality;
+        private Label _sumMaterialQuality;
+        private Label _sumInstability;
+        private Label _sumStability;
+        // Weight
+        private Label _sumTotalMass;
+        private Label _sumCenterOfMass;
+        private Label _sumRotationalInertia;
+        private Label _sumHandlingDemand;
+        // Encumbrance
+        private Label _sumTotalCarriedMass;
+        private Label _sumEncumbranceRatio;
+        private Label _sumMovementSpeed;
+        private Label _sumStaminaRegen;
+        private Label _sumLifeforceRegen;
 
         // Canvas rendering
         private CanvasRenderComponent _canvasRenderComponent;
@@ -116,7 +168,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _onBack = onBack;
             
             _selectedPartId = new EntityId(Guid.Empty);
-            
+            _materialAggregationService = new MaterialAggregationService();
+            _derivedStatsService = new DerivedStatsService(_materialAggregationService);
+
             // Initialize contexts
             _builderContext = new BuilderContext(
                 Mode: "PvE",
@@ -196,18 +250,25 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             Debug.Log("Created item with root part: " + _initialPart.DisplayName);
         }
 
-        private const int LeftPanelX = 10;
-        private const int LeftPanelWidth = 360;
-        private const int MiddlePanelGap = 10;
-        private const int MiddlePanelWidth = 420;
+        private const int PanelMargin = 10;
+        private const int PanelGap = 8;
+        private const int SummaryPanelWidth = 300;
+        // Computed in SetupUI:
+        private int _leftPanelWidth;
+        private int _leftPanelX;
+        private int _canvasPanelX;
+        private int _summaryPanelX;
+        // kept for SetupCanvas
+        private int _columnWidth;  // unused after redesign but kept to avoid dead-code warnings
+        private int _middlePanelX; // unused
+        private int _rightPanelX;  // unused
 
         private void SetupCanvas()
         {
             var viewport = Screen.Size;
-            var middlePanelX = LeftPanelX + LeftPanelWidth + MiddlePanelGap;
-            var canvasX = middlePanelX + MiddlePanelWidth + MiddlePanelGap;
+            var canvasX = _canvasPanelX;
             var canvasY = 20;
-            var canvasWidth = (int)viewport.X - canvasX - 10;
+            var canvasWidth = _summaryPanelX - canvasX - PanelGap;
             var canvasHeight = (int)viewport.Y - 40;
 
             _canvasRect = new Rectangle(canvasX, canvasY, canvasWidth, canvasHeight);
@@ -460,6 +521,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 UpdateStatusLabel("Snapped to " + GetPartDisplayName(_currentSnapCandidate.Slot.PartId));
                 Debug.Log("Successfully attached part");
                 UpdateFinalizeButtonState();
+                RefreshSummary();
             }
             else
             {
@@ -540,7 +602,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             // Add to item (not connected yet - user must snap it)
             _item.Parts[newPart.PartId] = newPart;
-            
+
+            // Promote to root if the item has no valid root yet
+            if (!_item.Parts.ContainsKey(_item.RootPartId))
+                _item.RootPartId = newPart.PartId;
+
             // Select the newly added part
             _selectedPartId = newPart.PartId;
             _canvasRenderComponent?.SetSelectedPart(_selectedPartId);
@@ -563,6 +629,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             UpdateStatusLabel("Added " + partDef.DisplayName + " - drag to snap");
+            UpdateFinalizeButtonState();
+            RefreshSummary();
         }
 
         private Vector2 CalculatePlacementOffset()
@@ -632,142 +700,126 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var skin = CustomSkinHelper.CreateGameSkin(Content);
             var stage = _canvas.Stage;
 
+            var screenW = (int)Screen.Size.X;
+
+            // Layout: [Left panel ~2 cols] [Canvas fills middle] [Summary fixed width]
+            _leftPanelWidth = (screenW - (PanelMargin * 2) - (PanelGap * 2) - SummaryPanelWidth) / 3 * 2;
+            _leftPanelX    = PanelMargin;
+            _canvasPanelX  = _leftPanelX + _leftPanelWidth + PanelGap;
+            _summaryPanelX = screenW - PanelMargin - SummaryPanelWidth;
+
+            // Keep legacy fields populated so SetupCanvas compiles cleanly
+            _columnWidth   = _leftPanelWidth / 2;
+            _middlePanelX  = _canvasPanelX;
+            _rightPanelX   = _summaryPanelX;
+
             CreateLeftPanel(stage, skin);
-            CreateMiddlePanel(stage, skin);
+            CreateSummaryPanel(stage, skin);
         }
 
         private void CreateLeftPanel(Stage stage, Skin skin)
         {
             var leftPanel = new Table();
-            leftPanel.SetSize(LeftPanelWidth, Screen.Height);
-            leftPanel.SetPosition(LeftPanelX, 10);
+            leftPanel.SetSize(_leftPanelWidth, Screen.Height - 20);
+            leftPanel.SetPosition(_leftPanelX, 10);
             leftPanel.Top().Left();
             stage.AddElement(leftPanel);
 
-            // Title
-            var titleLabel = leftPanel.Add(new Label("Assembly Canvas", skin)).GetElement<Label>();
-            titleLabel.SetFontScale(2.0f);
-            leftPanel.Row().SetPadTop(15);
+            var btnStyle = skin.Get<TextButtonStyle>().Clone();
+            btnStyle.FontScaleX = 1.4f;
+            btnStyle.FontScaleY = 1.4f;
 
-            // Part info
-            if (_initialPart != null)
-            {
-                var infoLabel = leftPanel.Add(new Label("Building: " + _initialPart.DisplayName, skin)).GetElement<Label>();
-                infoLabel.SetFontScale(1.3f);
-                infoLabel.SetColor(Color.Yellow);
-                leftPanel.Row().SetPadTop(5);
+            var innerW = _leftPanelWidth - 20;
 
-                var catLabel = leftPanel.Add(new Label("Category: " + _initialPart.Category, skin)).GetElement<Label>();
-                catLabel.SetFontScale(1.1f);
-            }
-            leftPanel.Row().SetPadTop(20);
+            // ── Action buttons ────────────────────────────────────────
+            var saveBtn = new TextButton("Save as Template", btnStyle);
+            saveBtn.SetDisabled(true);
+            leftPanel.Add(saveBtn).SetFillX().Height(46);
+            leftPanel.Row().SetPadTop(8);
+
+            _finalizeBtn = new TextButton("Create Item", btnStyle);
+            _finalizeBtn.SetDisabled(true);
+            _finalizeBtn.OnClicked += _ => OnFinalizeItem();
+            leftPanel.Add(_finalizeBtn).SetFillX().Height(46);
+            leftPanel.Row().SetPadTop(8);
+
+            var backBtn = new TextButton("Back to Hub", btnStyle);
+            backBtn.OnClicked += _ => _onBack();
+            leftPanel.Add(backBtn).SetFillX().Height(46);
+            leftPanel.Row().SetPadTop(14);
 
             AddDivider(leftPanel);
-            leftPanel.Row().SetPadTop(20);
+            leftPanel.Row().SetPadTop(14);
 
-            // Status
-            _statusLabel = new Label("Ready to build!", skin);
-            _statusLabel.SetFontScale(1.2f);
-            leftPanel.Add(_statusLabel).Left();
-            leftPanel.Row().SetPadTop(25);
-
-            // Buttons
-            var buttonStyle = skin.Get<TextButtonStyle>().Clone();
-            buttonStyle.FontScaleX = 1.5f;
-            buttonStyle.FontScaleY = 1.5f;
-
-            AddButton(leftPanel, "+ Structural Part", buttonStyle, () => ShowPartPicker(PartCategory.Structural));
-            AddButton(leftPanel, "+ Finishing Part", buttonStyle, () => ShowPartPicker(PartCategory.Finishing));
-            AddButton(leftPanel, "+ Augment Part", buttonStyle, () => ShowPartPicker(PartCategory.Augment));
-
-            leftPanel.Row().SetPadTop(30);
-            AddDivider(leftPanel);
-            leftPanel.Row().SetPadTop(20);
-
-            // Item name field
-            var nameHeaderLabel = new Label("Item Name:", skin);
-            nameHeaderLabel.SetFontScale(1.2f);
-            leftPanel.Add(nameHeaderLabel).Left();
+            // ── Item name ─────────────────────────────────────────────
+            leftPanel.Add(new Label("Item Name:", skin)).Left();
             leftPanel.Row().SetPadTop(4);
 
             var textFieldStyle = skin.Get<TextFieldStyle>();
             _itemNameTextField = new TextField("", textFieldStyle);
             _itemNameTextField.SetMaxLength(64);
-            leftPanel.Add(_itemNameTextField).SetFillX().Height(40);
-            leftPanel.Row().SetPadTop(4);
+            leftPanel.Add(_itemNameTextField).SetFillX().Height(38);
+            leftPanel.Row().SetPadTop(3);
 
             _itemNameErrorLabel = new Label("", skin);
             _itemNameErrorLabel.SetColor(Color.Red);
-            _itemNameErrorLabel.SetFontScale(1.0f);
             leftPanel.Add(_itemNameErrorLabel).Left();
-            leftPanel.Row().SetPadTop(12);
-
-            var saveBtn = new TextButton("Save as Template", buttonStyle);
-            saveBtn.SetDisabled(true);
-            leftPanel.Add(saveBtn).SetFillX().Height(50);
-            leftPanel.Row().SetPadTop(10);
-
-            _finalizeBtn = new TextButton("Finalize Item", buttonStyle);
-            _finalizeBtn.SetDisabled(true);
-            _finalizeBtn.OnClicked += _ => OnFinalizeItem();
-            leftPanel.Add(_finalizeBtn).SetFillX().Height(50);
-            leftPanel.Row().SetPadTop(30);
+            leftPanel.Row().SetPadTop(14);
 
             AddDivider(leftPanel);
-            leftPanel.Row().SetPadTop(20);
+            leftPanel.Row().SetPadTop(14);
 
-            var backBtn = new TextButton("Back to Hub", buttonStyle);
-            backBtn.OnClicked += _ => _onBack();
-            leftPanel.Add(backBtn).SetFillX().Height(50);
+            // ── Status ────────────────────────────────────────────────
+            _statusLabel = new Label("Ready to build!", skin);
+            _statusLabel.SetFontScale(1.1f);
+            leftPanel.Add(_statusLabel).Left().SetMaxWidth(innerW);
+            leftPanel.Row().SetPadTop(14);
 
-            // Instructions
-            leftPanel.Row().SetExpandY().SetPadTop(20);
-            var instructions = new Label("Canvas on right ->\n\nClick to select\nDrag to move\nSnap to connect", skin);
-            instructions.SetFontScale(1.0f);
-            instructions.SetAlignment(Align.TopLeft);
-            leftPanel.Add(instructions).Left().Top();
-            leftPanel.Row().SetPadTop(20);
+            AddDivider(leftPanel);
+            leftPanel.Row().SetPadTop(14);
 
-            // Show Anchors checkbox
+            // ── Show Anchors checkbox ─────────────────────────────────
             _showAnchorsCheckbox = new CheckBox("Show Anchor Points", skin);
-            _showAnchorsCheckbox.IsChecked = true; // Default to showing anchors
-            _showAnchorsCheckbox.OnChanged += isChecked =>
-            {
-                _canvasRenderComponent?.SetShowAnchors(isChecked);
-            };
+            _showAnchorsCheckbox.IsChecked = true;
+            _showAnchorsCheckbox.OnChanged += isChecked => _canvasRenderComponent?.SetShowAnchors(isChecked);
             leftPanel.Add(_showAnchorsCheckbox).Left();
+            leftPanel.Row().SetPadTop(14);
+
+            AddDivider(leftPanel);
+            leftPanel.Row().SetPadTop(14);
+
+            // ── Add Part section ──────────────────────────────────────
+            leftPanel.Add(new Label("Add Part:", skin)).Left();
+            leftPanel.Row().SetPadTop(4);
+
+            var categories = new List<string> { "(Select Category)", "Structural", "Finishing", "Augment" };
+            _categorySelect = new SelectBox<string>(skin);
+            _categorySelect.SetItems(categories);
+            _categorySelect.SetSelected("(Select Category)");
+            leftPanel.Add(_categorySelect).SetFillX().Height(40);
+            leftPanel.Row().SetPadTop(10);
+
+            // ── Inline part picker area (shown/hidden by dropdown) ────
+            _partPickerInlineArea = new Table();
+            _partPickerInlineArea.Top().Left();
+            leftPanel.Add(_partPickerInlineArea).SetFillX().Top().Left();
+
+            _categorySelect.OnChanged += catName =>
+            {
+                if (catName == "Structural")       ShowPartPickerInline(PartCategory.Structural, skin, innerW);
+                else if (catName == "Finishing")   ShowPartPickerInline(PartCategory.Finishing,  skin, innerW);
+                else if (catName == "Augment")     ShowPartPickerInline(PartCategory.Augment,    skin, innerW);
+                else                               HidePartPickerInline();
+            };
         }
 
-        private void CreateMiddlePanel(Stage stage, Skin skin)
+        private void HidePartPickerInline()
         {
-            var middlePanelX = LeftPanelX + LeftPanelWidth + MiddlePanelGap;
-            _partPickerPanel = new Table();
-            _partPickerPanel.SetSize(MiddlePanelWidth, Screen.Height - 20);
-            _partPickerPanel.SetPosition(middlePanelX, 10);
-            _partPickerPanel.SetBackground(new PrimitiveDrawable(new Color(30, 35, 40)));
-            _partPickerPanel.Top();
-            stage.AddElement(_partPickerPanel);
-
-            ShowPickerPlaceholder(skin);
-        }
-
-        private void ShowPickerPlaceholder(Skin skin = null)
-        {
-            _partPickerPanel.ClearChildren();
-            _partPickerPanel.Pad(0);
-            if (skin == null) skin = CustomSkinHelper.CreateGameSkin(Content);
-            var welcomeLabel = new Label("<- Click a button\nto add parts", skin);
-            welcomeLabel.SetFontScale(1.5f);
-            welcomeLabel.SetAlignment(Align.Center);
-            _partPickerPanel.Add(welcomeLabel).Expand().Center();
-        }
-
-        private void AddButton(Table panel, string text, TextButtonStyle style, Action onClick)
-        {
-            var btn = new TextButton(text, style);
-            btn.OnClicked += _ => onClick();
-            panel.Add(btn).SetFillX().Height(50);
-            panel.Row().SetPadTop(10);
+            _partPickerInlineArea?.ClearChildren();
+            _partSelect = null;
+            _partPreviewLabel = null;
+            _partPreviewImage = null;
+            _partPickerErrorLabel = null;
         }
 
         private void AddDivider(Table panel)
@@ -777,34 +829,25 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             panel.Add(divider).SetFillX().Height(2);
         }
 
-        private void ShowPartPicker(PartCategory category)
+        private void ShowPartPickerInline(PartCategory category, Skin skin, int innerW)
         {
             var availableParts = _partService.GetPartsByCategory(category);
             if (availableParts.Count == 0)
             {
                 UpdateStatusLabel("No " + category + " parts available!");
+                HidePartPickerInline();
                 return;
             }
 
             _currentPickerCategory = category;
-            _partPickerPanel.ClearChildren();
-            _partPickerPanel.Pad(15);
-
-            var skin = CustomSkinHelper.CreateGameSkin(Content);
-            var panelInnerWidth = MiddlePanelWidth - 30; // account for padding
-
-            // Title
-            var titleLabel = new Label("Add " + category + " Part", skin);
-            titleLabel.SetFontScale(1.6f);
-            titleLabel.SetColor(Color.Yellow);
-            _partPickerPanel.Add(titleLabel).Left().SetMaxWidth(panelInnerWidth);
-            _partPickerPanel.Row().SetPadTop(12);
+            _partPickerInlineArea.ClearChildren();
+            _partPickerInlineArea.Top().Left();
 
             // Part dropdown label
             var partLabel = new Label("Part:", skin);
             partLabel.SetFontScale(1.2f);
-            _partPickerPanel.Add(partLabel).Left();
-            _partPickerPanel.Row().SetPadTop(4);
+            _partPickerInlineArea.Add(partLabel).Left();
+            _partPickerInlineArea.Row().SetPadTop(4);
 
             // Build part dropdown
             _partPickerLookup.Clear();
@@ -818,26 +861,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _partSelect = new SelectBox<string>(skin);
             _partSelect.SetItems(partNames);
             _partSelect.SetSelected("(Select Part)");
-            _partPickerPanel.Add(_partSelect).Width(panelInnerWidth).Height(40);
-            _partPickerPanel.Row().SetPadTop(12);
+            _partPickerInlineArea.Add(_partSelect).Width(innerW).Height(40);
+            _partPickerInlineArea.Row().SetPadTop(8);
 
-            // Part preview area
-            var previewHeaderLabel = new Label("Preview:", skin);
-            previewHeaderLabel.SetFontScale(1.1f);
-            _partPickerPanel.Add(previewHeaderLabel).Left();
-            _partPickerPanel.Row().SetPadTop(4);
-
+            // Preview label (text)
             _partPreviewLabel = new Label("No part selected", skin);
             _partPreviewLabel.SetFontScale(1.0f);
             _partPreviewLabel.SetColor(Color.LightGray);
             _partPreviewLabel.SetWrap(true);
-            _partPickerPanel.Add(_partPreviewLabel).Width(panelInnerWidth).Left();
-            _partPickerPanel.Row().SetPadTop(4);
+            _partPickerInlineArea.Add(_partPreviewLabel).Width(innerW).Left();
+            _partPickerInlineArea.Row().SetPadTop(4);
 
+            // Preview image
             _partPreviewImage = new Image();
             _partPreviewImage.SetVisible(false);
-            _partPickerPanel.Add(_partPreviewImage).Width(96).Height(96).Center();
-            _partPickerPanel.Row().SetPadTop(15);
+            _partPickerInlineArea.Add(_partPreviewImage).Width(80).Height(80).Left();
+            _partPickerInlineArea.Row().SetPadTop(10);
 
             // Wire up part selection -> update preview
             _partSelect.OnChanged += selectedPartName =>
@@ -883,8 +922,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             // Material dropdown label
             var materialLabel = new Label("Material:", skin);
             materialLabel.SetFontScale(1.2f);
-            _partPickerPanel.Add(materialLabel).Left();
-            _partPickerPanel.Row().SetPadTop(4);
+            _partPickerInlineArea.Add(materialLabel).Left();
+            _partPickerInlineArea.Row().SetPadTop(4);
 
             _materialLookup.Clear();
             var materialNames = new List<string> { "(Select Material)" };
@@ -908,16 +947,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _materialSelect.SetItems(materialNames);
             _materialSelect.SetSelected("(Select Material)");
             _materialSelect.OnChanged += _ => _partPickerErrorLabel?.SetText("");
-            _partPickerPanel.Add(_materialSelect).Width(panelInnerWidth).Height(40);
-            _partPickerPanel.Row().SetPadTop(15);
+            _partPickerInlineArea.Add(_materialSelect).Width(innerW).Height(40);
+            _partPickerInlineArea.Row().SetPadTop(10);
 
             // Error label
             _partPickerErrorLabel = new Label("", skin);
             _partPickerErrorLabel.SetColor(Color.Red);
-            _partPickerErrorLabel.SetFontScale(1.0f);
             _partPickerErrorLabel.SetWrap(true);
-            _partPickerPanel.Add(_partPickerErrorLabel).Width(panelInnerWidth).Left();
-            _partPickerPanel.Row().SetPadTop(8);
+            _partPickerInlineArea.Add(_partPickerErrorLabel).Width(innerW).Left();
+            _partPickerInlineArea.Row().SetPadTop(6);
 
             // Add button
             var btnStyle = skin.Get<TextButtonStyle>().Clone();
@@ -927,11 +965,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var addBtn = new TextButton("Add Part", btnStyle);
             addBtn.OnClicked += _ =>
             {
-                var selectedPartName = _partSelect?.GetSelected() ?? "";
-                var selectedMaterialName = _materialSelect?.GetSelected() ?? "";
+                var selectedPartName    = _partSelect?.GetSelected() ?? "";
+                var selectedMatName     = _materialSelect?.GetSelected() ?? "";
 
-                var partValid = _partPickerLookup.TryGetValue(selectedPartName, out var partDef);
-                var materialValid = _materialLookup.TryGetValue(selectedMaterialName, out var materialId)
+                var partValid     = _partPickerLookup.TryGetValue(selectedPartName, out var partDef);
+                var materialValid = _materialLookup.TryGetValue(selectedMatName, out var materialId)
                                     && !string.IsNullOrEmpty(materialId.Value);
 
                 if (!partValid || !materialValid)
@@ -943,12 +981,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 ClosePartPicker();
                 AddPartToCanvas(partDef, materialId);
             };
-            _partPickerPanel.Add(addBtn).Width(panelInnerWidth).Height(50);
-            _partPickerPanel.Row().SetPadTop(8);
-
-            var cancelBtn = new TextButton("Cancel", btnStyle);
-            cancelBtn.OnClicked += _ => ClosePartPicker();
-            _partPickerPanel.Add(cancelBtn).Width(panelInnerWidth).Height(50);
+            _partPickerInlineArea.Add(addBtn).Width(innerW).Height(50);
 
             UpdateStatusLabel("Select a " + category + " part to add");
         }
@@ -957,12 +990,205 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void ClosePartPicker()
         {
-            _partSelect = null;
-            _partPreviewLabel = null;
-            _partPreviewImage = null;
-            _partPickerErrorLabel = null;
-            ShowPickerPlaceholder();
+            _categorySelect?.SetSelected("(Select Category)");
+            HidePartPickerInline();
             UpdateStatusLabel("Ready to build!");
+        }
+
+        private void CreateSummaryPanel(Stage stage, Skin skin)
+        {
+            _summaryPanel = new Table();
+            _summaryPanel.SetSize(SummaryPanelWidth, Screen.Height - 20);
+            _summaryPanel.SetPosition(_summaryPanelX, 10);
+            _summaryPanel.SetBackground(new PrimitiveDrawable(new Color(28, 33, 38)));
+            _summaryPanel.Top().Left();
+            stage.AddElement(_summaryPanel);
+
+            var innerW = SummaryPanelWidth - 20;
+            _summaryPanel.Pad(10);
+
+            void SectionHeader(string title)
+            {
+                var lbl = new Label(title, skin);
+                lbl.SetFontScale(1.2f);
+                lbl.SetColor(Color.Yellow);
+                _summaryPanel.Add(lbl).Left().SetColspan(2).SetMaxWidth(innerW);
+                _summaryPanel.Row().SetPadTop(2);
+                var divider = new Container();
+                divider.SetBackground(new PrimitiveDrawable(Color.Gray));
+                _summaryPanel.Add(divider).SetFillX().Height(1).SetColspan(2);
+                _summaryPanel.Row().SetPadTop(3);
+            }
+
+            Label SummaryRow(string fieldName)
+            {
+                _summaryPanel.Add(new Label(fieldName + ":", skin)).Left().SetMaxWidth(innerW / 2);
+                var val = new Label("-", skin);
+                val.SetColor(Color.LightGray);
+                _summaryPanel.Add(val).Right().SetMaxWidth(innerW / 2);
+                _summaryPanel.Row().SetPadTop(2);
+                return val;
+            }
+
+            // Title
+            var title = new Label("Item Summary", skin);
+            title.SetFontScale(1.4f);
+            _summaryPanel.Add(title).Left().SetColspan(2);
+            _summaryPanel.Row().SetPadTop(8);
+
+            // ── General Info ─────────────────────────────────────────
+            SectionHeader("General Info");
+            _sumNumParts           = SummaryRow("Parts");
+            _sumMaxTolerance       = SummaryRow("Max Tolerance");
+            _sumComplexityScore    = SummaryRow("Complexity");
+            _sumInstabilityRisk    = SummaryRow("Instability Risk");
+
+            // ── Magic ─────────────────────────────────────────────────
+            SectionHeader("Magic");
+            _sumCurrentEnergy         = SummaryRow("Current Energy");
+            _sumMaxEnergy             = SummaryRow("Max Energy");
+            _sumInstabilityLevel      = SummaryRow("Instability Level");
+            _sumMagicDependentJoints  = SummaryRow("Magic Dep. Joints");
+            _sumIsMagicDependent      = SummaryRow("Magic Dependent");
+            _sumPassiveDrainEstimate  = SummaryRow("Passive Drain/Min");
+            _sumMagicalAffinity       = SummaryRow("Magical Affinity");
+            _sumMagicalConductivity   = SummaryRow("Conductivity");
+            _sumInherentEssence       = SummaryRow("Inherent Essence");
+
+            // ── Attributes ───────────────────────────────────────────
+            SectionHeader("Attributes");
+            _sumDurability            = SummaryRow("Durability");
+            _sumDensity               = SummaryRow("Density");
+            _sumStructuralStrength    = SummaryRow("Str. Strength");
+            _sumFlexibility           = SummaryRow("Flexibility");
+            _sumDamagePotential       = SummaryRow("Damage Potential");
+            _sumAttackSpeedFactor     = SummaryRow("Attack Speed");
+            _sumEstDrainPerHit        = SummaryRow("Est. Drain/Hit");
+            _sumEstPassiveDrainPerMin = SummaryRow("Est. Passive Drain");
+
+            // ── Quality ──────────────────────────────────────────────
+            SectionHeader("Quality");
+            _sumAssemblyQuality = SummaryRow("Assembly Quality");
+            _sumMaterialQuality = SummaryRow("Material Quality");
+            _sumInstability     = SummaryRow("Instability");
+            _sumStability       = SummaryRow("Stability");
+
+            // ── Weight ───────────────────────────────────────────────
+            SectionHeader("Weight");
+            _sumTotalMass          = SummaryRow("Total Mass");
+            _sumCenterOfMass       = SummaryRow("Center of Mass");
+            _sumRotationalInertia  = SummaryRow("Rot. Inertia");
+            _sumHandlingDemand     = SummaryRow("Handling Demand");
+
+            // ── Encumbrance ──────────────────────────────────────────
+            SectionHeader("Encumbrance");
+            _sumTotalCarriedMass    = SummaryRow("Carried Mass");
+            _sumEncumbranceRatio    = SummaryRow("Encumbrance");
+            _sumMovementSpeed       = SummaryRow("Movement Speed");
+            _sumStaminaRegen        = SummaryRow("Stamina Regen");
+            _sumLifeforceRegen      = SummaryRow("Lifeforce Regen");
+        }
+
+        #endregion
+
+        #region Summary Refresh
+
+        private void RefreshSummary()
+        {
+            if (_item == null) return;
+
+            // ── General Info ─────────────────────────────────────────
+            _sumNumParts?.SetText(_item.Parts.Count.ToString());
+            _sumMaxTolerance?.SetText(_item.StressState.MaxTolerance.ToString("F1"));
+
+            ItemDerivedStats derived = null;
+            try { derived = _derivedStatsService.ComputeItem(_item, null, _definitionStore); }
+            catch { /* definition store may be incomplete during draft */ }
+
+            if (derived != null)
+            {
+                _sumComplexityScore?.SetText(derived.ComplexityScore.ToString());
+                _sumInstabilityRisk?.SetText(derived.InstabilityRiskIndicator.ToString());
+
+                // Weight
+                _sumTotalMass?.SetText(derived.TotalMass.ToString("F3"));
+                _sumCenterOfMass?.SetText($"({derived.CenterOfMassX:F1}, {derived.CenterOfMassY:F1})");
+                _sumRotationalInertia?.SetText(derived.RotationalInertia.ToString("F2"));
+                _sumHandlingDemand?.SetText(derived.HandlingDemand.ToString("F2"));
+
+                // Item-level attributes
+                _sumDamagePotential?.SetText(derived.DamagePotential.ToString("F2"));
+                _sumAttackSpeedFactor?.SetText(derived.AttackSpeedFactor.ToString("F3"));
+                _sumEstDrainPerHit?.SetText(derived.EstimatedLifeforceDrainPerHit.ToString("F3"));
+                _sumEstPassiveDrainPerMin?.SetText(derived.EstimatedPassiveDrainPerMinute.ToString("F3"));
+
+                // Per-part averages from material aggregation
+                double totalDensity = 0, totalStrength = 0, totalDur = 0, totalFlex = 0;
+                double totalAffinity = 0, totalConductivity = 0, totalStability = 0, totalEssence = 0;
+                double totalMQ = 0, totalAQ = 0, totalInstab = 0;
+                int partCount = _item.Parts.Count;
+
+                foreach (var part in _item.Parts.Values)
+                {
+                    try
+                    {
+                        var agg = _materialAggregationService.AggregateForPart(part, null, _definitionStore);
+                        totalDensity      += agg.Effective.Density;
+                        totalStrength     += agg.Effective.StructuralStrength;
+                        totalDur          += agg.Effective.Durability;
+                        totalFlex         += agg.Effective.Flexibility;
+                        totalAffinity     += agg.Effective.MagicalAffinity;
+                        totalConductivity += agg.Effective.MagicalConductivity;
+                        totalStability    += agg.Effective.Stability;
+                        totalEssence      += agg.Effective.InherentEssence;
+                    }
+                    catch { /* skip parts with unresolvable materials */ }
+
+                    totalMQ     += part.MQ;
+                    totalAQ     += part.AQ;
+                    totalInstab += part.Instability.Current;
+                }
+
+                if (partCount > 0)
+                {
+                    double avg(double sum) => sum / partCount;
+                    _sumDensity?.SetText(avg(totalDensity).ToString("F3"));
+                    _sumStructuralStrength?.SetText(avg(totalStrength).ToString("F2"));
+                    _sumDurability?.SetText(avg(totalDur).ToString("F2"));
+                    _sumFlexibility?.SetText(avg(totalFlex).ToString("F3"));
+                    _sumMagicalAffinity?.SetText(avg(totalAffinity).ToString("F3"));
+                    _sumMagicalConductivity?.SetText(avg(totalConductivity).ToString("F3"));
+                    _sumStability?.SetText(avg(totalStability).ToString("F3"));
+                    _sumInherentEssence?.SetText(avg(totalEssence).ToString("F3"));
+                    _sumMaterialQuality?.SetText(avg(totalMQ).ToString("F1"));
+                    _sumAssemblyQuality?.SetText(avg(totalAQ).ToString("F1"));
+                    _sumInstability?.SetText(avg(totalInstab).ToString("F1"));
+                }
+
+                // Encumbrance (character-based)
+                if (_character != null)
+                {
+                    try
+                    {
+                        var charInst = _character.ToItemsCharacter();
+                        var enc = _derivedStatsService.ComputeEncumbrance(charInst, new[] { _item }, _definitionStore);
+                        _sumTotalCarriedMass?.SetText(enc.TotalCarriedMass.ToString("F3"));
+                        _sumEncumbranceRatio?.SetText((enc.EncumbranceRatio * 100).ToString("F1") + "%");
+                        _sumMovementSpeed?.SetText((enc.MovementSpeedMultiplier * 100).ToString("F1") + "%");
+                        _sumStaminaRegen?.SetText((enc.StaminaRegenMultiplier * 100).ToString("F1") + "%");
+                        _sumLifeforceRegen?.SetText((enc.LifeforceRegenMultiplier * 100).ToString("F1") + "%");
+                    }
+                    catch { /* skip if character data incomplete */ }
+                }
+            }
+
+            // Magic state — direct from instance
+            _sumCurrentEnergy?.SetText(_item.MagicState.CurrentEnergy.ToString("F1"));
+            _sumMaxEnergy?.SetText(_item.MagicState.MaxEnergy.ToString("F1"));
+            _sumInstabilityLevel?.SetText((_item.MagicState.InstabilityLevel * 100).ToString("F1") + "%");
+            _sumMagicDependentJoints?.SetText(_item.MagicState.MagicDependentJoints.Count.ToString());
+            _sumIsMagicDependent?.SetText(_item.MagicState.IsMagicDependent ? "Yes" : "No");
+            _sumPassiveDrainEstimate?.SetText(_item.MagicState.PassiveDrainPerMinuteEstimate.ToString("F3"));
         }
 
         #endregion

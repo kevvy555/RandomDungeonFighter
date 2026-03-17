@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -123,6 +124,7 @@ public sealed class CharacterSelectionController
 
             SelectCharacter(_characters.Count - 1);
             SetCurrentCharacter();
+            SeedStartingMaterials();
             return true;
         }
         catch (Exception ex)
@@ -219,5 +221,24 @@ public sealed class CharacterSelectionController
         return _selectedCharacter is null
             ? DefaultDraft
             : new CharacterDraft(_selectedCharacter.Name, _selectedCharacter.Race, _selectedCharacter.Class);
+    }
+
+    private void SeedStartingMaterials()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character == null || character.MaterialBag.Count > 0)
+            return;
+
+        var rng = new Random();
+        var ironIngotId = new DefinitionId("mat_iron_ingot");
+        for (int i = 0; i < 5; i++)
+        {
+            int mq = rng.Next(40, 81);
+            int yield = rng.Next(65, 96);
+            _characterService.AddMaterialToCurrentCharacter(
+                new MaterialStack(ironIngotId, mq, 1, yield));
+        }
+
+        System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Added 5 iron ingots to '{character.Name}'.");
     }
 }
