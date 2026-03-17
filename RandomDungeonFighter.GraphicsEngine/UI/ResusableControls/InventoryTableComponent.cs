@@ -31,7 +31,8 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
         private List<MaterialInstance> _filteredMaterials = new();
         private MaterialInstance _selectedMaterial;
         private Table _selectedRowTable;
-        private Dictionary<string, Table> _materialRowMap = new(); // Map material ID to row table
+        // Key by instance reference so multiple stacks of the same material ID each get their own entry
+        private Dictionary<MaterialInstance, Table> _materialRowMap = new(ReferenceEqualityComparer.Instance);
         
         private IDefinitionStore _defs;
         private GameSkin _skin;
@@ -39,7 +40,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
         public event Action<MaterialInstance> OnItemSelected;
         
         // Sorting state
-        public enum SortColumn { Name, Tier, Purity, State, Quantity, Stability, Essence, Warped }
+        public enum SortColumn { Name, Tier, Purity, State, Quantity, Stability, Essence, Warped, EstimatedYield }
         private SortColumn _currentSortColumn = SortColumn.Tier;
         private bool _sortAscending = false;
 
@@ -57,6 +58,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             ("Stability", SortColumn.Stability),
             ("Essence", SortColumn.Essence),
             ("Warped", SortColumn.Warped),
+            ("Est. Yield", SortColumn.EstimatedYield),
         };
 
         // Column visibility - configurable per column
@@ -70,6 +72,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             { SortColumn.Stability, false },
             { SortColumn.Essence, false },
             { SortColumn.Warped, false },
+            { SortColumn.EstimatedYield, false },
         };
 
         public InventoryTableComponent(IDefinitionStore defs)
@@ -198,6 +201,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
                 "Stability" => 80,
                 "Essence" => 70,
                 "Warped" => 70,
+                "Est. Yield" => 85,
                 _ => 60
             };
         }
@@ -214,7 +218,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             
             _headerRow.ClearChildren();
             
-            string[] headerLabels = { "Name", "Tier", "Purity", "State", "Quantity", "Stability", "Essence", "Warped" };
+            string[] headerLabels = { "Name", "Tier", "Purity", "State", "Quantity", "Stability", "Essence", "Warped", "Est. Yield" };
             int labelIndex = 0;
             
             foreach (var child in children)
@@ -325,6 +329,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
                 SortColumn.Stability => _filteredMaterials.OrderBy(m => m.EffectiveProps.Stability).ToList(),
                 SortColumn.Essence => _filteredMaterials.OrderBy(m => m.EffectiveProps.InherentEssence).ToList(),
                 SortColumn.Warped => _filteredMaterials.OrderBy(m => m.WarpedSeverity ?? 0).ToList(),
+                SortColumn.EstimatedYield => _filteredMaterials.OrderBy(m => m.Yield).ToList(),
                 _ => _filteredMaterials
             };
             
@@ -339,24 +344,24 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             // Clear all children and reset layout
             _tableContainer.ClearChildren();
             _materialRowMap.Clear();
-            
+
             // Rebuild header row
             BuildHeaders();
 
             _tableContainer.Add(_headerRow).Fill();
             _tableContainer.Row();
-            
+
             // Add horizontal separator after header row
             var headerSeparator = new Table();
             headerSeparator.SetBackground(new PrimitiveDrawable(Color.Black));
             _tableContainer.Add(headerSeparator).Fill();
             _tableContainer.Row().SetMinHeight(2);
-            
+
             // Add material rows
             foreach (var material in _filteredMaterials)
             {
                 AddMaterialRow(material);
-                
+
                 // Add 1px horizontal separator row - lock height exactly
                 var separatorRow = new Table();
                 separatorRow.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
@@ -364,8 +369,8 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
                 _tableContainer.Row().SetMinHeight(1).SetMaxHeight(1);
             }
 
-            // Re-apply selection if a material was previously selected
-            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial.MaterialId.Value, out var rowTable))
+            // Re-apply selection if a material was previously selected (keyed by instance reference)
+            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial, out var rowTable))
             {
                 rowTable.SetBackground(_rowBackground);
             }
@@ -379,7 +384,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             // Store rowContainer reference for later selection updates
             var rowContainer = new Table();
             rowContainer.SetHeight(30);
-            _materialRowMap[material.MaterialId.Value] = rowContainer;
+            _materialRowMap[material] = rowContainer;
 
             // Create a clickable wrapper that covers the entire row
             var clickButton = new AtlasTextButton("", _skin);
@@ -474,6 +479,23 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
                 rowContainer.Add(CreateCell(warpedLabel)).SetMinWidth(70).Expand().Fill();
                 firstCol = false;
             }
+
+            // Estimated Yield
+            if (IsColumnVisible(SortColumn.EstimatedYield))
+            {
+                if (!firstCol) AddVerticalSeparator(rowContainer);
+                var yieldGrade = material.EstimatedYieldGrade;
+                var yieldLabel = new FancyLabel(yieldGrade, _skin);
+                var yieldColor = yieldGrade switch
+                {
+                    "High" => new Color(0, 200, 0),
+                    "Medium" => new Color(220, 180, 0),
+                    _ => new Color(200, 60, 60)
+                };
+                yieldLabel.SetFontColor(yieldColor);
+                rowContainer.Add(CreateCell(yieldLabel)).SetMinWidth(85).Expand().Fill();
+                firstCol = false;
+            }
             
             // Stack the clickable button underneath the content (no wrapper table needed)
             var stack = new Stack();
@@ -487,14 +509,14 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
         private void SelectMaterial(MaterialInstance material)
         {
             // Deselect previous row
-            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial.MaterialId.Value, out var oldRow))
+            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial, out var oldRow))
             {
                 oldRow.SetBackground(null);
             }
-            
+
             // Select new row
             _selectedMaterial = material;
-            if (_materialRowMap.TryGetValue(material.MaterialId.Value, out var newRow))
+            if (_materialRowMap.TryGetValue(material, out var newRow))
             {
                 newRow.SetBackground(_rowBackground);
             }
@@ -524,7 +546,7 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
             _allMaterials.Clear();
             _filteredMaterials.Clear();
             _selectedMaterial = null;
-            _materialRowMap.Clear();
+            _materialRowMap = new Dictionary<MaterialInstance, Table>(ReferenceEqualityComparer.Instance);
             _selectedRowTable = null;
             RebuildTable();
         }

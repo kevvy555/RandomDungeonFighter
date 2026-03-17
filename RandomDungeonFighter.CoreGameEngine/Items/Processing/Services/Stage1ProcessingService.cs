@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
@@ -20,9 +21,56 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         {
             if (defs == null)
                 throw new ArgumentNullException(nameof(defs), "DefinitionStore cannot be null");
-            
-            // Validate request
-            var validation = ValidateRequest(request, defs);
+
+            if (request.Inputs == null || request.Inputs.Count == 0)
+                return new Stage1ProcessResult(
+                    Outcome: ProcessOutcome.FailedInputPreserved,
+                    WarningMessages: new[] { "Request contains no inputs" });
+
+            if (!request.CombineOutputs)
+            {
+                // Single-item mode: process only the first input
+                return ProcessSingle(request, request.FirstInput, defs);
+            }
+
+            // Combine mode: process every input individually, then merge outputs
+            var primaryOutputs   = new List<MaterialInstance>();
+            var wasteOutputs     = new List<MaterialInstance>();
+            var byproductOutputs = new List<MaterialInstance>();
+            Stage1ProcessResult lastResult = null;
+
+            foreach (var input in request.Inputs)
+            {
+                var result = ProcessSingle(request, input, defs);
+                lastResult = result;
+
+                if (result.PrimaryOutput != null)   primaryOutputs.Add(result.PrimaryOutput);
+                if (result.WasteOutput != null)      wasteOutputs.Add(result.WasteOutput);
+                if (result.ByproductOutput != null)  byproductOutputs.Add(result.ByproductOutput);
+            }
+
+            var combinedPrimary   = MergeOutputGroup(primaryOutputs);
+            var combinedWaste     = MergeOutputGroup(wasteOutputs);
+            var combinedByproduct = MergeOutputGroup(byproductOutputs);
+
+            var outcome = combinedPrimary != null
+                ? ProcessOutcome.Success
+                : (lastResult?.Outcome ?? ProcessOutcome.FailedInputPreserved);
+
+            return new Stage1ProcessResult(
+                Outcome: outcome,
+                PrimaryOutput: combinedPrimary,
+                WasteOutput: combinedWaste,
+                ByproductOutput: combinedByproduct,
+                WarningMessages: lastResult?.WarningMessages,
+                Events: lastResult?.Events,
+                Metrics: lastResult?.Metrics);
+        }
+
+        /// <summary>Processes a single <paramref name="input"/> using the shared request settings.</summary>
+        private Stage1ProcessResult ProcessSingle(Stage1ProcessRequest request, MaterialInstance input, IDefinitionStore defs)
+        {
+            var validation = ValidateRequest(request, defs, input);
             if (!validation.IsValid)
             {
                 return new Stage1ProcessResult(
@@ -30,7 +78,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                     WarningMessages: new[] { validation.ErrorMessage ?? "Unknown error" });
             }
 
-            // Get recipe and station
             var recipe = GetRecipe(request.RecipeId, defs);
             if (recipe == null)
             {
@@ -42,24 +89,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var magicParams = GetMagicParams(request.StationId, recipe, defs);
             var random = request.RandomSeed.HasValue ? new Random(request.RandomSeed.Value) : _defaultRandom;
 
-            // Check for catastrophic failure first (if using magic)
             if (request.MagicAugmentationAmount > 0)
             {
                 var catastrophicRisk = magicParams.ComputeCatastrophicRisk(request.MagicAugmentationAmount);
                 if (random.NextDouble() < catastrophicRisk)
-                {
-                    return CreateCatastrophicResult(request.Input, catastrophicRisk);
-                }
+                    return CreateCatastrophicResult(input, catastrophicRisk);
             }
 
-            // Process based on type
             return recipe.ProcessType switch
             {
-                ProcessType.Mechanical => ProcessMechanical(request, recipe, magicParams, random),
-                ProcessType.Thermal => ProcessThermal(request, recipe, magicParams, random),
-                ProcessType.Purification => ProcessPurification(request, recipe, magicParams, random),
-                ProcessType.Stabilisation => ProcessStabilisation(request, recipe, magicParams, random),
-                ProcessType.Extraction => ProcessExtraction(request, recipe, defs),
+                ProcessType.Mechanical    => ProcessMechanical(request, input, recipe, magicParams, random),
+                ProcessType.Thermal       => ProcessThermal(request, input, recipe, magicParams, random),
+                ProcessType.Purification  => ProcessPurification(request, input, recipe, magicParams, random),
+                ProcessType.Stabilisation => ProcessStabilisation(request, input, recipe, magicParams, random),
+                ProcessType.Extraction    => ProcessExtraction(request, input, recipe, defs),
                 _ => new Stage1ProcessResult(
                     Outcome: ProcessOutcome.FailedInputPreserved,
                     WarningMessages: new[] { "Unknown process type" })
@@ -67,18 +110,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         }
 
         public Stage1ValidationResult ValidateRequest(Stage1ProcessRequest request, IDefinitionStore defs)
+            => ValidateRequest(request, defs, request.FirstInput);
+
+        private Stage1ValidationResult ValidateRequest(Stage1ProcessRequest request, IDefinitionStore defs, MaterialInstance input)
         {
             if (defs == null)
                 return Stage1ValidationResult.Error("DefinitionStore is null");
-            
+
+            if (input == null)
+                return Stage1ValidationResult.Error("Request contains no inputs");
+
             // Basic input validation
-            if (!request.Input.IsValidPurity)
+            if (!input.IsValidPurity)
                 return Stage1ValidationResult.Error("Invalid input purity (must be 0..1)");
 
-            if (request.Input.IsValidWarpedSeverity == false)
+            if (input.IsValidWarpedSeverity == false)
                 return Stage1ValidationResult.Error("Invalid warped severity (must be 0..1 if present)");
 
-            if (request.Input.Quantity <= 0)
+            if (input.Quantity <= 0)
                 return Stage1ValidationResult.Error("Input quantity must be positive");
 
             // Get recipe
@@ -90,15 +139,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 return Stage1ValidationResult.Error("Recipe configuration is invalid");
 
             // Check material compatibility
-            if (recipe.InputMaterialId != request.Input.MaterialId)
-                return Stage1ValidationResult.Error($"Recipe requires {recipe.InputMaterialId.Value}, but input is {request.Input.MaterialId.Value}");
+            if (recipe.InputMaterialId != input.MaterialId)
+                return Stage1ValidationResult.Error($"Recipe requires {recipe.InputMaterialId.Value}, but input is {input.MaterialId.Value}");
 
-            if (recipe.RequiredInputState != request.Input.State)
-                return Stage1ValidationResult.Error($"Recipe requires {recipe.RequiredInputState} state, but input is {request.Input.State}");
+            if (recipe.RequiredInputState != input.State)
+                return Stage1ValidationResult.Error($"Recipe requires {recipe.RequiredInputState} state, but input is {input.State}");
 
             // Check processed tier requirement
-            if (request.Input.ProcessedTier < recipe.MinProcessedTier)
-                return Stage1ValidationResult.Error($"Recipe requires ProcessedTier >= {recipe.MinProcessedTier}, but input is Tier {request.Input.ProcessedTier}");
+            if (input.ProcessedTier < recipe.MinProcessedTier)
+                return Stage1ValidationResult.Error($"Recipe requires ProcessedTier >= {recipe.MinProcessedTier}, but input is Tier {input.ProcessedTier}");
 
             // Process-specific validations
             switch (recipe.ProcessType)
@@ -127,7 +176,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         {
             if (defs == null)
                 return null;
-            
+
             // Cannot predict magic-augmented outcomes (randomness)
             if (request.MagicAugmentationAmount > 0)
                 return null;
@@ -136,14 +185,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             if (recipe == null)
                 return null;
 
-            // Predict deterministic outcome
+            // Predict deterministic outcome using the first input
             return recipe.ProcessType switch
             {
-                ProcessType.Mechanical => PredictMechanical(request, recipe),
-                ProcessType.Thermal => PredictThermal(request, recipe),
-                ProcessType.Purification => PredictPurification(request, recipe),
+                ProcessType.Mechanical    => PredictMechanical(request, recipe),
+                ProcessType.Thermal       => PredictThermal(request, recipe),
+                ProcessType.Purification  => PredictPurification(request, recipe),
                 ProcessType.Stabilisation => PredictStabilisation(),
-                ProcessType.Extraction => PredictExtraction(request, recipe),
+                ProcessType.Extraction    => PredictExtraction(request, recipe),
                 _ => null
             };
         }
@@ -152,6 +201,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         private Stage1ProcessResult ProcessMechanical(
             Stage1ProcessRequest request,
+            MaterialInstance input,
             ProcessingRecipeDef recipe,
             MagicAugmentationParams magicParams,
             Random random)
@@ -164,9 +214,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var effectiveThreshold = threshold * (1.0 - magicBenefit * 0.3); // Magic can reduce up to 30% of threshold
 
             // Check destabilisation
-            if (request.MagicAugmentationAmount > 0 && CheckDestabilisation(request.Input, magicParams, request.MagicAugmentationAmount, random))
+            if (request.MagicAugmentationAmount > 0 && CheckDestabilisation(input, magicParams, request.MagicAugmentationAmount, random))
             {
-                return CreateWarpedResult(request.Input, magicParams, request.MagicAugmentationAmount, random);
+                return CreateWarpedResult(input, magicParams, request.MagicAugmentationAmount, random);
             }
 
             // Deterministic force check
@@ -178,8 +228,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             }
 
             // Success: transform material
-            var output = CreateOutput(request.Input, recipe.PrimaryOutput, 1.0, 1.0);
-            
+            var output = CreateOutput(input, recipe.PrimaryOutput, 1.0, 1.0);
+
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Success,
                 PrimaryOutput: output,
@@ -200,6 +250,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         private Stage1ProcessResult ProcessThermal(
             Stage1ProcessRequest request,
+            MaterialInstance input,
             ProcessingRecipeDef recipe,
             MagicAugmentationParams magicParams,
             Random random)
@@ -219,9 +270,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             if (window.IsOverheat(heat))
             {
                 var waste = recipe.WasteOutput != null
-                    ? CreateOutput(request.Input, recipe.WasteOutput, 0.0, 1.0)
+                    ? CreateOutput(input, recipe.WasteOutput, 0.0, 1.0)
                     : null;
-                
+
                 return new Stage1ProcessResult(
                     Outcome: ProcessOutcome.FailedInputRuined,
                     WasteOutput: waste,
@@ -230,7 +281,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
             // In range - apply magic augmentation
             var (qualityFactor, yieldFactor, metrics) = ApplyMagicAugmentation(
-                request.Input,
+                input,
                 heat,
                 window,
                 magicParams,
@@ -238,16 +289,38 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 random);
 
             // Check destabilisation
-            if (request.MagicAugmentationAmount > 0 && CheckDestabilisation(request.Input, magicParams, request.MagicAugmentationAmount, random))
+            if (request.MagicAugmentationAmount > 0 && CheckDestabilisation(input, magicParams, request.MagicAugmentationAmount, random))
             {
-                return CreateWarpedResult(request.Input, magicParams, request.MagicAugmentationAmount, random);
+                return CreateWarpedResult(input, magicParams, request.MagicAugmentationAmount, random);
             }
 
             // Create outputs
-            var primaryOutput = CreateOutput(request.Input, recipe.PrimaryOutput, qualityFactor, yieldFactor);
-            var wasteOutput = recipe.WasteOutput != null
-                ? CreateOutput(request.Input, recipe.WasteOutput, 1.0, 1.0 - request.Input.Purity)
-                : null;
+            // For Tier 0 smelting: the input's Yield drives how much primary vs waste is produced.
+            // e.g. Yield = 0.60 → 60% of input becomes primary output, 40% becomes waste.
+            // For higher-tier processing (purification, casting): use recipe QuantityMultiplier.
+            var useYieldSplit = input.ProcessedTier == 0 && input.Yield < 1.0;
+
+            MaterialInstance primaryOutput;
+            MaterialInstance wasteOutput = null;
+
+            if (useYieldSplit)
+            {
+                var primaryYieldFraction = input.Yield;
+                primaryOutput = CreateOutput(input, recipe.PrimaryOutput, qualityFactor, yieldFactor,
+                    overrideQuantityMultiplier: primaryYieldFraction,
+                    resetYield: true);  // Yield consumed — output resets to 1.0
+                wasteOutput = recipe.WasteOutput != null
+                    ? CreateOutput(input, recipe.WasteOutput, 1.0, 1.0,
+                        overrideQuantityMultiplier: 1.0 - primaryYieldFraction)
+                    : null;
+            }
+            else
+            {
+                primaryOutput = CreateOutput(input, recipe.PrimaryOutput, qualityFactor, yieldFactor);
+                wasteOutput = recipe.WasteOutput != null
+                    ? CreateOutput(input, recipe.WasteOutput, 1.0, 1.0)
+                    : null;
+            }
 
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Success,
@@ -260,13 +333,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         {
             var heat = request.HeatSetting!.Value;
             var window = recipe.HeatWindow!;
-            
+
             if (!window.IsInRange(heat))
                 return ProcessingMetrics.Deterministic(0.0, 0.0, heat);
 
-            var qualityFactor = window.ComputeQualityFactor(heat, request.Input.EffectiveProps.Stability / 100.0);
-            var yieldFactor = request.Input.Purity;
-            
+            var qualityFactor = window.ComputeQualityFactor(heat, request.FirstInput.EffectiveProps.Stability / 100.0);
+            // Yield is 1.0 — recipe QuantityMultiplier drives quantity, not purity.
+            var yieldFactor = 1.0;
+
             return ProcessingMetrics.Deterministic(qualityFactor, yieldFactor, heat);
         }
 
@@ -276,12 +350,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         private Stage1ProcessResult ProcessPurification(
             Stage1ProcessRequest request,
+            MaterialInstance input,
             ProcessingRecipeDef recipe,
             MagicAugmentationParams magicParams,
             Random random)
         {
             // Purification uses same heat window logic as thermal
-            return ProcessThermal(request, recipe, magicParams, random);
+            return ProcessThermal(request, input, recipe, magicParams, random);
         }
 
         private ProcessingMetrics PredictPurification(Stage1ProcessRequest request, ProcessingRecipeDef recipe)
@@ -295,6 +370,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         private Stage1ProcessResult ProcessStabilisation(
             Stage1ProcessRequest request,
+            MaterialInstance input,
             ProcessingRecipeDef recipe,
             MagicAugmentationParams magicParams,
             Random random)
@@ -303,15 +379,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var stabilityIncrease = recipe.StabilityIncrease!.Value;
 
             // Create output with increased stability
-            var newProps = request.Input.EffectiveProps with
+            var newProps = input.EffectiveProps with
             {
-                Stability = Math.Min(100.0, request.Input.EffectiveProps.Stability + stabilityIncrease)
+                Stability = Math.Min(100.0, input.EffectiveProps.Stability + stabilityIncrease)
             };
 
-            var output = request.Input with
+            var output = input with
             {
-                ProcessedTier = request.Input.ProcessedTier + 1,
-                Tags = request.Input.Tags | ProcessingTag.Stabilized,
+                ProcessedTier = input.ProcessedTier + 1,
+                Tags = input.Tags | ProcessingTag.Stabilized,
                 EffectiveProps = newProps,
                 MaterialId = recipe.PrimaryOutput.MaterialId
             };
@@ -333,12 +409,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         private Stage1ProcessResult ProcessExtraction(
             Stage1ProcessRequest request,
+            MaterialInstance input,
             ProcessingRecipeDef recipe,
             IDefinitionStore defs)
         {
             // Deterministic, non-augmentable
             var extractionEff = recipe.ExtractionEfficiency!.Value;
-            var essenceAmount = request.Input.EffectiveProps.InherentEssence * extractionEff * request.Input.Quantity;
+            var essenceAmount = input.EffectiveProps.InherentEssence * extractionEff * input.Quantity;
 
             // Create energy output
             var energyOutput = new MaterialInstance(
@@ -354,15 +431,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             MaterialInstance? drainedOutput = null;
             if (recipe.ByproductOutput != null)
             {
-                var drainedProps = request.Input.EffectiveProps with
+                var drainedProps = input.EffectiveProps with
                 {
-                    InherentEssence = Math.Max(0, request.Input.EffectiveProps.InherentEssence * (1.0 - extractionEff))
+                    InherentEssence = Math.Max(0, input.EffectiveProps.InherentEssence * (1.0 - extractionEff))
                 };
 
-                drainedOutput = request.Input with
+                drainedOutput = input with
                 {
-                    ProcessedTier = request.Input.ProcessedTier + 1,
-                    Tags = request.Input.Tags | ProcessingTag.Drained,
+                    ProcessedTier = input.ProcessedTier + 1,
+                    Tags = input.Tags | ProcessingTag.Drained,
                     EffectiveProps = drainedProps,
                     MaterialId = recipe.ByproductOutput.MaterialId
                 };
@@ -395,7 +472,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         {
             // Base deterministic factors
             var baseQuality = window.ComputeQualityFactor(heat, input.EffectiveProps.Stability / 100.0);
-            var baseYield = input.Purity;
+            // Purity affects output quality properties, not raw quantity.
+            // The recipe's QuantityMultiplier is the sole quantity driver; yield starts at 1.0.
+            var baseYield = 1.0;
 
             if (magicAmount <= 0)
             {
@@ -476,13 +555,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             MaterialInstance input,
             ProcessingOutputDef outputDef,
             double qualityFactor,
-            double yieldFactor)
+            double yieldFactor,
+            double? overrideQuantityMultiplier = null,
+            bool resetYield = false)
         {
             // Apply quality factor to properties (simple scaling for now)
+            // Purity scales the output property bonuses — low purity means a weaker product.
+            var purityScale = Math.Max(0.1, input.Purity); // Floor at 10% so even zero-purity ore produces *something* useful
             var outputProps = new ProcessedMaterialProps(
                 Density: input.EffectiveProps.Density,
-                StructuralStrength: input.EffectiveProps.StructuralStrength * (1.0 + qualityFactor * 0.2),
-                Durability: input.EffectiveProps.Durability * (1.0 + qualityFactor * 0.2),
+                StructuralStrength: input.EffectiveProps.StructuralStrength * (1.0 + qualityFactor * 0.2 * purityScale),
+                Durability: input.EffectiveProps.Durability * (1.0 + qualityFactor * 0.2 * purityScale),
                 Flexibility: input.EffectiveProps.Flexibility,
                 MagicalAffinity: input.EffectiveProps.MagicalAffinity,
                 MagicalConductivity: input.EffectiveProps.MagicalConductivity,
@@ -490,7 +573,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 InherentEssence: input.EffectiveProps.InherentEssence
             );
 
-            var quantity = input.Quantity * outputDef.QuantityMultiplier * yieldFactor;
+            // Use override multiplier when the caller supplies a yield-driven split,
+            // otherwise fall back to the recipe's QuantityMultiplier.
+            var effectiveMultiplier = overrideQuantityMultiplier ?? outputDef.QuantityMultiplier;
+
+            // Quantity is driven by the effective multiplier × yield (1.0 base, magic can boost/reduce).
+            // Purity is NOT a quantity multiplier — it affects property quality above.
+            var quantity = input.Quantity * effectiveMultiplier * yieldFactor;
             // Cap quantity at input quantity - never produce more than what went in
             quantity = Math.Min(quantity, input.Quantity);
             
@@ -505,8 +594,33 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 ProcessedTier: newTier,
                 Tags: newTags,
                 EffectiveProps: outputProps,
-                WarpedSeverity: input.WarpedSeverity
+                WarpedSeverity: input.WarpedSeverity,
+                Yield: outputDef.IsWasteOutput ? 1.0 : (resetYield ? 1.0 : input.Yield)  // Waste has no meaningful yield; resetYield consumes ore yield
             );
+        }
+
+        /// <summary>
+        /// Merges a list of MaterialInstance outputs into a single instance by summing quantities
+        /// and computing a quantity-weighted average purity. Returns null if the list is empty.
+        /// </summary>
+        private static MaterialInstance MergeOutputGroup(List<MaterialInstance> outputs)
+        {
+            if (outputs.Count == 0) return null;
+            if (outputs.Count == 1) return outputs[0];
+
+            var totalQty = outputs.Sum(o => o.Quantity);
+            if (totalQty <= 0) return null;
+
+            // Weighted-average purity: sum(purity_i * qty_i) / totalQty
+            var weightedPurity = outputs.Sum(o => o.Purity * o.Quantity) / totalQty;
+            weightedPurity = Math.Round(Math.Clamp(weightedPurity, 0.0, 1.0), 2);
+
+            // Use the first instance as the template; override Quantity and Purity with combined values
+            return outputs[0] with
+            {
+                Quantity = totalQty,
+                Purity   = weightedPurity,
+            };
         }
 
         private Stage1ProcessResult CreateWarpedResult(

@@ -11,6 +11,58 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions
     public static class ExampleProcessingRecipes
     {
         /// <summary>
+        /// Example: Casting molten iron into iron ingots (Liquid → Solid)
+        /// </summary>
+        public static ProcessingRecipeDef CastIronIngot => new(
+            Id: new DefinitionId("recipe_cast_iron_ingot"),
+            DisplayName: "Cast Iron Ingot",
+            ProcessType: ProcessType.Thermal,
+            InputMaterialId: new DefinitionId("mat_molten_iron"),
+            RequiredInputState: MaterialState.Liquid,
+            MinProcessedTier: 1,
+            PrimaryOutput: new ProcessingOutputDef(
+                MaterialId: new DefinitionId("mat_iron_ingot"),
+                OutputState: MaterialState.Solid,
+                QuantityMultiplier: 1.0,
+                AddTags: ProcessingTag.None),
+            WasteOutput: new ProcessingOutputDef(
+                MaterialId: new DefinitionId("mat_slag"),
+                OutputState: MaterialState.Solid,
+                QuantityMultiplier: 0.05,
+                AddTags: ProcessingTag.Waste,
+                IsWasteOutput: true),
+            HeatWindow: new HeatWindowDef(
+                H_min: 200.0,
+                H_opt: 400.0,
+                H_max: 700.0));
+
+        /// <summary>
+        /// Example: Purifying an iron ingot into a refined iron ingot, waste is iron impurities
+        /// </summary>
+        public static ProcessingRecipeDef PurifyIronIngot => new(
+            Id: new DefinitionId("recipe_purify_iron_ingot"),
+            DisplayName: "Purify Iron Ingot",
+            ProcessType: ProcessType.Purification,
+            InputMaterialId: new DefinitionId("mat_iron_ingot"),
+            RequiredInputState: MaterialState.Solid,
+            MinProcessedTier: 1,
+            PrimaryOutput: new ProcessingOutputDef(
+                MaterialId: new DefinitionId("mat_refined_iron_ingot"),
+                OutputState: MaterialState.Solid,
+                QuantityMultiplier: 0.9,
+                AddTags: ProcessingTag.Purified),
+            WasteOutput: new ProcessingOutputDef(
+                MaterialId: new DefinitionId("mat_iron_impurities"),
+                OutputState: MaterialState.Granular,
+                QuantityMultiplier: 0.1,
+                AddTags: ProcessingTag.Waste,
+                IsWasteOutput: true),
+            HeatWindow: new HeatWindowDef(
+                H_min: 600.0,
+                H_opt: 900.0,
+                H_max: 1100.0));
+
+        /// <summary>
         /// Example: Purifying molten iron into refined iron
         /// </summary>
         public static ProcessingRecipeDef PurifyMoltenIron => new(
@@ -66,12 +118,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions
             PrimaryOutput: new ProcessingOutputDef(
                 MaterialId: new DefinitionId("mat_molten_iron"),
                 OutputState: MaterialState.Liquid,
-                QuantityMultiplier: 0.8,  // 20% loss to waste
+                QuantityMultiplier: 1.0,  // Yield drives primary/waste split dynamically
                 AddTags: ProcessingTag.None),
             WasteOutput: new ProcessingOutputDef(
                 MaterialId: new DefinitionId("mat_slag"),
                 OutputState: MaterialState.Solid,
-                QuantityMultiplier: 0.2,
+                QuantityMultiplier: 1.0,  // Waste fraction = (1 - yield)
                 AddTags: ProcessingTag.Waste,
                 IsWasteOutput: true),
             HeatWindow: new HeatWindowDef(
@@ -92,12 +144,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions
             PrimaryOutput: new ProcessingOutputDef(
                 MaterialId: new DefinitionId("mat_molten_iron"),
                 OutputState: MaterialState.Liquid,
-                QuantityMultiplier: 0.8,  // 20% loss to waste
+                QuantityMultiplier: 1.0,  // Yield drives primary/waste split dynamically
                 AddTags: ProcessingTag.None),
             WasteOutput: new ProcessingOutputDef(
                 MaterialId: new DefinitionId("mat_slag"),
                 OutputState: MaterialState.Solid,
-                QuantityMultiplier: 0.2,
+                QuantityMultiplier: 1.0,  // Waste fraction = (1 - yield)
                 AddTags: ProcessingTag.Waste,
                 IsWasteOutput: true),
             HeatWindow: new HeatWindowDef(

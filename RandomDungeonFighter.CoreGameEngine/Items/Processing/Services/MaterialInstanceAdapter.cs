@@ -1,3 +1,4 @@
+using System;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -54,16 +55,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         /// Note: This loses processing information (state, purity, tags, tier).
         /// Should only be used when moving processed materials back to inventory storage.
         /// </summary>
-        public static MaterialStack InstanceToStack(
-            MaterialInstance instance,
-            int materialQuality = 0)
+        public static MaterialStack InstanceToStack(MaterialInstance instance)
         {
-            // For now, we don't preserve processing state in the stack
-            // In a future version, MaterialStack could be enhanced or we could use a different storage model
+            // Derive MQ from instance.Purity (mirrors how Yield is derived from instance.Yield)
+            var mqInt = (int)Math.Round(instance.Purity * 100.0);
+            // Preserve yield so different-yield stacks stay separate in the character bag
+            var yieldInt = (int)Math.Round(instance.Yield * 100.0);
             return new MaterialStack(
                 MaterialId: instance.MaterialId,
-                MQ: materialQuality,
-                Quantity: instance.Quantity
+                MQ: mqInt,
+                Quantity: instance.Quantity,
+                Yield: yieldInt
             );
         }
 
@@ -76,10 +78,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             double quantity,
             IDefinitionStore defs,
             MaterialState state = MaterialState.Solid,
-            double purity = 0.7) // Raw materials typically have lower purity
+            double purity = 0.7, // Raw materials typically have lower purity
+            double yield = 1.0)  // Yield factor (0.01–1.0), determines primary vs waste ratio
         {
             var materialDef = defs.GetMaterial(materialId);
-            
+
             var effectiveProps = new ProcessedMaterialProps(
                 Density: materialDef.BaseProps.Density,
                 StructuralStrength: materialDef.BaseProps.StructuralStrength,
@@ -99,7 +102,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 ProcessedTier: 0,
                 Tags: ProcessingTag.None,
                 EffectiveProps: effectiveProps,
-                WarpedSeverity: null
+                WarpedSeverity: null,
+                Yield: yield
             );
         }
     }

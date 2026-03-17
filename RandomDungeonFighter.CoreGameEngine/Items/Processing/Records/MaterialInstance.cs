@@ -32,8 +32,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Records
         int ProcessedTier,
         ProcessingTag Tags,
         ProcessedMaterialProps EffectiveProps,
-        double? WarpedSeverity = null)
+        double? WarpedSeverity = null,
+        double Yield = 1.0)
     {
+        /// <summary>
+        /// Validates that Yield is in valid range [0..1].
+        /// </summary>
+        public bool IsValidYield => Yield is >= 0.0 and <= 1.0;
+
+        /// <summary>
+        /// Returns an estimated yield grade for display purposes.
+        /// The player cannot see the exact yield value.
+        /// </summary>
+        public string EstimatedYieldGrade => Yield switch
+        {
+            >= 0.67 => "High",
+            >= 0.34 => "Medium",
+            _ => "Low"
+        };
         /// <summary>
         /// Validates that Purity is in valid range [0..1].
         /// </summary>

@@ -2,12 +2,19 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 {
+    /// <summary>
+    /// Min/max range for a per-material mining stat (purity or yield), both on a 0.0–1.0 scale.
+    /// </summary>
+    public sealed record MiningStatRange(double Min, double Max);
+
     public sealed record MaterialDef(
         DefinitionId Id,
         string DisplayName,
         MaterialProps BaseProps,
         string? IconPath = null,
-        uint MapColor = 0); // Packed ARGB colour for the 2D tile map (0 = use default)
+        uint MapColor = 0,                          // Packed ARGB colour for the 2D tile map (0 = use default)
+        MiningStatRange? MiningPurityRange = null,  // Per-material purity range override. Null = use service default.
+        MiningStatRange? MiningYieldRange = null);  // Per-material yield range override (0.0–1.0). Null = use service default.
 
     /// <summary>
     /// Base material properties (Stage 1 spec - updated to include Stability and InherentEssence).

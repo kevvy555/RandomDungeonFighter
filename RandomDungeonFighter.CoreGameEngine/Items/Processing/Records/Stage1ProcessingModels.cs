@@ -6,18 +6,26 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Records
 {
     /// <summary>
-    /// Request to process a single material instance through Stage 1 processing.
+    /// Request to process one or more material instances through Stage 1 processing.
+    /// When <see cref="CombineOutputs"/> is <c>false</c>, only the first input is processed
+    /// (single-item mode). When <c>true</c>, every input is processed individually so that
+    /// per-item purity and yield are respected, then all outputs are merged into one result
+    /// using quantity-weighted average purity.
     /// </summary>
     public sealed record Stage1ProcessRequest(
         EntityId ProcessorId,
-        MaterialInstance Input,
+        IReadOnlyList<MaterialInstance> Inputs,
         DefinitionId RecipeId,
+        bool CombineOutputs = false,
         EntityId? StationId = null,
         double MagicAugmentationAmount = 0.0,
         double? HeatSetting = null,
         double? ForceSetting = null,
-        int? RandomSeed = null);
-
+        int? RandomSeed = null)
+    {
+        /// <summary>Convenience accessor — the single input used in non-combine mode.</summary>
+        public MaterialInstance? FirstInput => Inputs is { Count: > 0 } ? Inputs[0] : null;
+    }
     /// <summary>
     /// Result of a Stage 1 processing operation.
     /// </summary>

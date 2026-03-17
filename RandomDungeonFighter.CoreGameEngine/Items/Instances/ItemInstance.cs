@@ -14,6 +14,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         public EntityId ItemId { get; init; }
         public EntityId RootPartId { get; set; }
 
+        public string Name { get; set; } = string.Empty;
+
         public Dictionary<EntityId, PartInstance> Parts { get; } = new();
         public List<ConnectionInstance> Connections { get; } = new();
 

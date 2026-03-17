@@ -36,7 +36,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 5.2, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 35.0, InherentEssence: 12.0),
                     IconPath: "01_Raw_Iron_Ore",
-                    MapColor: 0xFFAA4422),
+                    MapColor: 0xFFAA4422,
+                    MiningPurityRange: new MiningStatRange(Min: 0.25, Max: 0.75), // Common ore, moderate purity
+                    MiningYieldRange:  new MiningStatRange(Min: 0.30, Max: 0.80)),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_ogre_bone"),
@@ -236,7 +238,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 1.3, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.05,
                         MagicalAffinity: 0.02, MagicalConductivity: 0.01, Stability: 25.0, InherentEssence: 1.0),
-                    MapColor: 0xFF231E1E),
+                    MapColor: 0xFF231E1E,
+                    MiningPurityRange: new MiningStatRange(Min: 0.40, Max: 0.70), // Carbon purity is fairly consistent
+                    MiningYieldRange:  new MiningStatRange(Min: 0.40, Max: 0.90)),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_copper_ore"),
@@ -244,7 +248,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 4.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.15,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 38.0, InherentEssence: 8.0),
-                    MapColor: 0xFF468C78),
+                    MapColor: 0xFF468C78,
+                    MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.65), // Often mixed with other minerals
+                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75)),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_gold_ore"),
@@ -252,7 +258,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 6.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.2,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 42.0, InherentEssence: 20.0),
-                    MapColor: 0xFFC8B43C),
+                    MapColor: 0xFFC8B43C,
+                    MiningPurityRange: new MiningStatRange(Min: 0.15, Max: 0.70), // Highly variable — poor to exceptional seams
+                    MiningYieldRange:  new MiningStatRange(Min: 0.05, Max: 0.35)),
 
                 // Soft Ground Materials
                 new MaterialDef(
@@ -308,11 +316,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     PrimaryOutput: new ProcessingOutputDef(
                         MaterialId: new DefinitionId("mat_molten_iron"),
                         OutputState: MaterialState.Liquid,
-                        QuantityMultiplier: 0.8),
+                        QuantityMultiplier: 1.0),  // Yield drives primary/waste split dynamically
                     WasteOutput: new ProcessingOutputDef(
                         MaterialId: new DefinitionId("mat_slag"),
                         OutputState: MaterialState.Solid,
-                        QuantityMultiplier: 0.2,
+                        QuantityMultiplier: 1.0,  // Waste fraction = (1 - yield)
                         AddTags: ProcessingTag.Waste,
                         IsWasteOutput: true),
                     HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 800.0, H_max: 1200.0)),
@@ -327,14 +335,53 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     PrimaryOutput: new ProcessingOutputDef(
                         MaterialId: new DefinitionId("mat_molten_iron"),
                         OutputState: MaterialState.Liquid,
-                        QuantityMultiplier: 0.8),
+                        QuantityMultiplier: 1.0),  // Yield drives primary/waste split dynamically
                     WasteOutput: new ProcessingOutputDef(
                         MaterialId: new DefinitionId("mat_slag"),
                         OutputState: MaterialState.Solid,
-                        QuantityMultiplier: 0.2,
+                        QuantityMultiplier: 1.0,  // Waste fraction = (1 - yield)
                         AddTags: ProcessingTag.Waste,
                         IsWasteOutput: true),
                     HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 800.0, H_max: 1200.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_cast_iron_ingot"),
+                    DisplayName: "Cast Iron Ingot",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_molten_iron"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.05,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 200.0, H_opt: 400.0, H_max: 700.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_purify_iron_ingot"),
+                    DisplayName: "Purify Iron Ingot",
+                    ProcessType: ProcessType.Purification,
+                    InputMaterialId: new DefinitionId("mat_iron_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_refined_iron_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.9,
+                        AddTags: ProcessingTag.Purified),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_impurities"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 0.1,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 900.0, H_max: 1100.0)),
 
                 new ProcessingRecipeDef(
                     Id: new DefinitionId("recipe_purify_molten_iron"),

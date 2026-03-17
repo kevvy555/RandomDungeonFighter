@@ -60,7 +60,9 @@ public sealed class Character : GameEntity
         for (var i = 0; i < _materialBag.Count; i++)
         {
             var existing = _materialBag[i];
-            if (existing.MaterialId == stack.MaterialId && existing.MQ == stack.MQ)
+            // Only stack materials with identical MaterialId, MQ AND Yield.
+            // Different yields must stay separate so each deposit retains its exact yield.
+            if (existing.MaterialId == stack.MaterialId && existing.MQ == stack.MQ && existing.Yield == stack.Yield)
             {
                 _materialBag[i] = existing with { Quantity = existing.Quantity + stack.Quantity };
                 return;

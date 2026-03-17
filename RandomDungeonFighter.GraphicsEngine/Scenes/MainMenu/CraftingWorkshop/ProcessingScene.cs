@@ -89,6 +89,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private MaterialInstance _selectedMaterialInstance; // Currently selected material instance
         private DefinitionId _selectedMaterialId; // For recipe lookup
 
+        // Process All option
+        private CheckBox _processAllCheckbox;
+        private FancyLabel _combinePurityErrorLabel;
+
         // Processing state
         private MaterialInstance _currentInput;
         private ProcessingRecipeDef _currentRecipe;
@@ -251,7 +255,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                             MagicalConductivity: bp.MagicalConductivity * 100.0,
                             Stability: bp.Stability,
                             InherentEssence: bp.InherentEssence),
-                        WarpedSeverity: null));
+                        WarpedSeverity: null,
+                        Yield: Math.Clamp(stack.Yield / 100.0, 0.01, 1.0)));
                 }
 
                 Debug.Log($"[ProcessingScene] Loaded {_materialInventory.Count} material type(s) from character '{_character.Name}'");
@@ -556,6 +561,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             var inventoryTable = _inventoryTableComponent.Build(gameSkin);
             _inventoryTableComponent.SetColumnVisible(InventoryTableComponent.SortColumn.Purity, true);
+            _inventoryTableComponent.SetColumnVisible(InventoryTableComponent.SortColumn.EstimatedYield, true);
             RegisterDebugTable("InventoryTable", inventoryTable);
             box.Add(inventoryTable).Fill().Expand();
             box.Row().SetPadTop(5);
@@ -714,6 +720,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var processButton = new AtlasTextButton("Begin Processing", processButtonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
             processButton.OnClicked += _ => BeginProcessing();
             section.Add(processButton).SetMinWidth(200).SetMinHeight(50).SetMaxHeight(50).Left();
+            section.Row().SetPadTop(8);
+
+            var checkBoxStyle = skin.Get<CheckBoxStyle>();
+            if (_font22Style?.Font != null) checkBoxStyle.Font = _font22Style.Font;
+            _processAllCheckbox = new CheckBox("Process All", checkBoxStyle);
+            _processAllCheckbox.OnChanged += isChecked =>
+            {
+                _combinePurityErrorLabel?.SetText("");
+            };
+            section.Add(_processAllCheckbox).Left().SetPadTop(8);
+            section.Row().SetPadTop(4);
+
+            _combinePurityErrorLabel = new FancyLabel("", gameSkin);
+            _combinePurityErrorLabel.SetFontColor(Color.Red);
+            section.Add(_combinePurityErrorLabel).Left();
 
             return section;
         }
@@ -929,38 +950,33 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             // Show prediction based on first item in processing queue
             if (_processingQueue.Count == 0 || _currentRecipe == null)
-            {
-                // No items in queue - clear display
                 return;
-            }
 
             var firstMaterial = _processingQueue.First();
-            
             if (firstMaterial == null) return;
 
-            // Create request with appropriate settings based on process type
             var request = _currentRecipe.ProcessType == ProcessType.Mechanical
                 ? new Stage1ProcessRequest(
                     ProcessorId: EntityId.New(),
-                    Input: firstMaterial,
+                    Inputs: new List<MaterialInstance> { firstMaterial },
                     RecipeId: _currentRecipe.Id,
                     ForceSetting: _currentHeat,
                     MagicAugmentationAmount: _currentMagic)
                 : new Stage1ProcessRequest(
                     ProcessorId: EntityId.New(),
-                    Input: firstMaterial,
+                    Inputs: new List<MaterialInstance> { firstMaterial },
                     RecipeId: _currentRecipe.Id,
                     HeatSetting: _currentHeat,
                     MagicAugmentationAmount: _currentMagic);
 
             var metrics = _processingService.PredictOutcome(request, _defs);
-            
+
             if (metrics != null)
             {
                 var expectedYield = firstMaterial.Quantity * metrics.QualityFactor;
                 var quality = MaterialQualityCalculator.GetQualityGrade(metrics.QualityFactor);
                 var risk = _currentMagic > 50 ? "High" : _currentMagic > 20 ? "Moderate" : "Low";
-                
+
                 // Update would be done if we still had these labels
                 // For now they're replaced by the output panel
             }
@@ -980,37 +996,43 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 return;
             }
 
-            Debug.Log($"[BeginProcessing] Queue count before: {_processingQueue.Count}");
-            Debug.Log($"[BeginProcessing] Inventory count before: {_materialInventory.Count}");
+            var combineOutputs = _processAllCheckbox?.IsChecked == true;
 
-            // Get the first material from processing queue (now a full MaterialInstance)
-            var materialToProcess = _processingQueue.First();
-            
-            if (materialToProcess == null)
+            // Validate same-type rule before combining
+            if (combineOutputs)
             {
-                Debug.Warn("Cannot process: Failed to get material from queue");
-                return;
+                var distinctIds = _processingQueue.Select(m => m.MaterialId).Distinct().ToList();
+                if (distinctIds.Count > 1)
+                {
+                    _combinePurityErrorLabel?.SetText("Error: Can only combine like materials.");
+                    return;
+                }
             }
 
-            Debug.Log($"[BeginProcessing] Processing material: {materialToProcess.MaterialId.Value} qty:{materialToProcess.Quantity}");
-            Debug.Log($"[BeginProcessing] Recipe: {_currentRecipe.DisplayName}");
+            _combinePurityErrorLabel?.SetText("");
 
-            // Create request with appropriate settings based on process type
+            // Single path: always send the queue as the Inputs list.
+            // When CombineOutputs=false the service processes only the first item.
+            // When CombineOutputs=true the service processes all items and merges outputs.
+            var inputs = combineOutputs
+                ? _processingQueue.ToList()
+                : new List<MaterialInstance> { _processingQueue.First() };
+
             var request = _currentRecipe.ProcessType == ProcessType.Mechanical
                 ? new Stage1ProcessRequest(
                     ProcessorId: EntityId.New(),
-                    Input: materialToProcess,
+                    Inputs: inputs,
                     RecipeId: _currentRecipe.Id,
+                    CombineOutputs: combineOutputs,
                     ForceSetting: _currentHeat,
                     MagicAugmentationAmount: _currentMagic)
                 : new Stage1ProcessRequest(
                     ProcessorId: EntityId.New(),
-                    Input: materialToProcess,
+                    Inputs: inputs,
                     RecipeId: _currentRecipe.Id,
+                    CombineOutputs: combineOutputs,
                     HeatSetting: _currentHeat,
                     MagicAugmentationAmount: _currentMagic);
-
-            Debug.Log($"[BeginProcessing] Processing request created");
 
             var result = _processingService.Process(request, _defs);
 
@@ -1020,47 +1042,26 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 return;
             }
 
-            Debug.Log($"[BeginProcessing] Processing service returned result: {result.Outcome}");
+            Debug.Log($"[BeginProcessing] Result: {result.Outcome} (combine={combineOutputs})");
 
             ShowProcessingResult(result);
 
-            // Remove processed material from queue (first item)
-            _processingQueue.RemoveAt(0);
-            Debug.Log($"[BeginProcessing] Removed from queue, queue count after: {_processingQueue.Count}");
+            // Remove processed items from queue — all of them when combining, first only otherwise
+            if (combineOutputs)
+                _processingQueue.Clear();
+            else
+                _processingQueue.RemoveAt(0);
+
             UpdateProcessingQueueDisplay();
 
-            // Add outputs to inventory
-            var outputsCount = 0;
-            if (result.PrimaryOutput != null)
-            {
-                _materialInventory.Add(result.PrimaryOutput);
-                outputsCount++;
-                Debug.Log($"[BeginProcessing] Added primary output: {result.PrimaryOutput.MaterialId.Value}");
-            }
+            if (result.PrimaryOutput != null)   _materialInventory.Add(result.PrimaryOutput);
+            if (result.WasteOutput != null)      _materialInventory.Add(result.WasteOutput);
+            if (result.ByproductOutput != null)  _materialInventory.Add(result.ByproductOutput);
 
-            if (result.WasteOutput != null)
-            {
-                _materialInventory.Add(result.WasteOutput);
-                outputsCount++;
-                Debug.Log($"[BeginProcessing] Added waste output: {result.WasteOutput.MaterialId.Value}");
-            }
-
-            if (result.ByproductOutput != null)
-            {
-                _materialInventory.Add(result.ByproductOutput);
-                outputsCount++;
-                Debug.Log($"[BeginProcessing] Added byproduct output: {result.ByproductOutput.MaterialId.Value}");
-            }
-
-            Debug.Log($"[BeginProcessing] Added {outputsCount} outputs to inventory");
-
-            // Consolidate outputs with existing inventory
             ConsolidateInventory();
-            Debug.Log($"[BeginProcessing] Inventory count after consolidation: {_materialInventory.Count}");
-
             UpdateInventoryDisplay();
             UpdateAllDisplays();
-            
+
             Debug.Log("[BeginProcessing] Complete");
         }
 
@@ -1355,7 +1356,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     m.Purity,
                     m.ProcessedTier,
                     m.Tags,
-                    m.WarpedSeverity),
+                    m.WarpedSeverity,
+                    m.Yield),
                 comparer)
                 .ToList();
 
@@ -1547,7 +1549,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             double Purity,
             int ProcessedTier,
             ProcessingTag Tags,
-            double? WarpedSeverity)
+            double? WarpedSeverity,
+            double Yield)
         {
             public override int GetHashCode()
             {
@@ -1562,6 +1565,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     hash = hash * 31 + Tags.GetHashCode();
                     // Round warped severity to 4 decimal places if it has a value
                     hash = hash * 31 + (WarpedSeverity.HasValue ? Math.Round(WarpedSeverity.Value, 4).GetHashCode() : 0);
+                    // Round yield to 4 decimal places for hashing
+                    hash = hash * 31 + Math.Round(Yield, 4).GetHashCode();
                     return hash;
                 }
             }
@@ -1582,7 +1587,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                        Math.Abs(x.Purity - y.Purity) < Tolerance &&
                        x.ProcessedTier == y.ProcessedTier &&
                        x.Tags == y.Tags &&
-                       EqualNullableDouble(x.WarpedSeverity, y.WarpedSeverity);
+                       EqualNullableDouble(x.WarpedSeverity, y.WarpedSeverity) &&
+                       Math.Abs(x.Yield - y.Yield) < Tolerance;
             }
 
             public int GetHashCode(MaterialStackKey obj)

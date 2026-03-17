@@ -3,7 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 {
-    public sealed record MaterialStack(DefinitionId MaterialId, int MQ, double Quantity);
+    public sealed record MaterialStack(DefinitionId MaterialId, int MQ, double Quantity, int Yield = 100);
 
     public sealed record CharacterAttributes(double Strength, double MagicalAttribute);
 

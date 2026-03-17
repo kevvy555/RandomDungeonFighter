@@ -413,8 +413,8 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void OnCreateNewItem()
         {
-            System.Diagnostics.Debug.WriteLine("Create New Item clicked - navigating to Part Library");
-            GoToPartLibrary();
+            System.Diagnostics.Debug.WriteLine("Create New Item clicked - navigating to Assembly Canvas");
+            GoToAssemblyCanvas(null);
         }
 
         private void GoToPartLibrary()
@@ -455,6 +455,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 snapFacade: _snapFacade,
                 validationService: _validationService,
                 initialPart: initialPart,
+                character: _characterService.GetCurrentCharacter(),
                 onItemComplete: OnItemComplete,
                 onBack: GoToCraftingHub
             );
