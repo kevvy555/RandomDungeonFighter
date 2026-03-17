@@ -65,7 +65,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 10_000);
 
             // Handling demand: mass * leverage-ish * complexity factor
-            var leverage = Math.Max(0.25, maxRadius);
+            // Normalize maxRadius from pixel-space (~50-200) to a sane 0-3 range
+            var leverage = Math.Max(0.25, maxRadius / 100.0);
             var complexityFactor = 1.0 + (complexity / 100.0);
             var handling = totalMass * leverage * complexityFactor;
 
@@ -75,7 +76,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var damagePotential = edgeMass + (totalMass * leverage);
 
             // Attack speed factor relative to wielder strength (smooth)
-            var strength = GetStat(wielder, "strength", defaultValue: 50.0);
+            var strength = wielder?.Strength ?? 50.0;
             var handlingRatio = strength / Math.Max(1e-9, handling);
             // allow >1 for fast/light weapons, clamp for sanity
             var atkSpeedFactor = Clamp(0.05, 2.5, 0.25 + (handlingRatio * 1.25));
@@ -193,13 +194,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var c = 1;
             var cycles = e - v + c;
             return Math.Max(0, cycles);
-        }
-
-        private static double GetStat(CharacterInstance? c, string key, double defaultValue)
-        {
-            if (c is null) return defaultValue;
-            if (c.Stats.TryGetValue(key, out var v)) return v;
-            return defaultValue;
         }
 
         private static double Clamp(double min, double max, double v) => Math.Max(min, Math.Min(max, v));

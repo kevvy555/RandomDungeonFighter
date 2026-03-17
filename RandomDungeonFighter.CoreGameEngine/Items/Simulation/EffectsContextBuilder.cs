@@ -37,7 +37,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
             // Instability is not fully implemented yet; use risk indicator as placeholder.
             var instability = d.InstabilityRiskIndicator;
 
-            var handlingRatio = source.Stats.TryGetValue("strength", out var str) ? (str / Math.Max(1e-6, d.HandlingDemand)) : (50.0 / Math.Max(1e-6, d.HandlingDemand));
+            var handlingRatio = (source.Strength / Math.Max(1e-6, d.HandlingDemand));
 
             // Material/assembly quality proxies: weighted average by part mass is future; for now use max MQ/AQ observed.
             var mq = item.Parts.Values.Count == 0 ? 0 : item.Parts.Values.Max(p => p.MQ);

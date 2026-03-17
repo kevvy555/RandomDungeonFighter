@@ -21,8 +21,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         public double LifeforceMax { get; set; }
         public double LifeforceRegenPerSecond { get; set; }
 
-        // Optional: arbitrary numeric stats (strength, crafting aptitude, etc.)
-        public Dictionary<string, double> Stats { get; } = new();
+        // Character stats
+        public double Strength { get; set; } = 10.0;
+        public double Dexterity { get; set; } = 10.0;
+        public double Intelligence { get; set; } = 10.0;
+        public double CraftingSkill { get; set; } = 5.0;
+
+        /// <summary>
+        /// Computed bridge dictionary for legacy/serialization consumers.
+        /// Reads reflect the current field values; writes are not supported.
+        /// </summary>
+        public Dictionary<string, double> Stats => new()
+        {
+            ["Strength"] = Strength,
+            ["Dexterity"] = Dexterity,
+            ["Intelligence"] = Intelligence,
+            ["CraftingSkill"] = CraftingSkill
+        };
 
         public CharacterInstance(EntityId characterId)
         {

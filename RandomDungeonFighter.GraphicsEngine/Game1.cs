@@ -233,29 +233,31 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private async void GoToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
         {
-            // Ensure the character for this session is set as current before entering the dungeon.
-            // This guarantees mined materials are deposited to the correct character even if the
-            // user never explicitly clicked "Set Current" in the character selection screen.
-            if (_characterService.GetCurrentCharacter()?.Id != characterId)
+            // Ensure items are fully loaded before entering the dungeon so that
+            // Equipment.GetSlot(MainHand) can resolve to an actual ItemInstance.
+            await _characterService.ItemStorage.LoadAsync();
+
+            // Always reload the character from the persistent store so that any equipment
+            // changes made in the character screen are reflected in the dungeon session.
+            // (The in-memory _currentCharacter may be stale if equip happened after last load.)
+            var all = await _characterService.GetAllAsync();
+            var character = all.FirstOrDefault(c => c.Id == characterId);
+            if (character != null)
             {
-                var all = await _characterService.GetAllAsync();
-                var character = all.FirstOrDefault(c => c.Id == characterId);
-                if (character != null)
-                {
-                    _characterService.SetCurrentCharacter(character);
-                    System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId})");
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Character {characterId} not found in store – proceeding without setting current.");
-                }
+                _characterService.SetCurrentCharacter(character);
+                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId}), MainHand={character.Equipment.GetSlot(EquipmentSlot.MainHand)}");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Character {characterId} not found in store – proceeding without setting current.");
             }
 
             Scene = new DungeonGameScene(
                 characterService: _characterService,
                 multiplayer: _multiplayer,
                 backToDungeonGen: GoToMainMenu,
-                definitionStore: _definitionStore);
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService);
         }
 
         private void LaunchStride3D(SessionConfig config)

@@ -30,7 +30,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 },
                 CurrentCarryMass = c.CurrentCarryMass,
                 MaxCarryMass = c.MaxCarryMass,
-                Stats = new Dictionary<string, double>(c.Stats),
+                Stats = new Dictionary<string, double>
+                {
+                    ["Strength"] = c.Strength,
+                    ["Dexterity"] = c.Dexterity,
+                    ["Intelligence"] = c.Intelligence,
+                    ["CraftingSkill"] = c.CraftingSkill
+                },
                 Equipped = new EquipmentDto
                 {
                     Slots = c.Equipment.Slots.ToDictionary(
@@ -59,9 +65,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             };
 
             // Restore stats from DTO (replaces defaults)
-            character.Stats.Clear();
-            foreach (var stat in dto.Stats)
-                character.Stats[stat.Key] = stat.Value;
+            if (dto.Stats.TryGetValue("Strength", out var str)) character.Strength = str;
+            if (dto.Stats.TryGetValue("Dexterity", out var dex)) character.Dexterity = dex;
+            if (dto.Stats.TryGetValue("Intelligence", out var intel)) character.Intelligence = intel;
+            if (dto.Stats.TryGetValue("CraftingSkill", out var cs)) character.CraftingSkill = cs;
 
             // Restore equipment slots
             if (dto.Equipped?.Slots != null)

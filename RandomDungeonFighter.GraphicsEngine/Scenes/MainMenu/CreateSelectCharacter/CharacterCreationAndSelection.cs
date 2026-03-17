@@ -308,18 +308,42 @@ public sealed class CharacterCreationAndSelection : BaseScene
             return;
         }
 
+        var equippedMainHand = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+
         foreach (var item in items)
         {
             var displayName = BuildItemDisplayName(item);
             var stateText = item.LifecycleState.ToString();
             var partsCount = item.Parts.Count;
+            var isEquipped = equippedMainHand.HasValue && equippedMainHand.Value == item.ItemId;
 
             var itemRow = new Table();
             itemRow.Left();
 
-            var nameLabel = new Label(displayName, _font22Style);
-            nameLabel.SetColor(Color.White);
-            itemRow.Add(nameLabel).Left();
+            // Top row: name + equip/unequip button
+            var topRow = new Table();
+            topRow.Left();
+
+            var nameText = isEquipped ? $"[MainHand] {displayName}" : displayName;
+            var nameLabel = new Label(nameText, _font22Style);
+            nameLabel.SetColor(isEquipped ? Color.LimeGreen : Color.White);
+            topRow.Add(nameLabel).Left().SetExpandX();
+
+            var capturedItem = item;
+            if (isEquipped)
+            {
+                var unequipBtn = CreateActionButton("Unequip");
+                unequipBtn.OnClicked += btn => { _ = OnUnequipClicked(); };
+                topRow.Add(unequipBtn).SetMinWidth(90).SetMinHeight(30).SetPadLeft(8).Right();
+            }
+            else
+            {
+                var equipBtn = CreateActionButton("Equip");
+                equipBtn.OnClicked += btn => { _ = OnEquipClicked(capturedItem.ItemId); };
+                topRow.Add(equipBtn).SetMinWidth(90).SetMinHeight(30).SetPadLeft(8).Right();
+            }
+
+            itemRow.Add(topRow).Left().SetExpandX().Fill();
             itemRow.Row();
 
             var detailLabel = new Label($"  {partsCount} parts | {stateText}", _font22Style);
@@ -572,6 +596,20 @@ public sealed class CharacterCreationAndSelection : BaseScene
     {
         _controller.SetCurrentCharacter();
         RefreshCharacterList();
+    }
+
+    private async Task OnEquipClicked(EntityId itemId)
+    {
+        var success = await _controller.EquipToMainHandAsync(itemId);
+        if (success)
+            RefreshInventoryList();
+    }
+
+    private async Task OnUnequipClicked()
+    {
+        var success = await _controller.UnequipMainHandAsync();
+        if (success)
+            RefreshInventoryList();
     }
 
     private void UpdateImagePreview()

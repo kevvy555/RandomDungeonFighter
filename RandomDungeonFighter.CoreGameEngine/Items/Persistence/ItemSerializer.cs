@@ -157,7 +157,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 LifeforceRegenPerSecond: character.LifeforceRegenPerSecond,
                 CurrentCarryMass: character.CurrentCarryMass,
                 MaxCarryMass: character.MaxCarryMass,
-                Stats: new Dictionary<string, double>(character.Stats));
+                Strength: character.Strength,
+                Dexterity: character.Dexterity,
+                Intelligence: character.Intelligence,
+                CraftingSkill: character.CraftingSkill);
         }
 
         public CharacterInstance FromDto(CharacterSnapshotDto dto)
@@ -168,11 +171,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 LifeforceMax = dto.LifeforceMax,
                 LifeforceRegenPerSecond = dto.LifeforceRegenPerSecond,
                 CurrentCarryMass = dto.CurrentCarryMass,
-                MaxCarryMass = dto.MaxCarryMass
+                MaxCarryMass = dto.MaxCarryMass,
+                Strength = dto.Strength,
+                Dexterity = dto.Dexterity,
+                Intelligence = dto.Intelligence,
+                CraftingSkill = dto.CraftingSkill
             };
-
-            foreach (var kv in dto.Stats)
-                c.Stats[kv.Key] = kv.Value;
 
             return c;
         }

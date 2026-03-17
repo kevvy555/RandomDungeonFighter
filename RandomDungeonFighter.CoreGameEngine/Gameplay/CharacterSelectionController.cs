@@ -216,6 +216,75 @@ public sealed class CharacterSelectionController
         System.Diagnostics.Debug.WriteLine($"Set current character: {_selectedCharacter.Name}");
     }
 
+    /// <summary>
+    /// Equips the given item to the selected character's MainHand slot.
+    /// If the slot is already occupied, the current item is unequipped first.
+    /// Persists the change immediately.
+    /// </summary>
+    public async Task<bool> EquipToMainHandAsync(EntityId itemId)
+    {
+        if (_selectedCharacter is null)
+        {
+            System.Diagnostics.Debug.WriteLine("EquipToMainHand: no character selected");
+            return false;
+        }
+
+        // Unequip current MainHand if occupied
+        if (_selectedCharacter.Equipment.IsSlotOccupied(EquipmentSlot.MainHand))
+        {
+            _selectedCharacter.Equipment.Unequip(EquipmentSlot.MainHand);
+            System.Diagnostics.Debug.WriteLine("EquipToMainHand: unequipped previous weapon");
+        }
+
+        var result = _selectedCharacter.Equipment.Equip(EquipmentSlot.MainHand, itemId);
+        if (!result.Success)
+        {
+            System.Diagnostics.Debug.WriteLine($"EquipToMainHand: failed - {result.Status}");
+            return false;
+        }
+
+        System.Diagnostics.Debug.WriteLine($"EquipToMainHand: equipped {itemId} to {_selectedCharacter.Name}");
+        return await SaveCharactersAsync();
+    }
+
+    /// <summary>
+    /// Unequips the MainHand slot of the selected character and persists the change.
+    /// </summary>
+    public async Task<bool> UnequipMainHandAsync()
+    {
+        if (_selectedCharacter is null)
+        {
+            System.Diagnostics.Debug.WriteLine("UnequipMainHand: no character selected");
+            return false;
+        }
+
+        var result = _selectedCharacter.Equipment.Unequip(EquipmentSlot.MainHand);
+        if (!result.Success)
+        {
+            System.Diagnostics.Debug.WriteLine($"UnequipMainHand: failed - {result.Status}");
+            return false;
+        }
+
+        System.Diagnostics.Debug.WriteLine($"UnequipMainHand: unequipped from {_selectedCharacter.Name}");
+        return await SaveCharactersAsync();
+    }
+
+    private async Task<bool> SaveCharactersAsync()
+    {
+        try
+        {
+            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
+            await _characterStore.SaveAsync(doc);
+            System.Diagnostics.Debug.WriteLine("Equipment change saved");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving equipment change: {ex.Message}");
+            return false;
+        }
+    }
+
     public CharacterDraft GetDraftForSelection()
     {
         return _selectedCharacter is null

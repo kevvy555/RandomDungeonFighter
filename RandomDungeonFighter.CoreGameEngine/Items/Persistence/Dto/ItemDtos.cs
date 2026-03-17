@@ -39,5 +39,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         double LifeforceRegenPerSecond,
         double CurrentCarryMass,
         double MaxCarryMass,
-        Dictionary<string,double> Stats);
+        double Strength,
+        double Dexterity,
+        double Intelligence,
+        double CraftingSkill);
 }

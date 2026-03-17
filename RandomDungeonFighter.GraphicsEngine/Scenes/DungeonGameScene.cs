@@ -9,7 +9,9 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -59,6 +61,17 @@ internal sealed class DungeonRenderer : Renderer
     }
 }
 
+/// <summary>
+/// A piece of floating text that drifts left or right and fades out after 1 second.
+/// </summary>
+internal struct FloatingText
+{
+    public string Text;
+    public Vector2 Position;
+    public float Lifetime;
+    public bool DriftLeft;
+}
+
 public sealed class DungeonGameScene : BaseScene
 {
     private readonly Action _backToDungeonGen;
@@ -66,6 +79,9 @@ public sealed class DungeonGameScene : BaseScene
     private readonly CharacterService _characterService;
     private readonly MaterialColorLookup? _materialColors;
     private readonly MiningYieldService? _miningYield;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly IDerivedStatsService? _derivedStatsService;
+    private readonly MiningDamageService? _miningDamage;
     private readonly NezInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
@@ -156,17 +172,25 @@ public sealed class DungeonGameScene : BaseScene
     private bool _contentLoaded;
 
     private float _digCooldown;
-    private const float DigInterval = 0.15f; // seconds between hold-to-dig ticks
+    private float _currentDigInterval = 0.15f; // dynamic, updated from weapon stats
+    private float _noWeaponMessageCooldown; // throttles "need weapon" message spam
+    private bool _floatingTextLeft; // alternates left/right for floating text
+    private readonly List<FloatingText> _floatingTexts = new();
     private Label? _modeValue;
     private Label? _digCountValue;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
+        _definitionStore = definitionStore;
+        _derivedStatsService = derivedStatsService;
         _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
+        _miningDamage = definitionStore is not null && derivedStatsService is not null
+            ? new MiningDamageService(definitionStore, derivedStatsService)
+            : null;
 
         var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
@@ -250,6 +274,7 @@ public sealed class DungeonGameScene : BaseScene
         UpdateHoverTile(mouse);
 
         // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
+        _noWeaponMessageCooldown -= Time.DeltaTime;
         if (_sessionController.IsUndergroundMode)
         {
             if (mouse.LeftButton == ButtonState.Pressed)
@@ -257,19 +282,30 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown -= Time.DeltaTime;
                 if (_digCooldown <= 0f)
                 {
-                    _digCooldown = DigInterval;
-                    var clickedUi = false;
-                    if (_hudStage is not null)
+                    var (swingDmg, interval, hasWeapon) = ResolveMiningSwing();
+                    if (!hasWeapon)
                     {
-                        var mousePos = _hudStage.GetMousePosition();
-                        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
-                        clickedUi = _hudStage.Hit(stageCoords) is not null;
+                        _digCooldown = 0.25f;
+                        ShowNoWeaponMessage();
                     }
-
-                    if (!clickedUi && _hoverTile is { } digTarget)
+                    else
                     {
-                        var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y);
-                        DepositMinedMaterial(result);
+                        _digCooldown = interval;
+                        _currentDigInterval = interval;
+                        var clickedUi = false;
+                        if (_hudStage is not null)
+                        {
+                            var mousePos = _hudStage.GetMousePosition();
+                            var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                            clickedUi = _hudStage.Hit(stageCoords) is not null;
+                        }
+
+                        if (!clickedUi && _hoverTile is { } digTarget)
+                        {
+                            var oreRes = ResolveOreResistance(digTarget.X, digTarget.Y, underground: true);
+                            var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, swingDmg, oreRes);
+                            HandleMineResult(result, digTarget.X, digTarget.Y);
+                        }
                     }
                 }
             }
@@ -285,19 +321,30 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown -= Time.DeltaTime;
                 if (_digCooldown <= 0f)
                 {
-                    _digCooldown = DigInterval;
-                    var clickedUi = false;
-                    if (_hudStage is not null)
+                    var (swingDmg, interval, hasWeapon) = ResolveMiningSwing();
+                    if (!hasWeapon)
                     {
-                        var mousePos = _hudStage.GetMousePosition();
-                        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
-                        clickedUi = _hudStage.Hit(stageCoords) is not null;
+                        _digCooldown = 0.25f;
+                        ShowNoWeaponMessage();
                     }
-
-                    if (!clickedUi && _hoverTile is { } digTarget)
+                    else
                     {
-                        var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y);
-                        DepositMinedMaterial(result);
+                        _digCooldown = interval;
+                        _currentDigInterval = interval;
+                        var clickedUi = false;
+                        if (_hudStage is not null)
+                        {
+                            var mousePos = _hudStage.GetMousePosition();
+                            var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                            clickedUi = _hudStage.Hit(stageCoords) is not null;
+                        }
+
+                        if (!clickedUi && _hoverTile is { } digTarget)
+                        {
+                            var oreRes = ResolveOreResistance(digTarget.X, digTarget.Y, underground: false);
+                            var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, swingDmg, oreRes);
+                            HandleMineResult(result, digTarget.X, digTarget.Y);
+                        }
                     }
                 }
             }
@@ -447,6 +494,7 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         UpdateHudLabels();
+        UpdateFloatingTexts();
 
         _prevScrollValue = mouse.ScrollWheelValue;
         _prevMouse = mouse;
@@ -534,6 +582,7 @@ public sealed class DungeonGameScene : BaseScene
             DrawLayerDebugView(sb, origin, _debugViewLayer);
             DrawAttackFocus(sb, origin);
             DrawTileDurability(sb, origin);
+            DrawFloatingTexts(sb);
             return;
         }
 
@@ -558,6 +607,7 @@ public sealed class DungeonGameScene : BaseScene
 
             DrawAttackFocus(sb, origin);
             DrawTileDurability(sb, origin);
+            DrawFloatingTexts(sb);
             return;
         }
 
@@ -973,6 +1023,8 @@ public sealed class DungeonGameScene : BaseScene
             DrawSegmentLabels(sb, origin);
             DrawTileCoordinates(sb, origin, map);
         }
+
+        DrawFloatingTexts(sb);
     }
 
     // -----------------------------------------------------------------------
@@ -2677,6 +2729,158 @@ public sealed class DungeonGameScene : BaseScene
         if (mat is null) return;
         var stack = MaterialInstanceAdapter.InstanceToStack(mat);
         _characterService.AddMaterialToCurrentCharacter(stack);
+    }
+
+    /// <summary>
+    /// Resolves the current weapon and computes swing damage + interval.
+    /// Returns (damage, interval, hasWeapon). If no weapon is equipped, hasWeapon is false.
+    /// </summary>
+    private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()
+    {
+        if (_miningDamage is null || _definitionStore is null || _derivedStatsService is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: services not initialised");
+            return (0, 0.15f, false);
+        }
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: no current character");
+            return (0, 0.15f, false);
+        }
+
+        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (weaponId is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: no weapon in MainHand slot");
+            return (0, 0.15f, false);
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null)
+        {
+            System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: weapon item {weaponId.Value} not found in item storage");
+            return (0, 0.15f, false);
+        }
+
+        var wielder = character.ToItemsCharacter();
+        var damage = _miningDamage.ComputeSwingDamage(weapon, wielder);
+        var interval = _miningDamage.ComputeSwingInterval(weapon, wielder);
+        System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
+        return (damage, interval, true);
+    }
+
+    /// <summary>
+    /// Computes ore resistance for the material at the given hover tile.
+    /// Returns 0 if no material can be resolved (falls back to instant dig).
+    /// </summary>
+    private double ResolveOreResistance(int tileX, int tileY, bool underground)
+    {
+        if (_miningDamage is null) return 0;
+
+        var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
+        if (materialId == default) return 0;
+
+        return _miningDamage.ComputeOreResistance(materialId);
+    }
+
+    /// <summary>
+    /// Spawns a "Need a weapon to mine!" floating text near the centre of the screen,
+    /// throttled so it only appears once every 1.5 seconds.
+    /// </summary>
+    private void ShowNoWeaponMessage()
+    {
+        if (_noWeaponMessageCooldown > 0f)
+            return;
+
+        _noWeaponMessageCooldown = 1.5f;
+
+        // Anchor the message to the middle of the visible area rather than a tile position
+        var screenX = Screen.Width * 0.5f;
+        var screenY = Screen.Height * 0.4f;
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = "Need a weapon to mine!",
+            Position = new Vector2(screenX, screenY),
+            Lifetime = 1.5f,
+            DriftLeft = false
+        });
+    }
+
+    /// <summary>
+    /// Handles a mine result: spawns floating text and deposits material when the voxel breaks.
+    /// </summary>
+    private void HandleMineResult(MineVoxelResult result, int tileX, int tileY)
+    {
+        if (!result.Success) return;
+
+        // Spawn floating HP text
+        var screenX = (tileX + 0.5f) * _tileSize - _cameraPx.X;
+        var screenY = (tileY + 0.2f) * _tileSize - _cameraPx.Y;
+        var hpText = result.VoxelBroken ? "0" : $"{result.RemainingHp:F0}";
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = hpText,
+            Position = new Vector2(screenX, screenY),
+            Lifetime = 1.0f,
+            DriftLeft = _floatingTextLeft
+        });
+        _floatingTextLeft = !_floatingTextLeft;
+
+        if (result.VoxelBroken)
+            DepositMinedMaterial(result);
+    }
+
+    /// <summary>
+    /// Ticks down floating text lifetimes and removes expired entries.
+    /// </summary>
+    private void UpdateFloatingTexts()
+    {
+        var dt = Time.DeltaTime;
+        const float driftSpeed = 40f; // pixels per second
+
+        for (var i = _floatingTexts.Count - 1; i >= 0; i--)
+        {
+            var ft = _floatingTexts[i];
+            ft.Lifetime -= dt;
+            if (ft.Lifetime <= 0f)
+            {
+                _floatingTexts.RemoveAt(i);
+                continue;
+            }
+
+            // Drift horizontally and float upward slightly
+            var driftX = ft.DriftLeft ? -driftSpeed * dt : driftSpeed * dt;
+            ft.Position += new Vector2(driftX, -20f * dt);
+            _floatingTexts[i] = ft;
+        }
+    }
+
+    /// <summary>
+    /// Draws active floating damage text on screen.
+    /// </summary>
+    private void DrawFloatingTexts(SpriteBatch sb)
+    {
+        if (_font is null || _floatingTexts.Count == 0)
+            return;
+
+        const float textScale = 0.65f;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        foreach (var ft in _floatingTexts)
+        {
+            // Fade out in the last 0.3 seconds
+            var alpha = ft.Lifetime < 0.3f ? ft.Lifetime / 0.3f : 1f;
+            var color = Color.Yellow * alpha;
+            var shadowColor = Color.Black * (alpha * 0.7f);
+
+            sb.DrawString(_font, ft.Text, ft.Position + Vector2.One, shadowColor,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+            sb.DrawString(_font, ft.Text, ft.Position, color,
+                0f, Vector2.Zero, textScale, SpriteEffects.None, 0f);
+        }
+        sb.End();
     }
 
     private void UpdateHoverTile(MouseState mouse)

@@ -12,11 +12,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// <see cref="MaterialId"/> identifies the material that was at the voxel; callers
 /// can use it to create a <see cref="Items.Processing.Records.MaterialInstance"/>
 /// and add it to the player's inventory.
+/// <see cref="VoxelBroken"/> indicates whether the voxel was fully destroyed this hit.
+/// <see cref="RemainingHp"/> is the HP left on the voxel (0 when broken).
 /// </summary>
 public readonly record struct MineVoxelResult(
     bool Success,
     DefinitionId MaterialId,
-    long AbsX, long AbsY, long AbsZ);
+    long AbsX, long AbsY, long AbsZ,
+    bool VoxelBroken = true,
+    double RemainingHp = 0.0);
 
 public sealed class GameSessionController
 {
@@ -68,6 +72,9 @@ public sealed class GameSessionController
     private const double MaxSpaceSpeed = 5.0;        // max velocity magnitude (segment-coord units/sec)
     private const double SpaceEntryGracePeriod = 2.0; // seconds after entering space before re-entry can trigger
     private const double EscapeVelocityMultiplier = 0.5; // outward velocity given on space entry (segment-units/sec)
+
+    // Voxel HP tracking for multi-hit mining
+    private readonly System.Collections.Generic.Dictionary<(long, long, long), double> _voxelHp = new();
 
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
@@ -1578,12 +1585,84 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Peeks at the material at the given tile position without modifying any state.
+    /// Used to compute ore resistance before applying damage.
+    /// </summary>
+    /// <param name="tileX">Screen tile X.</param>
+    /// <param name="tileY">Screen tile Y.</param>
+    /// <param name="underground">True for underground mode, false for surface mode.</param>
+    public DefinitionId PeekMaterialAt(int tileX, int tileY, bool underground)
+    {
+        var sphere = FindSphereShape();
+        if (sphere is null) return default;
+
+        var digState = CurrentDigState;
+        if (digState is null) return default;
+
+        var size = Session.Config.SegmentSizeTiles;
+
+        long absX, absY, absZ;
+
+        if (underground)
+        {
+            var seg = World.Player.Position.Segment;
+            var segOffsetX = (long)Math.Floor((double)tileX / size);
+            var segOffsetY = (long)Math.Floor((double)tileY / size);
+            var localX = tileX - (int)(segOffsetX * size);
+            var localY = tileY - (int)(segOffsetY * size);
+            var targetSeg = seg.Offset(segOffsetX, segOffsetY, 0);
+            absX = targetSeg.SegX * size + localX;
+            absY = targetSeg.SegY * size + localY;
+            absZ = (long)Math.Round(_zSliceZ * size);
+        }
+        else
+        {
+            var tileUnit = 1.0 / size;
+            var R = sphere.Radius;
+            var centerInt = size / 2;
+            var angStep = tileUnit / R;
+            var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
+            var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
+            var gridPhi = playerGridPhi + (tileX - centerInt);
+            var gridTheta = playerGridTheta + (tileY - centerInt);
+            var tilePhi = (gridPhi + 0.5) * angStep;
+            var tileTheta = (gridTheta + 0.5) * angStep;
+            var sinTT = Math.Sin(tileTheta);
+            double sx = sinTT * Math.Cos(tilePhi);
+            double sy = sinTT * Math.Sin(tilePhi);
+            double sz = Math.Cos(tileTheta);
+            var surfX = sphere.CenterX + R * sx;
+            var surfY = sphere.CenterY + R * sy;
+            var surfZ = sphere.CenterZ + R * sz;
+            var worldX = surfX - sx * tileUnit;
+            var worldY = surfY - sy * tileUnit;
+            var worldZ = surfZ - sz * tileUnit;
+            var segX = (long)Math.Floor(worldX);
+            var segY = (long)Math.Floor(worldY);
+            var lx = (int)((worldX - segX) * size);
+            var ly = (int)((worldY - segY) * size);
+            absX = segX * size + lx;
+            absY = segY * size + ly;
+            absZ = (long)Math.Round(worldZ * size);
+        }
+
+        var materialId = digState.GetMaterialId(absX, absY, absZ);
+        if (materialId == default && digState.MaterialProfile is { } profile)
+            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+        return materialId;
+    }
+
+    /// <summary>
     /// Digs a voxel at the specified tile position on the current Z slice.
     /// Returns a <see cref="MineVoxelResult"/> indicating success and the material
     /// that occupied the voxel (for inventory yield).
     /// Uses the 2D XY cross-section check (consistent with <see cref="ApplyZSliceToMap"/>).
     /// </summary>
-    public MineVoxelResult TryDigVoxelAt(int tileX, int tileY)
+    /// <param name="tileX">Screen tile X.</param>
+    /// <param name="tileY">Screen tile Y.</param>
+    /// <param name="damage">Damage dealt by this swing. 0 = instant dig (legacy).</param>
+    /// <param name="oreResistance">Total HP of the ore type. Only used when <paramref name="damage"/> &gt; 0.</param>
+    public MineVoxelResult TryDigVoxelAt(int tileX, int tileY, double damage = 0, double oreResistance = 0)
     {
         if (!_undergroundMode) return default;
 
@@ -1631,6 +1710,24 @@ public sealed class GameSessionController
         if (materialId == default && digState.MaterialProfile is { } profile)
             materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
 
+        // Multi-hit HP tracking
+        if (damage > 0 && oreResistance > 0)
+        {
+            var key = (absX, absY, absZ);
+            if (!_voxelHp.TryGetValue(key, out var hp))
+                hp = oreResistance;
+
+            hp -= damage;
+            if (hp > 0)
+            {
+                _voxelHp[key] = hp;
+                DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={hp:F1}");
+                return new MineVoxelResult(true, materialId, absX, absY, absZ, VoxelBroken: false, RemainingHp: hp);
+            }
+
+            _voxelHp.Remove(key);
+        }
+
         digState.SetDug(absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
 
@@ -1638,7 +1735,7 @@ public sealed class GameSessionController
         ApplyZSlice();
 
         DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
-        return new MineVoxelResult(true, materialId, absX, absY, absZ);
+        return new MineVoxelResult(true, materialId, absX, absY, absZ, VoxelBroken: true, RemainingHp: 0);
     }
 
     /// <summary>
@@ -1648,7 +1745,11 @@ public sealed class GameSessionController
     /// the resulting voxel as dug. Returns a <see cref="MineVoxelResult"/> indicating
     /// success and the material that occupied the voxel.
     /// </summary>
-    public MineVoxelResult TryDigSurfaceTile(int screenTileX, int screenTileY)
+    /// <param name="screenTileX">Screen tile X.</param>
+    /// <param name="screenTileY">Screen tile Y.</param>
+    /// <param name="damage">Damage dealt by this swing. 0 = instant dig (legacy).</param>
+    /// <param name="oreResistance">Total HP of the ore type. Only used when <paramref name="damage"/> &gt; 0.</param>
+    public MineVoxelResult TryDigSurfaceTile(int screenTileX, int screenTileY, double damage = 0, double oreResistance = 0)
     {
         if (!_surfaceMode) return default;
 
@@ -1709,6 +1810,24 @@ public sealed class GameSessionController
         if (materialId == default && digState.MaterialProfile is { } profile)
             materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
 
+        // Multi-hit HP tracking
+        if (damage > 0 && oreResistance > 0)
+        {
+            var key = (absX, absY, absZ);
+            if (!_voxelHp.TryGetValue(key, out var hp))
+                hp = oreResistance;
+
+            hp -= damage;
+            if (hp > 0)
+            {
+                _voxelHp[key] = hp;
+                DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={hp:F1}");
+                return new MineVoxelResult(true, materialId, absX, absY, absZ, VoxelBroken: false, RemainingHp: hp);
+            }
+
+            _voxelHp.Remove(key);
+        }
+
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
 
@@ -1716,7 +1835,7 @@ public sealed class GameSessionController
         ApplySurfaceProjection(sphere);
 
         DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
-        return new MineVoxelResult(true, materialId, absX, absY, absZ);
+        return new MineVoxelResult(true, materialId, absX, absY, absZ, VoxelBroken: true, RemainingHp: 0);
     }
 
     // ??????????????????????????????????????????????????????????????

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 
@@ -34,14 +33,11 @@ public sealed class Character : GameEntity
     public double CurrentCarryMass { get; set; } = 0.0;
     public double MaxCarryMass { get; set; } = 100.0;
 
-    // Items system integration - Stats (strength, crafting aptitude, etc.)
-    public Dictionary<string, double> Stats { get; } = new()
-    {
-        ["Strength"] = 10.0,
-        ["Dexterity"] = 10.0,
-        ["Intelligence"] = 10.0,
-        ["CraftingSkill"] = 5.0
-    };
+    // Items system integration - Stats
+    public double Strength { get; set; } = 10.0;
+    public double Dexterity { get; set; } = 10.0;
+    public double Intelligence { get; set; } = 10.0;
+    public double CraftingSkill { get; set; } = 5.0;
 
     // Items system integration - Inventory & Equipment
     public Inventory Inventory { get; } = new();
@@ -82,14 +78,12 @@ public sealed class Character : GameEntity
             LifeforceMax = this.LifeforceMax,
             LifeforceRegenPerSecond = this.LifeforceRegenPerSecond,
             CurrentCarryMass = this.CurrentCarryMass,
-            MaxCarryMass = this.MaxCarryMass
+            MaxCarryMass = this.MaxCarryMass,
+            Strength = this.Strength,
+            Dexterity = this.Dexterity,
+            Intelligence = this.Intelligence,
+            CraftingSkill = this.CraftingSkill
         };
-
-        // Copy stats
-        foreach (var stat in this.Stats)
-        {
-            itemsChar.Stats[stat.Key] = stat.Value;
-        }
 
         return itemsChar;
     }
@@ -104,11 +98,9 @@ public sealed class Character : GameEntity
         this.LifeforceRegenPerSecond = itemsChar.LifeforceRegenPerSecond;
         this.CurrentCarryMass = itemsChar.CurrentCarryMass;
         this.MaxCarryMass = itemsChar.MaxCarryMass;
-
-        // Update stats
-        foreach (var stat in itemsChar.Stats)
-        {
-            this.Stats[stat.Key] = stat.Value;
-        }
+        this.Strength = itemsChar.Strength;
+        this.Dexterity = itemsChar.Dexterity;
+        this.Intelligence = itemsChar.Intelligence;
+        this.CraftingSkill = itemsChar.CraftingSkill;
     }
 }
