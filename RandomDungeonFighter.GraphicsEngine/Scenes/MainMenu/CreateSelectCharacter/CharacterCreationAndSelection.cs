@@ -4,9 +4,7 @@ using Nez.Sprites;
 using Nez.Textures;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -47,7 +45,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
     private Table _previewContainer;
     private Table _actionButtonTable;
     private Table _listActionButtonTable;
-    private Table _inventoryTable;
 
     // Cached styles for list item buttons
     private TextButtonStyle _listItemStyle;
@@ -175,9 +172,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
         var detailsBox = CreateCharacterDetailsBox(baseSkin, gameSkin, baseButtonStyle, mainBorder);
         contentRow.Add(WrapWithHeader(detailsBox, "CHARACTER DETAILS")).Expand().Fill().SetPadLeft(10);
 
-        var inventoryBox = CreateInventoryBox(baseSkin, mainBorder);
-        contentRow.Add(WrapWithHeader(inventoryBox, "INVENTORY")).SetExpandY().Fill().SetMinWidth(300).SetPadLeft(10);
-
         mainTable.Add(contentRow).Expand().Fill();
         mainTable.Row().SetPadTop(10);
 
@@ -264,111 +258,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
         box.Add(_actionButtonTable);
 
         return box;
-    }
-
-    private Table CreateInventoryBox(Skin baseSkin, NinePatchDrawable border)
-    {
-        var box = new Table();
-        box.Pad(15).PadTop(25);
-        if (border != null) box.SetBackground(border);
-
-        _inventoryTable = new Table();
-        _inventoryTable.Top().Left();
-
-        var noItemsLabel = new Label("No items yet", _font22Style);
-        noItemsLabel.SetColor(Color.Gray);
-        _inventoryTable.Add(noItemsLabel).Left();
-
-        var scrollPane = new ScrollPane(_inventoryTable, baseSkin);
-        scrollPane.SetFadeScrollBars(false);
-        box.Add(scrollPane).Expand().Fill();
-
-        return box;
-    }
-
-    private void RefreshInventoryList()
-    {
-        _inventoryTable.Clear();
-
-        var character = _controller?.SelectedCharacter;
-        if (character == null || character.Inventory.Count == 0)
-        {
-            var noItemsLabel = new Label("No items yet", _font22Style);
-            noItemsLabel.SetColor(Color.Gray);
-            _inventoryTable.Add(noItemsLabel).Left();
-            return;
-        }
-
-        var items = _characterService.GetInventoryItems(character);
-        if (items.Count == 0)
-        {
-            var noItemsLabel = new Label("No items yet", _font22Style);
-            noItemsLabel.SetColor(Color.Gray);
-            _inventoryTable.Add(noItemsLabel).Left();
-            return;
-        }
-
-        var equippedMainHand = character.Equipment.GetSlot(EquipmentSlot.MainHand);
-
-        foreach (var item in items)
-        {
-            var displayName = BuildItemDisplayName(item);
-            var stateText = item.LifecycleState.ToString();
-            var partsCount = item.Parts.Count;
-            var isEquipped = equippedMainHand.HasValue && equippedMainHand.Value == item.ItemId;
-
-            var itemRow = new Table();
-            itemRow.Left();
-
-            // Top row: name + equip/unequip button
-            var topRow = new Table();
-            topRow.Left();
-
-            var nameText = isEquipped ? $"[MainHand] {displayName}" : displayName;
-            var nameLabel = new Label(nameText, _font22Style);
-            nameLabel.SetColor(isEquipped ? Color.LimeGreen : Color.White);
-            topRow.Add(nameLabel).Left().SetExpandX();
-
-            var capturedItem = item;
-            if (isEquipped)
-            {
-                var unequipBtn = CreateActionButton("Unequip");
-                unequipBtn.OnClicked += btn => { _ = OnUnequipClicked(); };
-                topRow.Add(unequipBtn).SetMinWidth(90).SetMinHeight(30).SetPadLeft(8).Right();
-            }
-            else
-            {
-                var equipBtn = CreateActionButton("Equip");
-                equipBtn.OnClicked += btn => { _ = OnEquipClicked(capturedItem.ItemId); };
-                topRow.Add(equipBtn).SetMinWidth(90).SetMinHeight(30).SetPadLeft(8).Right();
-            }
-
-            itemRow.Add(topRow).Left().SetExpandX().Fill();
-            itemRow.Row();
-
-            var detailLabel = new Label($"  {partsCount} parts | {stateText}", _font22Style);
-            detailLabel.SetColor(new Color(180, 180, 180));
-            itemRow.Add(detailLabel).Left();
-
-            _inventoryTable.Add(itemRow).Left().SetExpandX().Fill().SetPadBottom(6);
-            _inventoryTable.Row();
-        }
-    }
-
-    private string BuildItemDisplayName(ItemInstance item)
-    {
-        if (_definitionStore.TryGetPart(item.Parts[item.RootPartId].DefinitionId, out var rootDef))
-        {
-            var materialSuffix = "";
-            var rootPart = item.Parts[item.RootPartId];
-            if (!string.IsNullOrEmpty(rootPart.MaterialId.Value) &&
-                _definitionStore.TryGetMaterial(rootPart.MaterialId, out var matDef))
-            {
-                materialSuffix = $" ({matDef.DisplayName})";
-            }
-            return rootDef.DisplayName + materialSuffix;
-        }
-        return $"Item {item.ItemId.Value.ToString()[..8]}...";
     }
 
     private Stack WrapWithHeader(Table panel, string title)
@@ -525,7 +414,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
         _classSelectBox?.SetSelectedIndex((int)draft.Class);
 
         UpdateImagePreview();
-        RefreshInventoryList();
     }
 
     private void CreateNewCharacter()
@@ -539,7 +427,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
         UpdateImagePreview();
         RefreshCharacterList();
         UpdateActionButtons();
-        RefreshInventoryList();
     }
 
     private async Task CreateCharacter()
@@ -596,20 +483,6 @@ public sealed class CharacterCreationAndSelection : BaseScene
     {
         _controller.SetCurrentCharacter();
         RefreshCharacterList();
-    }
-
-    private async Task OnEquipClicked(EntityId itemId)
-    {
-        var success = await _controller.EquipToMainHandAsync(itemId);
-        if (success)
-            RefreshInventoryList();
-    }
-
-    private async Task OnUnequipClicked()
-    {
-        var success = await _controller.UnequipMainHandAsync();
-        if (success)
-            RefreshInventoryList();
     }
 
     private void UpdateImagePreview()

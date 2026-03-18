@@ -171,6 +171,8 @@ public sealed class DungeonGameScene : BaseScene
     private (int X, int Y)? _hoverTile;
     private bool _contentLoaded;
 
+    private InventoryPopupPanel? _inventoryPopup;
+
     private float _digCooldown;
     private float _currentDigInterval = 0.15f; // dynamic, updated from weapon stats
     private float _noWeaponMessageCooldown; // throttles "need weapon" message spam
@@ -265,6 +267,11 @@ public sealed class DungeonGameScene : BaseScene
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
             _showTileCoords = !_showTileCoords;
 
+        if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
+        {
+            _inventoryPopup?.Toggle();
+        }
+
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         if (scrollDelta != 0)
         {
@@ -275,7 +282,7 @@ public sealed class DungeonGameScene : BaseScene
 
         // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
         _noWeaponMessageCooldown -= Time.DeltaTime;
-        if (_sessionController.IsUndergroundMode)
+        if (!(_inventoryPopup?.IsVisible ?? false) && _sessionController.IsUndergroundMode)
         {
             if (mouse.LeftButton == ButtonState.Pressed)
             {
@@ -353,7 +360,7 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown = 0f;
             }
         }
-        else if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        else if (!(_inventoryPopup?.IsVisible ?? false) && mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             var clickedUi = false;
             if (_hudStage is not null)
@@ -2206,6 +2213,16 @@ public sealed class DungeonGameScene : BaseScene
 
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
+
+        // ===== INVENTORY POPUP (hidden by default, toggled with I key) =====
+        _inventoryPopup = new InventoryPopupPanel(
+            _characterService,
+            _definitionStore,
+            _fontSmallStyle,
+            _fontMedStyle,
+            _forgeAtlas,
+            skin);
+        _inventoryPopup.AddToStage(_hudStage!);
     }
 
     private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
