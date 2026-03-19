@@ -49,4 +49,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
         MultiplayerReceive,
         PvPEntry
     }
+
+    /// <summary>
+    /// High-level category used by the inventory UI to separate materials from crafted items.
+    /// </summary>
+    public enum ItemCategory
+    {
+        Material,
+        Item
+    }
 }

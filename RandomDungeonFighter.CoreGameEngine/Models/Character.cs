@@ -68,6 +68,19 @@ public sealed class Character : GameEntity
     }
 
     /// <summary>
+    /// Removes a material stack at the given index from the bag.
+    /// Returns <c>true</c> if the index was valid and the stack was removed.
+    /// </summary>
+    public bool RemoveMaterial(int index)
+    {
+        if (index < 0 || index >= _materialBag.Count)
+            return false;
+
+        _materialBag.RemoveAt(index);
+        return true;
+    }
+
+    /// <summary>
     /// Converts this gameplay character to the minimal CharacterInstance used by items validation.
     /// </summary>
     public CharacterInstance ToItemsCharacter()

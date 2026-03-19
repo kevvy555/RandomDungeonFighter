@@ -463,7 +463,7 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
-        private void OnItemComplete(ItemInstance item)
+        private async void OnItemComplete(ItemInstance item)
         {
             System.Diagnostics.Debug.WriteLine($"Item completed: {item.ItemId}");
 
@@ -474,7 +474,10 @@ namespace RandomDungeonFighter.GraphicsEngine
                     new StoreItemCommand(currentChar.Id, item));
 
                 if (result.Success)
+                {
                     System.Diagnostics.Debug.WriteLine($"Item {item.ItemId} added to {currentChar.Name}'s inventory");
+                    await _characterService.SaveCurrentCharacterAsync();
+                }
                 else
                     System.Diagnostics.Debug.WriteLine($"Store failed: {result.Error}");
             }

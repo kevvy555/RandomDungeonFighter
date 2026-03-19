@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 
@@ -37,6 +39,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     ["Intelligence"] = c.Intelligence,
                     ["CraftingSkill"] = c.CraftingSkill
                 },
+                Inventory = new InventoryDto
+                {
+                    ItemIds = c.Inventory.ItemIds.Select(id => id.Value.ToString("D")).ToList(),
+                    Materials = c.MaterialBag.Select(ms => new MaterialStackDto
+                    {
+                        MaterialId = ms.MaterialId.Value,
+                        MQ = ms.MQ,
+                        Quantity = ms.Quantity,
+                        Yield = ms.Yield
+                    }).ToList()
+                },
                 Equipped = new EquipmentDto
                 {
                     Slots = c.Equipment.Slots.ToDictionary(
@@ -69,6 +82,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             if (dto.Stats.TryGetValue("Dexterity", out var dex)) character.Dexterity = dex;
             if (dto.Stats.TryGetValue("Intelligence", out var intel)) character.Intelligence = intel;
             if (dto.Stats.TryGetValue("CraftingSkill", out var cs)) character.CraftingSkill = cs;
+
+            // Restore inventory item IDs
+            if (dto.Inventory?.ItemIds != null)
+            {
+                foreach (var idStr in dto.Inventory.ItemIds)
+                    character.Inventory.Add(new EntityId(Guid.Parse(idStr)));
+            }
+
+            // Restore material bag
+            if (dto.Inventory?.Materials != null)
+            {
+                foreach (var ms in dto.Inventory.Materials)
+                    character.AddMaterial(new MaterialStack(
+                        new DefinitionId(ms.MaterialId),
+                        ms.MQ, ms.Quantity, ms.Yield));
+            }
 
             // Restore equipment slots
             if (dto.Equipped?.Slots != null)

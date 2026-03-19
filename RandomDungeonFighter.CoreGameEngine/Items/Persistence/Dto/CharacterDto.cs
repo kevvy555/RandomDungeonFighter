@@ -76,6 +76,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
     public sealed class InventoryDto
     {
+        public List<string> ItemIds { get; set; } = new();
         public List<MaterialStackDto> Materials { get; set; } = new();
     }
 
@@ -84,6 +85,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string MaterialId { get; set; } = string.Empty;
         public int MQ { get; set; }
         public double Quantity { get; set; }
+        public int Yield { get; set; } = 100;
     }
 
     public sealed class EquipmentDto

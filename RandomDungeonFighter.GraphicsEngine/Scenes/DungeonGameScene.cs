@@ -273,7 +273,7 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
-        if (scrollDelta != 0)
+        if (!(_inventoryPopup?.IsVisible ?? false) && scrollDelta != 0)
         {
             _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
         }
@@ -2218,10 +2218,11 @@ public sealed class DungeonGameScene : BaseScene
         _inventoryPopup = new InventoryPopupPanel(
             _characterService,
             _definitionStore,
+            _derivedStatsService,
             _fontSmallStyle,
             _fontMedStyle,
             _forgeAtlas,
-            skin);
+            (GameSkin)skin);
         _inventoryPopup.AddToStage(_hudStage!);
     }
 
