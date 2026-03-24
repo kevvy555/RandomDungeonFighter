@@ -34,4 +34,15 @@ public sealed class VoxelMetadataState
 
     /// <summary>Removes the structure ID for the voxel.</summary>
     public void RemoveStructureId(long x, long y, long z) => _voxelStructureIds.Remove((x, y, z));
+
+    // ── Serialization accessors ──
+
+    /// <summary>All direction entries (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<(long X, long Y, long Z), byte> DirectionEntries => _voxelDirections;
+
+    /// <summary>All marker entries (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<(long X, long Y, long Z), byte> MarkerEntries => _voxelMarkers;
+
+    /// <summary>All structure ID entries (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<(long X, long Y, long Z), int> StructureIdEntries => _voxelStructureIds;
 }

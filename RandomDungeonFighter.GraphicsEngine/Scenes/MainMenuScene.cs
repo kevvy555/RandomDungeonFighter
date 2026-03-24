@@ -19,6 +19,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
     /// </summary>
     public class MainMenuScene : BaseScene
     {
+        private readonly bool _hasSaveGame;
         private readonly Action _continue;
         private readonly Action _startSinglePlayer;
         private readonly Action _startMultiplayer;
@@ -29,6 +30,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private SpriteAtlas _forgeAtlas;
 
         public MainMenuScene(
+            bool hasSaveGame,
             Action continueGame,
             Action startSinglePlayer,
             Action startMultiplayer,
@@ -37,6 +39,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action openControlTesting,
             Action quit)
         {
+            _hasSaveGame = hasSaveGame;
             _continue = continueGame;
             _startSinglePlayer = startSinglePlayer;
             _startMultiplayer = startMultiplayer;
@@ -46,9 +49,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _quit = quit;
         }
 
-        public override void Initialize()
+        public override void OnStart()
         {
-            base.Initialize();
+            base.OnStart();
 
             InitializeMenuScene();
 
@@ -89,10 +92,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             const float btnPad = 7.5f;
             const float rowGap = 15f;
 
-            var continueButton = new AtlasTextButton("Continue", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            continueButton.OnClicked += _ => _continue();
-            backgroundContainer.Add(continueButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            if (_hasSaveGame)
+            {
+                var continueButton = new AtlasTextButton("Continue", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+                continueButton.OnClicked += _ => _continue();
+                backgroundContainer.Add(continueButton).Center().Pad(btnPad).Fill(false);
+                backgroundContainer.Row().SetPadTop(rowGap);
+            }
 
             var singlePlayerButton = new AtlasTextButton("New Single Player Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             singlePlayerButton.OnClicked += _ => _startSinglePlayer();

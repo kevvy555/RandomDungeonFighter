@@ -18,6 +18,9 @@ public sealed class SpatialManager
     /// <summary>Tile grid size per segment, used to compute region tile masks.</summary>
     public int SegmentSizeTiles { get; set; } = 128;
 
+    /// <summary>The master seed for this spatial manager (read-only, for serialization).</summary>
+    public int MasterSeed => _masterSeed;
+
     /// <summary>Event hub for spatial state changes.</summary>
     public SpatialEvents Events { get; } = new();
 

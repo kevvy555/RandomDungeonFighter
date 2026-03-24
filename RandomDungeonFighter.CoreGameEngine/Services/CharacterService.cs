@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -72,11 +73,67 @@ public sealed class CharacterService
     public void SetCurrentCharacter(Character? character)
     {
         _currentCharacter = character;
+        PersistCurrentCharacterIdAsync().ConfigureAwait(false);
     }
 
     public Character? GetCurrentCharacter()
     {
         return _currentCharacter;
+    }
+
+    /// <summary>
+    /// Restores the persisted current-character selection from the store.
+    /// If the saved ID no longer exists, defaults to the first character.
+    /// </summary>
+    public async Task RestoreCurrentCharacterAsync(CancellationToken cancellationToken = default)
+    {
+        var doc = await _store.GetAsync(cancellationToken);
+        if (doc.CurrentCharacterId is null || doc.Characters.Count == 0)
+        {
+            if (doc.Characters.Count > 0)
+            {
+                var first = doc.Characters[0].ToDomain();
+                _currentCharacter = first;
+                doc.CurrentCharacterId = first.Id.Value;
+                await _store.SaveAsync(doc, cancellationToken);
+                System.Diagnostics.Debug.WriteLine($"CharacterService: No persisted selection — defaulted to '{first.Name}'");
+            }
+            return;
+        }
+
+        var idStr = doc.CurrentCharacterId.Value.ToString("D");
+        var dto = doc.Characters.FirstOrDefault(c => c.CharacterId == idStr);
+        if (dto is not null)
+        {
+            _currentCharacter = dto.ToDomain();
+            System.Diagnostics.Debug.WriteLine($"CharacterService: Restored current character '{_currentCharacter.Name}'");
+        }
+        else if (doc.Characters.Count > 0)
+        {
+            var first = doc.Characters[0].ToDomain();
+            _currentCharacter = first;
+            doc.CurrentCharacterId = first.Id.Value;
+            await _store.SaveAsync(doc, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"CharacterService: Persisted ID not found — defaulted to '{first.Name}'");
+        }
+    }
+
+    /// <summary>
+    /// Saves the CurrentCharacterId to the document without touching character data.
+    /// Fire-and-forget safe — errors are logged.
+    /// </summary>
+    private async Task PersistCurrentCharacterIdAsync()
+    {
+        try
+        {
+            var doc = await _store.GetAsync();
+            doc.CurrentCharacterId = _currentCharacter?.Id.Value;
+            await _store.SaveAsync(doc);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"CharacterService: Failed to persist current character ID: {ex.Message}");
+        }
     }
 
     public bool AddItemToInventory(EntityId itemId)

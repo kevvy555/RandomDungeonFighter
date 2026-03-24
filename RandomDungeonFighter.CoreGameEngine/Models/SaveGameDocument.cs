@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+
+namespace RandomDungeonFighter.CoreGameEngine.Models;
+
+/// <summary>
+/// Top-level save game container — serialized as a single savegame.json file.
+/// Captures the full state of a CreateOnCelestialBody game session.
+/// </summary>
+public sealed class SaveGameDocument
+{
+    public Guid CharacterId { get; set; }
+    public string SessionConfigJson { get; set; } = string.Empty;
+    public int MinRadius { get; set; }
+    public int MaxRadius { get; set; }
+    public SpatialManagerDto SpatialManager { get; set; } = new();
+    public Dictionary<string, CelestialBodyStateDto> SphereDigStates { get; set; } = [];
+    public PlayerPositionDto PlayerPosition { get; set; } = new();
+}
+
+/// <summary>
+/// Serializable representation of the SpatialManager's region tree and seed.
+/// Segments are regenerated from the session config — only the region tree and
+/// configuration are persisted.
+/// </summary>
+public sealed class SpatialManagerDto
+{
+    public int MasterSeed { get; set; }
+    public int SegmentSizeTiles { get; set; }
+    public List<RegionDto> RootRegions { get; set; } = [];
+}
+
+/// <summary>
+/// Serializable region in the hierarchy tree.
+/// </summary>
+public sealed class RegionDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string TypeName { get; set; } = string.Empty;
+    public int DerivedSeed { get; set; }
+
+    // Bounds
+    public long BoundsMinX { get; set; }
+    public long BoundsMinY { get; set; }
+    public long BoundsMinZ { get; set; }
+    public long BoundsMaxX { get; set; }
+    public long BoundsMaxY { get; set; }
+    public long BoundsMaxZ { get; set; }
+
+    // Optional sphere shape (null for AABB regions)
+    public SphereShapeDto? SphereShape { get; set; }
+
+    public List<RegionDto> Children { get; set; } = [];
+}
+
+public sealed class SphereShapeDto
+{
+    public double CenterX { get; set; }
+    public double CenterY { get; set; }
+    public double CenterZ { get; set; }
+    public double Radius { get; set; }
+}
+
+/// <summary>
+/// Player position: segment address + local offset.
+/// </summary>
+public sealed class PlayerPositionDto
+{
+    public long SegX { get; set; }
+    public long SegY { get; set; }
+    public long SegZ { get; set; }
+    public float LocalX { get; set; }
+    public float LocalY { get; set; }
+    public float LocalZ { get; set; }
+}
+
+/// <summary>
+/// All persistent state for a single celestial body.
+/// </summary>
+public sealed class CelestialBodyStateDto
+{
+    public VoxelGeometryDto Geometry { get; set; } = new();
+    public VoxelStructureDto Structures { get; set; } = new();
+    public VoxelMetadataDto Metadata { get; set; } = new();
+    public BodyMaterialProfileDto? MaterialProfile { get; set; }
+}
+
+/// <summary>
+/// Serializable geometry state — tracks carved voxels.
+/// Long tuples are stored as flat arrays: [x0,y0,z0, x1,y1,z1, ...].
+/// </summary>
+public sealed class VoxelGeometryDto
+{
+    public long[] DugVoxels { get; set; } = [];
+    public long[] ShaftVoxels { get; set; } = [];
+    public long[] StairsVoxels { get; set; } = [];
+    public long[] DugSurfaceGrid { get; set; } = [];
+    public long[] SurfaceEntryGrid { get; set; } = [];
+    public List<SurfaceEntryDto> SurfaceEntries { get; set; } = [];
+}
+
+public sealed class SurfaceEntryDto
+{
+    public double Theta { get; set; }
+    public double Phi { get; set; }
+    public long AbsX { get; set; }
+    public long AbsY { get; set; }
+    public long AbsZ { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+/// <summary>
+/// Serializable structure state — rooms, corridors, doors, junctions, materials, etc.
+/// </summary>
+public sealed class VoxelStructureDto
+{
+    public long[] RoomVoxels { get; set; } = [];
+    public long[] CorridorVoxels { get; set; } = [];
+    public long[] DoorVoxels { get; set; } = [];
+    public List<JunctionEntryDto> JunctionVoxels { get; set; } = [];
+    public List<StructureInfoDto> StructureInfos { get; set; } = [];
+    public List<DungeonEntranceDto> DungeonEntrances { get; set; } = [];
+    public List<VoxelMaterialDto> VoxelMaterials { get; set; } = [];
+    public int NextStructureId { get; set; }
+}
+
+public sealed class JunctionEntryDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public byte Subtype { get; set; }
+}
+
+public sealed class StructureInfoDto
+{
+    public int StructureId { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public List<StructurePropertyDto> Properties { get; set; } = [];
+}
+
+public sealed class StructurePropertyDto
+{
+    public string Label { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
+}
+
+public sealed class DungeonEntranceDto
+{
+    public int DungeonIndex { get; set; }
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+}
+
+public sealed class VoxelMaterialDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public string MaterialId { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Serializable metadata state — per-voxel annotations.
+/// </summary>
+public sealed class VoxelMetadataDto
+{
+    public List<VoxelByteEntryDto> Directions { get; set; } = [];
+    public List<VoxelByteEntryDto> Markers { get; set; } = [];
+    public List<VoxelIntEntryDto> StructureIds { get; set; } = [];
+}
+
+public sealed class VoxelByteEntryDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public byte Value { get; set; }
+}
+
+public sealed class VoxelIntEntryDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public int Value { get; set; }
+}
+
+/// <summary>
+/// Serializable body material profile.
+/// </summary>
+public sealed class BodyMaterialProfileDto
+{
+    public string DefaultMaterialId { get; set; } = string.Empty;
+    public List<DepthBandDto> DepthBands { get; set; } = [];
+}
+
+public sealed class DepthBandDto
+{
+    public float MinDepthPercent { get; set; }
+    public float MaxDepthPercent { get; set; }
+    public string PrimaryMaterialId { get; set; } = string.Empty;
+    public List<VeinEntryDto> VeinEntries { get; set; } = [];
+}
+
+public sealed class VeinEntryDto
+{
+    public string MaterialId { get; set; } = string.Empty;
+    public float Chance { get; set; }
+    public float NoiseFrequency { get; set; }
+    public float NoiseThreshold { get; set; }
+}

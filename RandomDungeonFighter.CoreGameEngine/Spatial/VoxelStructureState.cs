@@ -113,4 +113,33 @@ public sealed class VoxelStructureState
     /// <summary>Returns true if the voxel has an explicit material assignment.</summary>
     public bool HasMaterialId(long x, long y, long z)
         => _voxelMaterialIds.ContainsKey((x, y, z));
+
+    // ── Serialization accessors ──
+
+    /// <summary>All room voxel positions (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long X, long Y, long Z)> RoomPositions => _roomVoxels;
+
+    /// <summary>All corridor voxel positions (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long X, long Y, long Z)> CorridorPositions => _corridorVoxels;
+
+    /// <summary>All door voxel positions (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long X, long Y, long Z)> DoorPositions => _doorVoxels;
+
+    /// <summary>All junction entries (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<(long X, long Y, long Z), byte> JunctionEntries => _junctionVoxels;
+
+    /// <summary>All structure display infos (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<int, StructureDisplayInfo> StructureInfoEntries => _structureInfos;
+
+    /// <summary>All dungeon entrance positions (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<int, (long X, long Y, long Z)> DungeonEntranceEntries => _dungeonEntrances;
+
+    /// <summary>All per-voxel material IDs (read-only, for serialization).</summary>
+    public IReadOnlyDictionary<(long X, long Y, long Z), DefinitionId> VoxelMaterialEntries => _voxelMaterialIds;
+
+    /// <summary>Current next structure ID counter (for serialization).</summary>
+    public int CurrentNextStructureId => _nextStructureId;
+
+    /// <summary>Restores the next structure ID counter (for deserialization).</summary>
+    public void SetNextStructureId(int value) => _nextStructureId = value;
 }

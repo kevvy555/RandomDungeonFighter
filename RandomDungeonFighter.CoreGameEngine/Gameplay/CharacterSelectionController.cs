@@ -171,10 +171,15 @@ public sealed class CharacterSelectionController
             return false;
         }
 
+        if (_characters.Count <= 1)
+        {
+            System.Diagnostics.Debug.WriteLine("Cannot delete - last remaining character");
+            return false;
+        }
+
         System.Diagnostics.Debug.WriteLine($"Deleting character: {_selectedCharacter.Name}");
 
-        if (_characterService.GetCurrentCharacter()?.Id == _selectedCharacter.Id)
-            _characterService.SetCurrentCharacter(null);
+        var wasCurrent = _characterService.GetCurrentCharacter()?.Id == _selectedCharacter.Id;
 
         _characters.RemoveAt(SelectedCharacterIndex);
         _selectedCharacter = null;
@@ -183,17 +188,22 @@ public sealed class CharacterSelectionController
         try
         {
             var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
+
+            if (wasCurrent && _characters.Count > 0)
+            {
+                _characterService.SetCurrentCharacter(_characters[0]);
+                doc.CurrentCharacterId = _characters[0].Id.Value;
+            }
+            else if (wasCurrent)
+            {
+                _characterService.SetCurrentCharacter(null);
+                doc.CurrentCharacterId = null;
+            }
+
             await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Character deleted and saved");
 
-            if (_characters.Count == 0)
-            {
-                Mode = CharacterSelectionMode.Create;
-            }
-            else
-            {
-                Mode = CharacterSelectionMode.Neutral;
-            }
+            Mode = CharacterSelectionMode.Neutral;
 
             return true;
         }

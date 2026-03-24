@@ -19,6 +19,7 @@ public sealed class DesktopStorageClient
     private readonly SemaphoreSlim _itemGate = new(1, 1);
     private readonly SemaphoreSlim _settingsGate = new(1, 1);
     private readonly SemaphoreSlim _presetsGate = new(1, 1);
+    private readonly SemaphoreSlim _saveGameGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -28,6 +29,7 @@ public sealed class DesktopStorageClient
     private string ItemsFilePath => Path.Combine(_appDataPath, "items.json");
     private string SettingsFilePath => Path.Combine(_appDataPath, "settings.json");
     private string PresetsFilePath => Path.Combine(_appDataPath, "dungeon_presets.json");
+    private string SaveGameFilePath => Path.Combine(_appDataPath, "savegame.json");
 
     public DesktopStorageClient()
     {
@@ -232,6 +234,53 @@ public sealed class DesktopStorageClient
         finally
         {
             _presetsGate.Release();
+        }
+    }
+
+    // ========== Save Game Storage ==========
+
+    public bool SaveGameExists() => File.Exists(SaveGameFilePath);
+
+    public async Task<SaveGameDocument?> LoadSaveGameAsync(CancellationToken cancellationToken = default)
+    {
+        await _saveGameGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(SaveGameFilePath))
+                return null;
+
+            await using var stream = File.OpenRead(SaveGameFilePath);
+            return await JsonSerializer.DeserializeAsync<SaveGameDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error loading save game: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _saveGameGate.Release();
+        }
+    }
+
+    public async Task SaveSaveGameAsync(SaveGameDocument doc, CancellationToken cancellationToken = default)
+    {
+        await _saveGameGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureStorageDirectory();
+            await using var stream = File.Create(SaveGameFilePath);
+            await JsonSerializer.SerializeAsync(stream, doc, JsonOptions, cancellationToken).ConfigureAwait(false);
+            System.Diagnostics.Debug.WriteLine($"Save game saved to {SaveGameFilePath}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving save game: {ex.Message}");
+            throw;
+        }
+        finally
+        {
+            _saveGameGate.Release();
         }
     }
 }

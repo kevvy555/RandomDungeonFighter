@@ -77,6 +77,9 @@ public sealed class VoxelGeometryState
         _dugVoxels.Add((voxelX, voxelY, voxelZ));
     }
 
+    /// <summary>Marks a surface grid cell as dug without adding a 3D voxel (for deserialization when voxels are already restored).</summary>
+    public void SetSurfaceGridFlag(long gridPhi, long gridTheta) => _dugSurfaceGrid.Add((gridPhi, gridTheta));
+
     /// <summary>Returns true if the surface grid cell is a dungeon entry point (staircase to underground).</summary>
     public bool IsSurfaceEntry(long gridPhi, long gridTheta) => _surfaceEntryGrid.Contains((gridPhi, gridTheta));
 
@@ -89,4 +92,18 @@ public sealed class VoxelGeometryState
 
     /// <summary>All registered surface dungeon entry positions.</summary>
     public IReadOnlyList<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> SurfaceEntryPositions => _surfaceEntries;
+
+    // ── Serialization accessors ──
+
+    /// <summary>All shaft voxel positions (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long X, long Y, long Z)> ShaftPositions => _shaftVoxels;
+
+    /// <summary>All stairs voxel positions (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long X, long Y, long Z)> StairsPositions => _stairsVoxels;
+
+    /// <summary>All dug surface grid cells (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long GridPhi, long GridTheta)> DugSurfaceGridCells => _dugSurfaceGrid;
+
+    /// <summary>All surface entry grid cells (read-only, for serialization).</summary>
+    public IReadOnlyCollection<(long GridPhi, long GridTheta)> SurfaceEntryGridCells => _surfaceEntryGrid;
 }

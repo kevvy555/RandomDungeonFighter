@@ -21,7 +21,7 @@ public sealed class GameSession
     /// <summary>
     /// The dungeon segment content backing this session. Null when created via legacy path.
     /// </summary>
-    public SegmentContent? SegmentContent { get; private set; }
+    public SegmentContent? SegmentContent { get; internal set; }
 
     /// <summary>
     /// The layout of dungeon segments. Null when created via legacy path.

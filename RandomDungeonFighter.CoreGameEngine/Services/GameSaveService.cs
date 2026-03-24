@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -9,8 +10,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services;
 
 /// <summary>
 /// Coordinates saving all game subsystems to disk in a single "Save Game" operation.
-/// Handles: character progress, crafted items, part library, and game definitions.
-/// Dungeon session persistence is not yet supported.
+/// Handles: character progress, crafted items, part library, game definitions,
+/// and optionally the full dungeon/spatial session state.
 /// </summary>
 public sealed class GameSaveService
 {
@@ -18,20 +19,29 @@ public sealed class GameSaveService
     private readonly GameDefinitionsStorage? _definitionsStorage;
     private readonly GameDefinitionsDocument? _definitionsDocument;
 
+    /// <summary>
+    /// Delegate used to persist the save-game document to storage.
+    /// Injected at construction so the service stays storage-agnostic.
+    /// </summary>
+    private readonly Func<SaveGameDocument, CancellationToken, Task>? _saveSaveGame;
+
     public GameSaveService(
         CharacterService characterService,
         GameDefinitionsStorage? definitionsStorage = null,
-        GameDefinitionsDocument? definitionsDocument = null)
+        GameDefinitionsDocument? definitionsDocument = null,
+        Func<SaveGameDocument, CancellationToken, Task>? saveSaveGame = null)
     {
         _characterService = characterService;
         _definitionsStorage = definitionsStorage;
         _definitionsDocument = definitionsDocument;
+        _saveSaveGame = saveSaveGame;
     }
 
     /// <summary>
-    /// Saves all game state to disk. Returns a summary of what was saved.
+    /// Saves all game state to disk. When a <paramref name="session"/> is supplied
+    /// the full spatial/dungeon state is also persisted.
     /// </summary>
-    public async Task<SaveResult> SaveAllAsync(CancellationToken cancellationToken = default)
+    public async Task<SaveResult> SaveAllAsync(GameSession? session = null, CancellationToken cancellationToken = default)
     {
         var result = new SaveResult();
 
@@ -78,6 +88,22 @@ public sealed class GameSaveService
         // so no explicit flush is needed here.
         result.PartsSaved = true;
 
+        // 4. Save session state (spatial + dig states)
+        if (session?.Spatial != null && _saveSaveGame != null)
+        {
+            try
+            {
+                var doc = SaveGameSerializer.ToDocument(session);
+                await _saveSaveGame(doc, cancellationToken);
+                result.SessionSaved = true;
+            }
+            catch (Exception ex)
+            {
+                result.Errors.Add($"Session save failed: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"GameSaveService: Session save failed: {ex.Message}");
+            }
+        }
+
         result.Success = result.Errors.Count == 0;
         System.Diagnostics.Debug.WriteLine($"GameSaveService: Save complete. Success={result.Success}");
         return result;
@@ -91,5 +117,6 @@ public sealed class SaveResult
     public bool ItemsSaved { get; set; }
     public bool DefinitionsSaved { get; set; }
     public bool PartsSaved { get; set; }
+    public bool SessionSaved { get; set; }
     public System.Collections.Generic.List<string> Errors { get; } = new();
 }

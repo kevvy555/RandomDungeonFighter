@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -127,10 +128,17 @@ namespace RandomDungeonFighter.GraphicsEngine
                 var itemStorage = new ItemStorageService(itemStore);
                 _characterService = new CharacterService(_characterStore, itemStorage);
                 _multiplayer = new MultiplayerManager();
-                _saveService = new GameSaveService(_characterService, _definitionsStorage, _definitionsDocument);
+                _saveService = new GameSaveService(
+                    _characterService,
+                    _definitionsStorage,
+                    _definitionsDocument,
+                    saveSaveGame: (doc, ct) => _desktopStorage.SaveSaveGameAsync(doc, ct));
 
                 // Load persisted items
                 _ = itemStorage.LoadAsync();
+
+                // Restore the persisted current-character selection
+                _ = _characterService.RestoreCurrentCharacterAsync();
 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -149,7 +157,9 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void GoToMainMenu()
         {
+            var hasSaveGame = _desktopStorage.SaveGameExists();
             Scene = new MainMenuScene(
+                hasSaveGame: hasSaveGame,
                 continueGame: OnContinueGame,
                 startSinglePlayer: OnStartSinglePlayer,
                 startMultiplayer: OnStartMultiplayer,
@@ -203,10 +213,45 @@ namespace RandomDungeonFighter.GraphicsEngine
             }
         }
 
-        private void OnContinueGame()
+        private async void OnContinueGame()
         {
-            // Placeholder — no saved session to resume yet
-            System.Diagnostics.Debug.WriteLine("Continue clicked (placeholder)");
+            System.Diagnostics.Debug.WriteLine("Continue clicked - loading save game...");
+            try
+            {
+                var saveDoc = await _desktopStorage.LoadSaveGameAsync();
+                if (saveDoc is null)
+                {
+                    System.Diagnostics.Debug.WriteLine("No save game found.");
+                    return;
+                }
+
+                var session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc);
+                GameSessionStore.Current = session;
+
+                // Ensure items are loaded and character is resolved
+                await _characterService.ItemStorage.LoadAsync();
+                var characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
+                var all = await _characterService.GetAllAsync();
+                var character = all.FirstOrDefault(c => c.Id == characterId);
+                if (character != null)
+                    _characterService.SetCurrentCharacter(character);
+
+                Scene = new DungeonGameScene(
+                    characterService: _characterService,
+                    multiplayer: _multiplayer,
+                    backToDungeonGen: GoToMainMenu,
+                    definitionStore: _definitionStore,
+                    derivedStatsService: _derivedStatsService,
+                    onOpenCrafting: () => GoToCraftingFromGame(characterId),
+                    onOpenSaveGame: () => GoToSaveGameScene(characterId));
+
+                System.Diagnostics.Debug.WriteLine("Save game loaded successfully!");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load save game: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Stack: {ex.StackTrace}");
+            }
         }
 
         private void OnStartSinglePlayer()
@@ -353,14 +398,16 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
-        private async void OnSaveGame()
+        private async Task<bool> OnSaveGame()
         {
             System.Diagnostics.Debug.WriteLine("Save Game clicked");
-            var result = await _saveService.SaveAllAsync();
+            var session = GameSessionStore.Current;
+            var result = await _saveService.SaveAllAsync(session);
             if (result.Success)
                 System.Diagnostics.Debug.WriteLine("Game saved successfully!");
             else
                 System.Diagnostics.Debug.WriteLine($"Save completed with errors: {string.Join("; ", result.Errors)}");
+            return result.Success;
         }
 
         private void GoToSaveGameScene(CoreGameEngine.Items.Common.EntityId characterId)

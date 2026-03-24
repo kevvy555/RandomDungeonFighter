@@ -1,0 +1,441 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Providers;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+
+/// <summary>
+/// Converts between live <see cref="GameSession"/> state and the
+/// serializable <see cref="SaveGameDocument"/>, and vice-versa.
+/// </summary>
+public static class SaveGameSerializer
+{
+    // ───────────────────────── SAVE ─────────────────────────
+
+    /// <summary>
+    /// Captures the full state of a running CreateOnCelestialBody session into a document.
+    /// </summary>
+    public static SaveGameDocument ToDocument(GameSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(session.Spatial);
+
+        var doc = new SaveGameDocument
+        {
+            CharacterId = session.CharacterId.Value,
+            SessionConfigJson = SessionConfigSerializer.ToJson(session.Config),
+        };
+
+        // Player position
+        var player = session.World.Player;
+        doc.PlayerPosition = new PlayerPositionDto
+        {
+            SegX = player.Position.Segment.SegX,
+            SegY = player.Position.Segment.SegY,
+            SegZ = player.Position.Segment.SegZ,
+            LocalX = player.Position.Local.X,
+            LocalY = player.Position.Local.Y,
+            LocalZ = player.Position.Local.Z,
+        };
+
+        // Spatial manager
+        var spatial = session.Spatial;
+        doc.SpatialManager = new SpatialManagerDto
+        {
+            MasterSeed = spatial.MasterSeed,
+            SegmentSizeTiles = spatial.SegmentSizeTiles,
+            RootRegions = spatial.RootRegions.Select(SerializeRegion).ToList(),
+        };
+
+        // Sphere dig states
+        foreach (var (regionId, bodyState) in session.SphereDigStates)
+            doc.SphereDigStates[regionId.ToString()] = SerializeCelestialBodyState(bodyState);
+
+        return doc;
+    }
+
+    // ───────────────────────── LOAD ─────────────────────────
+
+    /// <summary>
+    /// Reconstructs a full <see cref="GameSession"/> from a persisted document.
+    /// Re-creates the SpatialManager, region tree, content providers, and
+    /// restores all dig states, then activates the player's segment.
+    /// </summary>
+    public static GameSession FromDocument(SaveGameDocument doc)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+
+        var config = SessionConfigSerializer.FromJson(doc.SessionConfigJson)
+            ?? throw new InvalidOperationException("Failed to deserialize SessionConfig from save.");
+
+        var characterId = new EntityId(doc.CharacterId);
+
+        // Rebuild spatial manager
+        var spatial = new SpatialManager(doc.SpatialManager.MasterSeed);
+        spatial.SegmentSizeTiles = doc.SpatialManager.SegmentSizeTiles;
+
+        // Rebuild region tree
+        foreach (var regionDto in doc.SpatialManager.RootRegions)
+        {
+            var region = DeserializeRegion(regionDto, parent: null);
+            spatial.AddRootRegion(region);
+        }
+
+        // Register content providers (same as CreateOnCelestialBody)
+        spatial.RegisterContentProvider(RegionType.CelestialBody, new RockContentProvider(config.SegmentSizeTiles, walkable: true));
+        spatial.RegisterContentProvider(RegionType.Galaxy, new SpaceContentProvider(config.SegmentSizeTiles));
+
+        // Restore dig states
+        var digStates = new Dictionary<Guid, CelestialBodyState>();
+        foreach (var (idStr, bodyDto) in doc.SphereDigStates)
+        {
+            var id = Guid.Parse(idStr);
+            digStates[id] = DeserializeCelestialBodyState(bodyDto);
+        }
+
+        // Activate the player's segment
+        var playerSegment = new SegmentAddress(doc.PlayerPosition.SegX, doc.PlayerPosition.SegY, doc.PlayerPosition.SegZ);
+        spatial.ActivateSegment(playerSegment);
+        spatial.PreloadNeighbours(playerSegment);
+
+        var segment = spatial.GetOrCreateSegment(playerSegment);
+        var content = (SegmentContent)segment.Content!;
+
+        // Restore player position
+        content.World.Player.Position = new SpatialCoordinate(
+            playerSegment,
+            new LocalPosition(doc.PlayerPosition.LocalX, doc.PlayerPosition.LocalY, doc.PlayerPosition.LocalZ));
+
+        var session = new GameSession(
+            characterId,
+            config,
+            content.Map,
+            content.TileMap,
+            content.TileLayer,
+            content.World,
+            content.LevelMaps,
+            content.LevelTileMaps,
+            content.GeneratedLayers,
+            content.TotalLayers,
+            content.ExposedLayerDepth,
+            content.BaseSeed,
+            content.LayerTileVariants,
+            content.LayerHasMap)
+        {
+            Spatial = spatial,
+            SegmentContent = content
+        };
+
+        foreach (var (id, state) in digStates)
+            session.SphereDigStates[id] = state;
+
+        return session;
+    }
+
+    // ───────────────────────── Region serialization ─────────────────────────
+
+    private static RegionDto SerializeRegion(Region region)
+    {
+        var dto = new RegionDto
+        {
+            Id = region.Id.ToString(),
+            Name = region.Name,
+            TypeName = region.Type.Name,
+            DerivedSeed = region.DerivedSeed,
+            BoundsMinX = region.Bounds.Min.SegX,
+            BoundsMinY = region.Bounds.Min.SegY,
+            BoundsMinZ = region.Bounds.Min.SegZ,
+            BoundsMaxX = region.Bounds.Max.SegX,
+            BoundsMaxY = region.Bounds.Max.SegY,
+            BoundsMaxZ = region.Bounds.Max.SegZ,
+        };
+
+        if (region.Shape is SphereRegionShape sphere)
+        {
+            dto.SphereShape = new SphereShapeDto
+            {
+                CenterX = sphere.CenterX,
+                CenterY = sphere.CenterY,
+                CenterZ = sphere.CenterZ,
+                Radius = sphere.Radius,
+            };
+        }
+
+        dto.Children = region.Children.Select(SerializeRegion).ToList();
+        return dto;
+    }
+
+    private static Region DeserializeRegion(RegionDto dto, Region? parent)
+    {
+        var id = Guid.Parse(dto.Id);
+        var type = new RegionType(dto.TypeName);
+        var bounds = new RegionBounds(
+            new SegmentAddress(dto.BoundsMinX, dto.BoundsMinY, dto.BoundsMinZ),
+            new SegmentAddress(dto.BoundsMaxX, dto.BoundsMaxY, dto.BoundsMaxZ));
+
+        IRegionShape? shape = null;
+        if (dto.SphereShape is not null)
+        {
+            shape = new SphereRegionShape(
+                dto.SphereShape.CenterX,
+                dto.SphereShape.CenterY,
+                dto.SphereShape.CenterZ,
+                dto.SphereShape.Radius);
+        }
+
+        var region = new Region(id, dto.Name, type, bounds, dto.DerivedSeed, parent, shape);
+
+        foreach (var childDto in dto.Children)
+            DeserializeRegion(childDto, region); // Region constructor auto-adds to parent.Children
+
+        return region;
+    }
+
+    // ───────────────────────── CelestialBodyState serialization ─────────────────────────
+
+    private static CelestialBodyStateDto SerializeCelestialBodyState(CelestialBodyState state)
+    {
+        return new CelestialBodyStateDto
+        {
+            Geometry = SerializeGeometry(state.Geometry),
+            Structures = SerializeStructures(state.Structures),
+            Metadata = SerializeMetadata(state.Metadata),
+            MaterialProfile = state.MaterialProfile is not null
+                ? SerializeMaterialProfile(state.MaterialProfile)
+                : null,
+        };
+    }
+
+    private static CelestialBodyState DeserializeCelestialBodyState(CelestialBodyStateDto dto)
+    {
+        var state = new CelestialBodyState();
+
+        // Geometry
+        RestoreGeometry(dto.Geometry, state.Geometry);
+
+        // Structures
+        RestoreStructures(dto.Structures, state.Structures);
+
+        // Metadata
+        RestoreMetadata(dto.Metadata, state.Metadata);
+
+        // Material profile
+        if (dto.MaterialProfile is not null)
+            state.MaterialProfile = DeserializeMaterialProfile(dto.MaterialProfile);
+
+        return state;
+    }
+
+    // ── Geometry ──
+
+    private static VoxelGeometryDto SerializeGeometry(VoxelGeometryState geo)
+    {
+        return new VoxelGeometryDto
+        {
+            DugVoxels = FlattenXYZ(geo.DugPositions),
+            ShaftVoxels = FlattenXYZ(geo.ShaftPositions),
+            StairsVoxels = FlattenXYZ(geo.StairsPositions),
+            DugSurfaceGrid = FlattenPair(geo.DugSurfaceGridCells),
+            SurfaceEntryGrid = FlattenPair(geo.SurfaceEntryGridCells),
+            SurfaceEntries = geo.SurfaceEntryPositions.Select(e => new SurfaceEntryDto
+            {
+                Theta = e.Theta, Phi = e.Phi,
+                AbsX = e.AbsX, AbsY = e.AbsY, AbsZ = e.AbsZ,
+                DungeonIndex = e.DungeonIndex,
+            }).ToList(),
+        };
+    }
+
+    private static void RestoreGeometry(VoxelGeometryDto dto, VoxelGeometryState geo)
+    {
+        // Dug voxels (plain dug, not shaft/stairs)
+        for (var i = 0; i < dto.DugVoxels.Length; i += 3)
+            geo.SetDug(dto.DugVoxels[i], dto.DugVoxels[i + 1], dto.DugVoxels[i + 2]);
+
+        // Shafts (SetShaft also marks dug, but dug already set — no harm)
+        for (var i = 0; i < dto.ShaftVoxels.Length; i += 3)
+            geo.SetShaft(dto.ShaftVoxels[i], dto.ShaftVoxels[i + 1], dto.ShaftVoxels[i + 2]);
+
+        // Stairs
+        for (var i = 0; i < dto.StairsVoxels.Length; i += 3)
+            geo.SetStairs(dto.StairsVoxels[i], dto.StairsVoxels[i + 1], dto.StairsVoxels[i + 2]);
+
+        // Surface grid cells — the 3D voxels are already restored via DugVoxels,
+        // so we only need to set the grid flag.
+        for (var i = 0; i < dto.DugSurfaceGrid.Length; i += 2)
+            geo.SetSurfaceGridFlag(dto.DugSurfaceGrid[i], dto.DugSurfaceGrid[i + 1]);
+
+        // Surface entry grid cells
+        for (var i = 0; i < dto.SurfaceEntryGrid.Length; i += 2)
+            geo.SetSurfaceEntry(dto.SurfaceEntryGrid[i], dto.SurfaceEntryGrid[i + 1]);
+
+        // Surface entry positions
+        foreach (var e in dto.SurfaceEntries)
+            geo.AddSurfaceEntryPosition(e.Theta, e.Phi, e.AbsX, e.AbsY, e.AbsZ, e.DungeonIndex);
+    }
+
+    // ── Structures ──
+
+    private static VoxelStructureDto SerializeStructures(VoxelStructureState str)
+    {
+        var dto = new VoxelStructureDto
+        {
+            RoomVoxels = FlattenXYZ(str.RoomPositions),
+            CorridorVoxels = FlattenXYZ(str.CorridorPositions),
+            DoorVoxels = FlattenXYZ(str.DoorPositions),
+            NextStructureId = str.CurrentNextStructureId,
+        };
+
+        foreach (var ((x, y, z), subtype) in str.JunctionEntries)
+            dto.JunctionVoxels.Add(new JunctionEntryDto { X = x, Y = y, Z = z, Subtype = subtype });
+
+        foreach (var (id, info) in str.StructureInfoEntries)
+        {
+            dto.StructureInfos.Add(new StructureInfoDto
+            {
+                StructureId = id,
+                Kind = info.Kind,
+                Properties = info.Properties.Select(p => new StructurePropertyDto { Label = p.Label, Value = p.Value }).ToList(),
+            });
+        }
+
+        foreach (var (idx, (x, y, z)) in str.DungeonEntranceEntries)
+            dto.DungeonEntrances.Add(new DungeonEntranceDto { DungeonIndex = idx, X = x, Y = y, Z = z });
+
+        foreach (var ((x, y, z), matId) in str.VoxelMaterialEntries)
+            dto.VoxelMaterials.Add(new VoxelMaterialDto { X = x, Y = y, Z = z, MaterialId = matId.Value });
+
+        return dto;
+    }
+
+    private static void RestoreStructures(VoxelStructureDto dto, VoxelStructureState str)
+    {
+        for (var i = 0; i < dto.RoomVoxels.Length; i += 3)
+            str.SetRoom(dto.RoomVoxels[i], dto.RoomVoxels[i + 1], dto.RoomVoxels[i + 2]);
+
+        for (var i = 0; i < dto.CorridorVoxels.Length; i += 3)
+            str.SetCorridor(dto.CorridorVoxels[i], dto.CorridorVoxels[i + 1], dto.CorridorVoxels[i + 2]);
+
+        for (var i = 0; i < dto.DoorVoxels.Length; i += 3)
+            str.SetDoor(dto.DoorVoxels[i], dto.DoorVoxels[i + 1], dto.DoorVoxels[i + 2]);
+
+        foreach (var j in dto.JunctionVoxels)
+            str.SetJunction(j.X, j.Y, j.Z, j.Subtype);
+
+        foreach (var info in dto.StructureInfos)
+        {
+            var props = info.Properties.Select(p => (p.Label, p.Value)).ToList();
+            str.RegisterStructure(info.StructureId, new StructureDisplayInfo(info.Kind, props));
+        }
+
+        foreach (var e in dto.DungeonEntrances)
+            str.SetDungeonEntrance(e.DungeonIndex, e.X, e.Y, e.Z);
+
+        foreach (var m in dto.VoxelMaterials)
+            str.SetMaterialId(m.X, m.Y, m.Z, new DefinitionId(m.MaterialId));
+
+        str.SetNextStructureId(dto.NextStructureId);
+    }
+
+    // ── Metadata ──
+
+    private static VoxelMetadataDto SerializeMetadata(VoxelMetadataState meta)
+    {
+        var dto = new VoxelMetadataDto();
+
+        foreach (var ((x, y, z), val) in meta.DirectionEntries)
+            dto.Directions.Add(new VoxelByteEntryDto { X = x, Y = y, Z = z, Value = val });
+
+        foreach (var ((x, y, z), val) in meta.MarkerEntries)
+            dto.Markers.Add(new VoxelByteEntryDto { X = x, Y = y, Z = z, Value = val });
+
+        foreach (var ((x, y, z), val) in meta.StructureIdEntries)
+            dto.StructureIds.Add(new VoxelIntEntryDto { X = x, Y = y, Z = z, Value = val });
+
+        return dto;
+    }
+
+    private static void RestoreMetadata(VoxelMetadataDto dto, VoxelMetadataState meta)
+    {
+        foreach (var d in dto.Directions)
+            meta.SetDirection(d.X, d.Y, d.Z, d.Value);
+
+        foreach (var m in dto.Markers)
+            meta.SetMarker(m.X, m.Y, m.Z, m.Value);
+
+        foreach (var s in dto.StructureIds)
+            meta.SetStructureId(s.X, s.Y, s.Z, s.Value);
+    }
+
+    // ── Material Profile ──
+
+    private static BodyMaterialProfileDto SerializeMaterialProfile(BodyMaterialProfile profile)
+    {
+        return new BodyMaterialProfileDto
+        {
+            DefaultMaterialId = profile.DefaultMaterialId.Value,
+            DepthBands = profile.DepthBands.Select(b => new DepthBandDto
+            {
+                MinDepthPercent = b.MinDepthPercent,
+                MaxDepthPercent = b.MaxDepthPercent,
+                PrimaryMaterialId = b.PrimaryMaterialId.Value,
+                VeinEntries = b.VeinEntries.Select(v => new VeinEntryDto
+                {
+                    MaterialId = v.MaterialId.Value,
+                    Chance = v.Chance,
+                    NoiseFrequency = v.NoiseFrequency,
+                    NoiseThreshold = v.NoiseThreshold,
+                }).ToList(),
+            }).ToList(),
+        };
+    }
+
+    private static BodyMaterialProfile DeserializeMaterialProfile(BodyMaterialProfileDto dto)
+    {
+        return new BodyMaterialProfile(
+            new DefinitionId(dto.DefaultMaterialId),
+            dto.DepthBands.Select(b => new DepthBand(
+                b.MinDepthPercent,
+                b.MaxDepthPercent,
+                new DefinitionId(b.PrimaryMaterialId),
+                b.VeinEntries.Select(v => new VeinEntry(
+                    new DefinitionId(v.MaterialId),
+                    v.Chance,
+                    v.NoiseFrequency,
+                    v.NoiseThreshold
+                )).ToList()
+            )).ToList()
+        );
+    }
+
+    // ───────────────────────── Helpers ─────────────────────────
+
+    private static long[] FlattenXYZ(IReadOnlyCollection<(long X, long Y, long Z)> positions)
+    {
+        var arr = new long[positions.Count * 3];
+        var i = 0;
+        foreach (var (x, y, z) in positions)
+        {
+            arr[i++] = x;
+            arr[i++] = y;
+            arr[i++] = z;
+        }
+        return arr;
+    }
+
+    private static long[] FlattenPair(IReadOnlyCollection<(long A, long B)> pairs)
+    {
+        var arr = new long[pairs.Count * 2];
+        var i = 0;
+        foreach (var (a, b) in pairs)
+        {
+            arr[i++] = a;
+            arr[i++] = b;
+        }
+        return arr;
+    }
+}
