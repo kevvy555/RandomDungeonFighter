@@ -19,33 +19,30 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
     /// </summary>
     public class MainMenuScene : BaseScene
     {
+        private readonly Action _continue;
         private readonly Action _startSinglePlayer;
         private readonly Action _startMultiplayer;
         private readonly Action _createSelectCharacter;
-        private readonly Action _openCrafting;
         private readonly Action _openSettings;
         private readonly Action _openControlTesting;
-        private readonly Action _saveGame;
         private readonly Action _quit;
         private SpriteAtlas _forgeAtlas;
 
         public MainMenuScene(
+            Action continueGame,
             Action startSinglePlayer,
             Action startMultiplayer,
             Action createSelectCharacter,
-            Action openCrafting,
             Action openSettings,
             Action openControlTesting,
-            Action saveGame,
             Action quit)
         {
+            _continue = continueGame;
             _startSinglePlayer = startSinglePlayer;
             _startMultiplayer = startMultiplayer;
             _createSelectCharacter = createSelectCharacter;
-            _openCrafting = openCrafting;
             _openSettings = openSettings;
             _openControlTesting = openControlTesting;
-            _saveGame = saveGame;
             _quit = quit;
         }
 
@@ -88,45 +85,43 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             table.Add(backgroundContainer);
             table.Row();
 
-            // Now add buttons to the background container instead
-            var singlePlayerButton = new AtlasTextButton("Single Player", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            singlePlayerButton.OnClicked += _ => _startSinglePlayer();
-            backgroundContainer.Add(singlePlayerButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+            // Pad(7.5f) gives ~25% less height than the old Pad(10)
+            const float btnPad = 7.5f;
+            const float rowGap = 15f;
 
-            var multiplayerButton = new AtlasTextButton("Multiplayer", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            var continueButton = new AtlasTextButton("Continue", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            continueButton.OnClicked += _ => _continue();
+            backgroundContainer.Add(continueButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
+
+            var singlePlayerButton = new AtlasTextButton("New Single Player Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            singlePlayerButton.OnClicked += _ => _startSinglePlayer();
+            backgroundContainer.Add(singlePlayerButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
+
+            var multiplayerButton = new AtlasTextButton("New Multiplayer Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             multiplayerButton.OnClicked += _ => _startMultiplayer();
-            backgroundContainer.Add(multiplayerButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+            backgroundContainer.Add(multiplayerButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
 
             var characterButton = new AtlasTextButton("Create/Select Character", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             characterButton.OnClicked += _ => _createSelectCharacter();
-            backgroundContainer.Add(characterButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
-
-            var craftingButton = new AtlasTextButton("Crafting Workshop", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            craftingButton.OnClicked += _ => _openCrafting();
-            backgroundContainer.Add(craftingButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+            backgroundContainer.Add(characterButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
 
             var settingsButton = new AtlasTextButton("Settings", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             settingsButton.OnClicked += _ => _openSettings();
-            backgroundContainer.Add(settingsButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+            backgroundContainer.Add(settingsButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
 
             var controlTestingButton = new AtlasTextButton("Control Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             controlTestingButton.OnClicked += _ => _openControlTesting();
-            backgroundContainer.Add(controlTestingButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
-
-            var saveGameButton = new AtlasTextButton("Save Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            saveGameButton.OnClicked += _ => _saveGame();
-            backgroundContainer.Add(saveGameButton).Center().Pad(10).Fill(false);
-            backgroundContainer.Row().SetPadTop(15);
+            backgroundContainer.Add(controlTestingButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             quitButton.OnClicked += _ => _quit();
-            backgroundContainer.Add(quitButton).Center().Pad(10).Fill(false);
+            backgroundContainer.Add(quitButton).Center().Pad(btnPad).Fill(false);
 
             // Set button widths to be consistent
             var cells = backgroundContainer.GetCells();

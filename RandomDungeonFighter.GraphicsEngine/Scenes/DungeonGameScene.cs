@@ -75,6 +75,8 @@ internal struct FloatingText
 public sealed class DungeonGameScene : BaseScene
 {
     private readonly Action _backToDungeonGen;
+    private readonly Action? _onOpenCrafting;
+    private readonly Action? _onOpenSaveGame;
     private readonly MultiplayerManager _multiplayer;
     private readonly CharacterService _characterService;
     private readonly MaterialColorLookup? _materialColors;
@@ -181,13 +183,15 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _modeValue;
     private Label? _digCountValue;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
         _multiplayer = multiplayer;
         _definitionStore = definitionStore;
         _derivedStatsService = derivedStatsService;
+        _onOpenCrafting = onOpenCrafting;
+        _onOpenSaveGame = onOpenSaveGame;
         _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
         _miningDamage = definitionStore is not null && derivedStatsService is not null
@@ -270,6 +274,16 @@ public sealed class DungeonGameScene : BaseScene
         if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
         {
             _inventoryPopup?.Toggle();
+        }
+
+        if (keyboard.IsKeyDown(Keys.O) && _prevKeyboard.IsKeyUp(Keys.O))
+        {
+            _onOpenCrafting?.Invoke();
+        }
+
+        if (keyboard.IsKeyDown(Keys.Escape) && _prevKeyboard.IsKeyUp(Keys.Escape))
+        {
+            _onOpenSaveGame?.Invoke();
         }
 
         // Block all game interaction (scrolling, hover, movement, digging) while popup is open
@@ -501,11 +515,6 @@ public sealed class DungeonGameScene : BaseScene
                 if (_sessionController.TryChangeZLevel(1))
                     _world = _sessionController.World;
             }
-        }
-
-        if (_input.WasPressed(InputAction.Cancel))
-        {
-            _backToDungeonGen();
         }
 
         UpdateHudLabels();

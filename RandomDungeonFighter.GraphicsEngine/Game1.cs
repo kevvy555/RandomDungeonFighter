@@ -85,6 +85,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             base.Initialize();
 
+            // Disable Nez's built-in "Escape quits the game" so we can use Esc for our own pause/save screen
+            ExitOnEscapeKeypress = false;
+
             // Set point filtering to prevent texture bleeding in sprite atlas
             GraphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
 
@@ -147,13 +150,12 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToMainMenu()
         {
             Scene = new MainMenuScene(
+                continueGame: OnContinueGame,
                 startSinglePlayer: OnStartSinglePlayer,
                 startMultiplayer: OnStartMultiplayer,
                 createSelectCharacter: OnCreateSelectCharacter,
-                openCrafting: OnOpenCrafting,
                 openSettings: OnOpenSettings,
                 openControlTesting: OnOpenControlTesting,
-                saveGame: OnSaveGame,
                 quit: Exit
             );
         }
@@ -199,6 +201,12 @@ namespace RandomDungeonFighter.GraphicsEngine
                     (displayMode.Width - _windowedWidth) / 2,
                     (displayMode.Height - _windowedHeight) / 2);
             }
+        }
+
+        private void OnContinueGame()
+        {
+            // Placeholder — no saved session to resume yet
+            System.Diagnostics.Debug.WriteLine("Continue clicked (placeholder)");
         }
 
         private void OnStartSinglePlayer()
@@ -257,7 +265,9 @@ namespace RandomDungeonFighter.GraphicsEngine
                 multiplayer: _multiplayer,
                 backToDungeonGen: GoToMainMenu,
                 definitionStore: _definitionStore,
-                derivedStatsService: _derivedStatsService);
+                derivedStatsService: _derivedStatsService,
+                onOpenCrafting: () => GoToCraftingFromGame(characterId),
+                onOpenSaveGame: () => GoToSaveGameScene(characterId));
         }
 
         private void LaunchStride3D(SessionConfig config)
@@ -343,12 +353,6 @@ namespace RandomDungeonFighter.GraphicsEngine
             );
         }
 
-        private void OnOpenCrafting()
-        {
-            System.Diagnostics.Debug.WriteLine("Opening Crafting Hub");
-            GoToCraftingHub();
-        }
-
         private async void OnSaveGame()
         {
             System.Diagnostics.Debug.WriteLine("Save Game clicked");
@@ -357,6 +361,25 @@ namespace RandomDungeonFighter.GraphicsEngine
                 System.Diagnostics.Debug.WriteLine("Game saved successfully!");
             else
                 System.Diagnostics.Debug.WriteLine($"Save completed with errors: {string.Join("; ", result.Errors)}");
+        }
+
+        private void GoToSaveGameScene(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            Scene = new SaveGameScene(
+                onSave: OnSaveGame,
+                onBack: () => GoToDungeonGame(characterId));
+        }
+
+        private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Crafting Hub from gameplay");
+            Scene = new CraftingHubScene(
+                onCreateNewItem: OnCreateNewItem,
+                onBrowseTemplates: OnBrowseTemplates,
+                onManageMaterials: OnManageMaterials,
+                onBuildParts: OnBuildParts,
+                onForge: OnForge,
+                onBack: () => GoToDungeonGame(characterId));
         }
 
         private void OnOpenSettings()

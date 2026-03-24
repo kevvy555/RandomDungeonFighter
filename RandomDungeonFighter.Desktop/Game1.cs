@@ -130,14 +130,13 @@ namespace RandomDungeonFighter.Desktop
             return state.Screen switch
             {
                 GameFlowScreen.MainMenu => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenuScene(
-                    _app.Flow.StartSinglePlayer,
-                    _app.Flow.GoToMultiplayerLobby,
-                    _app.Flow.GoToCharacterSelection,
-                    _app.Flow.GoToCraftingHub,
-                    _app.Flow.GoToSettings,
-                    OnOpenControlTesting,
-                    () => { /* Save Game - not yet wired in Desktop */ },
-                    Exit),
+                    continueGame: () => { /* Continue - not yet wired in Desktop */ },
+                    startSinglePlayer: _app.Flow.StartSinglePlayer,
+                    startMultiplayer: _app.Flow.GoToMultiplayerLobby,
+                    createSelectCharacter: _app.Flow.GoToCharacterSelection,
+                    openSettings: _app.Flow.GoToSettings,
+                    openControlTesting: OnOpenControlTesting,
+                    quit: Exit),
 
                 GameFlowScreen.CraftingHub => new RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CraftingHubScene(
                     _app.Flow.GoToPartLibrary,
