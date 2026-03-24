@@ -547,7 +547,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 onBack: GoToCraftingHub,
                 defs: _definitionStore,
                 processingService: _processingService,
-                character: _characterService.GetCurrentCharacter()
+                character: _characterService.GetCurrentCharacter(),
+                characterService: _characterService
             );
         }
     }

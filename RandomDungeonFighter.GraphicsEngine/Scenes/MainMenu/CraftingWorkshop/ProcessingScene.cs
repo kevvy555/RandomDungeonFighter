@@ -15,6 +15,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,6 +30,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private  IDefinitionStore _defs;
         private IStage1ProcessingService _processingService;
         private readonly Character _character;
+        private readonly CharacterService _characterService;
 
         private SpriteAtlas _forgeAtlas;
         private SpriteAtlas _materialAtlas;
@@ -44,8 +46,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Label _debugOverlayLabel;
         
         // UI Elements
-        private InventoryTableComponent _inventoryTableComponent;
-        private InventoryTableComponent _processingQueueTableComponent;
+        private InventoryTableComponent<MaterialInstance> _inventoryTableComponent;
+        private InventoryTableComponent<MaterialInstance> _processingQueueTableComponent;
         private SelectBox<string> _processTypeSelectBox;
         private Dictionary<string, ProcessType> _processTypeLookup;
         private FancyLabel _heatRangeLabel;
@@ -100,12 +102,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private double _currentMagic = 0.0;
         private Stage1ProcessResult _lastProcessingResult;
 
-        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null)
+        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null, CharacterService characterService = null)
         {
             _onBack = onBack;
             _defs = defs ?? throw new ArgumentNullException(nameof(defs));
             _processingService = processingService ?? throw new ArgumentNullException(nameof(processingService));
             _character = character;
+            _characterService = characterService;
         }
 
         public override void Initialize()
@@ -554,14 +557,23 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             box.Pad(15);
             if (border != null) box.SetBackground(border);
 
-            _inventoryTableComponent = new InventoryTableComponent(_defs);
-            _inventoryTableComponent.OnItemSelected += (material) => {
-                OnInventoryItemSelected(material);
+            var inventoryColumns = new ColumnDefinition<MaterialInstance>[]
+            {
+                new("Name",      150, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? d.DisplayName : m.MaterialId.Value, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? (IComparable)d.DisplayName : m.MaterialId.Value),
+                new("Tier",       50,  m => m.ProcessedTier.ToString(),      m => (IComparable)m.ProcessedTier),
+                new("Purity",     70,  m => $"{m.Purity:P0}",                m => (IComparable)m.Purity),
+                new("Qty",        80,  m => $"{m.Quantity:F0}",              m => (IComparable)m.Quantity),
+                new("Est.Yield",  85,  m => m.EstimatedYieldGrade,           m => (IComparable)m.EstimatedYieldGrade,
+                    m => m.EstimatedYieldGrade switch { "High" => (Color?)new Color(0,200,0), "Medium" => new Color(220,180,0), _ => new Color(200,60,60) }),
             };
+            _inventoryTableComponent = new InventoryTableComponent<MaterialInstance>(
+                inventoryColumns, gameSkin,
+                (m, text) => !string.IsNullOrEmpty(text)
+                    ? (_defs.TryGetMaterial(m.MaterialId, out var d) && d.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase))
+                    : true);
+            _inventoryTableComponent.OnItemSelected += OnInventoryItemSelected;
 
-            var inventoryTable = _inventoryTableComponent.Build(gameSkin);
-            _inventoryTableComponent.SetColumnVisible(InventoryTableComponent.SortColumn.Purity, true);
-            _inventoryTableComponent.SetColumnVisible(InventoryTableComponent.SortColumn.EstimatedYield, true);
+            var inventoryTable = _inventoryTableComponent.Build();
             RegisterDebugTable("InventoryTable", inventoryTable);
             box.Add(inventoryTable).Fill().Expand();
             box.Row().SetPadTop(5);
@@ -745,10 +757,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             box.Pad(15);
             if (border != null) box.SetBackground(border);
 
-            _processingQueueTableComponent = new InventoryTableComponent(_defs);
-            _processingQueueTableComponent.OnItemSelected += (material) => { };
+            var queueColumns = new ColumnDefinition<MaterialInstance>[]
+            {
+                new("Name",  150, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? d.DisplayName : m.MaterialId.Value, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? (IComparable)d.DisplayName : m.MaterialId.Value),
+                new("Tier",   50, m => m.ProcessedTier.ToString(), m => (IComparable)m.ProcessedTier),
+                new("Qty",    80, m => $"{m.Quantity:F0}",         m => (IComparable)m.Quantity),
+            };
+            _processingQueueTableComponent = new InventoryTableComponent<MaterialInstance>(queueColumns, gameSkin);
+            _processingQueueTableComponent.OnItemSelected += _ => { };
 
-            var queueTable = _processingQueueTableComponent.Build(gameSkin);
+            var queueTable = _processingQueueTableComponent.Build();
             box.Add(queueTable).Fill().Expand();
 
             return box;
@@ -871,7 +889,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             backButtonStyle.FontColor = Color.White;
 
             var backButton = new AtlasTextButton("Back", backButtonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
-            backButton.OnClicked += _ => _onBack();
+            backButton.OnClicked += _ =>
+            {
+                ConsolidateInventory();
+                SaveInventoryToCharacter();
+                _onBack();
+            };
             table.Add(backButton).SetMinWidth(100).SetMinHeight(40);
 
             return table;
@@ -1059,6 +1082,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (result.ByproductOutput != null)  _materialInventory.Add(result.ByproductOutput);
 
             ConsolidateInventory();
+            SaveInventoryToCharacter();
             UpdateInventoryDisplay();
             UpdateAllDisplays();
 
@@ -1108,13 +1132,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private void UpdateInventoryDisplay()
         {
             if (_inventoryTableComponent == null) return;
-            _inventoryTableComponent.SetMaterials(_materialInventory);
+            _inventoryTableComponent.SetItems(_materialInventory);
         }
 
         private void UpdateProcessingQueueDisplay()
         {
             if (_processingQueueTableComponent == null) return;
-            _processingQueueTableComponent.SetMaterials(_processingQueue);
+            _processingQueueTableComponent.SetItems(_processingQueue);
         }
 
         private void OnInventoryItemSelected(MaterialInstance material)
@@ -1341,6 +1365,24 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             UpdateStateDetails(material);
             UpdateLargeImage(material);
+        }
+
+        private void SaveInventoryToCharacter()
+        {
+            if (_character == null || _characterService == null) return;
+
+            _character.ClearMaterialBag();
+            foreach (var m in _materialInventory)
+            {
+                _character.AddMaterial(new MaterialStack(
+                    m.MaterialId,
+                    (int)Math.Round(m.Purity * 100),
+                    m.Quantity,
+                    (int)Math.Round(m.Yield * 100)));
+            }
+
+            _ = _characterService.SaveCurrentCharacterAsync();
+            Debug.Log($"[ProcessingScene] Saved {_materialInventory.Count} stack(s) to character '{_character.Name}'");
         }
 
         private void ConsolidateInventory()

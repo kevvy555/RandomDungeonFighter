@@ -285,7 +285,75 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 1.8, StructuralStrength: 0.12, Durability: 0.15, Flexibility: 0.02,
                         MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 18.0, InherentEssence: 0.3),
-                    MapColor: 0xFF96918C)
+                    MapColor: 0xFF96918C),
+
+                // Copper processing outputs
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_copper_ore"),
+                    DisplayName: "Crushed Copper Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 4.1, StructuralStrength: 0.3, Durability: 0.35, Flexibility: 0.12,
+                        MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 37.0, InherentEssence: 8.0),
+                    IconPath: "02_Crushed_Iron_Ore"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_molten_copper"),
+                    DisplayName: "Molten Copper",
+                    BaseProps: new MaterialProps(
+                        Density: 8.0, StructuralStrength: 0.4, Durability: 0.3, Flexibility: 0.95,
+                        MagicalAffinity: 0.18, MagicalConductivity: 0.6, Stability: 38.0, InherentEssence: 6.0),
+                    IconPath: "14_Molten_Iron"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_copper_ingot"),
+                    DisplayName: "Copper Ingot",
+                    BaseProps: new MaterialProps(
+                        Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
+                        MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
+                    IconPath: "05_Iron_Ingot"),
+
+                // Gold processing outputs
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_gold_ore"),
+                    DisplayName: "Crushed Gold Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 5.8, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.18,
+                        MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 40.0, InherentEssence: 20.0),
+                    IconPath: "02_Crushed_Iron_Ore"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_molten_gold"),
+                    DisplayName: "Molten Gold",
+                    BaseProps: new MaterialProps(
+                        Density: 17.3, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.98,
+                        MagicalAffinity: 0.35, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 18.0),
+                    IconPath: "14_Molten_Iron"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_gold_ingot"),
+                    DisplayName: "Gold Ingot",
+                    BaseProps: new MaterialProps(
+                        Density: 19.3, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.6,
+                        MagicalAffinity: 0.4, MagicalConductivity: 0.55, Stability: 60.0, InherentEssence: 22.0),
+                    IconPath: "05_Iron_Ingot"),
+
+                // Coal processing output
+                new MaterialDef(
+                    Id: new DefinitionId("mat_coke"),
+                    DisplayName: "Coke",
+                    BaseProps: new MaterialProps(
+                        Density: 1.1, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.03,
+                        MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 30.0, InherentEssence: 0.5),
+                    IconPath: "IronImpurities"),
+
+                // Ogre bone processing output
+                new MaterialDef(
+                    Id: new DefinitionId("mat_ground_bone"),
+                    DisplayName: "Ground Bone",
+                    BaseProps: new MaterialProps(
+                        Density: 1.5, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
+                        MagicalAffinity: 0.45, MagicalConductivity: 0.35, Stability: 48.0, InherentEssence: 24.0),
+                    IconPath: "OgreBone")
             ];
         }
 
@@ -473,7 +541,160 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         DestabilisationRiskMultiplier: 0.15,
                         CatastrophicRiskMultiplier: 0.02,
                         CatastrophicRiskExponent: 2.5,
-                        MaxModifiersAffectedBase: 3.0))
+                        MaxModifiersAffectedBase: 3.0)),
+
+                // ── Refined Iron Ingot → Pure Iron ──────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_purify_refined_iron_ingot"),
+                    DisplayName: "Purify Refined Iron Ingot",
+                    ProcessType: ProcessType.Purification,
+                    InputMaterialId: new DefinitionId("mat_refined_iron_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 2,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_pure_iron"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.92,
+                        AddTags: ProcessingTag.Purified),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_impurities"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 0.08,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 800.0, H_opt: 1100.0, H_max: 1350.0)),
+
+                // ── Copper Ore chain ────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_copper_ore"),
+                    DisplayName: "Crush Copper Ore",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_copper_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_copper_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 80.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_smelt_copper_ore"),
+                    DisplayName: "Smelt Copper Ore",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_crushed_copper_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_copper"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 1.0),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 500.0, H_opt: 700.0, H_max: 1100.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_cast_copper_ingot"),
+                    DisplayName: "Cast Copper Ingot",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_molten_copper"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_copper_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.05,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 100.0, H_opt: 300.0, H_max: 600.0)),
+
+                // ── Gold Ore chain ───────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_gold_ore"),
+                    DisplayName: "Crush Gold Ore",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_gold_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_gold_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 90.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_smelt_gold_ore"),
+                    DisplayName: "Smelt Gold Ore",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_crushed_gold_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_gold"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 1.0),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 700.0, H_opt: 900.0, H_max: 1300.0)),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_cast_gold_ingot"),
+                    DisplayName: "Cast Gold Ingot",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_molten_gold"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_gold_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.03,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 50.0, H_opt: 200.0, H_max: 500.0)),
+
+                // ── Coal → Coke ──────────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_process_coal"),
+                    DisplayName: "Coke Coal",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_coal"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_coke"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.75),
+                    HeatWindow: new HeatWindowDef(H_min: 600.0, H_opt: 900.0, H_max: 1200.0)),
+
+                // ── Ogre Bone → Ground Bone ──────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_grind_ogre_bone"),
+                    DisplayName: "Grind Ogre Bone",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_ogre_bone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_ground_bone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 60.0)
             ];
         }
 

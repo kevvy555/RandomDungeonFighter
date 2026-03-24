@@ -1,554 +1,359 @@
 using Microsoft.Xna.Framework;
 using Nez.UI;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
-using SharpDX.Direct3D9;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.ExplorerBar;
 
 namespace RandomDungeonFighter.GraphicsEngine.UI.ResusableControls
 {
     /// <summary>
-    /// Reusable inventory table component with columns, sorting, and filtering.
-    /// Used for both main inventory display and processing queue display.
+    /// Reusable scrollable table component with configurable typed columns, sortable headers,
+    /// sprite-based row selection highlight, and an optional name filter.
+    /// <para>
+    /// Usage:
+    /// <code>
+    /// var cols = new[] { new ColumnDefinition&lt;MaterialStack&gt;("Name", 150, s => s.MaterialId.Value) };
+    /// var table = new InventoryTableComponent&lt;MaterialStack&gt;(cols, skin);
+    /// table.OnItemSelected += stack => HandleSelection(stack);
+    /// table.SetItems(myMaterials);
+    /// parent.Add(table.Build()).Expand().Fill();
+    /// </code>
+    /// </para>
     /// </summary>
-    public class InventoryTableComponent
+    /// <typeparam name="TRow">The data type each row represents.</typeparam>
+    public class InventoryTableComponent<TRow>
     {
+        // ── Columns ──────────────────────────────────────────────────────────
+        private readonly IReadOnlyList<ColumnDefinition<TRow>> _columns;
+
+        // ── UI nodes ─────────────────────────────────────────────────────────
         private Table _mainContainer;
-        private Table _filterPanel;
         private Table _tableContainer;
         private Table _headerRow;
         private ScrollPane _scrollPane;
-        private TextField _nameFilter;
-        private AtlasSelectBox<string> _tierFilter;
-        
-        private List<MaterialInstance> _allMaterials = new();
-        private List<MaterialInstance> _filteredMaterials = new();
-        private MaterialInstance _selectedMaterial;
-        private Table _selectedRowTable;
-        // Key by instance reference so multiple stacks of the same material ID each get their own entry
-        private Dictionary<MaterialInstance, Table> _materialRowMap = new(ReferenceEqualityComparer.Instance);
-        
-        private IDefinitionStore _defs;
-        private GameSkin _skin;
-        
-        public event Action<MaterialInstance> OnItemSelected;
-        
-        // Sorting state
-        public enum SortColumn { Name, Tier, Purity, State, Quantity, Stability, Essence, Warped, EstimatedYield }
-        private SortColumn _currentSortColumn = SortColumn.Tier;
-        private bool _sortAscending = false;
+        private TextField? _nameFilter;
 
-        SpriteDrawable _rowBackground;
-        NinePatchDrawable _headerBackground;
+        // ── Data ──────────────────────────────────────────────────────────────
+        private List<TRow> _allItems = new();
+        private List<TRow> _filteredItems = new();
+        private TRow? _selectedItem;
+        private readonly Dictionary<TRow, Table> _rowMap = new Dictionary<TRow, Table>();
 
-        // Column definitions - ordered list of all columns
-        private static readonly (string Label, SortColumn Column)[] AllColumns = new[]
+        // ── Sort state ────────────────────────────────────────────────────────
+        private int _sortColumnIndex = -1;
+        private bool _sortAscending = true;
+
+        // ── Skin / drawables ──────────────────────────────────────────────────
+        private readonly GameSkin _skin;
+        private SpriteDrawable? _rowBackground;
+        private NinePatchDrawable? _headerBackground;
+
+        // ── Optional filter predicate ─────────────────────────────────────────
+        /// <summary>
+        /// When provided, a search TextField is shown above the table and this predicate
+        /// is called with (item, filterText) — return true to include the row.
+        /// </summary>
+        private readonly Func<TRow, string, bool>? _filterPredicate;
+
+        // ── Public events ─────────────────────────────────────────────────────
+        /// <summary>Raised when the user clicks a row.</summary>
+        public event Action<TRow>? OnItemSelected;
+
+        // ── Constructor ───────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Creates a new generic inventory table.
+        /// </summary>
+        /// <param name="columns">Ordered column definitions.</param>
+        /// <param name="skin">GameSkin used for labels, buttons, and scroll pane.</param>
+        /// <param name="filterPredicate">
+        /// Optional. When provided, a search TextField is rendered above the table.
+        /// Receives (item, filterText); return true to include the row.
+        /// </param>
+        public InventoryTableComponent(
+            IReadOnlyList<ColumnDefinition<TRow>> columns,
+            GameSkin skin,
+            Func<TRow, string, bool>? filterPredicate = null)
         {
-            ("Name", SortColumn.Name),
-            ("Tier", SortColumn.Tier),
-            ("Purity", SortColumn.Purity),
-            ("State", SortColumn.State),
-            ("Quantity", SortColumn.Quantity),
-            ("Stability", SortColumn.Stability),
-            ("Essence", SortColumn.Essence),
-            ("Warped", SortColumn.Warped),
-            ("Est. Yield", SortColumn.EstimatedYield),
-        };
-
-        // Column visibility - configurable per column
-        private readonly Dictionary<SortColumn, bool> _columnVisibility = new()
-        {
-            { SortColumn.Name, true },
-            { SortColumn.Tier, true },
-            { SortColumn.Purity, false },
-            { SortColumn.State, false },
-            { SortColumn.Quantity, true },
-            { SortColumn.Stability, false },
-            { SortColumn.Essence, false },
-            { SortColumn.Warped, false },
-            { SortColumn.EstimatedYield, false },
-        };
-
-        public InventoryTableComponent(IDefinitionStore defs)
-        {
-            _defs = defs ?? throw new ArgumentNullException(nameof(defs));
+            _columns = columns ?? throw new ArgumentNullException(nameof(columns));
+            _skin = skin ?? throw new ArgumentNullException(nameof(skin));
+            _filterPredicate = filterPredicate;
         }
 
-        public void SetColumnVisible(SortColumn column, bool visible)
-        {
-            _columnVisibility[column] = visible;
-            if (_skin != null)
-                ApplyFiltersAndSort();
-        }
+        // ── Public API ────────────────────────────────────────────────────────
 
-        public bool IsColumnVisible(SortColumn column)
+        /// <summary>Builds and returns the root UI element. Call once; add the result to your layout.</summary>
+        public Table Build()
         {
-            return _columnVisibility.TryGetValue(column, out var visible) && visible;
-        }
-
-        public Table Build(GameSkin gameSkin)
-        {
-            _rowBackground = UIDrawableManager.GetSpriteDrawable("Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBarNoBorder");
-
-            _headerBackground = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBar84px", 3, 3, 3, 3);
+            _rowBackground = UIDrawableManager.GetSpriteDrawable(
+                "Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBarNoBorder");
+            _headerBackground = UIDrawableManager.GetNineSlice(
+                "Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBar84px", 3, 3, 3, 3);
 
             _mainContainer = new Table();
-            _mainContainer.Pad(10);
-            _skin = gameSkin;
-            
-            // Filter panel - make it compact
-            _filterPanel = new Table();
-            _filterPanel.Pad(5, 10, 5, 10); // Reduced vertical padding
+            _mainContainer.Top().Left();
 
-            // Name filter
-            var nameLabel = new FancyLabel("Filter by Name:", gameSkin);
-            _filterPanel.Add(nameLabel).Left();
-            
-            _nameFilter = new TextField("", gameSkin);
-            _nameFilter.SetMessageText("Filter...");
-            _nameFilter.OnTextChanged += (field, newText) => ApplyFiltersAndSort();
-            _nameFilter.SetAlignment(Align.Center);
+            if (_filterPredicate != null)
+            {
+                var filterPanel = BuildFilterPanel();
+                _mainContainer.Add(filterPanel).Fill().SetExpandX().SetMinHeight(40);
+                _mainContainer.Row();
+            }
 
-            // Apply the same nine-slice background as the dropdown
-            var nameFilterStyle = gameSkin.Get<TextFieldStyle>().Clone();
-            var filterBg = UIDrawableManager.GetNineSlice("Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
-            filterBg.MinHeight = 30;
-            filterBg.MinWidth = 100;
-            filterBg.TopHeight = 0;
-            filterBg.BottomHeight = 0;
-            nameFilterStyle.Background = filterBg;
-            nameFilterStyle.FocusedBackground = filterBg;
-            _nameFilter.SetStyle(nameFilterStyle);
-
-            _filterPanel.Add(_nameFilter).SetMinWidth(120).SetPadLeft(10);
-            
-            _filterPanel.Add().Expand(); // Spacer
-            
-            // Tier filter
-            var tierLabel = new Label("Tier:", gameSkin.Get<LabelStyle>());
-            _filterPanel.Add(tierLabel).Left().SetPadLeft(20);
-            
-            _tierFilter = new AtlasSelectBox<string>(gameSkin);
-            var tierOptions = new List<string> { "All", "0", "1", "2", "3", "4", "5" };
-            _tierFilter.SetItems(tierOptions);
-            _tierFilter.SetSelected("All");
-
-            _tierFilter.OnChanged += _ => ApplyFiltersAndSort();
-            _filterPanel.Add(_tierFilter).SetMinWidth(70).SetPadLeft(10);
-            
-            _mainContainer.Add(_filterPanel).Fill().SetMinHeight(40);
-            _mainContainer.Row();
-            
-            // Table container with scroll
             _tableContainer = new Table();
-            _tableContainer.SetBackground(null);
-            _tableContainer.Pad(0); // No padding on table container
+            _tableContainer.Top().Left();
 
-            // Header row with sortable columns
             BuildHeaders();
-
-            _tableContainer.Add(_headerRow).Fill();
+            _tableContainer.Add(_headerRow).Fill().SetExpandX();
             _tableContainer.Row();
-            
-            // Add horizontal separator after header row
-            var headerSeparator = new Table();
-            headerSeparator.SetBackground(new PrimitiveDrawable(Color.Black));
-            _tableContainer.Add(headerSeparator).Fill();
+
+            var headerSep = new Table();
+            headerSep.SetBackground(new PrimitiveDrawable(Color.Black));
+            _tableContainer.Add(headerSep).Fill().SetExpandX();
             _tableContainer.Row().SetMinHeight(2);
-            
-            _scrollPane = new ScrollPane(_tableContainer, gameSkin);
+
+            _scrollPane = new ScrollPane(_tableContainer, _skin);
             _scrollPane.SetScrollingDisabled(true, false);
-            _mainContainer.Add(_scrollPane).Fill();
-            _mainContainer.Row();
-            
-            // Add spacer that expands to push table content to top
-            _mainContainer.Add().Expand();
-            _mainContainer.Row();
-            
+            _scrollPane.SetFadeScrollBars(false);
+
+            _mainContainer.Add(_scrollPane).Expand().Fill().Top();
+
             return _mainContainer;
         }
 
-        private void AddSortableHeader(string label, SortColumn column)
+        /// <summary>Replaces the data set and rebuilds rows.</summary>
+        public void SetItems(IEnumerable<TRow> items)
         {
-            var button = new AtlasTextButton(label, _skin);
-            button.SetBackgroundTransparent();
-            button.OnClicked += _ => SetSortColumn(column);
-            
-            var width = GetHeaderWidth(label);
-
-            var cellTable = new Table();
-            cellTable.SetBackground(null);
-            cellTable.Add(button).Expand().Fill();
-            
-            _headerRow.Add(cellTable).SetMinWidth(width).Expand().Fill().SetMinHeight(15);
+            _allItems = new List<TRow>(items ?? Enumerable.Empty<TRow>());
+            ApplyFilterAndSort();
         }
 
-        private int GetHeaderWidth(string label)
+        /// <summary>Clears all data and the current selection.</summary>
+        public void Clear()
         {
-            return label switch
-            {
-                "Name" => 150,
-                "Tier" => 50,
-                "Purity" => 70,
-                "State" => 60,
-                "Quantity" => 80,
-                "Stability" => 80,
-                "Essence" => 70,
-                "Warped" => 70,
-                "Est. Yield" => 85,
-                _ => 60
-            };
+            _allItems.Clear();
+            _filteredItems.Clear();
+            _selectedItem = default;
+            _rowMap.Clear();
+            RebuildRows();
         }
 
-        private void SetHeaderGridLines()
+        /// <summary>Returns the currently selected item, or default if nothing selected.</summary>
+        public TRow? GetSelectedItem() => _selectedItem;
+
+        /// <summary>Programmatically selects a row by item reference, highlighting it.</summary>
+        public void SelectItem(TRow item)
         {
-            // This method will be called after all headers are added to add vertical separators between them
-            var children = _headerRow.GetChildren().ToList();
-            var headerCells = children.Where(c => c is Table).Cast<Table>().ToList();
-            
-            // We need to wrap existing cells with separators
-            // This is complex with the current Nez API, so instead we'll add separators after each header
-            // We'll rebuild the header with separators
-            
-            _headerRow.ClearChildren();
-            
-            string[] headerLabels = { "Name", "Tier", "Purity", "State", "Quantity", "Stability", "Essence", "Warped", "Est. Yield" };
-            int labelIndex = 0;
-            
-            foreach (var child in children)
+            DeselectCurrent();
+            _selectedItem = item;
+            if (_rowMap.TryGetValue(item, out var row))
+                row.SetBackground(_rowBackground);
+        }
+
+        /// <summary>Clears the current selection highlight without raising the event.</summary>
+        public void ClearSelection()
+        {
+            DeselectCurrent();
+            _selectedItem = default;
+        }
+
+        // ── Private: filter & sort ────────────────────────────────────────────
+
+        private void ApplyFilterAndSort()
+        {
+            var text = _nameFilter?.GetText() ?? "";
+
+            _filteredItems = _filterPredicate != null
+                ? _allItems.Where(item => _filterPredicate(item, text)).ToList()
+                : new List<TRow>(_allItems);
+
+            if (_sortColumnIndex >= 0 && _sortColumnIndex < _columns.Count)
             {
-                if (child is Table cellTable)
+                var col = _columns[_sortColumnIndex];
+                if (col.GetSortKey != null)
                 {
-                    _headerRow.Add(cellTable).SetMinWidth(GetHeaderWidth(headerLabels[labelIndex])).Expand().Fill().SetMinHeight(15);
-                    
-                    // Add vertical separator after this column (except for the last one)
-                    if (labelIndex < headerLabels.Length - 1)
-                    {
-                        AddVerticalSeparatorToHeader();
-                    }
-                    
-                    labelIndex++;
+                    _filteredItems = _sortAscending
+                        ? _filteredItems.OrderBy(col.GetSortKey).ToList()
+                        : _filteredItems.OrderByDescending(col.GetSortKey).ToList();
                 }
             }
+
+            RebuildRows();
         }
 
-        private void SetSortColumn(SortColumn column)
+        private void SetSortColumn(int colIndex)
         {
-            // Toggle sort direction if clicking same column
-            if (_currentSortColumn == column)
-            {
+            if (_sortColumnIndex == colIndex)
                 _sortAscending = !_sortAscending;
-            }
             else
             {
-                _currentSortColumn = column;
-                _sortAscending = false;
+                _sortColumnIndex = colIndex;
+                _sortAscending = true;
             }
-            
-            ApplyFiltersAndSort();
+            ApplyFilterAndSort();
         }
 
-        private void AddVerticalSeparatorToHeader()
+        // ── Private: UI builders ──────────────────────────────────────────────
+
+        private Table BuildFilterPanel()
         {
-            var separator = new Table();
-            separator.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
-            _headerRow.Add(separator).Width(1);
+            var panel = new Table();
+            panel.Left();
+            panel.Pad(5, 10, 5, 10);
+
+            var nameLabel = new FancyLabel("Filter:", _skin);
+            panel.Add(nameLabel).Left();
+
+            _nameFilter = new TextField("", _skin);
+            _nameFilter.SetMessageText("Search...");
+            _nameFilter.SetAlignment(Align.Center);
+            _nameFilter.OnTextChanged += (_, _) => ApplyFilterAndSort();
+
+            var style = _skin.Get<TextFieldStyle>().Clone();
+            var filterBg = UIDrawableManager.GetNineSlice(
+                "Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
+            if (filterBg != null)
+            {
+                filterBg.MinHeight = 30;
+                filterBg.MinWidth = 100;
+                filterBg.TopHeight = 0;
+                filterBg.BottomHeight = 0;
+                style.Background = filterBg;
+                style.FocusedBackground = filterBg;
+            }
+            _nameFilter.SetStyle(style);
+
+            panel.Add(_nameFilter).SetMinWidth(140).SetPadLeft(10);
+            return panel;
         }
 
         private void BuildHeaders()
         {
             _headerRow = new Table();
             _headerRow.SetHeight(15);
-            _headerRow.SetBackground(_headerBackground);
+            if (_headerBackground != null)
+                _headerRow.SetBackground(_headerBackground);
 
             bool first = true;
-            foreach (var (label, column) in AllColumns)
+            for (var i = 0; i < _columns.Count; i++)
             {
-                if (!IsColumnVisible(column)) continue;
-                if (!first) AddVerticalSeparatorToHeader();
-                AddSortableHeader(label, column);
+                if (!first) AddVerticalSeparatorToTable(_headerRow);
+
+                var col = _columns[i];
+                var colIndex = i;
+
+                if (col.GetSortKey != null)
+                {
+                    var btn = new AtlasTextButton(col.Label, _skin);
+                    btn.SetBackgroundTransparent();
+                    btn.OnClicked += _ => SetSortColumn(colIndex);
+
+                    var cell = new Table();
+                    cell.Add(btn).Expand().Fill();
+                    var headerCell = _headerRow.Add(cell).SetMinWidth(col.MinWidth).Expand().Fill().SetMinHeight(15);
+                    if (first) headerCell.SetPadLeft(6);
+                }
+                else
+                {
+                    var lbl = new FancyLabel(col.Label, _skin);
+                    lbl.SetFontColor(new Color(220, 210, 180));
+                    var cell = new Table();
+                    cell.Add(lbl).Expand().Fill();
+                    var headerCell = _headerRow.Add(cell).SetMinWidth(col.MinWidth).Expand().Fill().SetMinHeight(15);
+                    if (first) headerCell.SetPadLeft(6);
+                }
+
                 first = false;
             }
         }
 
-        public void SetMaterials(List<MaterialInstance> materials)
+        private void RebuildRows()
         {
-            _allMaterials = new List<MaterialInstance>(materials ?? new List<MaterialInstance>());
-            ApplyFiltersAndSort();
-        }
+            if (_tableContainer == null) return;
 
-        private void ApplyFiltersAndSort()
-        {
-            var nameFilterText = _nameFilter?.GetText() ?? "";
-            var tierFilterText = _tierFilter?.GetSelected() ?? "All";
-            
-            // Apply filters
-            _filteredMaterials = _allMaterials
-                .Where(m =>
-                {
-                    // Name filter
-                    if (!string.IsNullOrEmpty(nameFilterText))
-                    {
-                        if (_defs.TryGetMaterial(m.MaterialId, out var materialDef))
-                        {
-                            if (!materialDef.DisplayName.Contains(nameFilterText, StringComparison.OrdinalIgnoreCase))
-                                return false;
-                        }
-                    }
-                    
-                    // Tier filter
-                    if (tierFilterText != "All")
-                    {
-                        if (int.TryParse(tierFilterText, out var filterTier))
-                        {
-                            if (m.ProcessedTier != filterTier)
-                                return false;
-                        }
-                    }
-                    
-                    return true;
-                })
-                .ToList();
-            
-            // Apply sorting
-            _filteredMaterials = _currentSortColumn switch
-            {
-                SortColumn.Name => _filteredMaterials.OrderBy(m =>
-                    _defs.TryGetMaterial(m.MaterialId, out var def) ? def.DisplayName : m.MaterialId.Value).ToList(),
-              
-                SortColumn.Tier => _filteredMaterials.OrderBy(m => m.ProcessedTier).ToList(),
-                SortColumn.Purity => _filteredMaterials.OrderBy(m => m.Purity).ToList(),
-                SortColumn.State => _filteredMaterials.OrderBy(m => m.State).ToList(),
-                SortColumn.Quantity => _filteredMaterials.OrderBy(m => m.Quantity).ToList(),
-                SortColumn.Stability => _filteredMaterials.OrderBy(m => m.EffectiveProps.Stability).ToList(),
-                SortColumn.Essence => _filteredMaterials.OrderBy(m => m.EffectiveProps.InherentEssence).ToList(),
-                SortColumn.Warped => _filteredMaterials.OrderBy(m => m.WarpedSeverity ?? 0).ToList(),
-                SortColumn.EstimatedYield => _filteredMaterials.OrderBy(m => m.Yield).ToList(),
-                _ => _filteredMaterials
-            };
-            
-            if (_sortAscending)
-                _filteredMaterials.Reverse();
-            
-            RebuildTable();
-        }
-
-        private void RebuildTable()
-        {
-            // Clear all children and reset layout
             _tableContainer.ClearChildren();
-            _materialRowMap.Clear();
+            _rowMap.Clear();
 
-            // Rebuild header row
             BuildHeaders();
-
-            _tableContainer.Add(_headerRow).Fill();
+            _tableContainer.Add(_headerRow).Fill().SetExpandX();
             _tableContainer.Row();
 
-            // Add horizontal separator after header row
-            var headerSeparator = new Table();
-            headerSeparator.SetBackground(new PrimitiveDrawable(Color.Black));
-            _tableContainer.Add(headerSeparator).Fill();
+            var headerSep = new Table();
+            headerSep.SetBackground(new PrimitiveDrawable(Color.Black));
+            _tableContainer.Add(headerSep).Fill().SetExpandX();
             _tableContainer.Row().SetMinHeight(2);
 
-            // Add material rows
-            foreach (var material in _filteredMaterials)
+            foreach (var item in _filteredItems)
             {
-                AddMaterialRow(material);
+                AddRow(item);
 
-                // Add 1px horizontal separator row - lock height exactly
-                var separatorRow = new Table();
-                separatorRow.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
-                _tableContainer.Add(separatorRow).Fill().SetMinHeight(1).SetMaxHeight(1);
+                var sep = new Table();
+                sep.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
+                _tableContainer.Add(sep).Fill().SetMinHeight(1).SetMaxHeight(1).SetExpandX();
                 _tableContainer.Row().SetMinHeight(1).SetMaxHeight(1);
             }
 
-            // Re-apply selection if a material was previously selected (keyed by instance reference)
-            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial, out var rowTable))
-            {
-                rowTable.SetBackground(_rowBackground);
-            }
+            if (_selectedItem != null && _rowMap.TryGetValue(_selectedItem, out var selRow))
+                selRow.SetBackground(_rowBackground);
         }
 
-        private void AddMaterialRow(MaterialInstance material)
+        private void AddRow(TRow item)
         {
-            if (!_defs.TryGetMaterial(material.MaterialId, out var materialDef))
-                return;
-
-            // Store rowContainer reference for later selection updates
             var rowContainer = new Table();
-            rowContainer.SetHeight(30);
-            _materialRowMap[material] = rowContainer;
+            _rowMap[item] = rowContainer;
 
-            // Create a clickable wrapper that covers the entire row
             var clickButton = new AtlasTextButton("", _skin);
             clickButton.SetBackgroundTransparent();
-            clickButton.OnClicked += _ => SelectMaterial(material);
+            clickButton.OnClicked += _ => HandleRowClick(item);
 
-            // Helper to wrap content in a cell
-            Table CreateCell(FancyLabel label)
+            bool first = true;
+            foreach (var col in _columns)
             {
+                if (!first) AddVerticalSeparatorToTable(rowContainer);
+
+                var text = col.GetValue(item);
+                var color = col.GetColor?.Invoke(item);
+
+                var lbl = new FancyLabel(text, _skin);
+                if (color.HasValue)
+                    lbl.SetFontColor(color.Value);
+
                 var cell = new Table();
-                cell.SetHeight(30);
-                label.SetHeight(30);
-                cell.SetBackground(null);
-                cell.Add(label).Expand().Fill();
-                return cell;
+                cell.Add(lbl).Expand().Fill();
+                var rowCell = rowContainer.Add(cell).SetMinWidth(col.MinWidth).Expand().Fill();
+                if (first) rowCell.SetPadLeft(6);
+                first = false;
             }
 
-            // Build the row content - only add visible columns
-            bool firstCol = true;
-
-            // Name
-            if (IsColumnVisible(SortColumn.Name))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var nameLabel = new FancyLabel(materialDef.DisplayName, _skin);
-                rowContainer.Add(CreateCell(nameLabel)).SetMinWidth(150).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Tier
-            if (IsColumnVisible(SortColumn.Tier))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var tierLabel = new FancyLabel(material.ProcessedTier.ToString(), _skin);
-                rowContainer.Add(CreateCell(tierLabel)).SetMinWidth(50).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Purity
-            if (IsColumnVisible(SortColumn.Purity))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var purityLabel = new FancyLabel($"{material.Purity:P0}", _skin);
-                rowContainer.Add(CreateCell(purityLabel)).SetMinWidth(70).Expand().Fill();
-                firstCol = false;
-            }
-
-            // State
-            if (IsColumnVisible(SortColumn.State))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var stateStr = material.State.ToString().Substring(0, 1).ToUpper();
-                var stateLabel = new FancyLabel(stateStr, _skin);
-                rowContainer.Add(CreateCell(stateLabel)).SetMinWidth(60).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Quantity
-            if (IsColumnVisible(SortColumn.Quantity))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var qtyLabel = new FancyLabel($"{material.Quantity:F0}", _skin);
-                rowContainer.Add(CreateCell(qtyLabel)).SetMinWidth(80).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Stability
-            if (IsColumnVisible(SortColumn.Stability))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var stabilityLabel = new FancyLabel($"{material.EffectiveProps.Stability:F0}%", _skin);
-                rowContainer.Add(CreateCell(stabilityLabel)).SetMinWidth(80).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Essence
-            if (IsColumnVisible(SortColumn.Essence))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var essenceLabel = new FancyLabel(materialDef.BaseProps.InherentEssence.ToString(), _skin);
-                rowContainer.Add(CreateCell(essenceLabel)).SetMinWidth(70).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Warped status
-            if (IsColumnVisible(SortColumn.Warped))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var warpedLabel = new FancyLabel(material.WarpedSeverity.HasValue ? $"{material.WarpedSeverity:P0}" : "-", _skin);
-                if (material.WarpedSeverity.HasValue)
-                    warpedLabel.SetColor(Color.Purple);
-                rowContainer.Add(CreateCell(warpedLabel)).SetMinWidth(70).Expand().Fill();
-                firstCol = false;
-            }
-
-            // Estimated Yield
-            if (IsColumnVisible(SortColumn.EstimatedYield))
-            {
-                if (!firstCol) AddVerticalSeparator(rowContainer);
-                var yieldGrade = material.EstimatedYieldGrade;
-                var yieldLabel = new FancyLabel(yieldGrade, _skin);
-                var yieldColor = yieldGrade switch
-                {
-                    "High" => new Color(0, 200, 0),
-                    "Medium" => new Color(220, 180, 0),
-                    _ => new Color(200, 60, 60)
-                };
-                yieldLabel.SetFontColor(yieldColor);
-                rowContainer.Add(CreateCell(yieldLabel)).SetMinWidth(85).Expand().Fill();
-                firstCol = false;
-            }
-            
-            // Stack the clickable button underneath the content (no wrapper table needed)
             var stack = new Stack();
-            stack.Add(clickButton); // Button underneath (no layout impact)
-            stack.Add(rowContainer); // Content on top
-            
-            _tableContainer.Add(stack).Fill().SetMinHeight(30).SetMaxHeight(30);
+            stack.Add(clickButton);
+            stack.Add(rowContainer);
+
+            _tableContainer.Add(stack).Fill().SetMinHeight(30).SetMaxHeight(30).SetExpandX();
             _tableContainer.Row().SetMinHeight(30).SetMaxHeight(30);
         }
 
-        private void SelectMaterial(MaterialInstance material)
+        private void HandleRowClick(TRow item)
         {
-            // Deselect previous row
-            if (_selectedMaterial != null && _materialRowMap.TryGetValue(_selectedMaterial, out var oldRow))
-            {
+            DeselectCurrent();
+            _selectedItem = item;
+            if (_rowMap.TryGetValue(item, out var row))
+                row.SetBackground(_rowBackground);
+            OnItemSelected?.Invoke(item);
+        }
+
+        private void DeselectCurrent()
+        {
+            if (_selectedItem != null && _rowMap.TryGetValue(_selectedItem, out var oldRow))
                 oldRow.SetBackground(null);
-            }
-
-            // Select new row
-            _selectedMaterial = material;
-            if (_materialRowMap.TryGetValue(material, out var newRow))
-            {
-                newRow.SetBackground(_rowBackground);
-            }
-
-            // Fire selection event
-            OnItemSelected?.Invoke(material);
         }
 
-        /// <summary>
-        /// Adds a 1px vertical separator (grid line) between columns
-        /// </summary>
-        private void AddVerticalSeparator(Table row)
+        private static void AddVerticalSeparatorToTable(Table target)
         {
-            var separator = new Table();
-            separator.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
-            row.Add(separator).Width(1);
-        }
-
-        public MaterialInstance GetSelectedMaterial()
-        {
-            // This would be called after OnItemSelected event
-            return _selectedMaterial; // Return the currently selected material
-        }
-
-        public void Clear()
-        {
-            _allMaterials.Clear();
-            _filteredMaterials.Clear();
-            _selectedMaterial = null;
-            _materialRowMap = new Dictionary<MaterialInstance, Table>(ReferenceEqualityComparer.Instance);
-            _selectedRowTable = null;
-            RebuildTable();
+            var sep = new Table();
+            sep.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
+            target.Add(sep).Width(1);
         }
     }
 }

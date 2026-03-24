@@ -272,17 +272,23 @@ public sealed class DungeonGameScene : BaseScene
             _inventoryPopup?.Toggle();
         }
 
+        // Block all game interaction (scrolling, hover, movement, digging) while popup is open
+        var popupOpen = _inventoryPopup?.IsVisible ?? false;
+
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
-        if (!(_inventoryPopup?.IsVisible ?? false) && scrollDelta != 0)
+        if (!popupOpen && scrollDelta != 0)
         {
             _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
         }
 
-        UpdateHoverTile(mouse);
+        if (!popupOpen)
+            UpdateHoverTile(mouse);
+        else
+            _hoverTile = null;
 
         // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
         _noWeaponMessageCooldown -= Time.DeltaTime;
-        if (!(_inventoryPopup?.IsVisible ?? false) && _sessionController.IsUndergroundMode)
+        if (!popupOpen && _sessionController.IsUndergroundMode)
         {
             if (mouse.LeftButton == ButtonState.Pressed)
             {
@@ -321,7 +327,7 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown = 0f;
             }
         }
-        else if (_sessionController.IsSurfaceMode)
+        else if (!popupOpen && _sessionController.IsSurfaceMode)
         {
             if (mouse.LeftButton == ButtonState.Pressed)
             {
@@ -360,7 +366,7 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown = 0f;
             }
         }
-        else if (!(_inventoryPopup?.IsVisible ?? false) && mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        else if (!popupOpen && mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             var clickedUi = false;
             if (_hudStage is not null)
@@ -380,11 +386,13 @@ public sealed class DungeonGameScene : BaseScene
             }
         }
 
-        var input = new InputState(
-            Up: _input.IsPressed(InputAction.MoveUp),
-            Down: _input.IsPressed(InputAction.MoveDown),
-            Left: _input.IsPressed(InputAction.MoveLeft),
-            Right: _input.IsPressed(InputAction.MoveRight));
+        var input = popupOpen
+            ? new InputState(false, false, false, false)
+            : new InputState(
+                Up: _input.IsPressed(InputAction.MoveUp),
+                Down: _input.IsPressed(InputAction.MoveDown),
+                Left: _input.IsPressed(InputAction.MoveLeft),
+                Right: _input.IsPressed(InputAction.MoveRight));
 
         var prevSegment = _world.Player.Position.Segment;
 

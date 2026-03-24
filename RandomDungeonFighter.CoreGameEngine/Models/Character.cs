@@ -81,6 +81,11 @@ public sealed class Character : GameEntity
     }
 
     /// <summary>
+    /// Clears all material stacks from the bag.
+    /// </summary>
+    public void ClearMaterialBag() => _materialBag.Clear();
+
+    /// <summary>
     /// Converts this gameplay character to the minimal CharacterInstance used by items validation.
     /// </summary>
     public CharacterInstance ToItemsCharacter()

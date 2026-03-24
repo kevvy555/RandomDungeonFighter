@@ -42,8 +42,7 @@ public sealed class InventoryPopupPanel
     private const float ListWidthPct = 0.68f;
     private const float Pad = 16f;
     private const float SectionGap = 10f;
-    private const float IconSize = 64f;
-    private const float RowHeight = 36f;
+    private const float IconSize = 128f;
     private const float AttrIconSize = 14f;
 
     // ── UI roots ────────────────────────────────────────────────────
@@ -57,11 +56,14 @@ public sealed class InventoryPopupPanel
 
     // Content panels
     private Table? _summaryPanel;
-    private Table? _listTable;
-    private ScrollPane? _listScroll;
+    private InventoryTableComponent<MaterialStack>? _materialTable;
+    private InventoryTableComponent<ItemInstance>? _itemTable;
 
     // Right column (list + buttons) outer container
     private Table? _rightColumn;
+    private Table? _listOuter;
+    private Table? _materialTableRoot;
+    private Table? _itemTableRoot;
 
     // Summary labels
     private Image? _previewImage;
@@ -69,7 +71,7 @@ public sealed class InventoryPopupPanel
     private FancyLabel? _summaryName;
     private FancyLabel? _summaryCategory;
     private FancyLabel? _summaryEquipped;
-    private readonly FancyLabel?[] _attrValues = new FancyLabel?[10];
+    private Table? _attrContainer;
 
     // Action buttons
     private AtlasTextButton? _btnDelete;
@@ -80,7 +82,6 @@ public sealed class InventoryPopupPanel
     private EntityId? _selectedItemId;
     private int _selectedMaterialIndex = -1;
     private ItemCategory? _selectedCategory;
-    private Button? _selectedRow;
 
     // Cached data
     private IReadOnlyList<ItemInstance> _cachedItems = Array.Empty<ItemInstance>();
@@ -90,32 +91,38 @@ public sealed class InventoryPopupPanel
     // ── Colours ─────────────────────────────────────────────────────
     private static readonly Color GoldColor = new(255, 215, 0);
     private static readonly Color ActiveFilterBg = new(80, 70, 50);
-    private static readonly Color SelectedRowBg = new(70, 60, 45);
-    private static readonly Color HoverRowBg = new(55, 48, 38);
     private static readonly Color EquippedColor = Color.LimeGreen;
     private static readonly Color DimText = new(160, 155, 140);
     private static readonly Color AttrLabelColor = new(180, 175, 160);
     private static readonly Color AttrValueColor = Color.White;
     private static readonly Color IconPlaceholderColor = new(60, 55, 45);
 
-    // Attribute display order + unique color icons
-    private static readonly (string Label, Color IconColor)[] AttrDefs =
+    // Item attributes shown when an Item is selected
+    private static readonly (string Label, Color IconColor)[] ItemAttrDefs =
     {
-        ("Durability",          new Color(180, 60, 60)),
-        ("Density",             new Color(120, 100, 70)),
-        ("Structural Strength", new Color(90, 140, 200)),
-        ("Flexibility",         new Color(100, 200, 120)),
-        ("Damage Potential",    new Color(220, 80, 40)),
+        ("Damage Potential",    new Color(220, 80,  40)),
         ("Attack Speed",        new Color(200, 200, 60)),
         ("Assembly Quality",    new Color(160, 120, 200)),
-        ("Material Quality",    new Color(80, 180, 180)),
-        ("Instability",         new Color(200, 60, 180)),
+        ("Material Quality",    new Color(80,  180, 180)),
+        ("Durability",          new Color(180, 60,  60)),
         ("Weight",              new Color(140, 140, 140)),
     };
 
-    // Row background drawable (same as ProcessingScene)
-    private NinePatchDrawable? _headerBackground;
-    private SpriteDrawable? _rowBackground;
+    // Material attributes shown when a Material is selected
+    private static readonly (string Label, Color IconColor)[] MaterialAttrDefs =
+    {
+        ("Durability",           new Color(180, 60,  60)),
+        ("Density",              new Color(120, 100, 70)),
+        ("Structural Strength",  new Color(90,  140, 200)),
+        ("Flexibility",          new Color(100, 200, 120)),
+        ("Magical Affinity",     new Color(160, 80,  220)),
+        ("Magical Conductivity", new Color(80,  160, 220)),
+        ("Stability",            new Color(60,  200, 160)),
+        ("Inherent Essence",     new Color(220, 180, 60)),
+        ("Purity",               new Color(200, 200, 200)),
+        ("Instability",          new Color(200, 60,  180)),
+        ("Weight",               new Color(140, 140, 140)),
+    };
 
     // Sprite cache for item part textures
     private readonly Dictionary<string, Texture2D> _spriteTextureCache = new();
@@ -146,11 +153,6 @@ public sealed class InventoryPopupPanel
 
     public void AddToStage(Stage stage)
     {
-        _headerBackground = UIDrawableManager.GetNineSlice(
-            "Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBar84px", 3, 3, 3, 3);
-        _rowBackground = UIDrawableManager.GetSpriteDrawable(
-            "Content/Images/UI/ForgeAtlas.atlas", "SelectionRowBarNoBorder");
-
         var screenW = Screen.Width;
         var screenH = Screen.Height;
         var popupW = screenW * PopupWidthPct;
@@ -224,10 +226,10 @@ public sealed class InventoryPopupPanel
         var summaryW = contentW * SummaryWidthPct;
         var listW = contentW * ListWidthPct;
 
-        // ── LEFT: Summary panel with WrapWithHeader ──
+        // ── LEFT: Summary panel with plain border ──
         _summaryPanel = new Table();
         _summaryPanel.Top().Left();
-        _summaryPanel.Pad(Pad).PadTop(Pad + 16);
+        _summaryPanel.Pad(Pad).PadTop(Pad);
 
         var summaryBorder = UIDrawableManager.GetNineSlice(
             "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
@@ -244,10 +246,7 @@ public sealed class InventoryPopupPanel
 
         BuildSummaryContent(_summaryPanel);
 
-        // Wrap summary with overlapping header bar
-        var summaryStack = WrapWithHeader(_summaryPanel, "Item Summary");
-
-        var summaryScroll = new ScrollPane(summaryStack, _skin);
+        var summaryScroll = new ScrollPane(_summaryPanel, _skin);
         summaryScroll.SetFadeScrollBars(true);
         summaryScroll.SetScrollingDisabled(true, false);
 
@@ -258,6 +257,43 @@ public sealed class InventoryPopupPanel
         // Filter row at top of right column
         BuildFilterRow(_rightColumn);
         _rightColumn.Row().SetPadTop(SectionGap);
+
+        // Material table
+        var materialColumns = new ColumnDefinition<MaterialStack>[]
+        {
+            new("Name",   120, s => GetMaterialDisplayName(s.MaterialId), s => (IComparable)GetMaterialDisplayName(s.MaterialId)),
+            new("Amount", 80,  s => $"{s.Quantity:F1}",                   s => (IComparable)s.Quantity),
+        };
+        _materialTable = new InventoryTableComponent<MaterialStack>(materialColumns, _skin);
+        _materialTable.OnItemSelected += stack =>
+        {
+            var idx = -1;
+            for (var i = 0; i < _cachedMaterials.Count; i++)
+                if (ReferenceEquals(_cachedMaterials[i], stack) || _cachedMaterials[i] == stack) { idx = i; break; }
+            _selectedMaterialIndex = idx;
+            _selectedItemId = null;
+            _selectedCategory = ItemCategory.Material;
+            _itemTable?.ClearSelection();
+            RefreshSummary();
+            RefreshButtonStates();
+        };
+
+        // Item table
+        var itemColumns = new ColumnDefinition<ItemInstance>[]
+        {
+            new("Name",   160, item => BuildItemDisplayName(item), item => (IComparable)BuildItemDisplayName(item)),
+            new("Weight", 80,  item => GetItemWeightText(item),    null),
+        };
+        _itemTable = new InventoryTableComponent<ItemInstance>(itemColumns, _skin);
+        _itemTable.OnItemSelected += item =>
+        {
+            _selectedItemId = item.ItemId;
+            _selectedMaterialIndex = -1;
+            _selectedCategory = ItemCategory.Item;
+            _materialTable?.ClearSelection();
+            RefreshSummary();
+            RefreshButtonStates();
+        };
 
         // List area with 9-slice border
         var listOuter = new Table();
@@ -277,15 +313,16 @@ public sealed class InventoryPopupPanel
             listOuter.SetBackground(new PrimitiveDrawable(new Color(30, 27, 22)));
         }
 
-        _listTable = new Table();
-        _listTable.Top().Left();
+        // Build both table UIs once so their _tableContainer is initialised.
+        // We swap which one is visible in RefreshList via ClearChildren + re-add.
+        _materialTableRoot = _materialTable.Build();
+        _itemTableRoot     = _itemTable.Build();
 
-        _listScroll = new ScrollPane(_listTable, _skin);
-        _listScroll.SetFadeScrollBars(false);
-        _listScroll.SetScrollingDisabled(true, false);
-
-        listOuter.Add(_listScroll).Expand().Fill().Top();
+        // Start with material table visible
+        listOuter.Add(_materialTableRoot).Expand().Fill().Top();
         _rightColumn.Add(listOuter).Expand().Fill().Top();
+
+        _listOuter = listOuter;
         _rightColumn.Row().SetPadTop(SectionGap);
 
         // Action buttons below the list
@@ -297,16 +334,26 @@ public sealed class InventoryPopupPanel
 
     private void BuildSummaryContent(Table panel)
     {
-        // Preview image area
+        // Preview image area with 9-slice border and 15% padding
         _iconArea = new Table();
-        _iconArea.SetBackground(new PrimitiveDrawable(IconPlaceholderColor));
+        var iconBorder = UIDrawableManager.GetNineSlice(
+            "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
+        if (iconBorder != null)
+        {
+            iconBorder.MinWidth = 0;
+            iconBorder.MinHeight = 0;
+            _iconArea.SetBackground(iconBorder);
+        }
 
         _previewImage = new Image((Nez.UI.IDrawable)null, Scaling.Fit);
+        var imgPad = IconSize * 0.15f;
         _iconArea.Add(_previewImage).SetMinWidth(IconSize).SetMinHeight(IconSize)
-            .SetMaxWidth(IconSize).SetMaxHeight(IconSize).Center().Expand();
+            .SetMaxWidth(IconSize).SetMaxHeight(IconSize).Center().Expand()
+            .Pad(imgPad);
 
-        panel.Add(_iconArea).SetMinWidth(IconSize + 8).SetMinHeight(IconSize + 8)
-            .SetMaxWidth(IconSize + 8).SetMaxHeight(IconSize + 8).Center();
+        var totalIconSize = IconSize + (imgPad * 2) + 8;
+        panel.Add(_iconArea).SetMinWidth(totalIconSize).SetMinHeight(totalIconSize)
+            .SetMaxWidth(totalIconSize).SetMaxHeight(totalIconSize).Center();
         panel.Row().SetPadTop(8);
 
         // Item name
@@ -327,31 +374,11 @@ public sealed class InventoryPopupPanel
         panel.Add(_summaryEquipped).Left().SetExpandX().SetPadRight(Pad);
         panel.Row().SetPadTop(SectionGap);
 
-        // Attribute rows with colored icon square + label + value
-        for (var i = 0; i < AttrDefs.Length; i++)
-        {
-            var (attrLabel, iconColor) = AttrDefs[i];
-
-            var row = new Table();
-            row.Left();
-
-            var iconSquare = new Table();
-            iconSquare.SetBackground(new PrimitiveDrawable(iconColor));
-            row.Add(iconSquare).SetMinWidth(AttrIconSize).SetMinHeight(AttrIconSize)
-                .SetMaxWidth(AttrIconSize).SetMaxHeight(AttrIconSize).SetPadRight(6);
-
-            var lbl = new FancyLabel(attrLabel, _skin);
-            lbl.SetFontColor(AttrLabelColor);
-            row.Add(lbl).Left().SetExpandX();
-
-            var val = new FancyLabel("N/A", _skin);
-            val.SetFontColor(AttrValueColor);
-            _attrValues[i] = val;
-            row.Add(val).Right().SetPadRight(Pad);
-
-            panel.Add(row).SetExpandX().SetFillX().SetPadRight(Pad / 2);
-            panel.Row().SetPadTop(3);
-        }
+        // Dynamic attribute container — rebuilt when selection changes
+        _attrContainer = new Table();
+        _attrContainer.Top().Left();
+        panel.Add(_attrContainer).SetExpandX().SetFillX();
+        panel.Row();
     }
 
     private void BuildFilterRow(Table parent)
@@ -391,40 +418,7 @@ public sealed class InventoryPopupPanel
         parent.Add(row).Center().SetExpandX();
     }
 
-    /// <summary>
-    /// Wraps a panel in a Stack with an overlapping header bar (same pattern as ProcessingScene).
-    /// </summary>
-    private Stack WrapWithHeader(Table panel, string title)
-    {
-        var stack = new Stack();
-        stack.Add(panel);
 
-        var headerOverlay = new Table();
-        headerOverlay.Top();
-
-        for (var i = 0; i < 8; i++)
-            headerOverlay.Add(new Table()).SetExpandX().SetMinHeight(0).SetMaxHeight(0);
-        headerOverlay.Row();
-
-        var bg = UIDrawableManager.GetNineSlice(
-            "Content/Images/UI/ForgeAtlas.atlas", "DropDownListNormal", 6, 6, 6, 6);
-        if (bg != null) bg.MinHeight = 30;
-
-        var headerBar = new Table();
-        if (bg != null) headerBar.SetBackground(bg);
-
-        var headerLabel = new FancyLabel(title, _skin);
-        headerLabel.SetFontColor(GoldColor);
-        headerBar.Add(headerLabel).Center().Expand();
-
-        headerOverlay.Add(new Table()).SetMinHeight(30);
-        headerOverlay.Add(headerBar).SetColspan(6).SetMinHeight(30).SetMaxHeight(30).Fill();
-        headerOverlay.Add(new Table()).SetMinHeight(30);
-
-        stack.Add(headerOverlay);
-
-        return stack;
-    }
 
     // ════════════════════════════════════════════════════════════════
     //  FILTER
@@ -459,16 +453,19 @@ public sealed class InventoryPopupPanel
     {
         if (btn == null) return;
         var style = btn.GetStyle();
+        var hoverBg = UIDrawableManager.GetNineSlice(_forgeAtlas, "ButtonHover2", 20, 20, 15, 15);
+        style.Over = hoverBg;
+
         if (active)
         {
             var activeBg = new PrimitiveDrawable(ActiveFilterBg);
             activeBg.MinWidth = 0;
             activeBg.MinHeight = 0;
-            style.Over = activeBg;
+            style.Up = activeBg;
         }
         else
         {
-            style.Over = UIDrawableManager.GetNineSlice(_forgeAtlas, "ButtonHover2", 20, 20, 15, 15);
+            style.Up = UIDrawableManager.GetNineSlice(_forgeAtlas, "NotClickedButton2", 20, 20, 15, 15);
         }
         btn.SetStyle(style);
     }
@@ -499,260 +496,42 @@ public sealed class InventoryPopupPanel
 
     private void RefreshList()
     {
-        if (_listTable == null) return;
-        _listTable.Clear();
-        _selectedRow = null;
+        if (_materialTable == null || _itemTable == null || _listOuter == null) return;
+        if (_materialTableRoot == null || _itemTableRoot == null) return;
 
+        _listOuter.ClearChildren();
         if (_activeFilter == ItemCategory.Material)
         {
-            if (_cachedMaterials.Count > 0)
-            {
-                AddMaterialColumnHeaders();
-
-                for (var i = 0; i < _cachedMaterials.Count; i++)
-                {
-                    AddMaterialRow(_cachedMaterials[i], i);
-                    AddRowSeparator();
-                }
-            }
-            else
-            {
-                AddEmptyMessage("No materials in inventory");
-            }
+            _materialTable.SetItems(_cachedMaterials);   // updates rows in the existing UI tree
+            _listOuter.Add(_materialTableRoot).Expand().Fill().Top();
         }
         else
         {
-            if (_cachedItems.Count > 0)
-            {
-                AddItemColumnHeaders();
-
-                foreach (var item in _cachedItems)
-                {
-                    AddItemRow(item);
-                    AddRowSeparator();
-                }
-            }
-            else
-            {
-                AddEmptyMessage("No items in inventory");
-            }
+            _itemTable.SetItems(_cachedItems);           // updates rows in the existing UI tree
+            _listOuter.Add(_itemTableRoot).Expand().Fill().Top();
         }
     }
 
-    private void AddEmptyMessage(string text)
+    private string GetItemWeightText(ItemInstance item)
     {
-        var emptyLabel = new FancyLabel(text, _skin);
-        emptyLabel.SetFontColor(DimText);
-        _listTable!.Add(emptyLabel).Left().SetPadTop(20).SetPadLeft(8);
-        _listTable.Row();
-    }
-
-    /// <summary>
-    /// Material columns: Name | Weight | Amount
-    /// </summary>
-    private void AddMaterialColumnHeaders()
-    {
-        var headerRow = new Table();
-        headerRow.SetHeight(15);
-        if (_headerBackground != null)
-            headerRow.SetBackground(_headerBackground);
-
-        AddHeaderCell(headerRow, "Name", 0.50f);
-        AddVerticalSeparator(headerRow);
-        AddHeaderCell(headerRow, "Weight", 0.25f);
-        AddVerticalSeparator(headerRow);
-        AddHeaderCell(headerRow, "Amount", 0.25f);
-
-        _listTable!.Add(headerRow).Fill().SetExpandX();
-        _listTable.Row();
-
-        var sep = new Table();
-        sep.SetBackground(new PrimitiveDrawable(Color.Black));
-        _listTable.Add(sep).Fill().SetExpandX();
-        _listTable.Row().SetMinHeight(2);
-    }
-
-    /// <summary>
-    /// Item columns: Name | Weight
-    /// </summary>
-    private void AddItemColumnHeaders()
-    {
-        var headerRow = new Table();
-        headerRow.SetHeight(15);
-        if (_headerBackground != null)
-            headerRow.SetBackground(_headerBackground);
-
-        AddHeaderCell(headerRow, "Name", 0.65f);
-        AddVerticalSeparator(headerRow);
-        AddHeaderCell(headerRow, "Weight", 0.35f);
-
-        _listTable!.Add(headerRow).Fill().SetExpandX();
-        _listTable.Row();
-
-        var sep = new Table();
-        sep.SetBackground(new PrimitiveDrawable(Color.Black));
-        _listTable.Add(sep).Fill().SetExpandX();
-        _listTable.Row().SetMinHeight(2);
-    }
-
-    private void AddHeaderCell(Table row, string label, float widthPct)
-    {
-        var cellTable = new Table();
-        var headerLabel = new FancyLabel(label, _skin);
-        headerLabel.SetFontColor(GoldColor);
-        cellTable.Add(headerLabel).Expand().Fill();
-        row.Add(cellTable).Expand().Fill().SetMinHeight(15);
-    }
-
-    private static void AddVerticalSeparator(Table row)
-    {
-        var separator = new Table();
-        separator.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
-        row.Add(separator).Width(1);
-    }
-
-    private void AddRowSeparator()
-    {
-        var separatorRow = new Table();
-        separatorRow.SetBackground(new PrimitiveDrawable(new Color(220, 220, 220, 120)));
-        _listTable!.Add(separatorRow).Fill().SetMinHeight(1).SetMaxHeight(1).SetExpandX();
-        _listTable.Row().SetMinHeight(1).SetMaxHeight(1).SetPadTop(0).SetPadBottom(0);
-    }
-
-    private void AddMaterialRow(MaterialStack stack, int index)
-    {
-        var isSelected = _selectedCategory == ItemCategory.Material && _selectedMaterialIndex == index;
-        var rowStyle = new ButtonStyle
-        {
-            Up = isSelected && _rowBackground != null ? (Nez.UI.IDrawable)_rowBackground : new PrimitiveDrawable(Color.Transparent),
-            Over = new PrimitiveDrawable(HoverRowBg)
-        };
-        var row = new Button(rowStyle);
-        row.Left();
-
-        // Name column
-        var matName = GetMaterialDisplayName(stack.MaterialId);
-        var nameLabel = new FancyLabel(matName, _skin);
-        nameLabel.SetFontColor(Color.White);
-        row.Add(nameLabel).Left().SetExpandX();
-        AddVerticalSeparator(row);
-
-        // Weight column (N/A for raw materials)
-        var weightLabel = new FancyLabel("N/A", _skin);
-        weightLabel.SetFontColor(DimText);
-        row.Add(weightLabel).Left().SetExpandX();
-        AddVerticalSeparator(row);
-
-        // Amount column
-        var amountLabel = new FancyLabel($"{stack.Quantity:F1}", _skin);
-        amountLabel.SetFontColor(DimText);
-        row.Add(amountLabel).Left().SetExpandX();
-
-        var capturedIndex = index;
-        row.OnClicked += _ => SelectMaterial(capturedIndex, row);
-
-        _listTable!.Add(row).Left().SetExpandX().SetFillX()
-            .SetMinHeight(RowHeight).SetMaxHeight(RowHeight);
-        _listTable.Row().SetMinHeight((int)RowHeight).SetMaxHeight((int)RowHeight);
-
-        if (isSelected) _selectedRow = row;
-    }
-
-    private void AddItemRow(ItemInstance item)
-    {
-        var isEquipped = _equippedMainHand.HasValue && _equippedMainHand.Value == item.ItemId;
-        var isSelected = _selectedCategory == ItemCategory.Item && _selectedItemId.HasValue && _selectedItemId.Value == item.ItemId;
-        var rowStyle = new ButtonStyle
-        {
-            Up = isSelected && _rowBackground != null ? (Nez.UI.IDrawable)_rowBackground : new PrimitiveDrawable(Color.Transparent),
-            Over = new PrimitiveDrawable(HoverRowBg)
-        };
-        var row = new Button(rowStyle);
-        row.Left();
-
-        // Name column (with equipped indicator)
-        var displayName = BuildItemDisplayName(item);
-        if (isEquipped) displayName = $"[E] {displayName}";
-        var nameLabel = new FancyLabel(displayName, _skin);
-        nameLabel.SetFontColor(isEquipped ? EquippedColor : Color.White);
-        row.Add(nameLabel).Left().SetExpandX();
-        AddVerticalSeparator(row);
-
-        // Weight column
-        var weightText = "N/A";
-        if (_derivedStatsService != null && _definitionStore != null)
-        {
-            var character = _characterService.GetCurrentCharacter();
-            var wielder = character?.ToItemsCharacter();
-            var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
-            if (stats != null)
-                weightText = $"{stats.TotalMass:F2} kg";
-        }
-        var weightLabel = new FancyLabel(weightText, _skin);
-        weightLabel.SetFontColor(DimText);
-        row.Add(weightLabel).Left().SetExpandX();
-
-        var capturedId = item.ItemId;
-        row.OnClicked += _ => SelectItem(capturedId, row);
-
-        _listTable!.Add(row).Left().SetExpandX().SetFillX()
-            .SetMinHeight(RowHeight).SetMaxHeight(RowHeight);
-        _listTable.Row().SetMinHeight((int)RowHeight).SetMaxHeight((int)RowHeight);
-
-        if (isSelected) _selectedRow = row;
+        if (_derivedStatsService == null || _definitionStore == null) return "N/A";
+        var character = _characterService.GetCurrentCharacter();
+        var wielder = character?.ToItemsCharacter();
+        var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
+        return stats != null ? $"{stats.TotalMass:F2} kg" : "N/A";
     }
 
     // ════════════════════════════════════════════════════════════════
     //  SELECTION
     // ════════════════════════════════════════════════════════════════
 
-    private void SelectItem(EntityId itemId, Button row)
-    {
-        ClearRowHighlight();
-        _selectedItemId = itemId;
-        _selectedMaterialIndex = -1;
-        _selectedCategory = ItemCategory.Item;
-        _selectedRow = row;
-        var style = row.GetStyle();
-        style.Up = _rowBackground != null ? (Nez.UI.IDrawable)_rowBackground : new PrimitiveDrawable(SelectedRowBg);
-        row.SetStyle(style);
-
-        RefreshSummary();
-        RefreshButtonStates();
-    }
-
-    private void SelectMaterial(int index, Button row)
-    {
-        ClearRowHighlight();
-        _selectedItemId = null;
-        _selectedMaterialIndex = index;
-        _selectedCategory = ItemCategory.Material;
-        _selectedRow = row;
-        var style = row.GetStyle();
-        style.Up = _rowBackground != null ? (Nez.UI.IDrawable)_rowBackground : new PrimitiveDrawable(SelectedRowBg);
-        row.SetStyle(style);
-
-        RefreshSummary();
-        RefreshButtonStates();
-    }
-
     private void ClearSelection()
     {
-        ClearRowHighlight();
         _selectedItemId = null;
         _selectedMaterialIndex = -1;
         _selectedCategory = null;
-        _selectedRow = null;
-    }
-
-    private void ClearRowHighlight()
-    {
-        if (_selectedRow != null)
-        {
-            var style = _selectedRow.GetStyle();
-            style.Up = new PrimitiveDrawable(Color.Transparent);
-            _selectedRow.SetStyle(style);
-        }
+        _materialTable?.ClearSelection();
+        _itemTable?.ClearSelection();
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -776,13 +555,9 @@ public sealed class InventoryPopupPanel
         _summaryCategory?.SetText("");
         _summaryEquipped?.SetText("");
         _previewImage?.SetDrawable(null);
-        _iconArea?.SetBackground(new PrimitiveDrawable(IconPlaceholderColor));
 
-        for (var i = 0; i < _attrValues.Length; i++)
-        {
-            _attrValues[i]?.SetText("N/A");
-            _attrValues[i]?.SetFontColor(AttrValueColor);
-        }
+        // Hide all attribute rows when nothing is selected
+        _attrContainer?.ClearChildren();
     }
 
     private void RefreshItemSummary()
@@ -811,41 +586,21 @@ public sealed class InventoryPopupPanel
             stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
         }
 
-        // Get root part material properties
-        EffectiveMaterialProps? matProps = null;
-        if (_definitionStore != null && item.Parts.TryGetValue(item.RootPartId, out var rootPart))
-        {
-            if (!string.IsNullOrEmpty(rootPart.MaterialId.Value) &&
-                _definitionStore.TryGetMaterial(rootPart.MaterialId, out var matDef))
-            {
-                matProps = new EffectiveMaterialProps(
-                    matDef.BaseProps.Density,
-                    matDef.BaseProps.StructuralStrength,
-                    matDef.BaseProps.Durability,
-                    matDef.BaseProps.Flexibility,
-                    matDef.BaseProps.MagicalAffinity,
-                    matDef.BaseProps.MagicalConductivity,
-                    matDef.BaseProps.Stability,
-                    matDef.BaseProps.InherentEssence);
-            }
-        }
-
         var durability = item.Parts.TryGetValue(item.RootPartId, out var rp) ? rp.Durability.Current01 : 0.0;
-        SetAttr(0, $"{durability:P0}");
-        SetAttr(1, matProps != null ? $"{matProps.Density:F1}" : "N/A");
-        SetAttr(2, matProps != null ? $"{matProps.StructuralStrength:F1}" : "N/A");
-        SetAttr(3, matProps != null ? $"{matProps.Flexibility:F1}" : "N/A");
-        SetAttr(4, stats != null ? $"{stats.DamagePotential:F1}" : "N/A");
-        SetAttr(5, stats != null ? $"{stats.AttackSpeedFactor:F2}" : "N/A");
-
         var aq = item.Parts.TryGetValue(item.RootPartId, out var aqPart) ? aqPart.AQ : 0;
-        SetAttr(6, $"{aq}");
-
         var mq = item.Parts.TryGetValue(item.RootPartId, out var mqPart) ? mqPart.MQ : 0;
-        SetAttr(7, $"{mq}");
 
-        SetAttr(8, stats != null ? $"{stats.InstabilityRiskIndicator}" : "N/A");
-        SetAttr(9, stats != null ? $"{stats.TotalMass:F2} kg" : "N/A");
+        var values = new[]
+        {
+            stats != null ? $"{stats.DamagePotential:F1}" : "N/A",
+            stats != null ? $"{stats.AttackSpeedFactor:F2}" : "N/A",
+            $"{aq}",
+            $"{mq}",
+            $"{durability:P0}",
+            stats != null ? $"{stats.TotalMass:F2} kg" : "N/A",
+        };
+
+        BuildAttrRows(ItemAttrDefs, values);
     }
 
     private void RefreshMaterialSummary()
@@ -872,22 +627,52 @@ public sealed class InventoryPopupPanel
         MaterialDef? matDef = null;
         _definitionStore?.TryGetMaterial(stack.MaterialId, out matDef);
 
-        SetAttr(0, matDef != null ? $"{matDef.BaseProps.Durability:F1}" : "N/A");
-        SetAttr(1, matDef != null ? $"{matDef.BaseProps.Density:F1}" : "N/A");
-        SetAttr(2, matDef != null ? $"{matDef.BaseProps.StructuralStrength:F1}" : "N/A");
-        SetAttr(3, matDef != null ? $"{matDef.BaseProps.Flexibility:F1}" : "N/A");
-        SetAttr(4, "N/A");
-        SetAttr(5, "N/A");
-        SetAttr(6, "N/A");
-        SetAttr(7, $"{stack.MQ}");
-        SetAttr(8, "N/A");
-        SetAttr(9, "N/A");
+        var values = new[]
+        {
+            matDef != null ? $"{matDef.BaseProps.Durability:F1}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.Density:F1}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.StructuralStrength:F1}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.Flexibility:F1}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.MagicalAffinity:F2}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.MagicalConductivity:F2}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.Stability:F1}" : "N/A",
+            matDef != null ? $"{matDef.BaseProps.InherentEssence:F1}" : "N/A",
+            $"{stack.MQ / 100.0:P0}",
+            "N/A",
+            "N/A",
+        };
+
+        BuildAttrRows(MaterialAttrDefs, values);
     }
 
-    private void SetAttr(int index, string value)
+    private void BuildAttrRows((string Label, Color IconColor)[] attrDefs, string[] values)
     {
-        if (index >= 0 && index < _attrValues.Length)
-            _attrValues[index]?.SetText(value);
+        if (_attrContainer == null) return;
+        _attrContainer.ClearChildren();
+
+        for (var i = 0; i < attrDefs.Length; i++)
+        {
+            var (attrLabel, iconColor) = attrDefs[i];
+
+            var row = new Table();
+            row.Left();
+
+            var iconSquare = new Table();
+            iconSquare.SetBackground(new PrimitiveDrawable(iconColor));
+            row.Add(iconSquare).SetMinWidth(AttrIconSize).SetMinHeight(AttrIconSize)
+                .SetMaxWidth(AttrIconSize).SetMaxHeight(AttrIconSize).SetPadRight(6);
+
+            var lbl = new FancyLabel(attrLabel, _skin);
+            lbl.SetFontColor(AttrLabelColor);
+            row.Add(lbl).Left().SetExpandX();
+
+            var val = new FancyLabel(i < values.Length ? values[i] : "N/A", _skin);
+            val.SetFontColor(AttrValueColor);
+            row.Add(val).Right().SetPadRight(Pad);
+
+            _attrContainer.Add(row).SetExpandX().SetFillX().SetPadRight(Pad / 2);
+            _attrContainer.Row().SetPadTop(3);
+        }
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -908,13 +693,11 @@ public sealed class InventoryPopupPanel
             if (texture != null)
             {
                 _previewImage.SetDrawable(new SpriteDrawable(texture));
-                _iconArea?.SetBackground(new PrimitiveDrawable(new Color(40, 38, 32)));
                 return;
             }
         }
 
         _previewImage.SetDrawable(null);
-        _iconArea?.SetBackground(new PrimitiveDrawable(IconPlaceholderColor));
     }
 
     private void SetMaterialPreviewImage(DefinitionId materialId)
@@ -928,13 +711,11 @@ public sealed class InventoryPopupPanel
             if (sprite != null)
             {
                 _previewImage.SetDrawable(new SpriteDrawable(sprite));
-                _iconArea?.SetBackground(new PrimitiveDrawable(new Color(40, 38, 32)));
                 return;
             }
         }
 
         _previewImage.SetDrawable(null);
-        _iconArea?.SetBackground(new PrimitiveDrawable(IconPlaceholderColor));
     }
 
     private Texture2D? LoadSpriteTexture(string assetPath)
