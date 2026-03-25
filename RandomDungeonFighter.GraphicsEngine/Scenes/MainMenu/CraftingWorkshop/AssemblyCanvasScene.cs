@@ -120,6 +120,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Label _sumStaminaRegen;
         private Label _sumLifeforceRegen;
 
+        // Collapsible section row lists (each entry is a two-cell Table row)
+        private readonly List<Element> _sectionGeneralRows    = new();
+        private readonly List<Element> _sectionMagicRows      = new();
+        private readonly List<Element> _sectionAttributeRows  = new();
+        private readonly List<Element> _sectionQualityRows    = new();
+        private readonly List<Element> _sectionWeightRows     = new();
+        private readonly List<Element> _sectionEncumbranceRows = new();
+
         // Canvas rendering
         private CanvasRenderComponent _canvasRenderComponent;
         private Rectangle _canvasRect;
@@ -252,7 +260,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private const int PanelMargin = 10;
         private const int PanelGap = 8;
-        private const int SummaryPanelWidth = 300;
+        private int _summaryPanelWidth; // computed at runtime as 1/3 of screen width
         // Computed in SetupUI:
         private int _leftPanelWidth;
         private int _leftPanelX;
@@ -702,11 +710,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             var screenW = (int)Screen.Size.X;
 
-            // Layout: [Left panel ~2 cols] [Canvas fills middle] [Summary fixed width]
-            _leftPanelWidth = (screenW - (PanelMargin * 2) - (PanelGap * 2) - SummaryPanelWidth) / 3 * 2;
-            _leftPanelX    = PanelMargin;
-            _canvasPanelX  = _leftPanelX + _leftPanelWidth + PanelGap;
-            _summaryPanelX = screenW - PanelMargin - SummaryPanelWidth;
+            // Layout: three equal columns of 33.3% each
+            var totalGap = PanelMargin * 2 + PanelGap * 2;
+            var colW = (screenW - totalGap) / 3;
+            _summaryPanelWidth = colW;
+            _leftPanelWidth    = colW;
+            _leftPanelX        = PanelMargin;
+            _canvasPanelX      = _leftPanelX + _leftPanelWidth + PanelGap;
+            _summaryPanelX     = _canvasPanelX + colW + PanelGap;
 
             // Keep legacy fields populated so SetupCanvas compiles cleanly
             _columnWidth   = _leftPanelWidth / 2;
@@ -998,95 +1009,122 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private void CreateSummaryPanel(Stage stage, Skin skin)
         {
             _summaryPanel = new Table();
-            _summaryPanel.SetSize(SummaryPanelWidth, Screen.Height - 20);
+            _summaryPanel.SetSize(_summaryPanelWidth, Screen.Height - 20);
             _summaryPanel.SetPosition(_summaryPanelX, 10);
             _summaryPanel.SetBackground(new PrimitiveDrawable(new Color(28, 33, 38)));
             _summaryPanel.Top().Left();
             stage.AddElement(_summaryPanel);
 
-            var innerW = SummaryPanelWidth - 20;
             _summaryPanel.Pad(10);
 
-            void SectionHeader(string title)
+            // Column widths: name col and value col each get exactly half the inner width
+            var innerW = _summaryPanelWidth - 20;
+            var colW   = innerW / 2;
+
+            // ── Local helpers ─────────────────────────────────────────
+
+            // Creates a clickable section header that collapses/expands all rows in rowList.
+            void SectionHeader(string title, List<Element> rowList)
             {
-                var lbl = new Label(title, skin);
-                lbl.SetFontScale(1.2f);
-                lbl.SetColor(Color.Yellow);
-                _summaryPanel.Add(lbl).Left().SetColspan(2).SetMaxWidth(innerW);
-                _summaryPanel.Row().SetPadTop(2);
-                var divider = new Container();
-                divider.SetBackground(new PrimitiveDrawable(Color.Gray));
-                _summaryPanel.Add(divider).SetFillX().Height(1).SetColspan(2);
+                var collapsed = false;
+
+                var headerBtn = new TextButton("v  " + title, skin);
+                headerBtn.GetLabel().SetFontScale(1.15f);
+                headerBtn.GetLabel().SetColor(Color.Yellow);
+                headerBtn.SetBackground(new PrimitiveDrawable(new Color(40, 46, 52)));
+
+                headerBtn.OnClicked += _ =>
+                {
+                    collapsed = !collapsed;
+                    var arrow = collapsed ? ">  " : "v  ";
+                    headerBtn.GetLabel().SetText(arrow + title);
+                    foreach (var row in rowList)
+                        row.SetVisible(!collapsed);
+                };
+
+                _summaryPanel.Add(headerBtn).SetFillX().Height(28).SetColspan(2);
                 _summaryPanel.Row().SetPadTop(3);
             }
 
-            Label SummaryRow(string fieldName)
+            // Adds one name/value row, registers it in rowList and returns the value label.
+            Label SummaryRow(string fieldName, List<Element> rowList)
             {
-                _summaryPanel.Add(new Label(fieldName + ":", skin)).Left().SetMaxWidth(innerW / 2);
-                var val = new Label("-", skin);
-                val.SetColor(Color.LightGray);
-                _summaryPanel.Add(val).Right().SetMaxWidth(innerW / 2);
-                _summaryPanel.Row().SetPadTop(2);
-                return val;
+                // Wrap both cells in a single-row Table so we can show/hide the whole row
+                var rowTable = new Table();
+                rowTable.Left();
+
+                var nameLabel = new Label(fieldName + ":", skin);
+                nameLabel.SetColor(Color.LightGray);
+                rowTable.Add(nameLabel).Width(colW).Left();
+
+                var valLabel = new Label("-", skin);
+                valLabel.SetColor(Color.White);
+                rowTable.Add(valLabel).Width(colW).Right();
+
+                _summaryPanel.Add(rowTable).SetFillX().SetColspan(2);
+                _summaryPanel.Row().SetPadTop(1);
+
+                rowList.Add(rowTable);
+                return valLabel;
             }
 
-            // Title
+            // ── Title ─────────────────────────────────────────────────
             var title = new Label("Item Summary", skin);
             title.SetFontScale(1.4f);
             _summaryPanel.Add(title).Left().SetColspan(2);
             _summaryPanel.Row().SetPadTop(8);
 
             // ── General Info ─────────────────────────────────────────
-            SectionHeader("General Info");
-            _sumNumParts           = SummaryRow("Parts");
-            _sumMaxTolerance       = SummaryRow("Max Tolerance");
-            _sumComplexityScore    = SummaryRow("Complexity");
-            _sumInstabilityRisk    = SummaryRow("Instability Risk");
+            SectionHeader("General Info", _sectionGeneralRows);
+            _sumNumParts        = SummaryRow("Parts",            _sectionGeneralRows);
+            _sumMaxTolerance    = SummaryRow("Max Tolerance",    _sectionGeneralRows);
+            _sumComplexityScore = SummaryRow("Complexity",       _sectionGeneralRows);
+            _sumInstabilityRisk = SummaryRow("Instability Risk", _sectionGeneralRows);
 
             // ── Magic ─────────────────────────────────────────────────
-            SectionHeader("Magic");
-            _sumCurrentEnergy         = SummaryRow("Current Energy");
-            _sumMaxEnergy             = SummaryRow("Max Energy");
-            _sumInstabilityLevel      = SummaryRow("Instability Level");
-            _sumMagicDependentJoints  = SummaryRow("Magic Dep. Joints");
-            _sumIsMagicDependent      = SummaryRow("Magic Dependent");
-            _sumPassiveDrainEstimate  = SummaryRow("Passive Drain/Min");
-            _sumMagicalAffinity       = SummaryRow("Magical Affinity");
-            _sumMagicalConductivity   = SummaryRow("Conductivity");
-            _sumInherentEssence       = SummaryRow("Inherent Essence");
+            SectionHeader("Magic", _sectionMagicRows);
+            _sumCurrentEnergy        = SummaryRow("Current Energy",   _sectionMagicRows);
+            _sumMaxEnergy            = SummaryRow("Max Energy",        _sectionMagicRows);
+            _sumInstabilityLevel     = SummaryRow("Instability Level", _sectionMagicRows);
+            _sumMagicDependentJoints = SummaryRow("Magic Dep. Joints",_sectionMagicRows);
+            _sumIsMagicDependent     = SummaryRow("Magic Dependent",   _sectionMagicRows);
+            _sumPassiveDrainEstimate = SummaryRow("Passive Drain/Min", _sectionMagicRows);
+            _sumMagicalAffinity      = SummaryRow("Magical Affinity",  _sectionMagicRows);
+            _sumMagicalConductivity  = SummaryRow("Conductivity",      _sectionMagicRows);
+            _sumInherentEssence      = SummaryRow("Inherent Essence",  _sectionMagicRows);
 
             // ── Attributes ───────────────────────────────────────────
-            SectionHeader("Attributes");
-            _sumDurability            = SummaryRow("Durability");
-            _sumDensity               = SummaryRow("Density");
-            _sumStructuralStrength    = SummaryRow("Str. Strength");
-            _sumFlexibility           = SummaryRow("Flexibility");
-            _sumDamagePotential       = SummaryRow("Damage Potential");
-            _sumAttackSpeedFactor     = SummaryRow("Attack Speed");
-            _sumEstDrainPerHit        = SummaryRow("Est. Drain/Hit");
-            _sumEstPassiveDrainPerMin = SummaryRow("Est. Passive Drain");
+            SectionHeader("Attributes", _sectionAttributeRows);
+            _sumDurability         = SummaryRow("Durability",       _sectionAttributeRows);
+            _sumDensity            = SummaryRow("Density",          _sectionAttributeRows);
+            _sumStructuralStrength = SummaryRow("Str. Strength",    _sectionAttributeRows);
+            _sumFlexibility        = SummaryRow("Flexibility",      _sectionAttributeRows);
+            _sumDamagePotential    = SummaryRow("Damage Potential", _sectionAttributeRows);
+            _sumAttackSpeedFactor  = SummaryRow("Attack Speed",     _sectionAttributeRows);
+            _sumEstDrainPerHit     = SummaryRow("Est. Drain/Hit",   _sectionAttributeRows);
+            _sumEstPassiveDrainPerMin = SummaryRow("Est. Passive Drain", _sectionAttributeRows);
 
             // ── Quality ──────────────────────────────────────────────
-            SectionHeader("Quality");
-            _sumAssemblyQuality = SummaryRow("Assembly Quality");
-            _sumMaterialQuality = SummaryRow("Material Quality");
-            _sumInstability     = SummaryRow("Instability");
-            _sumStability       = SummaryRow("Stability");
+            SectionHeader("Quality", _sectionQualityRows);
+            _sumAssemblyQuality = SummaryRow("Assembly Quality", _sectionQualityRows);
+            _sumMaterialQuality = SummaryRow("Material Quality", _sectionQualityRows);
+            _sumInstability     = SummaryRow("Instability",      _sectionQualityRows);
+            _sumStability       = SummaryRow("Stability",        _sectionQualityRows);
 
             // ── Weight ───────────────────────────────────────────────
-            SectionHeader("Weight");
-            _sumTotalMass          = SummaryRow("Total Mass");
-            _sumCenterOfMass       = SummaryRow("Center of Mass");
-            _sumRotationalInertia  = SummaryRow("Rot. Inertia");
-            _sumHandlingDemand     = SummaryRow("Handling Demand");
+            SectionHeader("Weight", _sectionWeightRows);
+            _sumTotalMass         = SummaryRow("Total Mass",      _sectionWeightRows);
+            _sumCenterOfMass      = SummaryRow("Center of Mass",  _sectionWeightRows);
+            _sumRotationalInertia = SummaryRow("Rot. Inertia",    _sectionWeightRows);
+            _sumHandlingDemand    = SummaryRow("Handling Demand", _sectionWeightRows);
 
             // ── Encumbrance ──────────────────────────────────────────
-            SectionHeader("Encumbrance");
-            _sumTotalCarriedMass    = SummaryRow("Carried Mass");
-            _sumEncumbranceRatio    = SummaryRow("Encumbrance");
-            _sumMovementSpeed       = SummaryRow("Movement Speed");
-            _sumStaminaRegen        = SummaryRow("Stamina Regen");
-            _sumLifeforceRegen      = SummaryRow("Lifeforce Regen");
+            SectionHeader("Encumbrance", _sectionEncumbranceRows);
+            _sumTotalCarriedMass = SummaryRow("Carried Mass",    _sectionEncumbranceRows);
+            _sumEncumbranceRatio = SummaryRow("Encumbrance",     _sectionEncumbranceRows);
+            _sumMovementSpeed    = SummaryRow("Movement Speed",  _sectionEncumbranceRows);
+            _sumStaminaRegen     = SummaryRow("Stamina Regen",   _sectionEncumbranceRows);
+            _sumLifeforceRegen   = SummaryRow("Lifeforce Regen", _sectionEncumbranceRows);
         }
 
         #endregion

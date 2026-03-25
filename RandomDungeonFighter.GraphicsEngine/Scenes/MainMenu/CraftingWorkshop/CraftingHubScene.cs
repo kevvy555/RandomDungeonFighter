@@ -37,9 +37,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private SpriteAtlas _forgeAtlas;
 
-        public override void Initialize()
+        public override void OnStart()
         {
-            base.Initialize();
+            base.OnStart();
 
             InitializeMenuScene();
 

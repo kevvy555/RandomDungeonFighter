@@ -102,10 +102,12 @@ namespace RandomDungeonFighter.GraphicsEngine
                 // Load game definitions from JSON (seed on first run, or re-seed if stale)
                 _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
                 _definitionsDocument = _definitionsStorage.Load();
+                var seedDoc = GameDataSeeder.CreateSeedDocument();
                 if (_definitionsDocument.Materials.Count == 0
-                    || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0))
+                    || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0)
+                    || _definitionsDocument.Recipes.Count < seedDoc.Recipes.Count)
                 {
-                    _definitionsDocument = GameDataSeeder.CreateSeedDocument();
+                    _definitionsDocument = seedDoc;
                     _definitionsStorage.Save(_definitionsDocument);
                 }
                 _definitionStore = new GameDefinitionStore(_definitionsDocument, _partService);
@@ -420,12 +422,54 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)
         {
             System.Diagnostics.Debug.WriteLine("Opening Crafting Hub from gameplay");
+            // All sub-scene "Back" buttons must return to this hub (which itself goes back to the dungeon),
+            // not the main-menu-targeted GoToCraftingHub().
+            void BackToThisHub() => GoToCraftingFromGame(characterId);
+
             Scene = new CraftingHubScene(
-                onCreateNewItem: OnCreateNewItem,
-                onBrowseTemplates: OnBrowseTemplates,
-                onManageMaterials: OnManageMaterials,
-                onBuildParts: OnBuildParts,
-                onForge: OnForge,
+                onCreateNewItem: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Create New Item clicked (from game)");
+                    Scene = new AssemblyCanvasScene(
+                        partService: _partService,
+                        definitionStore: _definitionStore,
+                        assemblyService: _assemblyService,
+                        queryService: _queryService,
+                        snapFacade: _snapFacade,
+                        validationService: _validationService,
+                        initialPart: null,
+                        character: _characterService.GetCurrentCharacter(),
+                        onItemComplete: OnItemComplete,
+                        onBack: BackToThisHub);
+                },
+                onBrowseTemplates: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Browse Templates clicked (from game)");
+                    Scene = new TemplateBrowserScene(
+                        templateStorage: _templateStorage,
+                        onTemplateSelected: t => { System.Diagnostics.Debug.WriteLine($"Template selected: {t.Name}"); BackToThisHub(); },
+                        onBack: BackToThisHub);
+                },
+                onManageMaterials: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Manage Materials clicked (from game)");
+                    Scene = new ProcessingScene(
+                        onBack: BackToThisHub,
+                        defs: _definitionStore,
+                        processingService: _processingService,
+                        character: _characterService.GetCurrentCharacter(),
+                        characterService: _characterService);
+                },
+                onBuildParts: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Build Parts clicked (from game)");
+                    Scene = new PartAuthoringScene(_partService, BackToThisHub);
+                },
+                onForge: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Forge clicked (from game)");
+                    Scene = new ForgeScene(onBack: BackToThisHub);
+                },
                 onBack: () => GoToDungeonGame(characterId));
         }
 

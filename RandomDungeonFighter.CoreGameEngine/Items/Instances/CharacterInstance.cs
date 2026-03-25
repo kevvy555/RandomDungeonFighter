@@ -21,6 +21,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         public double LifeforceMax { get; set; }
         public double LifeforceRegenPerSecond { get; set; }
 
+        // Core: essence (extracted from materials)
+        public double Essence { get; set; }
+
         // Character stats
         public double Strength { get; set; } = 10.0;
         public double Dexterity { get; set; } = 10.0;

@@ -694,7 +694,665 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MaterialId: new DefinitionId("mat_ground_bone"),
                         OutputState: MaterialState.Granular,
                         QuantityMultiplier: 1.0),
-                    MechanicalForceThreshold: 60.0)
+                    MechanicalForceThreshold: 60.0),
+
+                // ══════════════════════════════════════════════════════════════════════
+                // ══  Extraction Recipes (extract essence from materials)  ═════════════
+                // ══════════════════════════════════════════════════════════════════════
+
+                // ── Raw Materials ────────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_iron_ore"),
+                    DisplayName: "Extract Iron Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_iron_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_ore"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_ogre_bone"),
+                    DisplayName: "Extract Ogre Bone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_ogre_bone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_ogre_bone"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_sand"),
+                    DisplayName: "Extract Sand Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_sand"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_sand"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                // ── Metals ───────────────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_iron"),
+                    DisplayName: "Extract Iron Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_iron"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.4),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_steel"),
+                    DisplayName: "Extract Steel Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_steel"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_steel"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.35),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_mithril"),
+                    DisplayName: "Extract Mithril Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_mithril"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_mithril"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.7),
+
+                // ── Organic ──────────────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_wood_oak"),
+                    DisplayName: "Extract Oak Wood Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_wood_oak"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_wood_oak"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_wood_ash"),
+                    DisplayName: "Extract Ash Wood Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_wood_ash"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_wood_ash"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.55),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_leather"),
+                    DisplayName: "Extract Leather Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_leather"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_leather"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                // ── Exotic ───────────────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_dragonbone"),
+                    DisplayName: "Extract Dragon Bone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_dragonbone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_dragonbone"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.75),
+
+                // NOTE: Crystal extraction recipe already exists above (recipe_extract_crystal_essence)
+
+                // ── Processed Materials ──────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_iron_ore"),
+                    DisplayName: "Extract Crushed Iron Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_iron_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_iron_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_iron_ore_powder"),
+                    DisplayName: "Extract Iron Ore Powder Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_iron_ore_powder"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_ore_powder"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_iron_ingot"),
+                    DisplayName: "Extract Iron Ingot Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_iron_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_iron_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.4),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_refined_iron_ingot"),
+                    DisplayName: "Extract Refined Iron Ingot Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_refined_iron_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_refined_iron_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.35),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_slag"),
+                    DisplayName: "Extract Slag Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_slag"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ExtractionEfficiency: 0.2),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_molten_iron"),
+                    DisplayName: "Extract Molten Iron Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_molten_iron"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_iron"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.45),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_pure_iron"),
+                    DisplayName: "Extract Pure Iron Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_pure_iron"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_pure_iron"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                // ── World-Block Materials ────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_granite"),
+                    DisplayName: "Extract Granite Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_granite"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_granite"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.25),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_sandstone"),
+                    DisplayName: "Extract Sandstone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_sandstone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_sandstone"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.2),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_limestone"),
+                    DisplayName: "Extract Limestone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_limestone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_limestone"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_obsidian"),
+                    DisplayName: "Extract Obsidian Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_obsidian"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_obsidian"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_basalt"),
+                    DisplayName: "Extract Basalt Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_basalt"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_basalt"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.25),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_coal"),
+                    DisplayName: "Extract Coal Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_coal"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_coal"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.2),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_copper_ore"),
+                    DisplayName: "Extract Copper Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_copper_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_copper_ore"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_gold_ore"),
+                    DisplayName: "Extract Gold Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_gold_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_gold_ore"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                // ── Soft Ground Materials ────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_dirt"),
+                    DisplayName: "Extract Dirt Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_dirt"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ExtractionEfficiency: 0.15),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_clay"),
+                    DisplayName: "Extract Clay Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_clay"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_clay"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.2),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_gravel"),
+                    DisplayName: "Extract Gravel Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_gravel"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ExtractionEfficiency: 0.1),
+
+                // ── Copper Processing Outputs ────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_copper_ore"),
+                    DisplayName: "Extract Crushed Copper Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_copper_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_copper_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.5),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_molten_copper"),
+                    DisplayName: "Extract Molten Copper Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_molten_copper"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_copper"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.45),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_copper_ingot"),
+                    DisplayName: "Extract Copper Ingot Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_copper_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_copper_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.4),
+
+                // ── Gold Processing Outputs ──────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_gold_ore"),
+                    DisplayName: "Extract Crushed Gold Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_gold_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_gold_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_molten_gold"),
+                    DisplayName: "Extract Molten Gold Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_molten_gold"),
+                    RequiredInputState: MaterialState.Liquid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_molten_gold"),
+                        OutputState: MaterialState.Liquid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.55),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_gold_ingot"),
+                    DisplayName: "Extract Gold Ingot Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_gold_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_gold_ingot"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.55),
+
+                // ── Coal & Bone Processing Outputs ───────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_coke"),
+                    DisplayName: "Extract Coke Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_coke"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ExtractionEfficiency: 0.15),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_ground_bone"),
+                    DisplayName: "Extract Ground Bone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_ground_bone"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_ground_bone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                // ── Iron Impurities ──────────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_iron_impurities"),
+                    DisplayName: "Extract Iron Impurities Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_iron_impurities"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ExtractionEfficiency: 0.1)
             ];
         }
 

@@ -75,6 +75,13 @@ public sealed class GameSession
     public Dictionary<Guid, CelestialBodyState> SphereDigStates { get; } = [];
 
     /// <summary>
+    /// Snapshot of <see cref="GameSessionController"/> mode/position state.
+    /// Populated just before leaving the gameplay scene so the controller
+    /// can be reconstructed at the same position when the scene is re-entered.
+    /// </summary>
+    public ControllerSnapshot? LastControllerSnapshot { get; set; }
+
+    /// <summary>
     /// Returns the <see cref="CelestialBodyState"/> for a given sphere region, or null if not tracked.
     /// </summary>
     public CelestialBodyState? GetDigState(Guid regionId)

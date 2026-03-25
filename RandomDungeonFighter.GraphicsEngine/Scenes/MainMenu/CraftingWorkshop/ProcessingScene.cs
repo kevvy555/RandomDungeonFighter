@@ -102,6 +102,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private double _currentMagic = 0.0;
         private Stage1ProcessResult _lastProcessingResult;
 
+        // Essence display
+        private Label _essenceLabel;
+
         public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null, CharacterService characterService = null)
         {
             _onBack = onBack;
@@ -128,9 +131,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 var defStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
                 var defDoc = defStorage.Load();
-                if (defDoc.Materials.Count == 0)
+                var seedDoc = GameDataSeeder.CreateSeedDocument();
+                if (defDoc.Materials.Count == 0
+                    || defDoc.Recipes.Count < seedDoc.Recipes.Count)
                 {
-                    defDoc = GameDataSeeder.CreateSeedDocument();
+                    defDoc = seedDoc;
                     defStorage.Save(defDoc);
                 }
                 _defs = new GameDefinitionStore(defDoc, new StubPartDefinitionService());
@@ -882,8 +887,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var table = new Table();
             table.Pad(10);
 
-            table.Add().Expand();
-
             var backButtonStyle = baseButtonStyle.Clone();
             backButtonStyle.Font = _font22Style.Font;
             backButtonStyle.FontColor = Color.White;
@@ -896,6 +899,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 _onBack();
             };
             table.Add(backButton).SetMinWidth(100).SetMinHeight(40);
+
+            table.Add().Expand();
+
+            // Essence display at bottom-right
+            var essenceAmount = _character?.Essence ?? 0.0;
+            _essenceLabel = new Label($"Essence: {essenceAmount:F1}", _font22Style);
+            _essenceLabel.SetColor(new Color(180, 120, 255));
+            table.Add(_essenceLabel).Right().SetPadRight(10);
 
             return table;
         }
@@ -1077,7 +1088,23 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             UpdateProcessingQueueDisplay();
 
-            if (result.PrimaryOutput != null)   _materialInventory.Add(result.PrimaryOutput);
+            if (result.PrimaryOutput != null)
+            {
+                // Extraction produces essence energy — add to player instead of inventory
+                if (_currentRecipe.ProcessType == ProcessType.Extraction && result.PrimaryOutput.State == MaterialState.Energy)
+                {
+                    if (_character != null)
+                    {
+                        _character.Essence += result.PrimaryOutput.Quantity;
+                        UpdateEssenceDisplay();
+                        Debug.Log($"[BeginProcessing] Added {result.PrimaryOutput.Quantity:F2} essence to player (total: {_character.Essence:F2})");
+                    }
+                }
+                else
+                {
+                    _materialInventory.Add(result.PrimaryOutput);
+                }
+            }
             if (result.WasteOutput != null)      _materialInventory.Add(result.WasteOutput);
             if (result.ByproductOutput != null)  _materialInventory.Add(result.ByproductOutput);
 
@@ -1133,6 +1160,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             if (_inventoryTableComponent == null) return;
             _inventoryTableComponent.SetItems(_materialInventory);
+        }
+
+        private void UpdateEssenceDisplay()
+        {
+            if (_essenceLabel == null) return;
+            var essenceAmount = _character?.Essence ?? 0.0;
+            _essenceLabel.SetText($"Essence: {essenceAmount:F1}");
         }
 
         private void UpdateProcessingQueueDisplay()

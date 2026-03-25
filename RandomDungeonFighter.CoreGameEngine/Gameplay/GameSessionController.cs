@@ -176,6 +176,89 @@ public sealed class GameSessionController
         World.Player.CollisionRadius = radiusTiles;
     }
 
+    /// <summary>
+    /// Captures the current mode and position state into a <see cref="ControllerSnapshot"/>
+    /// and stores it on <see cref="Session"/> so it survives scene transitions.
+    /// </summary>
+    public void SaveSnapshot()
+    {
+        Session.LastControllerSnapshot = new ControllerSnapshot
+        {
+            SurfaceMode = _surfaceMode,
+            SurfaceModeChecked = _surfaceModeChecked,
+            UndergroundMode = _undergroundMode,
+            SpaceMode = _spaceMode,
+            ZSliceZ = _zSliceZ,
+            SphereTheta = _sphereTheta,
+            SpherePhi = _spherePhi,
+            SurfaceAltitude = _surfaceAltitude,
+            SurfaceCollisionRadius = _surfaceCollisionRadius,
+            UnwrappedPhi = _unwrappedPhi,
+            UnwrappedTheta = _unwrappedTheta,
+            DigEntryTheta = _digEntryTheta,
+            DigEntryPhi = _digEntryPhi,
+            DigEntrySegX = _digEntrySegX,
+            DigEntrySegY = _digEntrySegY,
+            DigEntryCenterTileX = _digEntryCenterTileX,
+            DigEntryCenterTileY = _digEntryCenterTileY,
+            DigEntryZSlice = _digEntryZSlice,
+            DigEntryDepthSign = _digEntryDepthSign,
+            LastDigInwardTiles = _lastDigInwardTiles,
+            DigEntryUnwrappedPhi = _digEntryUnwrappedPhi,
+            DigEntryUnwrappedTheta = _digEntryUnwrappedTheta,
+            SurfaceFracPhi = _surfaceFracPhi,
+            SurfaceFracTheta = _surfaceFracTheta,
+            SpaceX = _spaceX,
+            SpaceY = _spaceY,
+            SpaceZ = _spaceZ,
+            SpaceVX = _spaceVX,
+            SpaceVY = _spaceVY,
+            SpaceVZ = _spaceVZ,
+            PlayerX = World.Player.X,
+            PlayerY = World.Player.Y,
+        };
+    }
+
+    /// <summary>
+    /// Restores mode and position state from a previously saved <see cref="ControllerSnapshot"/>.
+    /// Called during construction when returning to the gameplay scene from a menu.
+    /// </summary>
+    public void RestoreSnapshot(ControllerSnapshot snapshot)
+    {
+        _surfaceMode = snapshot.SurfaceMode;
+        _surfaceModeChecked = snapshot.SurfaceModeChecked;
+        _undergroundMode = snapshot.UndergroundMode;
+        _spaceMode = snapshot.SpaceMode;
+        _zSliceZ = snapshot.ZSliceZ;
+        _sphereTheta = snapshot.SphereTheta;
+        _spherePhi = snapshot.SpherePhi;
+        _surfaceAltitude = snapshot.SurfaceAltitude;
+        _surfaceCollisionRadius = snapshot.SurfaceCollisionRadius;
+        _unwrappedPhi = snapshot.UnwrappedPhi;
+        _unwrappedTheta = snapshot.UnwrappedTheta;
+        _digEntryTheta = snapshot.DigEntryTheta;
+        _digEntryPhi = snapshot.DigEntryPhi;
+        _digEntrySegX = snapshot.DigEntrySegX;
+        _digEntrySegY = snapshot.DigEntrySegY;
+        _digEntryCenterTileX = snapshot.DigEntryCenterTileX;
+        _digEntryCenterTileY = snapshot.DigEntryCenterTileY;
+        _digEntryZSlice = snapshot.DigEntryZSlice;
+        _digEntryDepthSign = snapshot.DigEntryDepthSign;
+        _lastDigInwardTiles = snapshot.LastDigInwardTiles;
+        _digEntryUnwrappedPhi = snapshot.DigEntryUnwrappedPhi;
+        _digEntryUnwrappedTheta = snapshot.DigEntryUnwrappedTheta;
+        _surfaceFracPhi = snapshot.SurfaceFracPhi;
+        _surfaceFracTheta = snapshot.SurfaceFracTheta;
+        _spaceX = snapshot.SpaceX;
+        _spaceY = snapshot.SpaceY;
+        _spaceZ = snapshot.SpaceZ;
+        _spaceVX = snapshot.SpaceVX;
+        _spaceVY = snapshot.SpaceVY;
+        _spaceVZ = snapshot.SpaceVZ;
+        World.Player.X = snapshot.PlayerX;
+        World.Player.Y = snapshot.PlayerY;
+    }
+
     public void Update(InputState input, float deltaSeconds)
     {
         if (!IsPlaying)
@@ -1419,33 +1502,21 @@ public sealed class GameSessionController
         var seg = World.Player.Position.Segment;
         if (!IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ))
         {
-            // Do NOT exit if the player is standing on or adjacent to a dug dungeon tile.
-            // The entrance junction is placed near the sphere edge, so probe tiles ahead
-            // can be outside the sphere even though the player is legitimately inside
-            // the dungeon — especially in the 1–2 tiles immediately past the entrance.
+            // Do NOT exit if the player is heading toward a dug dungeon tile.
+            // Only suppress the exit when the probe tile (the tile ahead in the
+            // movement direction) is itself dug — this keeps the player inside
+            // corridors that extend close to the sphere edge while still allowing
+            // an exit when walking toward the void through a dungeon entrance.
             var size = Session.Config.SegmentSizeTiles;
-            var playerTileX = (int)MathF.Floor(World.Player.X);
-            var playerTileY = (int)MathF.Floor(World.Player.Y);
             var absZ = (long)Math.Round(_zSliceZ * size);
 
             var digState = CurrentDigState;
             if (digState != null)
             {
-                // Check if the probe tile itself is dug — player is heading toward a dungeon tile
                 var probeAbsX = seg.SegX * size + tileX;
                 var probeAbsY = seg.SegY * size + tileY;
                 if (digState.IsDug(probeAbsX, probeAbsY, absZ))
                     return false;
-
-                // Also check 3×3 neighborhood around the player — near entrance/sphere edge
-                for (var ny = -1; ny <= 1; ny++)
-                for (var nx = -1; nx <= 1; nx++)
-                {
-                    var absX = seg.SegX * size + playerTileX + nx;
-                    var absY = seg.SegY * size + playerTileY + ny;
-                    if (digState.IsDug(absX, absY, absZ))
-                        return false;
-                }
             }
 
             return TrySurfaceExit();

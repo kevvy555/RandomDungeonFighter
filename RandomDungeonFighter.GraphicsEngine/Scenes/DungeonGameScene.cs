@@ -203,6 +203,14 @@ public sealed class DungeonGameScene : BaseScene
 
         _sessionController = new GameSessionController(session, _multiplayer);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
+
+        // Restore mode/position state from a previous scene transition (save, crafting, etc.)
+        if (session.LastControllerSnapshot is { } snapshot)
+        {
+            _sessionController.RestoreSnapshot(snapshot);
+            session.LastControllerSnapshot = null;
+        }
+
         _world = _sessionController.World;
 
         SubscribeSpatialEvents();
@@ -278,11 +286,13 @@ public sealed class DungeonGameScene : BaseScene
 
         if (keyboard.IsKeyDown(Keys.O) && _prevKeyboard.IsKeyUp(Keys.O))
         {
+            _sessionController.SaveSnapshot();
             _onOpenCrafting?.Invoke();
         }
 
         if (keyboard.IsKeyDown(Keys.Escape) && _prevKeyboard.IsKeyUp(Keys.Escape))
         {
+            _sessionController.SaveSnapshot();
             _onOpenSaveGame?.Invoke();
         }
 

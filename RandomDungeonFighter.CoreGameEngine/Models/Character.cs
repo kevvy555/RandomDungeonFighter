@@ -29,6 +29,9 @@ public sealed class Character : GameEntity
     public double LifeforceMax { get; set; } = 100.0;
     public double LifeforceRegenPerSecond { get; set; } = 1.0;
 
+    // Items system integration - Essence (extracted from materials)
+    public double Essence { get; set; } = 0.0;
+
     // Items system integration - Encumbrance
     public double CurrentCarryMass { get; set; } = 0.0;
     public double MaxCarryMass { get; set; } = 100.0;
@@ -97,6 +100,7 @@ public sealed class Character : GameEntity
             LifeforceRegenPerSecond = this.LifeforceRegenPerSecond,
             CurrentCarryMass = this.CurrentCarryMass,
             MaxCarryMass = this.MaxCarryMass,
+            Essence = this.Essence,
             Strength = this.Strength,
             Dexterity = this.Dexterity,
             Intelligence = this.Intelligence,
@@ -116,6 +120,7 @@ public sealed class Character : GameEntity
         this.LifeforceRegenPerSecond = itemsChar.LifeforceRegenPerSecond;
         this.CurrentCarryMass = itemsChar.CurrentCarryMass;
         this.MaxCarryMass = itemsChar.MaxCarryMass;
+        this.Essence = itemsChar.Essence;
         this.Strength = itemsChar.Strength;
         this.Dexterity = itemsChar.Dexterity;
         this.Intelligence = itemsChar.Intelligence;
