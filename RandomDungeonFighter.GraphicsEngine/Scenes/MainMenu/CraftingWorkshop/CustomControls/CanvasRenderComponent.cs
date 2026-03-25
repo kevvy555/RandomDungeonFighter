@@ -126,19 +126,26 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
 
         public override void Render(Batcher batcher, Camera camera)
         {
-            batcher.Begin(BlendState.AlphaBlend, Core.DefaultSamplerState, DepthStencilState.None, null);
-
-            DrawCanvas(batcher);
-            DrawParts(batcher);
-            
-            // Only draw anchors and connection indicators if enabled
-            if (_showAnchors)
+            // Clip all canvas drawing to the CanvasRect using the same scissor
+            // stack that the Nez UI system uses (Table.Clip, ScrollPane, etc.).
+            batcher.FlushBatch();
+            if (ScissorStack.PushScissors(CanvasRect))
             {
-                DrawAllConnectionIndicators(batcher);
-                DrawSnapPreview(batcher);
-            }
+                batcher.EnableScissorTest(true);
 
-            batcher.End();
+                DrawCanvas(batcher);
+                DrawParts(batcher);
+
+                if (_showAnchors)
+                {
+                    DrawAllConnectionIndicators(batcher);
+                    DrawSnapPreview(batcher);
+                }
+
+                batcher.FlushBatch();
+                batcher.EnableScissorTest(false);
+                ScissorStack.PopScissors();
+            }
         }
 
         private void DrawCanvas(Batcher batcher)
