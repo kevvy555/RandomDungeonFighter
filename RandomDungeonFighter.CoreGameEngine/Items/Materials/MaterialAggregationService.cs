@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -30,6 +31,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
 
             // Apply quality modifiers (bounded by limits)
             var effective = ApplyQuality(blended, part.MQ, part.AQ, defs.Limits);
+
+            // Apply durability degradation: degraded parts have reduced effective properties.
+            // This automatically flows into stress tolerance, damage potential, handling, etc.
+            effective = ApplyDurabilityScaling(effective, part.Durability.Current01);
 
             return new AggregatedMaterialResult(primary.Id, effective);
         }
@@ -132,6 +137,26 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
                 Stability: props.Stability,
                 InherentEssence: props.InherentEssence
             );
+        }
+
+        /// <summary>
+        /// Scales physical material properties by the part's durability effectiveness factor.
+        /// Degraded parts produce weaker effective properties, which naturally reduces
+        /// joint tolerance, damage potential, and all downstream derived stats.
+        /// Magical properties (affinity, conductivity) are not reduced — magic doesn't wear.
+        /// </summary>
+        private static EffectiveMaterialProps ApplyDurabilityScaling(EffectiveMaterialProps props, double durability01)
+        {
+            var factor = IDurabilityService.EffectivenessFactor(durability01);
+            if (factor >= 1.0)
+                return props;
+
+            return props with
+            {
+                StructuralStrength = props.StructuralStrength * factor,
+                Durability = props.Durability * factor,
+                Flexibility = props.Flexibility * factor
+            };
         }
 
         private static double Normalize(int value, int min, int max)

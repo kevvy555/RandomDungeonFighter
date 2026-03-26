@@ -12,7 +12,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
         double AttackSpeedFactor,
         double EstimatedLifeforceDrainPerHit,
         double EstimatedPassiveDrainPerMinute,
-        int InstabilityRiskIndicator);
+        int InstabilityRiskIndicator,
+        double OverallCondition01,
+        string ConditionLabel);
 
     public sealed record EncumbranceDerived(
         double TotalCarriedMass,

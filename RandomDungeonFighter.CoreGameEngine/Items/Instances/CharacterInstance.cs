@@ -21,6 +21,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         public double LifeforceMax { get; set; }
         public double LifeforceRegenPerSecond { get; set; }
 
+        // Core: stamina integration points
+        public double StaminaCurrent { get; set; }
+        public double StaminaMax { get; set; }
+        public double StaminaRegenPerSecond { get; set; }
+
         // Core: essence (extracted from materials)
         public double Essence { get; set; }
 

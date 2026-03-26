@@ -28,8 +28,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         ItemDerivedStats ComputeDerived(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs);
         EncumbranceDerived ComputeEncumbrance(CharacterInstance character, IEnumerable<ItemInstance> items, IDefinitionStore defs);
 
-        // Combat / stress
+        // Combat / stress (legacy single-service access)
         StressApplyResult ApplyImpact(ItemInstance item, ImpactRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
+
+        // Combat resolution (character-vs-character)
+        AttackResult ResolveAttack(AttackContext ctx, IDefinitionStore defs, IValidationService validation);
+
+        // Combat resolution (universal — IDamageable target)
+        UniversalAttackResult ResolveUniversalAttack(UniversalAttackContext ctx, IDefinitionStore defs);
+
+        // Durability
+        DurabilityWearResult ApplyDurabilityWear(ItemInstance item, DurabilityWearRequest request, IDefinitionStore defs);
+
+        // Stamina
+        bool CanAffordStamina(CharacterInstance character, double amount);
+        void DrainStamina(CharacterInstance character, double amount);
+        void RegenerateStamina(CharacterInstance character, double deltaSeconds);
 
         // Magic tick
         PassiveMagicTickResult TickMagic(ItemInstance item, CharacterInstance wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);

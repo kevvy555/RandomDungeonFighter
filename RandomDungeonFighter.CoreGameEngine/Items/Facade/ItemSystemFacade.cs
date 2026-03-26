@@ -10,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 {
@@ -21,6 +22,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         private readonly IMagicCollapseService _magicTick;
         private readonly IEffectsEngine _effects;
         private readonly IItemSerializer _serializer;
+        private readonly ICombatResolutionService _combat;
+        private readonly IDurabilityService _durability;
+        private readonly IStaminaService _stamina;
 
         public ItemSystemFacade(
             IItemAssemblyService assembly,
@@ -28,7 +32,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             IStructuralStressService stress,
             IMagicCollapseService magicTick,
             IEffectsEngine effects,
-            IItemSerializer serializer)
+            IItemSerializer serializer,
+            ICombatResolutionService combat,
+            IDurabilityService durability,
+            IStaminaService stamina)
         {
             _assembly = assembly;
             _derived = derived;
@@ -36,6 +43,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             _magicTick = magicTick;
             _effects = effects;
             _serializer = serializer;
+            _combat = combat;
+            _durability = durability;
+            _stamina = stamina;
         }
 
         public CreateEmptyItemResult CreateEmptyItem(PartInstance rootPart, SchemaVersion schema, DefinitionVersion defsVersion)
@@ -58,6 +68,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 
         public StressApplyResult ApplyImpact(ItemInstance item, ImpactRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
             => _stress.ApplyImpact(item, request, defs, validation, ctx);
+
+        public AttackResult ResolveAttack(AttackContext ctx, IDefinitionStore defs, IValidationService validation)
+            => _combat.ResolveAttack(ctx, defs, validation);
+
+        public UniversalAttackResult ResolveUniversalAttack(UniversalAttackContext ctx, IDefinitionStore defs)
+            => _combat.ResolveUniversalAttack(ctx, defs);
+
+        public DurabilityWearResult ApplyDurabilityWear(ItemInstance item, DurabilityWearRequest request, IDefinitionStore defs)
+            => _durability.ApplyWear(item, request, defs);
+
+        public bool CanAffordStamina(CharacterInstance character, double amount)
+            => _stamina.CanAfford(character, amount);
+
+        public void DrainStamina(CharacterInstance character, double amount)
+            => _stamina.Drain(character, amount);
+
+        public void RegenerateStamina(CharacterInstance character, double deltaSeconds)
+            => _stamina.Regenerate(character, deltaSeconds);
 
         public PassiveMagicTickResult TickMagic(ItemInstance item, CharacterInstance wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
             => _magicTick.TickPassiveMagic(item, wielder, request, defs, validation, ctx);

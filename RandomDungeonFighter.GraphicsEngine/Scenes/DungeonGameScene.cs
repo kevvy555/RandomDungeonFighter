@@ -6,16 +6,19 @@ using Nez.Sprites;
 using Nez.UI;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Networking;
@@ -84,6 +87,7 @@ public sealed class DungeonGameScene : BaseScene
     private readonly IDefinitionStore? _definitionStore;
     private readonly IDerivedStatsService? _derivedStatsService;
     private readonly MiningDamageService? _miningDamage;
+    private readonly IMiningSwingOrchestrator? _miningOrchestrator;
     private readonly NezInputActionSource _input = new();
 
     private readonly GameSessionController _sessionController;
@@ -183,6 +187,19 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _modeValue;
     private Label? _digCountValue;
 
+    // Resource bars (top-right, always visible)
+    private StatusBar? _staminaBar;
+    private StatusBar? _lifeforceBar;
+    private StatusBar? _encumbranceBar;
+    private StatusBar? _essenceBar;
+    private StatusBar? _weaponOverallBar;
+    private Label? _weaponNameLabel;
+    private Table? _weaponPartsContainer;
+    private readonly List<(StatusBar Bar, Label Label, EntityId PartId)> _weaponPartBars = new();
+
+    // Debug status panel (hidden by default, toggled with F12)
+    private Table? _debugStatusPanel;
+
     public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null)
     {
         _characterService = characterService;
@@ -196,6 +213,9 @@ public sealed class DungeonGameScene : BaseScene
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
         _miningDamage = definitionStore is not null && derivedStatsService is not null
             ? new MiningDamageService(definitionStore, derivedStatsService)
+            : null;
+        _miningOrchestrator = definitionStore is not null && derivedStatsService is not null
+            ? ItemSystemFacadeFactory.CreateMiningOrchestrator(definitionStore, derivedStatsService)
             : null;
 
         var session = GameSessionStore.Current
@@ -274,6 +294,7 @@ public sealed class DungeonGameScene : BaseScene
             if (!_showDebugWindow)
                 _debugViewLayer = -1;
             _debugWindowRoot?.SetVisible(_showDebugWindow);
+            _debugStatusPanel?.SetVisible(_showDebugWindow);
         }
 
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
@@ -319,16 +340,16 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown -= Time.DeltaTime;
                 if (_digCooldown <= 0f)
                 {
-                    var (swingDmg, interval, hasWeapon) = ResolveMiningSwing();
-                    if (!hasWeapon)
+                    var swingCtx = PrepareSwingContext(underground: true);
+                    if (!swingCtx.HasWeapon)
                     {
                         _digCooldown = 0.25f;
                         ShowNoWeaponMessage();
                     }
                     else
                     {
-                        _digCooldown = interval;
-                        _currentDigInterval = interval;
+                        _digCooldown = swingCtx.Interval;
+                        _currentDigInterval = swingCtx.Interval;
                         var clickedUi = false;
                         if (_hudStage is not null)
                         {
@@ -339,9 +360,13 @@ public sealed class DungeonGameScene : BaseScene
 
                         if (!clickedUi && _hoverTile is { } digTarget)
                         {
-                            var oreRes = ResolveOreResistance(digTarget.X, digTarget.Y, underground: true);
-                            var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, swingDmg, oreRes);
-                            HandleMineResult(result, digTarget.X, digTarget.Y);
+                            var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
+                                swingCtx, digTarget.X, digTarget.Y, underground: true);
+                            if (effectiveDmg > 0)
+                            {
+                                var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
+                                HandleMineResult(result, digTarget.X, digTarget.Y);
+                            }
                         }
                     }
                 }
@@ -358,16 +383,16 @@ public sealed class DungeonGameScene : BaseScene
                 _digCooldown -= Time.DeltaTime;
                 if (_digCooldown <= 0f)
                 {
-                    var (swingDmg, interval, hasWeapon) = ResolveMiningSwing();
-                    if (!hasWeapon)
+                    var swingCtx = PrepareSwingContext(underground: false);
+                    if (!swingCtx.HasWeapon)
                     {
                         _digCooldown = 0.25f;
                         ShowNoWeaponMessage();
                     }
                     else
                     {
-                        _digCooldown = interval;
-                        _currentDigInterval = interval;
+                        _digCooldown = swingCtx.Interval;
+                        _currentDigInterval = swingCtx.Interval;
                         var clickedUi = false;
                         if (_hudStage is not null)
                         {
@@ -378,9 +403,13 @@ public sealed class DungeonGameScene : BaseScene
 
                         if (!clickedUi && _hoverTile is { } digTarget)
                         {
-                            var oreRes = ResolveOreResistance(digTarget.X, digTarget.Y, underground: false);
-                            var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, swingDmg, oreRes);
-                            HandleMineResult(result, digTarget.X, digTarget.Y);
+                            var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
+                                swingCtx, digTarget.X, digTarget.Y, underground: false);
+                            if (effectiveDmg > 0)
+                            {
+                                var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
+                                HandleMineResult(result, digTarget.X, digTarget.Y);
+                            }
                         }
                     }
                 }
@@ -526,6 +555,12 @@ public sealed class DungeonGameScene : BaseScene
                     _world = _sessionController.World;
             }
         }
+
+        // Regenerate stamina between swings
+        RegenerateStamina();
+
+        // Regenerate lifeforce by consuming essence
+        RegenerateLifeforce();
 
         UpdateHudLabels();
         UpdateFloatingTexts();
@@ -2202,29 +2237,76 @@ public sealed class DungeonGameScene : BaseScene
         statusPanel.Pad(12);
         statusPanel.Defaults().Left();
 
-        AddStatusRow(statusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
-        AddStatusHeader(statusPanel, "Rendering");
-        AddStatusRow(statusPanel, "F2 - Contours", out _contoursValue);
-        AddStatusRow(statusPanel, "F3 - Mask", out _maskValue);
-        AddStatusRow(statusPanel, "F4 - DistField", out _distFieldValue);
-        AddStatusHeader(statusPanel, "Layers");
-        AddStatusRow(statusPanel, "F5 - Floor", out _floorValue);
-        AddStatusRow(statusPanel, "F6 - IntWalls", out _intWallsValue);
-        AddStatusRow(statusPanel, "F7 - ExtWalls", out _extWallsValue);
-        AddStatusRow(statusPanel, "F8 - Player", out _playerValue);
-        AddStatusRow(statusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
-        AddStatusRow(statusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
-        AddStatusRow(statusPanel, "Segment", out _segmentValue, Color.LightBlue);
-        AddStatusRow(statusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
+        // --- Gameplay info (always visible) ---
         AddStatusRow(statusPanel, "Mode", out _modeValue, Color.Orange);
         AddStatusRow(statusPanel, "Dug", out _digCountValue, Color.SandyBrown);
-        AddStatusHeader(statusPanel, "Controls");
-        AddStatusInfo(statusPanel, "Click to dig/attack");
-        AddStatusInfo(statusPanel, "R/F - Move up/down");
-        AddStatusInfo(statusPanel, "F (surface) - Enter hole");
-        AddStatusInfo(statusPanel, "R (underground) - Exit");
-        AddStatusInfo(statusPanel, "F12 - Toggle debug");
-        AddStatusInfo(statusPanel, "Esc - Back to lobby");
+
+        // --- Resource bars ---
+        AddStatusHeader(statusPanel, "Character");
+
+        _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
+        statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
+        statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _encumbranceBar = new StatusBar(Color.Gray, _fontSmallStyle);
+        statusPanel.Add(_encumbranceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _essenceBar = new StatusBar(new Color(160, 90, 220), _fontSmallStyle);
+        statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(6);
+
+        // --- Weapon condition bars ---
+        AddStatusHeader(statusPanel, "Weapon");
+
+        _weaponNameLabel = new Label("", _fontSmallStyle);
+        _weaponNameLabel.SetFontColor(Color.LightGray);
+        statusPanel.Add(_weaponNameLabel).Left();
+        statusPanel.Row().SetPadTop(2);
+
+        _weaponOverallBar = new StatusBar(Color.LightGreen, _fontSmallStyle);
+        statusPanel.Add(_weaponOverallBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _weaponPartsContainer = new Table();
+        _weaponPartsContainer.Defaults().Left();
+        statusPanel.Add(_weaponPartsContainer).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        // --- Debug info (hidden by default, toggled with F12) ---
+        _debugStatusPanel = new Table();
+        _debugStatusPanel.Defaults().Left();
+        _debugStatusPanel.SetVisible(false);
+
+        AddStatusHeader(_debugStatusPanel, "Map / Debug");
+        AddStatusRow(_debugStatusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
+        AddStatusHeader(_debugStatusPanel, "Rendering");
+        AddStatusRow(_debugStatusPanel, "F2 - Contours", out _contoursValue);
+        AddStatusRow(_debugStatusPanel, "F3 - Mask", out _maskValue);
+        AddStatusRow(_debugStatusPanel, "F4 - DistField", out _distFieldValue);
+        AddStatusHeader(_debugStatusPanel, "Layers");
+        AddStatusRow(_debugStatusPanel, "F5 - Floor", out _floorValue);
+        AddStatusRow(_debugStatusPanel, "F6 - IntWalls", out _intWallsValue);
+        AddStatusRow(_debugStatusPanel, "F7 - ExtWalls", out _extWallsValue);
+        AddStatusRow(_debugStatusPanel, "F8 - Player", out _playerValue);
+        AddStatusRow(_debugStatusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
+        AddStatusRow(_debugStatusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
+        AddStatusRow(_debugStatusPanel, "Segment", out _segmentValue, Color.LightBlue);
+        AddStatusRow(_debugStatusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
+        AddStatusHeader(_debugStatusPanel, "Controls");
+        AddStatusInfo(_debugStatusPanel, "Click to dig/attack");
+        AddStatusInfo(_debugStatusPanel, "R/F - Move up/down");
+        AddStatusInfo(_debugStatusPanel, "F (surface) - Enter hole");
+        AddStatusInfo(_debugStatusPanel, "R (underground) - Exit");
+        AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
+        AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
+
+        statusPanel.Add(_debugStatusPanel).Left();
+        statusPanel.Row();
 
         topRight.Add(statusPanel);
 
@@ -2440,6 +2522,17 @@ public sealed class DungeonGameScene : BaseScene
         // Dig count
         var digState = _sessionController.CurrentDigState;
         _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
+
+        // Stamina display
+        UpdateStaminaHud();
+
+        // Lifeforce, Encumbrance, Essence display
+        UpdateLifeforceHud();
+        UpdateEncumbranceHud();
+        UpdateEssenceHud();
+
+        // Weapon condition display
+        UpdateWeaponConditionHud();
 
         if (_showDebugWindow)
         {
@@ -2817,6 +2910,34 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Regenerates stamina for the current character each frame.
+    /// Regen is paused while the dig cooldown is ticking (swing in progress).
+    /// </summary>
+    private void RegenerateStamina()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null) return;
+
+        // Pause regen during swing cooldown
+        if (_digCooldown > 0f) return;
+
+        var regen = Math.Max(0.0, character.StaminaRegenPerSecond) * Time.DeltaTime;
+        character.StaminaCurrent = Math.Min(character.StaminaMax, character.StaminaCurrent + regen);
+    }
+
+    /// <summary>
+    /// Regenerates lifeforce by consuming essence each frame.
+    /// Lifeforce only regenerates when the character has Essence remaining.
+    /// </summary>
+    private void RegenerateLifeforce()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null) return;
+
+        character.RegenerateLifeforceFromEssence(Time.DeltaTime);
+    }
+
+    /// <summary>
     /// Computes ore resistance for the material at the given hover tile.
     /// Returns 0 if no material can be resolved (falls back to instant dig).
     /// </summary>
@@ -2828,6 +2949,399 @@ public sealed class DungeonGameScene : BaseScene
         if (materialId == default) return 0;
 
         return _miningDamage.ComputeOreResistance(materialId);
+    }
+
+    /// <summary>Pre-resolved weapon context for a mining swing.</summary>
+    private readonly struct SwingContext
+    {
+        public bool HasWeapon { get; init; }
+        public float Interval { get; init; }
+        public double FallbackDamage { get; init; }
+        public Character? Character { get; init; }
+        public ItemInstance? Weapon { get; init; }
+        public CharacterInstance? Wielder { get; init; }
+    }
+
+    /// <summary>
+    /// Resolves weapon/character once per frame so both branches can reuse it.
+    /// Falls back to the old <see cref="ResolveMiningSwing"/> path when the
+    /// orchestrator is not available.
+    /// </summary>
+    private SwingContext PrepareSwingContext(bool underground)
+    {
+        if (_miningDamage is null || _definitionStore is null || _derivedStatsService is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (weaponId is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var wielder = character.ToItemsCharacter();
+        var damage = _miningDamage.ComputeSwingDamage(weapon, wielder);
+        var interval = _miningDamage.ComputeSwingInterval(weapon, wielder);
+
+        return new SwingContext
+        {
+            HasWeapon = true,
+            Interval = interval,
+            FallbackDamage = damage,
+            Character = character,
+            Weapon = weapon,
+            Wielder = wielder
+        };
+    }
+
+    /// <summary>
+    /// Runs the full orchestrated mining swing if available, otherwise falls
+    /// back to the flat damage path. Returns (effectiveDamage, oreResistance).
+    /// Also emits floating text for blocked swings, weapon events, and stamina drain.
+    /// </summary>
+    private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
+        SwingContext ctx, int tileX, int tileY, bool underground)
+    {
+        var oreRes = ResolveOreResistance(tileX, tileY, underground);
+
+        // Fall back to the simple path if orchestrator is not wired
+        if (_miningOrchestrator is null || ctx.Character is null || ctx.Weapon is null || ctx.Wielder is null)
+            return (ctx.FallbackDamage, oreRes);
+
+        var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
+        var hardness = _miningDamage?.GetOreHardness(materialId) ?? 1.0;
+
+        var request = new MiningSwingRequest(
+            ctx.Wielder,
+            ctx.Weapon,
+            materialId,
+            hardness,
+            Tick: Environment.TickCount64);
+
+        var swingResult = _miningOrchestrator.ExecuteSwing(request);
+
+        // --- Write back changes to game-level character and weapon ---
+        ctx.Character.StaminaCurrent = swingResult.UpdatedWielder.StaminaCurrent;
+        ctx.Character.LifeforceCurrent = swingResult.UpdatedWielder.LifeforceCurrent;
+
+        // Write back updated weapon to the item store
+        _characterService.ItemStorage.StoreItem(swingResult.UpdatedWeapon);
+
+        // --- Handle blocked swings ---
+        if (!swingResult.Succeeded)
+        {
+            var blockMsg = swingResult.BlockReason switch
+            {
+                SwingBlockReason.WeaponBroken => "Weapon broken!",
+                SwingBlockReason.HandlingTooLow => "Can't control weapon!",
+                SwingBlockReason.InsufficientStamina => "Too exhausted!",
+                _ => "Can't swing!"
+            };
+            ShowSwingFloatingText(blockMsg, Color.OrangeRed);
+            return (0, oreRes);
+        }
+
+        // --- Weapon condition feedback ---
+        if (swingResult.WeaponBroken)
+        {
+            ShowSwingFloatingText("Weapon broken!", Color.Red);
+        }
+        else if (swingResult.PartsDetached.Count > 0)
+        {
+            ShowSwingFloatingText($"Part detached! ({swingResult.PartsDetached.Count})", Color.Orange);
+        }
+        else if (swingResult.WeaponConditionAfter < 0.25 && swingResult.WeaponConditionBefore >= 0.25)
+        {
+            ShowSwingFloatingText("Weapon critical!", Color.OrangeRed);
+        }
+        else if (swingResult.WeaponConditionAfter < 0.5 && swingResult.WeaponConditionBefore >= 0.5)
+        {
+            ShowSwingFloatingText("Weapon damaged", Color.Yellow);
+        }
+
+        // --- Event-driven feedback (Phase 7.4) ---
+        ProcessSwingEvents(swingResult.Events);
+
+        return (swingResult.EffectiveDamage, oreRes);
+    }
+
+    /// <summary>
+    /// Processes events from a mining swing result and displays floating text
+    /// for notable occurrences (7.4 Mining-Specific Feedback Events).
+    /// </summary>
+    private void ProcessSwingEvents(IReadOnlyList<IGameEvent> events)
+    {
+        foreach (var evt in events)
+        {
+            switch (evt.EventType)
+            {
+                case "PART_SPENT":
+                    ShowSwingFloatingText("Blade dulled!", Color.Orange);
+                    break;
+                case "ITEM_BROKEN":
+                    ShowSwingFloatingText("Weapon broken!", Color.Red);
+                    break;
+                case "JOINT_FAILED":
+                    ShowSwingFloatingText("Part detached!", Color.Orange);
+                    break;
+                case "INSTABILITY_CRITICAL":
+                    ShowSwingFloatingText("Magic unstable!", Color.MediumPurple);
+                    break;
+                case "INSTABILITY_COLLAPSE":
+                    ShowSwingFloatingText("Magic collapsed!", Color.DarkViolet);
+                    break;
+                case "MAGIC_EXHAUSTED":
+                    ShowSwingFloatingText("Magic fading!", Color.MediumPurple);
+                    break;
+                case "CASCADE_DETACH":
+                    ShowSwingFloatingText("Cascade failure!", Color.OrangeRed);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Shows a floating text message near the centre of the screen for swing feedback.
+    /// </summary>
+    private void ShowSwingFloatingText(string message, Color color)
+    {
+        var screenX = Screen.Width * 0.5f;
+        var screenY = Screen.Height * 0.35f;
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = message,
+            Position = new Vector2(screenX, screenY),
+            Lifetime = 1.2f,
+            DriftLeft = _floatingTextLeft
+        });
+        _floatingTextLeft = !_floatingTextLeft;
+    }
+
+    /// <summary>
+    /// Updates the stamina bar with current/max values, colour and flash.
+    /// </summary>
+    private void UpdateStaminaHud()
+    {
+        if (_staminaBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _staminaBar.SetValue(0f).SetLabel("Stamina: -");
+            return;
+        }
+
+        var current = character.StaminaCurrent;
+        var max = character.StaminaMax;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _staminaBar.SetValue(ratio);
+        _staminaBar.SetLabel($"Stamina: {current:F0}/{max:F0}");
+
+        var lowStamina = ratio < 0.25f;
+        _staminaBar.SetFillColor(lowStamina ? Color.Red : Color.Green);
+        _staminaBar.SetFlashing(lowStamina, Color.Red);
+    }
+
+    /// <summary>
+    /// Updates the lifeforce bar (blue), flashes when below 25%.
+    /// </summary>
+    private void UpdateLifeforceHud()
+    {
+        if (_lifeforceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _lifeforceBar.SetValue(0f).SetLabel("Lifeforce: -");
+            return;
+        }
+
+        var current = character.LifeforceCurrent;
+        var max = character.LifeforceMax;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _lifeforceBar.SetValue(ratio);
+        _lifeforceBar.SetLabel($"Lifeforce: {current:F0}/{max:F0}");
+
+        var lowLifeforce = ratio < 0.25f;
+        _lifeforceBar.SetFlashing(lowLifeforce);
+    }
+
+    /// <summary>
+    /// Updates the encumbrance bar (grey). Fills up as carry weight increases.
+    /// </summary>
+    private void UpdateEncumbranceHud()
+    {
+        if (_encumbranceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _encumbranceBar.SetValue(0f).SetLabel("Encumbrance: -");
+            return;
+        }
+
+        var current = character.CurrentCarryMass;
+        var max = character.MaxCarryMass;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _encumbranceBar.SetValue(ratio);
+        _encumbranceBar.SetLabel($"Encumbrance: {current:F0}/{max:F0}");
+    }
+
+    /// <summary>
+    /// Updates the essence bar (purple). Shows accumulated essence pool.
+    /// </summary>
+    private void UpdateEssenceHud()
+    {
+        if (_essenceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _essenceBar.SetValue(0f).SetLabel("Essence: -");
+            return;
+        }
+
+        // Essence has no hard cap — use LifeforceMax as a reference scale
+        // so a "full" bar means enough essence to fully restore lifeforce.
+        var essenceMax = Math.Max(1.0, character.LifeforceMax);
+        var ratio = (float)Math.Min(1.0, character.Essence / essenceMax);
+
+        _essenceBar.SetValue(ratio);
+        _essenceBar.SetLabel($"Essence: {character.Essence:F1}");
+    }
+
+    /// <summary>
+    /// Updates the weapon condition bars: overall + per-part.
+    /// Broken parts/weapons flash red.
+    /// </summary>
+    private void UpdateWeaponConditionHud()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: -");
+            _weaponNameLabel?.SetText("No character");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (weaponId is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: -");
+            _weaponNameLabel?.SetText("No weapon equipped");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null || _derivedStatsService is null || _definitionStore is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: ?");
+            _weaponNameLabel?.SetText("?");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var stats = _derivedStatsService.ComputeItem(weapon, null, _definitionStore);
+        var condition = (float)stats.OverallCondition01;
+        var broken = weapon.LifecycleState == ItemLifecycleState.Broken;
+
+        _weaponNameLabel?.SetText(stats.ConditionLabel);
+
+        _weaponOverallBar?.SetValue(condition);
+        _weaponOverallBar?.SetLabel($"Overall: {condition:P0}");
+        _weaponOverallBar?.SetFillColor(condition switch
+        {
+            > 0.75f => Color.LightGreen,
+            > 0.5f => Color.Yellow,
+            > 0.25f => Color.Orange,
+            _ => Color.OrangeRed
+        });
+        _weaponOverallBar?.SetFlashing(broken, Color.Red);
+
+        // Per-part bars
+        RebuildWeaponPartBars(weapon);
+    }
+
+    /// <summary>
+    /// Rebuilds the per-part weapon condition bars to match the current weapon's parts.
+    /// </summary>
+    private void RebuildWeaponPartBars(ItemInstance weapon)
+    {
+        if (_weaponPartsContainer is null || _definitionStore is null) return;
+
+        var parts = weapon.Parts.Values.ToList();
+
+        // Only rebuild the UI elements if the part set changed
+        var needsRebuild = _weaponPartBars.Count != parts.Count ||
+                           _weaponPartBars.Any(b => !weapon.Parts.ContainsKey(b.PartId));
+
+        if (needsRebuild)
+        {
+            _weaponPartsContainer.ClearChildren();
+            _weaponPartBars.Clear();
+
+            foreach (var part in parts)
+            {
+                var partName = _definitionStore.TryGetPart(part.DefinitionId, out var partDef)
+                    ? partDef.DisplayName
+                    : part.PartId.ToString()[..8];
+
+                var label = new Label(partName, _fontSmallStyle);
+                label.SetFontColor(Color.LightGray);
+                label.SetFontScale(0.85f);
+                _weaponPartsContainer.Add(label).Left();
+                _weaponPartsContainer.Row().SetPadTop(1);
+
+                var bar = new StatusBar(250f, 12f, Color.LightGreen, _fontSmallStyle);
+                bar.SetShowLabel(false);
+                _weaponPartsContainer.Add(bar).SetMinWidth(250).SetMinHeight(12).Left();
+                _weaponPartsContainer.Row().SetPadTop(2);
+
+                _weaponPartBars.Add((bar, label, part.PartId));
+            }
+        }
+
+        // Update values
+        foreach (var (bar, label, partId) in _weaponPartBars)
+        {
+            if (!weapon.Parts.TryGetValue(partId, out var part))
+            {
+                bar.SetValue(0f).SetFillColor(Color.Red).SetFlashing(true, Color.Red);
+                continue;
+            }
+
+            var durability = (float)part.Durability.Current01;
+            var partBroken = durability <= 0.0f;
+
+            bar.SetValue(durability);
+            bar.SetFillColor(durability switch
+            {
+                > 0.75f => Color.LightGreen,
+                > 0.5f => Color.Yellow,
+                > 0.25f => Color.Orange,
+                _ => Color.OrangeRed
+            });
+            bar.SetFlashing(partBroken, Color.Red);
+        }
+    }
+
+    /// <summary>
+    /// Clears all per-part weapon bars when no weapon is equipped.
+    /// </summary>
+    private void ClearWeaponPartBars()
+    {
+        _weaponPartsContainer?.ClearChildren();
+        _weaponPartBars.Clear();
     }
 
     /// <summary>

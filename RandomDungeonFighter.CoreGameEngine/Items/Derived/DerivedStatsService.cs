@@ -4,6 +4,7 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
@@ -23,6 +24,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
         public ItemDerivedStats ComputeItem(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs)
         {
+            // ── Aggregate MQ/AQ (mass-weighted average) ────────────────
+            var limits = defs.Limits;
+            double mqWeightedSum = 0.0, aqWeightedSum = 0.0, qualityMassSum = 0.0;
+
             // Compute per-part mass and COM
             var partMass = new Dictionary<EntityId, double>();
             double totalMass = 0.0;
@@ -35,12 +40,36 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 totalMass += m;
                 sumX += p.Transform.X * m;
                 sumY += p.Transform.Y * m;
+                mqWeightedSum += p.MQ * m;
+                aqWeightedSum += p.AQ * m;
+                qualityMassSum += m;
             }
 
             if (totalMass <= 0.0) totalMass = 1e-9;
 
-            var comX = sumX / totalMass;
-            var comY = sumY / totalMass;
+            var avgMQ = qualityMassSum > 0 ? mqWeightedSum / qualityMassSum : 0.0;
+            var avgAQ = qualityMassSum > 0 ? aqWeightedSum / qualityMassSum : 0.0;
+            var mqNorm = avgMQ / Math.Max(1.0, limits.MQMax); // 0..1
+            var aqNorm = avgAQ / Math.Max(1.0, limits.AQMax); // 0..1
+
+            // Diminishing returns: modifier = cap * (1 - e^(-quality * scaleFactor))
+            // scaleFactor chosen so that quality=1.0 (max) yields ~86% of cap
+            const double scale = 2.0;
+
+            // MQ-derived modifiers (strength, durability, conductivity already in MaterialAggregation;
+            // density reduction applies at derived level too)
+            var mqDensityReduction = limits.MaxDensityReductionFromMQ * DiminishingReturns(mqNorm, scale);
+
+            // AQ-derived modifiers
+            var aqHandlingReduction = limits.MaxHandlingDemandReductionFromAQ * DiminishingReturns(aqNorm, scale);
+            var aqEdgePrecisionBonus = limits.MaxEdgePrecisionBonusFromAQ * DiminishingReturns(aqNorm, scale);
+
+            // Apply MQ density reduction to total mass
+            totalMass *= (1.0 - mqDensityReduction);
+            if (totalMass <= 0.0) totalMass = 1e-9;
+
+            var comX = sumX / (totalMass / (1.0 - mqDensityReduction)); // Use original mass for COM
+            var comY = sumY / (totalMass / (1.0 - mqDensityReduction));
 
             // Rotational inertia about COM (approx)
             double inertia = 0.0;
@@ -64,16 +93,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 0,
                 10_000);
 
-            // Handling demand: mass * leverage-ish * complexity factor
+            // Handling demand: mass * leverage-ish * complexity factor, then AQ reduction
             // Normalize maxRadius from pixel-space (~50-200) to a sane 0-3 range
             var leverage = Math.Max(0.25, maxRadius / 100.0);
             var complexityFactor = 1.0 + (complexity / 100.0);
             var handling = totalMass * leverage * complexityFactor;
+            handling *= (1.0 - aqHandlingReduction); // AQ makes weapons easier to handle
+            handling = Math.Max(1e-6, handling);
 
             // Damage potential (heuristic until you wire in real contact-point/edge tagging):
             // edgeMass is inferred by part id name tokens; otherwise fallback portion of mass.
             var edgeMass = InferEdgeMass(item, defs, partMass);
             var damagePotential = edgeMass + (totalMass * leverage);
+            damagePotential *= (1.0 + aqEdgePrecisionBonus); // AQ precision bonus to damage
 
             // Attack speed factor relative to wielder strength (smooth)
             var strength = wielder?.Strength ?? 50.0;
@@ -89,7 +121,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var estPassiveDrainPerMin = 0.0;
 
             // Instability risk indicator: rough proxy from complexity and mass
-            var instab = (int)Math.Clamp((complexity / 10) + (totalMass / 5), 0, defs.Limits.InstabilityMax);
+            var instab = (int)Math.Clamp((complexity / 10) + (totalMass / 5), 0, limits.InstabilityMax);
+
+            // Overall condition: weighted average of per-part durability
+            var overallCondition = ComputeOverallCondition(item);
+            var conditionLabel = IDurabilityService.ConditionLabel(overallCondition);
 
             return new ItemDerivedStats(
                 TotalMass: totalMass,
@@ -103,8 +139,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 AttackSpeedFactor: atkSpeedFactor,
                 EstimatedLifeforceDrainPerHit: estDrainPerHit,
                 EstimatedPassiveDrainPerMinute: estPassiveDrainPerMin,
-                InstabilityRiskIndicator: instab
+                InstabilityRiskIndicator: instab,
+                OverallCondition01: overallCondition,
+                ConditionLabel: conditionLabel
             );
+        }
+
+        /// <summary>
+        /// Diminishing returns curve: cap × (1 - e^(-normalizedInput × scale)).
+        /// At normalizedInput=1.0, scale=2.0 → ~86% of cap.
+        /// </summary>
+        private static double DiminishingReturns(double normalizedInput, double scale)
+        {
+            return 1.0 - Math.Exp(-normalizedInput * scale);
         }
 
         public EncumbranceDerived ComputeEncumbrance(
@@ -194,6 +241,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var c = 1;
             var cycles = e - v + c;
             return Math.Max(0, cycles);
+        }
+
+        private static double ComputeOverallCondition(ItemInstance item)
+        {
+            if (item.Parts.Count == 0) return 0.0;
+
+            double weightedSum = 0.0;
+            double totalWeight = 0.0;
+
+            foreach (var part in item.Parts.Values)
+            {
+                var weight = 1.0; // uniform weight; refine once PartCategory is on PartInstance
+                weightedSum += part.Durability.Current01 * weight;
+                totalWeight += weight;
+            }
+
+            return totalWeight > 0 ? weightedSum / totalWeight : 0.0;
         }
 
         private static double Clamp(double min, double max, double v) => Math.Max(min, Math.Min(max, v));

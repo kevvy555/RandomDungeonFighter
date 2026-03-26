@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -8,6 +9,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
     public sealed record HostRandomness(
         EntityId SelectedContactPartId,
         double TargetResistanceRoll01);
+
+    // ── Character-vs-Character context (existing) ──────────────────────
 
     public sealed record AttackContext(
         GameMode Mode,
@@ -34,4 +37,30 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
         ItemInstance UpdatedWeapon,
         IReadOnlyList<ItemInstance> UpdatedDefenderArmor,
         bool DefenderDefeated);
+
+    // ── Universal target context (Phase 3 — IDamageable) ───────────────
+
+    /// <summary>
+    /// Attack context that targets any <see cref="IDamageable"/> entity
+    /// (tile, character, dropped item, etc.) instead of requiring a full
+    /// CharacterInstance defender.
+    /// </summary>
+    public sealed record UniversalAttackContext(
+        GameMode Mode,
+        long Tick,
+        CharacterInstance Attacker,
+        IDamageable Target,
+        ItemInstance AttackerWeapon,
+        double StrikeIntensity,
+        HostRandomness? HostRandomness);
+
+    /// <summary>
+    /// Result of a universal attack against any <see cref="IDamageable"/> target.
+    /// </summary>
+    public sealed record UniversalAttackResult(
+        DamageBreakdown Damage,
+        IReadOnlyList<IGameEvent> Events,
+        CharacterInstance UpdatedAttacker,
+        ItemInstance UpdatedWeapon,
+        bool TargetDestroyed);
 }
