@@ -582,6 +582,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var quantity = input.Quantity * effectiveMultiplier * yieldFactor;
             // Cap quantity at input quantity - never produce more than what went in
             quantity = Math.Min(quantity, input.Quantity);
+            // Floor: ensure output never rounds to zero (minimum 0.01 units)
+            if (quantity > 0 && quantity < 0.01) quantity = 0.01;
             
             var newTier = outputDef.IsWasteOutput ? input.ProcessedTier : input.ProcessedTier + 1;
             var newTags = input.Tags | outputDef.AddTags;

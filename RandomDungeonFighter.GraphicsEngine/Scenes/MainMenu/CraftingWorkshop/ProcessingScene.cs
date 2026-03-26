@@ -105,6 +105,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         // Essence display
         private Label _essenceLabel;
 
+        // Essence extraction overlay (replaces normal state panel content)
+        private bool _showingEssenceOverlay;
+        private Table _essenceOverlay;
+        private Label _essenceExtractedAmountLabel;
+        private Table _stateNormalContent;
+
         public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null, CharacterService characterService = null)
         {
             _onBack = onBack;
@@ -568,6 +574,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 new("Tier",       50,  m => m.ProcessedTier.ToString(),      m => (IComparable)m.ProcessedTier),
                 new("Purity",     70,  m => $"{m.Purity:P0}",                m => (IComparable)m.Purity),
                 new("Qty",        80,  m => $"{m.Quantity:F0}",              m => (IComparable)m.Quantity),
+                new("Essence",    70,  m => $"{m.EffectiveProps.InherentEssence:F1}", m => (IComparable)m.EffectiveProps.InherentEssence),
                 new("Est.Yield",  85,  m => m.EstimatedYieldGrade,           m => (IComparable)m.EstimatedYieldGrade,
                     m => m.EstimatedYieldGrade switch { "High" => (Color?)new Color(0,200,0), "Medium" => new Color(220,180,0), _ => new Color(200,60,60) }),
             };
@@ -802,6 +809,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             panel.Pad(15).PadLeft(20);
             if (border != null) panel.SetBackground(border);
 
+            // ?? Normal content (hidden when essence extraction overlay is shown) ??????
+            _stateNormalContent = new Table();
+
             // Top row: image on left, basic info on right
             var topRow = new Table();
 
@@ -829,49 +839,67 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             topRow.Add(basicInfoTable).Expand().Fill().Top().Left();
 
-            panel.Add(topRow).Fill();
-            panel.Row().SetPadTop(5);
+            _stateNormalContent.Add(topRow).Fill();
+            _stateNormalContent.Row().SetPadTop(5);
 
-            AddSectionHeader(panel, "Properties", gameSkin);
-            panel.Row().SetPadTop(3);
+            AddSectionHeader(_stateNormalContent, "Properties", gameSkin);
+            _stateNormalContent.Row().SetPadTop(3);
 
             _stateFlexibilityLabel = new FancyLabel("Flexibility: --", gameSkin);
-            panel.Add(_stateFlexibilityLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateFlexibilityLabel).Left();
+            _stateNormalContent.Row();
 
             _statePurityLabel = new FancyLabel("Purity: --", gameSkin);
-            panel.Add(_statePurityLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_statePurityLabel).Left();
+            _stateNormalContent.Row();
 
             _stateStabilityLabel = new FancyLabel("Stability: --", gameSkin);
-            panel.Add(_stateStabilityLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateStabilityLabel).Left();
+            _stateNormalContent.Row();
 
             _stateDensityLabel = new FancyLabel("Density: --", gameSkin);
-            panel.Add(_stateDensityLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateDensityLabel).Left();
+            _stateNormalContent.Row();
 
             _stateStrengthLabel = new FancyLabel("Strength: --", gameSkin);
-            panel.Add(_stateStrengthLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateStrengthLabel).Left();
+            _stateNormalContent.Row();
 
             _stateDurabilityLabel = new FancyLabel("Durability: --", gameSkin);
-            panel.Add(_stateDurabilityLabel).Left();
-            panel.Row().SetPadTop(5);
+            _stateNormalContent.Add(_stateDurabilityLabel).Left();
+            _stateNormalContent.Row().SetPadTop(5);
 
-            AddSectionHeader(panel, "Magic", gameSkin);
-            panel.Row().SetPadTop(3);
+            AddSectionHeader(_stateNormalContent, "Magic", gameSkin);
+            _stateNormalContent.Row().SetPadTop(3);
 
             _stateEssenceLabel = new FancyLabel("Essence: --", gameSkin);
-            panel.Add(_stateEssenceLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateEssenceLabel).Left();
+            _stateNormalContent.Row();
 
             _stateMagicAffinityLabel = new FancyLabel("Magic Affinity: --", gameSkin);
-            panel.Add(_stateMagicAffinityLabel).Left();
-            panel.Row();
+            _stateNormalContent.Add(_stateMagicAffinityLabel).Left();
+            _stateNormalContent.Row();
 
             _stateMagicConductivityLabel = new FancyLabel("Magic Conductivity: --", gameSkin);
-            panel.Add(_stateMagicConductivityLabel).Left();
+            _stateNormalContent.Add(_stateMagicConductivityLabel).Left();
+
+            // ?? Essence extraction overlay ????????????????????????????????????????????
+            // The overlay Table is populated lazily in ShowEssenceExtractionDisplay so the
+            // Image is created with a real texture (avoids zero-size layout from null drawable).
+            _essenceOverlay = new Table();
+            _essenceOverlay.SetVisible(false);
+
+            // Placeholder labels created now so references are valid at show-time.
+            _essenceExtractedAmountLabel = new Label("", _font48Style ?? _font28Style ?? _font22Style);
+            _essenceExtractedAmountLabel.SetColor(new Color(60, 140, 255));
+            _essenceExtractedAmountLabel.SetAlignment(Align.Center);
+
+            // ?? Use a Stack so overlay sits over normal content ???????????????????????
+            var stack = new Stack();
+            stack.Add(_stateNormalContent);
+            stack.Add(_essenceOverlay);
+
+            panel.Add(stack).Expand().Fill();
 
             return panel;
         }
@@ -1045,6 +1073,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             _combinePurityErrorLabel?.SetText("");
 
+            // Check essence cost for magic infusion
+            if (_currentMagic > 0)
+            {
+                var essenceCost = _currentMagic;
+                if (_character == null || _character.Essence < essenceCost)
+                {
+                    _combinePurityErrorLabel?.SetText("Not Enough Essence");
+                    return;
+                }
+            }
+
             // Single path: always send the queue as the Inputs list.
             // When CombineOutputs=false the service processes only the first item.
             // When CombineOutputs=true the service processes all items and merges outputs.
@@ -1080,7 +1119,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             ShowProcessingResult(result);
 
-            // Remove processed items from queue — all of them when combining, first only otherwise
+            // Deduct essence cost for magic infusion after successful processing
+            if (_currentMagic > 0 && _character != null)
+            {
+                _character.Essence -= _currentMagic;
+                UpdateEssenceDisplay();
+                Debug.Log($"[BeginProcessing] Deducted {_currentMagic:F1} essence for magic infusion (remaining: {_character.Essence:F1})");
+            }
+
+            // Remove processed items from queue
             if (combineOutputs)
                 _processingQueue.Clear();
             else
@@ -1088,7 +1135,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             UpdateProcessingQueueDisplay();
 
-            if (result.PrimaryOutput != null)
+            if (result.PrimaryOutput != null && result.PrimaryOutput.Quantity > 0)
             {
                 // Extraction produces essence energy — add to player instead of inventory
                 if (_currentRecipe.ProcessType == ProcessType.Extraction && result.PrimaryOutput.State == MaterialState.Energy)
@@ -1105,8 +1152,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     _materialInventory.Add(result.PrimaryOutput);
                 }
             }
-            if (result.WasteOutput != null)      _materialInventory.Add(result.WasteOutput);
-            if (result.ByproductOutput != null)  _materialInventory.Add(result.ByproductOutput);
+            if (result.WasteOutput != null && result.WasteOutput.Quantity > 0)
+                _materialInventory.Add(result.WasteOutput);
+            if (result.ByproductOutput != null && result.ByproductOutput.Quantity > 0)
+                _materialInventory.Add(result.ByproductOutput);
 
             ConsolidateInventory();
             SaveInventoryToCharacter();
@@ -1148,12 +1197,59 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             UpdateOutputImagePanel(_wasteOutputImagePanel, result.WasteOutput);
             UpdateOutputImagePanel(_byproductOutputImagePanel, result.ByproductOutput);
 
-            // Update state details and large image from primary output
-            if (result.PrimaryOutput != null)
+            // Check if this is an essence extraction result
+            if (_currentRecipe?.ProcessType == ProcessType.Extraction
+                && result.PrimaryOutput != null
+                && result.PrimaryOutput.State == MaterialState.Energy)
+            {
+                ShowEssenceExtractionDisplay(result.PrimaryOutput.Quantity);
+            }
+            else if (result.PrimaryOutput != null)
             {
                 UpdateStateDetails(result.PrimaryOutput);
                 UpdateLargeImage(result.PrimaryOutput);
             }
+        }
+
+        private void ShowEssenceExtractionDisplay(double essenceAmount)
+        {
+            if (_essenceOverlay == null) return;
+
+            // Rebuild the overlay contents every call so the Image is created with a
+            // real texture — a null-drawable Image gets 0×0 layout and never shows.
+            _essenceOverlay.Clear();
+
+            // Row 1: image (created fresh with the loaded texture)
+            try
+            {
+                var essenceTexture = Content.LoadTexture("Images/UI/EssenceWithoutBackground");
+                var essenceImage = new Image(essenceTexture, Scaling.Fit);
+                _essenceOverlay.Add(essenceImage).Expand().Fill().Center();
+            }
+            catch (Exception ex)
+            {
+                Debug.Error($"Failed to load essence image: {ex.Message}");
+            }
+
+            _essenceOverlay.Row();
+
+            // Row 2: amount label (re-use the field reference, just update text)
+            _essenceExtractedAmountLabel?.SetText($"{essenceAmount:F0} Essence Extracted");
+            if (_essenceExtractedAmountLabel != null)
+                _essenceOverlay.Add(_essenceExtractedAmountLabel).Center().SetPadTop(8);
+
+            _essenceOverlay.Row();
+
+            // Row 3: subtitle
+            var subtitleStyle = new LabelStyle(_font22Style?.Font, new Color(150, 200, 255));
+            var subtitleLabel = new Label("?  Essence Energy  ?", subtitleStyle);
+            subtitleLabel.SetAlignment(Align.Center);
+            _essenceOverlay.Add(subtitleLabel).Center().SetPadTop(4);
+
+            // Show overlay, hide normal content
+            _showingEssenceOverlay = true;
+            _essenceOverlay.SetVisible(true);
+            _stateNormalContent?.SetVisible(false);
         }
 
         private void UpdateInventoryDisplay()
@@ -1289,6 +1385,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void UpdateMaterialDetailsDisplay()
         {
+            if (_showingEssenceOverlay) return;
             if (_currentInput == null || _selectedMaterialId == default) return;
 
             MaterialDef materialDef = null;
@@ -1343,6 +1440,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private void UpdateStateDetails(MaterialInstance material)
         {
             if (material == null) return;
+
+            // Restore normal content if essence overlay is showing
+            _showingEssenceOverlay = false;
+            _essenceOverlay?.SetVisible(false);
+            _stateNormalContent?.SetVisible(true);
 
             MaterialDef materialDef = null;
             _defs?.TryGetMaterial(material.MaterialId, out materialDef);

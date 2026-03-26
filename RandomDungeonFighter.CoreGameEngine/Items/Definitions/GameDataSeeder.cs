@@ -216,12 +216,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MapColor: 0xFFD2C8AA),
 
                 new MaterialDef(
+                    Id: new DefinitionId("mat_obsidian_ore"),
+                    DisplayName: "Obsidian Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 2.4, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.02,
+                        MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 50.0, InherentEssence: 15.0),
+                    MapColor: 0xFF321446,
+                    MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.70),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75)),
+
+                new MaterialDef(
                     Id: new DefinitionId("mat_obsidian"),
                     DisplayName: "Obsidian",
                     BaseProps: new MaterialProps(
                         Density: 2.4, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.02,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.35, Stability: 55.0, InherentEssence: 15.0),
-                    MapColor: 0xFF321446),
+                    IconPath: "Crystal"),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_basalt"),
@@ -353,7 +363,48 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 1.5, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.45, MagicalConductivity: 0.35, Stability: 48.0, InherentEssence: 24.0),
-                    IconPath: "OgreBone")
+                    IconPath: "OgreBone"),
+
+                // Crushed Rock Materials (outputs from mechanical crushing)
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_granite"),
+                    DisplayName: "Crushed Granite",
+                    BaseProps: new MaterialProps(
+                        Density: 2.6, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.04,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 68.0, InherentEssence: 2.0),
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_sandstone"),
+                    DisplayName: "Crushed Sandstone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.08,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 43.0, InherentEssence: 1.5),
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_limestone"),
+                    DisplayName: "Crushed Limestone",
+                    BaseProps: new MaterialProps(
+                        Density: 2.4, StructuralStrength: 0.45, Durability: 0.45, Flexibility: 0.06,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.08, Stability: 48.0, InherentEssence: 3.0),
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_basalt"),
+                    DisplayName: "Crushed Basalt",
+                    BaseProps: new MaterialProps(
+                        Density: 2.9, StructuralStrength: 0.6, Durability: 0.65, Flexibility: 0.04,
+                        MagicalAffinity: 0.08, MagicalConductivity: 0.06, Stability: 63.0, InherentEssence: 2.5),
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_crushed_obsidian_ore"),
+                    DisplayName: "Crushed Obsidian Ore",
+                    BaseProps: new MaterialProps(
+                        Density: 2.3, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.02,
+                        MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 48.0, InherentEssence: 15.0),
+                    IconPath: "03_Iron_Ore_Powder")
             ];
         }
 
@@ -695,6 +746,72 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         OutputState: MaterialState.Granular,
                         QuantityMultiplier: 1.0),
                     MechanicalForceThreshold: 60.0),
+
+                // ── Rock Crushing Recipes ─────────────────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_granite"),
+                    DisplayName: "Crush Granite",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_granite"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_granite"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 120.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_sandstone"),
+                    DisplayName: "Crush Sandstone",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_sandstone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_sandstone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 60.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_limestone"),
+                    DisplayName: "Crush Limestone",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_limestone"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_limestone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 70.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_basalt"),
+                    DisplayName: "Crush Basalt",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_basalt"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_basalt"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 110.0),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_crush_obsidian_ore"),
+                    DisplayName: "Crush Obsidian Ore",
+                    ProcessType: ProcessType.Mechanical,
+                    InputMaterialId: new DefinitionId("mat_obsidian_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_obsidian_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0),
+                    MechanicalForceThreshold: 130.0),
 
                 // ══════════════════════════════════════════════════════════════════════
                 // ══  Extraction Recipes (extract essence from materials)  ═════════════
@@ -1064,6 +1181,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     ExtractionEfficiency: 0.3),
 
                 new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_obsidian_ore"),
+                    DisplayName: "Extract Obsidian Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_obsidian_ore"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_obsidian_ore"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                new ProcessingRecipeDef(
                     Id: new DefinitionId("recipe_extract_obsidian"),
                     DisplayName: "Extract Obsidian Essence",
                     ProcessType: ProcessType.Extraction,
@@ -1079,7 +1214,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         OutputState: MaterialState.Solid,
                         QuantityMultiplier: 1.0,
                         AddTags: ProcessingTag.Drained),
-                    ExtractionEfficiency: 0.6),
+                    ExtractionEfficiency: 0.65),
 
                 new ProcessingRecipeDef(
                     Id: new DefinitionId("recipe_extract_basalt"),
@@ -1098,6 +1233,97 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         QuantityMultiplier: 1.0,
                         AddTags: ProcessingTag.Drained),
                     ExtractionEfficiency: 0.25),
+
+                // ── Crushed Rock Extraction Recipes ──────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_granite"),
+                    DisplayName: "Extract Crushed Granite Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_granite"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_granite"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.25),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_sandstone"),
+                    DisplayName: "Extract Crushed Sandstone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_sandstone"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_sandstone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.2),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_limestone"),
+                    DisplayName: "Extract Crushed Limestone Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_limestone"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_limestone"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_basalt"),
+                    DisplayName: "Extract Crushed Basalt Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_basalt"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_basalt"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.25),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_crushed_obsidian_ore"),
+                    DisplayName: "Extract Crushed Obsidian Ore Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_crushed_obsidian_ore"),
+                    RequiredInputState: MaterialState.Granular,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_crushed_obsidian_ore"),
+                        OutputState: MaterialState.Granular,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
 
                 new ProcessingRecipeDef(
                     Id: new DefinitionId("recipe_extract_coal"),

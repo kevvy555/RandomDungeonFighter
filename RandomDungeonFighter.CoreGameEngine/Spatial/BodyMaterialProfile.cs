@@ -70,14 +70,14 @@ public sealed record BodyMaterialProfile(
                         new VeinEntry(new DefinitionId("mat_basalt"), Chance: 0.15f, NoiseFrequency: 3.0f, NoiseThreshold: 0.55f)
                     ]),
 
-                // Core: basalt/obsidian with rare materials
+                // Core: basalt/obsidian ore with rare materials
                 new DepthBand(
                     MinDepthPercent: 0.8f,
                     MaxDepthPercent: 1.0f,
                     PrimaryMaterialId: new DefinitionId("mat_basalt"),
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_obsidian"), Chance: 0.2f, NoiseFrequency: 4.0f, NoiseThreshold: 0.6f),
+                        new VeinEntry(new DefinitionId("mat_obsidian_ore"), Chance: 0.2f, NoiseFrequency: 4.0f, NoiseThreshold: 0.6f),
                         new VeinEntry(new DefinitionId("mat_gold_ore"), Chance: 0.06f, NoiseFrequency: 7.0f, NoiseThreshold: 0.75f)
                     ])
             ]);
