@@ -16,6 +16,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public double DefaultWidth { get; set; }
         public double DefaultHeight { get; set; }
         public string? SpriteAssetPath { get; set; }
+        public List<string>? AllowedMaterialCategories { get; set; }
         public List<AnchorDefinitionDto> Anchors { get; set; } = new();
     }
 

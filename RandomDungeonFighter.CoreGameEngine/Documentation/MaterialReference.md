@@ -128,3 +128,81 @@ Where `mqNorm` is Material Quality normalised to [0, 1].
 | **Molten forms** | Reduced density vs solid form but Flexibility = 1.0; used in casting workflows |
 | **Waste materials** | Crushed/powder forms have reduced StrStr and Dur; useful as processing feedstock only |
 | **MQ benefit** | Higher MQ reduces final item mass — particularly impactful on dense materials like Gold |
+
+---
+
+## Part Type → Allowed Material Categories
+
+Each part slot in the Assembly Canvas filters the material picker to only show compatible categories.
+
+| Part Type | Allowed Categories | Example Parts |
+|---|---|---|
+| **Structural** | RefinedMetal, Organic | Short Pole, Long Pole, Handle |
+| **Finishing** | RefinedMetal, Crystal, Exotic | Blade, Guard, Pommel |
+| **Augment** | Crystal, Exotic, RefinedMetal | Gem Socket, Rune Plate, Focus Stone |
+
+> Materials in the **Raw**, **Intermediate**, **Waste**, and **Rock** categories are **never usable** in any part slot — they are sourced or processed but cannot be directly applied to an item.
+
+---
+
+### Structural Parts — Usable Materials
+
+| Material | Category | ID |
+|---|---|---|
+| Iron Ingot | RefinedMetal | `mat_iron_ingot` |
+| Refined Iron Ingot | RefinedMetal | `mat_refined_iron_ingot` |
+| Pure Iron | RefinedMetal | `mat_pure_iron` |
+| Steel | RefinedMetal | `mat_steel` |
+| Copper Ingot | RefinedMetal | `mat_copper_ingot` |
+| Gold Ingot | RefinedMetal | `mat_gold_ingot` |
+| Mithril | RefinedMetal | `mat_mithril` |
+| Oak Wood | Organic | `mat_wood_oak` |
+| Ash Wood | Organic | `mat_wood_ash` |
+| Leather | Organic | `mat_leather` |
+| Dragon Bone | Organic | `mat_dragon_bone` |
+| Ground Bone | Organic | `mat_ground_bone` |
+| Ogre Bone | Organic | `mat_ogre_bone` |
+
+---
+
+### Finishing Parts — Usable Materials
+
+| Material | Category | ID |
+|---|---|---|
+| Iron Ingot | RefinedMetal | `mat_iron_ingot` |
+| Refined Iron Ingot | RefinedMetal | `mat_refined_iron_ingot` |
+| Pure Iron | RefinedMetal | `mat_pure_iron` |
+| Steel | RefinedMetal | `mat_steel` |
+| Copper Ingot | RefinedMetal | `mat_copper_ingot` |
+| Gold Ingot | RefinedMetal | `mat_gold_ingot` |
+| Mithril | RefinedMetal | `mat_mithril` |
+| Crystal | Crystal | `mat_crystal` |
+| Dragon Bone | Exotic | `mat_dragon_bone` |
+
+---
+
+### Augment Parts — Usable Materials
+
+| Material | Category | ID |
+|---|---|---|
+| Crystal | Crystal | `mat_crystal` |
+| Dragon Bone | Exotic | `mat_dragon_bone` |
+| Iron Ingot | RefinedMetal | `mat_iron_ingot` |
+| Refined Iron Ingot | RefinedMetal | `mat_refined_iron_ingot` |
+| Pure Iron | RefinedMetal | `mat_pure_iron` |
+| Steel | RefinedMetal | `mat_steel` |
+| Copper Ingot | RefinedMetal | `mat_copper_ingot` |
+| Gold Ingot | RefinedMetal | `mat_gold_ingot` |
+| Mithril | RefinedMetal | `mat_mithril` |
+
+---
+
+### Never Usable in Any Part Slot
+
+| Category | Example Materials |
+|---|---|
+| **Raw** | Iron Ore, Copper Ore, Gold Ore, Obsidian Ore, Coal, Sand |
+| **Intermediate** | Crushed Iron Ore, Iron Ore Powder, Coke, Crushed Granite |
+| **Waste** | Iron Impurities, Slag |
+| **Rock** | Granite, Sandstone, Limestone, Basalt, Obsidian, Dirt, Clay, Gravel |
+

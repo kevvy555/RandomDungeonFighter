@@ -12,7 +12,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double DefaultWidth,
         double DefaultHeight,
         IReadOnlyList<AnchorAuthoringDef> Anchors,
-        SpriteRef? DefaultSprite)
+        SpriteRef? DefaultSprite,
+        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null)
     {
         public PartDef ToPartDef()
         {
@@ -39,7 +40,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultHeight: DefaultHeight,
                 Anchors: anchors,
                 Effects: Array.Empty<EffectBinding>(),
-                DefaultSprite: DefaultSprite);
+                DefaultSprite: DefaultSprite,
+                AllowedMaterialCategories: AllowedMaterialCategories);
         }
 
         public override string ToString() => DisplayName;

@@ -58,4 +58,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
         Material,
         Item
     }
+
+    /// <summary>
+    /// Classifies materials for part-creation restrictions.
+    /// Parts define which categories they accept via AllowedMaterialCategories.
+    /// </summary>
+    public enum MaterialCategory
+    {
+        Raw,
+        RefinedMetal,
+        Organic,
+        Crystal,
+        Rock,
+        Waste,
+        Intermediate,
+        Exotic
+    }
 }

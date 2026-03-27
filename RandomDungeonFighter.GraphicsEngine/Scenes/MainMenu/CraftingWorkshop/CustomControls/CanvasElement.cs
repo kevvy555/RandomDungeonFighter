@@ -29,6 +29,41 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
         // Sprite texture cache
         private readonly Dictionary<string, Texture2D> _spriteCache = new Dictionary<string, Texture2D>();
 
+        // Material → structural texture name mapping
+        // Maps material ID prefixes/names to texture filenames under Images/Items/Parts/Structural/
+        private static readonly System.Random _textureRng = new System.Random();
+        private static readonly Dictionary<string, string[]> _materialTextureMap = new(StringComparer.OrdinalIgnoreCase)
+        {
+            // Metals
+            { "mat_iron",               new[] { "Iron" } },
+            { "mat_iron_ingot",         new[] { "Iron" } },
+            { "mat_refined_iron_ingot", new[] { "Iron" } },
+            { "mat_pure_iron",          new[] { "Iron" } },
+            { "mat_steel",              new[] { "Steel" } },
+            { "mat_copper_ingot",       new[] { "Copper" } },
+            { "mat_gold_ingot",         new[] { "Gold1", "Gold2", "Gold3", "Gold4" } },
+            { "mat_mithril",            new[] { "Mithril" } },
+            { "mat_bronze",             new[] { "Bronze" } },
+            { "mat_silver",             new[] { "Silver" } },
+            { "mat_platinum",           new[] { "Platinum" } },
+            { "mat_orichalcum",         new[] { "Orichalcum" } },
+            { "mat_blacksteel",         new[] { "Blacksteel" } },
+            { "mat_tin",                new[] { "Tin" } },
+            // Woods
+            { "mat_wood_oak",           new[] { "OakWood" } },
+            { "mat_wood_ash",           new[] { "AshWood" } },
+            { "mat_wood_yew",           new[] { "Yew" } },
+            { "mat_wood_ebony",         new[] { "Ebony" } },
+            // Organic
+            { "mat_leather",            new[] { "Leather" } },
+            { "mat_ogre_bone",          new[] { "Bone" } },
+            { "mat_dragonbone",         new[] { "Bone" } },
+            { "mat_ground_bone",        new[] { "Bone" } },
+        };
+
+        // Per-part texture assignment cache (so Gold doesn't flicker each frame)
+        private readonly Dictionary<Guid, string> _partTextureAssignment = new();
+
         // Visibility flags
         private bool _showAnchors = true;
 
@@ -185,7 +220,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
                 DrawRotatedRect(batcher, screenPos, w + 8, h + 8, (float)part.Transform.RotationDeg, Color.Yellow * 0.6f);
             }
 
-            DrawPartWithTexture(batcher, screenPos, w, h, (float)part.Transform.RotationDeg, partColor, partDef);
+            DrawPartWithTexture(batcher, screenPos, w, h, (float)part.Transform.RotationDeg, partColor, partDef, part);
 
             if (_showAnchors)
             {
@@ -193,11 +228,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color fallbackColor, PartDef partDef)
+        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color fallbackColor, PartDef partDef, PartInstance part)
         {
             Texture2D spriteTexture = null;
 
-            if (partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
+            // For Structural parts, resolve texture based on the assigned material
+            if (partDef.Category == PartCategory.Structural && part != null && !string.IsNullOrEmpty(part.MaterialId.Value))
+            {
+                spriteTexture = ResolveStructuralMaterialTexture(part);
+            }
+
+            // Fall back to the part definition's default sprite
+            if (spriteTexture == null && partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
             {
                 spriteTexture = LoadSprite(partDef.DefaultSprite.AssetPath);
             }
@@ -228,6 +270,33 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
                         break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Resolves the correct structural texture for a part based on its MaterialId.
+        /// Uses a stable per-part random choice for materials with multiple texture variants (e.g. Gold).
+        /// </summary>
+        private Texture2D ResolveStructuralMaterialTexture(PartInstance part)
+        {
+            var materialId = part.MaterialId.Value;
+            if (string.IsNullOrEmpty(materialId))
+                return null;
+
+            // Check if we already assigned a texture name for this part instance
+            if (!_partTextureAssignment.TryGetValue(part.PartId.Value, out var textureName))
+            {
+                if (!_materialTextureMap.TryGetValue(materialId, out var textureNames))
+                    return null;
+
+                textureName = textureNames.Length == 1
+                    ? textureNames[0]
+                    : textureNames[_textureRng.Next(textureNames.Length)];
+
+                _partTextureAssignment[part.PartId.Value] = textureName;
+            }
+
+            var assetPath = $"Images/Items/Parts/Structural/{textureName}";
+            return LoadSprite(assetPath);
         }
 
         private Texture2D LoadSprite(string assetPath)

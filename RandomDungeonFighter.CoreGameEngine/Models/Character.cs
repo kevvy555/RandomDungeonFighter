@@ -109,6 +109,32 @@ public class Character : GameEntity, IDamageable
     }
 
     /// <summary>
+    /// Deducts a specified quantity from a material stack matching the given MaterialId and MQ.
+    /// Returns <c>true</c> if sufficient quantity was available and was deducted.
+    /// Removes the stack entirely if the quantity reaches zero.
+    /// </summary>
+    public bool DeductMaterial(DefinitionId materialId, int mq, double quantity)
+    {
+        for (var i = 0; i < _materialBag.Count; i++)
+        {
+            var existing = _materialBag[i];
+            if (existing.MaterialId == materialId && existing.MQ == mq)
+            {
+                if (existing.Quantity < quantity)
+                    return false;
+
+                var remaining = existing.Quantity - quantity;
+                if (remaining <= 0.001)
+                    _materialBag.RemoveAt(i);
+                else
+                    _materialBag[i] = existing with { Quantity = remaining };
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Clears all material stacks from the bag.
     /// </summary>
     public void ClearMaterialBag() => _materialBag.Clear();

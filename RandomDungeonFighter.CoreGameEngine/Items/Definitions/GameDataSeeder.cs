@@ -46,6 +46,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 2.2, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.3,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 55.0, InherentEssence: 28.0),
+                    Category: MaterialCategory.Organic,
                     IconPath: "OgreBone"),
 
                 new MaterialDef(
@@ -63,6 +64,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.8, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 5.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot"),
 
                 new MaterialDef(
@@ -71,6 +73,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.9, StructuralStrength: 0.9, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.3, Stability: 70.0, InherentEssence: 3.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "07_Steel_Ingot"),
 
                 new MaterialDef(
@@ -79,6 +82,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 3.5, StructuralStrength: 1.0, Durability: 1.0, Flexibility: 0.6,
                         MagicalAffinity: 0.8, MagicalConductivity: 0.9, Stability: 80.0, InherentEssence: 25.0),
+                    Category: MaterialCategory.Exotic,
                     IconPath: "Mithril"),
 
                 // Organic
@@ -88,6 +92,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 0.7, StructuralStrength: 0.4, Durability: 0.5, Flexibility: 0.5,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 8.0),
+                    Category: MaterialCategory.Organic,
                     IconPath: "Oakwood"),
 
                 new MaterialDef(
@@ -96,6 +101,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 0.65, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.7,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 45.0, InherentEssence: 10.0),
+                    Category: MaterialCategory.Organic,
                     IconPath: "AshWood"),
 
                 new MaterialDef(
@@ -104,6 +110,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 0.9, StructuralStrength: 0.3, Durability: 0.6, Flexibility: 0.8,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.1, Stability: 35.0, InherentEssence: 2.0),
+                    Category: MaterialCategory.Organic,
                     IconPath: "Leather"),
 
                 // Exotic
@@ -113,6 +120,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 2.5, StructuralStrength: 0.8, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.7, MagicalConductivity: 0.6, Stability: 75.0, InherentEssence: 50.0),
+                    Category: MaterialCategory.Exotic,
                     IconPath: "DragonBone"),
 
                 new MaterialDef(
@@ -121,6 +129,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 2.6, StructuralStrength: 0.5, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 1.0, MagicalConductivity: 1.0, Stability: 30.0, InherentEssence: 100.0),
+                    Category: MaterialCategory.Crystal,
                     IconPath: "Crystal"),
 
                 // Processed Materials (outputs from crafting recipes)
@@ -130,6 +139,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 5.1, StructuralStrength: 0.25, Durability: 0.35, Flexibility: 0.08,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 34.0, InherentEssence: 12.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
 
                 new MaterialDef(
@@ -138,6 +148,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 5.0, StructuralStrength: 0.2, Durability: 0.3, Flexibility: 0.05,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 33.0, InherentEssence: 12.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "03_Iron_Ore_Powder"),
 
                 new MaterialDef(
@@ -146,6 +157,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.8, StructuralStrength: 0.75, Durability: 0.85, Flexibility: 0.35,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 62.0, InherentEssence: 4.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot"),
 
                 new MaterialDef(
@@ -154,6 +166,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.85, StructuralStrength: 0.82, Durability: 0.9, Flexibility: 0.38,
                         MagicalAffinity: 0.22, MagicalConductivity: 0.42, Stability: 68.0, InherentEssence: 3.5),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "06_Refined_Iron_Ingot"),
 
                 new MaterialDef(
@@ -162,6 +175,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 3.0, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.0,
                         MagicalAffinity: 0.0, MagicalConductivity: 0.0, Stability: 50.0, InherentEssence: 0.5),
+                    Category: MaterialCategory.Waste,
                     IconPath: "04_Iron_Slag"),
 
                 new MaterialDef(
@@ -170,6 +184,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.0, StructuralStrength: 0.8, Durability: 0.5, Flexibility: 0.9,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 6.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
 
                 new MaterialDef(
@@ -178,6 +193,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 7.9, StructuralStrength: 0.9, Durability: 0.95, Flexibility: 0.4,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.45, Stability: 75.0, InherentEssence: 3.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "06_Refined_Iron_Ingot"),
 
                 new MaterialDef(
@@ -186,6 +202,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 4.5, StructuralStrength: 0.2, Durability: 0.15, Flexibility: 0.05,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.1, Stability: 30.0, InherentEssence: 0.2),
+                    Category: MaterialCategory.Waste,
                     IconPath: "IronImpurities"),
 
                 // ── World-Block Materials (mineable rock, ore deposits, soft ground) ──
@@ -231,6 +248,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 2.4, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.02,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.35, Stability: 55.0, InherentEssence: 15.0),
+                    Category: MaterialCategory.Exotic,
                     IconPath: "Crystal"),
 
                 new MaterialDef(
@@ -304,6 +322,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 4.1, StructuralStrength: 0.3, Durability: 0.35, Flexibility: 0.12,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 37.0, InherentEssence: 8.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
 
                 new MaterialDef(
@@ -312,6 +331,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 8.0, StructuralStrength: 0.4, Durability: 0.3, Flexibility: 0.95,
                         MagicalAffinity: 0.18, MagicalConductivity: 0.6, Stability: 38.0, InherentEssence: 6.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
 
                 new MaterialDef(
@@ -320,6 +340,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot"),
 
                 // Gold processing outputs
@@ -329,6 +350,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 5.8, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.18,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 40.0, InherentEssence: 20.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
 
                 new MaterialDef(
@@ -337,6 +359,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 17.3, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.98,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 18.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
 
                 new MaterialDef(
@@ -345,6 +368,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 19.3, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.6,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.55, Stability: 60.0, InherentEssence: 22.0),
+                    Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot"),
 
                 // Coal processing output
@@ -354,6 +378,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 1.1, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.03,
                         MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 30.0, InherentEssence: 0.5),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "IronImpurities"),
 
                 // Ogre bone processing output
@@ -363,7 +388,82 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 1.5, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.45, MagicalConductivity: 0.35, Stability: 48.0, InherentEssence: 24.0),
+                    Category: MaterialCategory.Intermediate,
                     IconPath: "OgreBone"),
+
+                // ── New Alloy / Metal Materials ────────────────────────────────────
+                new MaterialDef(
+                    Id: new DefinitionId("mat_bronze"),
+                    DisplayName: "Bronze",
+                    BaseProps: new MaterialProps(
+                        Density: 8.7, StructuralStrength: 0.65, Durability: 0.7, Flexibility: 0.3,
+                        MagicalAffinity: 0.15, MagicalConductivity: 0.35, Stability: 58.0, InherentEssence: 4.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "05_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_silver"),
+                    DisplayName: "Silver",
+                    BaseProps: new MaterialProps(
+                        Density: 10.5, StructuralStrength: 0.45, Durability: 0.5, Flexibility: 0.55,
+                        MagicalAffinity: 0.6, MagicalConductivity: 0.8, Stability: 52.0, InherentEssence: 15.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "05_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_platinum"),
+                    DisplayName: "Platinum",
+                    BaseProps: new MaterialProps(
+                        Density: 21.45, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.45,
+                        MagicalAffinity: 0.5, MagicalConductivity: 0.6, Stability: 72.0, InherentEssence: 30.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "05_Iron_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_orichalcum"),
+                    DisplayName: "Orichalcum",
+                    BaseProps: new MaterialProps(
+                        Density: 6.5, StructuralStrength: 0.95, Durability: 0.95, Flexibility: 0.5,
+                        MagicalAffinity: 0.85, MagicalConductivity: 0.85, Stability: 85.0, InherentEssence: 40.0),
+                    Category: MaterialCategory.Exotic,
+                    IconPath: "Mithril"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_blacksteel"),
+                    DisplayName: "Blacksteel",
+                    BaseProps: new MaterialProps(
+                        Density: 8.2, StructuralStrength: 0.92, Durability: 0.93, Flexibility: 0.3,
+                        MagicalAffinity: 0.3, MagicalConductivity: 0.25, Stability: 78.0, InherentEssence: 8.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "07_Steel_Ingot"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_tin"),
+                    DisplayName: "Tin",
+                    BaseProps: new MaterialProps(
+                        Density: 7.3, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.5,
+                        MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 3.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "05_Iron_Ingot"),
+
+                // ── New Wood Materials ────────────────────────────────────────────────
+                new MaterialDef(
+                    Id: new DefinitionId("mat_wood_yew"),
+                    DisplayName: "Yew Wood",
+                    BaseProps: new MaterialProps(
+                        Density: 0.67, StructuralStrength: 0.55, Durability: 0.6, Flexibility: 0.75,
+                        MagicalAffinity: 0.35, MagicalConductivity: 0.25, Stability: 48.0, InherentEssence: 12.0),
+                    Category: MaterialCategory.Organic,
+                    IconPath: "Oakwood"),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_wood_ebony"),
+                    DisplayName: "Ebony Wood",
+                    BaseProps: new MaterialProps(
+                        Density: 1.1, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.3,
+                        MagicalAffinity: 0.5, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 18.0),
+                    Category: MaterialCategory.Organic,
+                    IconPath: "Oakwood"),
 
                 // Crushed Rock Materials (outputs from mechanical crushing)
                 new MaterialDef(
@@ -1578,7 +1678,192 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MaterialId: new DefinitionId("mat_essence_energy"),
                         OutputState: MaterialState.Energy,
                         QuantityMultiplier: 1.0),
-                    ExtractionEfficiency: 0.1)
+                    ExtractionEfficiency: 0.1),
+
+                // ── New Material Extraction Recipes ──────────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_bronze"),
+                    DisplayName: "Extract Bronze Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_bronze"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_bronze"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.35),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_silver"),
+                    DisplayName: "Extract Silver Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_silver"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_silver"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.55),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_platinum"),
+                    DisplayName: "Extract Platinum Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_platinum"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_platinum"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_orichalcum"),
+                    DisplayName: "Extract Orichalcum Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_orichalcum"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_orichalcum"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.7),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_blacksteel"),
+                    DisplayName: "Extract Blacksteel Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_blacksteel"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_blacksteel"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.4),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_tin"),
+                    DisplayName: "Extract Tin Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_tin"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_tin"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.3),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_wood_yew"),
+                    DisplayName: "Extract Yew Wood Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_wood_yew"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_wood_yew"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.55),
+
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_extract_wood_ebony"),
+                    DisplayName: "Extract Ebony Wood Essence",
+                    ProcessType: ProcessType.Extraction,
+                    InputMaterialId: new DefinitionId("mat_wood_ebony"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 0,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_essence_energy"),
+                        OutputState: MaterialState.Energy,
+                        QuantityMultiplier: 1.0),
+                    ByproductOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_wood_ebony"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 1.0,
+                        AddTags: ProcessingTag.Drained),
+                    ExtractionEfficiency: 0.6),
+
+                // ── Alloy Recipe: Bronze (Copper + Tin) ─────────────────────────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_alloy_bronze"),
+                    DisplayName: "Alloy Bronze",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_copper_ingot"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 1,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_bronze"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.9),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.1,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 700.0, H_opt: 950.0, H_max: 1200.0)),
+
+                // ── Alloy Recipe: Blacksteel (Steel + Coal/Coke at high temp) ────────
+                new ProcessingRecipeDef(
+                    Id: new DefinitionId("recipe_forge_blacksteel"),
+                    DisplayName: "Forge Blacksteel",
+                    ProcessType: ProcessType.Thermal,
+                    InputMaterialId: new DefinitionId("mat_steel"),
+                    RequiredInputState: MaterialState.Solid,
+                    MinProcessedTier: 2,
+                    PrimaryOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_blacksteel"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.85),
+                    WasteOutput: new ProcessingOutputDef(
+                        MaterialId: new DefinitionId("mat_slag"),
+                        OutputState: MaterialState.Solid,
+                        QuantityMultiplier: 0.15,
+                        AddTags: ProcessingTag.Waste,
+                        IsWasteOutput: true),
+                    HeatWindow: new HeatWindowDef(H_min: 1400.0, H_opt: 1800.0, H_max: 2200.0))
             ];
         }
 

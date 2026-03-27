@@ -432,7 +432,7 @@
 /processorParam:TextureFormat=Color
 /build:Images/Items/Parts/Finishing/SwordBlade8.png
 
-#begin Images/Items/Parts/Structural/Structural1.png
+#begin Images/Items/Parts/Structural/OakWood.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -442,9 +442,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural1.png
+/build:Images/Items/Parts/Structural/OakWood.png
 
-#begin Images/Items/Parts/Structural/Structural2.png
+#begin Images/Items/Parts/Structural/AshWood.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -454,9 +454,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural2.png
+/build:Images/Items/Parts/Structural/AshWood.png
 
-#begin Images/Items/Parts/Structural/Structural3.png
+#begin Images/Items/Parts/Structural/Yew.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -466,9 +466,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural3.png
+/build:Images/Items/Parts/Structural/Yew.png
 
-#begin Images/Items/Parts/Structural/Structural4.png
+#begin Images/Items/Parts/Structural/Ebony.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -478,9 +478,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural4.png
+/build:Images/Items/Parts/Structural/Ebony.png
 
-#begin Images/Items/Parts/Structural/Structural5.png
+#begin Images/Items/Parts/Structural/Bone.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -490,9 +490,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural5.png
+/build:Images/Items/Parts/Structural/Bone.png
 
-#begin Images/Items/Parts/Structural/Structural6.png
+#begin Images/Items/Parts/Structural/Leather.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -502,9 +502,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural6.png
+/build:Images/Items/Parts/Structural/Leather.png
 
-#begin Images/Items/Parts/Structural/Structural7.png
+#begin Images/Items/Parts/Structural/Steel.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -514,9 +514,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural7.png
+/build:Images/Items/Parts/Structural/Steel.png
 
-#begin Images/Items/Parts/Structural/Structural8.png
+#begin Images/Items/Parts/Structural/Iron.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -526,9 +526,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural8.png
+/build:Images/Items/Parts/Structural/Iron.png
 
-#begin Images/Items/Parts/Structural/Structural9.png
+#begin Images/Items/Parts/Structural/Bronze.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -538,9 +538,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural9.png
+/build:Images/Items/Parts/Structural/Bronze.png
 
-#begin Images/Items/Parts/Structural/Structural10.png
+#begin Images/Items/Parts/Structural/Copper.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -550,9 +550,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural10.png
+/build:Images/Items/Parts/Structural/Copper.png
 
-#begin Images/Items/Parts/Structural/Structural11.png
+#begin Images/Items/Parts/Structural/Silver.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -562,9 +562,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural11.png
+/build:Images/Items/Parts/Structural/Silver.png
 
-#begin Images/Items/Parts/Structural/Structural12.png
+#begin Images/Items/Parts/Structural/Tin.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -574,9 +574,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural12.png
+/build:Images/Items/Parts/Structural/Tin.png
 
-#begin Images/Items/Parts/Structural/Structural13.png
+#begin Images/Items/Parts/Structural/Gold1.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -586,9 +586,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural13.png
+/build:Images/Items/Parts/Structural/Gold1.png
 
-#begin Images/Items/Parts/Structural/Structural14.png
+#begin Images/Items/Parts/Structural/Gold2.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -598,9 +598,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural14.png
+/build:Images/Items/Parts/Structural/Gold2.png
 
-#begin Images/Items/Parts/Structural/Structural15.png
+#begin Images/Items/Parts/Structural/Gold3.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -610,9 +610,9 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural15.png
+/build:Images/Items/Parts/Structural/Gold3.png
 
-#begin Images/Items/Parts/Structural/Structural16.png
+#begin Images/Items/Parts/Structural/Gold4.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -622,7 +622,55 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Images/Items/Parts/Structural/Structural16.png
+/build:Images/Items/Parts/Structural/Gold4.png
+
+#begin Images/Items/Parts/Structural/Mithril.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Mithril.png
+
+#begin Images/Items/Parts/Structural/Platinum.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Platinum.png
+
+#begin Images/Items/Parts/Structural/Orichalcum.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Orichalcum.png
+
+#begin Images/Items/Parts/Structural/Blacksteel.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Blacksteel.png
 
 #begin Images/UI/Forge.png
 /importer:TextureImporter

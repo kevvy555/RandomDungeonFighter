@@ -14,7 +14,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double DefaultHeight,
         IReadOnlyList<AnchorDef> Anchors,
         IReadOnlyList<EffectBinding> Effects,
-        SpriteRef? DefaultSprite);
+        SpriteRef? DefaultSprite,
+        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null);
 
     /// <summary>
     /// Defines an attachment slot on a part.

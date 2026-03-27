@@ -10,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -48,6 +49,8 @@ namespace RandomDungeonFighter.GraphicsEngine
         private IValidationService _validationService;
         private IMaterialAggregationService _materialAggregationService;
         private IDerivedStatsService _derivedStatsService;
+        private IPartFabricationService _fabricationService;
+        private IAssemblyAnalysisService _analysisService;
         private SnapBuilderFacade _snapFacade;
         
         // Processing service
@@ -105,7 +108,9 @@ namespace RandomDungeonFighter.GraphicsEngine
                 var seedDoc = GameDataSeeder.CreateSeedDocument();
                 if (_definitionsDocument.Materials.Count == 0
                     || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0)
-                    || _definitionsDocument.Recipes.Count < seedDoc.Recipes.Count)
+                    || _definitionsDocument.Recipes.Count < seedDoc.Recipes.Count
+                    || _definitionsDocument.Materials.Count < seedDoc.Materials.Count
+                    || !_definitionsDocument.Materials.Exists(m => m.Category == MaterialCategory.RefinedMetal))
                 {
                     _definitionsDocument = seedDoc;
                     _definitionsStorage.Save(_definitionsDocument);
@@ -119,6 +124,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _materialAggregationService = new MaterialAggregationService();
                 _derivedStatsService = new DerivedStatsService(_materialAggregationService);
                 _snapFacade = new SnapBuilderFacade(_queryService, _assemblyService, _validationService, _derivedStatsService);
+                _fabricationService = new PartFabricationService(_validationService);
+                _analysisService = new AssemblyAnalysisService(_materialAggregationService);
                 
                 // Initialize processing service
                 _processingService = new Stage1ProcessingService();
@@ -437,6 +444,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                         queryService: _queryService,
                         snapFacade: _snapFacade,
                         validationService: _validationService,
+                        fabricationService: _fabricationService,
+                        analysisService: _analysisService,
                         initialPart: null,
                         character: _characterService.GetCurrentCharacter(),
                         onItemComplete: OnItemComplete,
@@ -570,6 +579,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 queryService: _queryService,
                 snapFacade: _snapFacade,
                 validationService: _validationService,
+                fabricationService: _fabricationService,
+                analysisService: _analysisService,
                 initialPart: initialPart,
                 character: _characterService.GetCurrentCharacter(),
                 onItemComplete: OnItemComplete,

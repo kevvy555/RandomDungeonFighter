@@ -35,6 +35,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private readonly IAssemblyQueryService _queryService;
         private readonly SnapBuilderFacade _snapFacade;
         private readonly IValidationService _validationService;
+        private readonly IPartFabricationService _fabricationService;
+        private readonly IAssemblyAnalysisService _analysisService;
         private readonly Character _character;
 
         // Callbacks
@@ -74,6 +76,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         // Part picker state
         private SelectBox<string> _partSelect;
         private Dictionary<string, PartAuthoringDefinition> _partPickerLookup = new();
+        private PartAuthoringDefinition _selectedPickerPartDef;
         private Label _partPreviewLabel;
         private Image _partPreviewImage;
         private Label _partPickerErrorLabel;
@@ -121,6 +124,19 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Label _sumMovementSpeed;
         private Label _sumStaminaRegen;
         private Label _sumLifeforceRegen;
+        // Lifecycle
+        private Label _sumLifecycleState;
+        // Analysis
+        private Label _sumGravityStress;
+        private Label _sumDesignLoadStress;
+        private Label _sumStressHeadroom;
+        private Label _sumStressRating;
+        private Label _sumReinforcementCost;
+        private Label _sumInstabilityRating;
+        private Label _sumInstabilityHeadroom;
+        // Event log
+        private Label _sumEventLog;
+        private readonly List<string> _eventLogEntries = new();
 
         // Collapsible section collapsed state
         private readonly Dictionary<string, bool> _sectionCollapsed = new();
@@ -138,6 +154,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         // Mouse/drag state
         private bool _isDragging = false;
+        private bool _isPanning = false;
+        private Vector2 _panStartScreenPos;
+        private Vector2 _panStartCanvasCenter;
         private EntityId _selectedPartId;
         private Vector2 _dragStartCanvasPos;
         private Dictionary<EntityId, Transform2D> _dragStartTransforms;
@@ -146,6 +165,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         // Snap state
         private const double SnapDistance = 50.0;  // Max distance from cursor to anchor for snap detection
         private SnapCandidate _currentSnapCandidate;
+
+        // Keyboard state
+        private KeyboardState _previousKeyboardState;
 
         private bool _uiInitialized = false;
 
@@ -156,6 +178,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             IAssemblyQueryService queryService,
             SnapBuilderFacade snapFacade,
             IValidationService validationService,
+            IPartFabricationService fabricationService,
+            IAssemblyAnalysisService analysisService,
             PartAuthoringDefinition initialPart,
             Character character,
             Action<ItemInstance> onItemComplete,
@@ -167,6 +191,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _queryService = queryService;
             _snapFacade = snapFacade;
             _validationService = validationService;
+            _fabricationService = fabricationService;
+            _analysisService = analysisService;
             _initialPart = initialPart;
             _character = character;
             _onItemComplete = onItemComplete;
@@ -194,6 +220,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             base.Initialize();
             ClearColor = new Color(25, 30, 35);
             _previousMouseState = Mouse.GetState();
+            _previousKeyboardState = Keyboard.GetState();
             // DefaultRenderer is auto-added by Scene.Begin when no renderers are present.
             // All rendering (canvas + UI) happens in a single pass via the UICanvas.
         }
@@ -214,6 +241,120 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             base.Update();
             HandleMouseInput();
+            HandleKeyboardInput();
+        }
+
+        private void HandleKeyboardInput()
+        {
+            var keyboardState = Keyboard.GetState();
+
+            // Delete key — remove selected part
+            if (keyboardState.IsKeyDown(Keys.Delete) && !_previousKeyboardState.IsKeyDown(Keys.Delete))
+            {
+                DeleteSelectedPart();
+            }
+
+            // R key — rotate selected part +90° (Shift+R for -90°)
+            if (keyboardState.IsKeyDown(Keys.R) && !_previousKeyboardState.IsKeyDown(Keys.R) && !_isDragging)
+            {
+                var shift = keyboardState.IsKeyDown(Keys.LeftShift) || keyboardState.IsKeyDown(Keys.RightShift);
+                RotateSelectedPart(shift ? -90.0 : 90.0);
+            }
+
+            _previousKeyboardState = keyboardState;
+        }
+
+        private void DeleteSelectedPart()
+        {
+            if (_item == null || IsEmptyId(_selectedPartId))
+                return;
+
+            // Prevent deletion of the root part
+            if (_selectedPartId == _item.RootPartId)
+            {
+                UpdateStatusLabel("Cannot delete root part");
+                return;
+            }
+
+            if (!_item.Parts.TryGetValue(_selectedPartId, out var partToDelete))
+                return;
+
+            var partName = GetPartDisplayName(_selectedPartId);
+
+            // Check if the part is connected (has any connections referencing it)
+            var isConnected = _item.Connections.Any(c =>
+                c.ParentPartId == _selectedPartId || c.ChildPartId == _selectedPartId);
+
+            if (isConnected)
+            {
+                // Use the Core Engine Detach service which handles orphan detection and cleanup
+                var result = _assemblyService.Detach(_item, _selectedPartId, _definitionStore, _validationService, _validationContext);
+                _item = result.Item;
+            }
+            else
+            {
+                // Loose unconnected part — remove directly
+                _item.Parts.Remove(_selectedPartId);
+            }
+
+            // Material refund — return the part's material to the character's bag
+            if (!string.IsNullOrEmpty(partToDelete.MaterialId.Value) && _character != null)
+            {
+                if (_definitionStore.TryGetPart(partToDelete.DefinitionId, out var partDef))
+                {
+                    var cost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                    _character.AddMaterial(new MaterialStack(partToDelete.MaterialId, partToDelete.MQ, cost));
+                }
+            }
+
+            // Deselect and refresh
+            _selectedPartId = _item.RootPartId;
+            _canvasElement?.SetSelectedPart(_selectedPartId);
+            _eventLogEntries.Add($"[Deleted] {partName} (materials refunded)");
+            UpdateFinalizeButtonState();
+            RefreshSummary();
+            RefreshMaterialPicker();
+            UpdateStatusLabel($"Deleted {partName}");
+        }
+
+        private void RotateSelectedPart(double degrees)
+        {
+            if (_item == null || IsEmptyId(_selectedPartId))
+                return;
+
+            if (!_item.Parts.TryGetValue(_selectedPartId, out var selectedPart))
+                return;
+
+            var pivot = new Vector2((float)selectedPart.Transform.X, (float)selectedPart.Transform.Y);
+            var connectedParts = _queryService.GetConnectedParts(_item, _selectedPartId);
+
+            foreach (var partId in connectedParts)
+            {
+                if (!_item.Parts.TryGetValue(partId, out var part))
+                    continue;
+
+                var t = part.Transform;
+                if (partId == _selectedPartId)
+                {
+                    // Rotate in place
+                    part.Transform = new Transform2D(t.X, t.Y, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
+                }
+                else
+                {
+                    // Rotate around the pivot (selected part's origin)
+                    var rad = MathHelper.ToRadians((float)degrees);
+                    var cos = (float)Math.Cos(rad);
+                    var sin = (float)Math.Sin(rad);
+                    var dx = (float)t.X - pivot.X;
+                    var dy = (float)t.Y - pivot.Y;
+                    var newX = pivot.X + dx * cos - dy * sin;
+                    var newY = pivot.Y + dx * sin + dy * cos;
+                    part.Transform = new Transform2D(newX, newY, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
+                }
+            }
+
+            RefreshSummary();
+            UpdateStatusLabel($"Rotated {GetPartDisplayName(_selectedPartId)} by {degrees:F0} deg");
         }
 
         private void CreateInitialItem()
@@ -289,8 +430,29 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     _currentSnapCandidate = null;
                     _canvasElement?.SetSnapPreview(null);
                 }
+                if (_isPanning)
+                    _isPanning = false;
                 _previousMouseState = mouseState;
                 return;
+            }
+
+            // ── Right-click pan ──────────────────────────────────────
+            if (mouseState.RightButton == ButtonState.Pressed && _previousMouseState.RightButton == ButtonState.Released)
+            {
+                _isPanning = true;
+                _panStartScreenPos = mousePos;
+                _panStartCanvasCenter = _canvasElement?.CanvasCenter ?? Vector2.Zero;
+            }
+
+            if (_isPanning && mouseState.RightButton == ButtonState.Pressed && _canvasElement != null)
+            {
+                var delta = mousePos - _panStartScreenPos;
+                _canvasElement.CanvasCenter = _panStartCanvasCenter + delta;
+            }
+
+            if (mouseState.RightButton == ButtonState.Released && _previousMouseState.RightButton == ButtonState.Pressed)
+            {
+                _isPanning = false;
             }
 
             // Mouse button pressed - start drag
@@ -504,6 +666,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (result.Validation.IsValid)
             {
                 UpdateStatusLabel("Snapped to " + GetPartDisplayName(_currentSnapCandidate.Slot.PartId));
+                _eventLogEntries.Add($"[Snapped] {GetPartDisplayName(_selectedPartId)} -> {GetPartDisplayName(_currentSnapCandidate.Slot.PartId)}");
                 Debug.Log("Successfully attached part");
                 UpdateFinalizeButtonState();
                 RefreshSummary();
@@ -554,36 +717,84 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             return part.DefinitionId.ToString();
         }
 
-        private void AddPartToCanvas(PartAuthoringDefinition partDef, DefinitionId materialId)
+        private void AddPartToCanvas(PartAuthoringDefinition partDef, MaterialStack materialStack)
         {
             if (partDef == null)
                 return;
 
+            var materialId = materialStack?.MaterialId ?? new DefinitionId(string.Empty);
+            var materialMQ = materialStack?.MQ ?? 0;
+
+            // Material consumption — deduct from character's bag
+            if (_character != null && materialStack != null && !string.IsNullOrEmpty(materialId.Value))
+            {
+                var materialCost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                if (materialStack.Quantity < materialCost)
+                {
+                    UpdateStatusLabel($"Insufficient material (need {materialCost:F1}, have {materialStack.Quantity:F1})");
+                    return;
+                }
+
+                if (!_character.DeductMaterial(materialId, materialStack.MQ, materialCost))
+                {
+                    UpdateStatusLabel("Failed to deduct material");
+                    return;
+                }
+
+                // Refresh material picker to show updated quantities
+                RefreshMaterialPicker();
+            }
+
             // Calculate placement position
             var placementOffset = new Vector2(100, 100);
-            
+
             if (_item.Parts.Count > 0)
             {
                 var offsetIndex = _item.Parts.Count;
                 var angle = (offsetIndex * 60) % 360;
                 var distance = 150f + (offsetIndex / 6) * 50f;
                 var radians = MathHelper.ToRadians(angle);
-                
+
                 placementOffset = new Vector2(
                     (float)Math.Cos(radians) * distance,
                     (float)Math.Sin(radians) * distance);
             }
 
-            // Create new PartInstance with selected material
-            var newPart = new PartInstance(
-                EntityId.New(),
-                new DefinitionId(partDef.Id.Value),
-                materialId,
-                0, // MQ
-                0, // AQ
-                new Transform2D(placementOffset.X, placementOffset.Y, 0, 1.0, 1.0),
-                new DurabilityState(1.0), // Full durability
-                new InstabilityState(0)); // No instability
+            // Create new PartInstance via fabrication service
+            var craftingAQ = (int)Math.Clamp(_character?.CraftingSkill ?? 0, 0, 100);
+            var craftRequest = new CraftPartRequest(
+                CrafterId: _character?.Id ?? new EntityId(Guid.Empty),
+                PartDefId: new DefinitionId(partDef.Id.Value),
+                PrimaryMaterialId: materialId,
+                MaterialMQ: materialMQ,
+                AdditionalMaterials: Array.Empty<MaterialStack>(),
+                StationItemId: null,
+                OptionalMagicInfusionAmount: 0,
+                BuildParameters: new PartBuildParameters(
+                    new Transform2D(placementOffset.X, placementOffset.Y, 0, 1.0, 1.0),
+                    Array.Empty<AnchorDefOverride>()));
+
+            CraftPartResult craftResult;
+            try
+            {
+                craftResult = _fabricationService.Craft(craftRequest, _definitionStore);
+            }
+            catch (InvalidOperationException ex)
+            {
+                UpdateStatusLabel(ex.Message);
+                // Refund material on fabrication failure
+                if (_character != null && materialStack != null && !string.IsNullOrEmpty(materialId.Value))
+                {
+                    var materialCostRefund = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                    _character.AddMaterial(new MaterialStack(materialId, materialMQ, materialCostRefund));
+                    RefreshMaterialPicker();
+                }
+                return;
+            }
+
+            var newPart = craftResult.Part;
+            // Override AQ with character's crafting skill (fabrication used MQ for AQ validation)
+            newPart.AQ = craftingAQ;
 
             // Add to item (not connected yet - user must snap it)
             _item.Parts[newPart.PartId] = newPart;
@@ -612,6 +823,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     Debug.Log($"    - {def.DisplayName} ({def.Category}), Anchors: {def.Anchors.Count} ({string.Join(", ", def.Anchors.Select(a => $"{a.Kind}:{a.AnchorSlotId}"))})");
                 }
             }
+
+            // Collect fabrication events into activity log
+            foreach (var evt in craftResult.Events)
+                _eventLogEntries.Add($"[{evt.EventType}] {string.Join(", ", evt.Data.Values)}");
 
             UpdateStatusLabel("Added " + partDef.DisplayName + " - drag to snap");
             UpdateFinalizeButtonState();
@@ -651,6 +866,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 return;
             }
 
+            if (_item.LifecycleState == ItemLifecycleState.Invalid ||
+                _item.LifecycleState == ItemLifecycleState.Broken)
+            {
+                UpdateStatusLabel($"Cannot finalize: item is {_item.LifecycleState}");
+                return;
+            }
+
             _itemNameErrorLabel?.SetText("");
 
             var result = _assemblyService.Finalize(_item, _definitionStore, _validationService, _validationContext);
@@ -658,12 +880,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (result.Validation.IsValid)
             {
                 _item.Name = name;
+                _eventLogEntries.Add($"[Finalized] \"{name}\" ({_item.Parts.Count} parts)");
                 UpdateStatusLabel("Item finalized!");
                 _onItemComplete?.Invoke(_item);
             }
             else
             {
                 var issues = string.Join(", ", result.Validation.Violations.Select(v => v.Message));
+                _eventLogEntries.Add($"[Finalize Failed] {issues}");
                 UpdateStatusLabel("Cannot finalize: " + issues);
             }
         }
@@ -671,6 +895,37 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private bool IsEmptyId(EntityId id)
         {
             return id.Value == Guid.Empty;
+        }
+
+        private void RefreshMaterialPicker()
+        {
+            if (_materialTableComponent == null || _character == null)
+                return;
+
+            var materialBag = _character.MaterialBag?.Where(s => s.Quantity > 0).ToList()
+                              ?? new List<MaterialStack>();
+
+            // Filter by AllowedMaterialCategories of the currently selected part
+            var allowed = _selectedPickerPartDef?.AllowedMaterialCategories;
+            if (allowed != null)
+            {
+                materialBag = materialBag.Where(s =>
+                    _definitionStore.TryGetMaterial(s.MaterialId, out var matDef) &&
+                    allowed.Contains(matDef.Category)).ToList();
+            }
+
+            _materialTableComponent.SetItems(materialBag);
+
+            // Clear selection if the previously selected stack is no longer available
+            if (_selectedMaterialStack != null)
+            {
+                var stillExists = materialBag.Any(s =>
+                    s.MaterialId == _selectedMaterialStack.MaterialId &&
+                    s.MQ == _selectedMaterialStack.MQ &&
+                    s.Quantity > 0);
+                if (!stillExists)
+                    _selectedMaterialStack = null;
+            }
         }
 
         #region UI Setup
@@ -925,8 +1180,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 _partPickerErrorLabel?.SetText("");
                 if (_partPickerLookup.TryGetValue(selectedPartName ?? "", out var selectedDef))
                 {
-                    var previewText = $"{selectedDef.DisplayName}\nCategory: {selectedDef.Category}\nSize: {selectedDef.DefaultWidth:F0}x{selectedDef.DefaultHeight:F0}\nAnchors: {selectedDef.Anchors.Count}";
+                    _selectedPickerPartDef = selectedDef;
+                    var materialCost = Math.Max(1.0, selectedDef.DefaultWidth * selectedDef.DefaultHeight / 100.0);
+                    var previewText = $"{selectedDef.DisplayName}\nCategory: {selectedDef.Category}\nSize: {selectedDef.DefaultWidth:F0}x{selectedDef.DefaultHeight:F0}\nAnchors: {selectedDef.Anchors.Count}\nMaterial Cost: {materialCost:F1}";
                     _partPreviewLabel?.SetText(previewText);
+
+                    // Filter material list by allowed categories for this part
+                    RefreshMaterialPicker();
 
                     if (selectedDef.DefaultSprite != null && !string.IsNullOrEmpty(selectedDef.DefaultSprite.AssetPath))
                     {
@@ -955,8 +1215,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 }
                 else
                 {
+                    _selectedPickerPartDef = null;
                     _partPreviewLabel?.SetText("No part selected");
                     _partPreviewImage?.SetVisible(false);
+                    RefreshMaterialPicker();
                 }
             };
 
@@ -1029,10 +1291,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     return;
                 }
 
-                // Capture material id before ClosePartPicker nullifies _selectedMaterialStack
-                var materialId = _selectedMaterialStack.MaterialId;
+                // Capture full material stack before ClosePartPicker nullifies _selectedMaterialStack
+                var capturedStack = _selectedMaterialStack;
                 ClosePartPicker();
-                AddPartToCanvas(partDef, materialId);
+                AddPartToCanvas(partDef, capturedStack);
             };
             _partPickerInlineArea.Add(addBtn).SetFillX().Height(50);
 
@@ -1143,6 +1405,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (!IsSectionCollapsed("general"))
             {
                 _sumNumParts        = SummaryRow("Parts");
+                _sumLifecycleState  = SummaryRow("State");
                 _sumMaxTolerance    = SummaryRow("Max Tolerance");
                 _sumComplexityScore = SummaryRow("Complexity");
                 _sumInstabilityRisk = SummaryRow("Instability Risk");
@@ -1206,6 +1469,31 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 _sumMovementSpeed    = SummaryRow("Movement Speed");
                 _sumStaminaRegen     = SummaryRow("Stamina Regen");
                 _sumLifeforceRegen   = SummaryRow("Lifeforce Regen");
+            }
+
+            // ── Design Analysis ──────────────────────────────────────
+            SectionHeader("Design Analysis", "analysis");
+            if (!IsSectionCollapsed("analysis"))
+            {
+                _sumGravityStress       = SummaryRow("Gravity Stress");
+                _sumDesignLoadStress    = SummaryRow("Design Load");
+                _sumStressHeadroom      = SummaryRow("Stress Headroom");
+                _sumStressRating        = SummaryRow("Stress Rating");
+                _sumReinforcementCost   = SummaryRow("Reinf. Cost/Hit");
+                _sumInstabilityRating   = SummaryRow("Instab. Rating");
+                _sumInstabilityHeadroom = SummaryRow("Instab. Headroom");
+            }
+
+            // ── Activity Log ─────────────────────────────────────────
+            SectionHeader("Activity Log", "activitylog");
+            if (!IsSectionCollapsed("activitylog"))
+            {
+                _sumEventLog = new Label("", skin);
+                _sumEventLog.SetFontScale(0.9f);
+                _sumEventLog.SetColor(Color.LightGray);
+                _sumEventLog.SetWrap(true);
+                _summaryPanel.Add(_sumEventLog).SetFillX().SetColspan(2).Left();
+                _summaryPanel.Row().SetPadTop(2);
             }
         }
 
@@ -1309,8 +1597,71 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _sumMagicDependentJoints?.SetText(_item.MagicState.MagicDependentJoints.Count.ToString());
             _sumIsMagicDependent?.SetText(_item.MagicState.IsMagicDependent ? "Yes" : "No");
             _sumPassiveDrainEstimate?.SetText(_item.MagicState.PassiveDrainPerMinuteEstimate.ToString("F3"));
-        }
 
+            // Lifecycle state
+            _sumLifecycleState?.SetText(_item.LifecycleState.ToString());
+            if (_sumLifecycleState != null)
+            {
+                _sumLifecycleState.SetColor(_item.LifecycleState switch
+                {
+                    ItemLifecycleState.Draft => Color.Yellow,
+                    ItemLifecycleState.Finalized => Color.LimeGreen,
+                    ItemLifecycleState.Invalid => Color.OrangeRed,
+                    ItemLifecycleState.Broken => Color.Red,
+                    _ => Color.White
+                });
+            }
+
+            // Activity log
+            if (_sumEventLog != null && _eventLogEntries.Count > 0)
+            {
+                var recentEntries = _eventLogEntries.Count > 10
+                    ? _eventLogEntries.GetRange(_eventLogEntries.Count - 10, 10)
+                    : _eventLogEntries;
+                _sumEventLog.SetText(string.Join("\n", recentEntries));
+            }
+
+            // Design analysis
+            if (_analysisService != null && _item.Parts.Count > 0)
+            {
+                try
+                {
+                    var wielder = _character?.ToItemsCharacter();
+                    var analysis = _analysisService.Analyze(_item, wielder, _definitionStore);
+
+                    _sumGravityStress?.SetText(analysis.GravityStress.ToString("F2"));
+                    _sumDesignLoadStress?.SetText(analysis.DesignLoadStress.ToString("F2"));
+                    _sumStressHeadroom?.SetText(analysis.StressHeadroom.ToString("F2"));
+                    _sumStressRating?.SetText(analysis.StressRating);
+                    if (_sumStressRating != null)
+                    {
+                        _sumStressRating.SetColor(analysis.StressRating switch
+                        {
+                            "FAIL" => Color.Red,
+                            "High" => Color.OrangeRed,
+                            "Moderate" => Color.Yellow,
+                            _ => Color.LimeGreen
+                        });
+                    }
+
+                    _sumReinforcementCost?.SetText(analysis.EstimatedReinforcementCostPerHit.ToString("F3"));
+                    _sumInstabilityRating?.SetText(analysis.InstabilityRating);
+                    if (_sumInstabilityRating != null)
+                    {
+                        _sumInstabilityRating.SetColor(analysis.InstabilityRating switch
+                        {
+                            "COLLAPSE" => Color.Red,
+                            "CRITICAL" => Color.OrangeRed,
+                            "Elevated" => Color.Yellow,
+                            _ => Color.LimeGreen
+                        });
+                    }
+
+                    _sumInstabilityHeadroom?.SetText(analysis.InstabilityHeadroom.ToString("F1"));
+                }
+                catch { /* analysis may fail during incomplete draft */ }
+            }
+        }
         #endregion
 
         #region Part Manipulation

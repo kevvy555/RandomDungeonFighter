@@ -309,15 +309,26 @@ public sealed class CharacterSelectionController
             return;
 
         var rng = new Random();
-        var ironIngotId = new DefinitionId("mat_iron_ingot");
-        for (int i = 0; i < 5; i++)
+
+        void Add(string id, double quantity, int mqMin = 40, int mqMax = 80)
         {
-            int mq = rng.Next(40, 81);
+            int mq = rng.Next(mqMin, mqMax + 1);
             int yield = rng.Next(65, 96);
             _characterService.AddMaterialToCurrentCharacter(
-                new MaterialStack(ironIngotId, mq, 1, yield));
+                new MaterialStack(new DefinitionId(id), mq, quantity, yield));
         }
 
-        System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Added 5 iron ingots to '{character.Name}'.");
+        Add("mat_iron_ingot",      50);
+        Add("mat_gold_ingot",      50);
+        Add("mat_wood_oak",        50);
+        Add("mat_slag",             1, mqMin: 10, mqMax: 30);
+        Add("mat_coke",             1, mqMin: 10, mqMax: 30);
+        Add("mat_crushed_granite",  1, mqMin: 10, mqMax: 30);
+        Add("mat_crystal",          1, mqMin: 60, mqMax: 90);
+        Add("mat_granite",          1, mqMin: 10, mqMax: 30);
+        Add("mat_iron_ore",        30);
+        Add("mat_gold_ore",        30);
+
+        System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Seeded starting inventory for '{character.Name}'.");
     }
 }

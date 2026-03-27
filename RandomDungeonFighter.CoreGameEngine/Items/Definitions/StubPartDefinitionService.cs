@@ -147,7 +147,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 1));
 
-            // Augment parts
+            // Augment parts (each needs at least 1 augment anchor as its attach point)
             _parts.Add(CreateDefaultPart(
                 id: "aug_gem_small",
                 name: "Small Gem",
@@ -155,7 +155,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 8,
                 height: 8,
                 majorAnchors: 0,
-                augmentAnchors: 0));
+                augmentAnchors: 1));
 
             _parts.Add(CreateDefaultPart(
                 id: "aug_spike",
@@ -164,7 +164,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 5,
                 height: 15,
                 majorAnchors: 0,
-                augmentAnchors: 0));
+                augmentAnchors: 1));
 
             _parts.Add(CreateDefaultPart(
                 id: "aug_rune_slot",
@@ -175,6 +175,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 1));
         }
+
+        private static readonly IReadOnlySet<MaterialCategory> StructuralMaterials =
+            new HashSet<MaterialCategory> { MaterialCategory.RefinedMetal, MaterialCategory.Organic };
+        private static readonly IReadOnlySet<MaterialCategory> FinishingMaterials =
+            new HashSet<MaterialCategory> { MaterialCategory.RefinedMetal, MaterialCategory.Crystal, MaterialCategory.Exotic };
+        private static readonly IReadOnlySet<MaterialCategory> AugmentMaterials =
+            new HashSet<MaterialCategory> { MaterialCategory.Crystal, MaterialCategory.Exotic, MaterialCategory.RefinedMetal };
 
         private static PartAuthoringDefinition CreateDefaultPart(
             string id,
@@ -215,6 +222,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     SnapRadiusLocal: 30.0));
             }
 
+            var allowedCategories = category switch
+            {
+                PartCategory.Structural => StructuralMaterials,
+                PartCategory.Finishing => FinishingMaterials,
+                PartCategory.Augment => AugmentMaterials,
+                _ => null
+            };
+
             return new PartAuthoringDefinition(
                 Id: new DefinitionId(id),
                 DisplayName: name,
@@ -222,7 +237,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultWidth: width,
                 DefaultHeight: height,
                 Anchors: anchors,
-                DefaultSprite: null);
+                DefaultSprite: null,
+                AllowedMaterialCategories: allowedCategories);
         }
     }
 }

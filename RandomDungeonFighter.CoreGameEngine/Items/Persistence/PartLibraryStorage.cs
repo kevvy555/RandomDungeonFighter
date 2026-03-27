@@ -70,6 +70,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 ChildLocalSnapX: a.ChildLocalSnapX,
                 ChildLocalSnapY: a.ChildLocalSnapY)).ToList();
 
+            IReadOnlySet<MaterialCategory> allowedCategories = null;
+            if (dto.AllowedMaterialCategories is { Count: > 0 })
+            {
+                var set = new HashSet<MaterialCategory>();
+                foreach (var s in dto.AllowedMaterialCategories)
+                {
+                    if (Enum.TryParse<MaterialCategory>(s, out var mc))
+                        set.Add(mc);
+                }
+                if (set.Count > 0)
+                    allowedCategories = set;
+            }
+
             return new PartAuthoringDefinition(
                 Id: new DefinitionId(dto.Id),
                 DisplayName: dto.DisplayName,
@@ -77,7 +90,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultWidth: dto.DefaultWidth,
                 DefaultHeight: dto.DefaultHeight,
                 Anchors: anchors,
-                DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath));
+                DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
+                AllowedMaterialCategories: allowedCategories);
         }
 
         private static PartDefinitionDto ToDto(PartAuthoringDefinition def)
@@ -90,6 +104,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultWidth = def.DefaultWidth,
                 DefaultHeight = def.DefaultHeight,
                 SpriteAssetPath = def.DefaultSprite?.AssetPath,
+                AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
                 Anchors = def.Anchors.Select(a => new AnchorDefinitionDto
                 {
                     AnchorSlotId = a.AnchorSlotId,

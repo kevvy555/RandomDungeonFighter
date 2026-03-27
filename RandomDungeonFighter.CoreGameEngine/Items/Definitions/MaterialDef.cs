@@ -11,6 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         DefinitionId Id,
         string DisplayName,
         MaterialProps BaseProps,
+        MaterialCategory Category = MaterialCategory.Raw,
         string? IconPath = null,
         uint MapColor = 0,                          // Packed ARGB colour for the 2D tile map (0 = use default)
         MiningStatRange? MiningPurityRange = null,  // Per-material purity range override. Null = use service default.
