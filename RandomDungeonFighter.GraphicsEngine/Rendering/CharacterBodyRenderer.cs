@@ -63,10 +63,10 @@ public sealed class CharacterBodyRenderer
     private static readonly Vector2 RearFootSize = new(113f / 633f, 107f / 633f);
 
     // Weapon size relative to body width
-    private const float WeaponSizeRatio = 5f;
+    private const float WeaponSizeRatio = 1f;
 
     // Weapon attachment offset from arm centre (normalised), points forward from hand
-    private static readonly Vector2 WeaponOffsetFromArm = new(0f, -0.60f);
+    private static readonly Vector2 WeaponOffsetFromArm = new(0f, -0.30f);
 
     public bool IsLoaded { get; private set; }
 
@@ -313,9 +313,9 @@ public sealed class CharacterBodyRenderer
         // the additional swingRotation is the attack arc.
         var weaponRot = armTotalRot + swingRotation;
 
-        // Pivot from the handle end (top-centre of the texture) so the weapon
-        // swings from the hand rather than spinning around its midpoint.
-        var texOrigin = new Vector2(weaponTex.Width * 0.5f, weaponTex.Height * 0.15f);
+        // Pivot from the handle end (bottom-centre of the texture) so the weapon
+        // swings from the grip rather than the blade/head.
+        var texOrigin = new Vector2(weaponTex.Width * 0.5f, weaponTex.Height * 0.85f);
         var dest = new Rectangle((int)weaponPos.X, (int)weaponPos.Y, (int)weaponSize, (int)weaponSize);
         sb.Draw(weaponTex, dest, null, Color.White, weaponRot, texOrigin, SpriteEffects.None, 0f);
     }

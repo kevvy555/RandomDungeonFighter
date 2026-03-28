@@ -181,6 +181,7 @@ public sealed class DungeonGameScene : BaseScene
     private Label? _nearestBodyValue;
 
     private Table? _debugWindowRoot;
+    private Table? _statusPanelTable;
     private Label? _debugLayerInfoLabel;
     private CheckBox? _debugInfoCheck;
     private CheckBox? _debugWarnCheck;
@@ -323,7 +324,21 @@ public sealed class DungeonGameScene : BaseScene
             if (!_showDebugWindow)
                 _debugViewLayer = -1;
             _debugWindowRoot?.SetVisible(_showDebugWindow);
-            _debugStatusPanel?.SetVisible(_showDebugWindow);
+            if (_debugStatusPanel is not null)
+            {
+                _debugStatusPanel.SetVisible(_showDebugWindow);
+                // Collapse layout space when hidden so the status panel background
+                // doesn't extend over the invisible debug rows.
+                if (_showDebugWindow)
+                {
+                    if (_debugStatusPanel.GetParent() is null)
+                        _statusPanelTable?.Add(_debugStatusPanel).Left();
+                }
+                else
+                {
+                    _debugStatusPanel.Remove();
+                }
+            }
         }
 
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
@@ -406,6 +421,7 @@ public sealed class DungeonGameScene : BaseScene
                             {
                                 var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
                                 HandleMineResult(result, digTarget.X, digTarget.Y);
+                                _sessionController.DrainStaminaForMining(swingCtx.Interval);
                             }
                         }
                     }
@@ -449,6 +465,7 @@ public sealed class DungeonGameScene : BaseScene
                             {
                                 var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
                                 HandleMineResult(result, digTarget.X, digTarget.Y);
+                                _sessionController.DrainStaminaForMining(swingCtx.Interval);
                             }
                         }
                     }
@@ -2364,8 +2381,11 @@ public sealed class DungeonGameScene : BaseScene
             if (minX < maxX && minY < maxY)
             {
                 var boundsMax = MathF.Max(maxX - minX, maxY - minY);
-                // ~100 canvas units ? 1 tile. Scale so the weapon fills roughly one tile.
-                _weaponDisplayScale = _tileSize / MathF.Max(boundsMax, 1f);
+                // Weapon display scale is proportional to actual weapon size.
+                // ReferenceWeaponSize (100 canvas units) ? one tile-sized weapon.
+                // Bigger weapons look bigger, smaller ones look smaller.
+                const float ReferenceWeaponSize = 100f;
+                _weaponDisplayScale = boundsMax / ReferenceWeaponSize;
             }
 
             _weaponScaleLockedId = weaponId.Value;
@@ -2435,7 +2455,7 @@ public sealed class DungeonGameScene : BaseScene
 
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
-        topLeft.Add(new Label("WASD move, R/F depth, Click dig surface/underground, F enter hole, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
 
         // ===== TOP-RIGHT: Status Panel =====
         var topRight = _hudStage.AddElement(new Table());
@@ -2444,6 +2464,7 @@ public sealed class DungeonGameScene : BaseScene
         topRight.SetTouchable(Touchable.ChildrenOnly);
 
         var statusPanel = new Table();
+        _statusPanelTable = statusPanel;
         statusPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
         statusPanel.Pad(12);
         statusPanel.Defaults().Left();
@@ -2491,7 +2512,8 @@ public sealed class DungeonGameScene : BaseScene
         // --- Debug info (hidden by default, toggled with F12) ---
         _debugStatusPanel = new Table();
         _debugStatusPanel.Defaults().Left();
-        _debugStatusPanel.SetVisible(false);
+        // Not added to statusPanel initially — added/removed on F12 toggle
+        // to collapse layout space when hidden.
 
         AddStatusHeader(_debugStatusPanel, "Map / Debug");
         AddStatusRow(_debugStatusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
@@ -2516,8 +2538,7 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
         AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
 
-        statusPanel.Add(_debugStatusPanel).Left();
-        statusPanel.Row();
+        // Debug panel is NOT added to statusPanel initially — F12 toggle handles add/remove.
 
         topRight.Add(statusPanel);
 
@@ -2551,7 +2572,7 @@ public sealed class DungeonGameScene : BaseScene
         _debugWindowRoot = _hudStage!.AddElement(new Table());
         _debugWindowRoot.SetFillParent(true);
         _debugWindowRoot.Right();
-        _debugWindowRoot.SetTouchable(Touchable.Enabled);
+        _debugWindowRoot.SetTouchable(Touchable.ChildrenOnly);
         _debugWindowRoot.SetVisible(false);
 
         var panel = new Table();
@@ -3482,12 +3503,44 @@ public sealed class DungeonGameScene : BaseScene
             return;
         }
 
+        // Carry capacity scales with Strength (5 kg per point)
+        character.MaxCarryMass = character.Strength * 5.0;
+
+        // Compute carry mass using the DerivedStatsService for accurate item mass
+        var totalMass = 0.0;
+
+        // Equipped + inventory items via DerivedStatsService
+        if (_derivedStatsService is not null && _definitionStore is not null)
+        {
+            var wielder = character.ToItemsCharacter();
+            var allItemIds = new List<EntityId>();
+            allItemIds.AddRange(character.Equipment.GetAllEquippedIds());
+            allItemIds.AddRange(character.Inventory.ItemIds);
+
+            foreach (var itemId in allItemIds.Distinct())
+            {
+                var item = _characterService.GetItem(itemId);
+                if (item is null) continue;
+                var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
+                totalMass += stats.TotalMass;
+            }
+        }
+
+        // Material bag: density × quantity (quantity is already in mass-like units)
+        foreach (var stack in character.MaterialBag)
+        {
+            if (_definitionStore is not null && _definitionStore.TryGetMaterial(stack.MaterialId, out var mDef))
+                totalMass += mDef.BaseProps.Density * stack.Quantity;
+        }
+
+        character.CurrentCarryMass = totalMass;
+
         var current = character.CurrentCarryMass;
         var max = character.MaxCarryMass;
         var ratio = max > 0 ? (float)(current / max) : 0f;
 
         _encumbranceBar.SetValue(ratio);
-        _encumbranceBar.SetLabel($"Encumbrance: {current:F0}/{max:F0}");
+        _encumbranceBar.SetLabel($"Encumbrance: {current:F1}/{max:F0} kg");
     }
 
     /// <summary>

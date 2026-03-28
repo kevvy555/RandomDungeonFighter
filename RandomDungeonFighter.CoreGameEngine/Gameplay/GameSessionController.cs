@@ -99,8 +99,8 @@ public sealed class GameSessionController
     // ?? Sprint / Stamina / Jump ??
     private const float RunSpeedMultiplier = 1.3f;      // +30% when sprinting
     private const float ExhaustedSpeedMultiplier = 0.5f; // half speed when stamina is 0
-    private const float WalkStaminaDrain = 1f;           // stamina/sec while walking
-    private const float RunStaminaDrain = 4f;            // 4× walk drain while sprinting
+    private const float WalkStaminaDrain = 6f;           // stamina/sec while walking (exceeds regen)
+    private const float RunStaminaDrain = 20f;           // 20/sec while sprinting
     private const float JumpSpeedMultiplier = 6f;        // 6× walk speed during leap
     private const float JumpBaseDuration = 0.35f;        // seconds for a base-strength jump
     private const float JumpBaseDistance = 2f;            // tiles for a base-strength jump (Strength=10)
@@ -121,6 +121,7 @@ public sealed class GameSessionController
     private float _jumpTimer;
     private float _jumpDuration;
     private float _jumpDirX, _jumpDirY; // normalised world-space jump direction
+    private InputState _jumpSurfaceInput; // locked input state for surface-mode jumps
 
     /// <summary>True when the player is walking on a sphere surface (rolling-ball mode).</summary>
     public bool IsSurfaceMode => _surfaceMode;
@@ -334,7 +335,57 @@ public sealed class GameSessionController
         if (_surfaceMode)
         {
             UpdateFacing(input, deltaSeconds);
-            UpdateSurfaceMovement(input, deltaSeconds);
+
+            var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
+
+            if (IsJumping)
+            {
+                _jumpTimer += deltaSeconds;
+                JumpProgress = Math.Clamp(_jumpTimer / _jumpDuration, 0f, 1f);
+
+                var jumpSpeed = SpeedTilesPerSecond * JumpSpeedMultiplier;
+                UpdateSurfaceMovement(_jumpSurfaceInput, deltaSeconds, jumpSpeed);
+                DrainStaminaForMovement(deltaSeconds, JumpSpeedMultiplier);
+
+                if (JumpProgress >= 1f)
+                {
+                    IsJumping = false;
+                    JumpProgress = 0f;
+                }
+            }
+            else
+            {
+                IsRunning = input.Run && isMoving && !IsExhausted;
+
+                var speedMultiplier = 1f;
+                if (IsRunning) speedMultiplier = RunSpeedMultiplier;
+                if (IsExhausted) speedMultiplier = ExhaustedSpeedMultiplier;
+
+                if (input.Jump && isMoving && !IsExhausted)
+                {
+                    IsJumping = true;
+                    _jumpTimer = 0f;
+                    JumpProgress = 0f;
+
+                    var strength = GetPlayerStrength();
+                    var extraDistance = (float)(strength - 10.0) * JumpStrengthScale;
+                    var totalDistance = JumpBaseDistance + Math.Max(0f, extraDistance);
+                    _jumpDuration = totalDistance / (SpeedTilesPerSecond * JumpSpeedMultiplier);
+
+                    _jumpSurfaceInput = input;
+                }
+                else
+                {
+                    var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier;
+                    UpdateSurfaceMovement(input, deltaSeconds, effectiveSpeed);
+
+                    if (isMoving)
+                        DrainStaminaForMovement(deltaSeconds, IsRunning ? RunSpeedMultiplier : 1f);
+                }
+
+                if (!isMoving)
+                    RegenStamina(deltaSeconds);
+            }
 
             if (Spatial is not null)
                 _multiplayer.UpdateLocalPlayer(World.Player.Position);
@@ -2303,17 +2354,23 @@ public sealed class GameSessionController
     /// Converts directional input into great-circle rotation on the sphere surface.
     /// The sphere effectively "rolls" under the player who stays at the centre of the map.
     /// </summary>
-    private void UpdateSurfaceMovement(InputState input, float deltaSeconds)
+    private void UpdateSurfaceMovement(InputState input, float deltaSeconds, float speedOverride = 0f)
     {
         var sphere = FindSphereShape();
         if (sphere is null) return;
 
+        // Translate input into movement direction using FacingAngle
+        var forwardX = (double)MathF.Sin(FacingAngle);
+        var forwardY = (double)-MathF.Cos(FacingAngle);
+        var rightX = (double)MathF.Cos(FacingAngle);
+        var rightY = (double)MathF.Sin(FacingAngle);
+
         var dxInput = 0.0;
         var dyInput = 0.0;
-        if (input.Left) dxInput -= 1;
-        if (input.Right) dxInput += 1;
-        if (input.Up) dyInput -= 1;
-        if (input.Down) dyInput += 1;
+        if (input.Up) { dxInput += forwardX; dyInput += forwardY; }
+        if (input.Down) { dxInput -= forwardX; dyInput -= forwardY; }
+        if (input.StrafeLeft) { dxInput -= rightX; dyInput -= rightY; }
+        if (input.StrafeRight) { dxInput += rightX; dyInput += rightY; }
         if (dxInput == 0 && dyInput == 0) return;
 
         var len = Math.Sqrt(dxInput * dxInput + dyInput * dyInput);
@@ -2322,7 +2379,8 @@ public sealed class GameSessionController
 
         // Angular speed: tile-speed ? segment-speed ? angular speed on sphere
         var segSize = Session.Config.SegmentSizeTiles;
-        var angularSpeed = SpeedTilesPerSecond / (sphere.Radius * segSize);
+        var effectiveSpeed = speedOverride > 0f ? speedOverride : SpeedTilesPerSecond;
+        var angularSpeed = effectiveSpeed / (sphere.Radius * segSize);
         var delta = angularSpeed * deltaSeconds;
 
         // Current position on unit sphere
@@ -2346,6 +2404,8 @@ public sealed class GameSessionController
         var nthZ = sinT;
 
         // Movement direction on the tangent plane
+        // dxInput/dyInput are world-space screen directions (right/down positive);
+        // east tangent = screen-right, north tangent = screen-up (-dyInput).
         var tx = dxInput * ex + (-dyInput) * nthX;
         var ty = dxInput * ey + (-dyInput) * nthY;
         var tz = (-dyInput) * nthZ;
@@ -2996,7 +3056,8 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Drains stamina based on movement. Walking = WalkStaminaDrain/s, running = 4× that.
+    /// Drains stamina based on movement. Walking drains at WalkStaminaDrain/s,
+    /// sprinting at RunStaminaDrain/s. Encumbrance increases drain proportionally.
     /// Sets IsExhausted when stamina reaches 0.
     /// </summary>
     private void DrainStaminaForMovement(float deltaSeconds, float speedMultiplier)
@@ -3004,21 +3065,60 @@ public sealed class GameSessionController
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        var drainRate = WalkStaminaDrain * speedMultiplier;
-        var drain = drainRate * deltaSeconds;
+        var drainRate = speedMultiplier >= RunSpeedMultiplier ? RunStaminaDrain : WalkStaminaDrain;
+
+        // Encumbrance multiplier: 1.0 at 0% load, scaling up with load ratio.
+        // Running is more affected (quadratic) than walking (linear).
+        var encumbranceRatio = character.MaxCarryMass > 0
+            ? character.CurrentCarryMass / character.MaxCarryMass
+            : 0.0;
+        double encumbranceMultiplier;
+        if (speedMultiplier >= RunSpeedMultiplier)
+            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0); // running: up to 4× at full load
+        else
+            encumbranceMultiplier = 1.0 + encumbranceRatio; // walking: up to 2× at full load
+
+        var drain = drainRate * deltaSeconds * encumbranceMultiplier;
+        character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
+        IsExhausted = character.StaminaCurrent <= 0.0;
+    }
+
+    /// <summary>
+    /// Drains stamina for mining/digging actions. Encumbrance makes mining harder
+    /// but less drastically than running.
+    /// </summary>
+    public void DrainStaminaForMining(float deltaSeconds)
+    {
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null) return;
+
+        const float MiningStaminaDrain = 3f; // base drain per second while mining
+        var encumbranceRatio = character.MaxCarryMass > 0
+            ? character.CurrentCarryMass / character.MaxCarryMass
+            : 0.0;
+        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5); // up to 1.5× at full load
+
+        var drain = MiningStaminaDrain * deltaSeconds * encumbranceMultiplier;
         character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
         IsExhausted = character.StaminaCurrent <= 0.0;
     }
 
     /// <summary>
     /// Regenerates stamina when idle. Clears exhaustion when stamina rises above 0.
+    /// Encumbrance reduces regen rate.
     /// </summary>
     private void RegenStamina(float deltaSeconds)
     {
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        var regen = Math.Max(0.0, character.StaminaRegenPerSecond) * deltaSeconds;
+        var encumbranceRatio = character.MaxCarryMass > 0
+            ? character.CurrentCarryMass / character.MaxCarryMass
+            : 0.0;
+        // Regen slows with encumbrance: down to 50% at full load
+        var regenMultiplier = Math.Max(0.5, 1.0 - (encumbranceRatio * 0.5));
+
+        var regen = Math.Max(0.0, character.StaminaRegenPerSecond) * deltaSeconds * regenMultiplier;
         character.StaminaCurrent = Math.Min(character.StaminaMax, character.StaminaCurrent + regen);
         if (character.StaminaCurrent > 0.0)
             IsExhausted = false;

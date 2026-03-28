@@ -44,8 +44,8 @@ public sealed class NezInputActionSource : IInputActionSource
         [InputAction.TogglePlayer] = [Keys.F8],
         [InputAction.SpeedUp] = [Keys.Z],
         [InputAction.SpeedDown] = [Keys.X],
-        [InputAction.CycleEntryNext] = [Keys.E],
-        [InputAction.CycleEntryPrev] = [Keys.Q]
+        [InputAction.CycleEntryNext] = [Keys.R],
+        [InputAction.CycleEntryPrev] = [Keys.OemOpenBrackets]
     };
 
     private KeyboardState _previous;

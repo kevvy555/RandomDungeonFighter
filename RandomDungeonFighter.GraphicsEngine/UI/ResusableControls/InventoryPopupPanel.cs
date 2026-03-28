@@ -268,7 +268,8 @@ public sealed class InventoryPopupPanel
         var materialColumns = new ColumnDefinition<MaterialStack>[]
         {
             new("Name",   120, s => GetMaterialDisplayName(s.MaterialId), s => (IComparable)GetMaterialDisplayName(s.MaterialId)),
-            new("Amount", 80,  s => $"{s.Quantity:F1}",                   s => (IComparable)s.Quantity),
+            new("Amount", 60,  s => $"{s.Quantity:F1}",                   s => (IComparable)s.Quantity),
+            new("Weight", 70,  s => GetMaterialWeightText(s),             s => (IComparable)GetMaterialWeight(s)),
         };
         _materialTable = new InventoryTableComponent<MaterialStack>(materialColumns, _skin);
         _materialTable.OnItemSelected += stack =>
@@ -645,7 +646,7 @@ public sealed class InventoryPopupPanel
             matDef != null ? $"{matDef.BaseProps.InherentEssence:F1}" : "N/A",
             $"{stack.MQ / 100.0:P0}",
             "N/A",
-            "N/A",
+            GetMaterialWeightText(stack),
         };
 
         BuildAttrRows(MaterialAttrDefs, values);
@@ -885,6 +886,19 @@ public sealed class InventoryPopupPanel
         if (_definitionStore != null && _definitionStore.TryGetMaterial(materialId, out var matDef))
             return matDef.DisplayName;
         return $"Material {materialId.Value[..Math.Min(8, materialId.Value.Length)]}...";
+    }
+
+    private double GetMaterialWeight(MaterialStack stack)
+    {
+        if (_definitionStore != null && _definitionStore.TryGetMaterial(stack.MaterialId, out var matDef))
+            return matDef.BaseProps.Density * stack.Quantity;
+        return 0.0;
+    }
+
+    private string GetMaterialWeightText(MaterialStack stack)
+    {
+        var weight = GetMaterialWeight(stack);
+        return $"{weight:F2} kg";
     }
 
     private AtlasTextButton MakeButton(string text)
