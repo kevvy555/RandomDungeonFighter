@@ -105,6 +105,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var encumbranceScale = 1.0 + encumbrance.EncumbranceRatio * _tuning.EncumbranceCostScale;
 
             var staminaCost = _tuning.BaseStaminaCostPerSwing * complexityPenalty * handlingPenalty * encumbranceScale;
+            staminaCost = Math.Max(staminaCost, _tuning.MinStaminaCostPerSwing);
 
             if (!_stamina.CanAfford(wielder, staminaCost))
                 return Blocked(SwingBlockReason.InsufficientStamina, wielder, weapon, events);

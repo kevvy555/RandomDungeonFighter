@@ -142,20 +142,20 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
             var borderAlpha = ColorExt.Create(_borderColor, (int)(_borderColor.A * parentAlpha));
             batcher.DrawHollowRect(barX, barY, barW, barH, borderAlpha);
 
-            // Label with drop shadow
+            // Label with drop shadow (inside bar)
             if (_showLabel && !string.IsNullOrEmpty(_label) && _labelStyle?.Font != null)
             {
                 var font = _labelStyle.Font;
                 var textSize = font.MeasureString(_label);
-                var textX = barX - textSize.X - 6;
+                var textX = barX + 4;
                 var textY = barY + (barH - textSize.Y) * 0.5f;
 
                 // Shadow pass
-                var shadowColor = ColorExt.Create(new Color(46, 30, 3), (int)(200 * parentAlpha));
-                batcher.DrawString(font, _label, new Vector2(textX + 2f, textY + 2f), shadowColor);
+                var shadowColor = ColorExt.Create(new Color(0, 0, 0), (int)(180 * parentAlpha));
+                batcher.DrawString(font, _label, new Vector2(textX + 1f, textY + 1f), shadowColor);
 
                 // Main text
-                var textColor = ColorExt.Create(Color.LightGray, alpha);
+                var textColor = ColorExt.Create(Color.White, alpha);
                 batcher.DrawString(font, _label, new Vector2(textX, textY), textColor);
             }
         }

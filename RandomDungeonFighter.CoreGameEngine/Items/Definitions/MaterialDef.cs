@@ -15,7 +15,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         string? IconPath = null,
         uint MapColor = 0,                          // Packed ARGB colour for the 2D tile map (0 = use default)
         MiningStatRange? MiningPurityRange = null,  // Per-material purity range override. Null = use service default.
-        MiningStatRange? MiningYieldRange = null);  // Per-material yield range override (0.0–1.0). Null = use service default.
+        MiningStatRange? MiningYieldRange = null,    // Per-material yield range override (0.0–1.0). Null = use service default.
+        float WorldRarity = 1.0f);                   // World rarity (0 = never, 1 = common, higher = rarer). Used to scale vein occurrence.
 
     /// <summary>
     /// Base material properties (Stage 1 spec - updated to include Stability and InherentEssence).

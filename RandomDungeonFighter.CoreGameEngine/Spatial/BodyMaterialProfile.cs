@@ -32,8 +32,8 @@ public sealed record BodyMaterialProfile(
                     PrimaryMaterialId: new DefinitionId("mat_dirt"),
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_gravel"), Chance: 0.3f, NoiseFrequency: 4.0f, NoiseThreshold: 0.6f),
-                        new VeinEntry(new DefinitionId("mat_clay"), Chance: 0.15f, NoiseFrequency: 3.0f, NoiseThreshold: 0.7f)
+                        new VeinEntry(new DefinitionId("mat_gravel"), CellSize: 12, SpawnChance: 0.7f,  MinRadius: 1f, MaxRadius: 6f, SizeExponent: 3f, Rarity: 1.0f),
+                        new VeinEntry(new DefinitionId("mat_clay"),   CellSize: 14, SpawnChance: 0.6f,  MinRadius: 1f, MaxRadius: 5f, SizeExponent: 3f, Rarity: 1.0f)
                     ]),
 
                 // Shallow rock: sandstone with coal veins
@@ -43,8 +43,8 @@ public sealed record BodyMaterialProfile(
                     PrimaryMaterialId: new DefinitionId("mat_sandstone"),
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_coal"), Chance: 0.12f, NoiseFrequency: 5.0f, NoiseThreshold: 0.65f),
-                        new VeinEntry(new DefinitionId("mat_copper_ore"), Chance: 0.08f, NoiseFrequency: 6.0f, NoiseThreshold: 0.72f)
+                        new VeinEntry(new DefinitionId("mat_coal"),       CellSize: 14, SpawnChance: 0.7f,  MinRadius: 1f, MaxRadius: 8f,  SizeExponent: 3f,   Rarity: 1.0f),
+                        new VeinEntry(new DefinitionId("mat_copper_ore"), CellSize: 18, SpawnChance: 0.6f,  MinRadius: 1f, MaxRadius: 6f,  SizeExponent: 3.5f, Rarity: 2.0f)
                     ]),
 
                 // Mid rock: limestone with iron and copper
@@ -54,8 +54,8 @@ public sealed record BodyMaterialProfile(
                     PrimaryMaterialId: new DefinitionId("mat_limestone"),
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_iron_ore"), Chance: 0.1f, NoiseFrequency: 5.5f, NoiseThreshold: 0.68f),
-                        new VeinEntry(new DefinitionId("mat_copper_ore"), Chance: 0.06f, NoiseFrequency: 6.0f, NoiseThreshold: 0.74f)
+                        new VeinEntry(new DefinitionId("mat_iron_ore"),   CellSize: 16, SpawnChance: 0.65f, MinRadius: 1f, MaxRadius: 8f,  SizeExponent: 3f,   Rarity: 1.5f),
+                        new VeinEntry(new DefinitionId("mat_copper_ore"), CellSize: 20, SpawnChance: 0.55f, MinRadius: 1f, MaxRadius: 6f,  SizeExponent: 3.5f, Rarity: 2.0f)
                     ]),
 
                 // Deep rock: granite/basalt with gold and iron
@@ -65,9 +65,9 @@ public sealed record BodyMaterialProfile(
                     PrimaryMaterialId: granite,
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_iron_ore"), Chance: 0.08f, NoiseFrequency: 5.0f, NoiseThreshold: 0.7f),
-                        new VeinEntry(new DefinitionId("mat_gold_ore"), Chance: 0.04f, NoiseFrequency: 7.0f, NoiseThreshold: 0.78f),
-                        new VeinEntry(new DefinitionId("mat_basalt"), Chance: 0.15f, NoiseFrequency: 3.0f, NoiseThreshold: 0.55f)
+                        new VeinEntry(new DefinitionId("mat_iron_ore"), CellSize: 18, SpawnChance: 0.6f,  MinRadius: 1f, MaxRadius: 7f,  SizeExponent: 3f,   Rarity: 1.5f),
+                        new VeinEntry(new DefinitionId("mat_gold_ore"), CellSize: 22, SpawnChance: 0.5f,  MinRadius: 1f, MaxRadius: 5f,  SizeExponent: 4f,   Rarity: 5.0f),
+                        new VeinEntry(new DefinitionId("mat_basalt"),   CellSize: 12, SpawnChance: 0.7f,  MinRadius: 2f, MaxRadius: 10f, SizeExponent: 3f,   Rarity: 1.0f)
                     ]),
 
                 // Core: basalt/obsidian ore with rare materials
@@ -77,8 +77,8 @@ public sealed record BodyMaterialProfile(
                     PrimaryMaterialId: new DefinitionId("mat_basalt"),
                     VeinEntries:
                     [
-                        new VeinEntry(new DefinitionId("mat_obsidian_ore"), Chance: 0.2f, NoiseFrequency: 4.0f, NoiseThreshold: 0.6f),
-                        new VeinEntry(new DefinitionId("mat_gold_ore"), Chance: 0.06f, NoiseFrequency: 7.0f, NoiseThreshold: 0.75f)
+                        new VeinEntry(new DefinitionId("mat_obsidian_ore"), CellSize: 20, SpawnChance: 0.55f, MinRadius: 1f, MaxRadius: 6f, SizeExponent: 3.5f, Rarity: 4.0f),
+                        new VeinEntry(new DefinitionId("mat_gold_ore"),    CellSize: 24, SpawnChance: 0.45f, MinRadius: 1f, MaxRadius: 5f, SizeExponent: 4f,   Rarity: 5.0f)
                     ])
             ]);
     }
@@ -100,14 +100,21 @@ public sealed record DepthBand(
 
 /// <summary>
 /// An ore or secondary material vein that can appear within a <see cref="DepthBand"/>.
-/// Noise parameters control vein size and rarity.
+/// Uses a seeded clump model: vein centers are placed on a coarse grid, with
+/// clump sizes following an inverse-power distribution (small = common, large = very rare).
 /// </summary>
 /// <param name="MaterialId">The vein material.</param>
-/// <param name="Chance">Base probability (0–1) that this vein type appears.</param>
-/// <param name="NoiseFrequency">Controls vein size — higher values produce smaller, more frequent veins.</param>
-/// <param name="NoiseThreshold">Noise value above which the vein material replaces the band primary (higher = rarer).</param>
+/// <param name="CellSize">Coarse grid cell size in tiles. Controls average spacing between potential vein centers.</param>
+/// <param name="SpawnChance">Base probability (0–1) that a vein center spawns in a given cell (before rarity scaling).</param>
+/// <param name="MinRadius">Minimum clump radius in tiles (smallest possible vein).</param>
+/// <param name="MaxRadius">Maximum clump radius in tiles (largest possible vein, ~500 tiles coverage).</param>
+/// <param name="SizeExponent">Power exponent controlling clump size distribution. Higher = large clumps are rarer (3–5 typical).</param>
+/// <param name="Rarity">World rarity factor (1 = common, higher = rarer). Scales SpawnChance as SpawnChance / Rarity.</param>
 public sealed record VeinEntry(
     DefinitionId MaterialId,
-    float Chance,
-    float NoiseFrequency,
-    float NoiseThreshold);
+    int CellSize,
+    float SpawnChance,
+    float MinRadius,
+    float MaxRadius,
+    float SizeExponent,
+    float Rarity = 1.0f);

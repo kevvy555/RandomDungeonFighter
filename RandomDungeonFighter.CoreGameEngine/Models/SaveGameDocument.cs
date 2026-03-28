@@ -208,7 +208,10 @@ public sealed class DepthBandDto
 public sealed class VeinEntryDto
 {
     public string MaterialId { get; set; } = string.Empty;
-    public float Chance { get; set; }
-    public float NoiseFrequency { get; set; }
-    public float NoiseThreshold { get; set; }
+    public int CellSize { get; set; }
+    public float SpawnChance { get; set; }
+    public float MinRadius { get; set; }
+    public float MaxRadius { get; set; }
+    public float SizeExponent { get; set; }
+    public float Rarity { get; set; } = 1.0f;
 }

@@ -909,3 +909,193 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Images/Characters/RearRightFoot.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_01.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_01.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_02.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_02.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_03.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_03.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_04.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_04.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_05.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_05.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_06.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_06.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_07.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_07.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_08.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_08.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_09.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_09.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_10.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_10.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_11.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_11.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_12.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_12.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_13.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_13.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_14.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_14.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_15.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_15.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_16.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_16.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_17.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_17.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_18.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_18.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_19.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_19.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_20.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_20.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_001.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_001.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_002.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_002.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_003.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_003.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_004.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_004.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_005.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_005.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_006.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_006.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_007.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_007.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_008.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_008.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_009.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_009.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_010.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_010.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_011.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_011.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_012.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_012.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_013.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_013.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_014.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_014.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_015.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_015.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_016.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_016.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_017.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_017.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_018.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_018.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_019.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_019.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_020.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_020.png
+
+#begin Images/Dungeon/RoomTiles/IceTile.png
+/build:Images/Dungeon/RoomTiles/IceTile.png
+
+#begin Images/Dungeon/RoomTiles/MarbleTile.png
+/build:Images/Dungeon/RoomTiles/MarbleTile.png
+
+#begin Images/Dungeon/RoomTiles/WoodTile.png
+/build:Images/Dungeon/RoomTiles/WoodTile.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_arcane.png
+/build:Images/Dungeon/RoomTiles/tile_floor_arcane.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_brick.png
+/build:Images/Dungeon/RoomTiles/tile_floor_brick.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_dark.png
+/build:Images/Dungeon/RoomTiles/tile_floor_dark.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_stone.png
+/build:Images/Dungeon/RoomTiles/tile_floor_stone.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_tile.png
+/build:Images/Dungeon/RoomTiles/tile_floor_tile.png
+
+#begin Images/Dungeon/Stairs/Stairs.png
+/build:Images/Dungeon/Stairs/Stairs.png
+
+#begin Images/Dungeon/WorldMaterials/tile_basalt.png
+/build:Images/Dungeon/WorldMaterials/tile_basalt.png
+
+#begin Images/Dungeon/WorldMaterials/tile_clay.png
+/build:Images/Dungeon/WorldMaterials/tile_clay.png
+
+#begin Images/Dungeon/WorldMaterials/tile_dirt.png
+/build:Images/Dungeon/WorldMaterials/tile_dirt.png
+
+#begin Images/Dungeon/WorldMaterials/tile_granite.png
+/build:Images/Dungeon/WorldMaterials/tile_granite.png
+
+#begin Images/Dungeon/WorldMaterials/tile_gravel.png
+/build:Images/Dungeon/WorldMaterials/tile_gravel.png
+
+#begin Images/Dungeon/WorldMaterials/tile_limestone.png
+/build:Images/Dungeon/WorldMaterials/tile_limestone.png
+
+#begin Images/Dungeon/WorldMaterials/tile_obsidian.png
+/build:Images/Dungeon/WorldMaterials/tile_obsidian.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_coal.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_coal.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_copper.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_copper.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_gold.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_gold.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_iron.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_iron.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_obsidian.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_obsidian.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sand.png
+/build:Images/Dungeon/WorldMaterials/tile_sand.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sandstone.png
+/build:Images/Dungeon/WorldMaterials/tile_sandstone.png
+

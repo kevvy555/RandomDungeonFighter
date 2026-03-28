@@ -124,6 +124,9 @@ public sealed class DungeonGameScene : BaseScene
 
     private ContourRenderer? _contour;
 
+    private bool _useGameGraphics = false;
+    private DungeonTileTextureManager? _dungeonTextures;
+
     private bool _useContours = false;
     private bool _useContourMask = false;
     private bool _showDistanceField = false;
@@ -201,8 +204,8 @@ public sealed class DungeonGameScene : BaseScene
     private readonly List<FloatingText> _floatingTexts = new();
     private readonly List<DroppedPart> _droppedParts = new();
     private Rendering.ItemRenderer? _itemRenderer;
-    private Label? _modeValue;
-    private Label? _digCountValue;
+    private FancyLabel? _modeValue;
+    private FancyLabel? _digCountValue;
 
     // ?? Equipped weapon display ??
     private RenderTarget2D? _weaponDisplayTex;
@@ -223,12 +226,28 @@ public sealed class DungeonGameScene : BaseScene
     private StatusBar? _encumbranceBar;
     private StatusBar? _essenceBar;
     private StatusBar? _weaponOverallBar;
-    private Label? _weaponNameLabel;
+    private FancyLabel? _weaponNameLabel;
     private Table? _weaponPartsContainer;
-    private readonly List<(StatusBar Bar, Label Label, EntityId PartId)> _weaponPartBars = new();
+    private readonly List<(StatusBar Bar, FancyLabel Label, EntityId PartId)> _weaponPartBars = new();
 
     // Debug status panel (hidden by default, toggled with F12)
     private Table? _debugStatusPanel;
+
+    // Character attributes labels
+    private FancyLabel? _attrStrength;
+    private FancyLabel? _attrDexterity;
+    private FancyLabel? _attrIntelligence;
+    private FancyLabel? _attrCraftingSkill;
+    private FancyLabel? _attrSpeed;
+    private FancyLabel? _attrToughness;
+    private FancyLabel? _attrHealth;
+
+    /// <summary>
+    /// Returns the appropriate SamplerState for world tile rendering.
+    /// LinearClamp produces smooth filtering for high-res textures downscaled to tile size;
+    /// PointClamp is used for the debug colour view where sharp pixel edges are desired.
+    /// </summary>
+    private SamplerState TileSamplerState => _useGameGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
     public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null)
     {
@@ -340,6 +359,9 @@ public sealed class DungeonGameScene : BaseScene
                 }
             }
         }
+
+        if (keyboard.IsKeyDown(Keys.F10) && _prevKeyboard.IsKeyUp(Keys.F10))
+            _useGameGraphics = !_useGameGraphics;
 
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
             _showTileCoords = !_showTileCoords;
@@ -983,7 +1005,7 @@ public sealed class DungeonGameScene : BaseScene
         if (_sessionController.IsSurfaceMode && _sessionController.SurfaceAltitude > 0)
             DrawDepartureTransition(sb);
 
-        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.Begin(samplerState: TileSamplerState);
 
         // Compute altitude-based opacity so surface fades as the player flies up
         var altitudeOpacity = 1f;
@@ -1013,6 +1035,13 @@ public sealed class DungeonGameScene : BaseScene
                         (int)(origin.Y + (y * _tileSize)),
                         (int)_tileSize,
                         (int)_tileSize);
+
+                    // Game graphics mode: textured tiles instead of debug colours
+                    if (_useGameGraphics && _dungeonTextures is not null && _dungeonTextures.IsLoaded)
+                    {
+                        DrawUndergroundGameTile(sb, map, x, y, r, tileType, _world.Player.Position.Segment);
+                        continue;
+                    }
 
                     // Stairs get a dedicated texture with rotation and subtype tint
                     if (tileType == VoxelTileType.Stairs)
@@ -1182,7 +1211,8 @@ public sealed class DungeonGameScene : BaseScene
         {
             DrawStructureHoverOutline(sb, origin, map);
             DrawStructureInfoPanel(sb, map);
-            DrawTileLegend(sb);
+            if (!_useGameGraphics)
+                DrawTileLegend(sb);
         }
 
         if (_showTileCoords)
@@ -1804,7 +1834,7 @@ public sealed class DungeonGameScene : BaseScene
 
         var underground = _sessionController.IsUndergroundMode;
 
-        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.Begin(samplerState: TileSamplerState);
         foreach (var (dx, dy) in directions)
         {
             var neighborAddr = currentSeg.Offset(dx, dy, 0);
@@ -1845,6 +1875,13 @@ public sealed class DungeonGameScene : BaseScene
                         (int)(neighborOriginY + (y * _tileSize)),
                         (int)_tileSize,
                         (int)_tileSize);
+
+                    // Game graphics mode: textured tiles instead of debug colours
+                    if (_useGameGraphics && _dungeonTextures is not null && _dungeonTextures.IsLoaded)
+                    {
+                        DrawUndergroundGameTile(sb, neighborMap, x, y, r, tileType, neighborAddr);
+                        continue;
+                    }
 
                     // Stairs get a dedicated texture with rotation and subtype tint
                     if (tileType == VoxelTileType.Stairs)
@@ -2077,6 +2114,167 @@ public sealed class DungeonGameScene : BaseScene
         var g = (byte)((packed >> 8) & 0xFF);
         var b = (byte)(packed & 0xFF);
         return new Color(r, g, b, a);
+    }
+
+    /// <summary>
+    /// Draws a single underground tile using game graphics (textured mode).
+    /// Corridors use per-tile textures from a set assigned to the dungeon level.
+    /// Rooms use a single repeating texture per structure (room).
+    /// Rock tiles use the world material texture matching the tile's material.
+    /// Called inside an active SpriteBatch.Begin/End block.
+    /// </summary>
+    private void DrawUndergroundGameTile(SpriteBatch sb, DensityMap map, int x, int y, Rectangle r, VoxelTileType tileType, SegmentAddress segAddr)
+    {
+        var depthLevel = _sessionController.UndergroundDepthLevel;
+        var size = _sessionController.Session.Config.SegmentSizeTiles;
+        var absX = segAddr.SegX * size + x;
+        var absY = segAddr.SegY * size + y;
+
+        switch (tileType)
+        {
+            case VoxelTileType.Stairs:
+            case VoxelTileType.JunctionEntrance:
+            case VoxelTileType.JunctionStairs:
+            case VoxelTileType.JunctionRoomStairs:
+            {
+                // Use the dungeon stair texture if available, otherwise fall back to default
+                var stairTex = _dungeonTextures!.DungeonStairsTexture ?? _stairsTex;
+                if (stairTex is not null)
+                {
+                    var direction = map.SampleDirection(x, y);
+                    var rotation = direction <= 3 ? direction * MathF.PI / 2f : 0f;
+                    var center = new Vector2(r.X + r.Width / 2f, r.Y + r.Height / 2f);
+                    var texOrigin = new Vector2(stairTex.Width / 2f, stairTex.Height / 2f);
+                    var scale = new Vector2(r.Width / (float)stairTex.Width, r.Height / (float)stairTex.Height);
+                    sb.Draw(stairTex, center, null, Color.White, rotation, texOrigin, scale, SpriteEffects.None, 0f);
+                }
+                else if (_px is not null)
+                {
+                    sb.Draw(_px, r, Color.White);
+                }
+                break;
+            }
+
+            case VoxelTileType.Corridor:
+            {
+                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY);
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else if (_floorTex is not null)
+                    sb.Draw(_floorTex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(100, 180, 220));
+                break;
+            }
+
+            case VoxelTileType.Room:
+            {
+                var structureId = map.SampleStructureId(x, y);
+                var tex = structureId >= 0 ? _dungeonTextures!.GetRoomTile(structureId) : null;
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else if (_floorTex is not null)
+                    sb.Draw(_floorTex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(30, 160, 60));
+                break;
+            }
+
+            case VoxelTileType.Rock:
+            {
+                var matId = map.SampleMaterialId(x, y);
+                var tex = _dungeonTextures!.GetMaterialTexture(matId);
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else
+                {
+                    var fallbackTex = _dungeonTextures.DefaultRockTexture ?? _wallTex;
+                    if (fallbackTex is not null)
+                        sb.Draw(fallbackTex, r, Color.White);
+                    else if (_px is not null)
+                        sb.Draw(_px, r, new Color(80, 80, 80));
+                }
+                break;
+            }
+
+            case VoxelTileType.Door:
+            {
+                var tex = _doorTex;
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(160, 100, 40));
+                break;
+            }
+
+            case VoxelTileType.Shaft:
+            {
+                // Use corridor texture with a red tint overlay
+                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY);
+                if (tex is not null)
+                {
+                    sb.Draw(tex, r, Color.White);
+                    if (_px is not null)
+                        sb.Draw(_px, r, new Color(220, 50, 50, 80));
+                }
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(220, 50, 50));
+
+                // Draw down arrow
+                if (_font is not null)
+                {
+                    var arrow = "v";
+                    var arrowSize = _font.MeasureString(arrow);
+                    var arrowScale = (_tileSize * 0.5f) / Math.Max(arrowSize.X, arrowSize.Y);
+                    var scaledSize = arrowSize * arrowScale;
+                    var arrowPos = new Vector2(
+                        r.X + (r.Width - scaledSize.X) * 0.5f,
+                        r.Y + (r.Height - scaledSize.Y) * 0.5f);
+                    sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f,
+                        0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                    sb.DrawString(_font, arrow, arrowPos, Color.White * 0.7f,
+                        0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                }
+                break;
+            }
+
+            case VoxelTileType.Floor:
+            {
+                // Generic dug-out floor — use corridor texture as general floor
+                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY) ?? _floorTex;
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(128, 0, 200));
+                break;
+            }
+
+            // Junction types: use corridor texture with subtle tinted overlay
+            case VoxelTileType.JunctionCross:
+            case VoxelTileType.JunctionT:
+            case VoxelTileType.JunctionRight:
+            case VoxelTileType.JunctionLeft:
+            case VoxelTileType.JunctionDeadEnd:
+            {
+                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY);
+                if (tex is not null)
+                    sb.Draw(tex, r, Color.White);
+                else if (_floorTex is not null)
+                    sb.Draw(_floorTex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(100, 180, 220));
+                break;
+            }
+
+            default:
+            {
+                if (_wallTex is not null)
+                    sb.Draw(_wallTex, r, Color.White);
+                else if (_px is not null)
+                    sb.Draw(_px, r, new Color(50, 50, 50));
+                break;
+            }
+        }
     }
 
     /// <summary>
@@ -2455,7 +2653,7 @@ public sealed class DungeonGameScene : BaseScene
 
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
-        topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, F10 gfx toggle, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
 
         // ===== TOP-RIGHT: Status Panel =====
         var topRight = _hudStage.AddElement(new Table());
@@ -2470,33 +2668,32 @@ public sealed class DungeonGameScene : BaseScene
         statusPanel.Defaults().Left();
 
         // --- Gameplay info (always visible) ---
-        AddStatusRow(statusPanel, "Mode", out _modeValue, Color.Orange);
-        AddStatusRow(statusPanel, "Dug", out _digCountValue, Color.SandyBrown);
+        AddFancyStatusRow(statusPanel, "Mode", out _modeValue);
+        AddFancyStatusRow(statusPanel, "Dug", out _digCountValue);
 
         // --- Resource bars ---
-        AddStatusHeader(statusPanel, "Character");
+        AddFancyStatusHeader(statusPanel, "Character");
 
         _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
-        statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
-        statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _encumbranceBar = new StatusBar(Color.Gray, _fontSmallStyle);
-        statusPanel.Add(_encumbranceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Add(_encumbranceBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _essenceBar = new StatusBar(new Color(160, 90, 220), _fontSmallStyle);
-        statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(6);
 
         // --- Weapon condition bars ---
-        AddStatusHeader(statusPanel, "Weapon");
+        AddFancyStatusHeader(statusPanel, "Weapon");
 
-        _weaponNameLabel = new Label("", _fontSmallStyle);
-        _weaponNameLabel.SetFontColor(Color.LightGray);
+        _weaponNameLabel = CreateFancyLabel("");
         statusPanel.Add(_weaponNameLabel).Left();
         statusPanel.Row().SetPadTop(2);
 
@@ -2508,6 +2705,16 @@ public sealed class DungeonGameScene : BaseScene
         _weaponPartsContainer.Defaults().Left();
         statusPanel.Add(_weaponPartsContainer).Left();
         statusPanel.Row().SetPadTop(3);
+
+        // --- Character Attributes ---
+        AddFancyStatusHeader(statusPanel, "Attributes");
+        AddFancyStatusRow(statusPanel, "Strength", out _attrStrength);
+        AddFancyStatusRow(statusPanel, "Dexterity", out _attrDexterity);
+        AddFancyStatusRow(statusPanel, "Intelligence", out _attrIntelligence);
+        AddFancyStatusRow(statusPanel, "Crafting", out _attrCraftingSkill);
+        AddFancyStatusRow(statusPanel, "Speed", out _attrSpeed);
+        AddFancyStatusRow(statusPanel, "Toughness", out _attrToughness);
+        AddFancyStatusRow(statusPanel, "Health", out _attrHealth);
 
         // --- Debug info (hidden by default, toggled with F12) ---
         _debugStatusPanel = new Table();
@@ -2535,6 +2742,7 @@ public sealed class DungeonGameScene : BaseScene
         AddStatusInfo(_debugStatusPanel, "R/F - Move up/down");
         AddStatusInfo(_debugStatusPanel, "F (surface) - Enter hole");
         AddStatusInfo(_debugStatusPanel, "R (underground) - Exit");
+        AddStatusInfo(_debugStatusPanel, "F10 - Toggle graphics");
         AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
         AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
 
@@ -2690,6 +2898,38 @@ public sealed class DungeonGameScene : BaseScene
         table.Row().SetPadTop(2);
     }
 
+    /// <summary>
+    /// Creates a FancyLabel using the small bitmap font with white text and black shadow.
+    /// </summary>
+    private FancyLabel CreateFancyLabel(string text)
+    {
+        var font = _fontSmallStyle.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
+        return new FancyLabel(text, font, Color.White, new Color(0, 0, 0, 180), new Vector2(1, 1));
+    }
+
+    /// <summary>
+    /// Adds a key-value row using FancyLabel for consistent white bitmap text with drop shadow.
+    /// </summary>
+    private void AddFancyStatusRow(Table table, string label, out FancyLabel valueLabel)
+    {
+        var row = new Table();
+        row.Add(CreateFancyLabel(label)).Left().SetPadRight(10);
+        valueLabel = CreateFancyLabel("");
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    /// <summary>
+    /// Adds a section header using FancyLabel for consistent white bitmap text with drop shadow.
+    /// </summary>
+    private void AddFancyStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(CreateFancyLabel(text)).Left();
+        table.Row().SetPadTop(2);
+    }
+
     private static void UpdateToggleLabel(Label? label, bool enabled)
     {
         if (label is null) return;
@@ -2742,12 +2982,13 @@ public sealed class DungeonGameScene : BaseScene
             _nearestBodyValue?.SetText("None");
 
         // Mode indicator
+        var gfxSuffix = _useGameGraphics ? " [GFX]" : " [DBG]";
         if (_sessionController.IsSpaceMode)
             _modeValue?.SetText("Space");
         else if (_sessionController.IsSurfaceMode)
             _modeValue?.SetText("Surface");
         else if (_sessionController.IsUndergroundMode)
-            _modeValue?.SetText("Underground");
+            _modeValue?.SetText($"Underground{gfxSuffix}");
         else
             _modeValue?.SetText("Cross-Section");
 
@@ -2765,6 +3006,9 @@ public sealed class DungeonGameScene : BaseScene
 
         // Weapon condition display
         UpdateWeaponConditionHud();
+
+        // Character attributes display
+        UpdateCharacterAttributesHud();
 
         if (_showDebugWindow)
         {
@@ -2874,6 +3118,12 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         _contour ??= new ContourRenderer(device);
+
+        if (_dungeonTextures is null)
+        {
+            _dungeonTextures = new DungeonTileTextureManager(_definitionStore);
+            _dungeonTextures.Load(TryLoadTexture);
+        }
 
         _contentLoaded = true;
     }
@@ -3418,12 +3668,23 @@ public sealed class DungeonGameScene : BaseScene
             if (dx * dx + dy * dy > pickupRadius * pickupRadius)
                 continue;
 
-            // Add the part's material back to the character's inventory
+            // Create a single-part item from the dropped part and add it to inventory
             var character = _characterService.GetCurrentCharacter();
-            if (character is not null && !string.IsNullOrEmpty(drop.Part.MaterialId.Value))
+            if (character is not null)
             {
-                character.AddMaterial(new MaterialStack(drop.Part.MaterialId, drop.Part.MQ, 1));
-                ShowSwingFloatingText("Picked up part material!", Color.LimeGreen);
+                var partId = drop.Part.PartId;
+                var defVersion = _definitionStore.DefinitionVersion;
+                var schemaVersion = new SchemaVersion(1);
+                var itemId = EntityId.New();
+
+                var salvageItem = new ItemInstance(schemaVersion, defVersion, itemId, partId);
+                salvageItem.Parts[partId] = drop.Part;
+                salvageItem.Name = "Salvaged Part";
+                salvageItem.OwnerCharacterId = character.Id;
+                salvageItem.LifecycleState = ItemLifecycleState.Finalized;
+
+                _characterService.StoreItemForCurrentCharacter(salvageItem);
+                ShowSwingFloatingText("Picked up part!", Color.LimeGreen);
             }
             else
             {
@@ -3567,6 +3828,36 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Updates the character attributes section below weapon stats.
+    /// </summary>
+    private void UpdateCharacterAttributesHud()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _attrStrength?.SetText("-");
+            _attrDexterity?.SetText("-");
+            _attrIntelligence?.SetText("-");
+            _attrCraftingSkill?.SetText("-");
+            _attrSpeed?.SetText("-");
+            _attrToughness?.SetText("-");
+            _attrHealth?.SetText("-");
+            return;
+        }
+
+        _attrStrength?.SetText($"{character.Strength:F0}");
+        _attrDexterity?.SetText($"{character.Dexterity:F0}");
+        _attrIntelligence?.SetText($"{character.Intelligence:F0}");
+        _attrCraftingSkill?.SetText($"{character.CraftingSkill:F1}");
+
+        var currentSpeed = _sessionController.SpeedTilesPerSecond;
+        _attrSpeed?.SetText($"{currentSpeed:F1}");
+
+        _attrToughness?.SetText($"{character.SurfaceHardness:F0}");
+        _attrHealth?.SetText($"{character.Health:F0}/{character.MaxHealth:F0}");
+    }
+
+    /// <summary>
     /// Updates the weapon condition bars: overall + per-part.
     /// Broken parts/weapons flash red.
     /// </summary>
@@ -3644,8 +3935,7 @@ public sealed class DungeonGameScene : BaseScene
                     ? partDef.DisplayName
                     : part.PartId.ToString()[..8];
 
-                var label = new Label(partName, _fontSmallStyle);
-                label.SetFontColor(Color.LightGray);
+                var label = CreateFancyLabel(partName);
                 label.SetFontScale(0.85f);
                 _weaponPartsContainer.Add(label).Left();
                 _weaponPartsContainer.Row().SetPadTop(1);

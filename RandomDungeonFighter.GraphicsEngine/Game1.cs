@@ -197,28 +197,38 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             _isFullscreenBorderless = !_isFullscreenBorderless;
 
-            if (_isFullscreenBorderless)
+            try
             {
-                if (!Screen.IsFullscreen)
+                if (_isFullscreenBorderless)
                 {
-                    _windowedWidth = Screen.Width;
-                    _windowedHeight = Screen.Height;
+                    if (!Screen.IsFullscreen)
+                    {
+                        _windowedWidth = Screen.Width;
+                        _windowedHeight = Screen.Height;
+                    }
+
+                    var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                    Screen.SetSize(displayMode.Width, displayMode.Height);
+                    Window.IsBorderless = true;
+                    Window.Position = Point.Zero;
                 }
+                else
+                {
+                    Window.IsBorderless = false;
+                    Screen.SetSize(_windowedWidth, _windowedHeight);
 
-                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
-                Screen.SetSize(displayMode.Width, displayMode.Height);
-                Window.IsBorderless = true;
-                Window.Position = Point.Zero;
+                    var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                    Window.Position = new Point(
+                        (displayMode.Width - _windowedWidth) / 2,
+                        (displayMode.Height - _windowedHeight) / 2);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                Window.IsBorderless = false;
-                Screen.SetSize(_windowedWidth, _windowedHeight);
-
-                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
-                Window.Position = new Point(
-                    (displayMode.Width - _windowedWidth) / 2,
-                    (displayMode.Height - _windowedHeight) / 2);
+                // ApplyChanges can fail on some hardware/driver configurations (E_INVALIDARG).
+                // Revert the toggle flag so the state stays consistent.
+                _isFullscreenBorderless = !_isFullscreenBorderless;
+                System.Diagnostics.Debug.WriteLine($"ToggleBorderlessFullscreen failed: {ex.Message}");
             }
         }
 

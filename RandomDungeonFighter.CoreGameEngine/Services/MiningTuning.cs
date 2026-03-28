@@ -13,6 +13,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         public double BaseStaminaCostPerSwing { get; init; } = 8.0;
 
         /// <summary>
+        /// Minimum stamina cost per swing regardless of weapon weight or modifiers.
+        /// Ensures even the lightest tools cause meaningful stamina drain over time.
+        /// </summary>
+        public double MinStaminaCostPerSwing { get; init; } = 1.0;
+
+        /// <summary>
         /// Multiplier per weapon complexity point: total = 1.0 + complexity × this.
         /// A 10-part weapon with complexity ~10 costs about 2×.
         /// </summary>

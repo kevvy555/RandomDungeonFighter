@@ -386,9 +386,12 @@ public static class SaveGameSerializer
                 VeinEntries = b.VeinEntries.Select(v => new VeinEntryDto
                 {
                     MaterialId = v.MaterialId.Value,
-                    Chance = v.Chance,
-                    NoiseFrequency = v.NoiseFrequency,
-                    NoiseThreshold = v.NoiseThreshold,
+                    CellSize = v.CellSize,
+                    SpawnChance = v.SpawnChance,
+                    MinRadius = v.MinRadius,
+                    MaxRadius = v.MaxRadius,
+                    SizeExponent = v.SizeExponent,
+                    Rarity = v.Rarity,
                 }).ToList(),
             }).ToList(),
         };
@@ -404,9 +407,12 @@ public static class SaveGameSerializer
                 new DefinitionId(b.PrimaryMaterialId),
                 b.VeinEntries.Select(v => new VeinEntry(
                     new DefinitionId(v.MaterialId),
-                    v.Chance,
-                    v.NoiseFrequency,
-                    v.NoiseThreshold
+                    v.CellSize,
+                    v.SpawnChance,
+                    v.MinRadius,
+                    v.MaxRadius,
+                    v.SizeExponent,
+                    v.Rarity
                 )).ToList()
             )).ToList()
         );

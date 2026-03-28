@@ -38,7 +38,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     IconPath: "01_Raw_Iron_Ore",
                     MapColor: 0xFFAA4422,
                     MiningPurityRange: new MiningStatRange(Min: 0.25, Max: 0.75), // Common ore, moderate purity
-                    MiningYieldRange:  new MiningStatRange(Min: 0.30, Max: 0.80)),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.30, Max: 0.80),
+                    WorldRarity: 1.5f),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_ogre_bone"),
@@ -240,7 +241,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 50.0, InherentEssence: 15.0),
                     MapColor: 0xFF321446,
                     MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.70),
-                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75)),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75),
+                    WorldRarity: 4.0f),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_obsidian"),
@@ -268,7 +270,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MagicalAffinity: 0.02, MagicalConductivity: 0.01, Stability: 25.0, InherentEssence: 1.0),
                     MapColor: 0xFF231E1E,
                     MiningPurityRange: new MiningStatRange(Min: 0.40, Max: 0.70), // Carbon purity is fairly consistent
-                    MiningYieldRange:  new MiningStatRange(Min: 0.40, Max: 0.90)),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.40, Max: 0.90),
+                    WorldRarity: 1.0f),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_copper_ore"),
@@ -278,7 +281,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 38.0, InherentEssence: 8.0),
                     MapColor: 0xFF468C78,
                     MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.65), // Often mixed with other minerals
-                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75)),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.25, Max: 0.75),
+                    WorldRarity: 2.0f),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_gold_ore"),
@@ -288,7 +292,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 42.0, InherentEssence: 20.0),
                     MapColor: 0xFFC8B43C,
                     MiningPurityRange: new MiningStatRange(Min: 0.15, Max: 0.70), // Highly variable — poor to exceptional seams
-                    MiningYieldRange:  new MiningStatRange(Min: 0.05, Max: 0.35)),
+                    MiningYieldRange:  new MiningStatRange(Min: 0.05, Max: 0.35),
+                    WorldRarity: 5.0f),
 
                 // Soft Ground Materials
                 new MaterialDef(
