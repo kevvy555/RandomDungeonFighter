@@ -28,6 +28,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     }
 
     /// <summary>
+    /// Snapshot of a part that was detached during a swing, preserving its instance data
+    /// after it has been removed from the weapon.
+    /// </summary>
+    public sealed record DetachedPartSnapshot(
+        EntityId PartId,
+        PartInstance Part);
+
+    /// <summary>
     /// Full result of a mining swing: damage output, weapon degradation, resource costs, events.
     /// </summary>
     public sealed record MiningSwingResult(
@@ -54,6 +62,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
         /// <summary>Part IDs that were detached from the weapon during this swing.</summary>
         IReadOnlyList<EntityId> PartsDetached,
+
+        /// <summary>Snapshots of detached parts (preserving instance data for floor drops).</summary>
+        IReadOnlyList<DetachedPartSnapshot> DetachedPartSnapshots,
 
         /// <summary>Updated wielder after stamina/lifeforce drain.</summary>
         CharacterInstance UpdatedWielder,

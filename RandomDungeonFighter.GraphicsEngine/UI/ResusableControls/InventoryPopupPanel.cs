@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 using System.Collections.Generic;
@@ -126,6 +127,11 @@ public sealed class InventoryPopupPanel
 
     // Sprite cache for item part textures
     private readonly Dictionary<string, Texture2D> _spriteTextureCache = new();
+
+    // Item renderer for full assembled weapon preview
+    private ItemRenderer _itemRenderer;
+    private RenderTarget2D _cachedItemPreview;
+    private EntityId? _cachedPreviewItemId;
 
     public bool IsVisible => _root?.IsVisible() ?? false;
 
@@ -683,7 +689,26 @@ public sealed class InventoryPopupPanel
     {
         if (_previewImage == null || _definitionStore == null) return;
 
-        // Use the root part's sprite as the item preview
+        // Re-use cached preview if same item
+        if (_cachedPreviewItemId.HasValue && _cachedPreviewItemId.Value == item.ItemId && _cachedItemPreview != null)
+        {
+            _previewImage.SetDrawable(new SpriteDrawable(_cachedItemPreview));
+            return;
+        }
+
+        // Render the full assembled weapon into a texture
+        _itemRenderer ??= new ItemRenderer(_definitionStore);
+        var rt = _itemRenderer.RenderItem(item, (int)IconSize * 2, (int)IconSize * 2);
+        if (rt != null)
+        {
+            _cachedItemPreview?.Dispose();
+            _cachedItemPreview = rt;
+            _cachedPreviewItemId = item.ItemId;
+            _previewImage.SetDrawable(new SpriteDrawable(rt));
+            return;
+        }
+
+        // Fallback: root part sprite only
         if (item.Parts.TryGetValue(item.RootPartId, out var rootPart) &&
             _definitionStore.TryGetPart(rootPart.DefinitionId, out var partDef) &&
             partDef.DefaultSprite != null &&

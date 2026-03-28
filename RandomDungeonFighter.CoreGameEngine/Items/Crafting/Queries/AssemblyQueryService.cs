@@ -271,24 +271,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
             if (closestChildAnchor == null)
                 return child.Transform; // Shouldn't happen, but safety
 
-            // Rotation: parent rotation + suggested snap rotation
-            var newRot = NormalizeDeg(parent.Transform.RotationDeg + snapRotDeg);
+            // Rotation: parent rotation + anchor snap rotation + child's own rotation (user-applied)
+            var newRot = NormalizeDeg(parent.Transform.RotationDeg + snapRotDeg + child.Transform.RotationDeg);
 
-            // Get current world position of the child's anchor point
-            var (childAnchorX, childAnchorY, _, _) = GetAnchorWorldInfo(item, childPartId, closestChildAnchor);
+            // Compute anchor offset at the new orientation.
+            // The child anchor's local offset must be rotated by the final rotation.
+            var childAnchorVis = closestChildAnchor.Visual;
+            var caLocalX = (childAnchorVis?.LocalX ?? 0.0) * child.Transform.ScaleX;
+            var caLocalY = (childAnchorVis?.LocalY ?? 0.0) * child.Transform.ScaleY;
 
-            // Calculate offset from child origin to its anchor in current orientation
-            var childAnchorOffsetX = childAnchorX - child.Transform.X;
-            var childAnchorOffsetY = childAnchorY - child.Transform.Y;
+            var rNew = DegToRad(newRot);
+            var cosNew = Math.Cos(rNew);
+            var sinNew = Math.Sin(rNew);
 
-            // Rotate this offset to the new orientation
-            var rotDelta = newRot - child.Transform.RotationDeg;
-            var r = DegToRad(rotDelta);
-            var cos = Math.Cos(r);
-            var sin = Math.Sin(r);
-
-            var rotatedOffsetX = childAnchorOffsetX * cos - childAnchorOffsetY * sin;
-            var rotatedOffsetY = childAnchorOffsetX * sin + childAnchorOffsetY * cos;
+            var rotatedOffsetX = caLocalX * cosNew - caLocalY * sinNew;
+            var rotatedOffsetY = caLocalX * sinNew + caLocalY * cosNew;
 
             // Position child so its anchor aligns with parent anchor
             var newX = pax - rotatedOffsetX;

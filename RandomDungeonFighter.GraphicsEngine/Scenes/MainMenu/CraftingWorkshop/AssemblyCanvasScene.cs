@@ -254,11 +254,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 DeleteSelectedPart();
             }
 
-            // R key — rotate selected part +90° (Shift+R for -90°)
-            if (keyboardState.IsKeyDown(Keys.R) && !_previousKeyboardState.IsKeyDown(Keys.R) && !_isDragging)
+            // R key — rotate selected part left (counter-clockwise) 1° per frame (continuous)
+            if (keyboardState.IsKeyDown(Keys.R) && !_isDragging)
             {
-                var shift = keyboardState.IsKeyDown(Keys.LeftShift) || keyboardState.IsKeyDown(Keys.RightShift);
-                RotateSelectedPart(shift ? -90.0 : 90.0);
+                RotateSelectedPart(-1.0);
+            }
+
+            // T key — rotate selected part right (clockwise) 1° per frame (continuous)
+            if (keyboardState.IsKeyDown(Keys.T) && !_isDragging)
+            {
+                RotateSelectedPart(1.0);
             }
 
             _previousKeyboardState = keyboardState;
@@ -354,7 +359,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             RefreshSummary();
-            UpdateStatusLabel($"Rotated {GetPartDisplayName(_selectedPartId)} by {degrees:F0} deg");
+            UpdateStatusLabel($"{GetPartDisplayName(_selectedPartId)} rotation: {selectedPart.Transform.RotationDeg:F0} deg");
         }
 
         private void CreateInitialItem()

@@ -2,6 +2,7 @@ using System;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
@@ -25,6 +26,7 @@ public readonly record struct MineVoxelResult(
 public sealed class GameSessionController
 {
     private readonly MultiplayerManager _multiplayer;
+    private readonly CharacterService? _characterService;
     private int _activeMapLayer;
     private int _playerLayer;
     private double _zSliceZ = double.NaN;
@@ -86,8 +88,39 @@ public sealed class GameSessionController
 
     public int PlayerLayer => _playerLayer;
     public bool IsPlaying { get; set; } = true;
-    public float SpeedTilesPerSecond { get; set; } = 12f;
-    public FacingDirection Facing { get; private set; } = FacingDirection.Down;
+    public float SpeedTilesPerSecond { get; set; } = 6f; // base walking speed (halved from 12)
+
+    /// <summary>Facing angle in radians. 0 = up (negative Y on screen), increases clockwise.</summary>
+    public float FacingAngle { get; set; }
+
+    /// <summary>Turn speed in radians per second.</summary>
+    public float TurnSpeed { get; set; } = 4f;
+
+    // ?? Sprint / Stamina / Jump ??
+    private const float RunSpeedMultiplier = 1.3f;      // +30% when sprinting
+    private const float ExhaustedSpeedMultiplier = 0.5f; // half speed when stamina is 0
+    private const float WalkStaminaDrain = 1f;           // stamina/sec while walking
+    private const float RunStaminaDrain = 4f;            // 4× walk drain while sprinting
+    private const float JumpSpeedMultiplier = 6f;        // 6× walk speed during leap
+    private const float JumpBaseDuration = 0.35f;        // seconds for a base-strength jump
+    private const float JumpBaseDistance = 2f;            // tiles for a base-strength jump (Strength=10)
+    private const float JumpStrengthScale = 0.1f;        // extra tiles per Strength point above 10
+
+    /// <summary>True when the player is currently sprinting.</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>True when the player is currently mid-jump.</summary>
+    public bool IsJumping { get; private set; }
+
+    /// <summary>Jump progress 0..1 (0=start, 0.5=apex, 1=landed).</summary>
+    public float JumpProgress { get; private set; }
+
+    /// <summary>True when stamina is fully exhausted (cannot run, walk at half speed).</summary>
+    public bool IsExhausted { get; private set; }
+
+    private float _jumpTimer;
+    private float _jumpDuration;
+    private float _jumpDirX, _jumpDirY; // normalised world-space jump direction
 
     /// <summary>True when the player is walking on a sphere surface (rolling-ball mode).</summary>
     public bool IsSurfaceMode => _surfaceMode;
@@ -162,10 +195,11 @@ public sealed class GameSessionController
     private float _stairTransitionCooldown;
     private const float StairTransitionCooldownSecs = 0.15f;
 
-    public GameSessionController(GameSession session, MultiplayerManager multiplayer)
+    public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
+        _characterService = characterService;
         World = session.World;
         Spatial = session.Spatial;
         LoadNeighborMaps();
@@ -278,7 +312,7 @@ public sealed class GameSessionController
         // Free-flight space mode
         if (_spaceMode)
         {
-            UpdateFacing(input);
+            UpdateFacing(input, deltaSeconds);
             UpdateSpaceMovement(input, deltaSeconds);
 
             // Check for surface re-entry (disabled during grace period after launch)
@@ -299,7 +333,7 @@ public sealed class GameSessionController
         // Rolling-ball surface mode: movement is rotation on the sphere
         if (_surfaceMode)
         {
-            UpdateFacing(input);
+            UpdateFacing(input, deltaSeconds);
             UpdateSurfaceMovement(input, deltaSeconds);
 
             if (Spatial is not null)
@@ -307,18 +341,93 @@ public sealed class GameSessionController
             return;
         }
 
-        UpdateFacing(input);
+        UpdateFacing(input, deltaSeconds);
 
-        // Skip dungeon layer management in underground mode (Z-slice density map is authoritative)
+        // Skip dungeon layer management
         if (!_undergroundMode)
             UpdateActiveLayerMap();
 
-        var prevSegment = World.Player.Position.Segment;
-        CharacterMovement.Step(World, input, SpeedTilesPerSecond, deltaSeconds);
+        // ?? Jump logic ??
+        if (IsJumping)
+        {
+            _jumpTimer += deltaSeconds;
+            JumpProgress = Math.Clamp(_jumpTimer / _jumpDuration, 0f, 1f);
 
-        // Detect boundary crossing after movement
-        if (Spatial is not null)
-            DetectAndHandleBoundaryCrossing(prevSegment);
+            // Move along the locked jump direction at jump speed
+            var jumpStep = SpeedTilesPerSecond * JumpSpeedMultiplier * deltaSeconds;
+            World.MoveWithSlide(_jumpDirX * jumpStep, _jumpDirY * jumpStep);
+
+            // Drain stamina at jump-equivalent rate
+            DrainStaminaForMovement(deltaSeconds, JumpSpeedMultiplier);
+
+            if (JumpProgress >= 1f)
+            {
+                IsJumping = false;
+                JumpProgress = 0f;
+            }
+        }
+        else
+        {
+            // ?? Sprint / exhaustion ??
+            var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
+            IsRunning = input.Run && isMoving && !IsExhausted;
+
+            var speedMultiplier = 1f;
+            if (IsRunning)
+                speedMultiplier = RunSpeedMultiplier;
+            if (IsExhausted)
+                speedMultiplier = ExhaustedSpeedMultiplier;
+
+            var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier;
+
+            // ?? Initiate jump ??
+            if (input.Jump && isMoving && !IsExhausted)
+            {
+                IsJumping = true;
+                _jumpTimer = 0f;
+                JumpProgress = 0f;
+
+                // Jump distance scales with strength
+                var strength = GetPlayerStrength();
+                var extraDistance = (float)(strength - 10.0) * JumpStrengthScale;
+                var totalDistance = JumpBaseDistance + Math.Max(0f, extraDistance);
+                _jumpDuration = totalDistance / (SpeedTilesPerSecond * JumpSpeedMultiplier);
+
+                // Lock jump direction based on current movement input
+                var forwardX = MathF.Sin(FacingAngle);
+                var forwardY = -MathF.Cos(FacingAngle);
+                var rightX = MathF.Cos(FacingAngle);
+                var rightY = MathF.Sin(FacingAngle);
+
+                _jumpDirX = 0f;
+                _jumpDirY = 0f;
+                if (input.Up) { _jumpDirX += forwardX; _jumpDirY += forwardY; }
+                if (input.Down) { _jumpDirX -= forwardX; _jumpDirY -= forwardY; }
+                if (input.StrafeLeft) { _jumpDirX -= rightX; _jumpDirY -= rightY; }
+                if (input.StrafeRight) { _jumpDirX += rightX; _jumpDirY += rightY; }
+
+                var jumpLen = MathF.Sqrt(_jumpDirX * _jumpDirX + _jumpDirY * _jumpDirY);
+                if (jumpLen > 0f) { _jumpDirX /= jumpLen; _jumpDirY /= jumpLen; }
+            }
+            else
+            {
+                // Normal movement
+                var prevSegment = World.Player.Position.Segment;
+                CharacterMovement.Step(World, input, FacingAngle, effectiveSpeed, deltaSeconds);
+
+                // Stamina drain for walking/running
+                if (isMoving)
+                    DrainStaminaForMovement(deltaSeconds, IsRunning ? RunSpeedMultiplier : 1f);
+
+                // Detect boundary crossing after movement
+                if (Spatial is not null)
+                    DetectAndHandleBoundaryCrossing(prevSegment);
+            }
+
+            // Regen stamina when not moving
+            if (!isMoving)
+                RegenStamina(deltaSeconds);
+        }
 
         // When underground, check if the player is walking into the void (outside
         // the sphere boundary). Transition back to the planet surface — this is
@@ -2868,25 +2977,59 @@ public sealed class GameSessionController
         var x = (int)MathF.Floor(World.Player.X);
         var y = (int)MathF.Floor(World.Player.Y);
 
-        return Facing switch
-        {
-            FacingDirection.Up => (x, y - 1),
-            FacingDirection.Down => (x, y + 1),
-            FacingDirection.Left => (x - 1, y),
-            FacingDirection.Right => (x + 1, y),
-            _ => (x, y)
-        };
+        // FacingAngle: 0 = up (-Y), clockwise
+        var dx = MathF.Sin(FacingAngle);
+        var dy = -MathF.Cos(FacingAngle);
+
+        return (x + (int)MathF.Round(dx), y + (int)MathF.Round(dy));
     }
 
-    private void UpdateFacing(InputState input)
+    private void UpdateFacing(InputState input, float deltaSeconds)
     {
-        if (input.Up)
-            Facing = FacingDirection.Up;
-        else if (input.Down)
-            Facing = FacingDirection.Down;
-        else if (input.Left)
-            Facing = FacingDirection.Left;
-        else if (input.Right)
-            Facing = FacingDirection.Right;
+        if (input.TurnLeft)
+            FacingAngle -= TurnSpeed * deltaSeconds;
+        else if (input.TurnRight)
+            FacingAngle += TurnSpeed * deltaSeconds;
+
+        // Keep angle in [0, 2?)
+        FacingAngle = ((FacingAngle % (MathF.PI * 2f)) + (MathF.PI * 2f)) % (MathF.PI * 2f);
+    }
+
+    /// <summary>
+    /// Drains stamina based on movement. Walking = WalkStaminaDrain/s, running = 4× that.
+    /// Sets IsExhausted when stamina reaches 0.
+    /// </summary>
+    private void DrainStaminaForMovement(float deltaSeconds, float speedMultiplier)
+    {
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null) return;
+
+        var drainRate = WalkStaminaDrain * speedMultiplier;
+        var drain = drainRate * deltaSeconds;
+        character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
+        IsExhausted = character.StaminaCurrent <= 0.0;
+    }
+
+    /// <summary>
+    /// Regenerates stamina when idle. Clears exhaustion when stamina rises above 0.
+    /// </summary>
+    private void RegenStamina(float deltaSeconds)
+    {
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null) return;
+
+        var regen = Math.Max(0.0, character.StaminaRegenPerSecond) * deltaSeconds;
+        character.StaminaCurrent = Math.Min(character.StaminaMax, character.StaminaCurrent + regen);
+        if (character.StaminaCurrent > 0.0)
+            IsExhausted = false;
+    }
+
+    /// <summary>
+    /// Gets the player's Strength stat (for jump distance scaling).
+    /// </summary>
+    private double GetPlayerStrength()
+    {
+        var character = _characterService?.GetCurrentCharacter();
+        return character?.Strength ?? 10.0;
     }
 }

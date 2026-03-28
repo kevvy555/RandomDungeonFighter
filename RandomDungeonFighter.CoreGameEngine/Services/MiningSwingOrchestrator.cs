@@ -137,6 +137,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             // The caller (scene) divides by ore resistance for the actual HP reduction.
             // We pass raw effective damage to let the caller decide.
 
+            // ── Step 5b: Snapshot all parts before stress/cascade can remove them ──
+            //     Used to produce DroppedPart sprites on the dungeon floor.
+            var partSnapshotsBefore = new Dictionary<EntityId, PartInstance>();
+            foreach (var (pid, pInst) in weapon.Parts)
+                partSnapshotsBefore[pid] = pInst;
+
             // ── Step 6: Apply weapon stress ────────────────────────────
 
             var conditionBefore = DurabilityService.ComputeOverallCondition(weapon);
@@ -211,6 +217,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var lifeforceDrained = lifeforceBefore - wielder.LifeforceCurrent;
             var weaponBroken = weapon.LifecycleState == ItemLifecycleState.Broken;
 
+            // Build snapshots for detached parts (they have been removed from weapon.Parts)
+            var detachedSnapshots = new List<DetachedPartSnapshot>();
+            foreach (var dpId in detachedParts)
+            {
+                if (partSnapshotsBefore.TryGetValue(dpId, out var snap))
+                    detachedSnapshots.Add(new DetachedPartSnapshot(dpId, snap));
+            }
+
             return new MiningSwingResult(
                 Succeeded: true,
                 BlockReason: SwingBlockReason.None,
@@ -221,6 +235,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 WeaponConditionAfter: conditionAfter,
                 WeaponBroken: weaponBroken,
                 PartsDetached: detachedParts,
+                DetachedPartSnapshots: detachedSnapshots,
                 UpdatedWielder: wielder,
                 UpdatedWeapon: weapon,
                 Events: events);
@@ -242,6 +257,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 WeaponConditionAfter: DurabilityService.ComputeOverallCondition(weapon),
                 WeaponBroken: weapon.LifecycleState == ItemLifecycleState.Broken,
                 PartsDetached: System.Array.Empty<EntityId>(),
+                DetachedPartSnapshots: System.Array.Empty<DetachedPartSnapshot>(),
                 UpdatedWielder: wielder,
                 UpdatedWeapon: weapon,
                 Events: events);

@@ -23,6 +23,7 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.GraphicsEngine.GameInput;
+using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
@@ -75,6 +76,18 @@ internal struct FloatingText
     public bool DriftLeft;
 }
 
+/// <summary>
+/// A part that has broken off a weapon and landed on the dungeon floor.
+/// Rendered at its world tile position; right-click to pick up.
+/// </summary>
+internal sealed class DroppedPart
+{
+    public PartInstance Part;
+    public float WorldX;
+    public float WorldY;
+    public Texture2D? Texture;
+}
+
 public sealed class DungeonGameScene : BaseScene
 {
     private readonly Action _backToDungeonGen;
@@ -100,7 +113,8 @@ public sealed class DungeonGameScene : BaseScene
     private Texture2D?[] _brokenRockStages = new Texture2D?[4];
     private Texture2D? _doorTex;
     private Texture2D? _doorOpenTex;
-    private Texture2D? _playerTex;
+    private Texture2D? _playerTex; // legacy fallback for remote players
+    private Rendering.CharacterBodyRenderer? _bodyRenderer;
     private Texture2D? _grassTex;
     private Texture2D? _snowTex;
     private Texture2D? _stairsTex;
@@ -184,8 +198,23 @@ public sealed class DungeonGameScene : BaseScene
     private float _noWeaponMessageCooldown; // throttles "need weapon" message spam
     private bool _floatingTextLeft; // alternates left/right for floating text
     private readonly List<FloatingText> _floatingTexts = new();
+    private readonly List<DroppedPart> _droppedParts = new();
+    private Rendering.ItemRenderer? _itemRenderer;
     private Label? _modeValue;
     private Label? _digCountValue;
+
+    // ?? Equipped weapon display ??
+    private RenderTarget2D? _weaponDisplayTex;
+    private EntityId? _weaponDisplayCacheId;
+    private int _weaponDisplayPartCount;
+    private float _weaponDisplayScale = 1f;
+    private EntityId? _weaponScaleLockedId; // scale is locked per weapon entity
+
+    // Swing animation state
+    private bool _swingActive;
+    private float _swingTimer;
+    private const float SwingDuration = 0.25f;
+    private const float SwingArcDeg = 90f;
 
     // Resource bars (top-right, always visible)
     private StatusBar? _staminaBar;
@@ -221,7 +250,7 @@ public sealed class DungeonGameScene : BaseScene
         var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
 
-        _sessionController = new GameSessionController(session, _multiplayer);
+        _sessionController = new GameSessionController(session, _multiplayer, _characterService);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
@@ -333,6 +362,17 @@ public sealed class DungeonGameScene : BaseScene
 
         // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
         _noWeaponMessageCooldown -= Time.DeltaTime;
+
+        // Update weapon swing animation
+        if (_swingActive)
+        {
+            _swingTimer -= Time.DeltaTime;
+            if (_swingTimer <= 0f)
+            {
+                _swingActive = false;
+                _swingTimer = 0f;
+            }
+        }
         if (!popupOpen && _sessionController.IsUndergroundMode)
         {
             if (mouse.LeftButton == ButtonState.Pressed)
@@ -436,6 +476,30 @@ public sealed class DungeonGameScene : BaseScene
                     _sessionController.TryAttackAt(target.X, target.Y, damage);
                 else
                     _sessionController.TryAttack(damage);
+
+                _swingActive = true;
+                _swingTimer = SwingDuration;
+            }
+        }
+
+        // Right-click: pick up dropped parts from the floor
+        if (!popupOpen && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
+            && _droppedParts.Count > 0)
+        {
+            var clickedUi = false;
+            if (_hudStage is not null)
+            {
+                var mousePos = _hudStage.GetMousePosition();
+                var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+                clickedUi = _hudStage.Hit(stageCoords) is not null;
+            }
+
+            if (!clickedUi)
+            {
+                // Convert screen mouse position to world tile coordinates
+                var worldX = (mouse.X + _cameraPx.X) / _tileSize;
+                var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+                TryPickupDroppedPart(new Vector2(worldX, worldY));
             }
         }
 
@@ -445,11 +509,21 @@ public sealed class DungeonGameScene : BaseScene
                 Up: _input.IsPressed(InputAction.MoveUp),
                 Down: _input.IsPressed(InputAction.MoveDown),
                 Left: _input.IsPressed(InputAction.MoveLeft),
-                Right: _input.IsPressed(InputAction.MoveRight));
+                Right: _input.IsPressed(InputAction.MoveRight),
+                TurnLeft: _input.IsPressed(InputAction.TurnLeft),
+                TurnRight: _input.IsPressed(InputAction.TurnRight),
+                StrafeLeft: _input.IsPressed(InputAction.StrafeLeft),
+                StrafeRight: _input.IsPressed(InputAction.StrafeRight),
+                Run: _input.IsPressed(InputAction.Run),
+                Jump: _input.IsPressed(InputAction.Jump));
 
         var prevSegment = _world.Player.Position.Segment;
 
         _sessionController.Update(input, Time.DeltaTime);
+
+        // Update character body walk animation
+        var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
+        _bodyRenderer?.Update(Time.DeltaTime, isMoving);
 
         // Re-sync world reference after potential segment swap
         _world = _sessionController.World;
@@ -671,6 +745,8 @@ public sealed class DungeonGameScene : BaseScene
             {
                 sb.Begin(samplerState: SamplerState.PointClamp);
                 DrawPlayerSprite(sb, origin);
+                DrawEquippedWeapon(sb, origin);
+                DrawDroppedParts(sb, origin);
                 sb.End();
             }
 
@@ -851,7 +927,9 @@ public sealed class DungeonGameScene : BaseScene
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             DrawPlayerSprite(sb, origin);
+            DrawEquippedWeapon(sb, origin);
             DrawRemotePlayers(sb, origin);
+            DrawDroppedParts(sb, origin);
             sb.End();
         }
 
@@ -1064,8 +1142,11 @@ public sealed class DungeonGameScene : BaseScene
             if (_showPlayer)
             {
                 DrawPlayerSprite(sb, origin);
+                DrawEquippedWeapon(sb, origin);
                 DrawRemotePlayers(sb, origin);
             }
+
+            DrawDroppedParts(sb, origin);
         }
 
         sb.End();
@@ -1247,6 +1328,7 @@ public sealed class DungeonGameScene : BaseScene
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             DrawPlayerSprite(sb, origin);
+            DrawEquippedWeapon(sb, origin);
             sb.End();
         }
 
@@ -2174,16 +2256,145 @@ public sealed class DungeonGameScene : BaseScene
 
     private void DrawPlayerSprite(SpriteBatch sb, Vector2 origin)
     {
-        var playerRect = new Rectangle(
-            (int)(origin.X + (_world.Player.X * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-            (int)(origin.Y + (_world.Player.Y * _tileSize) - (_tileSize * _playerSizeMultiplier * 0.5f)),
-            (int)(_tileSize * _playerSizeMultiplier),
-            (int)(_tileSize * _playerSizeMultiplier));
+        var px = origin.X + (_world.Player.X * _tileSize);
+        var py = origin.Y + (_world.Player.Y * _tileSize);
+        var bodySize = _tileSize * _playerSizeMultiplier;
+        var centre = new Vector2(px, py);
 
-        if (_playerTex is not null)
-            sb.Draw(_playerTex, playerRect, Color.White);
-        else if (_px is not null)
-            sb.Draw(_px, playerRect, Color.Orange);
+        // Compute swing rotation for the weapon
+        float swingRot = 0f;
+        if (_swingActive)
+        {
+            var t = 1f - (_swingTimer / SwingDuration);
+            var halfArc = MathHelper.ToRadians(SwingArcDeg * 0.5f);
+            swingRot = MathHelper.Lerp(-halfArc, halfArc, t);
+        }
+
+        var weaponTex = GetOrRenderWeaponTexture();
+
+        if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
+        {
+            var jumpProgress = _sessionController.IsJumping ? _sessionController.JumpProgress : 0f;
+            _bodyRenderer.Draw(sb, centre, bodySize,
+                _sessionController.FacingAngle, weaponTex, _weaponDisplayScale,
+                swingRot, _px, jumpProgress);
+        }
+        else
+        {
+            // Fallback: single texture or orange rect (legacy path)
+            var playerRect = new Rectangle(
+                (int)(px - bodySize * 0.5f),
+                (int)(py - bodySize * 0.5f),
+                (int)bodySize, (int)bodySize);
+
+            if (_playerTex is not null)
+                sb.Draw(_playerTex, playerRect, Color.White);
+            else if (_px is not null)
+                sb.Draw(_px, playerRect, Color.Orange);
+        }
+    }
+
+    /// <summary>
+    /// Ensures the cached weapon display texture is up-to-date. Returns the texture
+    /// (or null if no weapon is equipped). Invalidates when the weapon entity or
+    /// its part count changes (e.g. a part breaks off). The draw scale is locked
+    /// to the initial full-weapon bounding box so parts falling off don't resize.
+    /// </summary>
+    private RenderTarget2D? GetOrRenderWeaponTexture()
+    {
+        if (_definitionStore is null)
+            return null;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return null;
+
+        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (weaponId is null)
+        {
+            _weaponDisplayTex?.Dispose();
+            _weaponDisplayTex = null;
+            _weaponDisplayCacheId = null;
+            _weaponScaleLockedId = null;
+            return null;
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null || weapon.Parts.Count == 0)
+        {
+            _weaponDisplayTex?.Dispose();
+            _weaponDisplayTex = null;
+            _weaponDisplayCacheId = null;
+            _weaponScaleLockedId = null;
+            return null;
+        }
+
+        // Check cache validity (same weapon, same part count ? reuse texture)
+        if (_weaponDisplayTex is not null
+            && _weaponDisplayCacheId == weaponId.Value
+            && _weaponDisplayPartCount == weapon.Parts.Count)
+        {
+            return _weaponDisplayTex;
+        }
+
+        // Re-render
+        _itemRenderer ??= new Rendering.ItemRenderer(_definitionStore);
+
+        // Only compute scale when a new weapon is equipped (not when parts detach).
+        // This keeps the on-screen size stable as parts break off.
+        if (_weaponScaleLockedId != weaponId.Value)
+        {
+            float minX = float.MaxValue, minY = float.MaxValue;
+            float maxX = float.MinValue, maxY = float.MinValue;
+            foreach (var (_, part) in weapon.Parts)
+            {
+                if (!_definitionStore.TryGetPart(part.DefinitionId, out var pDef))
+                    continue;
+                var cx = (float)part.Transform.X;
+                var cy = (float)part.Transform.Y;
+                var pw = (float)(pDef.DefaultWidth * part.Transform.ScaleX);
+                var ph = (float)(pDef.DefaultHeight * part.Transform.ScaleY);
+                var radius = MathF.Sqrt(pw * pw + ph * ph) / 2f;
+                minX = MathF.Min(minX, cx - radius);
+                minY = MathF.Min(minY, cy - radius);
+                maxX = MathF.Max(maxX, cx + radius);
+                maxY = MathF.Max(maxY, cy + radius);
+            }
+
+            if (minX < maxX && minY < maxY)
+            {
+                var boundsMax = MathF.Max(maxX - minX, maxY - minY);
+                // ~100 canvas units ? 1 tile. Scale so the weapon fills roughly one tile.
+                _weaponDisplayScale = _tileSize / MathF.Max(boundsMax, 1f);
+            }
+
+            _weaponScaleLockedId = weaponId.Value;
+        }
+
+        const int texSize = 128;
+        _weaponDisplayTex?.Dispose();
+        _weaponDisplayTex = _itemRenderer.RenderItem(weapon, texSize, texSize);
+        _weaponDisplayCacheId = weaponId.Value;
+        _weaponDisplayPartCount = weapon.Parts.Count;
+
+        return _weaponDisplayTex;
+    }
+
+    /// <summary>
+    /// Weapon is now drawn as part of the character body in DrawPlayerSprite.
+    /// This method is kept as a no-op so all render-path call sites compile.
+    /// </summary>
+    private void DrawEquippedWeapon(SpriteBatch sb, Vector2 origin)
+    {
+        // Weapon rendering has moved into CharacterBodyRenderer.Draw(),
+        // called from DrawPlayerSprite(). Nothing to do here.
+    }
+
+    private void InvalidateWeaponCache()
+    {
+        _weaponDisplayTex?.Dispose();
+        _weaponDisplayTex = null;
+        _weaponDisplayCacheId = null;
     }
 
     private void DrawRemotePlayers(SpriteBatch sb, Vector2 origin)
@@ -2619,6 +2830,13 @@ public sealed class DungeonGameScene : BaseScene
         _doorOpenTex ??= TryLoadTexture("Images/Tiles/DoorTopRight");
 
         _playerTex ??= GetPlayerTexture();
+
+        if (_bodyRenderer is null)
+        {
+            _bodyRenderer = new Rendering.CharacterBodyRenderer();
+            _bodyRenderer.TryLoad(TryLoadTexture);
+        }
+
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
         _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
         _stairsTex ??= TryLoadTexture("Images/Tiles/Stairs");
@@ -2654,38 +2872,8 @@ public sealed class DungeonGameScene : BaseScene
 
     private Texture2D? GetPlayerTexture()
     {
-        var currentCharacter = _characterService.GetCurrentCharacter();
-        if (currentCharacter == null)
-        {
-            return TryLoadTexture("Images/Characters/Dwarf_transparent");
-        }
-
-        var imagePath = GetImagePathForCharacter(currentCharacter.Race, currentCharacter.Class);
-        var texture = TryLoadTexture(imagePath);
-
-        if (texture == null)
-        {
-            DebugLog.Log($"Character texture not found: {imagePath}, using fallback", DebugLogSeverity.Warning);
-            texture = TryLoadTexture("Images/Characters/Dwarf_transparent");
-        }
-
-        return texture;
-    }
-
-    private static string GetImagePathForCharacter(CharacterRace race, CharacterClass charClass)
-    {
-        return charClass switch
-        {
-            CharacterClass.Warrior => race switch
-            {
-                CharacterRace.Dwarf => "Images/Characters/DwarfWarriorBack",
-                CharacterRace.Elf => "Images/Characters/ElfWarriorBack",
-                CharacterRace.Human => "Images/Characters/HumanWarriorBack",
-                _ => "Images/Characters/DwarfWarriorBack"
-            },
-            CharacterClass.Wizard => "Images/Characters/Wizard",
-            _ => "Images/Characters/Wizard"
-        };
+        // Used as a simple fallback for remote player rendering
+        return TryLoadTexture("Images/Characters/HeadAndShoulders");
     }
 
     private void DrawDoorOverlays(SpriteBatch sb, Vector2 origin, DepthStencilState? stencilState = null)
@@ -3046,14 +3234,21 @@ public sealed class DungeonGameScene : BaseScene
             return (0, oreRes);
         }
 
+        // Trigger swing animation
+        _swingActive = true;
+        _swingTimer = SwingDuration;
+
         // --- Weapon condition feedback ---
         if (swingResult.WeaponBroken)
         {
             ShowSwingFloatingText("Weapon broken!", Color.Red);
+            InvalidateWeaponCache();
         }
         else if (swingResult.PartsDetached.Count > 0)
         {
             ShowSwingFloatingText($"Part detached! ({swingResult.PartsDetached.Count})", Color.Orange);
+            SpawnDroppedParts(swingResult.DetachedPartSnapshots);
+            InvalidateWeaponCache();
         }
         else if (swingResult.WeaponConditionAfter < 0.25 && swingResult.WeaponConditionBefore >= 0.25)
         {
@@ -3120,6 +3315,106 @@ public sealed class DungeonGameScene : BaseScene
             DriftLeft = _floatingTextLeft
         });
         _floatingTextLeft = !_floatingTextLeft;
+    }
+
+    /// <summary>
+    /// Creates floor drops for detached part snapshots near the player's position.
+    /// </summary>
+    private void SpawnDroppedParts(IReadOnlyList<DetachedPartSnapshot> snapshots)
+    {
+        if (snapshots.Count == 0 || _definitionStore is null)
+            return;
+
+        _itemRenderer ??= new ItemRenderer(_definitionStore);
+
+        var rng = new System.Random();
+        var playerX = (float)_world.Player.X;
+        var playerY = (float)_world.Player.Y;
+
+        foreach (var snap in snapshots)
+        {
+            // Scatter around the player position (within 1-2 tiles)
+            var offsetX = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
+            var offsetY = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
+
+            var rt = _itemRenderer.RenderPart(snap.Part, 48, 48);
+
+            _droppedParts.Add(new DroppedPart
+            {
+                Part = snap.Part,
+                WorldX = playerX + offsetX,
+                WorldY = playerY + offsetY,
+                Texture = rt
+            });
+        }
+    }
+
+    /// <summary>
+    /// Renders dropped parts on the dungeon floor at their world positions.
+    /// Called inside an active SpriteBatch.Begin/End block.
+    /// </summary>
+    private void DrawDroppedParts(SpriteBatch sb, Vector2 origin)
+    {
+        if (_droppedParts.Count == 0 || _px is null)
+            return;
+
+        var dropSize = (int)(_tileSize * 0.5f);
+        var halfDrop = dropSize / 2;
+
+        foreach (var drop in _droppedParts)
+        {
+            var screenX = (int)(origin.X + drop.WorldX * _tileSize) - halfDrop;
+            var screenY = (int)(origin.Y + drop.WorldY * _tileSize) - halfDrop;
+            var rect = new Rectangle(screenX, screenY, dropSize, dropSize);
+
+            if (drop.Texture is not null)
+            {
+                sb.Draw(drop.Texture, rect, Color.White);
+            }
+            else
+            {
+                sb.Draw(_px, rect, Color.OrangeRed);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks if the right-click position hits a dropped part and picks it up.
+    /// Returns true if a part was picked up.
+    /// </summary>
+    private bool TryPickupDroppedPart(Vector2 canvasClickPos)
+    {
+        if (_droppedParts.Count == 0 || _definitionStore is null)
+            return false;
+
+        const float pickupRadius = 1.2f;
+
+        for (var i = _droppedParts.Count - 1; i >= 0; i--)
+        {
+            var drop = _droppedParts[i];
+            var dx = canvasClickPos.X - drop.WorldX;
+            var dy = canvasClickPos.Y - drop.WorldY;
+            if (dx * dx + dy * dy > pickupRadius * pickupRadius)
+                continue;
+
+            // Add the part's material back to the character's inventory
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && !string.IsNullOrEmpty(drop.Part.MaterialId.Value))
+            {
+                character.AddMaterial(new MaterialStack(drop.Part.MaterialId, drop.Part.MQ, 1));
+                ShowSwingFloatingText("Picked up part material!", Color.LimeGreen);
+            }
+            else
+            {
+                ShowSwingFloatingText("Picked up broken part!", Color.LimeGreen);
+            }
+
+            drop.Texture?.Dispose();
+            _droppedParts.RemoveAt(i);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

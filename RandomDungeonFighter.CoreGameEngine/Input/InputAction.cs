@@ -31,5 +31,11 @@ public enum InputAction
     SpeedUp,
     SpeedDown,
     CycleEntryNext,
-    CycleEntryPrev
+    CycleEntryPrev,
+    TurnLeft,
+    TurnRight,
+    StrafeLeft,
+    StrafeRight,
+    Run,
+    Jump
 }
