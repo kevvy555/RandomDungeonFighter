@@ -32,17 +32,25 @@ public sealed class AStarPathfinder
     /// <param name="goalX">Goal tile X (absolute).</param>
     /// <param name="goalY">Goal tile Y (absolute).</param>
     /// <param name="absZ">The absolute Z level to pathfind on.</param>
+    /// <param name="excludeStairsAndShafts">When true, stair and shaft tiles are treated as impassable (for monsters).</param>
+    /// <param name="isExtraBlocked">Optional callback that returns true if a tile should be treated as impassable (e.g. corpse stacks).</param>
     public static (int X, int Y)[]? FindPath(
         VoxelGeometryState geometry,
         int startX, int startY,
         int goalX, int goalY,
-        long absZ)
+        long absZ,
+        bool excludeStairsAndShafts = false,
+        Func<int, int, bool>? isExtraBlocked = null)
     {
         if (startX == goalX && startY == goalY)
             return [(startX, startY)];
 
         // Quick bail if goal is not walkable
         if (!geometry.IsDug(goalX, goalY, absZ))
+            return null;
+        if (excludeStairsAndShafts && (geometry.IsStairs(goalX, goalY, absZ) || geometry.IsShaft(goalX, goalY, absZ)))
+            return null;
+        if (isExtraBlocked is not null && isExtraBlocked(goalX, goalY))
             return null;
 
         var open = new PriorityQueue<(int X, int Y), float>();
@@ -74,6 +82,15 @@ public sealed class AStarPathfinder
                 var ny = current.Y + Neighbors[i].Dy;
 
                 if (!geometry.IsDug(nx, ny, absZ))
+                    continue;
+
+                // Monsters cannot path through stairs or shafts (spec 2.9)
+                if (excludeStairsAndShafts &&
+                    (geometry.IsStairs(nx, ny, absZ) || geometry.IsShaft(nx, ny, absZ)))
+                    continue;
+
+                // Additional blocked tiles (e.g. corpse stacks ≥ 2, spec 2.15.5)
+                if (isExtraBlocked is not null && isExtraBlocked(nx, ny))
                     continue;
 
                 var neighborKey = (nx, ny);

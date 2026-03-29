@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -15,8 +17,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 public sealed class MonsterService
 {
     // ── Simulation tier distance thresholds (in tiles) ──────────────
-    private const float FullTierRange = 20f;
-    private const float ReducedTierRange = 50f;
+    private const float FullTierRange = 50f;
+    private const float ReducedTierRange = 80f;
 
     private readonly List<MonsterInstance> _monsters = [];
     private readonly List<CorpseEntity> _corpses = [];
@@ -29,6 +31,23 @@ public sealed class MonsterService
     // Per-monster AI timers (indexed by position in _monsters list — rebuilt on spawn)
     private readonly List<float> _repathTimers = [];
     private readonly List<float> _wanderTimers = [];
+
+    /// <summary>10Hz AI decision throttle accumulator (spec 2.19.3).</summary>
+    private float _aiAccumulator;
+
+    /// <summary>AI decision update interval in seconds (spec 2.19.3: 10 times per second).</summary>
+    private const float AiUpdateInterval = 0.1f;
+
+    /// <summary>Dropped items from monster deaths (weapons, etc.).</summary>
+    private readonly List<DroppedItemEntity> _droppedItems = [];
+
+    /// <summary>Corpse stack heights per tile (spec 2.17: max 3 high). Key: (tileX, tileY, depthLevel).</summary>
+    private readonly Dictionary<(int, int, int), int> _corpseStackGrid = new();
+
+    /// <summary>Active blood splatters from combat hits.</summary>
+    private readonly List<BloodSplatter> _bloodSplatters = [];
+
+    private int _splatSeedCounter;
 
     public MonsterService(IReadOnlyList<MonsterConfig> species, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null)
@@ -46,6 +65,12 @@ public sealed class MonsterService
     /// <summary>All active corpses in the world.</summary>
     public IReadOnlyList<CorpseEntity> Corpses => _corpses;
 
+    /// <summary>All dropped items on the ground (from monster deaths).</summary>
+    public IReadOnlyList<DroppedItemEntity> DroppedItems => _droppedItems;
+
+    /// <summary>Active blood splatters from combat hits.</summary>
+    public IReadOnlyList<BloodSplatter> BloodSplatters => _bloodSplatters;
+
     /// <summary>Backing item storage for monster weapons (may be null if not available).</summary>
     public ItemStorageService? ItemStorage => _itemStorage;
 
@@ -62,42 +87,36 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Spawns initial monsters for a dungeon level. Call once when the player first enters a level.
+    /// Spawns initial monsters for a dungeon level using the budget system.
+    /// Call once when the player first enters a level.
     /// </summary>
-    public void SpawnForLevel(IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms, int depthLevel)
+    public void SpawnForLevel(IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms,
+        IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors, int depthLevel)
     {
-        var spawned = _spawner.SpawnForLevel(rooms, depthLevel, _monsters);
+        var spawned = _spawner.SpawnForLevel(rooms, corridors, depthLevel, _monsters);
         foreach (var m in spawned)
         {
             _monsters.Add(m);
             _repathTimers.Add(0f);
-            _wanderTimers.Add(0f);
+            // Stagger initial wander so monsters begin moving within 0-1.5 seconds
+            _wanderTimers.Add((float)(_rng.NextDouble() * 1.5));
         }
     }
 
     /// <summary>
-    /// Main per-frame update. Runs the full monster update loop:
-    /// 1. Assign simulation tiers
-    /// 2. Update AI for alive monsters
-    /// 3. Collect attack intents
-    /// 4. Handle death → corpse transitions
-    /// 5. Age and clean up corpses
+    /// Main per-frame update. Runs movement every frame for smooth motion, and
+    /// throttles expensive AI decisions (vision, state machine, pathfinding) to 10 Hz.
     /// </summary>
-    /// <param name="playerX">Player world X.</param>
-    /// <param name="playerY">Player world Y.</param>
-    /// <param name="playerDepthLevel">Player's current depth level.</param>
-    /// <param name="deltaTime">Frame delta time in seconds.</param>
-    /// <param name="geometry">Voxel geometry for pathfinding.</param>
-    /// <param name="absZ">Absolute Z coordinate of the player's depth level.</param>
     /// <returns>List of monsters that want to attack this frame (caller applies damage to player).</returns>
     public List<MonsterInstance> Update(
         float playerX, float playerY, int playerDepthLevel,
         float deltaTime,
-        VoxelGeometryState geometry, long absZ)
+        VoxelGeometryState geometry, long absZ,
+        float playerRadius = 0.35f, double playerStrength = 10.0)
     {
         var attackers = new List<MonsterInstance>();
 
-        // ── Phase 1: Simulation tiers ───────────────────────────────
+        // ── Phase 1: Simulation tiers (runs every frame for responsiveness) ──
         for (var i = 0; i < _monsters.Count; i++)
         {
             var m = _monsters[i];
@@ -113,36 +132,77 @@ public sealed class MonsterService
             var dy = m.Y - playerY;
             var distSq = dx * dx + dy * dy;
 
-            if (distSq <= FullTierRange * FullTierRange)
+            // Activated-stays-Full rule (spec 2.10.2)
+            if (m.EverActivated)
+            {
                 m.Tier = SimulationTier.Full;
+            }
+            else if (distSq <= FullTierRange * FullTierRange)
+            {
+                m.Tier = SimulationTier.Full;
+            }
             else if (distSq <= ReducedTierRange * ReducedTierRange)
+            {
                 m.Tier = SimulationTier.Reduced;
+            }
             else
+            {
                 m.Tier = SimulationTier.Dormant;
+            }
         }
 
-        // ── Phase 2 & 3: AI update + attack collection ──────────────
+        // ── Phase 2: Per-frame movement, timers, and attack execution ──
         for (var i = 0; i < _monsters.Count; i++)
         {
             var m = _monsters[i];
             if (m.State != MonsterState.Alive) continue;
 
-            var repathTimer = _repathTimers[i];
-            var wanderTimer = _wanderTimers[i];
-
-            var wantsAttack = MonsterAI.Update(
+            var wantsAttack = MonsterAI.UpdateMovement(
                 m, playerX, playerY, playerDepthLevel,
-                deltaTime, geometry, absZ,
-                ref repathTimer, ref wanderTimer, _rng);
-
-            _repathTimers[i] = repathTimer;
-            _wanderTimers[i] = wanderTimer;
+                deltaTime, _monsters);
 
             if (wantsAttack)
                 attackers.Add(m);
         }
 
-        // ── Phase 4: Death → corpse transitions ─────────────────────
+        // ── Phase 2b: Per-frame monster→player overlap resolution ──
+        CollisionService.ResolveMonsterPlayerOverlap(
+            _monsters, playerX, playerY, playerRadius, playerStrength, playerDepthLevel);
+
+        // ── Phase 3: Throttled AI decisions (vision, state machine, pathfinding) ──
+        _aiAccumulator += deltaTime;
+        if (_aiAccumulator >= AiUpdateInterval)
+        {
+            var aiDelta = _aiAccumulator;
+            _aiAccumulator = 0f;
+
+            // Build corpse blocking callback for LOS and pathfinding (specs 2.11.3, 2.15.5)
+            Func<int, int, bool> isCorpseBlocking = (tx, ty) => IsCorpseStackBlocking(tx, ty, playerDepthLevel);
+
+            for (var i = 0; i < _monsters.Count; i++)
+            {
+                var m = _monsters[i];
+                if (m.State != MonsterState.Alive) continue;
+
+                var repathTimer = _repathTimers[i];
+                var wanderTimer = _wanderTimers[i];
+
+                MonsterAI.UpdateDecisions(
+                    m, playerX, playerY, playerDepthLevel,
+                    aiDelta, geometry, absZ,
+                    ref repathTimer, ref wanderTimer, _rng,
+                    _monsters, isCorpseBlocking);
+
+                _repathTimers[i] = repathTimer;
+                _wanderTimers[i] = wanderTimer;
+            }
+
+            // ── Entity collision resolution (after AI decisions settle positions) ──
+            CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel);
+            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _corpses, playerDepthLevel);
+        }
+
+        // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──
         for (var i = _monsters.Count - 1; i >= 0; i--)
         {
             var m = _monsters[i];
@@ -151,19 +211,44 @@ public sealed class MonsterService
             var config = m.Config;
             if (config is null) continue;
 
-            // Create corpse at death position
+            // Determine corpse placement tile (stacking: max 3 per tile, 4th slides)
+            var (corpseX, corpseY) = FindCorpsePlacement(
+                (int)MathF.Round(m.X), (int)MathF.Round(m.Y), m.DepthLevel, geometry, absZ);
+
+            var tileKey = (corpseX, corpseY, m.DepthLevel);
+            _corpseStackGrid.TryGetValue(tileKey, out var currentStack);
+            var stackHeight = currentStack + 1;
+            _corpseStackGrid[tileKey] = stackHeight;
+
             _corpses.Add(new CorpseEntity
             {
-                X = m.X,
-                Y = m.Y,
+                X = corpseX,
+                Y = corpseY,
                 DepthLevel = m.DepthLevel,
                 SpeciesId = m.SpeciesId,
                 DeadSpritePath = config.DeadSpritePath,
                 LootMaterialId = config.LootMaterialId,
                 LootCount = config.LootCount,
                 FacingAngle = m.FacingAngle,
-                Age = 0f
+                Age = 0f,
+                MaxAge = float.MaxValue,
+                StackHeight = stackHeight,
+                CollisionRadius = 0.35f
             });
+
+            // Drop weapon on death (spec 2.18)
+            var mainHandId = m.Equipment.GetSlot(CoreGameEngine.Models.EquipmentSlot.MainHand);
+            if (mainHandId.HasValue)
+            {
+                _droppedItems.Add(new DroppedItemEntity
+                {
+                    X = corpseX,
+                    Y = corpseY,
+                    DepthLevel = m.DepthLevel,
+                    ItemId = mainHandId.Value,
+                    SourceSpeciesId = m.SpeciesId
+                });
+            }
 
             // Remove the dead monster from the active list
             _monsters.RemoveAt(i);
@@ -171,17 +256,29 @@ public sealed class MonsterService
             _wanderTimers.RemoveAt(i);
         }
 
-        // ── Phase 5: Corpse aging / cleanup ─────────────────────────
+        // ── Phase 5: Corpse cleanup — only remove destroyed corpses, not aged ones (spec 2.18) ──
         for (var i = _corpses.Count - 1; i >= 0; i--)
         {
             var c = _corpses[i];
             c.Age += deltaTime;
 
-            if (!c.IsActive || c.Age >= c.MaxAge)
+            if (!c.IsActive) // Only remove when destroyed by player
             {
+                // Decrement stack grid
+                var key = ((int)MathF.Round(c.X), (int)MathF.Round(c.Y), c.DepthLevel);
+                if (_corpseStackGrid.TryGetValue(key, out var h) && h > 0)
+                {
+                    if (h <= 1)
+                        _corpseStackGrid.Remove(key);
+                    else
+                        _corpseStackGrid[key] = h - 1;
+                }
                 _corpses.RemoveAt(i);
             }
         }
+
+        // ── Phase 6: Age and clean up blood splatters ──
+        UpdateBloodSplatters(deltaTime);
 
         return attackers;
     }
@@ -206,6 +303,25 @@ public sealed class MonsterService
     {
         foreach (var c in corpses)
             _corpses.Add(c);
+        RebuildCorpseStackGrid();
+    }
+
+    /// <summary>
+    /// Loads previously saved dropped items into the service (for save/load support).
+    /// </summary>
+    public void LoadDroppedItems(IEnumerable<DroppedItemEntity> items)
+    {
+        foreach (var item in items)
+            _droppedItems.Add(item);
+    }
+
+    /// <summary>
+    /// Removes a dropped item at the given index (e.g. when picked up by the player).
+    /// </summary>
+    public void RemoveDroppedItem(int index)
+    {
+        if (index >= 0 && index < _droppedItems.Count)
+            _droppedItems.RemoveAt(index);
     }
 
     /// <summary>
@@ -249,6 +365,42 @@ public sealed class MonsterService
     }
 
     /// <summary>
+    /// Tries to hit the nearest active corpse within melee range of the player.
+    /// Applies damage and increments the corpse's HitCount for blood splatter visuals.
+    /// Returns the corpse and actual damage dealt, or null if no corpse was in range.
+    /// </summary>
+    public (CorpseEntity Corpse, double Dealt)? TryAttackNearestCorpse(
+        float playerX, float playerY, int playerDepthLevel,
+        double damage, float meleeRange = 2.0f)
+    {
+        CorpseEntity? best = null;
+        float bestDistSq = meleeRange * meleeRange;
+
+        for (var i = 0; i < _corpses.Count; i++)
+        {
+            var c = _corpses[i];
+            if (!c.IsActive || c.DepthLevel != playerDepthLevel)
+                continue;
+
+            var dx = c.X - playerX;
+            var dy = c.Y - playerY;
+            var distSq = dx * dx + dy * dy;
+
+            if (distSq < bestDistSq)
+            {
+                bestDistSq = distSq;
+                best = c;
+            }
+        }
+
+        if (best is null)
+            return null;
+
+        var dealt = best.ApplyDamage(damage);
+        return (best, dealt);
+    }
+
+    /// <summary>
     /// Returns all alive monsters for serialization.
     /// </summary>
     public IReadOnlyList<MonsterInstance> GetMonstersForSave() => _monsters;
@@ -257,4 +409,160 @@ public sealed class MonsterService
     /// Returns all active corpses for serialization.
     /// </summary>
     public IReadOnlyList<CorpseEntity> GetCorpsesForSave() => _corpses;
+
+    /// <summary>
+    /// Returns all dropped items for serialization.
+    /// </summary>
+    public IReadOnlyList<DroppedItemEntity> GetDroppedItemsForSave() => _droppedItems;
+
+    /// <summary>
+    /// Returns the corpse stack height at a given tile (spec 2.17).
+    /// Stacks of 2-3 block LOS and pathfinding.
+    /// </summary>
+    public int GetCorpseStackHeight(int tileX, int tileY, int depthLevel)
+    {
+        _corpseStackGrid.TryGetValue((tileX, tileY, depthLevel), out var h);
+        return h;
+    }
+
+    /// <summary>
+    /// Returns true if a corpse stack at the given tile is tall enough to block LOS/pathfinding (≥ 2).
+    /// </summary>
+    public bool IsCorpseStackBlocking(int tileX, int tileY, int depthLevel)
+    {
+        return GetCorpseStackHeight(tileX, tileY, depthLevel) >= 2;
+    }
+
+    /// <summary>
+    /// Creates an entity collision resolver callback for <see cref="SegmentWorld.EntityCollisionCallback"/>.
+    /// Handles player↔monster (strength-based push) and player↔corpse (speed bump / blocking).
+    /// </summary>
+    /// <param name="playerStrength">Player's Strength stat.</param>
+    /// <param name="playerDepthLevel">Current dungeon depth level index.</param>
+    /// <param name="segOffsetX">Segment origin X in absolute tile coords (segX * segSize).</param>
+    /// <param name="segOffsetY">Segment origin Y in absolute tile coords (segY * segSize).</param>
+    public EntityCollisionResolver CreatePlayerCollisionResolver(
+        double playerStrength, int playerDepthLevel,
+        float segOffsetX, float segOffsetY)
+    {
+        return (newX, newY, prevX, prevY, collisionRadius) =>
+        {
+            // Convert player local tile coords → absolute (monsters/corpses use absolute)
+            var absNewX = newX + segOffsetX;
+            var absNewY = newY + segOffsetY;
+            var absPrevX = prevX + segOffsetX;
+            var absPrevY = prevY + segOffsetY;
+
+            // Player ↔ monster (strength-based push)
+            CollisionService.ResolvePlayerMonsterCollisions(
+                ref absNewX, ref absNewY, collisionRadius, playerStrength,
+                _monsters, playerDepthLevel);
+
+            // Player ↔ corpse (speed bump / blocking)
+            var corpseResult = CollisionService.ResolvePlayerCorpseCollisions(
+                absNewX, absNewY, absPrevX, absPrevY, collisionRadius,
+                _corpses, playerDepthLevel,
+                GetCorpseStackHeight);
+
+            // Convert result back to local tile coords
+            return new PlayerCollisionResult
+            {
+                X = corpseResult.X - segOffsetX,
+                Y = corpseResult.Y - segOffsetY,
+                SpeedMultiplier = corpseResult.SpeedMultiplier,
+                ScaleMultiplier = corpseResult.ScaleMultiplier,
+                Blocked = corpseResult.Blocked
+            };
+        };
+    }
+
+    // ── Blood splatters from combat ───────────────────────────────────
+
+    /// <summary>
+    /// Adds a blood splatter at the given position (called on any successful combat hit).
+    /// </summary>
+    public void AddBloodSplatter(float x, float y, int depthLevel, int intensity = 8)
+    {
+        _bloodSplatters.Add(new BloodSplatter
+        {
+            X = x,
+            Y = y,
+            DepthLevel = depthLevel,
+            SplatCount = Math.Clamp(intensity, 4, 20),
+            Seed = _splatSeedCounter++,
+            TimeRemaining = 8f,
+            TotalLifetime = 8f
+        });
+    }
+
+    /// <summary>
+    /// Ages blood splatters and removes expired ones. Called once per frame from Update.
+    /// </summary>
+    private void UpdateBloodSplatters(float deltaTime)
+    {
+        for (var i = _bloodSplatters.Count - 1; i >= 0; i--)
+        {
+            _bloodSplatters[i].TimeRemaining -= deltaTime;
+            if (_bloodSplatters[i].TimeRemaining <= 0)
+                _bloodSplatters.RemoveAt(i);
+        }
+    }
+
+    // ── Corpse placement with stacking (spec 2.17) ──────────────────
+
+    /// <summary>
+    /// Finds the best tile to place a new corpse. If the death tile already has 3 corpses,
+    /// tries sliding to an adjacent open tile with a lower stack. Falls back to death tile.
+    /// </summary>
+    private (int X, int Y) FindCorpsePlacement(int deathX, int deathY, int depthLevel,
+        VoxelGeometryState geometry, long absZ)
+    {
+        var key = (deathX, deathY, depthLevel);
+        _corpseStackGrid.TryGetValue(key, out var currentStack);
+
+        if (currentStack < 3)
+            return (deathX, deathY);
+
+        // 4th corpse — try sliding to adjacent open tile with the lowest stack
+        int bestX = deathX, bestY = deathY;
+        var bestStack = currentStack;
+
+        ReadOnlySpan<(int Dx, int Dy)> dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        foreach (var (dx, dy) in dirs)
+        {
+            var nx = deathX + dx;
+            var ny = deathY + dy;
+
+            if (!geometry.IsDug(nx, ny, absZ))
+                continue;
+
+            var neighborKey = (nx, ny, depthLevel);
+            _corpseStackGrid.TryGetValue(neighborKey, out var neighborStack);
+
+            if (neighborStack < bestStack)
+            {
+                bestStack = neighborStack;
+                bestX = nx;
+                bestY = ny;
+            }
+        }
+
+        return (bestX, bestY);
+    }
+
+    /// <summary>
+    /// Rebuilds the corpse stack grid from the current corpse list.
+    /// Call after loading corpses from a save file.
+    /// </summary>
+    private void RebuildCorpseStackGrid()
+    {
+        _corpseStackGrid.Clear();
+        foreach (var c in _corpses)
+        {
+            if (!c.IsActive) continue;
+            var key = ((int)MathF.Round(c.X), (int)MathF.Round(c.Y), c.DepthLevel);
+            _corpseStackGrid.TryGetValue(key, out var h);
+            _corpseStackGrid[key] = h + 1;
+        }
+    }
 }

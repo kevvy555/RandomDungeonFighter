@@ -148,6 +148,9 @@ public sealed class DungeonGameScene : BaseScene
     private const float CameraSmoothing = 8f;
     private float _playerSizeMultiplier = 1;
 
+    /// <summary>Smoothed player scale multiplier for stepping on/off corpses.</summary>
+    private float _smoothCorpseScale = 1f;
+
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
 
@@ -210,6 +213,7 @@ public sealed class DungeonGameScene : BaseScene
     private bool _floatingTextLeft; // alternates left/right for floating text
     private readonly List<FloatingText> _floatingTexts = new();
     private readonly List<DroppedPart> _droppedParts = new();
+    private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures = new();
     private Rendering.ItemRenderer? _itemRenderer;
     private FancyLabel? _modeValue;
     private FancyLabel? _digCountValue;
@@ -286,7 +290,7 @@ public sealed class DungeonGameScene : BaseScene
                 BaseDamage: 12.0,
                 AttackCooldown: 1.2f,
                 AttackRange: 1.5f,
-                VisionRange: 30f,
+                VisionRange: 20f,
                 VisionArcDegrees: 360f,
                 BodyMaterialId: "mat_flesh",
                 LootMaterialId: "mat_meat",
@@ -484,8 +488,10 @@ public sealed class DungeonGameScene : BaseScene
                                 _sessionController.DrainStaminaForMining(swingCtx.Interval);
                             }
 
-                            // Also try to hit a nearby monster with the swing
-                            TryPlayerAttackMonster(effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage);
+                            // Also try to hit a nearby monster or corpse with the swing
+                            var swingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
+                            TryPlayerAttackMonster(swingDmg);
+                            TryPlayerAttackCorpse(swingDmg);
                         }
                     }
                 }
@@ -530,6 +536,11 @@ public sealed class DungeonGameScene : BaseScene
                                 HandleMineResult(result, digTarget.X, digTarget.Y);
                                 _sessionController.DrainStaminaForMining(swingCtx.Interval);
                             }
+
+                            // Also try to hit a nearby monster or corpse with the swing
+                            var surfaceSwingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
+                            TryPlayerAttackMonster(surfaceSwingDmg);
+                            TryPlayerAttackCorpse(surfaceSwingDmg);
                         }
                     }
                 }
@@ -558,15 +569,16 @@ public sealed class DungeonGameScene : BaseScene
                     _sessionController.TryAttack(damage);
 
                 TryPlayerAttackMonster(damage);
+                TryPlayerAttackCorpse(damage);
 
                 _swingActive = true;
                 _swingTimer = SwingDuration;
             }
         }
 
-        // Right-click: pick up dropped parts from the floor
+        // Right-click: pick up dropped parts or weapons from the floor
         if (!popupOpen && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
-            && _droppedParts.Count > 0)
+            && (_droppedParts.Count > 0 || (_monsterService is not null && _monsterService.DroppedItems.Count > 0)))
         {
             var clickedUi = false;
             if (_hudStage is not null)
@@ -581,7 +593,8 @@ public sealed class DungeonGameScene : BaseScene
                 // Convert screen mouse position to world tile coordinates
                 var worldX = (mouse.X + _cameraPx.X) / _tileSize;
                 var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
-                TryPickupDroppedPart(new Vector2(worldX, worldY));
+                if (!TryPickupDroppedPart(new Vector2(worldX, worldY)))
+                    TryPickupDroppedWeapon(new Vector2(worldX, worldY));
             }
         }
 
@@ -2520,7 +2533,14 @@ public sealed class DungeonGameScene : BaseScene
     {
         var px = origin.X + (_world.Player.X * _tileSize);
         var py = origin.Y + (_world.Player.Y * _tileSize);
-        var bodySize = _tileSize * _playerSizeMultiplier;
+
+        // Smoothly interpolate player scale toward the collision-derived target
+        // (grows when stepping on a corpse, shrinks back when stepping off)
+        var targetScale = _world.LastCollisionScaleMultiplier;
+        var lerpSpeed = 4f * Time.DeltaTime;
+        _smoothCorpseScale += (targetScale - _smoothCorpseScale) * System.Math.Clamp(lerpSpeed, 0f, 1f);
+
+        var bodySize = _tileSize * _playerSizeMultiplier * _smoothCorpseScale;
         var centre = new Vector2(px, py);
 
         // Compute swing rotation for the weapon
@@ -2717,6 +2737,24 @@ public sealed class DungeonGameScene : BaseScene
                 origin.Y + localY * _tileSize);
 
             _monsterRenderer.DrawCorpse(sb, corpse, screenPos, bodySize);
+        }
+
+        // Draw dropped weapons from dead monsters
+        DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize);
+
+        // Draw combat blood splatters (below living monsters, above corpses)
+        foreach (var splatter in _monsterService.BloodSplatters)
+        {
+            if (splatter.DepthLevel != depthLevel)
+                continue;
+
+            var localX = splatter.X - seg.SegX * segSize;
+            var localY = splatter.Y - seg.SegY * segSize;
+            var screenPos = new Vector2(
+                origin.X + localX * _tileSize,
+                origin.Y + localY * _tileSize);
+
+            _monsterRenderer.DrawCombatBloodSplatter(sb, splatter, screenPos, _tileSize);
         }
 
         // Draw living monsters
@@ -3205,7 +3243,7 @@ public sealed class DungeonGameScene : BaseScene
         // Initialise monster renderer (load species sprites)
         if (_monsterRenderer is not null && _px is not null)
         {
-            _monsterRenderer.Init(_px, _definitionStore, _monsterService?.ItemStorage);
+            _monsterRenderer.Init(_px, _definitionStore, _monsterService?.ItemStorage, _font);
             if (_monsterService is not null)
             {
                 foreach (var m in _monsterService.Monsters)
@@ -3480,6 +3518,27 @@ public sealed class DungeonGameScene : BaseScene
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
         System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
         return (damage, interval, true);
+    }
+
+    /// <summary>
+    /// Computes the attack damage a monster deals based on its equipped weapon (spec 2.15.1).
+    /// Falls back to BaseDamage if no weapon is equipped or services are unavailable.
+    /// </summary>
+    private double ComputeMonsterAttackDamage(MonsterInstance attacker)
+    {
+        if (_combatDamage is null || _monsterService?.ItemStorage is null)
+            return attacker.BaseDamage;
+
+        var weaponId = attacker.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (!weaponId.HasValue)
+            return attacker.BaseDamage;
+
+        var weapon = _monsterService.ItemStorage.GetItem(weaponId.Value);
+        if (weapon is null)
+            return attacker.BaseDamage;
+
+        var wielder = attacker.ToItemsCharacter();
+        return _combatDamage.ComputeSwingDamage(weapon, wielder);
     }
 
     /// <summary>
@@ -3764,6 +3823,56 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Renders monster-dropped weapons on the dungeon floor at their world positions.
+    /// Called inside an active SpriteBatch.Begin/End block.
+    /// </summary>
+    private void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin, int depthLevel, long segX, long segY, int segSize)
+    {
+        if (_monsterService is null || _px is null || _definitionStore is null)
+            return;
+
+        var items = _monsterService.DroppedItems;
+        if (items.Count == 0)
+            return;
+
+        _itemRenderer ??= new Rendering.ItemRenderer(_definitionStore);
+
+        var dropSize = (int)(_tileSize * 0.5f);
+        var halfDrop = dropSize / 2;
+
+        foreach (var drop in items)
+        {
+            if (drop.DepthLevel != depthLevel || !drop.IsActive)
+                continue;
+
+            // Get or render the weapon texture
+            if (!_droppedWeaponTextures.TryGetValue(drop.ItemId, out var tex))
+            {
+                var weapon = _monsterService.ItemStorage?.GetItem(drop.ItemId);
+                if (weapon is not null && weapon.Parts.Count > 0)
+                    tex = _itemRenderer.RenderItem(weapon, 64, 64);
+                _droppedWeaponTextures[drop.ItemId] = tex;
+            }
+
+            var localX = drop.X - segX * segSize;
+            var localY = drop.Y - segY * segSize;
+            var screenX = (int)(origin.X + localX * _tileSize) - halfDrop;
+            var screenY = (int)(origin.Y + localY * _tileSize) - halfDrop;
+            var rect = new Rectangle(screenX, screenY, dropSize, dropSize);
+
+            if (tex is not null)
+            {
+                sb.Draw(tex, rect, Color.White);
+            }
+            else
+            {
+                // Fallback: orange-red square for unresolvable weapon
+                sb.Draw(_px, rect, Color.OrangeRed);
+            }
+        }
+    }
+
+    /// <summary>
     /// Checks if the right-click position hits a dropped part and picks it up.
     /// Returns true if a part was picked up.
     /// </summary>
@@ -3807,6 +3916,63 @@ public sealed class DungeonGameScene : BaseScene
 
             drop.Texture?.Dispose();
             _droppedParts.RemoveAt(i);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Checks if the right-click position hits a monster-dropped weapon and picks it up.
+    /// Returns true if a weapon was picked up.
+    /// </summary>
+    private bool TryPickupDroppedWeapon(Vector2 localClickPos)
+    {
+        if (_monsterService is null || _monsterService.DroppedItems.Count == 0)
+            return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        const float pickupRadius = 1.5f;
+
+        var items = _monsterService.DroppedItems;
+        for (var i = items.Count - 1; i >= 0; i--)
+        {
+            var drop = items[i];
+            if (!drop.IsActive) continue;
+
+            var localX = (float)(drop.X - seg.SegX * segSize);
+            var localY = (float)(drop.Y - seg.SegY * segSize);
+            var dx = localClickPos.X - localX;
+            var dy = localClickPos.Y - localY;
+            if (dx * dx + dy * dy > pickupRadius * pickupRadius)
+                continue;
+
+            // Transfer the weapon item to the player's inventory
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && _monsterService.ItemStorage is not null)
+            {
+                var weapon = _monsterService.ItemStorage.GetItem(drop.ItemId);
+                if (weapon is not null)
+                {
+                    weapon.OwnerCharacterId = character.Id;
+                    _characterService.StoreItemForCurrentCharacter(weapon);
+                    ShowSwingFloatingText($"Picked up {weapon.Name}!", Color.LimeGreen);
+                }
+                else
+                {
+                    ShowSwingFloatingText("Picked up weapon!", Color.LimeGreen);
+                }
+            }
+
+            // Clean up texture cache
+            if (_droppedWeaponTextures.TryGetValue(drop.ItemId, out var tex))
+            {
+                tex?.Dispose();
+                _droppedWeaponTextures.Remove(drop.ItemId);
+            }
+
+            _monsterService.RemoveDroppedItem(i);
             return true;
         }
 
@@ -4373,6 +4539,10 @@ public sealed class DungeonGameScene : BaseScene
         digState.Corpses.Clear();
         foreach (var c in _monsterService.Corpses)
             digState.Corpses.Add(c);
+
+        digState.DroppedItems.Clear();
+        foreach (var d in _monsterService.DroppedItems)
+            digState.DroppedItems.Add(d);
     }
 
     /// <summary>
@@ -4388,7 +4558,7 @@ public sealed class DungeonGameScene : BaseScene
         var digState = _sessionController.CurrentDigState;
         if (digState is null) return false;
 
-        if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0)
+        if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0 && digState.DroppedItems.Count == 0)
             return false;
 
         // Re-attach MonsterConfig references and load into service
@@ -4401,11 +4571,13 @@ public sealed class DungeonGameScene : BaseScene
 
         _monsterService.LoadMonsters(digState.Monsters);
         _monsterService.LoadCorpses(digState.Corpses);
+        _monsterService.LoadDroppedItems(digState.DroppedItems);
 
         // Clear the transient bridge lists so they don't persist into the next save
         // without being refreshed by PersistMonstersToDigState().
         digState.Monsters.Clear();
         digState.Corpses.Clear();
+        digState.DroppedItems.Clear();
 
         return true;
     }
@@ -4435,6 +4607,13 @@ public sealed class DungeonGameScene : BaseScene
         var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
         if (depthLevel < 0) return;
 
+        // Wire entity collision callback for player?monster and player?corpse interactions
+        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
+        var segOffsetX = (float)(seg.SegX * segSize);
+        var segOffsetY = (float)(seg.SegY * segSize);
+        _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
+            playerStrength, depthLevel, segOffsetX, segOffsetY);
+
         // Spawn monsters for this depth level if we haven't already
         if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel)
         {
@@ -4444,7 +4623,7 @@ public sealed class DungeonGameScene : BaseScene
             // Try restoring previously saved monsters; only spawn fresh ones
             // if nothing was restored (first visit to this level).
             if (!RestoreMonstersFromDigState())
-                _monsterService.SpawnForLevel(layout.Rooms, depthLevel);
+                _monsterService.SpawnForLevel(layout.Rooms, layout.Corridors, depthLevel);
 
             // Ensure all species have their sprites loaded
             if (_monsterRenderer is not null)
@@ -4462,7 +4641,8 @@ public sealed class DungeonGameScene : BaseScene
             (float)playerAbsX, (float)playerAbsY, depthLevel,
             deltaTime,
             digState.Geometry,
-            playerAbsZ);
+            playerAbsZ,
+            playerRadius: 0.35f, playerStrength: playerStrength);
 
         // Apply attack damage to player
         if (attackers.Count > 0)
@@ -4472,12 +4652,16 @@ public sealed class DungeonGameScene : BaseScene
             {
                 foreach (var attacker in attackers)
                 {
-                    var damage = (double)attacker.BaseDamage;
+                    // Use weapon damage from equipped weapon (spec 2.15.1)
+                    var damage = ComputeMonsterAttackDamage(attacker);
                     character.ApplyDamage(damage);
 
                     // Trigger weapon swing animation on the attacking monster
                     attacker.SwingDuration = 0.25f;
                     attacker.SwingTimer = 0.25f;
+
+                    // Blood splatter at the player's position
+                    _monsterService.AddBloodSplatter((float)playerAbsX, (float)playerAbsY, depthLevel);
 
                     _floatingTexts.Add(new FloatingText
                     {
@@ -4546,6 +4730,9 @@ public sealed class DungeonGameScene : BaseScene
         // Set the monster's attack swing so the hit is visually obvious
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
 
+        // Blood splatter at the monster's position
+        _monsterService.AddBloodSplatter(monster.X, monster.Y, depthLevel);
+
         // Convert monster absolute position to screen position for floating text
         var localX = monster.X - seg.SegX * segSize;
         var localY = monster.Y - seg.SegY * segSize;
@@ -4560,5 +4747,51 @@ public sealed class DungeonGameScene : BaseScene
             DriftLeft = _floatingTextLeft
         });
         _floatingTextLeft = !_floatingTextLeft;
+    }
+
+    /// <summary>
+    /// Attempts to hit the nearest active corpse within melee range of the player.
+    /// Applies damage and spawns floating hit text. Returns true if a corpse was hit.
+    /// </summary>
+    private bool TryPlayerAttackCorpse(double damage)
+    {
+        if (_monsterService is null || damage <= 0)
+            return false;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState?.DungeonLayout is null) return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return false;
+
+        var hit = _monsterService.TryAttackNearestCorpse(playerAbsX, playerAbsY, depthLevel, damage);
+        if (hit is null) return false;
+
+        var (corpse, dealt) = hit.Value;
+
+        // Blood splatter at the corpse's position
+        _monsterService.AddBloodSplatter(corpse.X, corpse.Y, depthLevel);
+
+        // Convert corpse absolute position to screen position for floating text
+        var localX = corpse.X - seg.SegX * segSize;
+        var localY = corpse.Y - seg.SegY * segSize;
+        var screenX = localX * _tileSize - _cameraPx.X;
+        var screenY = localY * _tileSize - _cameraPx.Y - _tileSize * 0.5f;
+
+        var text = corpse.IsActive ? $"Hit corpse! -{dealt:F0}" : "Corpse destroyed!";
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = text,
+            Position = new Vector2((float)screenX, (float)screenY),
+            Lifetime = 1.2f,
+            DriftLeft = _floatingTextLeft
+        });
+        _floatingTextLeft = !_floatingTextLeft;
+        return true;
     }
 }

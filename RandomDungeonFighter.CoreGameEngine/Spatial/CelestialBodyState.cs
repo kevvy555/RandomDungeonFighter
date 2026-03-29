@@ -54,6 +54,11 @@ public sealed class CelestialBodyState
     /// </summary>
     public List<CorpseEntity> Corpses { get; } = [];
 
+    /// <summary>
+    /// Transient dropped items list used as a bridge for save/load.
+    /// </summary>
+    public List<DroppedItemEntity> DroppedItems { get; } = [];
+
     // ──────────────────────────────────────────────────────────────
     //  Geometry delegates
     // ──────────────────────────────────────────────────────────────

@@ -9,11 +9,15 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>
-/// Spawns monsters in dungeon rooms based on species configs, depth level, and population caps.
+/// Spawns monsters in dungeon rooms and corridors using a budget system (spec 2.6–2.8).
+/// Allocates random counts per room (0–10) and corridor (0–3), then fills them within budget.
 /// Uses a seeded RNG so the same dungeon produces deterministic spawns on first generation.
 /// </summary>
 public sealed class MonsterSpawner
 {
+    private const int MaxMonstersPerRoom = 10;
+    private const int MaxMonstersPerCorridor = 3;
+
     private readonly IReadOnlyList<MonsterConfig> _species;
     private readonly IDefinitionStore _defs;
     private readonly MonsterWeaponGenerator? _weaponGen;
@@ -29,15 +33,12 @@ public sealed class MonsterSpawner
     }
 
     /// <summary>
-    /// Attempts to spawn monsters for a given dungeon level. Evaluates each room on the level
-    /// and rolls against each species' spawn chance, respecting the per-level population cap.
-    /// Returns newly spawned monsters (caller adds them to the active monster list).
+    /// Spawns monsters for a given dungeon level using the budget system.
+    /// Allocates desired counts per room/corridor first, then fills within budget.
     /// </summary>
-    /// <param name="rooms">Rooms on this dungeon level.</param>
-    /// <param name="depthLevel">Current dungeon depth level index (0 = first level).</param>
-    /// <param name="existingMonsters">Already-alive monsters on this level, used for cap checking.</param>
     public List<MonsterInstance> SpawnForLevel(
         IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms,
+        IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors,
         int depthLevel,
         IReadOnlyList<MonsterInstance> existingMonsters)
     {
@@ -49,68 +50,185 @@ public sealed class MonsterSpawner
         {
             if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel)
                 continue;
-
-            if (!speciesCounts.TryGetValue(m.SpeciesId, out var count))
-                count = 0;
-            speciesCounts[m.SpeciesId] = count + 1;
+            speciesCounts.TryGetValue(m.SpeciesId, out var c);
+            speciesCounts[m.SpeciesId] = c + 1;
         }
 
+        // Compute level budget
+        var budget = MonsterBudget.ComputeLevelBudget(depthLevel, _rng);
+        var spent = 0;
+
+        System.Diagnostics.Debug.WriteLine(
+            $"[MonsterSpawner] Depth {depthLevel}: budget={budget}, rooms={rooms.Count}, corridors={corridors.Count}");
+
+        // Phase 1: Allocate desired monster counts per room and corridor
+        var roomAllocations = new List<(SphereDungeonLayout.RoomInfo Room, int Count)>();
         foreach (var room in rooms)
         {
-            if (room.LevelIndex != depthLevel)
-                continue;
+            if (room.LevelIndex != depthLevel) continue;
+            var count = _rng.Next(0, MaxMonstersPerRoom + 1); // 0–10
+            if (count > 0) roomAllocations.Add((room, count));
+        }
 
-            foreach (var config in _species)
+        var corridorAllocations = new List<(SphereDungeonLayout.CorridorInfo Corridor, int Count)>();
+        foreach (var corridor in corridors)
+        {
+            if (corridor.LevelIndex != depthLevel) continue;
+            var count = _rng.Next(0, MaxMonstersPerCorridor + 1); // 0–3
+            if (count > 0) corridorAllocations.Add((corridor, count));
+        }
+
+        // Phase 2: Fill rooms within budget
+        foreach (var (room, desired) in roomAllocations)
+        {
+            for (var i = 0; i < desired; i++)
             {
-                // Depth gate
-                if (depthLevel < config.MinDepthLevel)
-                    continue;
+                var config = PickSpecies(depthLevel, speciesCounts);
+                if (config is null) break;
 
-                // Population cap
-                speciesCounts.TryGetValue(config.SpeciesId, out var currentCount);
-                if (currentCount >= config.MaxPerLevel)
-                    continue;
+                var monster = CreateMonster(config, depthLevel,
+                    room.CenterAbsX, room.CenterAbsY, Math.Max(1, room.RadiusTiles - 1),
+                    isCorridorSpawn: false, room);
 
-                // Spawn roll
-                if (_rng.NextDouble() > config.SpawnChance)
-                    continue;
-
-                // Spawn at room center with a small random offset
-                var offsetX = (float)(_rng.NextDouble() - 0.5) * Math.Max(1, room.RadiusTiles - 1);
-                var offsetY = (float)(_rng.NextDouble() - 0.5) * Math.Max(1, room.RadiusTiles - 1);
-
-                var monster = new MonsterInstance
-                {
-                    SpeciesId = config.SpeciesId,
-                    Config = config,
-                    X = room.CenterAbsX + offsetX,
-                    Y = room.CenterAbsY + offsetY,
-                    DepthLevel = depthLevel,
-                    FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
-                    // Character base fields
-                    Kind = CharacterKind.Monster,
-                    Name = config.DisplayName,
-                    Health = (float)config.BaseHealth,
-                    MaxHealth = (float)config.BaseHealth,
-                    BaseDamage = (float)config.BaseDamage,
-                    VisionRange = config.VisionRange,
-                    VisionArcDegrees = config.VisionArcDegrees,
-                    BodyMaterialId = new DefinitionId(config.BodyMaterialId),
-                    HealthRegenPerSecond = config.HealthRegenPerSecond,
-                    // Monster-specific fields
-                    State = MonsterState.Alive,
-                    Behavior = AiBehavior.Idle,
-                    Tier = SimulationTier.Dormant
-                };
+                var cost = ComputeMonsterCost(monster);
+                if (!MonsterBudget.CanAfford(budget, spent, cost))
+                    break;
 
                 monster.ResolveSurfaceHardness(_defs);
                 _weaponGen?.GenerateAndEquip(monster);
 
                 spawned.Add(monster);
-                speciesCounts[config.SpeciesId] = currentCount + 1;
+                spent += cost;
+                speciesCounts.TryGetValue(config.SpeciesId, out var cur);
+                speciesCounts[config.SpeciesId] = cur + 1;
             }
         }
 
+        // Phase 3: Fill corridors within budget
+        foreach (var (corridor, desired) in corridorAllocations)
+        {
+            for (var i = 0; i < desired; i++)
+            {
+                var config = PickSpecies(depthLevel, speciesCounts);
+                if (config is null) break;
+
+                // Spawn along the corridor's length
+                var fraction = (float)_rng.NextDouble();
+                float cx, cy;
+                if (corridor.Direction is CardinalDirection.North or CardinalDirection.South)
+                {
+                    cx = corridor.StartAbsX + (float)(_rng.NextDouble() - 0.5) * corridor.Width;
+                    cy = corridor.StartAbsY + fraction * corridor.Length;
+                }
+                else
+                {
+                    cx = corridor.StartAbsX + fraction * corridor.Length;
+                    cy = corridor.StartAbsY + (float)(_rng.NextDouble() - 0.5) * corridor.Width;
+                }
+
+                var monster = CreateMonster(config, depthLevel,
+                    (long)cx, (long)cy, spreadRadius: 0,
+                    isCorridorSpawn: true, originRoom: null);
+
+                var cost = ComputeMonsterCost(monster);
+                if (!MonsterBudget.CanAfford(budget, spent, cost))
+                    break;
+
+                monster.ResolveSurfaceHardness(_defs);
+                _weaponGen?.GenerateAndEquip(monster);
+
+                spawned.Add(monster);
+                spent += cost;
+                speciesCounts.TryGetValue(config.SpeciesId, out var cur);
+                speciesCounts[config.SpeciesId] = cur + 1;
+            }
+        }
+
+        System.Diagnostics.Debug.WriteLine(
+            $"[MonsterSpawner] Depth {depthLevel}: spawned={spawned.Count}, spent={spent}/{budget}");
+
         return spawned;
+    }
+
+    /// <summary>Picks a random eligible species config for the given depth level.</summary>
+    private MonsterConfig? PickSpecies(int depthLevel, Dictionary<string, int> speciesCounts)
+    {
+        // Build eligible list
+        var eligible = new List<MonsterConfig>();
+        foreach (var config in _species)
+        {
+            if (depthLevel < config.MinDepthLevel) continue;
+            speciesCounts.TryGetValue(config.SpeciesId, out var cur);
+            if (cur >= config.MaxPerLevel) continue;
+            eligible.Add(config);
+        }
+
+        return eligible.Count > 0 ? eligible[_rng.Next(eligible.Count)] : null;
+    }
+
+    /// <summary>Creates a monster instance with randomized health and depth-scaled stats.</summary>
+    private MonsterInstance CreateMonster(MonsterConfig config, int depthLevel,
+        long centerX, long centerY, int spreadRadius,
+        bool isCorridorSpawn, SphereDungeonLayout.RoomInfo? originRoom)
+    {
+        var offsetX = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
+        var offsetY = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
+
+        // Random health in 50–150 range (spec 2.3.3)
+        var health = 50f + (float)(_rng.NextDouble() * 100f);
+
+        // Depth-scaled base stats (spec 2.5.1)
+        var scaledStatMin = config.BaseStatMin + (int)(depthLevel * config.StatScalePerLevel);
+        var scaledStatMax = Math.Max(scaledStatMin, config.BaseStatMax + (int)(depthLevel * config.StatScalePerLevel));
+        var strength = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+        var dexterity = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+        var intelligence = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+
+        var monster = new MonsterInstance
+        {
+            SpeciesId = config.SpeciesId,
+            Config = config,
+            X = centerX + offsetX,
+            Y = centerY + offsetY,
+            DepthLevel = depthLevel,
+            FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
+            // Character base fields
+            Kind = CharacterKind.Monster,
+            Name = config.DisplayName,
+            Health = health,
+            MaxHealth = health,
+            BaseDamage = (float)config.BaseDamage,
+            VisionRange = config.VisionRange,
+            VisionArcDegrees = config.VisionArcDegrees,
+            BodyMaterialId = new DefinitionId(config.BodyMaterialId),
+            HealthRegenPerSecond = config.HealthRegenPerSecond,
+            Strength = strength,
+            Dexterity = dexterity,
+            Intelligence = intelligence,
+            // Stamina
+            StaminaCurrent = config.BaseStamina,
+            StaminaMax = config.BaseStamina,
+            StaminaRegenPerSecond = config.StaminaRegenPerSecond,
+            // Origin / spawn context
+            IsCorridorSpawn = isCorridorSpawn,
+            OriginRoomCenterX = originRoom.HasValue ? originRoom.Value.CenterAbsX : centerX + offsetX,
+            OriginRoomCenterY = originRoom.HasValue ? originRoom.Value.CenterAbsY : centerY + offsetY,
+            OriginRoomRadius = originRoom?.RadiusTiles ?? 2,
+            // Monster-specific fields
+            State = MonsterState.Alive,
+            Behavior = AiBehavior.Wander,
+            Tier = SimulationTier.Dormant
+        };
+
+        return monster;
+    }
+
+    /// <summary>Computes placement cost for budget tracking.</summary>
+    private static int ComputeMonsterCost(MonsterInstance m)
+    {
+        return MonsterBudget.ComputeCost(
+            m.Health, m.BaseDamage,
+            m.Config?.SpeedTilesPerSecond ?? 3f,
+            m.Strength, m.Dexterity, m.Intelligence);
     }
 }

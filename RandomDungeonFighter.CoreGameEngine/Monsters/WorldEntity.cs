@@ -6,8 +6,46 @@ using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>
+/// Kind discriminator for world entities (spec 2.17.5).
+/// </summary>
+public enum WorldEntityKind
+{
+    Corpse,
+    DroppedItem
+}
+
+/// <summary>
+/// A persistent blood splatter left on the floor at the site of a combat hit.
+/// Rendered as procedural red pixels and fades out over its lifetime.
+/// </summary>
+public sealed class BloodSplatter
+{
+    /// <summary>Absolute world X position (tiles).</summary>
+    public float X { get; init; }
+
+    /// <summary>Absolute world Y position (tiles).</summary>
+    public float Y { get; init; }
+
+    /// <summary>Dungeon depth level where the splatter exists.</summary>
+    public int DepthLevel { get; init; }
+
+    /// <summary>Number of blood pixels to draw (scales with hit severity).</summary>
+    public int SplatCount { get; init; } = 8;
+
+    /// <summary>Deterministic seed for procedural pixel placement.</summary>
+    public int Seed { get; init; }
+
+    /// <summary>Time remaining before the splatter fades out completely (seconds).</summary>
+    public float TimeRemaining { get; set; } = 8f;
+
+    /// <summary>Total lifetime at creation (for computing fade alpha).</summary>
+    public float TotalLifetime { get; init; } = 8f;
+}
+
+/// <summary>
 /// A corpse left behind when a monster dies. Displayed as a single dead sprite.
-/// Can be hit/destroyed to yield meat loot. Fades out over time if not interacted with.
+/// Can be hit/destroyed to yield meat loot. Persists forever (spec 2.18).
+/// Supports stacking: up to 3 high, 2-3 high blocks LOS and pathfinding (spec 2.17.1-3).
 /// Extends <see cref="WorldObjectBase"/> so it participates in the standard world-object
 /// hierarchy (X, Y, Z, Rotation, Scale, IsVisible, etc.) and implements
 /// <see cref="IDamageable"/> for combat interaction.
@@ -43,14 +81,22 @@ public sealed class CorpseEntity : WorldObjectBase, IDamageable
     /// <summary>Time in seconds since the corpse was created.</summary>
     public float Age { get; set; }
 
-    /// <summary>Maximum time the corpse persists before auto-removal (seconds).</summary>
-    public float MaxAge { get; set; } = 120f;
+    /// <summary>Maximum time the corpse persists (float.MaxValue = forever per spec 2.18).</summary>
+    public float MaxAge { get; set; } = float.MaxValue;
 
     /// <summary>Corpse-specific health (separate from GameEntity.Health for double precision).</summary>
     public double CorpseHealth { get; set; } = 50.0;
 
     /// <summary>Maximum corpse health.</summary>
     public double MaxCorpseHealth { get; set; } = 50.0;
+
+    /// <summary>Stack height at this tile position (1 = single corpse, 2-3 = stack). Updated by MonsterService.</summary>
+    public int StackHeight { get; set; } = 1;
+
+    /// <summary>Number of hits this corpse has received (for visual blood marks, spec 2.17.4).</summary>
+    public int HitCount { get; set; }
+
+    public WorldEntityKind EntityKind => WorldEntityKind.Corpse;
 
     // ── IDamageable ─────────────────────────────────────────────────
     public EntityId DamageableId => Id;
@@ -67,6 +113,7 @@ public sealed class CorpseEntity : WorldObjectBase, IDamageable
 
         var dealt = Math.Min(amount, CorpseHealth);
         CorpseHealth -= dealt;
+        HitCount++;
 
         if (CorpseHealth <= 0)
         {
@@ -76,4 +123,26 @@ public sealed class CorpseEntity : WorldObjectBase, IDamageable
 
         return dealt;
     }
+}
+
+/// <summary>
+/// A weapon or item dropped on the ground when a monster dies (spec 2.18).
+/// Exists as a separate world entity from the corpse.
+/// </summary>
+public sealed class DroppedItemEntity : WorldObjectBase
+{
+    /// <summary>Dungeon depth level index.</summary>
+    public int DepthLevel
+    {
+        get => (int)Z;
+        set => Z = value;
+    }
+
+    /// <summary>The item ID referencing the weapon in ItemStorageService.</summary>
+    public EntityId ItemId { get; set; }
+
+    /// <summary>Species of the monster that dropped this item.</summary>
+    public string SourceSpeciesId { get; set; } = "";
+
+    public WorldEntityKind EntityKind => WorldEntityKind.DroppedItem;
 }

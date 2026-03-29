@@ -17,20 +17,33 @@ public enum MonsterState
 
 /// <summary>
 /// AI behavioural mode that drives the monster's decision-making each tick.
+/// Matches the explicit state machine defined in the Phase 1 spec (2.14.2).
 /// </summary>
 public enum AiBehavior
 {
-    /// <summary>Wandering randomly or standing idle — no threat detected.</summary>
+    /// <summary>Standing still — no threat detected, between wander decisions.</summary>
     Idle,
 
-    /// <summary>Investigating a noise or last-known position.</summary>
-    Investigating,
+    /// <summary>Wandering within assigned room or corridor.</summary>
+    Wander,
 
-    /// <summary>Actively chasing and attacking a target.</summary>
-    Aggressive,
+    /// <summary>Investigating a noise or last-known position (future-facing, kept for later).</summary>
+    Investigate,
 
-    /// <summary>Running away from a threat.</summary>
-    Fleeing
+    /// <summary>Actively chasing a visible target.</summary>
+    Chase,
+
+    /// <summary>In melee range and attacking.</summary>
+    Attack,
+
+    /// <summary>Searching the area after losing sight of the target (20s duration).</summary>
+    Search,
+
+    /// <summary>Returning to origin room after giving up the search.</summary>
+    Return,
+
+    /// <summary>Dead — no longer processing AI.</summary>
+    Dead
 }
 
 /// <summary>
@@ -50,6 +63,9 @@ public sealed class MonsterInstance : Character
     /// <summary>World X position in tiles (fractional).</summary>
     public float X { get; set; }
 
+    /// <summary>Circle collision radius in tiles (set from <see cref="MonsterConfig.CollisionRadius"/> at spawn).</summary>
+    public float CollisionRadius { get; set; } = 0.4f;
+
     /// <summary>World Y position in tiles (fractional).</summary>
     public float Y { get; set; }
 
@@ -60,6 +76,9 @@ public sealed class MonsterInstance : Character
     public MonsterState State { get; set; } = MonsterState.Alive;
     public AiBehavior Behavior { get; set; } = AiBehavior.Idle;
     public SimulationTier Tier { get; set; } = SimulationTier.Dormant;
+
+    /// <summary>Once activated (entered Full tier), stays Full until death or level exit (spec 2.10.2).</summary>
+    public bool EverActivated { get; set; }
 
     /// <summary>Cooldown timer remaining before the monster can attack again (seconds).</summary>
     public float AttackCooldownRemaining { get; set; }
@@ -72,6 +91,24 @@ public sealed class MonsterInstance : Character
 
     /// <summary>Time since death in seconds (used for corpse fade / cleanup).</summary>
     public float TimeSinceDeath { get; set; }
+
+    /// <summary>Timer for the current AI state (chase timeout, search duration, etc.).</summary>
+    public float StateTimer { get; set; }
+
+    // Stamina uses inherited Character.StaminaCurrent / StaminaMax / StaminaRegenPerSecond
+
+    // ── Origin / spawn context ──────────────────────────────────────
+    /// <summary>Center X of the room this monster was spawned in (for room-bound wandering).</summary>
+    public float OriginRoomCenterX { get; set; }
+
+    /// <summary>Center Y of the room this monster was spawned in (for room-bound wandering).</summary>
+    public float OriginRoomCenterY { get; set; }
+
+    /// <summary>Radius of the origin room in tiles (for room-bound wandering).</summary>
+    public int OriginRoomRadius { get; set; }
+
+    /// <summary>True if this monster was spawned in a corridor rather than a room.</summary>
+    public bool IsCorridorSpawn { get; set; }
 
     // ── Pathfinding ─────────────────────────────────────────────────
     /// <summary>Current path the monster is following (tile coordinates).</summary>

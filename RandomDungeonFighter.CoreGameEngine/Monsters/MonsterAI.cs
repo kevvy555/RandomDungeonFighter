@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Pathfinding;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -6,158 +7,345 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>
 /// Per-tick AI brain for a single <see cref="MonsterInstance"/>.
-/// Handles vision checks, behavior transitions, pathfinding requests,
-/// movement along paths, and attack decision-making.
+/// Implements the full spec 2.14.2 state machine: Idle → Wander → Chase → Attack → Search → Return.
+/// Handles vision, behavior transitions, pathfinding, movement, stamina, and attack decisions.
 /// </summary>
 public static class MonsterAI
 {
-    /// <summary>Seconds between path recalculations while chasing.</summary>
+    // ── Timing constants ────────────────────────────────────────────
     private const float RepathInterval = 0.5f;
-
-    /// <summary>Squared distance threshold to consider the monster "at" a waypoint.</summary>
     private const float WaypointReachedSq = 0.15f * 0.15f;
-
-    /// <summary>Seconds the monster will investigate the last known position before going idle.</summary>
-    private const float InvestigateTimeout = 4f;
-
-    /// <summary>Seconds a dormant or idle monster waits between random wander decisions.</summary>
     private const float WanderInterval = 3f;
 
+    /// <summary>Seconds the monster chases without seeing the player before entering Search (spec 2.16).</summary>
+    private const float ChaseTimeout = 10f;
+
+    /// <summary>Seconds the monster searches the area after losing the target (spec 2.16).</summary>
+    private const float SearchDuration = 20f;
+
+    /// <summary>Stamina drain per second while moving (same rate as player walking).</summary>
+    private const float MovementStaminaDrain = 6f;
+
+    /// <summary>Stamina cost per attack swing.</summary>
+    private const float AttackStaminaCost = 10f;
+
+    /// <summary>Stamina threshold below which the monster backs off (spec 2.15.4).</summary>
+    private const float StaminaLowThreshold = 15.0f;
+
+    /// <summary>Stamina threshold to re-engage after backing off.</summary>
+    private const float StaminaRecoveryThreshold = 50.0f;
+
+    /// <summary>Turn speed in radians per second for smooth facing interpolation.</summary>
+    private const float TurnSpeedRadiansPerSec = 8f;
+
     /// <summary>
-    /// Updates one monster for the current frame. Call once per active monster per tick.
+    /// Runs the expensive AI decision loop for one monster: vision, state-machine transitions,
+    /// and pathfinding. Call at a throttled rate (e.g. 10 Hz) to avoid performance spikes.
+    /// Movement and attack execution are handled by <see cref="UpdateMovement"/> every frame.
     /// </summary>
-    /// <param name="monster">The monster to update.</param>
-    /// <param name="playerX">Player world X position.</param>
-    /// <param name="playerY">Player world Y position.</param>
-    /// <param name="playerDepthLevel">Player's current depth level.</param>
-    /// <param name="deltaTime">Frame delta time in seconds.</param>
-    /// <param name="geometry">Voxel geometry for pathfinding walkability.</param>
-    /// <param name="absZ">Absolute Z coordinate of the monster's depth level.</param>
-    /// <param name="repathTimer">Caller-managed repath cooldown (reset to 0 when path is refreshed).</param>
-    /// <param name="wanderTimer">Caller-managed wander cooldown for idle behavior.</param>
-    /// <param name="rng">Shared RNG for wander direction randomness.</param>
-    /// <returns>True if the monster is in melee range and ready to attack this tick.</returns>
-    public static bool Update(
+    public static void UpdateDecisions(
         MonsterInstance monster,
         float playerX, float playerY, int playerDepthLevel,
         float deltaTime,
         VoxelGeometryState geometry, long absZ,
         ref float repathTimer, ref float wanderTimer,
-        Random rng)
+        Random rng,
+        IReadOnlyList<MonsterInstance>? allMonsters = null,
+        Func<int, int, bool>? isCorpseBlocking = null)
+    {
+        if (monster.State != MonsterState.Alive)
+            return;
+
+        var config = monster.Config;
+        if (config is null)
+            return;
+
+        // ── 1. Simulation tier gate ─────────────────────────────────
+        if (monster.Tier == SimulationTier.Dormant)
+            return;
+
+        // ── 3. Perception update ────────────────────────────────────
+        var canSeePlayer = false;
+        if (monster.DepthLevel == playerDepthLevel)
+        {
+            canSeePlayer = CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+                geometry, absZ, isCorpseBlocking);
+        }
+
+        // ── 4. State transition and decision making ─────────────────
+        switch (monster.Behavior)
+        {
+            case AiBehavior.Idle:
+                if (canSeePlayer)
+                {
+                    TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                }
+                else
+                {
+                    // Transition to Wander after a short idle interval
+                    wanderTimer -= deltaTime;
+                    if (wanderTimer <= 0)
+                    {
+                        monster.Behavior = AiBehavior.Wander;
+                        wanderTimer = 0.5f + (float)(rng.NextDouble() * 1.5);
+                    }
+                }
+                break;
+
+            case AiBehavior.Wander:
+                if (canSeePlayer)
+                {
+                    TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                }
+                else
+                {
+                    // Room-bound or corridor wandering
+                    wanderTimer -= deltaTime;
+                    if (wanderTimer <= 0)
+                    {
+                        wanderTimer = WanderInterval + (float)(rng.NextDouble() * 2.0);
+                        TryRoomBoundWander(monster, geometry, absZ, rng, isCorpseBlocking);
+                    }
+
+                    // If path is done, briefly idle then try another wander
+                    if (monster.CurrentPath is null ||
+                        monster.PathIndex >= monster.CurrentPath.Length)
+                    {
+                        monster.Behavior = AiBehavior.Idle;
+                        wanderTimer = 0.5f + (float)(rng.NextDouble() * 1.5);
+                    }
+                }
+                break;
+
+            case AiBehavior.Investigate:
+                // Future-facing state — behaves like Search for now
+                if (canSeePlayer)
+                {
+                    TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                }
+                else
+                {
+                    monster.StateTimer -= deltaTime;
+                    if (monster.StateTimer <= 0)
+                    {
+                        TransitionToReturn(monster, ref repathTimer);
+                    }
+                }
+                break;
+
+            case AiBehavior.Chase:
+                if (canSeePlayer)
+                {
+                    monster.LastKnownTargetPos = (playerX, playerY);
+                    monster.StateTimer = ChaseTimeout; // Reset chase timer while we can see
+
+                    // Check if in attack range — transition to Attack
+                    var adx = playerX - monster.X;
+                    var ady = playerY - monster.Y;
+                    if (adx * adx + ady * ady <= config.AttackRange * config.AttackRange)
+                    {
+                        monster.Behavior = AiBehavior.Attack;
+                    }
+                }
+                else
+                {
+                    // Chase timeout — spec: 10 seconds without seeing player
+                    monster.StateTimer -= deltaTime;
+                    if (monster.StateTimer <= 0)
+                    {
+                        // Transition to Search
+                        monster.Behavior = AiBehavior.Search;
+                        monster.StateTimer = SearchDuration;
+                        repathTimer = 0;
+                    }
+                }
+
+                // Stamina low — back off (spec 2.15.4)
+                if (monster.StaminaCurrent < StaminaLowThreshold)
+                {
+                    monster.Behavior = AiBehavior.Search;
+                    monster.StateTimer = SearchDuration;
+                }
+                break;
+
+            case AiBehavior.Attack:
+                if (!canSeePlayer)
+                {
+                    // Lost sight while attacking — chase
+                    monster.Behavior = AiBehavior.Chase;
+                    monster.StateTimer = ChaseTimeout;
+                    repathTimer = 0;
+                }
+                else
+                {
+                    monster.LastKnownTargetPos = (playerX, playerY);
+
+                    // Move back to Chase if player moved out of range
+                    var atkDx = playerX - monster.X;
+                    var atkDy = playerY - monster.Y;
+                    if (atkDx * atkDx + atkDy * atkDy > config.AttackRange * config.AttackRange)
+                    {
+                        monster.Behavior = AiBehavior.Chase;
+                        monster.StateTimer = ChaseTimeout;
+                        repathTimer = 0;
+                    }
+
+                    // Stamina low — back off (spec 2.15.4)
+                    if (monster.StaminaCurrent < StaminaLowThreshold)
+                    {
+                        monster.Behavior = AiBehavior.Search;
+                        monster.StateTimer = SearchDuration;
+                    }
+                }
+                break;
+
+            case AiBehavior.Search:
+                if (canSeePlayer)
+                {
+                    // Re-acquired target
+                    if (monster.StaminaCurrent >= StaminaRecoveryThreshold)
+                    {
+                        TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                    }
+                    else
+                    {
+                        // Still recovering stamina — update last known but keep searching
+                        monster.LastKnownTargetPos = (playerX, playerY);
+                    }
+                }
+                else
+                {
+                    monster.StateTimer -= deltaTime;
+                    if (monster.StateTimer <= 0)
+                    {
+                        TransitionToReturn(monster, ref repathTimer);
+                    }
+                    else
+                    {
+                        // Wander in the search area
+                        wanderTimer -= deltaTime;
+                        if (wanderTimer <= 0)
+                        {
+                            wanderTimer = WanderInterval * 0.5f;
+                            if (monster.LastKnownTargetPos is { } lk)
+                            {
+                                // Search near last known position
+                                var searchX = (int)MathF.Round(lk.X) + rng.Next(-3, 4);
+                                var searchY = (int)MathF.Round(lk.Y) + rng.Next(-3, 4);
+                                if (geometry.IsDug(searchX, searchY, absZ))
+                                {
+                                    var path = AStarPathfinder.FindPath(
+                                        geometry,
+                                        (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+                                        searchX, searchY, absZ,
+                                        excludeStairsAndShafts: true,
+                                        isExtraBlocked: isCorpseBlocking);
+                                    monster.CurrentPath = path;
+                                    monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
+                                }
+                            }
+                        }
+                    }
+                }
+                break;
+
+            case AiBehavior.Return:
+                if (canSeePlayer)
+                {
+                    TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                }
+                else
+                {
+                    // Check if we've reached origin
+                    var rdx = monster.OriginRoomCenterX - monster.X;
+                    var rdy = monster.OriginRoomCenterY - monster.Y;
+                    if (rdx * rdx + rdy * rdy < 4f) // Within 2 tiles of origin
+                    {
+                        monster.Behavior = AiBehavior.Idle;
+                        monster.CurrentPath = null;
+                        wanderTimer = WanderInterval;
+                    }
+                }
+                break;
+
+            case AiBehavior.Dead:
+                return;
+        }
+
+        // ── 5-6. Navigation target selection + Pathfinding ──────────
+        if (monster.Behavior is AiBehavior.Chase or AiBehavior.Attack)
+        {
+            repathTimer -= deltaTime;
+            if (repathTimer <= 0 && monster.LastKnownTargetPos is { } target)
+            {
+                repathTimer = RepathInterval;
+                var path = AStarPathfinder.FindPath(
+                    geometry,
+                    (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+                    (int)MathF.Round(target.X), (int)MathF.Round(target.Y),
+                    absZ,
+                    excludeStairsAndShafts: true,
+                    isExtraBlocked: isCorpseBlocking);
+                monster.CurrentPath = path;
+                monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
+            }
+        }
+        else if (monster.Behavior == AiBehavior.Return && monster.CurrentPath is null)
+        {
+            var path = AStarPathfinder.FindPath(
+                geometry,
+                (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+                (int)MathF.Round(monster.OriginRoomCenterX),
+                (int)MathF.Round(monster.OriginRoomCenterY),
+                absZ,
+                excludeStairsAndShafts: true,
+                isExtraBlocked: isCorpseBlocking);
+            monster.CurrentPath = path;
+            monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
+        }
+
+        // Movement, attack-range check and attack execution run in UpdateMovement every frame.
+    }
+
+    /// <summary>
+    /// Runs per-frame monster updates: timer/regen ticks, path-following movement, and attack
+    /// execution. Call every frame for smooth motion. Decision-making (vision, state machine,
+    /// pathfinding) is handled by <see cref="UpdateDecisions"/> at a lower rate.
+    /// </summary>
+    /// <returns>True if the monster is ready to attack the player this frame.</returns>
+    public static bool UpdateMovement(
+        MonsterInstance monster,
+        float playerX, float playerY, int playerDepthLevel,
+        float deltaTime,
+        IReadOnlyList<MonsterInstance>? allMonsters = null)
     {
         if (monster.State != MonsterState.Alive)
             return false;
 
         var config = monster.Config;
-        if (config is null)
+        if (config is null || monster.Tier == SimulationTier.Dormant)
             return false;
 
-        // ── Simulation tier gate ────────────────────────────────────
-        if (monster.Tier == SimulationTier.Dormant)
-        {
-            // Dormant monsters do nothing except check if they should wake up
-            return false;
-        }
-
-        // ── Cooldown ticking ────────────────────────────────────────
+        // ── 2. Refresh timers and cooldowns ─────────────────────────
         if (monster.AttackCooldownRemaining > 0)
             monster.AttackCooldownRemaining -= deltaTime;
 
-        // ── Health regen ────────────────────────────────────────────
+        // Health regen
         if (monster.HealthRegenPerSecond > 0 && monster.Health < monster.MaxHealth)
         {
             monster.Health = Math.Min(monster.MaxHealth,
                 monster.Health + monster.HealthRegenPerSecond * deltaTime);
         }
 
-        // ── Vision check ────────────────────────────────────────────
-        var canSeePlayer = false;
-        if (monster.DepthLevel == playerDepthLevel)
+        // Stamina regen (when not in Attack state)
+        if (monster.Behavior != AiBehavior.Attack && monster.StaminaCurrent < monster.StaminaMax)
         {
-            canSeePlayer = CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
-                geometry, absZ);
+            monster.StaminaCurrent = Math.Min(monster.StaminaMax,
+                monster.StaminaCurrent + monster.StaminaRegenPerSecond * deltaTime);
         }
 
-        // ── Behavior transitions ────────────────────────────────────
-        switch (monster.Behavior)
-        {
-            case AiBehavior.Idle:
-                if (canSeePlayer)
-                {
-                    monster.Behavior = AiBehavior.Aggressive;
-                    monster.LastKnownTargetPos = (playerX, playerY);
-                    repathTimer = 0; // Force immediate path
-                }
-                else
-                {
-                    // Wander randomly
-                    wanderTimer -= deltaTime;
-                    if (wanderTimer <= 0)
-                    {
-                        wanderTimer = WanderInterval + (float)(rng.NextDouble() * 2.0);
-                        TryRandomWander(monster, geometry, absZ, rng);
-                    }
-                }
-                break;
-
-            case AiBehavior.Aggressive:
-                if (canSeePlayer)
-                {
-                    monster.LastKnownTargetPos = (playerX, playerY);
-                }
-                else
-                {
-                    // Lost sight — switch to investigating last known position
-                    monster.Behavior = AiBehavior.Investigating;
-                    wanderTimer = InvestigateTimeout;
-                }
-                break;
-
-            case AiBehavior.Investigating:
-                if (canSeePlayer)
-                {
-                    monster.Behavior = AiBehavior.Aggressive;
-                    monster.LastKnownTargetPos = (playerX, playerY);
-                    repathTimer = 0;
-                }
-                else
-                {
-                    wanderTimer -= deltaTime;
-                    if (wanderTimer <= 0)
-                    {
-                        monster.Behavior = AiBehavior.Idle;
-                        monster.CurrentPath = null;
-                    }
-                }
-                break;
-
-            case AiBehavior.Fleeing:
-                // Fleeing not implemented in Phase 1 — fall back to idle
-                monster.Behavior = AiBehavior.Idle;
-                break;
-        }
-
-        // ── Pathfinding (Aggressive / Investigating) ────────────────
-            if (monster.Behavior is AiBehavior.Aggressive or AiBehavior.Investigating)
-            {
-                repathTimer -= deltaTime;
-                if (repathTimer <= 0 && monster.LastKnownTargetPos is { } target)
-                {
-                    repathTimer = RepathInterval;
-                    var path = AStarPathfinder.FindPath(
-                        geometry,
-                        (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
-                        (int)MathF.Round(target.X), (int)MathF.Round(target.Y),
-                        absZ);
-                    monster.CurrentPath = path;
-                    // Skip the starting tile (the monster is already there) so
-                    // the first move is directly toward the second waypoint.
-                    monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
-                }
-            }
-
-        // ── Movement along path ─────────────────────────────────────
-        var wantsToAttack = false;
+        // ── 7. Movement steering and locomotion ─────────────────────
+        var isMoving = false;
         if (monster.CurrentPath is { } activePath && monster.PathIndex < activePath.Length)
         {
             var wp = activePath[monster.PathIndex];
@@ -171,13 +359,11 @@ public static class MonsterAI
             }
             else
             {
-                // Face the waypoint (0 = up, increases clockwise — matches CharacterBodyRenderer)
-                monster.FacingAngle = MathF.Atan2(dx, -dy);
+                var targetAngle = MathF.Atan2(dx, -dy);
+                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                    TurnSpeedRadiansPerSec * deltaTime);
 
-                // Move towards waypoint
                 var speed = config.SpeedTilesPerSecond * deltaTime;
-
-                // Reduced tier moves at half speed
                 if (monster.Tier == SimulationTier.Reduced)
                     speed *= 0.5f;
 
@@ -193,35 +379,129 @@ public static class MonsterAI
                     monster.X += dx / dist * speed;
                     monster.Y += dy / dist * speed;
                 }
+
+                isMoving = true;
             }
         }
 
-        // ── Attack check (Aggressive only) ──────────────────────────
-        if (monster.Behavior == AiBehavior.Aggressive && monster.DepthLevel == playerDepthLevel)
+        // Stamina drain for movement
+        if (isMoving)
         {
-            var adx = playerX - monster.X;
-            var ady = playerY - monster.Y;
-            var attackDistSq = adx * adx + ady * ady;
+            monster.StaminaCurrent = Math.Max(0.0,
+                monster.StaminaCurrent - MovementStaminaDrain * deltaTime);
+        }
+
+        // ── 8-9. Combat range/facing check + Action execution ───────
+        var wantsToAttack = false;
+        if (monster.Behavior == AiBehavior.Attack && monster.DepthLevel == playerDepthLevel)
+        {
+            var aDx = playerX - monster.X;
+            var aDy = playerY - monster.Y;
+            var attackDistSq = aDx * aDx + aDy * aDy;
 
             if (attackDistSq <= config.AttackRange * config.AttackRange &&
-                monster.AttackCooldownRemaining <= 0)
+                monster.AttackCooldownRemaining <= 0 &&
+                monster.StaminaCurrent >= AttackStaminaCost)
             {
-                // Face the player for attack (0 = up, increases clockwise)
-                monster.FacingAngle = MathF.Atan2(adx, -ady);
-                monster.AttackCooldownRemaining = config.AttackCooldown;
-                wantsToAttack = true;
+                // Ally blocking check (spec 2.15.3)
+                var blocked = false;
+                if (allMonsters is not null)
+                {
+                    blocked = IsAllyBlocking(monster, playerX, playerY, allMonsters);
+                }
+
+                if (!blocked)
+                {
+                    var targetAngle = MathF.Atan2(aDx, -aDy);
+                    monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                        TurnSpeedRadiansPerSec * 2f * deltaTime);
+                    monster.AttackCooldownRemaining = config.AttackCooldown;
+                    monster.StaminaCurrent -= AttackStaminaCost;
+                    wantsToAttack = true;
+                }
             }
         }
 
         return wantsToAttack;
     }
 
+    // ── State transition helpers ─────────────────────────────────────
+
+    private static void TransitionToChase(MonsterInstance monster, float playerX, float playerY, ref float repathTimer)
+    {
+        monster.Behavior = AiBehavior.Chase;
+        monster.LastKnownTargetPos = (playerX, playerY);
+        monster.StateTimer = ChaseTimeout;
+        monster.EverActivated = true;
+        repathTimer = 0;
+    }
+
+    private static void TransitionToReturn(MonsterInstance monster, ref float repathTimer)
+    {
+        if (monster.IsCorridorSpawn)
+        {
+            // Corridor monsters just go back to wandering (spec 2.16)
+            monster.Behavior = AiBehavior.Wander;
+        }
+        else
+        {
+            monster.Behavior = AiBehavior.Return;
+        }
+        monster.CurrentPath = null;
+        repathTimer = 0;
+    }
+
+    // ── Ally blocking (spec 2.15.3) ─────────────────────────────────
+
+    /// <summary>
+    /// Checks if any ally monster is between this monster and the player,
+    /// blocking the attack (spec 2.15.3).
+    /// </summary>
+    private static bool IsAllyBlocking(MonsterInstance attacker, float playerX, float playerY,
+        IReadOnlyList<MonsterInstance> allMonsters)
+    {
+        var dx = playerX - attacker.X;
+        var dy = playerY - attacker.Y;
+        var distToPlayer = MathF.Sqrt(dx * dx + dy * dy);
+        if (distToPlayer < 0.01f) return false;
+
+        var dirX = dx / distToPlayer;
+        var dirY = dy / distToPlayer;
+
+        for (var i = 0; i < allMonsters.Count; i++)
+        {
+            var other = allMonsters[i];
+            if (ReferenceEquals(other, attacker)) continue;
+            if (other.State != MonsterState.Alive) continue;
+            if (other.DepthLevel != attacker.DepthLevel) continue;
+
+            // Project the other monster onto the line from attacker to player
+            var ox = other.X - attacker.X;
+            var oy = other.Y - attacker.Y;
+            var proj = ox * dirX + oy * dirY;
+
+            // Must be between attacker and player
+            if (proj < 0.3f || proj > distToPlayer - 0.3f) continue;
+
+            // Check perpendicular distance
+            var perpX = ox - proj * dirX;
+            var perpY = oy - proj * dirY;
+            if (perpX * perpX + perpY * perpY < 0.64f) // Within 0.8 tiles of the line
+                return true;
+        }
+
+        return false;
+    }
+
+    // ── Vision / LOS ────────────────────────────────────────────────
+
     /// <summary>
     /// Checks if the monster can see the given world position, using distance,
     /// forward-arc cone check, and line-of-sight wall occlusion via the voxel geometry.
     /// </summary>
-    private static bool CanSee(MonsterInstance monster, float targetX, float targetY, float range, float arcDegrees,
-        VoxelGeometryState geometry, long absZ)
+    internal static bool CanSee(MonsterInstance monster, float targetX, float targetY, float range, float arcDegrees,
+        VoxelGeometryState geometry, long absZ,
+        Func<int, int, bool>? isExtraBlocked = null)
     {
         var dx = targetX - monster.X;
         var dy = targetY - monster.Y;
@@ -230,7 +510,7 @@ public static class MonsterAI
         if (distSq > range * range)
             return false;
 
-        // Cone check — angle between facing direction and direction to target (0 = up, CW)
+        // Cone check
         var angleToTarget = MathF.Atan2(dx, -dy);
         var angleDiff = MathF.Abs(NormalizeAngle(angleToTarget - monster.FacingAngle));
         var halfArc = arcDegrees * 0.5f * (MathF.PI / 180f);
@@ -238,12 +518,21 @@ public static class MonsterAI
         if (angleDiff > halfArc)
             return false;
 
-        // Wall occlusion — Bresenham line from monster tile to target tile.
-        // Every tile along the line must be dug (open); any solid tile blocks LOS.
-        var x0 = (int)MathF.Round(monster.X);
-        var y0 = (int)MathF.Round(monster.Y);
-        var x1 = (int)MathF.Round(targetX);
-        var y1 = (int)MathF.Round(targetY);
+        // Wall occlusion — Bresenham line (with optional corpse stack blocking)
+        return !IsLosBlocked(monster.X, monster.Y, targetX, targetY, geometry, absZ, isExtraBlocked);
+    }
+
+    /// <summary>
+    /// Bresenham LOS check. Returns true if any solid tile (wall) or blocking corpse stack blocks the line.
+    /// </summary>
+    internal static bool IsLosBlocked(float fromX, float fromY, float toX, float toY,
+        VoxelGeometryState geometry, long absZ,
+        Func<int, int, bool>? isExtraBlocked = null)
+    {
+        var x0 = (int)MathF.Round(fromX);
+        var y0 = (int)MathF.Round(fromY);
+        var x1 = (int)MathF.Round(toX);
+        var y1 = (int)MathF.Round(toY);
 
         var sdx = Math.Abs(x1 - x0);
         var sdy = Math.Abs(y1 - y0);
@@ -253,30 +542,27 @@ public static class MonsterAI
 
         while (true)
         {
-            // Skip the starting tile (monster stands there, always "visible")
             if (x0 == x1 && y0 == y1)
                 break;
 
-            // Advance one step
             var e2 = err * 2;
             if (e2 > -sdy) { err -= sdy; x0 += sx; }
             if (e2 < sdx) { err += sdx; y0 += sy; }
 
-            // Reached the target — no wall blocked
             if (x0 == x1 && y0 == y1)
                 break;
 
-            // Check if this intermediate tile is a wall (not dug)
             if (!geometry.IsDug(x0, y0, absZ))
-                return false;
+                return true;
+
+            // Corpse stacks ≥ 2 block LOS (spec 2.11.3)
+            if (isExtraBlocked is not null && isExtraBlocked(x0, y0))
+                return true;
         }
 
-        return true;
+        return false;
     }
 
-    /// <summary>
-    /// Normalizes an angle to the range [-π, π].
-    /// </summary>
     private static float NormalizeAngle(float angle)
     {
         while (angle > MathF.PI) angle -= MathF.PI * 2;
@@ -285,26 +571,66 @@ public static class MonsterAI
     }
 
     /// <summary>
-    /// Picks a random adjacent dug tile and sets a short 1-step path so the monster
-    /// wanders a bit while idle.
+    /// Smoothly interpolates the current angle toward a target using shortest-arc rotation.
+    /// Returns the new angle, clamped so it never overshoots the target.
     /// </summary>
-    private static void TryRandomWander(MonsterInstance monster, VoxelGeometryState geometry, long absZ, Random rng)
+    private static float LerpAngle(float current, float target, float maxDeltaRadians)
     {
-        var cx = (int)MathF.Round(monster.X);
-        var cy = (int)MathF.Round(monster.Y);
+        var diff = NormalizeAngle(target - current);
+        if (MathF.Abs(diff) <= maxDeltaRadians)
+            return target;
+        return NormalizeAngle(current + MathF.Sign(diff) * maxDeltaRadians);
+    }
 
-        // Collect walkable neighbors
-        Span<(int X, int Y)> candidates = stackalloc (int, int)[4];
-        var count = 0;
-        if (geometry.IsDug(cx + 1, cy, absZ)) candidates[count++] = (cx + 1, cy);
-        if (geometry.IsDug(cx - 1, cy, absZ)) candidates[count++] = (cx - 1, cy);
-        if (geometry.IsDug(cx, cy + 1, absZ)) candidates[count++] = (cx, cy + 1);
-        if (geometry.IsDug(cx, cy - 1, absZ)) candidates[count++] = (cx, cy - 1);
+    // ── Room-bound wandering ────────────────────────────────────────
 
-        if (count == 0) return;
+    /// <summary>
+    /// Picks a random walkable tile within the monster's origin room radius and
+    /// sets a path to it. Corridor monsters pick a nearby random direction.
+    /// </summary>
+    private static void TryRoomBoundWander(MonsterInstance monster, VoxelGeometryState geometry, long absZ, Random rng,
+        Func<int, int, bool>? isCorpseBlocking = null)
+    {
+        int targetX, targetY;
 
-        var pick = candidates[rng.Next(count)];
-        monster.CurrentPath = [(cx, cy), (pick.X, pick.Y)];
-        monster.PathIndex = 1; // Skip starting tile — monster is already there
+        if (monster.IsCorridorSpawn)
+        {
+            // Corridor wander: pick a random adjacent dug tile (with occasional turn-back)
+            var cx = (int)MathF.Round(monster.X);
+            var cy = (int)MathF.Round(monster.Y);
+            Span<(int X, int Y)> candidates = stackalloc (int, int)[4];
+            var count = 0;
+            if (geometry.IsDug(cx + 1, cy, absZ) && !geometry.IsStairs(cx + 1, cy, absZ)) candidates[count++] = (cx + 1, cy);
+            if (geometry.IsDug(cx - 1, cy, absZ) && !geometry.IsStairs(cx - 1, cy, absZ)) candidates[count++] = (cx - 1, cy);
+            if (geometry.IsDug(cx, cy + 1, absZ) && !geometry.IsStairs(cx, cy + 1, absZ)) candidates[count++] = (cx, cy + 1);
+            if (geometry.IsDug(cx, cy - 1, absZ) && !geometry.IsStairs(cx, cy - 1, absZ)) candidates[count++] = (cx, cy - 1);
+
+            if (count == 0) return;
+            var pick = candidates[rng.Next(count)];
+            monster.CurrentPath = [(cx, cy), (pick.X, pick.Y)];
+            monster.PathIndex = 1;
+            return;
+        }
+
+        // Room-bound wander: pick a random tile within origin room radius
+        var radius = Math.Max(1, monster.OriginRoomRadius);
+        targetX = (int)MathF.Round(monster.OriginRoomCenterX) + rng.Next(-radius, radius + 1);
+        targetY = (int)MathF.Round(monster.OriginRoomCenterY) + rng.Next(-radius, radius + 1);
+
+        if (!geometry.IsDug(targetX, targetY, absZ) || geometry.IsStairs(targetX, targetY, absZ))
+            return;
+
+        var path = AStarPathfinder.FindPath(
+            geometry,
+            (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+            targetX, targetY, absZ,
+            excludeStairsAndShafts: true,
+            isExtraBlocked: isCorpseBlocking);
+
+        if (path is not null)
+        {
+            monster.CurrentPath = path;
+            monster.PathIndex = path.Length > 1 ? 1 : 0;
+        }
     }
 }

@@ -51,10 +51,10 @@ public sealed record MonsterConfig(
 
     // ── Vision / Perception ─────────────────────────────────────────
     /// <summary>How far the monster can see (in tiles).</summary>
-    float VisionRange = 30f,
+    float VisionRange = 20f,
 
     /// <summary>Forward vision arc in degrees (total cone angle).</summary>
-    float VisionArcDegrees = 360f,
+    float VisionArcDegrees = 120f,
 
     // ── Body material ───────────────────────────────────────────────
     /// <summary>Material ID used for surface hardness when the monster is hit.</summary>
@@ -77,9 +77,30 @@ public sealed record MonsterConfig(
     /// <summary>Base probability (0-1) of spawning when a spawn check triggers.</summary>
     float SpawnChance = 0.9f,
 
+    // ── Stat scaling ────────────────────────────────────────────────
+    /// <summary>Minimum base stat value at depth 0 (spec 2.5.1: 1-5 range).</summary>
+    int BaseStatMin = 1,
+
+    /// <summary>Maximum base stat value at depth 0.</summary>
+    int BaseStatMax = 5,
+
+    /// <summary>Additional stat points per dungeon depth level (configurable, kept gentle).</summary>
+    float StatScalePerLevel = 0.5f,
+
+    // ── Stamina ─────────────────────────────────────────────────────
+    /// <summary>Base maximum stamina for this species.</summary>
+    double BaseStamina = 100.0,
+
+    /// <summary>Base stamina regeneration per second.</summary>
+    double StaminaRegenPerSecond = 5.0,
+
     // ── Sprites ─────────────────────────────────────────────────────
     /// <summary>Content path prefix for living body-part sprites (e.g. "Sprites/Orc").</summary>
     string SpritePrefix = "Sprites/Orc",
 
     /// <summary>Content path for the single dead/corpse sprite.</summary>
-    string DeadSpritePath = "Sprites/DeadOrc");
+    string DeadSpritePath = "Sprites/DeadOrc",
+
+    // ── Collision ────────────────────────────────────────────────────
+    /// <summary>Circle collision radius in tiles for entity-vs-entity collision.</summary>
+    float CollisionRadius = 0.4f);

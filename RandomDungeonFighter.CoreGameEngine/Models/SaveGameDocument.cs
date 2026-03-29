@@ -86,6 +86,7 @@ public sealed class CelestialBodyStateDto
     public BodyMaterialProfileDto? MaterialProfile { get; set; }
     public List<MonsterInstanceDto> Monsters { get; set; } = [];
     public List<CorpseEntityDto> Corpses { get; set; } = [];
+    public List<DroppedItemEntityDto> DroppedItems { get; set; } = [];
 }
 
 /// <summary>
@@ -233,6 +234,21 @@ public sealed class MonsterInstanceDto
     public double MaxHealth { get; set; }
     public int State { get; set; }
     public int Behavior { get; set; }
+
+    // New fields for spec compliance
+    public bool EverActivated { get; set; }
+    public float StateTimer { get; set; }
+    public double StaminaCurrent { get; set; } = 100.0;
+    public double StaminaMax { get; set; } = 100.0;
+    public double StaminaRegenPerSecond { get; set; } = 5.0;
+    public double Strength { get; set; } = 10.0;
+    public double Dexterity { get; set; } = 10.0;
+    public double Intelligence { get; set; } = 10.0;
+    public float OriginRoomCenterX { get; set; }
+    public float OriginRoomCenterY { get; set; }
+    public int OriginRoomRadius { get; set; }
+    public bool IsCorridorSpawn { get; set; }
+    public float BaseDamage { get; set; }
 }
 
 /// <summary>
@@ -250,7 +266,22 @@ public sealed class CorpseEntityDto
     public int DepthLevel { get; set; }
     public float FacingAngle { get; set; }
     public float Age { get; set; }
-    public float MaxAge { get; set; } = 120f;
+    public float MaxAge { get; set; } = float.MaxValue;
     public double Health { get; set; }
     public double MaxHealth { get; set; }
+    public int StackHeight { get; set; } = 1;
+    public int HitCount { get; set; }
+}
+
+/// <summary>
+/// Serializable dropped item entity for save/load.
+/// </summary>
+public sealed class DroppedItemEntityDto
+{
+    public Guid Id { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public int DepthLevel { get; set; }
+    public Guid ItemId { get; set; }
+    public string SourceSpeciesId { get; set; } = string.Empty;
 }

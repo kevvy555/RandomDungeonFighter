@@ -210,6 +210,7 @@ public static class SaveGameSerializer
                 : null,
             Monsters = state.Monsters.Select(SerializeMonster).ToList(),
             Corpses = state.Corpses.Select(SerializeCorpse).ToList(),
+            DroppedItems = state.DroppedItems.Select(SerializeDroppedItem).ToList(),
         };
     }
 
@@ -237,6 +238,10 @@ public static class SaveGameSerializer
         // Corpses
         foreach (var cDto in dto.Corpses)
             state.Corpses.Add(DeserializeCorpse(cDto));
+
+        // Dropped items
+        foreach (var dDto in dto.DroppedItems)
+            state.DroppedItems.Add(DeserializeDroppedItem(dDto));
 
         return state;
     }
@@ -445,6 +450,19 @@ public static class SaveGameSerializer
             MaxHealth = m.MaxHealth,
             State = (int)m.State,
             Behavior = (int)m.Behavior,
+            EverActivated = m.EverActivated,
+            StateTimer = m.StateTimer,
+            StaminaCurrent = m.StaminaCurrent,
+            StaminaMax = m.StaminaMax,
+            StaminaRegenPerSecond = m.StaminaRegenPerSecond,
+            Strength = m.Strength,
+            Dexterity = m.Dexterity,
+            Intelligence = m.Intelligence,
+            OriginRoomCenterX = m.OriginRoomCenterX,
+            OriginRoomCenterY = m.OriginRoomCenterY,
+            OriginRoomRadius = m.OriginRoomRadius,
+            IsCorridorSpawn = m.IsCorridorSpawn,
+            BaseDamage = m.BaseDamage,
         };
     }
 
@@ -462,6 +480,19 @@ public static class SaveGameSerializer
             MaxHealth = (float)dto.MaxHealth,
             State = (MonsterState)dto.State,
             Behavior = (AiBehavior)dto.Behavior,
+            EverActivated = dto.EverActivated,
+            StateTimer = dto.StateTimer,
+            StaminaCurrent = dto.StaminaCurrent,
+            StaminaMax = dto.StaminaMax,
+            StaminaRegenPerSecond = dto.StaminaRegenPerSecond,
+            Strength = dto.Strength,
+            Dexterity = dto.Dexterity,
+            Intelligence = dto.Intelligence,
+            OriginRoomCenterX = dto.OriginRoomCenterX,
+            OriginRoomCenterY = dto.OriginRoomCenterY,
+            OriginRoomRadius = dto.OriginRoomRadius,
+            IsCorridorSpawn = dto.IsCorridorSpawn,
+            BaseDamage = dto.BaseDamage,
         };
     }
 
@@ -482,6 +513,8 @@ public static class SaveGameSerializer
             MaxAge = c.MaxAge,
             Health = c.CorpseHealth,
             MaxHealth = c.MaxCorpseHealth,
+            StackHeight = c.StackHeight,
+            HitCount = c.HitCount,
         };
     }
 
@@ -502,6 +535,34 @@ public static class SaveGameSerializer
             MaxAge = dto.MaxAge,
             CorpseHealth = dto.Health,
             MaxCorpseHealth = dto.MaxHealth,
+            StackHeight = dto.StackHeight,
+            HitCount = dto.HitCount,
+        };
+    }
+
+    private static DroppedItemEntityDto SerializeDroppedItem(DroppedItemEntity d)
+    {
+        return new DroppedItemEntityDto
+        {
+            Id = d.Id.Value,
+            X = d.X,
+            Y = d.Y,
+            DepthLevel = d.DepthLevel,
+            ItemId = d.ItemId.Value,
+            SourceSpeciesId = d.SourceSpeciesId,
+        };
+    }
+
+    private static DroppedItemEntity DeserializeDroppedItem(DroppedItemEntityDto dto)
+    {
+        return new DroppedItemEntity
+        {
+            Id = new EntityId(dto.Id),
+            X = dto.X,
+            Y = dto.Y,
+            DepthLevel = dto.DepthLevel,
+            ItemId = new EntityId(dto.ItemId),
+            SourceSpeciesId = dto.SourceSpeciesId,
         };
     }
 

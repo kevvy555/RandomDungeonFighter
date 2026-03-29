@@ -431,6 +431,10 @@ public sealed class GameSessionController
 
             var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier;
 
+            // Apply entity collision speed modifier (e.g. walking over corpses)
+            if (World is not null)
+                effectiveSpeed *= World.LastCollisionSpeedMultiplier;
+
             // ?? Initiate jump ??
             if (input.Jump && isMoving && !IsExhausted)
             {

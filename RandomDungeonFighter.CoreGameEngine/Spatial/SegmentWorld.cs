@@ -3,6 +3,12 @@ using RandomDungeonFighter.CoreGameEngine.World;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
+/// <summary>
+/// Result of entity collision resolution applied after wall collision passes.
+/// </summary>
+public delegate PlayerCollisionResult? EntityCollisionResolver(
+    float newX, float newY, float prevX, float prevY, float collisionRadius);
+
 public sealed class SegmentWorld
 {
     public DensityMap Map { get; private set; }
@@ -13,6 +19,24 @@ public sealed class SegmentWorld
     public CharacterEntity Player { get; }
 
     private float[] _distanceToWall;
+
+    /// <summary>
+    /// Optional entity collision resolver callback. When set, called after wall collision
+    /// to resolve player↔monster and player↔corpse collisions.
+    /// </summary>
+    public EntityCollisionResolver? EntityCollisionCallback { get; set; }
+
+    /// <summary>
+    /// Speed multiplier from the last entity collision resolution (1.0 = normal).
+    /// Read by the movement system to slow the player on corpses.
+    /// </summary>
+    public float LastCollisionSpeedMultiplier { get; private set; } = 1f;
+
+    /// <summary>
+    /// Scale multiplier from the last entity collision resolution (1.0 = normal).
+    /// Read by the rendering system to enlarge the player sprite on corpses.
+    /// </summary>
+    public float LastCollisionScaleMultiplier { get; private set; } = 1f;
 
     /// <summary>
     /// Neighbor density maps keyed by (dx, dy) offset (-1, 0, or 1).
@@ -149,6 +173,35 @@ public sealed class SegmentWorld
 
         if (!IsWalkable(nx, ny))
             return false;
+
+        // Apply entity collision resolution (player↔monster, player↔corpse)
+        if (EntityCollisionCallback is not null)
+        {
+            var result = EntityCollisionCallback(nx, ny, Player.X, Player.Y, Player.CollisionRadius);
+            if (result.HasValue)
+            {
+                var r = result.Value;
+                if (r.Blocked)
+                {
+                    LastCollisionSpeedMultiplier = 1f;
+                    LastCollisionScaleMultiplier = 1f;
+                    return false;
+                }
+
+                // Validate adjusted position is still walkable
+                nx = r.X;
+                ny = r.Y;
+                if (!IsWalkable(nx, ny))
+                {
+                    LastCollisionSpeedMultiplier = 1f;
+                    LastCollisionScaleMultiplier = 1f;
+                    return false;
+                }
+
+                LastCollisionSpeedMultiplier = r.SpeedMultiplier;
+                LastCollisionScaleMultiplier = r.ScaleMultiplier;
+            }
+        }
 
         Player.X = nx;
         Player.Y = ny;
