@@ -17,12 +17,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
     public sealed class DurabilityService : IDurabilityService
     {
         private readonly IMaterialAggregationService _materials;
-        private readonly MiningTuning _tuning;
+        private readonly CombatTuning _tuning;
 
-        public DurabilityService(IMaterialAggregationService materials, MiningTuning? tuning = null)
+        public DurabilityService(IMaterialAggregationService materials, CombatTuning? tuning = null)
         {
             _materials = materials;
-            _tuning = tuning ?? MiningTuning.Default;
+            _tuning = tuning ?? CombatTuning.Default;
         }
 
         public DurabilityWearResult ApplyWear(

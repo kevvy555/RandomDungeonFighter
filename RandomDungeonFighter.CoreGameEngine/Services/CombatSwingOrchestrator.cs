@@ -14,13 +14,13 @@ using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
     /// <summary>
-    /// Full per-swing mining orchestrator. Each call to <see cref="ExecuteSwing"/>
-    /// runs through the complete combat pipeline adapted for mining:
+    /// Full per-swing combat orchestrator. Each call to <see cref="ExecuteSwing"/>
+    /// runs through the complete combat pipeline:
     /// 1. Preconditions (weapon usable, handling ratio)
     /// 2. Stamina drain
     /// 3. Swing damage computation
     /// 4. Weapon effects (OnImpact trigger)
-    /// 5. Ore resistance scaling
+    /// 5. Target resistance scaling
     /// 6. Weapon stress from target hardness
     /// 7. Weapon durability wear
     /// 8. Instability change (magic weapons)
@@ -28,7 +28,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     /// 10. Magic passive tick (magic weapons)
     /// 11. Return aggregated result
     /// </summary>
-    public sealed class MiningSwingOrchestrator : IMiningSwingOrchestrator
+    public sealed class CombatSwingOrchestrator : ICombatSwingOrchestrator
     {
         private readonly IDefinitionStore _defs;
         private readonly IDerivedStatsService _derived;
@@ -41,11 +41,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         private readonly IMagicCollapseService _magicTick;
         private readonly IImpactResolver _contactResolver;
         private readonly IValidationService _validation;
-        private readonly MiningDamageService _miningDamage;
+        private readonly CombatDamageService _combatDamage;
         private readonly EffectsContextBuilder _effectsBuilder;
-        private readonly MiningTuning _tuning;
+        private readonly CombatTuning _tuning;
 
-        public MiningSwingOrchestrator(
+        public CombatSwingOrchestrator(
             IDefinitionStore defs,
             IDerivedStatsService derived,
             IStaminaService stamina,
@@ -57,9 +57,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             IMagicCollapseService magicTick,
             IImpactResolver contactResolver,
             IValidationService validation,
-            MiningDamageService miningDamage,
+            CombatDamageService combatDamage,
             EffectsContextBuilder effectsBuilder,
-            MiningTuning? tuning = null)
+            CombatTuning? tuning = null)
         {
             _defs = defs;
             _derived = derived;
@@ -72,12 +72,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             _magicTick = magicTick;
             _contactResolver = contactResolver;
             _validation = validation;
-            _miningDamage = miningDamage;
+            _combatDamage = combatDamage;
             _effectsBuilder = effectsBuilder;
-            _tuning = tuning ?? MiningTuning.Default;
+            _tuning = tuning ?? CombatTuning.Default;
         }
 
-        public MiningSwingResult ExecuteSwing(MiningSwingRequest request)
+        public CombatSwingResult ExecuteSwing(CombatSwingRequest request)
         {
             var events = new List<IGameEvent>();
             var wielder = request.Wielder;
@@ -114,7 +114,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = _miningDamage.ComputeSwingDamage(weapon, wielder);
+            var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder);
 
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
 
@@ -226,7 +226,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                     detachedSnapshots.Add(new DetachedPartSnapshot(dpId, snap));
             }
 
-            return new MiningSwingResult(
+            return new CombatSwingResult(
                 Succeeded: true,
                 BlockReason: SwingBlockReason.None,
                 EffectiveDamage: Math.Max(0.0, effectiveDamage),
@@ -242,13 +242,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 Events: events);
         }
 
-        private static MiningSwingResult Blocked(
+        private static CombatSwingResult Blocked(
             SwingBlockReason reason,
             CharacterInstance wielder,
             ItemInstance weapon,
             List<IGameEvent> events)
         {
-            return new MiningSwingResult(
+            return new CombatSwingResult(
                 Succeeded: false,
                 BlockReason: reason,
                 EffectiveDamage: 0.0,

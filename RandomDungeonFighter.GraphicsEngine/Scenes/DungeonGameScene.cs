@@ -17,6 +17,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -99,9 +100,15 @@ public sealed class DungeonGameScene : BaseScene
     private readonly MiningYieldService? _miningYield;
     private readonly IDefinitionStore? _definitionStore;
     private readonly IDerivedStatsService? _derivedStatsService;
-    private readonly MiningDamageService? _miningDamage;
-    private readonly IMiningSwingOrchestrator? _miningOrchestrator;
+    private readonly CombatDamageService? _combatDamage;
+    private readonly ICombatSwingOrchestrator? _combatOrchestrator;
     private readonly NezInputActionSource _input = new();
+
+    // ?? Monster system ??
+    private MonsterService? _monsterService;
+    private MonsterRenderer? _monsterRenderer;
+    private bool _monstersSpawnedForLevel;
+    private int _lastSpawnedDepthLevel = -1;
 
     private readonly GameSessionController _sessionController;
     private SegmentWorld _world;
@@ -260,12 +267,41 @@ public sealed class DungeonGameScene : BaseScene
         _onOpenSaveGame = onOpenSaveGame;
         _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
-        _miningDamage = definitionStore is not null && derivedStatsService is not null
-            ? new MiningDamageService(definitionStore, derivedStatsService)
+        _combatDamage = definitionStore is not null && derivedStatsService is not null
+            ? new CombatDamageService(definitionStore, derivedStatsService)
             : null;
-        _miningOrchestrator = definitionStore is not null && derivedStatsService is not null
-            ? ItemSystemFacadeFactory.CreateMiningOrchestrator(definitionStore, derivedStatsService)
+        _combatOrchestrator = definitionStore is not null && derivedStatsService is not null
+            ? ItemSystemFacadeFactory.CreateCombatOrchestrator(definitionStore, derivedStatsService)
             : null;
+
+        // Monster system
+        if (definitionStore is not null)
+        {
+            var orcConfig = new MonsterConfig(
+                SpeciesId: "orc",
+                DisplayName: "Orc",
+                BaseHealth: 80,
+                HealthRegenPerSecond: 0.5f,
+                SpeedTilesPerSecond: 2.5f,
+                BaseDamage: 12.0,
+                AttackCooldown: 1.2f,
+                AttackRange: 1.5f,
+                VisionRange: 30f,
+                VisionArcDegrees: 360f,
+                BodyMaterialId: "mat_flesh",
+                LootMaterialId: "mat_meat",
+                LootCount: 2,
+                MinDepthLevel: 0,
+                MaxPerLevel: 50,
+                SpawnChance: 0.9f,
+                SpritePrefix: "Images/Monsters/Orc/Orc",
+                DeadSpritePath: "Images/Monsters/Orc/DeadOrc");
+
+            _monsterService = new MonsterService(
+                new[] { orcConfig }, definitionStore, Environment.TickCount,
+                _characterService.ItemStorage);
+            _monsterRenderer = new MonsterRenderer();
+        }
 
         var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
@@ -373,12 +409,14 @@ public sealed class DungeonGameScene : BaseScene
 
         if (keyboard.IsKeyDown(Keys.O) && _prevKeyboard.IsKeyUp(Keys.O))
         {
+            PersistMonstersToDigState();
             _sessionController.SaveSnapshot();
             _onOpenCrafting?.Invoke();
         }
 
         if (keyboard.IsKeyDown(Keys.Escape) && _prevKeyboard.IsKeyUp(Keys.Escape))
         {
+            PersistMonstersToDigState();
             _sessionController.SaveSnapshot();
             _onOpenSaveGame?.Invoke();
         }
@@ -445,6 +483,9 @@ public sealed class DungeonGameScene : BaseScene
                                 HandleMineResult(result, digTarget.X, digTarget.Y);
                                 _sessionController.DrainStaminaForMining(swingCtx.Interval);
                             }
+
+                            // Also try to hit a nearby monster with the swing
+                            TryPlayerAttackMonster(effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage);
                         }
                     }
                 }
@@ -515,6 +556,8 @@ public sealed class DungeonGameScene : BaseScene
                     _sessionController.TryAttackAt(target.X, target.Y, damage);
                 else
                     _sessionController.TryAttack(damage);
+
+                TryPlayerAttackMonster(damage);
 
                 _swingActive = true;
                 _swingTimer = SwingDuration;
@@ -675,6 +718,12 @@ public sealed class DungeonGameScene : BaseScene
         // Regenerate lifeforce by consuming essence
         RegenerateLifeforce();
 
+        // Update monster system (underground only)
+        if (_sessionController.IsUndergroundMode && _monsterService is not null)
+        {
+            UpdateMonsters(Time.DeltaTime);
+        }
+
         UpdateHudLabels();
         UpdateFloatingTexts();
 
@@ -762,7 +811,6 @@ public sealed class DungeonGameScene : BaseScene
         if (_debugViewLayer >= 0)
         {
             DrawLayerDebugView(sb, origin, _debugViewLayer);
-            DrawAttackFocus(sb, origin);
             DrawTileDurability(sb, origin);
             DrawFloatingTexts(sb);
             return;
@@ -783,13 +831,13 @@ public sealed class DungeonGameScene : BaseScene
             if (_showPlayer)
             {
                 sb.Begin(samplerState: SamplerState.PointClamp);
+                DrawMonsters(sb, origin);
                 DrawPlayerSprite(sb, origin);
                 DrawEquippedWeapon(sb, origin);
                 DrawDroppedParts(sb, origin);
                 sb.End();
             }
 
-            DrawAttackFocus(sb, origin);
             DrawTileDurability(sb, origin);
             DrawFloatingTexts(sb);
             return;
@@ -960,11 +1008,11 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         DrawFloorHoles(sb, origin, stencilInside);
-        DrawAttackFocus(sb, origin, stencilInside);
 
         if (_showPlayer)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
+            DrawMonsters(sb, origin);
             DrawPlayerSprite(sb, origin);
             DrawEquippedWeapon(sb, origin);
             DrawRemotePlayers(sb, origin);
@@ -981,7 +1029,6 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
     }
 
@@ -1187,6 +1234,7 @@ public sealed class DungeonGameScene : BaseScene
 
             if (_showPlayer)
             {
+                DrawMonsters(sb, origin);
                 DrawPlayerSprite(sb, origin);
                 DrawEquippedWeapon(sb, origin);
                 DrawRemotePlayers(sb, origin);
@@ -1204,7 +1252,6 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        DrawAttackFocus(sb, origin);
         DrawTileDurability(sb, origin);
 
         if (underground)
@@ -2635,6 +2682,59 @@ public sealed class DungeonGameScene : BaseScene
         }
     }
 
+    /// <summary>
+    /// Draws all visible monsters and corpses at their world-tile positions.
+    /// Must be called inside an active <see cref="SpriteBatch.Begin"/> block.
+    /// </summary>
+    private void DrawMonsters(SpriteBatch sb, Vector2 origin)
+    {
+        if (_monsterService is null || _monsterRenderer is null)
+            return;
+
+        var bodySize = _tileSize * _playerSizeMultiplier;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+
+        // Resolve the depth level the same way UpdateMonsters does — using the layout's
+        // level index, NOT the raw UndergroundDepthLevel (which is an absolute Z tile, not an index).
+        var digState = _sessionController.CurrentDigState;
+        if (digState?.DungeonLayout is null) return;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return;
+
+        // Draw corpses first (below living monsters)
+        foreach (var corpse in _monsterService.Corpses)
+        {
+            if (corpse.DepthLevel != depthLevel || !corpse.IsActive)
+                continue;
+
+            // Convert absolute monster position to tile-local within current segment
+            var localX = corpse.X - seg.SegX * segSize;
+            var localY = corpse.Y - seg.SegY * segSize;
+            var screenPos = new Vector2(
+                origin.X + localX * _tileSize,
+                origin.Y + localY * _tileSize);
+
+            _monsterRenderer.DrawCorpse(sb, corpse, screenPos, bodySize);
+        }
+
+        // Draw living monsters
+        foreach (var monster in _monsterService.Monsters)
+        {
+            if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel)
+                continue;
+
+            var localX = monster.X - seg.SegX * segSize;
+            var localY = monster.Y - seg.SegY * segSize;
+            var screenPos = new Vector2(
+                origin.X + localX * _tileSize,
+                origin.Y + localY * _tileSize);
+
+            _monsterRenderer.DrawMonster(sb, monster, screenPos, bodySize);
+        }
+    }
+
     private void SetupHud()
     {
         var ui = CreateMenuUi(_forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
@@ -3102,6 +3202,20 @@ public sealed class DungeonGameScene : BaseScene
             _bodyRenderer.TryLoad(TryLoadTexture);
         }
 
+        // Initialise monster renderer (load species sprites)
+        if (_monsterRenderer is not null && _px is not null)
+        {
+            _monsterRenderer.Init(_px, _definitionStore, _monsterService?.ItemStorage);
+            if (_monsterService is not null)
+            {
+                foreach (var m in _monsterService.Monsters)
+                {
+                    if (m.Config is not null)
+                        _monsterRenderer.EnsureSpeciesLoaded(m.Config, TryLoadTexture);
+                }
+            }
+        }
+
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
         _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
         _stairsTex ??= TryLoadTexture("Images/Tiles/Stairs");
@@ -3334,7 +3448,7 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()
     {
-        if (_miningDamage is null || _definitionStore is null || _derivedStatsService is null)
+        if (_combatDamage is null || _definitionStore is null || _derivedStatsService is null)
         {
             System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: services not initialised");
             return (0, 0.15f, false);
@@ -3362,8 +3476,8 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         var wielder = character.ToItemsCharacter();
-        var damage = _miningDamage.ComputeSwingDamage(weapon, wielder);
-        var interval = _miningDamage.ComputeSwingInterval(weapon, wielder);
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
+        var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
         System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
         return (damage, interval, true);
     }
@@ -3402,12 +3516,12 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private double ResolveOreResistance(int tileX, int tileY, bool underground)
     {
-        if (_miningDamage is null) return 0;
+        if (_combatDamage is null) return 0;
 
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
         if (materialId == default) return 0;
 
-        return _miningDamage.ComputeOreResistance(materialId);
+        return _combatDamage.ComputeOreResistance(materialId);
     }
 
     /// <summary>Pre-resolved weapon context for a mining swing.</summary>
@@ -3428,7 +3542,7 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private SwingContext PrepareSwingContext(bool underground)
     {
-        if (_miningDamage is null || _definitionStore is null || _derivedStatsService is null)
+        if (_combatDamage is null || _definitionStore is null || _derivedStatsService is null)
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
         var character = _characterService.GetCurrentCharacter();
@@ -3444,8 +3558,8 @@ public sealed class DungeonGameScene : BaseScene
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
         var wielder = character.ToItemsCharacter();
-        var damage = _miningDamage.ComputeSwingDamage(weapon, wielder);
-        var interval = _miningDamage.ComputeSwingInterval(weapon, wielder);
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
+        var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
 
         return new SwingContext
         {
@@ -3469,20 +3583,20 @@ public sealed class DungeonGameScene : BaseScene
         var oreRes = ResolveOreResistance(tileX, tileY, underground);
 
         // Fall back to the simple path if orchestrator is not wired
-        if (_miningOrchestrator is null || ctx.Character is null || ctx.Weapon is null || ctx.Wielder is null)
+        if (_combatOrchestrator is null || ctx.Character is null || ctx.Weapon is null || ctx.Wielder is null)
             return (ctx.FallbackDamage, oreRes);
 
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
-        var hardness = _miningDamage?.GetOreHardness(materialId) ?? 1.0;
+        var hardness = _combatDamage?.GetOreHardness(materialId) ?? 1.0;
 
-        var request = new MiningSwingRequest(
+        var request = new CombatSwingRequest(
             ctx.Wielder,
             ctx.Weapon,
             materialId,
             hardness,
             Tick: Environment.TickCount64);
 
-        var swingResult = _miningOrchestrator.ExecuteSwing(request);
+        var swingResult = _combatOrchestrator.ExecuteSwing(request);
 
         // --- Write back changes to game-level character and weapon ---
         ctx.Character.StaminaCurrent = swingResult.UpdatedWielder.StaminaCurrent;
@@ -4238,5 +4352,213 @@ public sealed class DungeonGameScene : BaseScene
     {
         UnsubscribeSpatialEvents();
         base.Unload();
+    }
+
+    /// <summary>
+    /// Copies all live monsters and corpses from <see cref="_monsterService"/> into the
+    /// current <see cref="CelestialBodyState"/> so they are captured by
+    /// <see cref="SaveGameSerializer.ToDocument"/>.
+    /// </summary>
+    private void PersistMonstersToDigState()
+    {
+        if (_monsterService is null) return;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return;
+
+        digState.Monsters.Clear();
+        foreach (var m in _monsterService.Monsters)
+            digState.Monsters.Add(m);
+
+        digState.Corpses.Clear();
+        foreach (var c in _monsterService.Corpses)
+            digState.Corpses.Add(c);
+    }
+
+    /// <summary>
+    /// If the current dig state contains previously saved monsters, loads them into
+    /// <see cref="_monsterService"/> and re-attaches their <see cref="MonsterConfig"/>
+    /// reference by matching <see cref="MonsterInstance.SpeciesId"/>.
+    /// Returns true if any monsters were restored (so the caller can skip spawning).
+    /// </summary>
+    private bool RestoreMonstersFromDigState()
+    {
+        if (_monsterService is null) return false;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return false;
+
+        if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0)
+            return false;
+
+        // Re-attach MonsterConfig references and load into service
+        var configs = _monsterService.GetConfigBySpecies();
+        foreach (var m in digState.Monsters)
+        {
+            if (configs.TryGetValue(m.SpeciesId, out var cfg))
+                m.Config = cfg;
+        }
+
+        _monsterService.LoadMonsters(digState.Monsters);
+        _monsterService.LoadCorpses(digState.Corpses);
+
+        // Clear the transient bridge lists so they don't persist into the next save
+        // without being refreshed by PersistMonstersToDigState().
+        digState.Monsters.Clear();
+        digState.Corpses.Clear();
+
+        return true;
+    }
+
+    /// <summary>
+    /// Spawns monsters for the current depth level (once) and ticks the monster AI.
+    /// Applies attack damage from monsters to the player character and checks for death.
+    /// </summary>
+    private void UpdateMonsters(float deltaTime)
+    {
+        if (_monsterService is null) return;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return;
+
+        var layout = digState.DungeonLayout;
+        if (layout is null) return;
+
+        // Compute player's absolute tile position for AI and level resolution
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = seg.SegX * segSize + _world.Player.X;
+        var playerAbsY = seg.SegY * segSize + _world.Player.Y;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+
+        // Resolve the player's Z position to the nearest dungeon level index
+        var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return;
+
+        // Spawn monsters for this depth level if we haven't already
+        if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel)
+        {
+            _monstersSpawnedForLevel = true;
+            _lastSpawnedDepthLevel = depthLevel;
+
+            // Try restoring previously saved monsters; only spawn fresh ones
+            // if nothing was restored (first visit to this level).
+            if (!RestoreMonstersFromDigState())
+                _monsterService.SpawnForLevel(layout.Rooms, depthLevel);
+
+            // Ensure all species have their sprites loaded
+            if (_monsterRenderer is not null)
+            {
+                foreach (var m in _monsterService.Monsters)
+                {
+                    if (m.Config is not null)
+                        _monsterRenderer.EnsureSpeciesLoaded(m.Config, TryLoadTexture);
+                }
+            }
+        }
+
+        // Tick monster AI
+        var attackers = _monsterService.Update(
+            (float)playerAbsX, (float)playerAbsY, depthLevel,
+            deltaTime,
+            digState.Geometry,
+            playerAbsZ);
+
+        // Apply attack damage to player
+        if (attackers.Count > 0)
+        {
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && character.IsActive)
+            {
+                foreach (var attacker in attackers)
+                {
+                    var damage = (double)attacker.BaseDamage;
+                    character.ApplyDamage(damage);
+
+                    // Trigger weapon swing animation on the attacking monster
+                    attacker.SwingDuration = 0.25f;
+                    attacker.SwingTimer = 0.25f;
+
+                    _floatingTexts.Add(new FloatingText
+                    {
+                        Text = $"-{damage:F0}",
+                        Position = new Vector2(
+                            Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                        Lifetime = 1.2f,
+                        DriftLeft = false
+                    });
+                }
+
+                // Check for player death
+                if (character.Health <= 0f)
+                {
+                    // Mark character as permanently dead and persist
+                    character.IsDead = true;
+                    _ = _characterService.SaveCurrentCharacterAsync();
+                    _characterService.SetCurrentCharacterLocal(null);
+                    Core.Scene = new GameOverScene(_backToDungeonGen);
+                    return;
+                }
+            }
+        }
+
+        // Update monster renderer animations
+        _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
+
+        // Tick down per-monster swing timers
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.SwingTimer > 0f)
+            {
+                m.SwingTimer -= deltaTime;
+                if (m.SwingTimer < 0f)
+                    m.SwingTimer = 0f;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Attempts to hit the nearest alive monster within melee range of the player.
+    /// Applies weapon damage and spawns floating hit text above the monster.
+    /// </summary>
+    /// <param name="damage">Raw damage to deal.</param>
+    private void TryPlayerAttackMonster(double damage)
+    {
+        if (_monsterService is null || damage <= 0)
+            return;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState?.DungeonLayout is null) return;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return;
+
+        var hit = _monsterService.TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage);
+        if (hit is null) return;
+
+        var (monster, dealt) = hit.Value;
+
+        // Set the monster's attack swing so the hit is visually obvious
+        monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
+
+        // Convert monster absolute position to screen position for floating text
+        var localX = monster.X - seg.SegX * segSize;
+        var localY = monster.Y - seg.SegY * segSize;
+        var screenX = localX * _tileSize - _cameraPx.X;
+        var screenY = localY * _tileSize - _cameraPx.Y - _tileSize * 0.5f;
+
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = $"Hit! -{dealt:F0}",
+            Position = new Vector2((float)screenX, (float)screenY),
+            Lifetime = 1.2f,
+            DriftLeft = _floatingTextLeft
+        });
+        _floatingTextLeft = !_floatingTextLeft;
     }
 }

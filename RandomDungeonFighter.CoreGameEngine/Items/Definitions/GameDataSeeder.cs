@@ -509,7 +509,25 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     BaseProps: new MaterialProps(
                         Density: 2.3, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.02,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 48.0, InherentEssence: 15.0),
-                    IconPath: "03_Iron_Ore_Powder")
+                    IconPath: "03_Iron_Ore_Powder"),
+
+                // ── Biological Materials (character body, corpse drops) ──────────────
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_flesh"),
+                    DisplayName: "Flesh",
+                    BaseProps: new MaterialProps(
+                        Density: 1.0, StructuralStrength: 0.1, Durability: 0.3, Flexibility: 0.8,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 2.0),
+                    Category: MaterialCategory.Organic),
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_meat"),
+                    DisplayName: "Meat",
+                    BaseProps: new MaterialProps(
+                        Density: 0.8, StructuralStrength: 0.05, Durability: 0.1, Flexibility: 0.9,
+                        MagicalAffinity: 0.02, MagicalConductivity: 0.02, Stability: 10.0, InherentEssence: 1.0),
+                    Category: MaterialCategory.Organic)
             ];
         }
 

@@ -11,7 +11,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
     {
         Tile,
         Character,
-        DroppedItem
+        DroppedItem,
+        WorldEntity
     }
 
     /// <summary>

@@ -14,9 +14,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         // Gameplay
         public int Race { get; set; }
         public int Class { get; set; }
+        public int Kind { get; set; }
         public float BaseDamage { get; set; }
+        public bool IsDead { get; set; }
         public float Health { get; set; }
         public float MaxHealth { get; set; }
+        public float HealthRegenPerSecond { get; set; }
+        public string BodyMaterialId { get; set; } = "mat_flesh";
+        public float VisionRange { get; set; } = 20f;
+        public float VisionArcDegrees { get; set; } = 120f;
 
         // Items system - attributes & crafting (forward-compatible)
         public AttributesDto Attributes { get; set; } = new();

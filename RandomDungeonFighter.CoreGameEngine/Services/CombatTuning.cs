@@ -1,11 +1,11 @@
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
     /// <summary>
-    /// Centralised tuning constants for the mining system.
+    /// Centralised tuning constants for the combat system.
     /// All numeric knobs from the stamina, durability, and stress economies live here
     /// so they can be adjusted in one place without touching service code.
     /// </summary>
-    public sealed record MiningTuning
+    public sealed record CombatTuning
     {
         // ── Stamina Economy (7.1) ──────────────────────────────────────
 
@@ -74,9 +74,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         public double InstabilityPerSwing { get; init; } = 0.05;
 
         /// <summary>
-        /// Creates a <see cref="MiningTuning"/> instance with all default values from
+        /// Creates a <see cref="CombatTuning"/> instance with all default values from
         /// the Phase 7 tuning tables.
         /// </summary>
-        public static MiningTuning Default { get; } = new();
+        public static CombatTuning Default { get; } = new();
     }
 }

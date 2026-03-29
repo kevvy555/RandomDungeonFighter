@@ -67,6 +67,7 @@ public static class SphereDungeonGenerator
         }
 
         layout.TotalVoxelsDug = digState.DugCount;
+        digState.DungeonLayout = layout;
         return new GenerationResult(digState, layout);
     }
 

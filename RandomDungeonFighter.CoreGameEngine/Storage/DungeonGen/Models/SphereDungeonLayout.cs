@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using System;
 using System.Collections.Generic;
 
 namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -44,4 +45,28 @@ public sealed class SphereDungeonLayout
     public List<SegmentAddress> AllocatedSegments { get; } = [];
 
     public int TotalVoxelsDug { get; set; }
+
+    /// <summary>
+    /// Resolves a player's absolute Z tile coordinate to the nearest dungeon level index.
+    /// Returns -1 if there are no levels in the layout.
+    /// </summary>
+    public int ResolveLevelIndex(long playerAbsZ)
+    {
+        if (Levels.Count == 0) return -1;
+
+        var bestIndex = Levels[0].Index;
+        var bestDist = Math.Abs(playerAbsZ - Levels[0].AbsZ);
+
+        for (var i = 1; i < Levels.Count; i++)
+        {
+            var dist = Math.Abs(playerAbsZ - Levels[i].AbsZ);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                bestIndex = Levels[i].Index;
+            }
+        }
+
+        return bestIndex;
+    }
 }

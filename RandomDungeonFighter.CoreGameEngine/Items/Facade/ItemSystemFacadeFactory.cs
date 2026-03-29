@@ -58,11 +58,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         }
 
         /// <summary>
-        /// Creates a <see cref="MiningSwingOrchestrator"/> wired to all required services.
+        /// Creates a <see cref="CombatSwingOrchestrator"/> wired to all required services.
         /// The caller must supply the <see cref="IDefinitionStore"/> because it is
         /// game-session-specific (not a singleton).
         /// </summary>
-        public static IMiningSwingOrchestrator CreateMiningOrchestrator(IDefinitionStore defs, IDerivedStatsService? derivedOverride = null)
+        public static ICombatSwingOrchestrator CreateCombatOrchestrator(IDefinitionStore defs, IDerivedStatsService? derivedOverride = null)
         {
             var materials = new Materials.MaterialAggregationService();
             var derived = derivedOverride ?? new DerivedStatsService(materials);
@@ -86,12 +86,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             var cascade = new DetachCascadeService(materials, detach, validation);
             var effectsBuilder = new EffectsContextBuilder(derived);
 
-            var miningDamage = new MiningDamageService(defs, derived);
+            var combatDamage = new CombatDamageService(defs, derived);
 
-            return new MiningSwingOrchestrator(
+            return new CombatSwingOrchestrator(
                 defs, derived, stamina, effects, stress,
                 durability, instability, cascade, magicTick,
-                impact, validation, miningDamage, effectsBuilder);
+                impact, validation, combatDamage, effectsBuilder);
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -207,6 +208,8 @@ public static class SaveGameSerializer
             MaterialProfile = state.MaterialProfile is not null
                 ? SerializeMaterialProfile(state.MaterialProfile)
                 : null,
+            Monsters = state.Monsters.Select(SerializeMonster).ToList(),
+            Corpses = state.Corpses.Select(SerializeCorpse).ToList(),
         };
     }
 
@@ -226,6 +229,14 @@ public static class SaveGameSerializer
         // Material profile
         if (dto.MaterialProfile is not null)
             state.MaterialProfile = DeserializeMaterialProfile(dto.MaterialProfile);
+
+        // Monsters
+        foreach (var mDto in dto.Monsters)
+            state.Monsters.Add(DeserializeMonster(mDto));
+
+        // Corpses
+        foreach (var cDto in dto.Corpses)
+            state.Corpses.Add(DeserializeCorpse(cDto));
 
         return state;
     }
@@ -416,6 +427,82 @@ public static class SaveGameSerializer
                 )).ToList()
             )).ToList()
         );
+    }
+
+    // ───────────────────────── Monster / Corpse serialization ─────────────────────────
+
+    private static MonsterInstanceDto SerializeMonster(MonsterInstance m)
+    {
+        return new MonsterInstanceDto
+        {
+            Id = m.Id.Value,
+            SpeciesId = m.SpeciesId,
+            X = m.X,
+            Y = m.Y,
+            DepthLevel = m.DepthLevel,
+            FacingAngle = m.FacingAngle,
+            Health = m.Health,
+            MaxHealth = m.MaxHealth,
+            State = (int)m.State,
+            Behavior = (int)m.Behavior,
+        };
+    }
+
+    private static MonsterInstance DeserializeMonster(MonsterInstanceDto dto)
+    {
+        return new MonsterInstance
+        {
+            Id = new EntityId(dto.Id),
+            SpeciesId = dto.SpeciesId,
+            X = dto.X,
+            Y = dto.Y,
+            DepthLevel = dto.DepthLevel,
+            FacingAngle = dto.FacingAngle,
+            Health = (float)dto.Health,
+            MaxHealth = (float)dto.MaxHealth,
+            State = (MonsterState)dto.State,
+            Behavior = (AiBehavior)dto.Behavior,
+        };
+    }
+
+    private static CorpseEntityDto SerializeCorpse(CorpseEntity c)
+    {
+        return new CorpseEntityDto
+        {
+            Id = c.Id.Value,
+            SpeciesId = c.SpeciesId,
+            DeadSpritePath = c.DeadSpritePath,
+            LootMaterialId = c.LootMaterialId,
+            LootCount = c.LootCount,
+            X = c.X,
+            Y = c.Y,
+            DepthLevel = c.DepthLevel,
+            FacingAngle = c.FacingAngle,
+            Age = c.Age,
+            MaxAge = c.MaxAge,
+            Health = c.CorpseHealth,
+            MaxHealth = c.MaxCorpseHealth,
+        };
+    }
+
+    private static CorpseEntity DeserializeCorpse(CorpseEntityDto dto)
+    {
+        return new CorpseEntity
+        {
+            Id = new EntityId(dto.Id),
+            SpeciesId = dto.SpeciesId,
+            DeadSpritePath = dto.DeadSpritePath,
+            LootMaterialId = dto.LootMaterialId,
+            LootCount = dto.LootCount,
+            X = dto.X,
+            Y = dto.Y,
+            DepthLevel = dto.DepthLevel,
+            FacingAngle = dto.FacingAngle,
+            Age = dto.Age,
+            MaxAge = dto.MaxAge,
+            CorpseHealth = dto.Health,
+            MaxCorpseHealth = dto.MaxHealth,
+        };
     }
 
     // ───────────────────────── Helpers ─────────────────────────

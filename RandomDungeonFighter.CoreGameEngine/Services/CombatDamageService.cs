@@ -7,10 +7,10 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 namespace RandomDungeonFighter.CoreGameEngine.Services;
 
 /// <summary>
-/// Computes mining-related damage values: ore resistance, swing damage,
+/// Computes combat-related damage values: target resistance, swing damage,
 /// swing interval, and weapon impact requests for the structural stress system.
 /// </summary>
-public sealed class MiningDamageService
+public sealed class CombatDamageService
 {
     private readonly IDefinitionStore _defs;
     private readonly IDerivedStatsService _derived;
@@ -36,7 +36,7 @@ public sealed class MiningDamageService
     /// <summary>Maximum interval so slow weapons are still usable.</summary>
     private const double MaxSwingInterval = 1.5;
 
-    public MiningDamageService(IDefinitionStore defs, IDerivedStatsService derived)
+    public CombatDamageService(IDefinitionStore defs, IDerivedStatsService derived)
     {
         _defs = defs;
         _derived = derived;

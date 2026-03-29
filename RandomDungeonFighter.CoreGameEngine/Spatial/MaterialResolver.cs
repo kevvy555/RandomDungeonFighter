@@ -66,6 +66,10 @@ public static class MaterialResolver
         // Larger cells = more spread out veins with bigger gaps.
         var cellSize = vein.CellSize;
 
+        // Guard: a zero or negative cell size is invalid data — skip this vein.
+        if (cellSize <= 0)
+            return false;
+
         // Which coarse cell does this tile sit in?
         var cellX = FloorDiv(absX, cellSize);
         var cellY = FloorDiv(absY, cellSize);

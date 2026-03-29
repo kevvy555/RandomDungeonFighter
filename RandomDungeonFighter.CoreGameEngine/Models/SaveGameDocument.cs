@@ -84,6 +84,8 @@ public sealed class CelestialBodyStateDto
     public VoxelStructureDto Structures { get; set; } = new();
     public VoxelMetadataDto Metadata { get; set; } = new();
     public BodyMaterialProfileDto? MaterialProfile { get; set; }
+    public List<MonsterInstanceDto> Monsters { get; set; } = [];
+    public List<CorpseEntityDto> Corpses { get; set; } = [];
 }
 
 /// <summary>
@@ -214,4 +216,41 @@ public sealed class VeinEntryDto
     public float MaxRadius { get; set; }
     public float SizeExponent { get; set; }
     public float Rarity { get; set; } = 1.0f;
+}
+
+/// <summary>
+/// Serializable monster instance for save/load.
+/// </summary>
+public sealed class MonsterInstanceDto
+{
+    public Guid Id { get; set; }
+    public string SpeciesId { get; set; } = string.Empty;
+    public float X { get; set; }
+    public float Y { get; set; }
+    public int DepthLevel { get; set; }
+    public float FacingAngle { get; set; }
+    public double Health { get; set; }
+    public double MaxHealth { get; set; }
+    public int State { get; set; }
+    public int Behavior { get; set; }
+}
+
+/// <summary>
+/// Serializable corpse entity for save/load.
+/// </summary>
+public sealed class CorpseEntityDto
+{
+    public Guid Id { get; set; }
+    public string SpeciesId { get; set; } = string.Empty;
+    public string DeadSpritePath { get; set; } = string.Empty;
+    public string LootMaterialId { get; set; } = "mat_meat";
+    public int LootCount { get; set; } = 1;
+    public float X { get; set; }
+    public float Y { get; set; }
+    public int DepthLevel { get; set; }
+    public float FacingAngle { get; set; }
+    public float Age { get; set; }
+    public float MaxAge { get; set; } = 120f;
+    public double Health { get; set; }
+    public double MaxHealth { get; set; }
 }

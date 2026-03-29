@@ -1,11 +1,11 @@
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
     /// <summary>
-    /// Orchestrates a single mining swing through the full combat pipeline:
+    /// Orchestrates a single combat swing through the full combat pipeline:
     /// preconditions, stamina, damage, effects, stress, durability, instability, cascade.
     /// </summary>
-    public interface IMiningSwingOrchestrator
+    public interface ICombatSwingOrchestrator
     {
-        MiningSwingResult ExecuteSwing(MiningSwingRequest request);
+        CombatSwingResult ExecuteSwing(CombatSwingRequest request);
     }
 }

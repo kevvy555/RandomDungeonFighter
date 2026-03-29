@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -34,6 +36,23 @@ public sealed class CelestialBodyState
     /// (e.g. during dungeon generation).
     /// </summary>
     public BodyMaterialProfile? MaterialProfile { get; set; }
+
+    /// <summary>
+    /// The dungeon layout metadata for this celestial body, set during dungeon generation.
+    /// Used by the monster spawner to place monsters in rooms.
+    /// </summary>
+    public SphereDungeonLayout? DungeonLayout { get; set; }
+
+    /// <summary>
+    /// Transient monster list used as a bridge between <see cref="Monsters.MonsterService"/>
+    /// and the save/load flow. Populated before save, consumed on load.
+    /// </summary>
+    public List<MonsterInstance> Monsters { get; } = [];
+
+    /// <summary>
+    /// Transient corpse list used as a bridge for save/load.
+    /// </summary>
+    public List<CorpseEntity> Corpses { get; } = [];
 
     // ──────────────────────────────────────────────────────────────
     //  Geometry delegates

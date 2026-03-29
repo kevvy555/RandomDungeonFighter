@@ -59,10 +59,17 @@ public sealed class CharacterService
     {
         var doc = await _store.GetAsync(cancellationToken);
 
+        var rng = new Random();
+        var maxHealth = rng.Next(50, 151); // 50–150 inclusive
+
         var created = new Character
         {
             Id = EntityId.New(),
-            Name = name
+            Name = name,
+            Kind = CharacterKind.Player,
+            Health = maxHealth,
+            MaxHealth = maxHealth,
+            HealthRegenPerSecond = 1f
         };
 
         doc.Characters.Add(created.ToDto());
@@ -74,6 +81,16 @@ public sealed class CharacterService
     {
         _currentCharacter = character;
         PersistCurrentCharacterIdAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sets the in-memory current character without triggering a fire-and-forget persist.
+    /// Use this when the caller will explicitly save the document afterwards to avoid
+    /// a race condition where the fire-and-forget save overwrites a later save.
+    /// </summary>
+    public void SetCurrentCharacterLocal(Character? character)
+    {
+        _currentCharacter = character;
     }
 
     public Character? GetCurrentCharacter()

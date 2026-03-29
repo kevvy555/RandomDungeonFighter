@@ -13,8 +13,8 @@ public abstract class GameEntity
     public string Name { get; set; } = "";
     public string ObjectType { get; set; } = "";
 
-    public float Health { get; set; }
-    public float MaxHealth { get; set; }
+    public float Health { get; set; } = 100f;
+    public float MaxHealth { get; set; } = 100f;
     public float Durability { get; set; }
     public float MaxDurability { get; set; }
     public bool IsDestructible { get; set; }

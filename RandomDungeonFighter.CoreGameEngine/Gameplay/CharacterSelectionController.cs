@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -17,14 +18,16 @@ public sealed class CharacterSelectionController
 {
     private readonly ICharacterStore _characterStore;
     private readonly CharacterService _characterService;
+    private readonly IDefinitionStore _definitionStore;
 
     private readonly List<Character> _characters = new();
     private Character? _selectedCharacter;
 
-    public CharacterSelectionController(ICharacterStore characterStore, CharacterService characterService)
+    public CharacterSelectionController(ICharacterStore characterStore, CharacterService characterService, IDefinitionStore definitionStore)
     {
         _characterStore = characterStore;
         _characterService = characterService;
+        _definitionStore = definitionStore;
     }
 
     public IReadOnlyList<Character> Characters => _characters;
@@ -97,7 +100,7 @@ public sealed class CharacterSelectionController
         return new CharacterDraft(_selectedCharacter.Name, _selectedCharacter.Race, _selectedCharacter.Class);
     }
 
-    public async Task<bool> CreateCharacterAsync(string name, CharacterRace race, CharacterClass charClass)
+    public async Task<bool> CreateCharacterAsync(string name, CharacterRace race, CharacterClass charClass, bool startWithMaterials = false)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -105,12 +108,17 @@ public sealed class CharacterSelectionController
             return false;
         }
 
+        var rng = new Random();
+        var maxHealth = rng.Next(800, 1001);
+
         var newChar = new Character
         {
             Id = EntityId.New(),
             Name = name.Trim(),
             Race = race,
-            Class = charClass
+            Class = charClass,
+            Health = maxHealth,
+            MaxHealth = maxHealth
         };
 
         _characters.Add(newChar);
@@ -123,8 +131,29 @@ public sealed class CharacterSelectionController
             System.Diagnostics.Debug.WriteLine("Character saved");
 
             SelectCharacter(_characters.Count - 1);
-            SetCurrentCharacter();
-            SeedStartingMaterials();
+
+            // Use SetCurrentCharacterLocal to set in-memory reference WITHOUT triggering
+            // a fire-and-forget PersistCurrentCharacterIdAsync, which would load the
+            // pre-seeded document from disk and later overwrite the re-save below.
+            if (_selectedCharacter is not null)
+                _characterService.SetCurrentCharacterLocal(_selectedCharacter);
+
+            if (startWithMaterials)
+                SeedStartingMaterials();
+            SeedStartingWeapon();
+
+            // Re-save so the seeded starting materials and starting weapon are persisted to the store.
+            // Without this, GoToDungeonGame's GetAllAsync() would reload a character
+            // that has no materials (since the first save happened before seeding).
+            // Include CurrentCharacterId so the persisted document is fully up-to-date.
+            var updatedDoc = new CharactersDocument
+            {
+                CurrentCharacterId = _selectedCharacter?.Id.Value,
+                Characters = _characters.Select(c => c.ToDto()).ToList()
+            };
+            await _characterStore.SaveAsync(updatedDoc);
+            System.Diagnostics.Debug.WriteLine("Character saved with starting materials and weapon");
+
             return true;
         }
         catch (Exception ex)
@@ -219,6 +248,12 @@ public sealed class CharacterSelectionController
         if (_selectedCharacter is null)
         {
             System.Diagnostics.Debug.WriteLine("Cannot set current - no character selected");
+            return;
+        }
+
+        if (_selectedCharacter.IsDead)
+        {
+            System.Diagnostics.Debug.WriteLine($"Cannot set current - character '{_selectedCharacter.Name}' is dead");
             return;
         }
 
@@ -330,5 +365,78 @@ public sealed class CharacterSelectionController
         Add("mat_gold_ore",        30);
 
         System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Seeded starting inventory for '{character.Name}'.");
+    }
+
+    private void SeedStartingWeapon()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character == null || character.Equipment.IsSlotOccupied(EquipmentSlot.MainHand))
+            return;
+
+        var structDefId = new DefinitionId("struct_handle");
+        var finishDefId = new DefinitionId("finish_blade_short");
+        var materialId  = new DefinitionId("mat_iron");
+
+        if (!_definitionStore.TryGetPart(structDefId, out var structDef) ||
+            !_definitionStore.TryGetPart(finishDefId, out var finishDef))
+        {
+            System.Diagnostics.Debug.WriteLine("SeedStartingWeapon: part definitions not found — skipping.");
+            return;
+        }
+
+        // Structural root part (the handle)
+        var rootPartId = EntityId.New();
+        var rootPart = new PartInstance(
+            rootPartId,
+            structDefId,
+            materialId,
+            mq: 60,
+            aq: 50,
+            new Transform2D(0, 0, 0, 1, 1),
+            new DurabilityState(1.0),
+            new InstabilityState(0));
+
+        // Finishing part (the blade), positioned above the handle
+        var finishPartId = EntityId.New();
+        var finishPart = new PartInstance(
+            finishPartId,
+            finishDefId,
+            materialId,
+            mq: 60,
+            aq: 50,
+            new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1),
+            new DurabilityState(1.0),
+            new InstabilityState(0));
+
+        // Find the first Major anchor on the structural part to attach the blade
+        string? anchorSlot = null;
+        foreach (var anchor in structDef.Anchors)
+        {
+            if (anchor.Kind == AnchorKind.Major)
+            {
+                anchorSlot = anchor.AnchorSlotId;
+                break;
+            }
+        }
+
+        var itemId = EntityId.New();
+        var weapon = new ItemInstance(
+            new SchemaVersion(1),
+            _definitionStore.DefinitionVersion,
+            itemId,
+            rootPartId);
+
+        weapon.Parts[rootPartId]  = rootPart;
+        weapon.Parts[finishPartId] = finishPart;
+        weapon.Connections.Add(new ConnectionInstance(rootPartId, finishPartId, AnchorKind.Major, anchorSlot));
+        weapon.OwnerCharacterId  = character.Id;
+        weapon.LifecycleState    = ItemLifecycleState.Finalized;
+        weapon.Name              = $"{finishDef.DisplayName} on {structDef.DisplayName}";
+
+        _characterService.ItemStorage.StoreItem(weapon);
+        character.Inventory.Add(weapon.ItemId);
+        character.Equipment.Equip(EquipmentSlot.MainHand, weapon.ItemId);
+
+        System.Diagnostics.Debug.WriteLine($"SeedStartingWeapon: Equipped '{weapon.Name}' for '{character.Name}'.");
     }
 }

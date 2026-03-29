@@ -21,9 +21,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 Name = c.Name,
                 Race = (int)c.Race,
                 Class = (int)c.Class,
+                Kind = (int)c.Kind,
                 BaseDamage = c.BaseDamage,
+                IsDead = c.IsDead,
                 Health = c.Health,
                 MaxHealth = c.MaxHealth,
+                HealthRegenPerSecond = c.HealthRegenPerSecond,
+                BodyMaterialId = c.BodyMaterialId.Value,
+                VisionRange = c.VisionRange,
+                VisionArcDegrees = c.VisionArcDegrees,
                 Lifeforce = new LifeforceDto
                 {
                     Current = c.LifeforceCurrent,
@@ -67,15 +73,32 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 Name = dto.Name ?? string.Empty,
                 Race = (CharacterRace)dto.Race,
                 Class = (CharacterClass)dto.Class,
+                Kind = (CharacterKind)dto.Kind,
                 BaseDamage = dto.BaseDamage,
+                IsDead = dto.IsDead,
                 Health = dto.Health,
                 MaxHealth = dto.MaxHealth,
+                HealthRegenPerSecond = dto.HealthRegenPerSecond,
+                BodyMaterialId = new DefinitionId(dto.BodyMaterialId ?? "mat_flesh"),
+                VisionRange = dto.VisionRange,
+                VisionArcDegrees = dto.VisionArcDegrees,
                 LifeforceCurrent = dto.Lifeforce.Current,
                 LifeforceMax = dto.Lifeforce.Max,
                 LifeforceRegenPerSecond = dto.Lifeforce.RegenPerSecond,
                 CurrentCarryMass = dto.CurrentCarryMass,
                 MaxCarryMass = dto.MaxCarryMass
             };
+
+            // Migration guard: saved characters from before the health system
+            // may have Health=0 and MaxHealth=0 — give them full health.
+            // Skip if the character is explicitly marked dead.
+            if (!character.IsDead)
+            {
+                if (character.MaxHealth <= 0f)
+                    character.MaxHealth = 100f;
+                if (character.Health <= 0f)
+                    character.Health = character.MaxHealth;
+            }
 
             // Restore stats from DTO (replaces defaults)
             if (dto.Stats.TryGetValue("Strength", out var str)) character.Strength = str;

@@ -41,6 +41,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
     private TextField _nameTextField;
     private AtlasSelectBox<string> _raceSelectBox;
     private AtlasSelectBox<string> _classSelectBox;
+    private CheckBox _startWithMaterialsCheckbox;
     private Image _previewImage;
     private Table _previewContainer;
     private Table _actionButtonTable;
@@ -80,7 +81,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         base.OnStart();
         InitializeMenuScene();
 
-        _controller = new CharacterSelectionController(_characterStore, _characterService);
+        _controller = new CharacterSelectionController(_characterStore, _characterService, _definitionStore);
         _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
 
         try
@@ -235,6 +236,16 @@ public sealed class CharacterCreationAndSelection : BaseScene
         _classSelectBox.SetSelectedIndex(1);
         _classSelectBox.OnChanged += _ => UpdateImagePreview();
         formTable.Add(_classSelectBox).SetMinWidth(200).Left();
+        formTable.Row().SetPadTop(10);
+
+        // Start with Materials checkbox row
+        formTable.Add(new Label("", _font28Style)).Right().SetPadRight(10); // empty label for alignment
+        var checkboxOffDrawable = new PrimitiveDrawable(20, 20, new Color(80, 80, 80));
+        var checkboxOnDrawable = new PrimitiveDrawable(20, 20, new Color(100, 200, 100));
+        var checkboxStyle = new CheckBoxStyle(checkboxOffDrawable, checkboxOnDrawable, _font22Style.Font, Color.White);
+        _startWithMaterialsCheckbox = new CheckBox("Start with Materials", checkboxStyle);
+        _startWithMaterialsCheckbox.IsChecked = false;
+        formTable.Add(_startWithMaterialsCheckbox).Left();
         formTable.Row().SetPadTop(15);
 
         box.Add(formTable).SetExpandX().Fill().Top();
@@ -326,10 +337,13 @@ public sealed class CharacterCreationAndSelection : BaseScene
             var isSelected = i == _controller.SelectedCharacterIndex;
             var isCurrent = _controller.CurrentCharacter?.Id == character.Id;
 
-            var itemText = $"> {character.Name} ({character.Race} {character.Class})";
+            var deadTag = character.IsDead ? " [DEAD]" : "";
+            var itemText = $"> {character.Name} ({character.Race} {character.Class}){deadTag}";
             var style = isSelected ? _listItemSelectedStyle : (isCurrent ? _listItemCurrentStyle : _listItemStyle);
 
             var itemButton = new TextButton(itemText, style.Clone());
+            if (character.IsDead)
+                itemButton.GetLabel().SetColor(Color.DarkRed);
             itemButton.GetLabel().SetAlignment(Align.Left);
             itemButton.OnClicked += _ => OnCharacterItemClicked(index);
 
@@ -369,9 +383,13 @@ public sealed class CharacterCreationAndSelection : BaseScene
 
         if (_controller.Mode == CharacterSelectionMode.Edit)
         {
-            var setCurrentBtn = CreateActionButton("Set Current");
-            setCurrentBtn.OnClicked += _ => SetAsCurrentCharacter();
-            _listActionButtonTable.Add(setCurrentBtn).SetMinWidth(140).SetMinHeight(40).SetPadRight(10);
+            var selectedChar = _controller.SelectedCharacter;
+            if (selectedChar is not null && !selectedChar.IsDead)
+            {
+                var setCurrentBtn = CreateActionButton("Set Current");
+                setCurrentBtn.OnClicked += _ => SetAsCurrentCharacter();
+                _listActionButtonTable.Add(setCurrentBtn).SetMinWidth(140).SetMinHeight(40).SetPadRight(10);
+            }
 
             var deleteBtn = CreateActionButton("Delete");
             deleteBtn.OnClicked += btn => { _ = DeleteCharacter(); };
@@ -437,7 +455,8 @@ public sealed class CharacterCreationAndSelection : BaseScene
         var created = await _controller.CreateCharacterAsync(
             _nameTextField?.GetText() ?? "",
             (CharacterRace)raceIndex,
-            (CharacterClass)classIndex);
+            (CharacterClass)classIndex,
+            _startWithMaterialsCheckbox?.IsChecked ?? false);
 
         if (created)
         {
