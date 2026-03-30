@@ -298,7 +298,7 @@ public sealed class DungeonGameScene : BaseScene
                 LootMaterialId: "mat_meat",
                 LootCount: 2,
                 MinDepthLevel: 0,
-                MaxPerLevel: 50,
+                MaxPerLevel: 2000,
                 SpawnChance: 0.9f,
                 SpritePrefix: "Images/Monsters/Orc/Orc",
                 DeadSpritePath: "Images/Monsters/Orc/DeadOrc");

@@ -167,7 +167,7 @@ public sealed class MonsterSpawner
         {
             if (depthLevel < config.MinDepthLevel) continue;
             speciesCounts.TryGetValue(config.SpeciesId, out var cur);
-            var cap = _maxPerLevelOverride > 0 ? Math.Min(config.MaxPerLevel, _maxPerLevelOverride) : config.MaxPerLevel;
+            var cap = _maxPerLevelOverride > 0 ? Math.Max(config.MaxPerLevel, _maxPerLevelOverride) : config.MaxPerLevel;
             if (cur >= cap) continue;
             eligible.Add(config);
         }

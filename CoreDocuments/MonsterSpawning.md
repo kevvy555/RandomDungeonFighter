@@ -95,7 +95,8 @@ Same process as rooms, but monsters are placed along the corridor's length axis 
 For each candidate `MonsterConfig`:
 1. Skip if `depthLevel < config.MinDepthLevel`.
 2. Skip if the species count on this level already meets the cap:
-   - Cap = `min(config.MaxPerLevel, maxPerLevelOverride)` when the global override is > 0, otherwise just `config.MaxPerLevel`.
+- Cap = `max(config.MaxPerLevel, maxPerLevelOverride)` when the global override is > 0 — this means the slider **raises** the per-species ceiling, allowing more of a species to spawn than its default `MaxPerLevel`.
+- When the override is 0 (disabled), `config.MaxPerLevel` alone applies.
 3. From the eligible list, pick one uniformly at random.
 
 ---
