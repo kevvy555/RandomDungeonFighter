@@ -36,6 +36,14 @@ public sealed class GenerationController
     private const int MaxStructureSpacingValue = 100;
     private const int MinPlacementAttemptsValue = 1;
     private const int MaxPlacementAttemptsValue = 100;
+    private const int MinMonsterBaseBudgetValue = 1;
+    private const int MaxMonsterBaseBudgetValue = 100_000;
+    private const int MinMaxMonstersPerRoomValue = 1;
+    private const int MaxMaxMonstersPerRoomValue = 200;
+    private const int MinMaxMonstersPerCorridorValue = 1;
+    private const int MaxMaxMonstersPerCorridorValue = 50;
+    private const int MinMonsterMaxPerLevelValue = 1;
+    private const int MaxMonsterMaxPerLevelValue = 2000;
 
     public const int SettingCount = 7;
 
@@ -113,6 +121,12 @@ public sealed class GenerationController
     // Stair generation
     public int StairChancePercent { get; private set; } = 15;
 
+    // Monster spawning parameters
+    public int MonsterBaseBudget { get; private set; } = 500;
+    public int MaxMonstersPerRoom { get; private set; } = 20;
+    public int MaxMonstersPerCorridor { get; private set; } = 5;
+    public int MonsterMaxPerLevel { get; private set; } = 2000;
+
     // Spacing and placement
     public int MinimumStructureSpacing { get; private set; } = 2;
     public int MaxPlacementAttempts { get; private set; } = 20;
@@ -182,6 +196,14 @@ public sealed class GenerationController
     public int MinimumStructureSpacingMax => MaxStructureSpacingValue;
     public int MaxPlacementAttemptsMin => MinPlacementAttemptsValue;
     public int MaxPlacementAttemptsMax => MaxPlacementAttemptsValue;
+    public int MonsterBaseBudgetMin => MinMonsterBaseBudgetValue;
+    public int MonsterBaseBudgetMax => MaxMonsterBaseBudgetValue;
+    public int MaxMonstersPerRoomMin => MinMaxMonstersPerRoomValue;
+    public int MaxMonstersPerRoomMax => MaxMaxMonstersPerRoomValue;
+    public int MaxMonstersPerCorridorMin => MinMaxMonstersPerCorridorValue;
+    public int MaxMonstersPerCorridorMax => MaxMaxMonstersPerCorridorValue;
+    public int MonsterMaxPerLevelMin => MinMonsterMaxPerLevelValue;
+    public int MonsterMaxPerLevelMax => MaxMonsterMaxPerLevelValue;
 
     // ── Auto-calculated bounds (recalculated when planet size changes) ──
 
@@ -307,6 +329,10 @@ public sealed class GenerationController
     public void SetMaxPlacementAttempts(int value) => MaxPlacementAttempts = Math.Clamp(value, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
     public void SetDungeonSeed(int value) => DungeonSeed = value;
     public void SetStairChancePercent(int value) => StairChancePercent = Math.Clamp(value, 1, 100);
+    public void SetMonsterBaseBudget(int value) => MonsterBaseBudget = Math.Clamp(value, MinMonsterBaseBudgetValue, MaxMonsterBaseBudgetValue);
+    public void SetMaxMonstersPerRoom(int value) => MaxMonstersPerRoom = Math.Clamp(value, MinMaxMonstersPerRoomValue, MaxMaxMonstersPerRoomValue);
+    public void SetMaxMonstersPerCorridor(int value) => MaxMonstersPerCorridor = Math.Clamp(value, MinMaxMonstersPerCorridorValue, MaxMaxMonstersPerCorridorValue);
+    public void SetMonsterMaxPerLevel(int value) => MonsterMaxPerLevel = Math.Clamp(value, MinMonsterMaxPerLevelValue, MaxMonsterMaxPerLevelValue);
 
     public void SetMinPlanetSize(int value)
     {
@@ -485,7 +511,11 @@ public sealed class GenerationController
             GalaxyName: GalaxyName,
             SolarSystemName: SolarSystemName,
             CelestialBodyName: CelestialBodyName,
-            DungeonName: DungeonName);
+            DungeonName: DungeonName,
+            MonsterBaseBudget: MonsterBaseBudget,
+            MaxMonstersPerRoom: MaxMonstersPerRoom,
+            MaxMonstersPerCorridor: MaxMonstersPerCorridor,
+            MonsterMaxPerLevel: MonsterMaxPerLevel);
     }
 
     public SessionConfig StartSession(EntityId characterId, int seed)
@@ -595,6 +625,10 @@ public sealed class GenerationController
         MaxPlacementAttempts = MaxPlacementAttempts,
         DungeonSeed = DungeonSeed,
         StairChancePercent = StairChancePercent,
+        MonsterBaseBudget = MonsterBaseBudget,
+        MaxMonstersPerRoom = MaxMonstersPerRoom,
+        MaxMonstersPerCorridor = MaxMonstersPerCorridor,
+        MonsterMaxPerLevel = MonsterMaxPerLevel,
     };
 
     /// <summary>
@@ -653,6 +687,10 @@ public sealed class GenerationController
         MaxPlacementAttempts = Math.Clamp(preset.MaxPlacementAttempts, MinPlacementAttemptsValue, MaxPlacementAttemptsValue);
         DungeonSeed = preset.DungeonSeed;
         StairChancePercent = Math.Clamp(preset.StairChancePercent, 1, 100);
+        MonsterBaseBudget = Math.Clamp(preset.MonsterBaseBudget, MinMonsterBaseBudgetValue, MaxMonsterBaseBudgetValue);
+        MaxMonstersPerRoom = Math.Clamp(preset.MaxMonstersPerRoom, MinMaxMonstersPerRoomValue, MaxMaxMonstersPerRoomValue);
+        MaxMonstersPerCorridor = Math.Clamp(preset.MaxMonstersPerCorridor, MinMaxMonstersPerCorridorValue, MaxMaxMonstersPerCorridorValue);
+        MonsterMaxPerLevel = Math.Clamp(preset.MonsterMaxPerLevel, MinMonsterMaxPerLevelValue, MaxMonsterMaxPerLevelValue);
 
         // Bypass sentinels: set non-zero values so RecalculateDerivedBounds doesn't default to full range
         MinLevel = 1;

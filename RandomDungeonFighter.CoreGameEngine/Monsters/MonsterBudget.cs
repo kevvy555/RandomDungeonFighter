@@ -26,18 +26,19 @@ public static class MonsterBudget
 
     /// <summary>
     /// Computes the monster placement budget for a dungeon depth level.
-    /// Formula: BaseBudget + (level × BudgetPerLevel), then randomised within
+    /// Formula: baseBudget + (level × BudgetPerLevel), then randomised within
     /// [base .. base × multiplier], capped at <see cref="MaxBudgetCap"/>.
     /// </summary>
     /// <param name="depthLevel">Dungeon depth level index (0 = first level).</param>
     /// <param name="rng">Shared RNG.</param>
+    /// <param name="baseBudget">Override for the base budget (defaults to <see cref="BaseBudget"/>).</param>
     /// <param name="multiplier">Budget multiplier (spec says 2–3, configurable).</param>
-    public static int ComputeLevelBudget(int depthLevel, Random rng, float multiplier = 2.5f)
+    public static int ComputeLevelBudget(int depthLevel, Random rng, int baseBudget = BaseBudget, float multiplier = 2.5f)
     {
         // Ensure even depth 0 gets a meaningful budget that can afford multiple monsters.
         // A single orc costs ~80-170 (health alone is 50-150), so the base must be
         // in the hundreds, not single digits.
-        var baseLine = BaseBudget + depthLevel * BudgetPerLevel;
+        var baseLine = baseBudget + depthLevel * BudgetPerLevel;
         var minBudget = baseLine;
         var maxBudget = (int)Math.Ceiling(baseLine * multiplier);
 

@@ -172,6 +172,8 @@ public sealed class DungeonGameScene : BaseScene
     private int _debugViewLayer = -1;
     private bool _showCellDebug = true;
     private bool _showTileCoords;
+    private bool _showCombatDebug;
+    private bool _showBlood = true;
 
     private const int HudRenderLayer = 999;
     private Stage? _hudStage;
@@ -303,7 +305,11 @@ public sealed class DungeonGameScene : BaseScene
 
             _monsterService = new MonsterService(
                 new[] { orcConfig }, definitionStore, Environment.TickCount,
-                _characterService.ItemStorage);
+                _characterService.ItemStorage,
+                maxMonstersPerRoom: GameSessionStore.Current?.Config.MaxMonstersPerRoom ?? 20,
+                maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
+                baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
+                maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0);
             _monsterRenderer = new MonsterRenderer();
         }
 
@@ -405,6 +411,13 @@ public sealed class DungeonGameScene : BaseScene
 
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
             _showTileCoords = !_showTileCoords;
+
+        if (keyboard.IsKeyDown(Keys.OemPlus) && _prevKeyboard.IsKeyUp(Keys.OemPlus))
+            _showCombatDebug = !_showCombatDebug;
+
+        if (keyboard.IsKeyDown(Keys.OemMinus) && _prevKeyboard.IsKeyUp(Keys.OemMinus))
+            _showBlood = !_showBlood;
+
 
         if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
         {
@@ -2711,6 +2724,9 @@ public sealed class DungeonGameScene : BaseScene
         if (_monsterService is null || _monsterRenderer is null)
             return;
 
+        // Sync ShowBlood flag to renderer
+        _monsterRenderer.ShowBlood = _showBlood;
+
         var bodySize = _tileSize * _playerSizeMultiplier;
         var seg = _world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
@@ -2737,24 +2753,31 @@ public sealed class DungeonGameScene : BaseScene
                 origin.Y + localY * _tileSize);
 
             _monsterRenderer.DrawCorpse(sb, corpse, screenPos, bodySize);
+
+            // Combat debug: show stack level on corpses
+            if (_showCombatDebug)
+                _monsterRenderer.DrawCorpseDebug(sb, corpse, screenPos, bodySize);
         }
 
         // Draw dropped weapons from dead monsters
         DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize);
 
         // Draw combat blood splatters (below living monsters, above corpses)
-        foreach (var splatter in _monsterService.BloodSplatters)
+        if (_showBlood)
         {
-            if (splatter.DepthLevel != depthLevel)
-                continue;
+            foreach (var splatter in _monsterService.BloodSplatters)
+            {
+                if (splatter.DepthLevel != depthLevel)
+                    continue;
 
-            var localX = splatter.X - seg.SegX * segSize;
-            var localY = splatter.Y - seg.SegY * segSize;
-            var screenPos = new Vector2(
-                origin.X + localX * _tileSize,
-                origin.Y + localY * _tileSize);
+                var localX = splatter.X - seg.SegX * segSize;
+                var localY = splatter.Y - seg.SegY * segSize;
+                var screenPos = new Vector2(
+                    origin.X + localX * _tileSize,
+                    origin.Y + localY * _tileSize);
 
-            _monsterRenderer.DrawCombatBloodSplatter(sb, splatter, screenPos, _tileSize);
+                _monsterRenderer.DrawCombatBloodSplatter(sb, splatter, screenPos, _tileSize);
+            }
         }
 
         // Draw living monsters
@@ -2770,6 +2793,10 @@ public sealed class DungeonGameScene : BaseScene
                 origin.Y + localY * _tileSize);
 
             _monsterRenderer.DrawMonster(sb, monster, screenPos, bodySize);
+
+            // Combat debug: show AI state above monsters
+            if (_showCombatDebug)
+                _monsterRenderer.DrawMonsterDebug(sb, monster, screenPos, bodySize);
         }
     }
 
@@ -4656,9 +4683,22 @@ public sealed class DungeonGameScene : BaseScene
                     var damage = ComputeMonsterAttackDamage(attacker);
                     character.ApplyDamage(damage);
 
-                    // Trigger weapon swing animation on the attacking monster
-                    attacker.SwingDuration = 0.25f;
-                    attacker.SwingTimer = 0.25f;
+                    // Knockback: push the player away from the attacking monster
+                    var kbDirX = (float)(playerAbsX - attacker.X);
+                    var kbDirY = (float)(playerAbsY - attacker.Y);
+                    var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
+                    if (kbDist > 0.01f)
+                    {
+                        var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
+                        var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
+                        var newPx = _world.Player.X + kbX;
+                        var newPy = _world.Player.Y + kbY;
+                        if (_world.IsWalkable(newPx, newPy))
+                        {
+                            _world.Player.X = newPx;
+                            _world.Player.Y = newPy;
+                        }
+                    }
 
                     // Blood splatter at the player's position
                     _monsterService.AddBloodSplatter((float)playerAbsX, (float)playerAbsY, depthLevel);
@@ -4703,7 +4743,7 @@ public sealed class DungeonGameScene : BaseScene
 
     /// <summary>
     /// Attempts to hit the nearest alive monster within melee range of the player.
-    /// Applies weapon damage and spawns floating hit text above the monster.
+    /// Applies weapon damage, knockback, and spawns floating hit text above the monster.
     /// </summary>
     /// <param name="damage">Raw damage to deal.</param>
     private void TryPlayerAttackMonster(double damage)
@@ -4729,6 +4769,16 @@ public sealed class DungeonGameScene : BaseScene
 
         // Set the monster's attack swing so the hit is visually obvious
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
+
+        // Knockback: push the hit monster away from the player
+        var kbDx = monster.X - playerAbsX;
+        var kbDy = monster.Y - playerAbsY;
+        var kbDist = MathF.Sqrt(kbDx * kbDx + kbDy * kbDy);
+        if (kbDist > 0.01f)
+        {
+            monster.X += kbDx / kbDist * MonsterAI.KnockbackDistance;
+            monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
+        }
 
         // Blood splatter at the monster's position
         _monsterService.AddBloodSplatter(monster.X, monster.Y, depthLevel);

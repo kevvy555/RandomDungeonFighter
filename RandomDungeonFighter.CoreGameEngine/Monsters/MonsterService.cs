@@ -50,13 +50,16 @@ public sealed class MonsterService
     private int _splatSeedCounter;
 
     public MonsterService(IReadOnlyList<MonsterConfig> species, IDefinitionStore defs, int seed,
-        ItemStorageService? itemStorage = null)
+        ItemStorageService? itemStorage = null,
+        int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
+        int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
         _defs = defs;
         _itemStorage = itemStorage;
         _species = species;
         _rng = new Random(seed);
-        _spawner = new MonsterSpawner(species, defs, seed, itemStorage);
+        _spawner = new MonsterSpawner(species, defs, seed, itemStorage,
+            maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
 
     /// <summary>All currently tracked monsters (alive and dead).</summary>
@@ -169,6 +172,9 @@ public sealed class MonsterService
         CollisionService.ResolveMonsterPlayerOverlap(
             _monsters, playerX, playerY, playerRadius, playerStrength, playerDepthLevel);
 
+        // Clamp monsters back to walkable tiles after collision pushes
+        ClampMonstersToWalkableTiles(geometry, absZ, playerDepthLevel);
+
         // ── Phase 3: Throttled AI decisions (vision, state machine, pathfinding) ──
         _aiAccumulator += deltaTime;
         if (_aiAccumulator >= AiUpdateInterval)
@@ -199,7 +205,10 @@ public sealed class MonsterService
 
             // ── Entity collision resolution (after AI decisions settle positions) ──
             CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel);
-            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _corpses, playerDepthLevel);
+            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _corpses, playerDepthLevel, GetCorpseStackHeight);
+
+            // Clamp monsters back to walkable tiles after collision pushes
+            ClampMonstersToWalkableTiles(geometry, absZ, playerDepthLevel);
         }
 
         // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──
@@ -498,14 +507,13 @@ public sealed class MonsterService
     /// <summary>
     /// Ages blood splatters and removes expired ones. Called once per frame from Update.
     /// </summary>
+    /// <summary>
+    /// Blood splatters persist for the duration of the dungeon session.
+    /// This method is a no-op placeholder; splatters are never removed.
+    /// </summary>
     private void UpdateBloodSplatters(float deltaTime)
     {
-        for (var i = _bloodSplatters.Count - 1; i >= 0; i--)
-        {
-            _bloodSplatters[i].TimeRemaining -= deltaTime;
-            if (_bloodSplatters[i].TimeRemaining <= 0)
-                _bloodSplatters.RemoveAt(i);
-        }
+        // Splatters are permanent while in the dungeon — no aging or cleanup.
     }
 
     // ── Corpse placement with stacking (spec 2.17) ──────────────────
@@ -564,5 +572,113 @@ public sealed class MonsterService
             _corpseStackGrid.TryGetValue(key, out var h);
             _corpseStackGrid[key] = h + 1;
         }
+    }
+
+    /// <summary>
+    /// After collision resolution pushes, checks every alive monster on the given depth level
+    /// and (a) snaps any that ended up fully inside a wall to the nearest walkable tile, and
+    /// (b) pushes monsters whose collision radius extends into a neighbouring wall tile back
+    /// so they stay within walkable bounds (prevents edge clipping).
+    /// </summary>
+    private void ClampMonstersToWalkableTiles(VoxelGeometryState geometry, long absZ, int depthLevel)
+    {
+        for (var i = 0; i < _monsters.Count; i++)
+        {
+            var m = _monsters[i];
+            if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel)
+                continue;
+
+            var tileX = (int)MathF.Round(m.X);
+            var tileY = (int)MathF.Round(m.Y);
+
+            var tileWalkable = geometry.IsDug(tileX, tileY, absZ)
+                && !geometry.IsStairs(tileX, tileY, absZ)
+                && !geometry.IsShaft(tileX, tileY, absZ);
+
+            if (!tileWalkable)
+            {
+                // Monster centre is in a non-walkable tile — push to nearest walkable neighbour
+                var bestDistSq = float.MaxValue;
+                float bestX = m.X, bestY = m.Y;
+
+                for (var dy = -1; dy <= 1; dy++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dy == 0) continue;
+                    var nx = tileX + dx;
+                    var ny = tileY + dy;
+
+                    if (!geometry.IsDug(nx, ny, absZ)
+                        || geometry.IsStairs(nx, ny, absZ)
+                        || geometry.IsShaft(nx, ny, absZ))
+                        continue;
+
+                    var ddx = nx - m.X;
+                    var ddy = ny - m.Y;
+                    var distSq = ddx * ddx + ddy * ddy;
+
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        bestX = nx;
+                        bestY = ny;
+                    }
+                }
+
+                m.X = bestX;
+                m.Y = bestY;
+                continue;
+            }
+
+            // Radius-aware edge clamping: push the monster out of any neighbouring
+            // non-walkable tile that its collision circle overlaps.
+            var radius = m.CollisionRadius;
+
+            // Check left neighbour
+            var leftTileX = tileX - 1;
+            if (!IsWalkable(geometry, leftTileX, tileY, absZ))
+            {
+                var wallEdge = tileX - 0.5f; // right edge of the wall tile
+                if (m.X - radius < wallEdge)
+                    m.X = wallEdge + radius;
+            }
+
+            // Check right neighbour
+            var rightTileX = tileX + 1;
+            if (!IsWalkable(geometry, rightTileX, tileY, absZ))
+            {
+                var wallEdge = tileX + 0.5f; // left edge of the wall tile
+                if (m.X + radius > wallEdge)
+                    m.X = wallEdge - radius;
+            }
+
+            // Check top neighbour
+            var topTileY = tileY - 1;
+            if (!IsWalkable(geometry, tileX, topTileY, absZ))
+            {
+                var wallEdge = tileY - 0.5f;
+                if (m.Y - radius < wallEdge)
+                    m.Y = wallEdge + radius;
+            }
+
+            // Check bottom neighbour
+            var bottomTileY = tileY + 1;
+            if (!IsWalkable(geometry, tileX, bottomTileY, absZ))
+            {
+                var wallEdge = tileY + 0.5f;
+                if (m.Y + radius > wallEdge)
+                    m.Y = wallEdge - radius;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns true if the given tile is walkable (dug, not stairs, not shaft).
+    /// </summary>
+    private static bool IsWalkable(VoxelGeometryState geometry, int x, int y, long absZ)
+    {
+        return geometry.IsDug(x, y, absZ)
+            && !geometry.IsStairs(x, y, absZ)
+            && !geometry.IsShaft(x, y, absZ);
     }
 }

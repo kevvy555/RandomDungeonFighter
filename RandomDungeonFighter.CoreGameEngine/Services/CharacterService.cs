@@ -232,11 +232,14 @@ public sealed class CharacterService
     /// </summary>
     public async Task SaveCurrentCharacterAsync(CancellationToken cancellationToken = default)
     {
-        if (_currentCharacter == null)
+        // Capture in a local to avoid a race where SetCurrentCharacterLocal(null)
+        // clears the field while this async method is awaiting.
+        var character = _currentCharacter;
+        if (character == null)
             return;
 
         var doc = await _store.GetAsync(cancellationToken);
-        var dto = _currentCharacter.ToDto();
+        var dto = character.ToDto();
 
         var index = doc.Characters.FindIndex(c => c.CharacterId == dto.CharacterId);
         if (index >= 0)
@@ -245,6 +248,6 @@ public sealed class CharacterService
             doc.Characters.Add(dto);
 
         await _store.SaveAsync(doc, cancellationToken);
-        System.Diagnostics.Debug.WriteLine($"CharacterService: Saved character '{_currentCharacter.Name}' ({_currentCharacter.Id})");
+        System.Diagnostics.Debug.WriteLine($"CharacterService: Saved character '{character.Name}' ({character.Id})");
     }
 }

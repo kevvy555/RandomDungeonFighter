@@ -78,6 +78,12 @@ public sealed record SessionConfig(
     // ForceStairPlacement still acts as a fallback if the roll never fires.
     int StairChancePercent = 50,
 
+    // Monster spawning parameters
+    int MonsterBaseBudget = 500,
+    int MaxMonstersPerRoom = 20,
+    int MaxMonstersPerCorridor = 5,
+    int MonsterMaxPerLevel = 2000,
+
     // Legacy parameters — used by the CreateWithSpatial / DungeonLayout.Generate path only.
     int MinLevelCount = 2,
     int MaxLevelCount = 10,

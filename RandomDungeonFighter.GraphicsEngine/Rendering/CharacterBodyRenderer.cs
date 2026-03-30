@@ -27,6 +27,13 @@ public sealed class CharacterBodyRenderer
     private float _walkCycleT;
     private const float WalkCycleSpeed = 10f; // radians per second — controls stride frequency
 
+    /// <summary>
+    /// Gets or sets the current walk cycle phase (0 to 2π).
+    /// Used by <see cref="MonsterRenderer"/> to apply per-monster walk animation
+    /// rather than a shared species-level cycle.
+    /// </summary>
+    public float WalkCyclePhase { get => _walkCycleT; set => _walkCycleT = value; }
+
     // ── Animation amplitudes (radians) ──
     private const float ArmSwingAmplitude = MathHelper.Pi / 12f;  // ±15 degrees
     private const float FootStrideAmplitude = MathHelper.Pi / 18f; // ±10 degrees

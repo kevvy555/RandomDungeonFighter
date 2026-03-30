@@ -71,13 +71,13 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         // Fullscreen toggle state
         private bool _isFullscreenBorderless;
-        private int _windowedWidth = 2560;
-        private int _windowedHeight = 1280;
+        private int _windowedWidth = 1920;
+        private int _windowedHeight = 1080;
         private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
-            width: 2560,
-            height: 1280,
+            width: 1920,
+            height: 1080,
             isFullScreen: false,
             windowTitle: "Random Dungeon Fighter",
             contentDirectory: "Content"
@@ -195,17 +195,20 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void ToggleBorderlessFullscreen()
         {
-            _isFullscreenBorderless = !_isFullscreenBorderless;
+            SetBorderlessFullscreen(!_isFullscreenBorderless);
+        }
+
+        private void SetBorderlessFullscreen(bool fullscreen)
+        {
+            if (_isFullscreenBorderless == fullscreen) return;
+            _isFullscreenBorderless = fullscreen;
 
             try
             {
-                if (_isFullscreenBorderless)
+                if (fullscreen)
                 {
-                    if (!Screen.IsFullscreen)
-                    {
-                        _windowedWidth = Screen.Width;
-                        _windowedHeight = Screen.Height;
-                    }
+                    _windowedWidth = Screen.Width;
+                    _windowedHeight = Screen.Height;
 
                     var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
                     Screen.SetSize(displayMode.Width, displayMode.Height);
@@ -225,10 +228,29 @@ namespace RandomDungeonFighter.GraphicsEngine
             }
             catch (Exception ex)
             {
-                // ApplyChanges can fail on some hardware/driver configurations (E_INVALIDARG).
-                // Revert the toggle flag so the state stays consistent.
-                _isFullscreenBorderless = !_isFullscreenBorderless;
-                System.Diagnostics.Debug.WriteLine($"ToggleBorderlessFullscreen failed: {ex.Message}");
+                _isFullscreenBorderless = !fullscreen;
+                System.Diagnostics.Debug.WriteLine($"SetBorderlessFullscreen failed: {ex.Message}");
+            }
+        }
+
+        private void SetWindowedResolution(int width, int height)
+        {
+            _windowedWidth = width;
+            _windowedHeight = height;
+
+            if (_isFullscreenBorderless) return;
+
+            try
+            {
+                Screen.SetSize(width, height);
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Window.Position = new Point(
+                    (displayMode.Width - width) / 2,
+                    (displayMode.Height - height) / 2);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SetWindowedResolution failed: {ex.Message}");
             }
         }
 
@@ -507,7 +529,12 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToSettings()
         {
             Scene = new SettingsScene(
-                onBack: GoToMainMenu
+                onBack: GoToMainMenu,
+                onResolutionChanged: SetWindowedResolution,
+                onFullscreenChanged: SetBorderlessFullscreen,
+                currentWidth: _windowedWidth,
+                currentHeight: _windowedHeight,
+                currentFullscreen: _isFullscreenBorderless
             );
         }
 

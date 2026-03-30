@@ -185,6 +185,16 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _stairChanceValue;
     private TextField _dungeonSeedField;
 
+    // Monster spawning parameter sliders and labels
+    private FineSlider _monsterBaseBudgetSlider;
+    private FineSlider _maxMonstersPerRoomSlider;
+    private FineSlider _maxMonstersPerCorridorSlider;
+    private FineSlider _monsterMaxPerLevelSlider;
+    private Label _monsterBaseBudgetValue;
+    private Label _maxMonstersPerRoomValue;
+    private Label _maxMonstersPerCorridorValue;
+    private Label _monsterMaxPerLevelValue;
+
     // Preset UI and state
     private SelectBox<string> _presetSelectBox;
     private TextField _presetNameField;
@@ -663,6 +673,23 @@ public sealed class DungeonGenerationScene : BaseScene
         var textFieldStyle = TextFieldStyle.Create(Color.White, Color.Gold, new Color(80, 80, 120), new Color(30, 30, 40));
         if (_font22Style.Font != null)
             textFieldStyle.Font = _font22Style.Font;
+
+        // ===== MONSTER SPAWNING =====
+        var monsterTitle = new Label("Monster Spawning", _font28Style);
+        monsterTitle.SetColor(Color.Gold);
+        box.Add(monsterTitle).Left();
+        box.Row().SetPadTop(8);
+
+        AddSliderRow(box, sliderStyle, "Base Budget", _controller.MonsterBaseBudget, _controller.MonsterBaseBudgetMin, _controller.MonsterBaseBudgetMax,
+            v => _controller.SetMonsterBaseBudget((int)v), out _monsterBaseBudgetValue, out _monsterBaseBudgetSlider);
+        AddSliderRow(box, sliderStyle, "Max/Room", _controller.MaxMonstersPerRoom, _controller.MaxMonstersPerRoomMin, _controller.MaxMonstersPerRoomMax,
+            v => _controller.SetMaxMonstersPerRoom((int)v), out _maxMonstersPerRoomValue, out _maxMonstersPerRoomSlider);
+        AddSliderRow(box, sliderStyle, "Max/Corridor", _controller.MaxMonstersPerCorridor, _controller.MaxMonstersPerCorridorMin, _controller.MaxMonstersPerCorridorMax,
+            v => _controller.SetMaxMonstersPerCorridor((int)v), out _maxMonstersPerCorridorValue, out _maxMonstersPerCorridorSlider);
+        AddSliderRow(box, sliderStyle, "Max/Level", _controller.MonsterMaxPerLevel, _controller.MonsterMaxPerLevelMin, _controller.MonsterMaxPerLevelMax,
+            v => _controller.SetMonsterMaxPerLevel((int)v), out _monsterMaxPerLevelValue, out _monsterMaxPerLevelSlider);
+
+        box.Row().SetPadTop(10);
 
         // ===== ROOM TYPES =====
         var roomTypesTitle = new Label("Room Types", _font28Style);
@@ -1499,6 +1526,10 @@ public sealed class DungeonGenerationScene : BaseScene
         _maxPlacementAttemptsSlider?.SetValue(preset.MaxPlacementAttempts);
         _stairChanceSlider?.SetValue(preset.StairChancePercent);
         _dungeonSeedField?.SetText(preset.DungeonSeed.ToString());
+        _monsterBaseBudgetSlider?.SetValue(preset.MonsterBaseBudget);
+        _maxMonstersPerRoomSlider?.SetValue(preset.MaxMonstersPerRoom);
+        _maxMonstersPerCorridorSlider?.SetValue(preset.MaxMonstersPerCorridor);
+        _monsterMaxPerLevelSlider?.SetValue(preset.MonsterMaxPerLevel);
         UpdateJunctionTotal();
     }
 

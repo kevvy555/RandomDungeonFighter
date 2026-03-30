@@ -4,6 +4,7 @@ using Nez;
 using Nez.UI;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
+using System.Linq;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
 {
@@ -13,18 +14,43 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
     public class SettingsScene : Scene
     {
         private readonly Action _onBack;
+        private readonly Action<int, int>? _onResolutionChanged;
+        private readonly Action<bool>? _onFullscreenChanged;
+        private readonly int _currentWidth;
+        private readonly int _currentHeight;
+        private readonly bool _currentFullscreen;
 
-        public SettingsScene(Action onBack)
+        private static readonly (int W, int H, string Label)[] Resolutions =
+        [
+            (1280,  720, "1280x720"),
+            (1366,  768, "1366x768"),
+            (1600,  900, "1600x900"),
+            (1920, 1080, "1920x1080"),
+            (2560, 1440, "2560x1440"),
+            (3840, 2160, "3840x2160"),
+        ];
+
+        public SettingsScene(
+            Action onBack,
+            Action<int, int>? onResolutionChanged = null,
+            Action<bool>? onFullscreenChanged = null,
+            int currentWidth = 1920,
+            int currentHeight = 1080,
+            bool currentFullscreen = false)
         {
             _onBack = onBack;
+            _onResolutionChanged = onResolutionChanged;
+            _onFullscreenChanged = onFullscreenChanged;
+            _currentWidth = currentWidth;
+            _currentHeight = currentHeight;
+            _currentFullscreen = currentFullscreen;
         }
 
         public override void Initialize()
         {
             base.Initialize();
 
-            // Use Nez's design resolution for consistent scaling across all resolutions
-            SetDesignResolution(1920, 1080, SceneResolutionPolicy.ShowAllPixelPerfect);
+            SetDesignResolution(Screen.Width, Screen.Height, SceneResolutionPolicy.None);
 
             ClearColor = Color.Black;
 
@@ -79,7 +105,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             settingsSection.Row().SetPadTop(15);
 
             AddSettingRow(settingsSection, skin, "Full Screen:");
-            AddToggleSetting(settingsSection, skin, true);
+            AddToggleSetting(settingsSection, skin, _currentFullscreen, _onFullscreenChanged);
             settingsSection.Row().SetPadTop(30);
 
             AddSettingRow(settingsSection, skin, "V-Sync:");
@@ -87,7 +113,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             settingsSection.Row().SetPadTop(30);
 
             AddSettingRow(settingsSection, skin, "Resolution:");
-            AddResolutionDropdown(settingsSection, skin, "1920x1080");
+            AddResolutionDropdown(settingsSection, skin);
             settingsSection.Row().SetPadTop(50);
 
             // Gameplay Settings
@@ -138,17 +164,30 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             slider.GetElement<Slider>().SetValue(value);
         }
 
-        private void AddToggleSetting(Table parent, Skin skin, bool isEnabled)
+        private void AddToggleSetting(Table parent, Skin skin, bool isEnabled, Action<bool>? onChanged = null)
         {
-            var checkBox = parent.Add(new CheckBox("", skin.Get<CheckBoxStyle>())).Left();
-            checkBox.GetElement<CheckBox>().IsChecked = isEnabled;
+            var cell = parent.Add(new CheckBox("", skin.Get<CheckBoxStyle>())).Left();
+            var checkBox = cell.GetElement<CheckBox>();
+            checkBox.IsChecked = isEnabled;
+            if (onChanged != null)
+                checkBox.OnChanged += onChanged;
         }
 
-        private void AddResolutionDropdown(Table parent, Skin skin, string currentResolution)
+        private void AddResolutionDropdown(Table parent, Skin skin)
         {
+            var labels = Resolutions.Select(r => r.Label).ToArray();
+            var currentLabel = Resolutions.FirstOrDefault(r => r.W == _currentWidth && r.H == _currentHeight).Label
+                               ?? $"{_currentWidth}x{_currentHeight}";
+
             var selectBox = new SelectBox<string>(skin.Get<SelectBoxStyle>());
-            selectBox.SetItems("1280x720", "1920x1080", "2560x1440", "3840x2160");
-            selectBox.SetSelected(currentResolution);
+            selectBox.SetItems(labels);
+            selectBox.SetSelected(currentLabel);
+            selectBox.OnChanged = label =>
+            {
+                var match = Resolutions.FirstOrDefault(r => r.Label == label);
+                if (match != default)
+                    _onResolutionChanged?.Invoke(match.W, match.H);
+            };
             parent.Add(selectBox).Width(200);
         }
 

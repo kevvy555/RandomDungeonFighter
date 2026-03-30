@@ -70,6 +70,12 @@ public sealed class DungeonGenerationPreset
     public int MaxPlacementAttempts { get; set; } = 20;
     public int DungeonSeed { get; set; }
     public int StairChancePercent { get; set; } = 15;
+
+    // Monster spawning parameters
+    public int MonsterBaseBudget { get; set; } = 500;
+    public int MaxMonstersPerRoom { get; set; } = 20;
+    public int MaxMonstersPerCorridor { get; set; } = 5;
+    public int MonsterMaxPerLevel { get; set; } = 2000;
 }
 
 public sealed class DungeonPresetsDocument

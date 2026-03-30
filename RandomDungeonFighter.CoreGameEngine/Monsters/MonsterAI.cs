@@ -29,11 +29,17 @@ public static class MonsterAI
     /// <summary>Stamina cost per attack swing.</summary>
     private const float AttackStaminaCost = 10f;
 
-    /// <summary>Stamina threshold below which the monster backs off (spec 2.15.4).</summary>
-    private const float StaminaLowThreshold = 15.0f;
+    /// <summary>Stamina ratio (0-1) below which the monster enters CombatRecovery (10% of max).</summary>
+    private const float StaminaLowRatio = 0.10f;
 
-    /// <summary>Stamina threshold to re-engage after backing off.</summary>
-    private const float StaminaRecoveryThreshold = 50.0f;
+    /// <summary>Stamina ratio (0-1) needed to re-engage after CombatRecovery (75% of max).</summary>
+    private const float StaminaRecoveryRatio = 0.75f;
+
+    /// <summary>Distance in tiles the monster tries to retreat during CombatRecovery.</summary>
+    private const float CombatRetreatDistance = 5f;
+
+    /// <summary>Knockback distance in tiles applied to the target when a hit lands.</summary>
+    public const float KnockbackDistance = 0.3f;
 
     /// <summary>Turn speed in radians per second for smooth facing interpolation.</summary>
     private const float TurnSpeedRadiansPerSec = 8f;
@@ -145,6 +151,9 @@ public static class MonsterAI
                     if (adx * adx + ady * ady <= config.AttackRange * config.AttackRange)
                     {
                         monster.Behavior = AiBehavior.Attack;
+                        // Stop moving when entering combat — prevents jitter from
+                        // path-following + collision pushing back and forth.
+                        monster.CurrentPath = null;
                     }
                 }
                 else
@@ -160,11 +169,11 @@ public static class MonsterAI
                     }
                 }
 
-                // Stamina low — back off (spec 2.15.4)
-                if (monster.StaminaCurrent < StaminaLowThreshold)
+                // Stamina low — retreat to recover
+                if (monster.StaminaCurrent < monster.StaminaMax * StaminaLowRatio)
                 {
-                    monster.Behavior = AiBehavior.Search;
-                    monster.StateTimer = SearchDuration;
+                    monster.Behavior = AiBehavior.CombatRecovery;
+                    monster.CurrentPath = null;
                 }
                 break;
 
@@ -190,12 +199,31 @@ public static class MonsterAI
                         repathTimer = 0;
                     }
 
-                    // Stamina low — back off (spec 2.15.4)
-                    if (monster.StaminaCurrent < StaminaLowThreshold)
+                    // Stamina low — retreat to recover
+                    if (monster.StaminaCurrent < monster.StaminaMax * StaminaLowRatio)
+                    {
+                        monster.Behavior = AiBehavior.CombatRecovery;
+                        monster.CurrentPath = null;
+                    }
+                }
+                break;
+
+            case AiBehavior.CombatRecovery:
+                // Stamina recovered enough to re-engage?
+                if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
+                {
+                    if (canSeePlayer)
+                        TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                    else
                     {
                         monster.Behavior = AiBehavior.Search;
                         monster.StateTimer = SearchDuration;
+                        repathTimer = 0;
                     }
+                }
+                else if (canSeePlayer)
+                {
+                    monster.LastKnownTargetPos = (playerX, playerY);
                 }
                 break;
 
@@ -203,7 +231,7 @@ public static class MonsterAI
                 if (canSeePlayer)
                 {
                     // Re-acquired target
-                    if (monster.StaminaCurrent >= StaminaRecoveryThreshold)
+                    if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
                     {
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     }
@@ -273,7 +301,10 @@ public static class MonsterAI
         }
 
         // ── 5-6. Navigation target selection + Pathfinding ──────────
-        if (monster.Behavior is AiBehavior.Chase or AiBehavior.Attack)
+        // Only repath in Chase state. In Attack state the monster stands still
+        // and faces the player — constant re-pathing caused jitter when many
+        // monsters crowded around the player.
+        if (monster.Behavior == AiBehavior.Chase)
         {
             repathTimer -= deltaTime;
             if (repathTimer <= 0 && monster.LastKnownTargetPos is { } target)
@@ -288,6 +319,42 @@ public static class MonsterAI
                     isExtraBlocked: isCorpseBlocking);
                 monster.CurrentPath = path;
                 monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
+            }
+        }
+        else if (monster.Behavior == AiBehavior.CombatRecovery &&
+                 (monster.CurrentPath is null || monster.PathIndex >= (monster.CurrentPath?.Length ?? 0)))
+        {
+            // Retreat away from the player
+            var retreatTargetX = playerX;
+            var retreatTargetY = playerY;
+            if (monster.LastKnownTargetPos is { } lkp)
+            {
+                retreatTargetX = lkp.X;
+                retreatTargetY = lkp.Y;
+            }
+
+            var rdx = monster.X - retreatTargetX;
+            var rdy = monster.Y - retreatTargetY;
+            var rdist = MathF.Sqrt(rdx * rdx + rdy * rdy);
+
+            if (rdist > 0.1f)
+            {
+                var retreatX = (int)MathF.Round(monster.X + rdx / rdist * CombatRetreatDistance);
+                var retreatY = (int)MathF.Round(monster.Y + rdy / rdist * CombatRetreatDistance);
+
+                if (geometry.IsDug(retreatX, retreatY, absZ) &&
+                    !geometry.IsStairs(retreatX, retreatY, absZ) &&
+                    !geometry.IsShaft(retreatX, retreatY, absZ))
+                {
+                    var path = AStarPathfinder.FindPath(
+                        geometry,
+                        (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+                        retreatX, retreatY, absZ,
+                        excludeStairsAndShafts: true,
+                        isExtraBlocked: isCorpseBlocking);
+                    monster.CurrentPath = path;
+                    monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
+                }
             }
         }
         else if (monster.Behavior == AiBehavior.Return && monster.CurrentPath is null)
@@ -346,7 +413,22 @@ public static class MonsterAI
 
         // ── 7. Movement steering and locomotion ─────────────────────
         var isMoving = false;
-        if (monster.CurrentPath is { } activePath && monster.PathIndex < activePath.Length)
+
+        // In Attack state, stand still and face the player instead of following
+        // a path. This prevents the jittering caused by path-following pushing
+        // monsters into the player and collision resolution pushing them back.
+        if (monster.Behavior == AiBehavior.Attack && monster.DepthLevel == playerDepthLevel)
+        {
+            var faceDx = playerX - monster.X;
+            var faceDy = playerY - monster.Y;
+            if (faceDx * faceDx + faceDy * faceDy > 0.01f)
+            {
+                var targetAngle = MathF.Atan2(faceDx, -faceDy);
+                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                    TurnSpeedRadiansPerSec * 2f * deltaTime);
+            }
+        }
+        else if (monster.CurrentPath is { } activePath && monster.PathIndex < activePath.Length)
         {
             var wp = activePath[monster.PathIndex];
             var dx = wp.X - monster.X;
@@ -400,7 +482,7 @@ public static class MonsterAI
             var attackDistSq = aDx * aDx + aDy * aDy;
 
             if (attackDistSq <= config.AttackRange * config.AttackRange &&
-                monster.AttackCooldownRemaining <= 0 &&
+                monster.SwingTimer <= 0 &&
                 monster.StaminaCurrent >= AttackStaminaCost)
             {
                 // Ally blocking check (spec 2.15.3)
@@ -415,8 +497,12 @@ public static class MonsterAI
                     var targetAngle = MathF.Atan2(aDx, -aDy);
                     monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                         TurnSpeedRadiansPerSec * 2f * deltaTime);
-                    monster.AttackCooldownRemaining = config.AttackCooldown;
                     monster.StaminaCurrent -= AttackStaminaCost;
+
+                    // Trigger the visual weapon swing animation
+                    monster.SwingDuration = 0.25f;
+                    monster.SwingTimer = 0.25f;
+
                     wantsToAttack = true;
                 }
             }

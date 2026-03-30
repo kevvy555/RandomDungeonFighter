@@ -15,8 +15,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 /// </summary>
 public sealed class MonsterSpawner
 {
-    private const int MaxMonstersPerRoom = 10;
-    private const int MaxMonstersPerCorridor = 3;
+    private readonly int _maxMonstersPerRoom;
+    private readonly int _maxMonstersPerCorridor;
+    private readonly int _baseBudget;
+    private readonly int _maxPerLevelOverride;
 
     private readonly IReadOnlyList<MonsterConfig> _species;
     private readonly IDefinitionStore _defs;
@@ -24,12 +26,18 @@ public sealed class MonsterSpawner
     private readonly Random _rng;
 
     public MonsterSpawner(IReadOnlyList<MonsterConfig> species, IDefinitionStore defs, int seed,
-        ItemStorageService? itemStorage = null)
+        ItemStorageService? itemStorage = null,
+        int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
+        int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
         _species = species;
         _defs = defs;
         _rng = new Random(seed);
         _weaponGen = itemStorage is not null ? new MonsterWeaponGenerator(defs, itemStorage, seed) : null;
+        _maxMonstersPerRoom = maxMonstersPerRoom;
+        _maxMonstersPerCorridor = maxMonstersPerCorridor;
+        _baseBudget = baseBudget;
+        _maxPerLevelOverride = maxPerLevelOverride;
     }
 
     /// <summary>
@@ -55,7 +63,7 @@ public sealed class MonsterSpawner
         }
 
         // Compute level budget
-        var budget = MonsterBudget.ComputeLevelBudget(depthLevel, _rng);
+        var budget = MonsterBudget.ComputeLevelBudget(depthLevel, _rng, _baseBudget);
         var spent = 0;
 
         System.Diagnostics.Debug.WriteLine(
@@ -66,7 +74,7 @@ public sealed class MonsterSpawner
         foreach (var room in rooms)
         {
             if (room.LevelIndex != depthLevel) continue;
-            var count = _rng.Next(0, MaxMonstersPerRoom + 1); // 0–10
+            var count = _rng.Next(0, _maxMonstersPerRoom + 1); // 0–max
             if (count > 0) roomAllocations.Add((room, count));
         }
 
@@ -74,7 +82,7 @@ public sealed class MonsterSpawner
         foreach (var corridor in corridors)
         {
             if (corridor.LevelIndex != depthLevel) continue;
-            var count = _rng.Next(0, MaxMonstersPerCorridor + 1); // 0–3
+            var count = _rng.Next(0, _maxMonstersPerCorridor + 1); // 0–max
             if (count > 0) corridorAllocations.Add((corridor, count));
         }
 
@@ -159,7 +167,8 @@ public sealed class MonsterSpawner
         {
             if (depthLevel < config.MinDepthLevel) continue;
             speciesCounts.TryGetValue(config.SpeciesId, out var cur);
-            if (cur >= config.MaxPerLevel) continue;
+            var cap = _maxPerLevelOverride > 0 ? Math.Min(config.MaxPerLevel, _maxPerLevelOverride) : config.MaxPerLevel;
+            if (cur >= cap) continue;
             eligible.Add(config);
         }
 

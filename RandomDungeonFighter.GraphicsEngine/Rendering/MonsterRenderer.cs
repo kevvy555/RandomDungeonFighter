@@ -20,11 +20,18 @@ public sealed class MonsterRenderer
     private readonly Dictionary<string, CharacterBodyRenderer> _bodyRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
     private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
+    /// <summary>Per-monster walk cycle phase so each monster animates independently.</summary>
+    private readonly Dictionary<EntityId, float> _perMonsterWalkCycle = [];
+    private const float WalkCycleSpeed = 10f;
     private Texture2D? _pixel;
+    private Texture2D? _circleTexture;
     private SpriteFont? _font;
     private ItemRenderer? _itemRenderer;
     private IDefinitionStore? _definitionStore;
     private ItemStorageService? _itemStorage;
+
+    /// <summary>When false, blood splatters are not rendered (toggle with - key).</summary>
+    public bool ShowBlood { get; set; } = true;
 
     /// <summary>
     /// Initialises the renderer with a 1×1 white pixel texture for health bars / fallback.
@@ -36,6 +43,24 @@ public sealed class MonsterRenderer
         _definitionStore = definitionStore;
         _itemStorage = itemStorage;
         _font = font;
+
+        // Create a small circle texture for rounded blood splatters
+        if (pixel?.GraphicsDevice is not null && _circleTexture is null)
+        {
+            const int circleSize = 16;
+            _circleTexture = new Texture2D(pixel.GraphicsDevice, circleSize, circleSize);
+            var circleData = new Color[circleSize * circleSize];
+            var center = (circleSize - 1) / 2f;
+            var radiusSq = center * center;
+            for (var cy = 0; cy < circleSize; cy++)
+            for (var cx = 0; cx < circleSize; cx++)
+            {
+                var ddx = cx - center;
+                var ddy = cy - center;
+                circleData[cy * circleSize + cx] = (ddx * ddx + ddy * ddy <= radiusSq) ? Color.White : Color.Transparent;
+            }
+            _circleTexture.SetData(circleData);
+        }
     }
 
     /// <summary>
@@ -76,21 +101,43 @@ public sealed class MonsterRenderer
     }
 
     /// <summary>
-    /// Updates walk cycle animations for all species renderers.
+    /// Updates walk cycle animations per monster (not per species).
+    /// Only monsters that are actually following a path play the walk animation;
+    /// monsters standing still in Attack state return to rest pose.
     /// </summary>
     public void Update(float deltaTime, IReadOnlyList<MonsterInstance> monsters)
     {
-        // Track which species have moving monsters
-        var speciesMoving = new HashSet<string>();
         foreach (var m in monsters)
         {
-            if (m.State == MonsterState.Alive && m.CurrentPath is not null && m.PathIndex < m.CurrentPath.Length)
-                speciesMoving.Add(m.SpeciesId);
-        }
+            if (m.State != MonsterState.Alive)
+                continue;
 
-        foreach (var (speciesId, renderer) in _bodyRenderers)
-        {
-            renderer.Update(deltaTime, speciesMoving.Contains(speciesId));
+            _perMonsterWalkCycle.TryGetValue(m.Id, out var phase);
+
+            // A monster is visually moving only when it has a live path to follow
+            // AND is not in Attack state (Attack = standing still to fight).
+            var isMoving = m.Behavior != AiBehavior.Attack
+                && m.CurrentPath is not null
+                && m.PathIndex < m.CurrentPath.Length;
+
+            if (isMoving)
+            {
+                phase += WalkCycleSpeed * deltaTime;
+                if (phase > MathHelper.TwoPi)
+                    phase -= MathHelper.TwoPi;
+            }
+            else
+            {
+                // Smoothly return to rest pose
+                if (phase != 0f)
+                {
+                    phase += WalkCycleSpeed * deltaTime;
+                    if (phase > MathHelper.TwoPi)
+                        phase = 0f;
+                }
+            }
+
+            _perMonsterWalkCycle[m.Id] = phase;
         }
     }
 
@@ -118,6 +165,10 @@ public sealed class MonsterRenderer
 
         if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {
+            // Apply this specific monster's walk cycle phase so each animates independently
+            _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
+            renderer.WalkCyclePhase = walkPhase;
+
             renderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
                 weaponTex: weaponTex, weaponScale: 0.6f, swingRotation: swingRot,
                 fallbackPixel: _pixel);
@@ -180,25 +231,29 @@ public sealed class MonsterRenderer
         }
 
         // Blood splatters (spec 2.17.4): procedural red pixels based on HitCount
-        if (_pixel is not null && corpse.HitCount > 0)
+        if (_pixel is not null && corpse.HitCount > 0 && ShowBlood)
         {
             DrawBloodSplatters(sb, corpse, screenPos, scaledSize);
         }
     }
 
     /// <summary>
-    /// Draws procedural blood splatter pixels around a corpse, seeded by position for consistency.
+    /// Draws procedural blood splatter blobs around a corpse, seeded by position for consistency.
+    /// Each splat uses a circle texture for irregular rounded shapes.
     /// </summary>
     private void DrawBloodSplatters(SpriteBatch sb, CorpseEntity corpse, Vector2 screenPos, float bodySize)
     {
+        var tex = _circleTexture ?? _pixel;
+        if (tex is null) return;
+
         // Seed based on corpse position so splatters are deterministic per corpse
         var seed = HashCode.Combine((int)(corpse.X * 1000), (int)(corpse.Y * 1000));
         var rng = new Random(seed);
 
-        // Number of blood pixels scales with hit count (3-5 per hit, capped at 30)
+        // Number of blood blobs scales with hit count (3-5 per hit, capped at 30)
         var splatCount = Math.Min(corpse.HitCount * 4, 30);
         var halfSize = bodySize * 0.6f;
-        var splatSize = Math.Max(2, (int)(bodySize * 0.06f));
+        var baseSize = Math.Max(3, (int)(bodySize * 0.08f));
 
         for (var i = 0; i < splatCount; i++)
         {
@@ -206,16 +261,23 @@ public sealed class MonsterRenderer
             var oy = (float)(rng.NextDouble() * 2 - 1) * halfSize;
 
             // Vary red shades for realism
-            var shade = (byte)(120 + rng.Next(0, 80));
+            var shade = (byte)(100 + rng.Next(0, 100));
             var bloodColor = new Color((int)shade, 0, 0, 180 + rng.Next(0, 76));
 
-            var splatRect = new Rectangle(
-                (int)(screenPos.X + ox - splatSize * 0.5f),
-                (int)(screenPos.Y + oy - splatSize * 0.5f),
-                splatSize + rng.Next(0, 3),
-                splatSize + rng.Next(0, 3));
-
-            sb.Draw(_pixel, splatRect, bloodColor);
+            // Draw a cluster of 2–4 overlapping circles for an irregular rounded blob
+            var clusterCount = 2 + rng.Next(3);
+            var blobRadius = baseSize * 0.8f;
+            for (var j = 0; j < clusterCount; j++)
+            {
+                var blobOx = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
+                var blobOy = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
+                var w = baseSize + rng.Next(0, baseSize);
+                var h = baseSize + rng.Next(0, baseSize);
+                sb.Draw(tex, new Rectangle(
+                    (int)(screenPos.X + ox + blobOx),
+                    (int)(screenPos.Y + oy + blobOy),
+                    w, h), bloodColor);
+            }
         }
     }
 
@@ -287,35 +349,41 @@ public sealed class MonsterRenderer
 
     /// <summary>
     /// Draws a single combat blood splatter at the given screen position.
-    /// Uses the same procedural pixel approach as corpse blood splatters but fades
-    /// over the splatter's remaining lifetime.
+    /// Each splat is drawn as a cluster of overlapping circles at varying
+    /// sizes and offsets, producing irregular rounded shapes.
     /// </summary>
     public void DrawCombatBloodSplatter(SpriteBatch sb, BloodSplatter splatter, Vector2 screenPos, float tileSize)
     {
         if (_pixel is null || splatter.SplatCount <= 0)
             return;
 
+        var tex = _circleTexture ?? _pixel;
         var rng = new Random(splatter.Seed);
-        var alpha = Math.Clamp(splatter.TimeRemaining / splatter.TotalLifetime, 0f, 1f);
         var halfSize = tileSize * 0.5f;
-        var splatSize = Math.Max(2, (int)(tileSize * 0.06f));
+        var baseSize = Math.Max(3, (int)(tileSize * 0.08f));
 
         for (var i = 0; i < splatter.SplatCount; i++)
         {
             var ox = (float)(rng.NextDouble() * 2 - 1) * halfSize;
             var oy = (float)(rng.NextDouble() * 2 - 1) * halfSize;
 
-            var shade = (byte)(120 + rng.Next(0, 80));
-            var bloodAlpha = (byte)((180 + rng.Next(0, 76)) * alpha);
-            var bloodColor = new Color((int)shade, 0, 0, (int)bloodAlpha);
+            var shade = (byte)(100 + rng.Next(0, 100));
+            var bloodColor = new Color((int)shade, 0, 0, 180 + rng.Next(0, 76));
 
-            var splatRect = new Rectangle(
-                (int)(screenPos.X + ox - splatSize * 0.5f),
-                (int)(screenPos.Y + oy - splatSize * 0.5f),
-                splatSize + rng.Next(0, 3),
-                splatSize + rng.Next(0, 3));
-
-            sb.Draw(_pixel, splatRect, bloodColor);
+            // Draw a cluster of 2–4 overlapping circles for an irregular rounded blob
+            var clusterCount = 2 + rng.Next(3);
+            var blobRadius = baseSize * 0.8f;
+            for (var j = 0; j < clusterCount; j++)
+            {
+                var blobOx = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
+                var blobOy = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
+                var w = baseSize + rng.Next(0, baseSize);
+                var h = baseSize + rng.Next(0, baseSize);
+                sb.Draw(tex, new Rectangle(
+                    (int)(screenPos.X + ox + blobOx),
+                    (int)(screenPos.Y + oy + blobOy),
+                    w, h), bloodColor);
+            }
         }
     }
 
@@ -348,5 +416,41 @@ public sealed class MonsterRenderer
             _weaponTextureCache[monster.Id] = tex;
 
         return tex;
+    }
+
+    /// <summary>
+    /// Draws combat debug info on a corpse: stack height number.
+    /// Must be called inside an active SpriteBatch.Begin block.
+    /// </summary>
+    public void DrawCorpseDebug(SpriteBatch sb, CorpseEntity corpse, Vector2 screenPos, float bodySize)
+    {
+        if (_font is null) return;
+
+        var text = $"Stack:{corpse.StackHeight}";
+        var textSize = _font.MeasureString(text);
+        var scale = Math.Max(0.3f, bodySize * 0.015f);
+        var pos = new Vector2(
+            screenPos.X - textSize.X * scale * 0.5f,
+            screenPos.Y + bodySize * 0.1f);
+        sb.DrawString(_font, text, pos + Vector2.One, Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        sb.DrawString(_font, text, pos, Color.Yellow, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+    }
+
+    /// <summary>
+    /// Draws combat debug info above a monster: current AI state.
+    /// Must be called inside an active SpriteBatch.Begin block.
+    /// </summary>
+    public void DrawMonsterDebug(SpriteBatch sb, MonsterInstance monster, Vector2 screenPos, float bodySize)
+    {
+        if (_font is null) return;
+
+        var text = monster.Behavior.ToString();
+        var textSize = _font.MeasureString(text);
+        var scale = Math.Max(0.3f, bodySize * 0.015f);
+        var pos = new Vector2(
+            screenPos.X - textSize.X * scale * 0.5f,
+            screenPos.Y - bodySize * 0.75f);
+        sb.DrawString(_font, text, pos + Vector2.One, Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        sb.DrawString(_font, text, pos, Color.Cyan, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 }

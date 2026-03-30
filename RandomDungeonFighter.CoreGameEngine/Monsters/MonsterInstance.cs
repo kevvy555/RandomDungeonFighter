@@ -36,6 +36,9 @@ public enum AiBehavior
     /// <summary>In melee range and attacking.</summary>
     Attack,
 
+    /// <summary>Recovering stamina after combat — retreating a small distance and waiting before re-engaging.</summary>
+    CombatRecovery,
+
     /// <summary>Searching the area after losing sight of the target (20s duration).</summary>
     Search,
 

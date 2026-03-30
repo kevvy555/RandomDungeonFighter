@@ -224,11 +224,13 @@ public static class CollisionService
     }
 
     /// <summary>
-    /// Resolves monster-vs-corpse collisions. Monsters are pushed away from corpse stacks.
+    /// Resolves monster-vs-corpse collisions. Uses the same logic as player corpse collisions:
+    /// single corpse = walk over (slowed), 2+ stacked corpses = block (push away).
     /// </summary>
     public static void ResolveMonsterCorpseCollisions(
         IReadOnlyList<MonsterInstance> monsters,
-        IReadOnlyList<CorpseEntity> corpses, int depthLevel)
+        IReadOnlyList<CorpseEntity> corpses, int depthLevel,
+        Func<int, int, int, int>? getCorpseStackHeight = null)
     {
         for (var i = 0; i < monsters.Count; i++)
         {
@@ -250,12 +252,20 @@ public static class CollisionService
                 if (distSq >= minDist * minDist || distSq < 0.0001f)
                     continue;
 
+                // Same logic as player: single corpse = allow passage, 2+ stack = block
+                var cTileX = (int)MathF.Round(c.X);
+                var cTileY = (int)MathF.Round(c.Y);
+                var stackHeight = getCorpseStackHeight?.Invoke(cTileX, cTileY, depthLevel) ?? c.StackHeight;
+
+                if (stackHeight < 2)
+                    continue; // Single corpse: allow passage (walk over)
+
                 var dist = MathF.Sqrt(distSq);
                 var overlap = minDist - dist;
                 var nx = dx / dist;
                 var ny = dy / dist;
 
-                // Push monster away from corpse (corpse is immovable)
+                // Push monster away from stacked corpse (corpse is immovable)
                 m.X += nx * overlap;
                 m.Y += ny * overlap;
             }
