@@ -10,6 +10,7 @@
   <Project Path="RandomDungeonFighter.Common/RandomDungeonFighter.Common.csproj" Id="eb27adbe-f6e4-4c45-93bb-e9c75bd587ed" />
   <Project Path="RandomDungeonFighter.CoreGameEngine.IntegrationTests/RandomDungeonFighter.CoreGameEngine.IntegrationTests.csproj" Id="ae285aca-07e4-47f2-9fce-3448644452bb" />
   <Project Path="RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" Id="054601a4-5d11-464f-9192-5b8cdaf552cc" />
+  <Project Path="VeinSimulator/VeinSimulator.csproj" Id="a5f2c7d8-3b1e-4f6a-9c2d-8e0f1b3d5a7c" />
   <Project Path="RandomDungeonFighter.DAL.Tests/RandomDungeonFighter.DAL.Tests.csproj" />
   <Project Path="RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
   <Project Path="RandomDungeonFighter.GraphicsEngine/RandomDungeonFighter.GraphicsEngine.csproj" Id="08dbe74b-d367-4c8d-8c7d-c87fa918355c" />
