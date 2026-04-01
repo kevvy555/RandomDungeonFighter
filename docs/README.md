@@ -26,7 +26,14 @@ This is the **source of truth** for the game's design, architecture, and impleme
 ### Agents
 - Custom AI agents that operate on this documentation are defined in `.github/agents/`.
 - The **Spec Agent** (`spec.agent.md`) manages spec creation, refinement, versioning, and code-analysis.
+- The **Implementation Agent** (`impl.agent.md`) drives feature implementation from spec through to code and spec updates.
+- See `docs/agents-guide.md` for the full user guide on both agents.
 - Agents read spec files as context — keep specs focused and well-structured.
+
+### Implementation Artifacts
+- Each implementation effort gets its own folder under `implementation/active/{feature-slug}/`.
+- Artifacts include: `questions.md`, `clarified-spec.md`, `implementation-plan.md`, `progress.md`, `gap-analysis.md`.
+- On completion, the folder moves to `implementation/completed/{feature-slug}/` as a full implementation trail.
 
 ## Domain Map
 
