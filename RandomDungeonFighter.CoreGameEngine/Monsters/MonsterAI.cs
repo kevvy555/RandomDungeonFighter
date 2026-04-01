@@ -465,6 +465,41 @@ public static class MonsterAI
                 isMoving = true;
             }
         }
+        else if (monster.Behavior == AiBehavior.Chase && monster.DepthLevel == playerDepthLevel)
+        {
+            // Fallback: steer directly toward the last known target when the A* path
+            // is null or already completed. This prevents monsters from freezing between
+            // repath intervals (0.5s) or when collision pushback invalidates waypoints.
+            var fallbackTarget = monster.LastKnownTargetPos ?? (playerX, playerY);
+            var dx = fallbackTarget.X - monster.X;
+            var dy = fallbackTarget.Y - monster.Y;
+            var distSq = dx * dx + dy * dy;
+
+            if (distSq > WaypointReachedSq)
+            {
+                var targetAngle = MathF.Atan2(dx, -dy);
+                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                    TurnSpeedRadiansPerSec * deltaTime);
+
+                var speed = config.SpeedTilesPerSecond * deltaTime;
+                if (monster.Tier == SimulationTier.Reduced)
+                    speed *= 0.5f;
+
+                var dist = MathF.Sqrt(distSq);
+                if (speed >= dist)
+                {
+                    monster.X = fallbackTarget.X;
+                    monster.Y = fallbackTarget.Y;
+                }
+                else
+                {
+                    monster.X += dx / dist * speed;
+                    monster.Y += dy / dist * speed;
+                }
+
+                isMoving = true;
+            }
+        }
 
         // Stamina drain for movement
         if (isMoving)

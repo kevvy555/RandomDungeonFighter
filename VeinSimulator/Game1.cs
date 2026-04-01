@@ -26,12 +26,17 @@ namespace VeinSimulator
 
         private void GoToSimulator()
         {
-            Scene = new SimulatorScene(onVeinSimulator: GoToVeinAnimation);
+            Scene = new SimulatorScene(onVeinSimulator: GoToVeinAnimation, onWaterSimulator: GoToWaterSimulator);
         }
 
         private void GoToVeinAnimation()
         {
             Scene = new VeinAnimationScene(onBack: GoToSimulator);
+        }
+
+        private void GoToWaterSimulator()
+        {
+            Scene = new WaterSimulatorScene(onBack: GoToSimulator);
         }
     }
 }

@@ -8,12 +8,14 @@ namespace VeinSimulator.Scenes
     public class SimulatorScene : Scene
     {
         private readonly Action _onVeinSimulator;
+        private readonly Action _onWaterSimulator;
         private SimulatorMenuRenderer _renderer;
         private MouseState _prevMouseState;
 
-        public SimulatorScene(Action onVeinSimulator)
+        public SimulatorScene(Action onVeinSimulator, Action onWaterSimulator)
         {
             _onVeinSimulator = onVeinSimulator;
+            _onWaterSimulator = onWaterSimulator;
         }
 
         public override void Initialize()
@@ -37,6 +39,8 @@ namespace VeinSimulator.Scenes
             {
                 if (_renderer.IsButtonHovered)
                     _onVeinSimulator?.Invoke();
+                else if (_renderer.IsWaterButtonHovered)
+                    _onWaterSimulator?.Invoke();
             }
 
             _prevMouseState = mouse;
@@ -52,7 +56,9 @@ namespace VeinSimulator.Scenes
         private const float ButtonHeight = 56f;
 
         private RectangleF _buttonBounds;
+        private RectangleF _waterButtonBounds;
         public bool IsButtonHovered { get; private set; }
+        public bool IsWaterButtonHovered { get; private set; }
 
         private static readonly Color BackgroundColor = new(30, 30, 40);
         private static readonly Color ButtonNormal = new(45, 65, 125);
@@ -66,9 +72,14 @@ namespace VeinSimulator.Scenes
         public void UpdateHover(Vector2 mousePos)
         {
             float bx = Screen.Width / 2f - ButtonWidth / 2f;
-            float by = Screen.Height / 2f - ButtonHeight / 2f;
-            _buttonBounds = new RectangleF(bx, by, ButtonWidth, ButtonHeight);
+            float cy = Screen.Height / 2f;
+            float gap = 8f;
+
+            _buttonBounds = new RectangleF(bx, cy - ButtonHeight - gap / 2f, ButtonWidth, ButtonHeight);
+            _waterButtonBounds = new RectangleF(bx, cy + gap / 2f, ButtonWidth, ButtonHeight);
+
             IsButtonHovered = _buttonBounds.Contains(mousePos);
+            IsWaterButtonHovered = _waterButtonBounds.Contains(mousePos);
         }
 
         public override void Render(Batcher batcher, Camera camera)
@@ -78,30 +89,32 @@ namespace VeinSimulator.Scenes
             float cy = Screen.Height / 2f;
 
             // Title
-            string title = "Vein Machine Simulator";
-            batcher.DrawString(font, title, new Vector2(cx - 84, cy - 110), TitleColor);
+            batcher.DrawString(font, "Vein Machine Simulator", new Vector2(cx - 84, cy - 110), TitleColor);
 
             // Subtitle
-            string subtitle = "Select a simulation:";
-            batcher.DrawString(font, subtitle, new Vector2(cx - 64, cy - 80), SubtitleColor);
+            batcher.DrawString(font, "Select a simulation:", new Vector2(cx - 64, cy - 80), SubtitleColor);
 
-            // Button fill (horizontal lines)
+            // Vein Simulator button
             DrawFilledRect(batcher, _buttonBounds, IsButtonHovered ? ButtonHover : ButtonNormal);
+            DrawButtonBorder(batcher, _buttonBounds, IsButtonHovered ? ButtonBorderHover : ButtonBorderNormal);
+            batcher.DrawString(font, "Vein Simulator", new Vector2(cx - 46, _buttonBounds.Y + 20), ButtonTextColor);
 
-            // Button border
-            var borderColor = IsButtonHovered ? ButtonBorderHover : ButtonBorderNormal;
-            float x = _buttonBounds.X, y = _buttonBounds.Y, w = _buttonBounds.Width, h = _buttonBounds.Height;
-            batcher.DrawLine(new Vector2(x, y), new Vector2(x + w, y), borderColor, 2f);
-            batcher.DrawLine(new Vector2(x + w, y), new Vector2(x + w, y + h), borderColor, 2f);
-            batcher.DrawLine(new Vector2(x + w, y + h), new Vector2(x, y + h), borderColor, 2f);
-            batcher.DrawLine(new Vector2(x, y + h), new Vector2(x, y), borderColor, 2f);
-
-            // Button label
-            string label = "Vein Simulator";
-            batcher.DrawString(font, label, new Vector2(cx - 46, cy - 6), ButtonTextColor);
+            // Water Simulator button
+            DrawFilledRect(batcher, _waterButtonBounds, IsWaterButtonHovered ? ButtonHover : ButtonNormal);
+            DrawButtonBorder(batcher, _waterButtonBounds, IsWaterButtonHovered ? ButtonBorderHover : ButtonBorderNormal);
+            batcher.DrawString(font, "Water Simulator", new Vector2(cx - 52, _waterButtonBounds.Y + 20), ButtonTextColor);
 
             // Hint
-            batcher.DrawString(font, "[Esc] Quit", new Vector2(cx - 28, cy + ButtonHeight + 20), SubtitleColor);
+            batcher.DrawString(font, "[Esc] Quit", new Vector2(cx - 28, _waterButtonBounds.Y + ButtonHeight + 20), SubtitleColor);
+        }
+
+        private static void DrawButtonBorder(Batcher batcher, RectangleF bounds, Color color)
+        {
+            float x = bounds.X, y = bounds.Y, w = bounds.Width, h = bounds.Height;
+            batcher.DrawLine(new Vector2(x, y), new Vector2(x + w, y), color, 2f);
+            batcher.DrawLine(new Vector2(x + w, y), new Vector2(x + w, y + h), color, 2f);
+            batcher.DrawLine(new Vector2(x + w, y + h), new Vector2(x, y + h), color, 2f);
+            batcher.DrawLine(new Vector2(x, y + h), new Vector2(x, y), color, 2f);
         }
 
         private static void DrawFilledRect(Batcher batcher, RectangleF rect, Color color)

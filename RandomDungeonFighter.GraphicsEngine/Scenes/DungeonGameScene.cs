@@ -2724,6 +2724,10 @@ public sealed class DungeonGameScene : BaseScene
         if (_monsterService is null || _monsterRenderer is null)
             return;
 
+        // Monsters only exist underground — don't render them on surface or in space.
+        if (!_sessionController.IsUndergroundMode)
+            return;
+
         // Sync ShowBlood flag to renderer
         _monsterRenderer.ShowBlood = _showBlood;
 
