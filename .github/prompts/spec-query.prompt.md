@@ -1,7 +1,6 @@
 ---
 description: "Query the current state and progress of the active specification document."
 agent: "spec"
-tools: [read, search]
 ---
 
 Show the current state of the specification.

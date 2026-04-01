@@ -1,7 +1,6 @@
 ---
 description: "Process answered questions in the current specification document, create a new version, and continue refinement."
 agent: "spec"
-tools: [read, edit, search]
 ---
 
 Process the answers in the current specification document.

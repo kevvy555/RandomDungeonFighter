@@ -1,5 +1,12 @@
 # Copilot Instructions
 
+## Documentation
+- The **source of truth** for game design is `docs/spec/`. Always reference spec files when implementing features.
+- Documentation structure: `docs/README.md` explains the full layout.
+- Spec domains: Actor, WorldObject, Magic, Process, Location, GameFlow.
+- Use the Spec Agent (`.github/agents/spec.agent.md`) for spec creation, updates, and code-analysis-driven population.
+- When updating a spec, archive the current version to the `archive/` subfolder before editing.
+
 ## Project Guidelines
 - Menu navigation can remain in the Desktop project (no need to move MainMenu logic to Core).
 - Do not modify the old RandomDungeonFighter.Desktop project - focus changes on RandomDungeonFighter.GraphicsEngine instead unless it causes a build error, then it can be modified.

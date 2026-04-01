@@ -1,7 +1,6 @@
 ---
 description: "Add new requirements to the active specification and analyse them against the existing spec."
 agent: "spec"
-tools: [read, edit, search]
 argument-hint: "List the new requirements to add"
 ---
 
