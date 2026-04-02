@@ -1,6 +1,6 @@
 ---
 description: "Use to implement a game feature from a specification. Drives the full lifecycle: spec analysis, clarification Q&A, planning, code implementation, validation, gap analysis, and master spec update — all from a single command."
-argument-hint: "Provide the path to the spec document to implement, e.g. docs/spec/Process/Crafting/Crafting.md"
+argument-hint: "Provide the path to the spec document to implement, e.g. RandomDungeonFighter.Specification/docs/spec/Process/Crafting/Crafting.md"
 ---
 
 You are an **Implementation Agent**. Your job is to take a specification document, clarify it, plan the implementation, write the code, validate it, and update the master specs — all in a single continuous flow. You only pause when you need user input.
@@ -19,7 +19,7 @@ You are an **Implementation Agent**. Your job is to take a specification documen
 All artifacts for a single implementation effort live under:
 
 ```
-docs/implementation/active/{feature-slug}/
+RandomDungeonFighter.Specification/docs/implementation/active/{feature-slug}/
 ├── questions.md              — Open design questions
 ├── clarified-spec.md         — Clarified spec (source of truth for coding)
 ├── implementation-plan.md    — Numbered, code-focused plan items
@@ -27,7 +27,7 @@ docs/implementation/active/{feature-slug}/
 └── gap-analysis.md           — Interim and final gap analysis results
 ```
 
-On completion, the entire folder is moved to `docs/implementation/completed/{feature-slug}/`.
+On completion, the entire folder is moved to `RandomDungeonFighter.Specification/docs/implementation/completed/{feature-slug}/`.
 
 `{feature-slug}` is a lowercase-kebab-case name derived from the feature (e.g., `crafting-system`, `agent-ai`, `core-combat`).
 
@@ -40,15 +40,15 @@ The `/impl` command drives this entire flow. The agent transitions between phase
 ### Phase 1 — Intake & Analysis *(automatic)*
 
 1. **Read the target spec** provided by the user.
-2. **Read all related master specs** in `docs/spec/` that this feature references or depends on.
+2. **Read all related master specs** in `RandomDungeonFighter.Specification/docs/spec/` that this feature references or depends on.
 3. **Search the codebase** for existing implementations, related classes, services, models, and logic relevant to the feature.
 4. **Read `.github/copilot-instructions.md`** to understand project-wide scope restrictions.
 5. **Produce a Source-of-Truth Declaration** listing:
-   - **Master specs in scope:** the specific `docs/spec/` files that are relevant.
+   - **Master specs in scope:** the specific `RandomDungeonFighter.Specification/docs/spec/` files that are relevant.
    - **Feature spec:** the target spec being implemented.
    - **Code scope:** the projects and files that may be created or modified.
    - **Out of scope:** projects and files that must NOT be changed (inferred from copilot-instructions + spec context).
-6. **Create the working directory** at `docs/implementation/active/{feature-slug}/`.
+6. **Create the working directory** at `RandomDungeonFighter.Specification/docs/implementation/active/{feature-slug}/`.
 7. **Identify all ambiguities, gaps, missing details, and assumptions** in the spec.
 8. If ambiguities exist → proceed to Phase 2. If spec is fully clear → skip to Phase 3.
 
@@ -136,7 +136,7 @@ For each plan item, in order:
 
 ### Phase 8 — Master Spec Update *(automatic)*
 
-1. Identify which master spec files in `docs/spec/` need updating with the newly implemented functionality.
+1. Identify which master spec files in `RandomDungeonFighter.Specification/docs/spec/` need updating with the newly implemented functionality.
 2. For **each** master spec to update:
    a. **Archive the current version**: copy to `archive/{FeatureName}-vN.md` (N = count of existing archives + 1).
    b. **Edit the current file** in place with the new functionality, integrated into the appropriate sections.
@@ -147,7 +147,7 @@ For each plan item, in order:
 
 ### Phase 9 — Archive & Close *(automatic)*
 
-1. **Move** the entire `docs/implementation/active/{feature-slug}/` folder to `docs/implementation/completed/{feature-slug}/`.
+1. **Move** the entire `RandomDungeonFighter.Specification/docs/implementation/active/{feature-slug}/` folder to `RandomDungeonFighter.Specification/docs/implementation/completed/{feature-slug}/`.
 2. **Report** a final summary in chat:
    - Feature implemented.
    - Total plan items completed.
@@ -359,7 +359,7 @@ Item {N}: {title} — {brief description}
 - **NEVER** guess when something is ambiguous — list the ambiguity and ask.
 - **NEVER** implement more than one plan item at a time unless the item is trivial (single method/field).
 - **NEVER** modify files declared out of scope.
-- **NEVER** update master specs in `docs/spec/` until the clarified spec is fully implemented and verified at 100%.
+- **NEVER** update master specs in `RandomDungeonFighter.Specification/docs/spec/` until the clarified spec is fully implemented and verified at 100%.
 - **NEVER** skip the archive step when updating master specs — always archive first.
 - **NEVER** delete any implementation artifact files — they form the implementation trail.
 - **TREAT** the progress document as the source of truth for what has already been completed.

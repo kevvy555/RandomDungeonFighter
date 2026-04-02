@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Pathfinding;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -57,7 +58,8 @@ public static class MonsterAI
         ref float repathTimer, ref float wanderTimer,
         Random rng,
         IReadOnlyList<MonsterInstance>? allMonsters = null,
-        Func<int, int, bool>? isCorpseBlocking = null)
+        Func<int, int, bool>? isCorpseBlocking = null,
+        DoorManager? doors = null)
     {
         if (monster.State != MonsterState.Alive)
             return;
@@ -75,10 +77,31 @@ public static class MonsterAI
         if (monster.DepthLevel == playerDepthLevel)
         {
             canSeePlayer = CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
-                geometry, absZ, isCorpseBlocking);
+                geometry, absZ, isCorpseBlocking, doors);
         }
 
         // ── 4. State transition and decision making ─────────────────
+
+        // Build door-blocking callbacks for pathfinding (spec 8.1-8.4):
+        // Chase/Search: closed unlocked doors are walkable; locked doors are blocked.
+        // All other states: all closed doors are blocked.
+        Func<int, int, bool>? doorBlockedForChase = doors is null ? isCorpseBlocking : (tx, ty) =>
+        {
+            var d = doors.GetDoorAt(tx, ty, absZ);
+            if (d is null) return isCorpseBlocking?.Invoke(tx, ty) ?? false;
+            if (d.IsLocked) return true; // locked doors always block pathfinding
+            if (d.State == DoorState.Destroyed) return isCorpseBlocking?.Invoke(tx, ty) ?? false;
+            return isCorpseBlocking?.Invoke(tx, ty) ?? false; // unlocked closed doors are walkable
+        };
+        Func<int, int, bool>? doorBlockedForOther = doors is null ? isCorpseBlocking : (tx, ty) =>
+        {
+            var d = doors.GetDoorAt(tx, ty, absZ);
+            if (d is null) return isCorpseBlocking?.Invoke(tx, ty) ?? false;
+            if (d.State != DoorState.Destroyed && doors.IsDoorBlockingMovement(tx, ty, absZ))
+                return true;
+            return isCorpseBlocking?.Invoke(tx, ty) ?? false;
+        };
+
         switch (monster.Behavior)
         {
             case AiBehavior.Idle:
@@ -110,7 +133,7 @@ public static class MonsterAI
                     if (wanderTimer <= 0)
                     {
                         wanderTimer = WanderInterval + (float)(rng.NextDouble() * 2.0);
-                        TryRoomBoundWander(monster, geometry, absZ, rng, isCorpseBlocking);
+                        TryRoomBoundWander(monster, geometry, absZ, rng, isCorpseBlocking, doors);
                     }
 
                     // If path is done, briefly idle then try another wander
@@ -263,11 +286,11 @@ public static class MonsterAI
                                 if (geometry.IsDug(searchX, searchY, absZ))
                                 {
                                     var path = AStarPathfinder.FindPath(
-                                        geometry,
-                                        (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
-                                        searchX, searchY, absZ,
-                                        excludeStairsAndShafts: true,
-                                        isExtraBlocked: isCorpseBlocking);
+                                            geometry,
+                                            (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
+                                            searchX, searchY, absZ,
+                                            excludeStairsAndShafts: true,
+                                            isExtraBlocked: doorBlockedForChase);
                                     monster.CurrentPath = path;
                                     monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
                                 }
@@ -304,6 +327,7 @@ public static class MonsterAI
         // Only repath in Chase state. In Attack state the monster stands still
         // and faces the player — constant re-pathing caused jitter when many
         // monsters crowded around the player.
+
         if (monster.Behavior == AiBehavior.Chase)
         {
             repathTimer -= deltaTime;
@@ -316,7 +340,7 @@ public static class MonsterAI
                     (int)MathF.Round(target.X), (int)MathF.Round(target.Y),
                     absZ,
                     excludeStairsAndShafts: true,
-                    isExtraBlocked: isCorpseBlocking);
+                    isExtraBlocked: doorBlockedForChase);
                 monster.CurrentPath = path;
                 monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
             }
@@ -351,7 +375,7 @@ public static class MonsterAI
                         (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
                         retreatX, retreatY, absZ,
                         excludeStairsAndShafts: true,
-                        isExtraBlocked: isCorpseBlocking);
+                        isExtraBlocked: doorBlockedForOther);
                     monster.CurrentPath = path;
                     monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
                 }
@@ -366,7 +390,7 @@ public static class MonsterAI
                 (int)MathF.Round(monster.OriginRoomCenterY),
                 absZ,
                 excludeStairsAndShafts: true,
-                isExtraBlocked: isCorpseBlocking);
+                isExtraBlocked: doorBlockedForOther);
             monster.CurrentPath = path;
             monster.PathIndex = (path is not null && path.Length > 1) ? 1 : 0;
         }
@@ -384,7 +408,10 @@ public static class MonsterAI
         MonsterInstance monster,
         float playerX, float playerY, int playerDepthLevel,
         float deltaTime,
-        IReadOnlyList<MonsterInstance>? allMonsters = null)
+        IReadOnlyList<MonsterInstance>? allMonsters = null,
+        DoorManager? doors = null,
+        long absZ = 0,
+        CelestialBodyState? digState = null)
     {
         if (monster.State != MonsterState.Alive)
             return false;
@@ -413,6 +440,41 @@ public static class MonsterAI
 
         // ── 7. Movement steering and locomotion ─────────────────────
         var isMoving = false;
+
+        // Door interaction (spec 4.1-4.4): Chase/Search monsters open or attack doors in their path.
+        var isAlertState = monster.Behavior == AiBehavior.Chase || monster.Behavior == AiBehavior.Search;
+        if (isAlertState && doors is not null && monster.CurrentPath is { } checkPath && monster.PathIndex < checkPath.Length)
+        {
+            var nextWp = checkPath[monster.PathIndex];
+            var doorAtWp = doors.GetDoorAt(nextWp.X, nextWp.Y, absZ);
+            if (doorAtWp is not null && doorAtWp.State != DoorState.Destroyed)
+            {
+                if (!doorAtWp.IsLocked && doors.IsDoorBlockingMovement(nextWp.X, nextWp.Y, absZ))
+                {
+                    // Open unlocked door instantly and continue pathing
+                    doors.OpenDoor(doorAtWp.DoorId);
+                }
+                else if (doorAtWp.IsLocked && monster.AttackCooldownRemaining <= 0 &&
+                         monster.StaminaCurrent >= AttackStaminaCost)
+                {
+                    // Attack the locked door (spec 4.2)
+                    var dmg = config.BaseDamage;
+                    doorAtWp.ApplyDamage(dmg);
+                    if (doorAtWp.State == DoorState.Destroyed)
+                    {
+                        doors.DestroyDoor(doorAtWp.DoorId, digState);
+                    }
+                    monster.AttackCooldownRemaining = config.AttackCooldown;
+                    monster.StaminaCurrent = Math.Max(0.0, monster.StaminaCurrent - AttackStaminaCost);
+                    // Face the door while attacking it
+                    var faceDx = nextWp.X - monster.X;
+                    var faceDy = nextWp.Y - monster.Y;
+                    if (faceDx * faceDx + faceDy * faceDy > 0.01f)
+                        monster.FacingAngle = MathF.Atan2(faceDx, -faceDy);
+                    return false; // not attacking the player this frame
+                }
+            }
+        }
 
         // In Attack state, stand still and face the player instead of following
         // a path. This prevents the jittering caused by path-following pushing
@@ -527,6 +589,12 @@ public static class MonsterAI
                     blocked = IsAllyBlocking(monster, playerX, playerY, allMonsters);
                 }
 
+                // Door blocking check: closed doors block melee attacks (spec 7.1)
+                if (!blocked && doors is not null)
+                {
+                    blocked = IsDoorBlockingAttack(monster.X, monster.Y, playerX, playerY, doors, absZ);
+                }
+
                 if (!blocked)
                 {
                     var targetAngle = MathF.Atan2(aDx, -aDy);
@@ -614,15 +682,52 @@ public static class MonsterAI
         return false;
     }
 
+    /// <summary>
+    /// Bresenham door-only LOS check for melee attacks. Returns true if any closed
+    /// door tile lies on the line between attacker and target, blocking the attack.
+    /// Does not require VoxelGeometryState — only checks doors.
+    /// </summary>
+    private static bool IsDoorBlockingAttack(float fromX, float fromY, float toX, float toY,
+        DoorManager doors, long absZ)
+    {
+        var x0 = (int)MathF.Round(fromX);
+        var y0 = (int)MathF.Round(fromY);
+        var x1 = (int)MathF.Round(toX);
+        var y1 = (int)MathF.Round(toY);
+
+        var sdx = Math.Abs(x1 - x0);
+        var sdy = Math.Abs(y1 - y0);
+        var sx = x0 < x1 ? 1 : -1;
+        var sy = y0 < y1 ? 1 : -1;
+        var err = sdx - sdy;
+
+        while (true)
+        {
+            if (x0 == x1 && y0 == y1) break;
+
+            var e2 = err * 2;
+            if (e2 > -sdy) { err -= sdy; x0 += sx; }
+            if (e2 < sdx) { err += sdx; y0 += sy; }
+
+            if (x0 == x1 && y0 == y1) break;
+
+            if (doors.IsDoorBlockingLos(x0, y0, absZ))
+                return true;
+        }
+
+        return false;
+    }
+
     // ── Vision / LOS ────────────────────────────────────────────────
 
     /// <summary>
     /// Checks if the monster can see the given world position, using distance,
     /// forward-arc cone check, and line-of-sight wall occlusion via the voxel geometry.
     /// </summary>
-    internal static bool CanSee(MonsterInstance monster, float targetX, float targetY, float range, float arcDegrees,
+    public static bool CanSee(MonsterInstance monster, float targetX, float targetY, float range, float arcDegrees,
         VoxelGeometryState geometry, long absZ,
-        Func<int, int, bool>? isExtraBlocked = null)
+        Func<int, int, bool>? isExtraBlocked = null,
+        DoorManager? doors = null)
     {
         var dx = targetX - monster.X;
         var dy = targetY - monster.Y;
@@ -640,15 +745,16 @@ public static class MonsterAI
             return false;
 
         // Wall occlusion — Bresenham line (with optional corpse stack blocking)
-        return !IsLosBlocked(monster.X, monster.Y, targetX, targetY, geometry, absZ, isExtraBlocked);
+        return !IsLosBlocked(monster.X, monster.Y, targetX, targetY, geometry, absZ, isExtraBlocked, doors);
     }
 
     /// <summary>
-    /// Bresenham LOS check. Returns true if any solid tile (wall) or blocking corpse stack blocks the line.
+    /// Bresenham LOS check. Returns true if any solid tile (wall), blocking corpse stack, or closed door blocks the line.
     /// </summary>
-    internal static bool IsLosBlocked(float fromX, float fromY, float toX, float toY,
+    public static bool IsLosBlocked(float fromX, float fromY, float toX, float toY,
         VoxelGeometryState geometry, long absZ,
-        Func<int, int, bool>? isExtraBlocked = null)
+        Func<int, int, bool>? isExtraBlocked = null,
+        DoorManager? doors = null)
     {
         var x0 = (int)MathF.Round(fromX);
         var y0 = (int)MathF.Round(fromY);
@@ -678,6 +784,10 @@ public static class MonsterAI
 
             // Corpse stacks ≥ 2 block LOS (spec 2.11.3)
             if (isExtraBlocked is not null && isExtraBlocked(x0, y0))
+                return true;
+
+            // Closed doors block LOS (spec 7.1)
+            if (doors is not null && doors.IsDoorBlockingLos(x0, y0, absZ))
                 return true;
         }
 
@@ -710,7 +820,8 @@ public static class MonsterAI
     /// sets a path to it. Corridor monsters pick a nearby random direction.
     /// </summary>
     private static void TryRoomBoundWander(MonsterInstance monster, VoxelGeometryState geometry, long absZ, Random rng,
-        Func<int, int, bool>? isCorpseBlocking = null)
+        Func<int, int, bool>? isCorpseBlocking = null,
+        DoorManager? doors = null)
     {
         int targetX, targetY;
 
@@ -746,7 +857,13 @@ public static class MonsterAI
             (int)MathF.Round(monster.X), (int)MathF.Round(monster.Y),
             targetX, targetY, absZ,
             excludeStairsAndShafts: true,
-            isExtraBlocked: isCorpseBlocking);
+            isExtraBlocked: doors is null ? isCorpseBlocking : (tx, ty) =>
+            {
+                var d = doors.GetDoorAt(tx, ty, absZ);
+                if (d is not null && d.State != DoorState.Destroyed && doors.IsDoorBlockingMovement(tx, ty, absZ))
+                    return true;
+                return isCorpseBlocking?.Invoke(tx, ty) ?? false;
+            });
 
         if (path is not null)
         {

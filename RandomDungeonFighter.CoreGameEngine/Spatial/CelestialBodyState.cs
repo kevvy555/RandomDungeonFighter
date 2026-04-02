@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -29,6 +30,9 @@ public sealed class CelestialBodyState
 
     /// <summary>Per-voxel annotations â€” directions, markers, structure IDs.</summary>
     public VoxelMetadataState Metadata { get; } = new();
+
+    /// <summary>Interactive door state manager — owns all door instances and their runtime state.</summary>
+    public DoorManager Doors { get; } = new();
 
     /// <summary>
     /// Material composition profile for this celestial body. Controls what rock,

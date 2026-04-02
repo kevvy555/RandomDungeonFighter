@@ -1,5 +1,7 @@
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 using System.Collections.Generic;
@@ -43,6 +45,9 @@ public sealed class DungeonLevelGenerator
     private readonly List<PlacedRoom> _rooms = [];
     private readonly List<PlacedDoor> _doors = [];
 
+    private readonly DoorMaterialConfig _doorMaterials;
+    private DoorLevelConfig _doorLevelConfig = null!;
+
     // Shapes enabled by config
     private readonly List<DungeonRoomShape> _enabledShapes = [];
 
@@ -66,11 +71,14 @@ public sealed class DungeonLevelGenerator
         _minAbsZ = minAbsZ;
         _maxAbsZ = maxAbsZ;
         _zDirection = zDirection;
-        _grid = new PlacementGrid(config.MinimumStructureSpacing);
-        _maxRooms = config.RoomCount;
-        _minRooms = config.MinRoomCount;
 
-        if (config.EnableCircles) _enabledShapes.Add(DungeonRoomShape.Circle);
+        _maxRooms = Math.Max(1, config.RoomCount);
+        _minRooms = Math.Max(0, Math.Min(config.MinRoomCount, _maxRooms));
+
+        _doorMaterials = DoorMaterialConfig.CreateDefault();
+        _grid = new PlacementGrid(config.MinimumStructureSpacing);
+
+        if (config.EnableCircles)
         if (config.EnableSquares) _enabledShapes.Add(DungeonRoomShape.Square);
         if (config.EnableRectangles) _enabledShapes.Add(DungeonRoomShape.Rectangle);
         if (config.EnablePolygons) _enabledShapes.Add(DungeonRoomShape.Polygon);
@@ -92,7 +100,9 @@ public sealed class DungeonLevelGenerator
     /// </param>
     public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true)
     {
-        // Place entrance junction — try the random size first, then fall back
+        _doorLevelConfig = DoorLevelConfig.Roll(_dungeonIndex, _level.Index, _rng);
+
+        // Place entrance junction - try the random size first, then fall back
         // to smaller sizes and nudge inward if the position is near the sphere
         // edge and the footprint doesn't fit.
         var corridorWidth = _rng.Next(
@@ -137,7 +147,7 @@ public sealed class DungeonLevelGenerator
             return;
 
         // Record the confirmed entrance position so EnterUnderground can look it up
-        // directly — only for the actual surface entrance (level 0) so that deeper
+        // directly - only for the actual surface entrance (level 0) so that deeper
         // levels don't overwrite it with their stair landing coordinates.
         if (isSurfaceEntrance)
             _digState.SetDungeonEntrance(_dungeonIndex, ex, ey, _level.AbsZ);
@@ -183,11 +193,13 @@ public sealed class DungeonLevelGenerator
         // If no stair was placed during normal generation, force one on the
         // last room or corridor so the dungeon continues to the next level.
         ForceStairPlacement();
+
+        LockRandomDoors();
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Queue processors
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private void ProcessCorridor(GenerationJob job)
     {
@@ -206,7 +218,7 @@ public sealed class DungeonLevelGenerator
 
         if (placed == null)
         {
-            // Can't place even a 1-tile corridor — place dead end junction
+            // Can't place even a 1-tile corridor - place dead end junction
             TryPlaceJunction(job.AbsX, job.AbsY, corridorWidth, JunctionType.DeadEnd, PlacementGrid.Opposite(job.Direction), job.ParentStructureId, job.GrandparentStructureId);
             return;
         }
@@ -216,7 +228,7 @@ public sealed class DungeonLevelGenerator
         // Place doors along corridor
         PlaceCorridorDoors(corridor);
 
-        // At corridor end: junction or room — unless the stair roll fires
+        // At corridor end: junction or room - unless the stair roll fires
         var (endX, endY) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
         var (nextX, nextY) = Step(endX, endY, corridor.Direction);
 
@@ -239,7 +251,7 @@ public sealed class DungeonLevelGenerator
     {
         if (_roomCount >= _maxRooms)
         {
-            // Max rooms reached — place dead end
+            // Max rooms reached - place dead end
             TryPlaceJunction(job.AbsX, job.AbsY, job.CorridorWidth, JunctionType.DeadEnd, PlacementGrid.Opposite(job.Direction), job.ParentStructureId, job.GrandparentStructureId);
             return;
         }
@@ -293,7 +305,7 @@ public sealed class DungeonLevelGenerator
             }
             else
             {
-                // Room doors → enqueue RoomFromDoor jobs
+                // Room doors -> enqueue RoomFromDoor jobs
                 PlaceRoomDoors(room.Value, job.CorridorWidth);
             }
         }
@@ -358,28 +370,13 @@ public sealed class DungeonLevelGenerator
             upperZ, lowerZ,
             job.CorridorWidth, job.Direction, job.StairOrigin);
 
-        var stairsId = _digState.NextStructureId();
-        StairsOut.Add(new PlacedStairs(
-            stairsId, _dungeonIndex,
-            job.AbsX, job.AbsY,
-            upperZ, lowerZ,
+        StairsOut.Add(new PlacedStairs(0, _dungeonIndex, job.AbsX, job.AbsY,
+            Math.Max(_level.AbsZ, next.AbsZ), Math.Min(_level.AbsZ, next.AbsZ),
             job.CorridorWidth, job.Direction, job.StairOrigin));
-        _digState.RegisterStructure(stairsId, new StructureDisplayInfo($"Stairs ({job.StairOrigin})", [
-            ("Dungeon Index", $"{_dungeonIndex}"),
-            ("Level Index", $"{_level.Index}"),
-            ("Origin", $"{job.StairOrigin}"),
-            ("Width", $"{job.CorridorWidth}"),
-            ("Start", $"({job.AbsX}, {job.AbsY})"),
-            ("Upper Z", $"{upperZ}"),
-            ("Lower Z", $"{lowerZ}"),
-        ]));
 
-        // Register the new level in the layout
-        _layout.Levels.Add(next);
-
-        // Recursively generate the next level from the bottom of the staircase
-        var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(job.Direction);
         var dZ = upperZ - lowerZ;
+        var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(job.Direction);
+        var bottomAbsZ = lowerZ;
         var bottomX = job.AbsX + (long)(dirX * dZ);
         var bottomY = job.AbsY + (long)(dirY * dZ);
         var entranceDir = PlacementGrid.Opposite(job.Direction);
@@ -390,9 +387,9 @@ public sealed class DungeonLevelGenerator
         childGen.Generate(bottomX, bottomY, entranceDir, isSurfaceEntrance: false);
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Structure placement helpers
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private PlacedCorridor? TryPlaceCorridor(
         long startX, long startY, int length, int width, CardinalDirection dir, int parentStructureId = -1, int grandparentStructureId = -1)
@@ -459,23 +456,11 @@ public sealed class DungeonLevelGenerator
         for (var jy = minY; jy <= maxY; jy++)
         for (var jx = minX; jx <= maxX; jx++)
         {
-            // Skip junction/direction on tiles already marked as stairs (e.g. bottom
-            // landing pad of a staircase from the previous level) so the stair
-            // direction is preserved. IsStairs is checked before IsJunction in
-            // rendering, so the junction flag would be hidden anyway.
-            if (!_digState.IsStairs(jx, jy, _level.AbsZ))
-            {
-                _digState.SetJunction(jx, jy, _level.AbsZ, subtype);
-                _digState.SetDirection(jx, jy, _level.AbsZ, (byte)incoming);
-            }
+            _digState.SetJunction(jx, jy, _level.AbsZ, subtype);
             _digState.SetStructureId(jx, jy, _level.AbsZ, id);
-            AssignMaterial(jx, jy, _level.AbsZ);
         }
 
-        // Center tile: direction arrow marker
-        _digState.SetMarker(centerX, centerY, _level.AbsZ, 1);
-
-        // Input marker on the incoming edge
+        // Incoming direction marker on the entry edge
         var (inDx, inDy) = RoomShapeGenerator.DirectionOffset(incoming);
         _digState.SetMarker(centerX + inDx * half, centerY + inDy * half, _level.AbsZ, 2);
 
@@ -558,9 +543,10 @@ public sealed class DungeonLevelGenerator
                 absCells.Add((cx + dx, cy + dy));
 
             // Occupy the full bounding box so that corridors cannot slip
-            // through gaps between footprint cells (e.g. circle corners).
+            // through the gap between footprint cells in concave shapes.
             _grid.Occupy(fMinX, fMinY, fMaxX, fMaxY, id);
             _grid.RegisterParent(id, parentStructureId);
+
             foreach (var (ax, ay) in absCells)
             {
                 _digState.SetRoom(ax, ay, _level.AbsZ);
@@ -596,9 +582,9 @@ public sealed class DungeonLevelGenerator
         return null;
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Door placement
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private void PlaceCorridorDoors(PlacedCorridor corridor)
     {
@@ -653,7 +639,7 @@ public sealed class DungeonLevelGenerator
                 Math.Max(2, _config.MaxDoorWidth + 1));
             doorWidth = Math.Min(doorWidth, corridor.Length);
 
-            var door = TryPlaceDoor(doorAbsX, doorAbsY, doorWidth, side, corridor.Id);
+            var door = TryPlaceDoor(doorAbsX, doorAbsY, doorWidth, PlacementGrid.Opposite(side), corridor.Id);
             if (door == null) continue;
 
             // Try to place a room behind the door immediately.
@@ -753,6 +739,8 @@ public sealed class DungeonLevelGenerator
             ("AbsX", $"{absX}"),
             ("AbsY", $"{absY}"),
         ]));
+
+        CreateDoorInstance(door);
         return door;
     }
 
@@ -779,11 +767,161 @@ public sealed class DungeonLevelGenerator
         _doors.Remove(door);
         _layout.Doors.RemoveAll(d => d.AbsX == door.AbsX && d.AbsY == door.AbsY
                                   && d.LevelIndex == door.LevelIndex && d.DungeonIndex == door.DungeonIndex);
+
+        // Remove the DoorInstance from the manager if one was registered
+        var doorInst = _digState.Doors.AllDoors.FirstOrDefault(d => d.StructureId == door.Id);
+        if (doorInst is not null)
+            _digState.Doors.RemoveDoor(doorInst.DoorId);
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
+    //  Door instance creation and post-generation locking
+    // ──────────────────────────────────────────────────────────────────────────────
+
+    private void CreateDoorInstance(PlacedDoor door)
+    {
+        var material = _doorMaterials.SelectMaterial(_level.Index, _rng);
+        if (material is null) return;
+
+        if (door.Width >= 3)
+        {
+            // Double door: create two paired leaves (spec 1.2)
+            CreateDoubleDoor(door, material);
+            return;
+        }
+
+        // Analyse surrounding tiles to determine swing direction and max angle
+        var analysis = DoorSwingCalculator.AnalyseSwingSpace(
+            door.AbsX, door.AbsY, _level.AbsZ,
+            door.Width, door.FaceDirection, _digState);
+
+        var instance = new DoorInstance(EntityId.New())
+        {
+            StructureId = door.Id,
+            MaterialId = material.MaterialId,
+            AbsX = door.AbsX,
+            AbsY = door.AbsY,
+            AbsZ = _level.AbsZ,
+            Width = door.Width,
+            FaceDirection = door.FaceDirection,
+            HingeSide = _doorLevelConfig.HingeSide,
+            SwingDirection = analysis.SwingDirection,
+            IsTwoWaySwing = _doorLevelConfig.IsTwoWaySwing,
+            MaxSwingDegrees = analysis.MaxSwingDegrees,
+            Durability = material.BaseDurability,
+            MaxDurability = material.BaseDurability,
+            MaterialSurfaceHardness = material.SurfaceHardness,
+        };
+
+        _digState.Doors.AddDoor(instance);
+    }
+
+    /// <summary>
+    /// Creates two paired <see cref="DoorInstance"/> objects for a wide doorway (width 3+).
+    /// Left leaf hinges on the left edge and swings left; right leaf hinges on right
+    /// edge and swings right (symmetric). Each leaf spans half the total width (rounded).
+    /// </summary>
+    private void CreateDoubleDoor(PlacedDoor door, DoorMaterialEntry material)
+    {
+        var leftWidth = door.Width / 2;
+        var rightWidth = door.Width - leftWidth;
+
+        // Perpendicular axis: N/S doors span along X, E/W doors span along Y
+        var (perpX, perpY) = door.FaceDirection is CardinalDirection.North or CardinalDirection.South
+            ? (1, 0) : (0, 1);
+
+        // Left leaf center: offset from door center toward the negative perpendicular side
+        var leftOffsetFromCenter = -(leftWidth / 2 + (door.Width % 2 == 0 ? 0 : 0));
+        var leftCenterX = door.AbsX + perpX * (-(rightWidth + leftWidth / 2 - door.Width / 2));
+        var leftCenterY = door.AbsY + perpY * (-(rightWidth + leftWidth / 2 - door.Width / 2));
+
+        // Simpler approach: compute offset from the original center for each leaf
+        var halfTotal = door.Width / 2;
+        var leftLeafCenter = halfTotal - leftWidth / 2;
+        var rightLeafCenter = halfTotal - rightWidth / 2;
+
+        // Left leaf: positioned at the left side of the doorway
+        var leftAbsX = door.AbsX - perpX * (halfTotal - leftWidth / 2);
+        var leftAbsY = door.AbsY - perpY * (halfTotal - leftWidth / 2);
+
+        // Right leaf: positioned at the right side of the doorway
+        var rightAbsX = door.AbsX + perpX * (halfTotal - rightWidth / 2);
+        var rightAbsY = door.AbsY + perpY * (halfTotal - rightWidth / 2);
+
+        // Analyse surrounding tiles for max swing angle
+        var analysis = DoorSwingCalculator.AnalyseSwingSpace(
+            door.AbsX, door.AbsY, _level.AbsZ,
+            door.Width, door.FaceDirection, _digState);
+
+        var leftId = EntityId.New();
+        var rightId = EntityId.New();
+
+        var leftLeaf = new DoorInstance(leftId)
+        {
+            StructureId = door.Id,
+            MaterialId = material.MaterialId,
+            AbsX = leftAbsX,
+            AbsY = leftAbsY,
+            AbsZ = _level.AbsZ,
+            Width = leftWidth,
+            FaceDirection = door.FaceDirection,
+            HingeSide = _doorLevelConfig.HingeSide,
+            SwingDirection = DoorSwingDirection.Left,
+            IsTwoWaySwing = _doorLevelConfig.IsTwoWaySwing,
+            MaxSwingDegrees = analysis.MaxSwingDegrees,
+            Durability = material.BaseDurability,
+            MaxDurability = material.BaseDurability,
+            MaterialSurfaceHardness = material.SurfaceHardness,
+            IsDoubleLeaf = true,
+            PairedDoorId = rightId,
+        };
+
+        var rightLeaf = new DoorInstance(rightId)
+        {
+            StructureId = door.Id,
+            MaterialId = material.MaterialId,
+            AbsX = rightAbsX,
+            AbsY = rightAbsY,
+            AbsZ = _level.AbsZ,
+            Width = rightWidth,
+            FaceDirection = door.FaceDirection,
+            HingeSide = _doorLevelConfig.HingeSide,
+            SwingDirection = DoorSwingDirection.Right,
+            IsTwoWaySwing = _doorLevelConfig.IsTwoWaySwing,
+            MaxSwingDegrees = analysis.MaxSwingDegrees,
+            Durability = material.BaseDurability,
+            MaxDurability = material.BaseDurability,
+            MaterialSurfaceHardness = material.SurfaceHardness,
+            IsDoubleLeaf = true,
+            PairedDoorId = leftId,
+        };
+
+        _digState.Doors.AddDoor(leftLeaf);
+        _digState.Doors.AddDoor(rightLeaf);
+    }
+
+    private void LockRandomDoors()
+    {
+        if (_config.LockedDoorPercent <= 0) return;
+
+        var allDoors = _digState.Doors.AllDoors.ToList();
+        Shuffle(allDoors, _rng);
+
+        var lockCount = (int)Math.Round(allDoors.Count * _config.LockedDoorPercent / 100.0);
+        for (var i = 0; i < lockCount && i < allDoors.Count; i++)
+        {
+            var door = allDoors[i];
+            door.IsLocked = true;
+
+            // Assign a unique key ID linking this door to its key item (spec 1.4, Item 15 stub).
+            // Full key ItemInstance creation and floor placement is deferred to the full key system.
+            door.LinkedKeyId = EntityId.New();
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Junction type selection (weighted percentages)
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private JunctionType PickJunctionType()
     {
@@ -805,9 +943,9 @@ public sealed class DungeonLevelGenerator
         return JunctionType.DeadEnd;
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Force room placement (to meet MinRoomCount)
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private bool ForceRoomPlacement()
     {
@@ -840,9 +978,9 @@ public sealed class DungeonLevelGenerator
         return false;
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Force stair placement (when queue exhausts without stairs)
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private void ForceStairPlacement()
     {
@@ -869,66 +1007,64 @@ public sealed class DungeonLevelGenerator
         else if (lastCorridor != null)
         {
             var corridor = lastCorridor.Value;
-            var (endX, endY) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
-            anchorX = endX;
-            anchorY = endY;
+            var (ex, ey) = PlacementGrid.CorridorEnd(corridor.StartAbsX, corridor.StartAbsY, corridor.Length, corridor.Direction);
+            anchorX = ex;
+            anchorY = ey;
             anchorDir = corridor.Direction;
             anchorWidth = corridor.Width;
             origin = JunctionType.CorridorToStairsTop;
         }
         else
         {
-            return; // No structures placed at all — nothing to attach stairs to
+            return;
         }
 
-        // Use the same logic as ProcessStairs
         ProcessStairs(new GenerationJob(
             GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
             anchorX, anchorY, anchorDir, anchorWidth, -1, -1,
             StairOrigin: origin));
     }
 
-    // ──────────────────────────────────────────────────────────────
-    //  Validation helpers
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
+    //  Voxel carving helpers
+    // ──────────────────────────────────────────────────────────────────────────────
+
+    private void CarveRect(long minX, long minY, long maxX, long maxY, Action<long, long, long> setter)
+    {
+        for (var cy = minY; cy <= maxY; cy++)
+        for (var cx = minX; cx <= maxX; cx++)
+        {
+            setter(cx, cy, _level.AbsZ);
+            AssignMaterial(cx, cy, _level.AbsZ);
+        }
+    }
 
     private bool IsFootprintValid(long minX, long minY, long maxX, long maxY)
     {
-        // Check that the footprint is within the sphere cross-section
-        var R = _sphere.Radius;
+        var margin = BoundaryMargin;
+        var worldMinX = minX / (double)_segSize;
+        var worldMinY = minY / (double)_segSize;
+        var worldMaxX = maxX / (double)_segSize;
+        var worldMaxY = maxY / (double)_segSize;
         var worldZ = _level.AbsZ / (double)_segSize;
-        var dz = worldZ - _sphere.CenterZ;
-        var xyRadiusSq = R * R - dz * dz;
-        if (xyRadiusSq <= 0) return false;
 
-        // Check corners
-        foreach (var (tx, ty) in new[] { (minX, minY), (maxX, minY), (minX, maxY), (maxX, maxY) })
+        // Check all four corners against sphere boundary
+        foreach (var (wx, wy) in new[] { (worldMinX, worldMinY), (worldMaxX, worldMinY), (worldMinX, worldMaxY), (worldMaxX, worldMaxY) })
         {
-            var worldX = (tx + 0.5) / _segSize;
-            var worldY = (ty + 0.5) / _segSize;
-            var dx = worldX - _sphere.CenterX;
-            var dy = worldY - _sphere.CenterY;
-            if (dx * dx + dy * dy > xyRadiusSq) return false;
-
-            if (!_allocation.IsTileInAllocatedSegment(tx, ty, _level.AbsZ, _segSize))
+            var dx = wx - _sphere.CenterX;
+            var dy = wy - _sphere.CenterY;
+            var dz = worldZ - _sphere.CenterZ;
+            var distSq = dx * dx + dy * dy + dz * dz;
+            var radiusWithMargin = _sphere.Radius - margin / (double)_segSize;
+            if (distSq > radiusWithMargin * radiusWithMargin)
                 return false;
         }
 
         return true;
     }
 
-    private void CarveRect(long minX, long minY, long maxX, long maxY, Action<long, long, long> setter)
-    {
-        for (var y = minY; y <= maxY; y++)
-        for (var x = minX; x <= maxX; x++)
-        {
-            setter(x, y, _level.AbsZ);
-            AssignMaterial(x, y, _level.AbsZ);
-        }
-    }
-
     /// <summary>
-    /// Resolves the natural material for the given voxel position using the body's
+    /// Looks up the surface material at the given tile from the
     /// <see cref="BodyMaterialProfile"/> and assigns it to the dig state.
     /// No-op if no profile is configured.
     /// </summary>
@@ -940,9 +1076,9 @@ public sealed class DungeonLevelGenerator
         _digState.SetMaterialId(absX, absY, absZ, materialId);
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Next-level computation (dynamic Z allocation)
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private const int BoundaryMargin = 4;
 
@@ -986,9 +1122,9 @@ public sealed class DungeonLevelGenerator
         return null;
     }
 
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
     //  Utility
-    // ──────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────────────────────
 
     private static (long X, long Y) Step(long x, long y, CardinalDirection dir)
     {

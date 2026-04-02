@@ -87,6 +87,8 @@ public sealed class CelestialBodyStateDto
     public List<MonsterInstanceDto> Monsters { get; set; } = [];
     public List<CorpseEntityDto> Corpses { get; set; } = [];
     public List<DroppedItemEntityDto> DroppedItems { get; set; } = [];
+    public List<DoorInstanceDto> Doors { get; set; } = [];
+    public List<DoorLevelConfigDto> DoorLevelConfigs { get; set; } = [];
 }
 
 /// <summary>
@@ -284,4 +286,44 @@ public sealed class DroppedItemEntityDto
     public int DepthLevel { get; set; }
     public Guid ItemId { get; set; }
     public string SourceSpeciesId { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Serializable door instance for save/load.
+/// </summary>
+public sealed class DoorInstanceDto
+{
+    public Guid DoorId { get; set; }
+    public int StructureId { get; set; }
+    public long AbsX { get; set; }
+    public long AbsY { get; set; }
+    public long AbsZ { get; set; }
+    public int Width { get; set; }
+    public int FaceDirection { get; set; }
+    public int HingeSide { get; set; }
+    public int SwingDirection { get; set; }
+    public float MaxSwingDegrees { get; set; }
+    public float SwingSpeedDegreesPerSecond { get; set; }
+    public int State { get; set; }
+    public bool IsLocked { get; set; }
+    public float CurrentAngleDegrees { get; set; }
+    public float TargetAngleDegrees { get; set; }
+    public Guid? LinkedKeyId { get; set; }
+    public string MaterialId { get; set; } = string.Empty;
+    public double Durability { get; set; }
+    public double MaxDurability { get; set; }
+    public double MaterialSurfaceHardness { get; set; }
+    public bool IsTwoWaySwing { get; set; }
+}
+
+/// <summary>
+/// Serializable per-level door configuration for save/load.
+/// </summary>
+public sealed class DoorLevelConfigDto
+{
+    public int LevelIndex { get; set; }
+    public int DungeonIndex { get; set; }
+    public int HingeSide { get; set; }
+    public int SwingDirection { get; set; }
+    public bool IsTwoWaySwing { get; set; }
 }

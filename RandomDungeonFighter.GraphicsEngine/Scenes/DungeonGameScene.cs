@@ -8,6 +8,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -467,6 +469,24 @@ public sealed class DungeonGameScene : BaseScene
         }
         if (!popupOpen && _sessionController.IsUndergroundMode)
         {
+            // Door click interaction (Item 10): single left-click on a door tile opens/closes it.
+            if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released
+                && _hoverTile is { } doorClickTile)
+            {
+                var clickedUiDoor = false;
+                if (_hudStage is not null)
+                {
+                    var mp = _hudStage.GetMousePosition();
+                    var sc = _hudStage.ScreenToStageCoordinates(mp);
+                    clickedUiDoor = _hudStage.Hit(sc) is not null;
+                }
+                if (!clickedUiDoor && TryClickDoor(doorClickTile.X, doorClickTile.Y))
+                {
+                    // Door was interacted with — skip dig/attack on this click
+                    _digCooldown = 0.25f;
+                }
+            }
+
             if (mouse.LeftButton == ButtonState.Pressed)
             {
                 _digCooldown -= Time.DeltaTime;
@@ -1035,6 +1055,9 @@ public sealed class DungeonGameScene : BaseScene
 
         DrawFloorHoles(sb, origin, stencilInside);
 
+        if (_sessionController.IsUndergroundMode)
+            DrawDoorInstances(sb, origin);
+
         if (_showPlayer)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
@@ -1150,7 +1173,7 @@ public sealed class DungeonGameScene : BaseScene
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
                         VoxelTileType.Room      => new Color(30, 160, 60),
                         VoxelTileType.Corridor  => new Color(100, 180, 220),
-                        VoxelTileType.Door      => new Color(160, 100, 40),
+                        VoxelTileType.Door      => new Color(100, 180, 220), // same as Corridor
                         VoxelTileType.JunctionCross => new Color(255, 105, 180),
                         VoxelTileType.JunctionT     => new Color(255, 220, 50),
                         VoxelTileType.JunctionRight => new Color(255, 140, 0),
@@ -1270,6 +1293,9 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         sb.End();
+
+        if (underground)
+            DrawDoorInstances(sb, origin);
 
         if (_useContours && _contour is not null)
         {
@@ -1988,7 +2014,7 @@ public sealed class DungeonGameScene : BaseScene
                         VoxelTileType.Shaft     => new Color(220, 50, 50),
                         VoxelTileType.Room      => new Color(30, 160, 60),
                         VoxelTileType.Corridor  => new Color(100, 180, 220),
-                        VoxelTileType.Door      => new Color(160, 100, 40),
+                        VoxelTileType.Door      => new Color(100, 180, 220), // same as Corridor
                         VoxelTileType.JunctionCross => new Color(255, 105, 180),
                         VoxelTileType.JunctionT     => new Color(255, 220, 50),
                         VoxelTileType.JunctionRight => new Color(255, 140, 0),
@@ -2272,11 +2298,15 @@ public sealed class DungeonGameScene : BaseScene
 
             case VoxelTileType.Door:
             {
-                var tex = _doorTex;
+                // Door tile renders as corridor floor — the door object sprite
+                // is drawn separately by DrawDoorInstances.
+                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY);
                 if (tex is not null)
                     sb.Draw(tex, r, Color.White);
+                else if (_floorTex is not null)
+                    sb.Draw(_floorTex, r, Color.White);
                 else if (_px is not null)
-                    sb.Draw(_px, r, new Color(160, 100, 40));
+                    sb.Draw(_px, r, new Color(100, 180, 220));
                 break;
             }
 
@@ -2491,7 +2521,7 @@ public sealed class DungeonGameScene : BaseScene
             VoxelTileType.Stairs => "Stairs (image)",
             VoxelTileType.Room => "Green",
             VoxelTileType.Corridor => "Blue",
-            VoxelTileType.Door => "Brown",
+            VoxelTileType.Door => "Doorway (Blue)",
             VoxelTileType.JunctionCross => "Pink",
             VoxelTileType.JunctionT => "Yellow",
             VoxelTileType.JunctionRight => "Orange",
@@ -3330,6 +3360,111 @@ public sealed class DungeonGameScene : BaseScene
         return TryLoadTexture("Images/Characters/HeadAndShoulders");
     }
 
+    /// <summary>
+    /// Renders all active DoorInstance objects in the current dig state with swing rotation.
+    /// In debug (non-game-graphics) mode, draws colored rectangles.
+    /// In game-graphics mode, draws the door texture rotated around the hinge point.
+    /// </summary>
+    private void DrawDoorInstances(SpriteBatch sb, Vector2 origin)
+    {
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var absZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var segOffsetX = seg.SegX * segSize;
+        var segOffsetY = seg.SegY * segSize;
+
+        if (_px is null) return;
+
+        sb.Begin(samplerState: TileSamplerState);
+        foreach (var door in digState.Doors.AllDoors)
+        {
+            // Convert absolute position to screen position
+            var localX = (float)(door.AbsX - segOffsetX);
+            var localY = (float)(door.AbsY - segOffsetY);
+            var screenX = origin.X + localX * _tileSize;
+            var screenY = origin.Y + localY * _tileSize;
+
+            // Destroyed doors: draw gray outline in debug mode only (spec 9.6)
+            if (door.State == DoorState.Destroyed)
+            {
+                if (!_useGameGraphics && _px is not null)
+                {
+                    var r = new Rectangle(
+                        (int)screenX, (int)screenY,
+                        (int)(_tileSize * door.Width), (int)(_tileSize * 0.25f));
+                    var outlineColor = new Color(128, 128, 128, 100); // gray, semi-transparent
+                    // Draw outline (top, bottom, left, right edges)
+                    sb.Draw(_px, new Rectangle(r.X, r.Y, r.Width, 1), outlineColor);
+                    sb.Draw(_px, new Rectangle(r.X, r.Bottom - 1, r.Width, 1), outlineColor);
+                    sb.Draw(_px, new Rectangle(r.X, r.Y, 1, r.Height), outlineColor);
+                    sb.Draw(_px, new Rectangle(r.Right - 1, r.Y, 1, r.Height), outlineColor);
+                }
+                continue;
+            }
+
+            if (_useGameGraphics && _doorTex is not null)
+            {
+                // GetHingePosition returns integer tile indices. Two offsets needed:
+                //  Depth axis (|fn|=1): (|fn|-fn)*0.5 ? room-side edge of door tile.
+                //  Span axis  (fn=0):  max(0,fny) / max(0,-fnx) compensates for South/West
+                //   where the closed panel extends in the negative direction.
+                var (hingeAbsX, hingeAbsY) = DoorSwingCalculator.GetHingePosition(door);
+                var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
+                var afnx = System.Math.Abs(fnx);
+                var afny = System.Math.Abs(fny);
+                var hingeLocalX = (float)(hingeAbsX - segOffsetX) + (afnx - fnx) * 0.5f + System.Math.Max(0, fny);
+                var hingeLocalY = (float)(hingeAbsY - segOffsetY) + (afny - fny) * 0.5f + System.Math.Max(0, -fnx);
+                var hingeScreenX = origin.X + hingeLocalX * _tileSize;
+                var hingeScreenY = origin.Y + hingeLocalY * _tileSize;
+
+                var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
+                var doorWidthPx = door.Width * _tileSize;
+                var doorHeightPx = _tileSize * 0.25f; // 25% of tile — thin panel
+
+                // Offset from hinge to sprite origin — center the thin panel on the hinge line
+                var spriteOrigin = new Vector2(0f, _doorTex.Height * 0.5f);
+                var destRect = new Rectangle(
+                    (int)hingeScreenX, (int)hingeScreenY,
+                    (int)doorWidthPx, (int)doorHeightPx);
+
+                sb.Draw(_doorTex, destRect, null, Color.White, rotation, spriteOrigin,
+                    SpriteEffects.None, 0f);
+            }
+            else if (_px is not null)
+            {
+                // Debug: colored rectangle — thin door panel (25% of tile)
+                var debugColor = door.State == DoorState.Open || door.State == DoorState.Opening
+                    ? new Color(30, 160, 60)      // green = open
+                    : door.IsLocked
+                        ? new Color(200, 40, 40)  // red = locked
+                        : new Color(160, 100, 40); // brown = closed unlocked
+
+                // Debug: hinge at room-side edge with span-axis compensation.
+                var (dhx, dhy) = DoorSwingCalculator.GetHingePosition(door);
+                var (dfnx, dfny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
+                var adfnx = System.Math.Abs(dfnx);
+                var adfny = System.Math.Abs(dfny);
+                var dhLocalX = (float)(dhx - segOffsetX) + (adfnx - dfnx) * 0.5f + System.Math.Max(0, dfny);
+                var dhLocalY = (float)(dhy - segOffsetY) + (adfny - dfny) * 0.5f + System.Math.Max(0, -dfnx);
+                var dhScreenX = origin.X + dhLocalX * _tileSize;
+                var dhScreenY = origin.Y + dhLocalY * _tileSize;
+                var dRotation = DoorSwingCalculator.GetRenderRotationRadians(door);
+                var dWidthPx = door.Width * _tileSize;
+                var dHeightPx = _tileSize * 0.25f;
+                var dSpriteOrigin = new Vector2(0f, 0.5f); // half of 1px pixel texture
+                var dDestRect = new Rectangle(
+                    (int)dhScreenX, (int)dhScreenY,
+                    (int)dWidthPx, (int)dHeightPx);
+                sb.Draw(_px, dDestRect, null, debugColor, dRotation, dSpriteOrigin,
+                    SpriteEffects.None, 0f);
+            }
+        }
+        sb.End();
+    }
+
     private void DrawDoorOverlays(SpriteBatch sb, Vector2 origin, DepthStencilState? stencilState = null)
     {
         if (_doorTex is null && _doorOpenTex is null)
@@ -3900,6 +4035,126 @@ public sealed class DungeonGameScene : BaseScene
                 // Fallback: orange-red square for unresolvable weapon
                 sb.Draw(_px, rect, Color.OrangeRed);
             }
+        }
+    }
+
+    /// <summary>
+    /// Handles a left-click on or near a door panel: open/close/unlock based on door state and player inventory.
+    /// Uses point-vs-panel distance so the player can click the actual visible door panel even when
+    /// it has swung away from the doorway tile.
+    /// Returns true if a door was found and interacted with (to suppress attack on the same click).
+    /// </summary>
+    private bool TryClickDoor(int tileX, int tileY)
+    {
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var absZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var absX = seg.SegX * segSize + tileX + 0.5f;
+        var absY = seg.SegY * segSize + tileY + 0.5f;
+
+        // Try to find a door panel near the click point (works even when the door has swung open)
+        var door = digState.Doors.GetDoorNearPoint(absX, absY, absZ);
+
+        // Fallback: check the tile-based spatial index (for closed doors that sit on the tile)
+        door ??= digState.Doors.GetDoorAt(
+            seg.SegX * segSize + tileX,
+            seg.SegY * segSize + tileY,
+            absZ);
+
+        if (door is null || door.State == DoorState.Destroyed) return false;
+
+        if (door.IsLocked)
+        {
+            // Check inventory for matching key
+            if (door.LinkedKeyId is { } keyId)
+            {
+                var character = _characterService.GetCurrentCharacter();
+                 var hasKey = character is not null &&
+                             _characterService.ItemStorage?.GetItem(keyId) is not null;
+                if (hasKey)
+                {
+                    digState.Doors.UnlockDoor(door.DoorId, keyId);
+                    _characterService.ItemStorage!.RemoveItem(keyId);
+                    _floatingTexts.Add(new FloatingText
+                    {
+                        Text = "Door unlocked",
+                        Position = new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                        Lifetime = 1.5f,
+                        DriftLeft = false
+                    });
+                }
+                else
+                {
+                    // No matching key — attack the locked door (spec 5.3)
+                    AttackDoor(door, digState);
+                }
+            }
+            else
+            {
+                // No linked key — attack the locked door (spec 5.3)
+                AttackDoor(door, digState);
+            }
+            return true;
+        }
+
+        if (door.State == DoorState.Closed || door.State == DoorState.Closing)
+            digState.Doors.OpenDoor(door.DoorId);
+        else if (door.State == DoorState.Open || door.State == DoorState.Opening)
+            digState.Doors.CloseDoor(door.DoorId);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Deals weapon damage to a door (spec 5.3). Shows floating damage text.
+    /// If the door is destroyed, clears door tiles and spawns a material drop.
+    /// </summary>
+    private void AttackDoor(DoorInstance door, CelestialBodyState digState)
+    {
+        var swing = ResolveMiningSwing();
+        if (!swing.HasWeapon || swing.Damage <= 0)
+        {
+            ShowNoWeaponMessage();
+            return;
+        }
+
+        var dealt = door.ApplyDamage(swing.Damage);
+
+        _floatingTexts.Add(new FloatingText
+        {
+            Text = $"-{dealt:F0}",
+            Position = new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+            Lifetime = 1.0f,
+            DriftLeft = false
+        });
+
+        if (door.State == DoorState.Destroyed)
+        {
+            var materialId = digState.Doors.DestroyDoor(door.DoorId, digState);
+
+            // Yield door material to player inventory (spec 5.2)
+            if (materialId.HasValue && _definitionStore is not null)
+            {
+                try
+                {
+                    var mat = MaterialInstanceAdapter.CreateRawInstance(
+                        materialId.Value, quantity: 1.0, _definitionStore);
+                    var stack = MaterialInstanceAdapter.InstanceToStack(mat);
+                    _characterService.AddMaterialToCurrentCharacter(stack);
+                }
+                catch { /* Material definition not found — skip yield */ }
+            }
+
+            _floatingTexts.Add(new FloatingText
+            {
+                Text = "Door destroyed",
+                Position = new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize * 1.5f),
+                Lifetime = 1.5f,
+                DriftLeft = false
+            });
         }
     }
 
@@ -4577,6 +4832,102 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Creates key <see cref="ItemInstance"/> objects for each locked door on the given level
+    /// and places them as <see cref="DroppedItemEntity"/> floor drops in random rooms (spec 1.4).
+    /// Called once per level on first visit (not on restore from save).
+    /// </summary>
+    private void SpawnKeysForLevel(CelestialBodyState digState, SphereDungeonLayout layout, int depthLevel)
+    {
+        if (_monsterService is null) return;
+
+        var lockedDoors = new List<DoorInstance>();
+        foreach (var door in digState.Doors.AllDoors)
+        {
+            if (!door.IsLocked || !door.LinkedKeyId.HasValue) continue;
+            var doorLevel = layout.ResolveLevelIndex(door.AbsZ);
+            if (doorLevel == depthLevel)
+                lockedDoors.Add(door);
+        }
+
+        if (lockedDoors.Count == 0) return;
+
+        // Gather rooms on this level for key placement
+        var levelRooms = new List<SphereDungeonLayout.RoomInfo>();
+        foreach (var room in layout.Rooms)
+        {
+            if (room.LevelIndex == depthLevel)
+                levelRooms.Add(room);
+        }
+
+        var rng = new System.Random(depthLevel * 7919 + Environment.TickCount);
+
+        foreach (var door in lockedDoors)
+        {
+            var keyId = door.LinkedKeyId!.Value;
+
+            // Skip if this key was already created (e.g. by a previous session that persisted)
+            if (_characterService.ItemStorage.GetItem(keyId) is not null)
+                continue;
+
+            // Create a minimal key ItemInstance
+            var rootPartId = EntityId.New();
+            var keyItem = new ItemInstance(
+                new SchemaVersion(1),
+                new DefinitionVersion("1.0"),
+                keyId,
+                rootPartId)
+            {
+                Name = "Dungeon Key",
+                LifecycleState = ItemLifecycleState.Finalized
+            };
+            keyItem.Tags.Add("key");
+
+            var keyPart = new PartInstance(
+                rootPartId,
+                new DefinitionId("key"),
+                new DefinitionId("mat_iron"),
+                mq: 50,
+                aq: 50,
+                new Transform2D(0, 0, 0, 1, 1),
+                new DurabilityState(1.0),
+                new InstabilityState(0));
+            keyItem.Parts[rootPartId] = keyPart;
+
+            _characterService.ItemStorage.StoreItem(keyItem);
+
+            // Place the key as a floor drop in a random room on this level
+            float dropX, dropY;
+            if (levelRooms.Count > 0)
+            {
+                var room = levelRooms[rng.Next(levelRooms.Count)];
+                // Random offset within the room radius
+                var offsetX = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                var offsetY = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                dropX = room.CenterAbsX + offsetX;
+                dropY = room.CenterAbsY + offsetY;
+            }
+            else
+            {
+                // Fallback: place near the door itself
+                dropX = door.AbsX + rng.Next(-3, 4);
+                dropY = door.AbsY + rng.Next(-3, 4);
+            }
+
+            _monsterService.LoadDroppedItems(new[]
+            {
+                new CoreGameEngine.Monsters.DroppedItemEntity
+                {
+                    X = dropX,
+                    Y = dropY,
+                    DepthLevel = depthLevel,
+                    ItemId = keyId,
+                    SourceSpeciesId = "key"
+                }
+            });
+        }
+    }
+
+    /// <summary>
     /// If the current dig state contains previously saved monsters, loads them into
     /// <see cref="_monsterService"/> and re-attaches their <see cref="MonsterConfig"/>
     /// reference by matching <see cref="MonsterInstance.SpeciesId"/>.
@@ -4638,12 +4989,14 @@ public sealed class DungeonGameScene : BaseScene
         var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
         if (depthLevel < 0) return;
 
-        // Wire entity collision callback for player?monster and player?corpse interactions
+        // Wire entity collision callback for player?monster, player?corpse, and player?door-panel
         var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
         var segOffsetX = (float)(seg.SegX * segSize);
         var segOffsetY = (float)(seg.SegY * segSize);
+        var doorInstances = digState?.Doors.AllDoors;
         _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
-            playerStrength, depthLevel, segOffsetX, segOffsetY);
+            playerStrength, depthLevel, segOffsetX, segOffsetY,
+            doorInstances, playerAbsZ);
 
         // Spawn monsters for this depth level if we haven't already
         if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel)
@@ -4654,7 +5007,13 @@ public sealed class DungeonGameScene : BaseScene
             // Try restoring previously saved monsters; only spawn fresh ones
             // if nothing was restored (first visit to this level).
             if (!RestoreMonstersFromDigState())
+            {
                 _monsterService.SpawnForLevel(layout.Rooms, layout.Corridors, depthLevel);
+
+                // Create key items for locked doors on this level (spec 1.4).
+                // Keys are placed as floor drops in random rooms on the same level.
+                SpawnKeysForLevel(digState, layout, depthLevel);
+            }
 
             // Ensure all species have their sprites loaded
             if (_monsterRenderer is not null)
@@ -4673,7 +5032,9 @@ public sealed class DungeonGameScene : BaseScene
             deltaTime,
             digState.Geometry,
             playerAbsZ,
-            playerRadius: 0.35f, playerStrength: playerStrength);
+            playerRadius: 0.35f, playerStrength: playerStrength,
+            doors: digState.Doors,
+            digState: digState);
 
         // Apply attack damage to player
         if (attackers.Count > 0)
@@ -4770,6 +5131,12 @@ public sealed class DungeonGameScene : BaseScene
         if (hit is null) return;
 
         var (monster, dealt) = hit.Value;
+
+        // Block attacks through closed doors (spec 7.1)
+        if (digState.Doors is not null &&
+            MonsterAI.IsLosBlocked(playerAbsX, playerAbsY, monster.X, monster.Y,
+                digState.Geometry, playerAbsZ, doors: digState.Doors))
+            return;
 
         // Set the monster's attack swing so the hit is visually obvious
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);

@@ -1,5 +1,6 @@
 using System;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -195,6 +196,10 @@ public sealed class GameSessionController
 
     private float _stairTransitionCooldown;
     private const float StairTransitionCooldownSecs = 0.15f;
+
+    // Door push-to-open tracking
+    private EntityId? _pushingDoorId;
+    private float _pushAccumulator;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null)
     {
@@ -469,6 +474,18 @@ public sealed class GameSessionController
                 // Normal movement
                 var prevSegment = World.Player.Position.Segment;
                 CharacterMovement.Step(World, input, FacingAngle, effectiveSpeed, deltaSeconds);
+
+                // Door push-to-open: check if player is walking into a closed door
+                UpdateDoorPush(input, deltaSeconds);
+
+                // Advance door swing animations (Opening?Open, Closing?Closed)
+                var doorDigState = CurrentDigState;
+                if (doorDigState is not null)
+                {
+                    doorDigState.Doors.UpdateSwingAnimations(deltaSeconds);
+                    // Door panel collision is now handled at Layer 3 (CollisionService),
+                    // so door angle changes no longer require density map rebuilds.
+                }
 
                 // Stamina drain for walking/running
                 if (isMoving)
@@ -1022,7 +1039,18 @@ public sealed class GameSessionController
                             tileType = VoxelTileType.Floor;
                         else
                             tileType = VoxelTileType.Rock;
-                        map.At(x, y) = tileType == VoxelTileType.Rock ? 1f : -1f;
+                        float density;
+                        if (tileType == VoxelTileType.Rock)
+                            density = 1f;
+                        else
+                        {
+                            // All non-rock tiles (including Door) are walkable floor.
+                            // Door panel collision is handled at Layer 3 (circle-vs-line-segment
+                            // in CollisionService.ResolvePlayerDoorPanelCollisions) so the
+                            // density map no longer needs to bake door panel positions.
+                            density = -1f;
+                        }
+                        map.At(x, y) = density;
                         map.AtType(x, y) = (byte)tileType;
                         map.AtDirection(x, y) = digState.GetDirection(absX, absY, absZ);
                         map.AtMarker(x, y) = digState.GetMarker(absX, absY, absZ);
@@ -1697,6 +1725,86 @@ public sealed class GameSessionController
     /// After transitioning the player is snapped to the hit tile's centre so they
     /// start on the first walkable tile of the new tread.
     /// </summary>
+    /// <summary>
+    /// Detects when the player is walking into a closed unlocked door and
+    /// applies push-to-open: accumulates push distance and maps it to a swing
+    /// angle via <see cref="DoorSwingCalculator.PushDistanceToAngle"/>.
+    /// When the player stops pushing, the door holds at its current angle.
+    /// <para>
+    /// For one-way doors, push-to-open only works from the face side (the side
+    /// the door swings toward). From the other side the door acts as a wall.
+    /// For two-way doors, the door swings away from the player regardless of
+    /// which side they push from.
+    /// </para>
+    /// </summary>
+    private void UpdateDoorPush(InputState input, float deltaSeconds)
+    {
+        if (!_undergroundMode) return;
+
+        var digState = CurrentDigState;
+        if (digState is null) return;
+
+        var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
+        if (!isMoving)
+        {
+            _pushingDoorId = null;
+            _pushAccumulator = 0f;
+            return;
+        }
+
+        var size = Session.Config.SegmentSizeTiles;
+        var seg = World.Player.Position.Segment;
+        var px = (int)MathF.Floor(World.Player.X);
+        var py = (int)MathF.Floor(World.Player.Y);
+        var absX = seg.SegX * size + px;
+        var absY = seg.SegY * size + py;
+        var absZ = (long)Math.Round(_zSliceZ * size);
+
+        // Compute the tile one step ahead in the facing direction
+        var facingTileX = absX + (long)MathF.Round(MathF.Sin(FacingAngle));
+        var facingTileY = absY + (long)MathF.Round(-MathF.Cos(FacingAngle));
+
+        var door = digState.Doors.GetDoorAt(facingTileX, facingTileY, absZ);
+
+        if (door is null || door.IsLocked || !door.IsAlive)
+        {
+            _pushingDoorId = null;
+            _pushAccumulator = 0f;
+            return;
+        }
+
+        // Check if the player can push from this side (one-way vs two-way)
+        if (!DoorSwingCalculator.CanPushFrom(door, absX, absY, out var effectiveSwing))
+        {
+            // One-way door from the wrong side — cannot push open
+            _pushingDoorId = null;
+            _pushAccumulator = 0f;
+            return;
+        }
+
+        // For two-way doors starting from closed, update the swing direction
+        // so the door swings away from the player
+        if (door.IsTwoWaySwing && door.CurrentAngleDegrees < 0.5f && door.SwingDirection != effectiveSwing)
+        {
+            door.SwingDirection = effectiveSwing;
+        }
+
+        // New door contact — reset accumulator
+        if (_pushingDoorId != door.DoorId)
+        {
+            _pushingDoorId = door.DoorId;
+            _pushAccumulator = door.CurrentAngleDegrees > 0f
+                ? DoorSwingCalculator.PushDistanceToAngle(door.CurrentAngleDegrees, door.MaxSwingDegrees)
+                : 0f;
+        }
+
+        var speed = SpeedTilesPerSecond * deltaSeconds;
+        _pushAccumulator += speed;
+
+        var targetAngle = DoorSwingCalculator.PushDistanceToAngle(_pushAccumulator, door.MaxSwingDegrees);
+        digState.Doors.SetDoorAngle(door.DoorId, targetAngle);
+    }
+
     private bool TryStairTransition(InputState input)
     {
         if (!_undergroundMode) return false;

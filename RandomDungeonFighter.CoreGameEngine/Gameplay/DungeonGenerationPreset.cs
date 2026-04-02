@@ -60,6 +60,7 @@ public sealed class DungeonGenerationPreset
     public int MinDoorWidth { get; set; } = 1;
     public int MaxDoorWidth { get; set; } = 3;
     public int MinimumDoorSpacing { get; set; } = 3;
+    public int LockedDoorPercent { get; set; } = 15;
 
     // Polygon room parameters
     public int MinPolygonVertices { get; set; } = 5;

@@ -162,6 +162,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private FineSlider _minDoorWidthSlider;
     private FineSlider _maxDoorWidthSlider;
     private FineSlider _minDoorSpacingSlider;
+    private FineSlider _lockedDoorPercentSlider;
     private Label _minDoorsPerCorridorValue;
     private Label _maxDoorsPerCorridorValue;
     private Label _minDoorsPerRoomValue;
@@ -169,6 +170,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _minDoorWidthValue;
     private Label _maxDoorWidthValue;
     private Label _minDoorSpacingValue;
+    private Label _lockedDoorPercentValue;
 
     // Polygon parameter sliders and labels
     private FineSlider _minPolygonVerticesSlider;
@@ -759,6 +761,8 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMaxDoorWidth((int)v), out _maxDoorWidthValue, out _maxDoorWidthSlider);
         AddSliderRow(box, sliderStyle, "Door Spacing", _controller.MinimumDoorSpacing, _controller.MinimumDoorSpacingMin, _controller.MinimumDoorSpacingMax,
             v => _controller.SetMinimumDoorSpacing((int)v), out _minDoorSpacingValue, out _minDoorSpacingSlider);
+        AddSliderRow(box, sliderStyle, "Locked Doors %", _controller.LockedDoorPercent, _controller.LockedDoorPercentMin, _controller.LockedDoorPercentMax,
+            v => _controller.SetLockedDoorPercent((int)v), out _lockedDoorPercentValue, out _lockedDoorPercentSlider);
 
         box.Row().SetPadTop(10);
 
@@ -1520,6 +1524,7 @@ public sealed class DungeonGenerationScene : BaseScene
         _minDoorWidthSlider?.SetValue(preset.MinDoorWidth);
         _maxDoorWidthSlider?.SetValue(preset.MaxDoorWidth);
         _minDoorSpacingSlider?.SetValue(preset.MinimumDoorSpacing);
+        _lockedDoorPercentSlider?.SetValue(preset.LockedDoorPercent);
         _minPolygonVerticesSlider?.SetValue(preset.MinPolygonVertices);
         _maxPolygonVerticesSlider?.SetValue(preset.MaxPolygonVertices);
         _minStructureSpacingSlider?.SetValue(preset.MinimumStructureSpacing);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -310,5 +311,163 @@ public static class CollisionService
             m.X += nx * monsterPush;
             m.Y += ny * monsterPush;
         }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Door panel collision (circle vs line-segment)
+    // ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Half-thickness of the door panel in tile units (25% of a tile = 0.125 each side).
+    /// </summary>
+    public const float DoorPanelHalfThickness = 0.125f;
+
+    /// <summary>
+    /// Resolves player-vs-door-panel collisions using circle-vs-line-segment tests.
+    /// The door panel is modelled as a thin line segment from the hinge edge outward,
+    /// centered on the doorway's depth axis, with a small half-thickness (25% of a tile).
+    /// Adjusts <paramref name="playerX"/> and <paramref name="playerY"/> in place,
+    /// pushing the player out of any overlapping door panels.
+    /// </summary>
+    public static void ResolvePlayerDoorPanelCollisions(
+        ref float playerX, ref float playerY,
+        float playerRadius,
+        IReadOnlyCollection<DoorInstance> doors, long absZ)
+    {
+        // Effective collision distance = player radius + door panel half-thickness
+        var effectiveRadius = playerRadius + DoorPanelHalfThickness;
+
+        foreach (var door in doors)
+        {
+            if (!door.IsAlive || door.AbsZ != absZ)
+                continue;
+            if (door.State == DoorState.Destroyed)
+                continue;
+
+            ComputeDoorSegment(door, out var segAx, out var segAy, out var segBx, out var segBy);
+
+            // Circle-vs-line-segment: find closest point on segment to player
+            var ex = segBx - segAx;
+            var ey = segBy - segAy;
+            var fx = playerX - segAx;
+            var fy = playerY - segAy;
+
+            var segLenSq = ex * ex + ey * ey;
+            if (segLenSq < 0.0001f)
+                continue;
+
+            var t = (fx * ex + fy * ey) / segLenSq;
+            t = Math.Clamp(t, 0f, 1f);
+
+            var closestX = segAx + t * ex;
+            var closestY = segAy + t * ey;
+
+            var dx = playerX - closestX;
+            var dy = playerY - closestY;
+            var distSq = dx * dx + dy * dy;
+
+            if (distSq >= effectiveRadius * effectiveRadius || distSq < 0.0001f)
+                continue;
+
+            // Player is overlapping the door panel — push out
+            var dist = MathF.Sqrt(distSq);
+            var overlap = effectiveRadius - dist;
+            var nx = dx / dist;
+            var ny = dy / dist;
+
+            playerX += nx * overlap;
+            playerY += ny * overlap;
+        }
+    }
+
+    /// <summary>
+    /// Resolves monster-vs-door-panel collisions using circle-vs-line-segment tests.
+    /// Pushes monsters out of overlapping door panels (same geometry as player collision).
+    /// </summary>
+    public static void ResolveMonsterDoorPanelCollisions(
+        IReadOnlyList<MonsterInstance> monsters,
+        IReadOnlyCollection<DoorInstance> doors,
+        int depthLevel, long absZ)
+    {
+        foreach (var door in doors)
+        {
+            if (!door.IsAlive || door.AbsZ != absZ)
+                continue;
+            if (door.State == DoorState.Destroyed)
+                continue;
+
+            ComputeDoorSegment(door, out var segAx, out var segAy, out var segBx, out var segBy);
+
+            var ex = segBx - segAx;
+            var ey = segBy - segAy;
+            var segLenSq = ex * ex + ey * ey;
+            if (segLenSq < 0.0001f)
+                continue;
+
+            for (var i = 0; i < monsters.Count; i++)
+            {
+                var m = monsters[i];
+                if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel)
+                    continue;
+
+                var effectiveRadius = m.CollisionRadius + DoorPanelHalfThickness;
+
+                var fx = m.X - segAx;
+                var fy = m.Y - segAy;
+
+                var t = (fx * ex + fy * ey) / segLenSq;
+                t = Math.Clamp(t, 0f, 1f);
+
+                var closestX = segAx + t * ex;
+                var closestY = segAy + t * ey;
+
+                var dx = m.X - closestX;
+                var dy = m.Y - closestY;
+                var distSq = dx * dx + dy * dy;
+
+                if (distSq >= effectiveRadius * effectiveRadius || distSq < 0.0001f)
+                    continue;
+
+                var dist = MathF.Sqrt(distSq);
+                var overlap = effectiveRadius - dist;
+                var nx = dx / dist;
+                var ny = dy / dist;
+
+                m.X += nx * overlap;
+                m.Y += ny * overlap;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Computes the door panel collision segment endpoints.
+    /// The hinge starts at the tile EDGE along the panel axis (so a closed door
+    /// covers the full doorway width) and is centered (+0.5) along the doorway
+    /// depth axis. This matches how the visual sprite is drawn.
+    /// </summary>
+    private static void ComputeDoorSegment(
+        DoorInstance door,
+        out float segAx, out float segAy,
+        out float segBx, out float segBy)
+    {
+        var (hx, hy) = DoorSwingCalculator.GetHingePosition(door);
+        var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
+        var dirX = MathF.Cos(rotation);
+        var dirY = MathF.Sin(rotation);
+
+        // GetHingePosition returns integer tile indices. We need two offsets:
+        //  Depth axis (|fn|=1): (|fn|-fn)*0.5 places the hinge on the room-side edge.
+        //  Span axis  (fn=0):  compensate for South/West where the closed panel extends
+        //   in the negative direction — the hinge must be at the far tile edge.
+        //   closedDir = (-fny, fnx), so spanOffset = (max(0,fny), max(0,-fnx)).
+        var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
+        var afnx = MathF.Abs(fnx);
+        var afny = MathF.Abs(fny);
+        segAx = hx + (afnx - fnx) * 0.5f + MathF.Max(0, fny);
+        segAy = hy + (afny - fny) * 0.5f + MathF.Max(0, -fnx);
+
+        // Segment B = tip of door panel, Width tiles from A in the rotation direction
+        segBx = segAx + dirX * door.Width;
+        segBy = segAy + dirY * door.Width;
     }
 }

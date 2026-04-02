@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -211,6 +213,8 @@ public static class SaveGameSerializer
             Monsters = state.Monsters.Select(SerializeMonster).ToList(),
             Corpses = state.Corpses.Select(SerializeCorpse).ToList(),
             DroppedItems = state.DroppedItems.Select(SerializeDroppedItem).ToList(),
+            Doors = state.Doors.AllDoors.Select(SerializeDoor).ToList(),
+            DoorLevelConfigs = state.Doors.AllLevelConfigs.Select(SerializeDoorLevelConfig).ToList(),
         };
     }
 
@@ -242,6 +246,13 @@ public static class SaveGameSerializer
         // Dropped items
         foreach (var dDto in dto.DroppedItems)
             state.DroppedItems.Add(DeserializeDroppedItem(dDto));
+
+        // Doors
+        foreach (var doorDto in dto.Doors)
+            state.Doors.RestoreDoor(DeserializeDoor(doorDto));
+
+        foreach (var configDto in dto.DoorLevelConfigs)
+            state.Doors.RestoreLevelConfig(DeserializeDoorLevelConfig(configDto));
 
         return state;
     }
@@ -591,5 +602,87 @@ public static class SaveGameSerializer
             arr[i++] = b;
         }
         return arr;
+    }
+
+    // ── Doors ──
+
+    private static DoorInstanceDto SerializeDoor(DoorInstance door)
+    {
+        return new DoorInstanceDto
+        {
+            DoorId = door.DoorId.Value,
+            StructureId = door.StructureId,
+            AbsX = door.AbsX,
+            AbsY = door.AbsY,
+            AbsZ = door.AbsZ,
+            Width = door.Width,
+            FaceDirection = (int)door.FaceDirection,
+            HingeSide = (int)door.HingeSide,
+            SwingDirection = (int)door.SwingDirection,
+            MaxSwingDegrees = door.MaxSwingDegrees,
+            SwingSpeedDegreesPerSecond = door.SwingSpeedDegreesPerSecond,
+            State = (int)door.State,
+            IsLocked = door.IsLocked,
+            CurrentAngleDegrees = door.CurrentAngleDegrees,
+            TargetAngleDegrees = door.TargetAngleDegrees,
+            LinkedKeyId = door.LinkedKeyId?.Value,
+            MaterialId = door.MaterialId.Value,
+            Durability = door.Durability,
+            MaxDurability = door.MaxDurability,
+            MaterialSurfaceHardness = door.MaterialSurfaceHardness,
+            IsTwoWaySwing = door.IsTwoWaySwing,
+        };
+    }
+
+    private static DoorInstance DeserializeDoor(DoorInstanceDto dto)
+    {
+        var door = new DoorInstance(new EntityId(dto.DoorId))
+        {
+            StructureId = dto.StructureId,
+            AbsX = dto.AbsX,
+            AbsY = dto.AbsY,
+            AbsZ = dto.AbsZ,
+            Width = dto.Width,
+            FaceDirection = (CardinalDirection)dto.FaceDirection,
+            HingeSide = (DoorHingeSide)dto.HingeSide,
+            SwingDirection = (DoorSwingDirection)dto.SwingDirection,
+            MaxSwingDegrees = dto.MaxSwingDegrees,
+            SwingSpeedDegreesPerSecond = dto.SwingSpeedDegreesPerSecond,
+            MaterialId = new DefinitionId(dto.MaterialId),
+            MaxDurability = dto.MaxDurability,
+            MaterialSurfaceHardness = dto.MaterialSurfaceHardness,
+            IsTwoWaySwing = dto.IsTwoWaySwing,
+        };
+        door.State = (DoorState)dto.State;
+        door.IsLocked = dto.IsLocked;
+        door.CurrentAngleDegrees = dto.CurrentAngleDegrees;
+        door.TargetAngleDegrees = dto.TargetAngleDegrees;
+        door.Durability = dto.Durability;
+        door.LinkedKeyId = dto.LinkedKeyId.HasValue ? new EntityId(dto.LinkedKeyId.Value) : null;
+        return door;
+    }
+
+    private static DoorLevelConfigDto SerializeDoorLevelConfig(DoorLevelConfig config)
+    {
+        return new DoorLevelConfigDto
+        {
+            LevelIndex = config.LevelIndex,
+            DungeonIndex = config.DungeonIndex,
+            HingeSide = (int)config.HingeSide,
+            SwingDirection = (int)config.SwingDirection,
+            IsTwoWaySwing = config.IsTwoWaySwing,
+        };
+    }
+
+    private static DoorLevelConfig DeserializeDoorLevelConfig(DoorLevelConfigDto dto)
+    {
+        return new DoorLevelConfig
+        {
+            LevelIndex = dto.LevelIndex,
+            DungeonIndex = dto.DungeonIndex,
+            HingeSide = (DoorHingeSide)dto.HingeSide,
+            SwingDirection = (DoorSwingDirection)dto.SwingDirection,
+            IsTwoWaySwing = dto.IsTwoWaySwing,
+        };
     }
 }

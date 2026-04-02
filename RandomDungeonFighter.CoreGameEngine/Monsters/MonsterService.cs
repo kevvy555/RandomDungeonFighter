@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -115,7 +116,9 @@ public sealed class MonsterService
         float playerX, float playerY, int playerDepthLevel,
         float deltaTime,
         VoxelGeometryState geometry, long absZ,
-        float playerRadius = 0.35f, double playerStrength = 10.0)
+        float playerRadius = 0.35f, double playerStrength = 10.0,
+        DoorManager? doors = null,
+        CelestialBodyState? digState = null)
     {
         var attackers = new List<MonsterInstance>();
 
@@ -162,7 +165,7 @@ public sealed class MonsterService
 
             var wantsAttack = MonsterAI.UpdateMovement(
                 m, playerX, playerY, playerDepthLevel,
-                deltaTime, _monsters);
+                deltaTime, _monsters, doors, absZ, digState);
 
             if (wantsAttack)
                 attackers.Add(m);
@@ -171,6 +174,13 @@ public sealed class MonsterService
         // ── Phase 2b: Per-frame monster→player overlap resolution ──
         CollisionService.ResolveMonsterPlayerOverlap(
             _monsters, playerX, playerY, playerRadius, playerStrength, playerDepthLevel);
+
+        // Per-frame monster ↔ door panel collision
+        if (doors is not null)
+        {
+            CollisionService.ResolveMonsterDoorPanelCollisions(
+                _monsters, doors.AllDoors, playerDepthLevel, absZ);
+        }
 
         // Clamp monsters back to walkable tiles after collision pushes
         ClampMonstersToWalkableTiles(geometry, absZ, playerDepthLevel);
@@ -197,7 +207,7 @@ public sealed class MonsterService
                     m, playerX, playerY, playerDepthLevel,
                     aiDelta, geometry, absZ,
                     ref repathTimer, ref wanderTimer, _rng,
-                    _monsters, isCorpseBlocking);
+                    _monsters, isCorpseBlocking, doors);
 
                 _repathTimers[i] = repathTimer;
                 _wanderTimers[i] = wanderTimer;
@@ -206,6 +216,13 @@ public sealed class MonsterService
             // ── Entity collision resolution (after AI decisions settle positions) ──
             CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel);
             CollisionService.ResolveMonsterCorpseCollisions(_monsters, _corpses, playerDepthLevel, GetCorpseStackHeight);
+
+            // Monster ↔ door panel collision (circle-vs-line-segment, same as player)
+            if (doors is not null)
+            {
+                CollisionService.ResolveMonsterDoorPanelCollisions(
+                    _monsters, doors.AllDoors, playerDepthLevel, absZ);
+            }
 
             // Clamp monsters back to walkable tiles after collision pushes
             ClampMonstersToWalkableTiles(geometry, absZ, playerDepthLevel);
@@ -444,15 +461,19 @@ public sealed class MonsterService
 
     /// <summary>
     /// Creates an entity collision resolver callback for <see cref="SegmentWorld.EntityCollisionCallback"/>.
-    /// Handles player↔monster (strength-based push) and player↔corpse (speed bump / blocking).
+    /// Handles player↔monster (strength-based push), player↔corpse (speed bump / blocking),
+    /// and player↔door-panel (line-segment push-out).
     /// </summary>
     /// <param name="playerStrength">Player's Strength stat.</param>
     /// <param name="playerDepthLevel">Current dungeon depth level index.</param>
     /// <param name="segOffsetX">Segment origin X in absolute tile coords (segX * segSize).</param>
     /// <param name="segOffsetY">Segment origin Y in absolute tile coords (segY * segSize).</param>
+    /// <param name="doors">Door instances to collide with, or null to skip door collision.</param>
+    /// <param name="absZ">Absolute Z level for door collision filtering.</param>
     public EntityCollisionResolver CreatePlayerCollisionResolver(
         double playerStrength, int playerDepthLevel,
-        float segOffsetX, float segOffsetY)
+        float segOffsetX, float segOffsetY,
+        IReadOnlyCollection<DoorInstance>? doors = null, long absZ = 0)
     {
         return (newX, newY, prevX, prevY, collisionRadius) =>
         {
@@ -466,6 +487,13 @@ public sealed class MonsterService
             CollisionService.ResolvePlayerMonsterCollisions(
                 ref absNewX, ref absNewY, collisionRadius, playerStrength,
                 _monsters, playerDepthLevel);
+
+            // Player ↔ door panel (line-segment push-out)
+            if (doors is not null)
+            {
+                CollisionService.ResolvePlayerDoorPanelCollisions(
+                    ref absNewX, ref absNewY, collisionRadius, doors, absZ);
+            }
 
             // Player ↔ corpse (speed bump / blocking)
             var corpseResult = CollisionService.ResolvePlayerCorpseCollisions(
