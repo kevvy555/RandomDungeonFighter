@@ -171,6 +171,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private Label _maxDoorWidthValue;
     private Label _minDoorSpacingValue;
     private Label _lockedDoorPercentValue;
+    private SelectBox<string> _doorSwingModeSelectBox;
 
     // Polygon parameter sliders and labels
     private FineSlider _minPolygonVerticesSlider;
@@ -763,6 +764,24 @@ public sealed class DungeonGenerationScene : BaseScene
             v => _controller.SetMinimumDoorSpacing((int)v), out _minDoorSpacingValue, out _minDoorSpacingSlider);
         AddSliderRow(box, sliderStyle, "Locked Doors %", _controller.LockedDoorPercent, _controller.LockedDoorPercentMin, _controller.LockedDoorPercentMax,
             v => _controller.SetLockedDoorPercent((int)v), out _lockedDoorPercentValue, out _lockedDoorPercentSlider);
+
+        // Door swing mode dropdown
+        box.Row().SetPadTop(4);
+        var swingModeRow = new Table();
+        var swingModeLabel = new Label("Swing Mode:", _font22Style);
+        swingModeLabel.SetColor(Color.LightGray);
+        swingModeRow.Add(swingModeLabel).Left().SetPadRight(10);
+
+        _doorSwingModeSelectBox = new SelectBox<string>(skin);
+        _doorSwingModeSelectBox.SetItems("Swing Both Ways", "Swing One Way", "Random");
+        _doorSwingModeSelectBox.SetSelectedIndex((int)_controller.DoorSwingMode);
+        _doorSwingModeSelectBox.OnChanged = _ =>
+        {
+            var idx = _doorSwingModeSelectBox.GetSelectedIndex();
+            _controller.SetDoorSwingMode((RandomDungeonFighter.CoreGameEngine.Doors.DoorSwingMode)idx);
+        };
+        swingModeRow.Add(_doorSwingModeSelectBox).SetMinWidth(200).Left();
+        box.Add(swingModeRow).Left();
 
         box.Row().SetPadTop(10);
 

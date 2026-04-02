@@ -40,6 +40,7 @@ public sealed record SessionConfig(
     int MaxDoorWidth = 1,
     int MinimumDoorSpacing = 2,
     int LockedDoorPercent = 15,
+    int DoorSwingMode = 2, // 0=BothWays, 1=OneWay, 2=Random
 
     // Polygon room parameters
     int MinPolygonVertices = 5,

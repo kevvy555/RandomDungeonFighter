@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -62,6 +63,12 @@ public sealed class CelestialBodyState
     /// Transient dropped items list used as a bridge for save/load.
     /// </summary>
     public List<DroppedItemEntity> DroppedItems { get; } = [];
+
+    /// <summary>
+    /// Key items generated during dungeon creation for locked doors.
+    /// Transferred to the player's inventory when the session starts.
+    /// </summary>
+    public List<ItemInstance> GeneratedKeys { get; } = [];
 
     // ──────────────────────────────────────────────────────────────
     //  Geometry delegates

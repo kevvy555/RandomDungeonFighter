@@ -35,15 +35,22 @@ public sealed class DoorLevelConfig
     /// <summary>
     /// Creates a random <see cref="DoorLevelConfig"/> for the given level.
     /// </summary>
-    public static DoorLevelConfig Roll(int dungeonIndex, int levelIndex, Random rng)
+    public static DoorLevelConfig Roll(int dungeonIndex, int levelIndex, Random rng, DoorSwingMode swingMode = DoorSwingMode.Random)
     {
+        var isTwoWay = swingMode switch
+        {
+            DoorSwingMode.BothWays => true,
+            DoorSwingMode.OneWay => false,
+            _ => rng.Next(2) == 0, // Random
+        };
+
         return new DoorLevelConfig
         {
             LevelIndex = levelIndex,
             DungeonIndex = dungeonIndex,
             HingeSide = rng.Next(2) == 0 ? DoorHingeSide.RoomSide : DoorHingeSide.CorridorSide,
             SwingDirection = rng.Next(2) == 0 ? DoorSwingDirection.Left : DoorSwingDirection.Right,
-            IsTwoWaySwing = rng.Next(2) == 0,
+            IsTwoWaySwing = isTwoWay,
         };
     }
 }

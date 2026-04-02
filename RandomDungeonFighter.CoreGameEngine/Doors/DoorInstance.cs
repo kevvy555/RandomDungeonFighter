@@ -62,6 +62,22 @@ public enum DoorSwingDirection
     Right
 }
 
+/// <summary>
+/// User-selectable door swing mode that controls whether doors on a level
+/// swing both ways (push from either side) or only one way.
+/// </summary>
+public enum DoorSwingMode
+{
+    /// <summary>Doors always swing both ways (push from either side).</summary>
+    BothWays,
+
+    /// <summary>Doors always swing only one way (push from face side only).</summary>
+    OneWay,
+
+    /// <summary>Per level, randomly chosen to be either BothWays or OneWay.</summary>
+    Random
+}
+
 // ──────────────────────────────────────────────────────────────
 //  DoorInstance
 // ──────────────────────────────────────────────────────────────
@@ -117,7 +133,7 @@ public sealed class DoorInstance : IDamageable
     public float MaxSwingDegrees { get; init; } = 180f;
 
     /// <summary>Swing animation speed in degrees per second (for click-to-open / monster-open).</summary>
-    public float SwingSpeedDegreesPerSecond { get; init; } = 360f;
+    public float SwingSpeedDegreesPerSecond { get; init; } = 120f;
 
     // ── State ───────────────────────────────────────────────────
     /// <summary>Current lifecycle state of the door.</summary>

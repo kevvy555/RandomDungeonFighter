@@ -2,6 +2,7 @@ using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 using System.Collections.Generic;
@@ -100,7 +101,7 @@ public sealed class DungeonLevelGenerator
     /// </param>
     public void Generate(long entranceX, long entranceY, CardinalDirection entranceDir, bool isSurfaceEntrance = true)
     {
-        _doorLevelConfig = DoorLevelConfig.Roll(_dungeonIndex, _level.Index, _rng);
+        _doorLevelConfig = DoorLevelConfig.Roll(_dungeonIndex, _level.Index, _rng, (DoorSwingMode)_config.DoorSwingMode);
 
         // Place entrance junction - try the random size first, then fall back
         // to smaller sizes and nudge inward if the position is near the sphere
@@ -913,11 +914,31 @@ public sealed class DungeonLevelGenerator
             var door = allDoors[i];
             door.IsLocked = true;
 
-            // Assign a unique key ID linking this door to its key item (spec 1.4, Item 15 stub).
-            // Full key ItemInstance creation and floor placement is deferred to the full key system.
-            door.LinkedKeyId = EntityId.New();
+            // Create a unique key item that unlocks this door.
+            var keyId = EntityId.New();
+            door.LinkedKeyId = keyId;
+
+            // Derive a deterministic key graphic index from the key ID so it persists across save/load.
+            var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % KeyGraphicCount;
+
+            var keyItem = new ItemInstance(
+                new SchemaVersion(1),
+                new DefinitionVersion("v1.0"),
+                keyId,
+                keyId)
+            {
+                Name = $"Key #{i + 1}",
+                LifecycleState = ItemLifecycleState.Finalized,
+            };
+            keyItem.Tags.Add("Key");
+            keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
+
+            _digState.GeneratedKeys.Add(keyItem);
         }
     }
+
+    /// <summary>Number of key graphic variants available in Content/Images/Dungeon/Items/Keys/.</summary>
+    private const int KeyGraphicCount = 1;
 
     // ──────────────────────────────────────────────────────────────────────────────
     //  Junction type selection (weighted percentages)

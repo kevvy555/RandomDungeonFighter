@@ -114,6 +114,7 @@ public sealed class GenerationController
     public int MaxDoorWidth { get; private set; } = 3;
     public int MinimumDoorSpacing { get; private set; } = 3;
     public int LockedDoorPercent { get; private set; } = 15;
+    public Doors.DoorSwingMode DoorSwingMode { get; private set; } = Doors.DoorSwingMode.Random;
 
     // Polygon room parameters
     public int MinPolygonVertices { get; private set; } = 5;
@@ -325,6 +326,7 @@ public sealed class GenerationController
     public void SetMaxDoorWidth(int value) => MaxDoorWidth = Math.Clamp(value, MinDoorWidthValue, MaxDoorWidthValue);
     public void SetMinimumDoorSpacing(int value) => MinimumDoorSpacing = Math.Clamp(value, MinDoorSpacingValue, MaxDoorSpacingValue);
     public void SetLockedDoorPercent(int value) => LockedDoorPercent = Math.Clamp(value, 0, 100);
+    public void SetDoorSwingMode(Doors.DoorSwingMode value) => DoorSwingMode = value;
 
     public void SetMinPolygonVertices(int value) => MinPolygonVertices = Math.Clamp(value, MinPolygonVerticesValue, MaxPolygonVerticesValue);
     public void SetMaxPolygonVertices(int value) => MaxPolygonVertices = Math.Clamp(value, MinPolygonVerticesValue, MaxPolygonVerticesValue);
@@ -495,6 +497,7 @@ public sealed class GenerationController
             MaxDoorWidth: MaxDoorWidth,
             MinimumDoorSpacing: MinimumDoorSpacing,
             LockedDoorPercent: LockedDoorPercent,
+            DoorSwingMode: (int)DoorSwingMode,
             MinPolygonVertices: MinPolygonVertices,
             MaxPolygonVertices: MaxPolygonVertices,
             MinimumStructureSpacing: MinimumStructureSpacing,
@@ -625,6 +628,7 @@ public sealed class GenerationController
         MaxDoorWidth = MaxDoorWidth,
         MinimumDoorSpacing = MinimumDoorSpacing,
         LockedDoorPercent = LockedDoorPercent,
+        DoorSwingMode = (int)DoorSwingMode,
         MinPolygonVertices = MinPolygonVertices,
         MaxPolygonVertices = MaxPolygonVertices,
         MinimumStructureSpacing = MinimumStructureSpacing,
@@ -688,6 +692,7 @@ public sealed class GenerationController
         MaxDoorWidth = Math.Clamp(preset.MaxDoorWidth, MinDoorWidthValue, MaxDoorWidthValue);
         MinimumDoorSpacing = Math.Clamp(preset.MinimumDoorSpacing, MinDoorSpacingValue, MaxDoorSpacingValue);
         LockedDoorPercent = Math.Clamp(preset.LockedDoorPercent, 0, 100);
+        DoorSwingMode = (Doors.DoorSwingMode)Math.Clamp(preset.DoorSwingMode, 0, 2);
         MinPolygonVertices = Math.Clamp(preset.MinPolygonVertices, MinPolygonVerticesValue, MaxPolygonVerticesValue);
         MaxPolygonVertices = Math.Clamp(preset.MaxPolygonVertices, MinPolygonVerticesValue, MaxPolygonVerticesValue);
         MinimumStructureSpacing = Math.Clamp(preset.MinimumStructureSpacing, MinStructureSpacingValue, MaxStructureSpacingValue);

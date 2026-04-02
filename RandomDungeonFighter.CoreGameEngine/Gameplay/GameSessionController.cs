@@ -1760,11 +1760,18 @@ public sealed class GameSessionController
         var absY = seg.SegY * size + py;
         var absZ = (long)Math.Round(_zSliceZ * size);
 
-        // Compute the tile one step ahead in the facing direction
-        var facingTileX = absX + (long)MathF.Round(MathF.Sin(FacingAngle));
-        var facingTileY = absY + (long)MathF.Round(-MathF.Cos(FacingAngle));
+        // Check the player's CURRENT tile for a door first, then the facing tile.
+        // This ensures the player must be touching / overlapping the door, not a tile away.
+        var door = digState.Doors.GetDoorAt(absX, absY, absZ);
 
-        var door = digState.Doors.GetDoorAt(facingTileX, facingTileY, absZ);
+        if (door is null)
+        {
+            // Fallback: check the tile one step ahead (for when the player is
+            // standing right next to the door and moving into it).
+            var facingTileX = absX + (long)MathF.Round(MathF.Sin(FacingAngle));
+            var facingTileY = absY + (long)MathF.Round(-MathF.Cos(FacingAngle));
+            door = digState.Doors.GetDoorAt(facingTileX, facingTileY, absZ);
+        }
 
         if (door is null || door.IsLocked || !door.IsAlive)
         {
@@ -1773,7 +1780,9 @@ public sealed class GameSessionController
             return;
         }
 
-        // Check if the player can push from this side (one-way vs two-way)
+        // Check if the player can push from this side (one-way vs two-way).
+        // For one-way doors, push only works from the face side (door swings away/outward).
+        // From the back side the door acts as a wall and the player must click to open.
         if (!DoorSwingCalculator.CanPushFrom(door, absX, absY, out var effectiveSwing))
         {
             // One-way door from the wrong side — cannot push open
@@ -1798,8 +1807,9 @@ public sealed class GameSessionController
                 : 0f;
         }
 
-        var speed = SpeedTilesPerSecond * deltaSeconds;
-        _pushAccumulator += speed;
+        // Use a slower push rate so the door opens gradually as the player pushes
+        var pushRate = SpeedTilesPerSecond * 0.35f * deltaSeconds;
+        _pushAccumulator += pushRate;
 
         var targetAngle = DoorSwingCalculator.PushDistanceToAngle(_pushAccumulator, door.MaxSwingDegrees);
         digState.Doors.SetDoorAngle(door.DoorId, targetAngle);

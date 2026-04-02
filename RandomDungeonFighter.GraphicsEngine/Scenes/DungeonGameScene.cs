@@ -321,6 +321,11 @@ public sealed class DungeonGameScene : BaseScene
         _sessionController = new GameSessionController(session, _multiplayer, _characterService);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
 
+        // Transfer generated keys from the dungeon to the player's inventory.
+        // Keys are created during dungeon generation (LockRandomDoors) and stored
+        // on CelestialBodyState.GeneratedKeys until the session starts.
+        TransferGeneratedKeysToInventory(session);
+
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
         {
@@ -4039,9 +4044,33 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Transfers generated key items from all celestial body dig states to the player's inventory.
+    /// Called once when the session starts. Keys that are already in inventory (from a save/load) are skipped.
+    /// </summary>
+    private void TransferGeneratedKeysToInventory(GameSession session)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null) return;
+
+        foreach (var (_, digState) in session.SphereDigStates)
+        {
+            foreach (var keyItem in digState.GeneratedKeys)
+            {
+                // Skip if already transferred (e.g. reloading the same session)
+                if (character.Inventory.Contains(keyItem.ItemId))
+                    continue;
+
+                keyItem.OwnerCharacterId = character.Id;
+                _characterService.StoreItemForCurrentCharacter(keyItem);
+            }
+        }
+    }
+
+    /// <summary>
     /// Handles a left-click on or near a door panel: open/close/unlock based on door state and player inventory.
     /// Uses point-vs-panel distance so the player can click the actual visible door panel even when
     /// it has swung away from the doorway tile.
+    /// The player must be in the door tile or an adjacent tile to interact.
     /// Returns true if a door was found and interacted with (to suppress attack on the same click).
     /// </summary>
     private bool TryClickDoor(int tileX, int tileY)
@@ -4066,6 +4095,15 @@ public sealed class DungeonGameScene : BaseScene
 
         if (door is null || door.State == DoorState.Destroyed) return false;
 
+        // Range check: player must be in the door tile or an adjacent tile (? 1.5 tiles from door center)
+        var playerAbsX = seg.SegX * segSize + (long)MathF.Floor(_world.Player.X);
+        var playerAbsY = seg.SegY * segSize + (long)MathF.Floor(_world.Player.Y);
+        var dx = playerAbsX - door.AbsX;
+        var dy = playerAbsY - door.AbsY;
+        var distSq = dx * dx + dy * dy;
+        if (distSq > 2.25f) // 1.5 tiles squared — covers door tile + one tile on either side
+            return false;
+
         if (door.IsLocked)
         {
             // Check inventory for matching key
@@ -4077,6 +4115,7 @@ public sealed class DungeonGameScene : BaseScene
                 if (hasKey)
                 {
                     digState.Doors.UnlockDoor(door.DoorId, keyId);
+                    _characterService.RemoveItemFromInventory(keyId);
                     _characterService.ItemStorage!.RemoveItem(keyId);
                     _floatingTexts.Add(new FloatingText
                     {
