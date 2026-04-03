@@ -118,8 +118,10 @@ public sealed class DoorManager
 
             // Segment from hinge edge to tip (face-normal offset matches ComputeDoorSegment)
             var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
-            var segAx = hx + MathF.Abs(fnx) * 0.5f;
-            var segAy = hy + MathF.Abs(fny) * 0.5f;
+            var afnx = MathF.Abs(fnx);
+            var afny = MathF.Abs(fny);
+            var segAx = hx + (afnx - fnx) * 0.5f + MathF.Max(0, fny);
+            var segAy = hy + (afny - fny) * 0.5f + MathF.Max(0, -fnx);
             var segBx = segAx + dirX * door.Width;
             var segBy = segAy + dirY * door.Width;
 
@@ -186,8 +188,9 @@ public sealed class DoorManager
     }
 
     /// <summary>
-    /// Returns true if the tile at (x, y, z) blocks line of sight due to a closed door.
-    /// Only closed doors (angle ≈ 0) block LOS.
+    /// Returns true if the tile at (x, y, z) blocks line of sight due to a door
+    /// that is closed or nearly closed. Doors that are barely opening/closing
+    /// (angle &lt; 30°) still block LOS since the panel covers most of the doorway.
     /// </summary>
     public bool IsDoorBlockingLos(long x, long y, long z)
     {
@@ -198,8 +201,11 @@ public sealed class DoorManager
         if (!door.IsAlive)
             return false;
 
-        // Only fully closed doors block LOS.
-        return door.State == DoorState.Closed;
+        // Closed doors always block. Opening/Closing doors block when their
+        // swing angle is still small enough that the panel covers the doorway.
+        return door.State == DoorState.Closed
+            || ((door.State == DoorState.Closing || door.State == DoorState.Opening)
+                && door.CurrentAngleDegrees < 30f);
     }
 
     /// <summary>
@@ -293,6 +299,7 @@ public sealed class DoorManager
             ? door.MaxSwingDegrees
             : Math.Clamp(targetAngle ?? door.MaxSwingDegrees, 0f, door.MaxSwingDegrees);
         door.State = DoorState.Opening;
+        door.IsClickOpening = true;
         IsDirty = true;
 
         // For double doors, also open the paired leaf.
@@ -329,6 +336,7 @@ public sealed class DoorManager
             door.State = DoorState.Opening;
 
         door.TargetAngleDegrees = clamped;
+        door.IsClickOpening = false;
         IsDirty = true;
 
         // Mirror on paired leaf.
@@ -353,6 +361,7 @@ public sealed class DoorManager
 
         door.TargetAngleDegrees = 0f;
         door.State = DoorState.Closing;
+        door.IsClickOpening = false;
         IsDirty = true;
 
         // Mirror on paired leaf.
@@ -362,6 +371,7 @@ public sealed class DoorManager
         {
             paired.TargetAngleDegrees = 0f;
             paired.State = DoorState.Closing;
+            paired.IsClickOpening = false;
         }
     }
 
@@ -432,9 +442,15 @@ public sealed class DoorManager
 
             // Transition to final state.
             if (target < 0.5f)
+            {
                 door.State = DoorState.Closed;
+                door.IsClickOpening = false;
+            }
             else
+            {
                 door.State = DoorState.Open;
+                door.IsClickOpening = false;
+            }
         }
         else
         {

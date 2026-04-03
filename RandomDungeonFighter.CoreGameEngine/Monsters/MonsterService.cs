@@ -259,7 +259,8 @@ public sealed class MonsterService
                 Age = 0f,
                 MaxAge = float.MaxValue,
                 StackHeight = stackHeight,
-                CollisionRadius = 0.35f
+                CollisionRadius = 0.35f,
+                CarriedKeyId = m.CarriedKeyId
             });
 
             // Drop weapon on death (spec 2.18)
@@ -290,6 +291,19 @@ public sealed class MonsterService
 
             if (!c.IsActive) // Only remove when destroyed by player
             {
+                // Drop any key the corpse was carrying
+                if (c.CarriedKeyId.HasValue)
+                {
+                    _droppedItems.Add(new DroppedItemEntity
+                    {
+                        X = c.X,
+                        Y = c.Y,
+                        DepthLevel = c.DepthLevel,
+                        ItemId = c.CarriedKeyId.Value,
+                        SourceSpeciesId = "key"
+                    });
+                }
+
                 // Decrement stack grid
                 var key = ((int)MathF.Round(c.X), (int)MathF.Round(c.Y), c.DepthLevel);
                 if (_corpseStackGrid.TryGetValue(key, out var h) && h > 0)

@@ -130,7 +130,7 @@ public sealed class InventoryPopupPanel
 
     // Item renderer for full assembled weapon preview
     private ItemRenderer _itemRenderer;
-    private RenderTarget2D _cachedItemPreview;
+    private Texture2D _cachedItemPreview;
     private EntityId? _cachedPreviewItemId;
 
     public bool IsVisible => _root?.IsVisible() ?? false;
@@ -695,6 +695,28 @@ public sealed class InventoryPopupPanel
         {
             _previewImage.SetDrawable(new SpriteDrawable(_cachedItemPreview));
             return;
+        }
+
+        // Key items: load Key1/Key2/Key3 image from the KeyGraphic tag
+        var keyGraphicTag = item.Tags.FirstOrDefault(t => t.StartsWith("KeyGraphic:", StringComparison.OrdinalIgnoreCase));
+        if (keyGraphicTag is not null || item.Tags.Contains("key") || item.Tags.Contains("Key"))
+        {
+            var graphicIndex = 0;
+            if (keyGraphicTag is not null)
+            {
+                var parts = keyGraphicTag.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[1], out var idx))
+                    graphicIndex = idx;
+            }
+            var keyTex = LoadSpriteTexture($"Images/Dungeon/Items/Keys/Key{graphicIndex + 1}");
+            if (keyTex is not null)
+            {
+                _cachedItemPreview?.Dispose();
+                _cachedItemPreview = keyTex;
+                _cachedPreviewItemId = item.ItemId;
+                _previewImage.SetDrawable(new SpriteDrawable(keyTex));
+                return;
+            }
         }
 
         // Render the full assembled weapon into a texture

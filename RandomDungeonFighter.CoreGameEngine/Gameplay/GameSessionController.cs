@@ -200,6 +200,7 @@ public sealed class GameSessionController
     // Door push-to-open tracking
     private EntityId? _pushingDoorId;
     private float _pushAccumulator;
+    private float _pushHighAngle;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null)
     {
@@ -1726,10 +1727,10 @@ public sealed class GameSessionController
     /// start on the first walkable tile of the new tread.
     /// </summary>
     /// <summary>
-    /// Detects when the player is walking into a closed unlocked door and
-    /// applies push-to-open: accumulates push distance and maps it to a swing
-    /// angle via <see cref="DoorSwingCalculator.PushDistanceToAngle"/>.
-    /// When the player stops pushing, the door holds at its current angle.
+    /// Detects when the player is walking near a closed unlocked door and
+    /// applies distance-based push-to-open: the door angle is driven by how
+    /// far the player has penetrated past the door surface plane.
+    /// When the player backs away, the door retreats naturally.
     /// <para>
     /// For one-way doors, push-to-open only works from the face side (the side
     /// the door swings toward). From the other side the door acts as a wall.
@@ -1744,14 +1745,6 @@ public sealed class GameSessionController
         var digState = CurrentDigState;
         if (digState is null) return;
 
-        var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
-        if (!isMoving)
-        {
-            _pushingDoorId = null;
-            _pushAccumulator = 0f;
-            return;
-        }
-
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
         var px = (int)MathF.Floor(World.Player.X);
@@ -1760,14 +1753,16 @@ public sealed class GameSessionController
         var absY = seg.SegY * size + py;
         var absZ = (long)Math.Round(_zSliceZ * size);
 
+        // Sub-tile precision absolute position
+        var absXf = seg.SegX * size + World.Player.X;
+        var absYf = seg.SegY * size + World.Player.Y;
+
         // Check the player's CURRENT tile for a door first, then the facing tile.
-        // This ensures the player must be touching / overlapping the door, not a tile away.
         var door = digState.Doors.GetDoorAt(absX, absY, absZ);
 
         if (door is null)
         {
-            // Fallback: check the tile one step ahead (for when the player is
-            // standing right next to the door and moving into it).
+            // Fallback: check the tile one step ahead
             var facingTileX = absX + (long)MathF.Round(MathF.Sin(FacingAngle));
             var facingTileY = absY + (long)MathF.Round(-MathF.Cos(FacingAngle));
             door = digState.Doors.GetDoorAt(facingTileX, facingTileY, absZ);
@@ -1775,44 +1770,116 @@ public sealed class GameSessionController
 
         if (door is null || door.IsLocked || !door.IsAlive)
         {
+            // Player moved away from door — if we were pushing, let it close gently
+            if (_pushingDoorId.HasValue)
+            {
+                var prevDoor = digState.Doors.GetDoor(_pushingDoorId.Value);
+                if (prevDoor is not null && prevDoor.IsAlive && !prevDoor.IsClickOpening
+                    && prevDoor.State == DoorState.Opening && prevDoor.CurrentAngleDegrees > 0.5f)
+                {
+                    digState.Doors.CloseDoor(prevDoor.DoorId);
+                }
+            }
             _pushingDoorId = null;
             _pushAccumulator = 0f;
+            _pushHighAngle = 0f;
+            return;
+        }
+
+        // If the door is being opened via right-click animation, yield to it
+        if (door.IsClickOpening)
+        {
+            _pushingDoorId = null;
+            _pushAccumulator = 0f;
+            _pushHighAngle = 0f;
             return;
         }
 
         // Check if the player can push from this side (one-way vs two-way).
-        // For one-way doors, push only works from the face side (door swings away/outward).
-        // From the back side the door acts as a wall and the player must click to open.
-        if (!DoorSwingCalculator.CanPushFrom(door, absX, absY, out var effectiveSwing))
+        if (!DoorSwingCalculator.CanPushFrom(door, absXf, absYf, out var effectiveSwing))
         {
-            // One-way door from the wrong side — cannot push open
+            // Player moved to wrong side — let door close gently
+            if (_pushingDoorId == door.DoorId && door.State == DoorState.Opening
+                && door.CurrentAngleDegrees > 0.5f)
+            {
+                digState.Doors.CloseDoor(door.DoorId);
+            }
             _pushingDoorId = null;
             _pushAccumulator = 0f;
+            _pushHighAngle = 0f;
             return;
         }
 
         // For two-way doors starting from closed, update the swing direction
-        // so the door swings away from the player
         if (door.IsTwoWaySwing && door.CurrentAngleDegrees < 0.5f && door.SwingDirection != effectiveSwing)
         {
             door.SwingDirection = effectiveSwing;
         }
 
-        // New door contact — reset accumulator
+        // Compute perpendicular distance from the player to the door surface plane.
+        var (nx, ny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
+        var doorCenterX = door.AbsX + 0.5f;
+        var doorCenterY = door.AbsY + 0.5f;
+
+        // Negate: face-side player (dot < 0) ? positive push distance
+        var signedDist = -((float)((absXf - doorCenterX) * nx + (absYf - doorCenterY) * ny));
+
+        // Push distance is how far the player has moved into / past the door surface.
+        var pushDist = MathF.Max(0f, signedDist);
+
+        // Smoothly track the push distance to avoid jitter
         if (_pushingDoorId != door.DoorId)
         {
             _pushingDoorId = door.DoorId;
-            _pushAccumulator = door.CurrentAngleDegrees > 0f
-                ? DoorSwingCalculator.PushDistanceToAngle(door.CurrentAngleDegrees, door.MaxSwingDegrees)
-                : 0f;
+            _pushAccumulator = pushDist;
+            _pushHighAngle = door.CurrentAngleDegrees;
+
+            // If the door is currently closing (from a previous push retreat),
+            // take over from the closing animation
+            if (door.State == DoorState.Closing && pushDist > 0.05f)
+            {
+                door.State = DoorState.Opening;
+            }
+        }
+        else
+        {
+            // Smooth toward target distance for gentle motion
+            var smoothRate = 8f * deltaSeconds;
+            _pushAccumulator += (pushDist - _pushAccumulator) * MathF.Min(1f, smoothRate);
         }
 
-        // Use a slower push rate so the door opens gradually as the player pushes
-        var pushRate = SpeedTilesPerSecond * 0.35f * deltaSeconds;
-        _pushAccumulator += pushRate;
-
         var targetAngle = DoorSwingCalculator.PushDistanceToAngle(_pushAccumulator, door.MaxSwingDegrees);
-        digState.Doors.SetDoorAngle(door.DoorId, targetAngle);
+
+        // Track the highest angle reached during this push session
+        if (targetAngle > _pushHighAngle)
+        {
+            _pushHighAngle = targetAngle;
+        }
+
+        // Only drive the door angle when we're increasing the opening.
+        // When the player retreats (targetAngle drops below high-water mark),
+        // transition to gentle closing instead of fighting the push.
+        if (targetAngle >= door.CurrentAngleDegrees - 1f)
+        {
+            // Player is actively pushing or holding position — drive the angle
+            if (door.State == DoorState.Closing)
+            {
+                // Override closing animation — player is pushing again
+                door.State = DoorState.Opening;
+            }
+            digState.Doors.SetDoorAngle(door.DoorId, targetAngle);
+        }
+        else
+        {
+            // Player has retreated — let the door close gently via animation
+            if (door.State == DoorState.Opening && door.CurrentAngleDegrees > 0.5f)
+            {
+                digState.Doors.CloseDoor(door.DoorId);
+            }
+            _pushingDoorId = null;
+            _pushAccumulator = 0f;
+            _pushHighAngle = 0f;
+        }
     }
 
     private bool TryStairTransition(InputState input)

@@ -148,6 +148,12 @@ public sealed class DoorInstance : IDamageable
     /// <summary>Target angle the door is animating toward (used during Opening/Closing).</summary>
     public float TargetAngleDegrees { get; set; }
 
+    /// <summary>
+    /// When true, the door is being opened via right-click (smooth animation to full swing).
+    /// Push-to-open logic yields to this animation until it completes.
+    /// </summary>
+    public bool IsClickOpening { get; set; }
+
     // ── Lock / Key ──────────────────────────────────────────────
     /// <summary>
     /// The <see cref="EntityId"/> of the key item that unlocks this door.

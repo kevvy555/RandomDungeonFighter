@@ -29,7 +29,9 @@ using RandomDungeonFighter.GraphicsEngine.GameInput;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -106,6 +108,10 @@ public sealed class DungeonGameScene : BaseScene
     private readonly ICombatSwingOrchestrator? _combatOrchestrator;
     private readonly NezInputActionSource _input = new();
 
+    // ?? Sound system ??
+    private SoundService? _soundService;
+    private readonly GameSettings? _audioSettings;
+
     // ?? Monster system ??
     private MonsterService? _monsterService;
     private MonsterRenderer? _monsterRenderer;
@@ -176,6 +182,8 @@ public sealed class DungeonGameScene : BaseScene
     private bool _showTileCoords;
     private bool _showCombatDebug;
     private bool _showBlood = true;
+    private bool _showCollisionDebug;
+    private bool _showLosDebug;
 
     private const int HudRenderLayer = 999;
     private Stage? _hudStage;
@@ -213,6 +221,10 @@ public sealed class DungeonGameScene : BaseScene
 
     private float _digCooldown;
     private float _currentDigInterval = 0.15f; // dynamic, updated from weapon stats
+
+    // ?? Footstep tracking ??
+    private float _playerFootstepAccum;
+    private const float FootstepDistanceThreshold = 0.55f;
     private float _noWeaponMessageCooldown; // throttles "need weapon" message spam
     private bool _floatingTextLeft; // alternates left/right for floating text
     private readonly List<FloatingText> _floatingTexts = new();
@@ -264,7 +276,7 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private SamplerState TileSamplerState => _useGameGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
@@ -273,6 +285,7 @@ public sealed class DungeonGameScene : BaseScene
         _derivedStatsService = derivedStatsService;
         _onOpenCrafting = onOpenCrafting;
         _onOpenSaveGame = onOpenSaveGame;
+        _audioSettings = audioSettings;
         _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
         _combatDamage = definitionStore is not null && derivedStatsService is not null
@@ -321,11 +334,6 @@ public sealed class DungeonGameScene : BaseScene
         _sessionController = new GameSessionController(session, _multiplayer, _characterService);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
 
-        // Transfer generated keys from the dungeon to the player's inventory.
-        // Keys are created during dungeon generation (LockRandomDoors) and stored
-        // on CelestialBodyState.GeneratedKeys until the session starts.
-        TransferGeneratedKeysToInventory(session);
-
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
         {
@@ -351,6 +359,26 @@ public sealed class DungeonGameScene : BaseScene
     {
         base.OnStart();
         InitializeMenuScene();
+
+        // Initialise sound system
+        try
+        {
+            _soundService = new SoundService();
+            _soundService.LoadContent();
+
+            // Apply persisted audio settings
+            if (_audioSettings is not null)
+            {
+                _soundService.SetMasterVolume(_audioSettings.MasterVolume);
+                _soundService.SetEffectsVolume(_audioSettings.EffectsVolume);
+                _soundService.SetMuted(_audioSettings.AudioMuted);
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Log($"[SOUND] Init failed: {ex.Message}", DebugLogSeverity.Warning);
+            _soundService = null;
+        }
 
         try
         {
@@ -425,6 +453,11 @@ public sealed class DungeonGameScene : BaseScene
         if (keyboard.IsKeyDown(Keys.OemMinus) && _prevKeyboard.IsKeyUp(Keys.OemMinus))
             _showBlood = !_showBlood;
 
+        if (keyboard.IsKeyDown(Keys.D0) && _prevKeyboard.IsKeyUp(Keys.D0))
+            _showCollisionDebug = !_showCollisionDebug;
+
+        if (keyboard.IsKeyDown(Keys.D9) && _prevKeyboard.IsKeyUp(Keys.D9))
+            _showLosDebug = !_showLosDebug;
 
         if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
         {
@@ -472,11 +505,12 @@ public sealed class DungeonGameScene : BaseScene
                 _swingTimer = 0f;
             }
         }
+        var doorClickedThisFrame = false;
         if (!popupOpen && _sessionController.IsUndergroundMode)
         {
-            // Door click interaction (Item 10): single left-click on a door tile opens/closes it.
-            if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released
-                && _hoverTile is { } doorClickTile)
+            // Door click interaction: single right-click on a door panel opens/closes it.
+            // Uses sub-tile mouse world position for precise panel hit-testing.
+            if (mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released)
             {
                 var clickedUiDoor = false;
                 if (_hudStage is not null)
@@ -485,10 +519,14 @@ public sealed class DungeonGameScene : BaseScene
                     var sc = _hudStage.ScreenToStageCoordinates(mp);
                     clickedUiDoor = _hudStage.Hit(sc) is not null;
                 }
-                if (!clickedUiDoor && TryClickDoor(doorClickTile.X, doorClickTile.Y))
+                // Compute sub-tile world position from mouse screen position
+                var doorWorldX = (mouse.X + _cameraPx.X) / _tileSize;
+                var doorWorldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+                if (!clickedUiDoor && TryClickDoor(doorWorldX, doorWorldY))
                 {
-                    // Door was interacted with — skip dig/attack on this click
+                    // Door was interacted with — skip dig/attack and pickup on this click
                     _digCooldown = 0.25f;
+                    doorClickedThisFrame = true;
                 }
             }
 
@@ -519,6 +557,10 @@ public sealed class DungeonGameScene : BaseScene
                         {
                             var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
                                 swingCtx, digTarget.X, digTarget.Y, underground: true);
+
+                            // Play player swing sound
+                            _soundService?.Play(GameSoundId.PlayerSwing);
+
                             if (effectiveDmg > 0)
                             {
                                 var result = _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
@@ -528,8 +570,15 @@ public sealed class DungeonGameScene : BaseScene
 
                             // Also try to hit a nearby monster or corpse with the swing
                             var swingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
-                            TryPlayerAttackMonster(swingDmg);
-                            TryPlayerAttackCorpse(swingDmg);
+                            var hitMonster = TryPlayerAttackMonster(swingDmg);
+                            var hitCorpse = TryPlayerAttackCorpse(swingDmg);
+
+                            // Attack a door if hovering over one
+                            var hitDoor = TryAttackHoveredDoor(swingDmg);
+
+                            // Miss sound if nothing was hit and we didn't dig a wall
+                            if (!hitMonster && !hitCorpse && !hitDoor && effectiveDmg <= 0)
+                                _soundService?.Play(GameSoundId.WeaponMiss);
                         }
                     }
                 }
@@ -568,6 +617,10 @@ public sealed class DungeonGameScene : BaseScene
                         {
                             var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
                                 swingCtx, digTarget.X, digTarget.Y, underground: false);
+
+                            // Play player swing sound
+                            _soundService?.Play(GameSoundId.PlayerSwing);
+
                             if (effectiveDmg > 0)
                             {
                                 var result = _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
@@ -577,8 +630,8 @@ public sealed class DungeonGameScene : BaseScene
 
                             // Also try to hit a nearby monster or corpse with the swing
                             var surfaceSwingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
-                            TryPlayerAttackMonster(surfaceSwingDmg);
-                            TryPlayerAttackCorpse(surfaceSwingDmg);
+                            var hitMonster = TryPlayerAttackMonster(surfaceSwingDmg);
+                            var hitCorpse = TryPlayerAttackCorpse(surfaceSwingDmg);
                         }
                     }
                 }
@@ -601,22 +654,27 @@ public sealed class DungeonGameScene : BaseScene
             if (!clickedUi)
             {
                 var damage = _characterService.GetCurrentCharacter()?.BaseDamage ?? 10f;
+
+                _soundService?.Play(GameSoundId.PlayerSwing);
+
                 if (_hoverTile is { } target)
                     _sessionController.TryAttackAt(target.X, target.Y, damage);
                 else
                     _sessionController.TryAttack(damage);
 
-                TryPlayerAttackMonster(damage);
-                TryPlayerAttackCorpse(damage);
+                if (!TryPlayerAttackMonster(damage) && !TryPlayerAttackCorpse(damage))
+                    _soundService?.Play(GameSoundId.WeaponMiss);
 
                 _swingActive = true;
                 _swingTimer = SwingDuration;
             }
         }
 
-        // Right-click: pick up dropped parts or weapons from the floor
-        if (!popupOpen && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
-            && (_droppedParts.Count > 0 || (_monsterService is not null && _monsterService.DroppedItems.Count > 0)))
+        // Right-click: pick up dropped parts, weapons, or loot keys from corpses
+        // Skip if a door was already interacted with on this frame
+        if (!popupOpen && !doorClickedThisFrame && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
+            && (_droppedParts.Count > 0 || (_monsterService is not null
+                && (_monsterService.DroppedItems.Count > 0 || _monsterService.Corpses.Count > 0))))
         {
             var clickedUi = false;
             if (_hudStage is not null)
@@ -631,8 +689,10 @@ public sealed class DungeonGameScene : BaseScene
                 // Convert screen mouse position to world tile coordinates
                 var worldX = (mouse.X + _cameraPx.X) / _tileSize;
                 var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
-                if (!TryPickupDroppedPart(new Vector2(worldX, worldY)))
-                    TryPickupDroppedWeapon(new Vector2(worldX, worldY));
+                var clickPos = new Vector2(worldX, worldY);
+                if (!TryLootCorpseKey(clickPos))
+                    if (!TryPickupDroppedPart(clickPos))
+                        TryPickupDroppedWeapon(clickPos);
             }
         }
 
@@ -657,6 +717,34 @@ public sealed class DungeonGameScene : BaseScene
         // Update character body walk animation
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
+
+        // ?? Sound system per-frame update ?????????????????????????????
+        if (_soundService is not null)
+        {
+            _soundService.Update(Time.DeltaTime);
+
+            // Keep listener position in sync with player (absolute coords)
+            var seg = _world.Player.Position.Segment;
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var listenX = (float)(seg.SegX * segSize + _world.Player.X);
+            var listenY = (float)(seg.SegY * segSize + _world.Player.Y);
+            _soundService.SetListenerPosition(listenX, listenY);
+
+            // Player footsteps
+            if (isMoving && _sessionController.IsUndergroundMode)
+            {
+                _playerFootstepAccum += _sessionController.SpeedTilesPerSecond * Time.DeltaTime;
+                if (_playerFootstepAccum >= FootstepDistanceThreshold)
+                {
+                    _playerFootstepAccum -= FootstepDistanceThreshold;
+                    _soundService.Play(GameSoundId.PlayerFootstep);
+                }
+            }
+            else
+            {
+                _playerFootstepAccum = 0f;
+            }
+        }
 
         // Re-sync world reference after potential segment swap
         _world = _sessionController.World;
@@ -1083,6 +1171,8 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
         }
 
+        DrawCollisionDebug(sb, origin);
+        DrawLosDebug(sb, origin);
         DrawTileDurability(sb, origin);
     }
 
@@ -1309,11 +1399,14 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
         }
 
+        DrawCollisionDebug(sb, origin);
+        DrawLosDebug(sb, origin);
         DrawTileDurability(sb, origin);
 
         if (underground)
         {
-            DrawStructureHoverOutline(sb, origin, map);
+            if (!_useGameGraphics)
+                DrawStructureHoverOutline(sb, origin, map);
             DrawStructureInfoPanel(sb, map);
             if (!_useGameGraphics)
                 DrawTileLegend(sb);
@@ -2839,6 +2932,170 @@ public sealed class DungeonGameScene : BaseScene
         }
     }
 
+    /// <summary>
+    /// Draws transparent collision shape overlays when <see cref="_showCollisionDebug"/> is on.
+    /// Player = green circle, monsters = red, corpses = gray, door panels = blue line segments.
+    /// </summary>
+    private void DrawCollisionDebug(SpriteBatch sb, Vector2 origin)
+    {
+        if (!_showCollisionDebug) return;
+
+        var digState = _sessionController.CurrentDigState;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var segOffsetX = seg.SegX * segSize;
+        var segOffsetY = seg.SegY * segSize;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        // ?? Player circle (green, radius 0.35 tiles) ??
+        var playerScreenX = origin.X + _world.Player.X * _tileSize;
+        var playerScreenY = origin.Y + _world.Player.Y * _tileSize;
+        var playerRadiusPx = _world.Player.CollisionRadius * _tileSize;
+        sb.DrawCircle(new Vector2(playerScreenX, playerScreenY), playerRadiusPx,
+            new Color(0, 255, 0, 120), thickness: 2f, resolution: 24);
+
+        // ?? Monsters & corpses ??
+        if (_monsterService is not null && _sessionController.IsUndergroundMode)
+        {
+            var layout = digState?.DungeonLayout;
+            if (layout is not null)
+            {
+                var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+                var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
+
+                // Corpse circles (gray)
+                foreach (var corpse in _monsterService.Corpses)
+                {
+                    if (corpse.DepthLevel != depthLevel || !corpse.IsActive)
+                        continue;
+                    var cx = origin.X + (corpse.X - segOffsetX) * _tileSize;
+                    var cy = origin.Y + (corpse.Y - segOffsetY) * _tileSize;
+                    var cr = corpse.CollisionRadius * _tileSize;
+                    sb.DrawCircle(new Vector2(cx, cy), cr,
+                        new Color(180, 180, 180, 100), thickness: 2f, resolution: 20);
+                }
+
+                // Living monster circles (red)
+                foreach (var monster in _monsterService.Monsters)
+                {
+                    if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel)
+                        continue;
+                    var mx = origin.X + (monster.X - segOffsetX) * _tileSize;
+                    var my = origin.Y + (monster.Y - segOffsetY) * _tileSize;
+                    var mr = monster.CollisionRadius * _tileSize;
+                    sb.DrawCircle(new Vector2(mx, my), mr,
+                        new Color(255, 40, 40, 120), thickness: 2f, resolution: 24);
+                }
+            }
+        }
+
+        // ?? Door panel rectangles (blue) — shows visual panel thickness ??
+        if (digState is not null && _px is not null)
+        {
+            foreach (var door in digState.Doors.AllDoors)
+            {
+                if (door.State == DoorState.Destroyed) continue;
+
+                // Compute hinge position with correct face-normal offset
+                var (hx, hy) = DoorSwingCalculator.GetHingePosition(door);
+                var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
+                var afnx = MathF.Abs(fnx);
+                var afny = MathF.Abs(fny);
+                var hingeLocalX = (float)(hx - segOffsetX) + (afnx - fnx) * 0.5f + MathF.Max(0, fny);
+                var hingeLocalY = (float)(hy - segOffsetY) + (afny - fny) * 0.5f + MathF.Max(0, -fnx);
+                var hingeScreenX = origin.X + hingeLocalX * _tileSize;
+                var hingeScreenY = origin.Y + hingeLocalY * _tileSize;
+
+                var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
+                var doorWidthPx = door.Width * _tileSize;
+                var doorHeightPx = _tileSize * 0.25f; // visual panel thickness (25% of tile)
+
+                // Draw as rotated filled rectangle centered on panel mid-line
+                var destRect = new Rectangle(
+                    (int)hingeScreenX, (int)hingeScreenY,
+                    (int)doorWidthPx, (int)doorHeightPx);
+                sb.Draw(_px, destRect, null, new Color(60, 120, 255, 90), rotation,
+                    new Vector2(0f, 0.5f), SpriteEffects.None, 0f);
+
+                // Also draw the collision line segment on top for clarity
+                var dirX = MathF.Cos(rotation);
+                var dirY = MathF.Sin(rotation);
+                var segAx = hingeScreenX;
+                var segAy = hingeScreenY;
+                var segBx = segAx + dirX * doorWidthPx;
+                var segBy = segAy + dirY * doorWidthPx;
+                SpriteBatchExt.DrawLine(sb, new Vector2(segAx, segAy), new Vector2(segBx, segBy),
+                    new Color(60, 120, 255, 200), thickness: 2f);
+            }
+        }
+
+        sb.End();
+    }
+
+    /// <summary>
+    /// Draws LOS debug rays from each alive monster to the player when <see cref="_showLosDebug"/> is on.
+    /// Green line = monster CAN see the player, Red line = LOS blocked.
+    /// Toggle with Keys.D9.
+    /// </summary>
+    private void DrawLosDebug(SpriteBatch sb, Vector2 origin)
+    {
+        if (!_showLosDebug) return;
+        if (_monsterService is null || !_sessionController.IsUndergroundMode) return;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var segOffsetX = seg.SegX * segSize;
+        var segOffsetY = seg.SegY * segSize;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? -1;
+
+        var playerScreenX = origin.X + _world.Player.X * _tileSize;
+        var playerScreenY = origin.Y + _world.Player.Y * _tileSize;
+        var playerPos = new Vector2(playerScreenX, playerScreenY);
+
+        // Corpse blocking callback (same as AI uses)
+        Func<int, int, bool>? isCorpseBlocking = null;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+
+        foreach (var monster in _monsterService.Monsters)
+        {
+            if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel)
+                continue;
+
+            var mx = origin.X + (monster.X - segOffsetX) * _tileSize;
+            var my = origin.Y + (monster.Y - segOffsetY) * _tileSize;
+            var monsterPos = new Vector2(mx, my);
+
+            // Check if this monster can see the player (same logic as AI)
+            var canSee = MonsterAI.CanSee(
+                monster,
+                (float)(segOffsetX + _world.Player.X),
+                (float)(segOffsetY + _world.Player.Y),
+                monster.VisionRange, monster.VisionArcDegrees,
+                digState.Geometry, playerAbsZ,
+                isCorpseBlocking, digState.Doors);
+
+            var lineColor = canSee
+                ? new Color(0, 255, 0, 100)     // green = can see player
+                : new Color(255, 0, 0, 60);     // red = LOS blocked
+
+            SpriteBatchExt.DrawLine(sb, monsterPos, playerPos, lineColor, thickness: 1f);
+
+            // Draw a small circle at the monster end to show vision arc direction
+            if (canSee)
+            {
+                sb.DrawCircle(monsterPos, 4f, new Color(0, 255, 0, 180), thickness: 2f, resolution: 8);
+            }
+        }
+
+        sb.End();
+    }
+
     private void SetupHud()
     {
         var ui = CreateMenuUi(_forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
@@ -3467,6 +3724,51 @@ public sealed class DungeonGameScene : BaseScene
                     SpriteEffects.None, 0f);
             }
         }
+
+        // Green highlight on hovered door panel (indicates it can be right-clicked)
+        // Uses sub-tile mouse world position for precise panel proximity detection.
+        {
+            var mouseWorldX = (Input.CurrentMouseState.X + _cameraPx.X) / _tileSize;
+            var mouseWorldY = (Input.CurrentMouseState.Y + _cameraPx.Y) / _tileSize;
+            var hoverAbsX = segOffsetX + mouseWorldX;
+            var hoverAbsY = segOffsetY + mouseWorldY;
+            var hoveredDoor = digState?.Doors.GetDoorNearPoint(hoverAbsX, hoverAbsY, absZ, 0.6f);
+            if (hoveredDoor is not null && hoveredDoor.IsAlive && hoveredDoor.State != DoorState.Destroyed && _px is not null)
+            {
+                var (hhx, hhy) = DoorSwingCalculator.GetHingePosition(hoveredDoor);
+                var (hfnx, hfny) = DoorSwingCalculator.GetFaceNormal(hoveredDoor.FaceDirection);
+                var ahfnx = System.Math.Abs(hfnx);
+                var ahfny = System.Math.Abs(hfny);
+                var hlx = (float)(hhx - segOffsetX) + (ahfnx - hfnx) * 0.5f + System.Math.Max(0, hfny);
+                var hly = (float)(hhy - segOffsetY) + (ahfny - hfny) * 0.5f + System.Math.Max(0, -hfnx);
+                var hsx = origin.X + hlx * _tileSize;
+                var hsy = origin.Y + hly * _tileSize;
+                var hRot = DoorSwingCalculator.GetRenderRotationRadians(hoveredDoor);
+                var hWpx = hoveredDoor.Width * _tileSize;
+                var hHpx = _tileSize * 0.25f;
+                const int hlBorder = 2;
+                var highlightColor = new Color(0, 255, 0, 180);
+
+                // Compute rotated corner offsets from hinge to draw outline edges correctly.
+                // The panel rectangle in local space is: (0, -hHpx/2) to (hWpx, +hHpx/2)
+                var cosR = MathF.Cos(hRot);
+                var sinR = MathF.Sin(hRot);
+                var halfH = hHpx * 0.5f;
+
+                // Four corners rotated around the hinge point:
+                var tl = new Vector2(hsx - (-halfH) * sinR, hsy + (-halfH) * cosR);
+                var tr = new Vector2(hsx + hWpx * cosR - (-halfH) * sinR, hsy + hWpx * sinR + (-halfH) * cosR);
+                var br = new Vector2(hsx + hWpx * cosR - halfH * sinR, hsy + hWpx * sinR + halfH * cosR);
+                var bl = new Vector2(hsx - halfH * sinR, hsy + halfH * cosR);
+
+                // Draw four edges as lines
+                SpriteBatchExt.DrawLine(sb, tl, tr, highlightColor, thickness: hlBorder);
+                SpriteBatchExt.DrawLine(sb, tr, br, highlightColor, thickness: hlBorder);
+                SpriteBatchExt.DrawLine(sb, br, bl, highlightColor, thickness: hlBorder);
+                SpriteBatchExt.DrawLine(sb, bl, tl, highlightColor, thickness: hlBorder);
+            }
+        }
+
         sb.End();
     }
 
@@ -3994,7 +4296,7 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
-    /// Renders monster-dropped weapons on the dungeon floor at their world positions.
+    /// Renders monster-dropped weapons and keys on the dungeon floor at their world positions.
     /// Called inside an active SpriteBatch.Begin/End block.
     /// </summary>
     private void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin, int depthLevel, long segX, long segY, int segSize)
@@ -4016,12 +4318,30 @@ public sealed class DungeonGameScene : BaseScene
             if (drop.DepthLevel != depthLevel || !drop.IsActive)
                 continue;
 
-            // Get or render the weapon texture
+            // Get or render the item texture
             if (!_droppedWeaponTextures.TryGetValue(drop.ItemId, out var tex))
             {
-                var weapon = _monsterService.ItemStorage?.GetItem(drop.ItemId);
-                if (weapon is not null && weapon.Parts.Count > 0)
-                    tex = _itemRenderer.RenderItem(weapon, 64, 64);
+                var item = _monsterService.ItemStorage?.GetItem(drop.ItemId);
+                if (item is not null)
+                {
+                    // Check if this is a key item — use Key1/Key2/Key3 images
+                    var keyGraphicTag = item.Tags.FirstOrDefault(t => t.StartsWith("KeyGraphic:", StringComparison.OrdinalIgnoreCase));
+                    if (keyGraphicTag is not null || item.Tags.Contains("key") || item.Tags.Contains("Key"))
+                    {
+                        var graphicIndex = 0;
+                        if (keyGraphicTag is not null)
+                        {
+                            var parts = keyGraphicTag.Split(':');
+                            if (parts.Length == 2 && int.TryParse(parts[1], out var idx))
+                                graphicIndex = idx;
+                        }
+                        tex = TryLoadTexture($"Images/Dungeon/Items/Keys/Key{graphicIndex + 1}");
+                    }
+                    else if (item.Parts.Count > 0)
+                    {
+                        tex = _itemRenderer.RenderItem(item, 64, 64);
+                    }
+                }
                 _droppedWeaponTextures[drop.ItemId] = tex;
             }
 
@@ -4037,43 +4357,20 @@ public sealed class DungeonGameScene : BaseScene
             }
             else
             {
-                // Fallback: orange-red square for unresolvable weapon
+                // Fallback: orange-red square for unresolvable item
                 sb.Draw(_px, rect, Color.OrangeRed);
             }
         }
     }
 
     /// <summary>
-    /// Transfers generated key items from all celestial body dig states to the player's inventory.
-    /// Called once when the session starts. Keys that are already in inventory (from a save/load) are skipped.
-    /// </summary>
-    private void TransferGeneratedKeysToInventory(GameSession session)
-    {
-        var character = _characterService.GetCurrentCharacter();
-        if (character is null) return;
-
-        foreach (var (_, digState) in session.SphereDigStates)
-        {
-            foreach (var keyItem in digState.GeneratedKeys)
-            {
-                // Skip if already transferred (e.g. reloading the same session)
-                if (character.Inventory.Contains(keyItem.ItemId))
-                    continue;
-
-                keyItem.OwnerCharacterId = character.Id;
-                _characterService.StoreItemForCurrentCharacter(keyItem);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Handles a left-click on or near a door panel: open/close/unlock based on door state and player inventory.
+    /// Handles a right-click on or near a door panel: open/close/unlock based on door state and player inventory.
     /// Uses point-vs-panel distance so the player can click the actual visible door panel even when
     /// it has swung away from the doorway tile.
-    /// The player must be in the door tile or an adjacent tile to interact.
+    /// The player must be within interaction range to interact.
     /// Returns true if a door was found and interacted with (to suppress attack on the same click).
     /// </summary>
-    private bool TryClickDoor(int tileX, int tileY)
+    private bool TryClickDoor(float worldX, float worldY)
     {
         var digState = _sessionController.CurrentDigState;
         if (digState is null) return false;
@@ -4081,27 +4378,21 @@ public sealed class DungeonGameScene : BaseScene
         var seg = _world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var absZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var absX = seg.SegX * segSize + tileX + 0.5f;
-        var absY = seg.SegY * segSize + tileY + 0.5f;
+        var absX = seg.SegX * segSize + worldX;
+        var absY = seg.SegY * segSize + worldY;
 
-        // Try to find a door panel near the click point (works even when the door has swung open)
-        var door = digState.Doors.GetDoorNearPoint(absX, absY, absZ);
-
-        // Fallback: check the tile-based spatial index (for closed doors that sit on the tile)
-        door ??= digState.Doors.GetDoorAt(
-            seg.SegX * segSize + tileX,
-            seg.SegY * segSize + tileY,
-            absZ);
+        // Find a door panel near the click point using actual panel geometry
+        var door = digState.Doors.GetDoorNearPoint(absX, absY, absZ, 0.6f);
 
         if (door is null || door.State == DoorState.Destroyed) return false;
 
-        // Range check: player must be in the door tile or an adjacent tile (? 1.5 tiles from door center)
-        var playerAbsX = seg.SegX * segSize + (long)MathF.Floor(_world.Player.X);
-        var playerAbsY = seg.SegY * segSize + (long)MathF.Floor(_world.Player.Y);
-        var dx = playerAbsX - door.AbsX;
-        var dy = playerAbsY - door.AbsY;
+        // Range check: player must be close enough to the door (? 1.8 tiles)
+        var playerAbsX = seg.SegX * segSize + _world.Player.X;
+        var playerAbsY = seg.SegY * segSize + _world.Player.Y;
+        var dx = playerAbsX - (door.AbsX + 0.5f);
+        var dy = playerAbsY - (door.AbsY + 0.5f);
         var distSq = dx * dx + dy * dy;
-        if (distSq > 2.25f) // 1.5 tiles squared — covers door tile + one tile on either side
+        if (distSq > 3.24f) // 1.8 tiles squared
             return false;
 
         if (door.IsLocked)
@@ -4110,8 +4401,7 @@ public sealed class DungeonGameScene : BaseScene
             if (door.LinkedKeyId is { } keyId)
             {
                 var character = _characterService.GetCurrentCharacter();
-                 var hasKey = character is not null &&
-                             _characterService.ItemStorage?.GetItem(keyId) is not null;
+                var hasKey = character is not null && character.Inventory.Contains(keyId);
                 if (hasKey)
                 {
                     digState.Doors.UnlockDoor(door.DoorId, keyId);
@@ -4124,25 +4414,59 @@ public sealed class DungeonGameScene : BaseScene
                         Lifetime = 1.5f,
                         DriftLeft = false
                     });
+                    return true;
                 }
                 else
                 {
-                    // No matching key — attack the locked door (spec 5.3)
-                    AttackDoor(door, digState);
+                    // No matching key — show locked feedback
+                    _floatingTexts.Add(new FloatingText
+                    {
+                        Text = "Locked, find a key...",
+                        Position = new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                        Lifetime = 1.5f,
+                        DriftLeft = false
+                    });
                 }
             }
             else
             {
-                // No linked key — attack the locked door (spec 5.3)
-                AttackDoor(door, digState);
+                // No linked key — show locked feedback
+                _floatingTexts.Add(new FloatingText
+                {
+                    Text = "Locked, find a key...",
+                    Position = new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                    Lifetime = 1.5f,
+                    DriftLeft = false
+                });
             }
             return true;
         }
 
         if (door.State == DoorState.Closed || door.State == DoorState.Closing)
+        {
+            // For two-way doors starting from closed, set swing direction so the
+            // door opens away from the player (same logic as push-to-open).
+            if (door.IsTwoWaySwing && door.CurrentAngleDegrees < 0.5f)
+            {
+                var onFaceSide = DoorSwingCalculator.IsPlayerOnFaceSide(door, playerAbsX, playerAbsY);
+                door.SwingDirection = onFaceSide
+                    ? DoorSwingDirection.Left
+                    : DoorSwingDirection.Right;
+            }
             digState.Doors.OpenDoor(door.DoorId);
-        else if (door.State == DoorState.Open || door.State == DoorState.Opening)
+            _soundService?.PlayAt(GameSoundId.DoorOpen, door.AbsX + 0.5f, door.AbsY + 0.5f);
+        }
+        else if (door.State == DoorState.Opening)
+        {
+            // Door is mid-swing (e.g. being pushed) — right-click opens it fully with smooth animation
+            digState.Doors.OpenDoor(door.DoorId);
+            _soundService?.PlayAt(GameSoundId.DoorOpen, door.AbsX + 0.5f, door.AbsY + 0.5f);
+        }
+        else if (door.State == DoorState.Open)
+        {
             digState.Doors.CloseDoor(door.DoorId);
+            _soundService?.PlayAt(GameSoundId.DoorClose, door.AbsX + 0.5f, door.AbsY + 0.5f);
+        }
 
         return true;
     }
@@ -4161,6 +4485,9 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         var dealt = door.ApplyDamage(swing.Damage);
+
+        // Sound: weapon impact on door
+        _soundService?.PlayAt(GameSoundId.WeaponHit, door.AbsX + 0.5f, door.AbsY + 0.5f);
 
         _floatingTexts.Add(new FloatingText
         {
@@ -4195,6 +4522,42 @@ public sealed class DungeonGameScene : BaseScene
                 DriftLeft = false
             });
         }
+    }
+
+    /// <summary>
+    /// Attempts to attack a door at the player's facing tile (left-click melee).
+    /// Uses the same range and lookup as push-to-open but applies weapon damage instead.
+    /// </summary>
+    private bool TryAttackHoveredDoor(double damage)
+    {
+        if (damage <= 0) return false;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+        var absZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+
+        // Check door at the tile the player is facing
+        var facingAbsX = (long)MathF.Floor(playerAbsX) + (long)MathF.Round(MathF.Sin(_sessionController.FacingAngle));
+        var facingAbsY = (long)MathF.Floor(playerAbsY) + (long)MathF.Round(-MathF.Cos(_sessionController.FacingAngle));
+        var door = digState.Doors.GetDoorAt(facingAbsX, facingAbsY, absZ);
+
+        // Also check current tile
+        door ??= digState.Doors.GetDoorAt((long)MathF.Floor(playerAbsX), (long)MathF.Floor(playerAbsY), absZ);
+
+        if (door is null || !door.IsAlive || door.State == DoorState.Destroyed) return false;
+
+        // Range check: player must be close enough (? 1.8 tiles)
+        var dx = playerAbsX - (door.AbsX + 0.5f);
+        var dy = playerAbsY - (door.AbsY + 0.5f);
+        if (dx * dx + dy * dy > 3.24f) return false;
+
+        AttackDoor(door, digState);
+        return true;
     }
 
     /// <summary>
@@ -4248,6 +4611,58 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Checks if the right-click position hits a corpse that is carrying a key.
+    /// Transfers the key to the player's inventory and shows "Found Key" floating text.
+    /// Returns true if a key was looted.
+    /// </summary>
+    private bool TryLootCorpseKey(Vector2 localClickPos)
+    {
+        if (_monsterService is null) return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var digState = _sessionController.CurrentDigState;
+        if (digState?.DungeonLayout is null) return false;
+
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return false;
+
+        const float lootRadius = 1.5f;
+
+        foreach (var corpse in _monsterService.Corpses)
+        {
+            if (!corpse.IsActive || corpse.DepthLevel != depthLevel) continue;
+            if (!corpse.CarriedKeyId.HasValue) continue;
+
+            var localX = (float)(corpse.X - seg.SegX * segSize);
+            var localY = (float)(corpse.Y - seg.SegY * segSize);
+            var dx = localClickPos.X - localX;
+            var dy = localClickPos.Y - localY;
+            if (dx * dx + dy * dy > lootRadius * lootRadius)
+                continue;
+
+            // Transfer the key to the player's inventory
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null)
+            {
+                var keyItem = _characterService.ItemStorage.GetItem(corpse.CarriedKeyId.Value);
+                if (keyItem is not null)
+                {
+                    keyItem.OwnerCharacterId = character.Id;
+                    _characterService.StoreItemForCurrentCharacter(keyItem);
+                }
+            }
+
+            corpse.CarriedKeyId = null;
+            ShowSwingFloatingText("Found Key", Color.Gold);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Checks if the right-click position hits a monster-dropped weapon and picks it up.
     /// Returns true if a weapon was picked up.
     /// </summary>
@@ -4273,16 +4688,21 @@ public sealed class DungeonGameScene : BaseScene
             if (dx * dx + dy * dy > pickupRadius * pickupRadius)
                 continue;
 
-            // Transfer the weapon item to the player's inventory
+            // Transfer the item to the player's inventory
             var character = _characterService.GetCurrentCharacter();
             if (character is not null && _monsterService.ItemStorage is not null)
             {
-                var weapon = _monsterService.ItemStorage.GetItem(drop.ItemId);
-                if (weapon is not null)
+                var item = _monsterService.ItemStorage.GetItem(drop.ItemId);
+                if (item is not null)
                 {
-                    weapon.OwnerCharacterId = character.Id;
-                    _characterService.StoreItemForCurrentCharacter(weapon);
-                    ShowSwingFloatingText($"Picked up {weapon.Name}!", Color.LimeGreen);
+                    item.OwnerCharacterId = character.Id;
+                    _characterService.StoreItemForCurrentCharacter(item);
+
+                    // Show appropriate floating text based on item type
+                    if (drop.SourceSpeciesId == "key" || item.Tags.Contains("key"))
+                        ShowSwingFloatingText("Picked up key", Color.Gold);
+                    else
+                        ShowSwingFloatingText($"Picked up {item.Name}!", Color.LimeGreen);
                 }
                 else
                 {
@@ -4872,7 +5292,8 @@ public sealed class DungeonGameScene : BaseScene
 
     /// <summary>
     /// Creates key <see cref="ItemInstance"/> objects for each locked door on the given level
-    /// and places them as <see cref="DroppedItemEntity"/> floor drops in random rooms (spec 1.4).
+    /// and distributes them among live monsters (corpse loot) and floor drops (spec 1.4).
+    /// A future third source (furniture/chests) can be added by extending the placement enum.
     /// Called once per level on first visit (not on restore from save).
     /// </summary>
     private void SpawnKeysForLevel(CelestialBodyState digState, SphereDungeonLayout layout, int depthLevel)
@@ -4890,12 +5311,20 @@ public sealed class DungeonGameScene : BaseScene
 
         if (lockedDoors.Count == 0) return;
 
-        // Gather rooms on this level for key placement
+        // Gather rooms on this level for floor-drop placement
         var levelRooms = new List<SphereDungeonLayout.RoomInfo>();
         foreach (var room in layout.Rooms)
         {
             if (room.LevelIndex == depthLevel)
                 levelRooms.Add(room);
+        }
+
+        // Gather alive monsters on this level that could carry a key
+        var eligibleMonsters = new List<MonsterInstance>();
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.DepthLevel == depthLevel && m.State == MonsterState.Alive && !m.CarriedKeyId.HasValue)
+                eligibleMonsters.Add(m);
         }
 
         var rng = new System.Random(depthLevel * 7919 + Environment.TickCount);
@@ -4921,6 +5350,10 @@ public sealed class DungeonGameScene : BaseScene
             };
             keyItem.Tags.Add("key");
 
+            // Derive key graphic index from keyId for consistent visuals across save/load
+            var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % 3;
+            keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
+
             var keyPart = new PartInstance(
                 rootPartId,
                 new DefinitionId("key"),
@@ -4934,35 +5367,49 @@ public sealed class DungeonGameScene : BaseScene
 
             _characterService.ItemStorage.StoreItem(keyItem);
 
-            // Place the key as a floor drop in a random room on this level
-            float dropX, dropY;
-            if (levelRooms.Count > 0)
+            // Decide placement: monster (50%), floor drop (50%), furniture (future).
+            // If no eligible monsters remain, fall back to floor drop.
+            var placeOnMonster = eligibleMonsters.Count > 0 && rng.Next(2) == 0;
+
+            if (placeOnMonster)
             {
-                var room = levelRooms[rng.Next(levelRooms.Count)];
-                // Random offset within the room radius
-                var offsetX = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
-                var offsetY = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
-                dropX = room.CenterAbsX + offsetX;
-                dropY = room.CenterAbsY + offsetY;
+                // Assign the key to a random eligible monster
+                var idx = rng.Next(eligibleMonsters.Count);
+                eligibleMonsters[idx].CarriedKeyId = keyId;
+                // Remove so each monster carries at most one key
+                eligibleMonsters.RemoveAt(idx);
             }
             else
             {
-                // Fallback: place near the door itself
-                dropX = door.AbsX + rng.Next(-3, 4);
-                dropY = door.AbsY + rng.Next(-3, 4);
-            }
-
-            _monsterService.LoadDroppedItems(new[]
-            {
-                new CoreGameEngine.Monsters.DroppedItemEntity
+                // Place as a floor drop in a random room or corridor
+                float dropX, dropY;
+                if (levelRooms.Count > 0)
                 {
-                    X = dropX,
-                    Y = dropY,
-                    DepthLevel = depthLevel,
-                    ItemId = keyId,
-                    SourceSpeciesId = "key"
+                    var room = levelRooms[rng.Next(levelRooms.Count)];
+                    var offsetX = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                    var offsetY = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                    dropX = room.CenterAbsX + offsetX;
+                    dropY = room.CenterAbsY + offsetY;
                 }
-            });
+                else
+                {
+                    // Fallback: place near the door itself
+                    dropX = door.AbsX + rng.Next(-3, 4);
+                    dropY = door.AbsY + rng.Next(-3, 4);
+                }
+
+                _monsterService.LoadDroppedItems(new[]
+                {
+                    new CoreGameEngine.Monsters.DroppedItemEntity
+                    {
+                        X = dropX,
+                        Y = dropY,
+                        DepthLevel = depthLevel,
+                        ItemId = keyId,
+                        SourceSpeciesId = "key"
+                    }
+                });
+            }
         }
     }
 
@@ -5087,6 +5534,11 @@ public sealed class DungeonGameScene : BaseScene
                     var damage = ComputeMonsterAttackDamage(attacker);
                     character.ApplyDamage(damage);
 
+                    // Sound: monster swing, weapon impact, player pain
+                    _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
+                    _soundService?.Play(GameSoundId.WeaponHit);
+                    _soundService?.Play(GameSoundId.PlayerDamage);
+
                     // Knockback: push the player away from the attacking monster
                     var kbDirX = (float)(playerAbsX - attacker.X);
                     var kbDirY = (float)(playerAbsY - attacker.Y);
@@ -5143,6 +5595,22 @@ public sealed class DungeonGameScene : BaseScene
                     m.SwingTimer = 0f;
             }
         }
+
+        // Monster footstep sounds
+        if (_soundService is not null)
+        {
+            foreach (var m in _monsterService.Monsters)
+            {
+                if (m.State != MonsterState.Alive) continue;
+                if (m.DepthLevel != depthLevel) continue;
+
+                if (m.FootstepAccum >= FootstepDistanceThreshold)
+                {
+                    m.FootstepAccum -= FootstepDistanceThreshold;
+                    _soundService.PlayAt(GameSoundId.MonsterFootstep, m.X, m.Y);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -5150,13 +5618,13 @@ public sealed class DungeonGameScene : BaseScene
     /// Applies weapon damage, knockback, and spawns floating hit text above the monster.
     /// </summary>
     /// <param name="damage">Raw damage to deal.</param>
-    private void TryPlayerAttackMonster(double damage)
+    private bool TryPlayerAttackMonster(double damage)
     {
         if (_monsterService is null || damage <= 0)
-            return;
+            return false;
 
         var digState = _sessionController.CurrentDigState;
-        if (digState?.DungeonLayout is null) return;
+        if (digState?.DungeonLayout is null) return false;
 
         var seg = _world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
@@ -5164,10 +5632,10 @@ public sealed class DungeonGameScene : BaseScene
         var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
         var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
         var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
-        if (depthLevel < 0) return;
+        if (depthLevel < 0) return false;
 
         var hit = _monsterService.TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage);
-        if (hit is null) return;
+        if (hit is null) return false;
 
         var (monster, dealt) = hit.Value;
 
@@ -5175,7 +5643,11 @@ public sealed class DungeonGameScene : BaseScene
         if (digState.Doors is not null &&
             MonsterAI.IsLosBlocked(playerAbsX, playerAbsY, monster.X, monster.Y,
                 digState.Geometry, playerAbsZ, doors: digState.Doors))
-            return;
+            return false;
+
+        // Sound: weapon impact + monster pain
+        _soundService?.PlayAt(GameSoundId.WeaponHit, monster.X, monster.Y);
+        _soundService?.PlayAt(GameSoundId.MonsterDamage, monster.X, monster.Y);
 
         // Set the monster's attack swing so the hit is visually obvious
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
@@ -5207,6 +5679,8 @@ public sealed class DungeonGameScene : BaseScene
             DriftLeft = _floatingTextLeft
         });
         _floatingTextLeft = !_floatingTextLeft;
+
+        return true;
     }
 
     /// <summary>

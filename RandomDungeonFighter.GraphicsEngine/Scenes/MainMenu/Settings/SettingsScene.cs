@@ -16,9 +16,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
         private readonly Action _onBack;
         private readonly Action<int, int>? _onResolutionChanged;
         private readonly Action<bool>? _onFullscreenChanged;
+        private readonly Action<float>? _onMasterVolumeChanged;
+        private readonly Action<float>? _onMusicVolumeChanged;
+        private readonly Action<float>? _onEffectsVolumeChanged;
+        private readonly Action<bool>? _onMuteChanged;
         private readonly int _currentWidth;
         private readonly int _currentHeight;
         private readonly bool _currentFullscreen;
+        private readonly float _currentMasterVolume;
+        private readonly float _currentMusicVolume;
+        private readonly float _currentEffectsVolume;
+        private readonly bool _currentMuted;
 
         private static readonly (int W, int H, string Label)[] Resolutions =
         [
@@ -34,16 +42,32 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             Action onBack,
             Action<int, int>? onResolutionChanged = null,
             Action<bool>? onFullscreenChanged = null,
+            Action<float>? onMasterVolumeChanged = null,
+            Action<float>? onMusicVolumeChanged = null,
+            Action<float>? onEffectsVolumeChanged = null,
+            Action<bool>? onMuteChanged = null,
             int currentWidth = 1920,
             int currentHeight = 1080,
-            bool currentFullscreen = false)
+            bool currentFullscreen = false,
+            float currentMasterVolume = 0.8f,
+            float currentMusicVolume = 0.7f,
+            float currentEffectsVolume = 0.8f,
+            bool currentMuted = false)
         {
             _onBack = onBack;
             _onResolutionChanged = onResolutionChanged;
             _onFullscreenChanged = onFullscreenChanged;
+            _onMasterVolumeChanged = onMasterVolumeChanged;
+            _onMusicVolumeChanged = onMusicVolumeChanged;
+            _onEffectsVolumeChanged = onEffectsVolumeChanged;
+            _onMuteChanged = onMuteChanged;
             _currentWidth = currentWidth;
             _currentHeight = currentHeight;
             _currentFullscreen = currentFullscreen;
+            _currentMasterVolume = currentMasterVolume;
+            _currentMusicVolume = currentMusicVolume;
+            _currentEffectsVolume = currentEffectsVolume;
+            _currentMuted = currentMuted;
         }
 
         public override void Initialize()
@@ -89,15 +113,19 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
 
             // Audio Settings
             AddSettingRow(settingsSection, skin, "Master Volume:");
-            AddSliderSetting(settingsSection, skin, 0.8f);
+            AddSliderSetting(settingsSection, skin, _currentMasterVolume, _onMasterVolumeChanged);
             settingsSection.Row().SetPadTop(30);
 
             AddSettingRow(settingsSection, skin, "Music Volume:");
-            AddSliderSetting(settingsSection, skin, 0.7f);
+            AddSliderSetting(settingsSection, skin, _currentMusicVolume, _onMusicVolumeChanged);
             settingsSection.Row().SetPadTop(30);
 
             AddSettingRow(settingsSection, skin, "Effects Volume:");
-            AddSliderSetting(settingsSection, skin, 0.8f);
+            AddSliderSetting(settingsSection, skin, _currentEffectsVolume, _onEffectsVolumeChanged);
+            settingsSection.Row().SetPadTop(30);
+
+            AddSettingRow(settingsSection, skin, "Mute Audio:");
+            AddToggleSetting(settingsSection, skin, _currentMuted, _onMuteChanged);
             settingsSection.Row().SetPadTop(50);
 
             // Graphics Settings
@@ -158,10 +186,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             labelWidget.SetFontScale(1.5f);
         }
 
-        private void AddSliderSetting(Table parent, Skin skin, float value)
+        private void AddSliderSetting(Table parent, Skin skin, float value, Action<float>? onChanged = null)
         {
-            var slider = parent.Add(new Slider(0f, 1f, 0.1f, false, skin.Get<SliderStyle>())).Width(200);
-            slider.GetElement<Slider>().SetValue(value);
+            var cell = parent.Add(new Slider(0f, 1f, 0.1f, false, skin.Get<SliderStyle>())).Width(200);
+            var slider = cell.GetElement<Slider>();
+            slider.SetValue(value);
+            if (onChanged != null)
+                slider.OnChanged += onChanged;
         }
 
         private void AddToggleSetting(Table parent, Skin skin, bool isEnabled, Action<bool>? onChanged = null)

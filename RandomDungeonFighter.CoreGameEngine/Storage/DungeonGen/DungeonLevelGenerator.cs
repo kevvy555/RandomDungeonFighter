@@ -938,7 +938,7 @@ public sealed class DungeonLevelGenerator
     }
 
     /// <summary>Number of key graphic variants available in Content/Images/Dungeon/Items/Keys/.</summary>
-    private const int KeyGraphicCount = 1;
+    private const int KeyGraphicCount = 3;
 
     // ──────────────────────────────────────────────────────────────────────────────
     //  Junction type selection (weighted percentages)

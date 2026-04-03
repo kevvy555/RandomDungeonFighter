@@ -96,6 +96,13 @@ public sealed class CorpseEntity : WorldObjectBase, IDamageable
     /// <summary>Number of hits this corpse has received (for visual blood marks, spec 2.17.4).</summary>
     public int HitCount { get; set; }
 
+    /// <summary>
+    /// Key item ID carried by this corpse (transferred from the monster on death).
+    /// The player can loot the key by right-clicking the corpse.
+    /// Null if the monster carried no key.
+    /// </summary>
+    public EntityId? CarriedKeyId { get; set; }
+
     public WorldEntityKind EntityKind => WorldEntityKind.Corpse;
 
     // ── IDamageable ─────────────────────────────────────────────────

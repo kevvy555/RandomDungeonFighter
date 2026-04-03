@@ -1099,6 +1099,21 @@
 #begin Images/Dungeon/WorldMaterials/tile_sandstone.png
 /build:Images/Dungeon/WorldMaterials/tile_sandstone.png
 
+#begin Images/Dungeon/Items/Keys/Key1.png
+/build:Images/Dungeon/Items/Keys/Key1.png
+
+#begin Images/Dungeon/Items/Keys/Key2.png
+/build:Images/Dungeon/Items/Keys/Key2.png
+
+#begin Images/Dungeon/Items/Keys/Key3.png
+/build:Images/Dungeon/Items/Keys/Key3.png
+
+#begin Images/Dungeon/Items/Keys/Key4.png
+/build:Images/Dungeon/Items/Keys/Key4.png
+
+#begin Images/Dungeon/Items/Keys/Key5.png
+/build:Images/Dungeon/Items/Keys/Key5.png
+
 #begin Images/Characters/DeadHuman.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1188,4 +1203,172 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Images/Monsters/Orc/DeadOrc.png
+
+#begin Sounds/05_door_open_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/05_door_open_1.wav
+
+#begin Sounds/05_door_open_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/05_door_open_2.wav
+
+#begin Sounds/06_door_close_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/06_door_close_1.wav
+
+#begin Sounds/06_door_close_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/06_door_close_2.wav
+
+#begin Sounds/07_human_atk_sword_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_1.wav
+
+#begin Sounds/07_human_atk_sword_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_2.wav
+
+#begin Sounds/07_human_atk_sword_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_3.wav
+
+#begin Sounds/11_human_damage_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_1.wav
+
+#begin Sounds/11_human_damage_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_2.wav
+
+#begin Sounds/11_human_damage_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_3.wav
+
+#begin Sounds/16_human_walk_stone_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_1.wav
+
+#begin Sounds/16_human_walk_stone_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_2.wav
+
+#begin Sounds/16_human_walk_stone_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_3.wav
+
+#begin Sounds/17_orc_atk_sword_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_1.wav
+
+#begin Sounds/17_orc_atk_sword_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_2.wav
+
+#begin Sounds/17_orc_atk_sword_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_3.wav
+
+#begin Sounds/21_orc_damage_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_1.wav
+
+#begin Sounds/21_orc_damage_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_2.wav
+
+#begin Sounds/21_orc_damage_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_3.wav
+
+#begin Sounds/25_orc_walk_stone_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_1.wav
+
+#begin Sounds/25_orc_walk_stone_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_2.wav
+
+#begin Sounds/25_orc_walk_stone_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_3.wav
+
+#begin Sounds/26_sword_hit_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_1.wav
+
+#begin Sounds/26_sword_hit_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_2.wav
+
+#begin Sounds/26_sword_hit_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_3.wav
+
+#begin Sounds/27_sword_miss_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_1.wav
+
+#begin Sounds/27_sword_miss_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_2.wav
+
+#begin Sounds/27_sword_miss_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_3.wav
 

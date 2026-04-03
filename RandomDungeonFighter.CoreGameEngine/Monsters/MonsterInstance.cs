@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -95,6 +96,9 @@ public sealed class MonsterInstance : Character
     /// <summary>Time since death in seconds (used for corpse fade / cleanup).</summary>
     public float TimeSinceDeath { get; set; }
 
+    /// <summary>Distance accumulator for footstep sound triggering (tiles).</summary>
+    public float FootstepAccum { get; set; }
+
     /// <summary>Timer for the current AI state (chase timeout, search duration, etc.).</summary>
     public float StateTimer { get; set; }
 
@@ -112,6 +116,13 @@ public sealed class MonsterInstance : Character
 
     /// <summary>True if this monster was spawned in a corridor rather than a room.</summary>
     public bool IsCorridorSpawn { get; set; }
+
+    /// <summary>
+    /// Key item ID carried by this monster (null if none). When the monster dies,
+    /// this transfers to its <see cref="CorpseEntity"/>. The player can loot the
+    /// key by right-clicking the corpse.
+    /// </summary>
+    public EntityId? CarriedKeyId { get; set; }
 
     // ── Pathfinding ─────────────────────────────────────────────────
     /// <summary>Current path the monster is following (tile coordinates).</summary>

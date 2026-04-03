@@ -568,6 +568,16 @@ public static class MonsterAI
         {
             monster.StaminaCurrent = Math.Max(0.0,
                 monster.StaminaCurrent - MovementStaminaDrain * deltaTime);
+
+            // Accumulate distance for footstep sound triggering
+            var moveSpeed = config.SpeedTilesPerSecond * deltaTime;
+            if (monster.Tier == SimulationTier.Reduced)
+                moveSpeed *= 0.5f;
+            monster.FootstepAccum += moveSpeed;
+        }
+        else
+        {
+            monster.FootstepAccum = 0f;
         }
 
         // ── 8-9. Combat range/facing check + Action execution ───────
@@ -686,6 +696,7 @@ public static class MonsterAI
     /// Bresenham door-only LOS check for melee attacks. Returns true if any closed
     /// door tile lies on the line between attacker and target, blocking the attack.
     /// Does not require VoxelGeometryState — only checks doors.
+    /// Uses strict diagonal blocking to prevent attacks through door corners.
     /// </summary>
     private static bool IsDoorBlockingAttack(float fromX, float fromY, float toX, float toY,
         DoorManager doors, long absZ)
@@ -706,8 +717,19 @@ public static class MonsterAI
             if (x0 == x1 && y0 == y1) break;
 
             var e2 = err * 2;
-            if (e2 > -sdy) { err -= sdy; x0 += sx; }
-            if (e2 < sdx) { err += sdx; y0 += sy; }
+            var stepX = e2 > -sdy;
+            var stepY = e2 < sdx;
+
+            // Diagonal step: check both orthogonal neighbours
+            if (stepX && stepY)
+            {
+                if (doors.IsDoorBlockingLos(x0 + sx, y0, absZ) ||
+                    doors.IsDoorBlockingLos(x0, y0 + sy, absZ))
+                    return true;
+            }
+
+            if (stepX) { err -= sdy; x0 += sx; }
+            if (stepY) { err += sdx; y0 += sy; }
 
             if (x0 == x1 && y0 == y1) break;
 
@@ -750,6 +772,9 @@ public static class MonsterAI
 
     /// <summary>
     /// Bresenham LOS check. Returns true if any solid tile (wall), blocking corpse stack, or closed door blocks the line.
+    /// Uses strict diagonal blocking: when the line steps diagonally, BOTH adjacent
+    /// orthogonal tiles must be passable; if either is blocked the line cannot squeeze
+    /// through the corner. This prevents LOS leaking through wall/door corners.
     /// </summary>
     public static bool IsLosBlocked(float fromX, float fromY, float toX, float toY,
         VoxelGeometryState geometry, long absZ,
@@ -773,24 +798,46 @@ public static class MonsterAI
                 break;
 
             var e2 = err * 2;
-            if (e2 > -sdy) { err -= sdy; x0 += sx; }
-            if (e2 < sdx) { err += sdx; y0 += sy; }
+            var stepX = e2 > -sdy;
+            var stepY = e2 < sdx;
+
+            // Diagonal step: check both orthogonal neighbours to prevent
+            // LOS leaking through corners where wall meets wall or door.
+            if (stepX && stepY)
+            {
+                // Check tile (x0+sx, y0) and tile (x0, y0+sy)
+                if (IsTileBlocking(x0 + sx, y0, geometry, absZ, isExtraBlocked, doors) ||
+                    IsTileBlocking(x0, y0 + sy, geometry, absZ, isExtraBlocked, doors))
+                    return true;
+            }
+
+            if (stepX) { err -= sdy; x0 += sx; }
+            if (stepY) { err += sdx; y0 += sy; }
 
             if (x0 == x1 && y0 == y1)
                 break;
 
-            if (!geometry.IsDug(x0, y0, absZ))
-                return true;
-
-            // Corpse stacks ≥ 2 block LOS (spec 2.11.3)
-            if (isExtraBlocked is not null && isExtraBlocked(x0, y0))
-                return true;
-
-            // Closed doors block LOS (spec 7.1)
-            if (doors is not null && doors.IsDoorBlockingLos(x0, y0, absZ))
+            if (IsTileBlocking(x0, y0, geometry, absZ, isExtraBlocked, doors))
                 return true;
         }
 
+        return false;
+    }
+
+    /// <summary>
+    /// Returns true if a single tile blocks line of sight (wall, corpse stack, or closed door).
+    /// </summary>
+    private static bool IsTileBlocking(int x, int y,
+        VoxelGeometryState geometry, long absZ,
+        Func<int, int, bool>? isExtraBlocked,
+        DoorManager? doors)
+    {
+        if (!geometry.IsDug(x, y, absZ))
+            return true;
+        if (isExtraBlocked is not null && isExtraBlocked(x, y))
+            return true;
+        if (doors is not null && doors.IsDoorBlockingLos(x, y, absZ))
+            return true;
         return false;
     }
 

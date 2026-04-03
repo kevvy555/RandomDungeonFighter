@@ -229,12 +229,15 @@ public static class DoorSwingCalculator
     /// Determines whether the player is on the face-normal side of the door
     /// (positive = face side) or the opposite side (negative = back side).
     /// Returns true if the player is on the face-normal side.
+    /// Accepts float coordinates for sub-tile precision — using integer (floored)
+    /// positions causes a zero-dot-product when the player stands on the door tile.
     /// </summary>
-    public static bool IsPlayerOnFaceSide(DoorInstance door, long playerAbsX, long playerAbsY)
+    public static bool IsPlayerOnFaceSide(DoorInstance door, float playerAbsX, float playerAbsY)
     {
         var (nx, ny) = GetFaceNormal(door.FaceDirection);
-        var dx = playerAbsX - door.AbsX;
-        var dy = playerAbsY - door.AbsY;
+        // Use door center (+0.5) for a fair comparison against sub-tile player position
+        var dx = playerAbsX - (door.AbsX + 0.5f);
+        var dy = playerAbsY - (door.AbsY + 0.5f);
         return dx * nx + dy * ny < 0; // player is on the side the normal points toward
     }
 
@@ -247,12 +250,12 @@ public static class DoorSwingCalculator
     /// <param name="playerAbsY">Player absolute Y.</param>
     /// <param name="effectiveSwingDirection">
     /// If the push is allowed, the swing direction to use. For one-way doors,
-    /// this is always the door's configured direction. For two-way doors, it may
-    /// be reversed depending on which side the player pushes from.
+    /// this is always the door's configured direction. For two-way doors, it is
+    /// computed so the door swings away from the player.
     /// </param>
     /// <returns>True if the player can push the door open from this side.</returns>
     public static bool CanPushFrom(
-        DoorInstance door, long playerAbsX, long playerAbsY,
+        DoorInstance door, float playerAbsX, float playerAbsY,
         out DoorSwingDirection effectiveSwingDirection)
     {
         effectiveSwingDirection = door.SwingDirection;
@@ -261,34 +264,23 @@ public static class DoorSwingCalculator
         if (door.CurrentAngleDegrees > 0.5f)
             return true;
 
-        // Determine the swing normal: the direction the door panel sweeps toward when opening.
-        // The base angle is along the wall; swinging adds rotation. The swing normal is
-        // perpendicular to the wall in the direction the door sweeps.
-        // For a North-facing door (base along +X), Left swing → face normal (North),
-        // Right swing → opposite (South).
         var onFaceSide = IsPlayerOnFaceSide(door, playerAbsX, playerAbsY);
 
         if (door.IsTwoWaySwing)
         {
             // Two-way: door swings away from the player regardless of side.
-            // If on face side, swing goes in the "natural" direction for that face.
-            // If on back side, we reverse the swing direction.
-            // The "natural" push from the face side swings the door away from the face.
-            // Convention: face-side push uses the configured SwingDirection,
-            //             back-side push uses the opposite.
+            // For all cardinal face directions, Left swing rotates the panel tip
+            // toward the face-normal direction, Right swing rotates it away.
+            // Face-side push (player in room) → swing toward face normal → Left.
+            // Back-side push (player in corridor) → swing away from face normal → Right.
             effectiveSwingDirection = onFaceSide
-                ? door.SwingDirection
-                : (door.SwingDirection == DoorSwingDirection.Left
-                    ? DoorSwingDirection.Right
-                    : DoorSwingDirection.Left);
+                ? DoorSwingDirection.Left
+                : DoorSwingDirection.Right;
             return true;
         }
 
-        // One-way: the door only opens when pushed from the correct side.
-        // The "correct side" is the side where the door swings away from the player.
-        // With the current base angle conventions:
-        //   Face-side push → door configured swing direction is correct.
-        //   Back-side push → blocked (one-way door).
+        // One-way: the door only opens when pushed from the face side.
+        // The face side is where the player sees the door face (room side).
         return onFaceSide;
     }
 

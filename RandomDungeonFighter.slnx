@@ -16,9 +16,6 @@
   <Project Path="RandomDungeonFighter.ServiceLayer.Tests/RandomDungeonFighter.ServiceLayer.Tests.csproj" />
   <Project Path="RandomDungeonFighter.ServiceLayer/RandomDungeonFighter.ServiceLayer.csproj" />
   <Project Path="RandomDungeonFighter.Specification/RandomDungeonFighter.Specification.csproj" Id="c88cf871-ed40-4c60-ac5b-f4d699cb29ea" />
-  <Project Path="RandomDungeonFighter.Stride3D/RandomDungeonFighter.Stride3D.csproj" />
-  <Project Path="ThirdPersonPlatformer/ThirdPersonPlatformer.Game/ThirdPersonPlatformer.Game.csproj" />
-  <Project Path="ThirdPersonPlatformer/ThirdPersonPlatformer.Windows/ThirdPersonPlatformer.Windows.csproj" />
   <Project Path="VeinSimulator/VeinSimulator.csproj" Id="a5f2c7d8-3b1e-4f6a-9c2d-8e0f1b3d5a7c">
     <Build Solution="Debug|*" Project="false" />
   </Project>

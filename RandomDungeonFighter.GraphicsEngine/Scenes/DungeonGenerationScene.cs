@@ -1544,6 +1544,7 @@ public sealed class DungeonGenerationScene : BaseScene
         _maxDoorWidthSlider?.SetValue(preset.MaxDoorWidth);
         _minDoorSpacingSlider?.SetValue(preset.MinimumDoorSpacing);
         _lockedDoorPercentSlider?.SetValue(preset.LockedDoorPercent);
+        _doorSwingModeSelectBox?.SetSelectedIndex(System.Math.Clamp(preset.DoorSwingMode, 0, 2));
         _minPolygonVerticesSlider?.SetValue(preset.MinPolygonVertices);
         _maxPolygonVerticesSlider?.SetValue(preset.MaxPolygonVertices);
         _minStructureSpacingSlider?.SetValue(preset.MinimumStructureSpacing);

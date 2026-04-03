@@ -66,6 +66,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         private GameDefinitionsStorage _definitionsStorage;
         private GameDefinitionsDocument _definitionsDocument;
 
+        // Audio settings (cached for quick access; persisted via DesktopStorageClient)
+        private GameSettings _gameSettings = new();
+
         // Multiplayer
         private MultiplayerManager _multiplayer;
 
@@ -148,6 +151,9 @@ namespace RandomDungeonFighter.GraphicsEngine
 
                 // Restore the persisted current-character selection
                 _ = _characterService.RestoreCurrentCharacterAsync();
+
+                // Load persisted game settings (audio volumes, etc.)
+                _ = LoadGameSettingsAsync();
 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -233,6 +239,33 @@ namespace RandomDungeonFighter.GraphicsEngine
             }
         }
 
+        // ── Game settings persistence ───────────────────────────────────
+
+        private async Task LoadGameSettingsAsync()
+        {
+            try
+            {
+                _gameSettings = await _desktopStorage.LoadSettingsAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load settings: {ex.Message}");
+                _gameSettings = new GameSettings();
+            }
+        }
+
+        private async void SaveGameSettingsAsync()
+        {
+            try
+            {
+                await _desktopStorage.SaveSettingsAsync(_gameSettings).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to save settings: {ex.Message}");
+            }
+        }
+
         private void SetWindowedResolution(int width, int height)
         {
             _windowedWidth = width;
@@ -284,7 +317,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                     definitionStore: _definitionStore,
                     derivedStatsService: _derivedStatsService,
                     onOpenCrafting: () => GoToCraftingFromGame(characterId),
-                    onOpenSaveGame: () => GoToSaveGameScene(characterId));
+                    onOpenSaveGame: () => GoToSaveGameScene(characterId),
+                    audioSettings: _gameSettings);
 
                 System.Diagnostics.Debug.WriteLine("Save game loaded successfully!");
             }
@@ -353,7 +387,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 definitionStore: _definitionStore,
                 derivedStatsService: _derivedStatsService,
                 onOpenCrafting: () => GoToCraftingFromGame(characterId),
-                onOpenSaveGame: () => GoToSaveGameScene(characterId));
+                onOpenSaveGame: () => GoToSaveGameScene(characterId),
+                audioSettings: _gameSettings);
         }
 
         private void LaunchStride3D(SessionConfig config)
@@ -532,9 +567,17 @@ namespace RandomDungeonFighter.GraphicsEngine
                 onBack: GoToMainMenu,
                 onResolutionChanged: SetWindowedResolution,
                 onFullscreenChanged: SetBorderlessFullscreen,
+                onMasterVolumeChanged: v => { _gameSettings.MasterVolume = v; SaveGameSettingsAsync(); },
+                onMusicVolumeChanged: v => { _gameSettings.MusicVolume = v; SaveGameSettingsAsync(); },
+                onEffectsVolumeChanged: v => { _gameSettings.EffectsVolume = v; SaveGameSettingsAsync(); },
+                onMuteChanged: m => { _gameSettings.AudioMuted = m; SaveGameSettingsAsync(); },
                 currentWidth: _windowedWidth,
                 currentHeight: _windowedHeight,
-                currentFullscreen: _isFullscreenBorderless
+                currentFullscreen: _isFullscreenBorderless,
+                currentMasterVolume: _gameSettings.MasterVolume,
+                currentMusicVolume: _gameSettings.MusicVolume,
+                currentEffectsVolume: _gameSettings.EffectsVolume,
+                currentMuted: _gameSettings.AudioMuted
             );
         }
 
