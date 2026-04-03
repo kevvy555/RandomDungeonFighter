@@ -510,7 +510,7 @@ public sealed class DungeonGenerationScene : BaseScene
         var deletePresetBtn = new AtlasTextButton("Delete", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         deletePresetBtn.SetTextPadding(8f, 2f);
         deletePresetBtn.OnClicked += _ => DeleteSelectedPreset();
-        presetSelectRow.Add(deletePresetBtn).SetMinWidth(100).Left();
+        presetSelectRow.Add(deletePresetBtn).SetMinWidth(100).SetMinHeight(30).Left();
 
         box.Add(presetSelectRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
@@ -524,7 +524,12 @@ public sealed class DungeonGenerationScene : BaseScene
         var addPresetBtn = new AtlasTextButton("Add Preset", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         addPresetBtn.SetTextPadding(8f, 2f);
         addPresetBtn.OnClicked += _ => AddPreset();
-        presetAddRow.Add(addPresetBtn).SetMinWidth(130).Left();
+        presetAddRow.Add(addPresetBtn).SetMinWidth(130).SetMinHeight(30).Left().SetPadRight(8);
+
+        var updatePresetBtn = new AtlasTextButton("Update", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        updatePresetBtn.SetTextPadding(8f, 2f);
+        updatePresetBtn.OnClicked += _ => UpdateSelectedPreset();
+        presetAddRow.Add(updatePresetBtn).SetMinWidth(100).SetMinHeight(30).Left();
 
         box.Add(presetAddRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(10);
@@ -859,7 +864,7 @@ public sealed class DungeonGenerationScene : BaseScene
             _controller.SetDungeonSeed(newSeed);
             _dungeonSeedField?.SetText(newSeed.ToString());
         };
-        seedRow.Add(regenSeedBtn).SetMinWidth(80).Left();
+        seedRow.Add(regenSeedBtn).SetMinWidth(80).SetMinHeight(30).Left();
         box.Add(seedRow).SetExpandX().Fill().Left();
 
         // Stair chance slider
@@ -905,12 +910,12 @@ public sealed class DungeonGenerationScene : BaseScene
         _downBtn = new AtlasTextButton("Down", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
         _downBtn.SetTextPadding(8f, 2f);
         _downBtn.OnClicked += _ => StepZ(-1);
-        controlsRow.Add(_downBtn).SetMinWidth(100).Left().SetPadRight(8);
+        controlsRow.Add(_downBtn).SetMinWidth(100).SetMinHeight(30).Left().SetPadRight(8);
 
         _upBtn = new AtlasTextButton("Up", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
         _upBtn.SetTextPadding(8f, 2f);
         _upBtn.OnClicked += _ => StepZ(1);
-        controlsRow.Add(_upBtn).SetMinWidth(100).Left().SetPadRight(12);
+        controlsRow.Add(_upBtn).SetMinWidth(100).SetMinHeight(30).Left().SetPadRight(12);
 
         _previewZLabel = new Label("Z: -", _font22Style);
         _previewZLabel.SetColor(Color.Yellow);
@@ -934,7 +939,7 @@ public sealed class DungeonGenerationScene : BaseScene
         var resetViewBtn = new AtlasTextButton("Reset View", buttonStyle, Color.Black, new Vector2(2f, 2f), enableChecked: false);
         resetViewBtn.SetTextPadding(8f, 2f);
         resetViewBtn.OnClicked += _ => ResetPreviewView();
-        dungeonRow.Add(resetViewBtn).SetMinWidth(120).Left();
+        dungeonRow.Add(resetViewBtn).SetMinWidth(120).SetMinHeight(30).Left();
 
         box.Add(dungeonRow).Left().SetExpandX().Fill();
         box.Row().SetPadTop(4);
@@ -1481,6 +1486,26 @@ public sealed class DungeonGenerationScene : BaseScene
         _presets.RemoveAll(p => p.Name == selected);
         SavePresets();
         RefreshPresetDropdown();
+    }
+
+    private void UpdateSelectedPreset()
+    {
+        if (_presets.Count == 0) return;
+
+        var selected = _presetSelectBox?.GetSelected();
+        if (selected == null) return;
+
+        var idx = _presets.FindIndex(p => p.Name == selected);
+        if (idx < 0) return;
+
+        ApplyRegionNames();
+        _presets[idx] = _controller.CapturePreset(selected);
+        SavePresets();
+        RefreshPresetDropdown();
+
+        // Re-select the updated preset
+        var newIdx = _presets.FindIndex(p => p.Name == selected);
+        if (newIdx >= 0) _presetSelectBox?.SetSelectedIndex(newIdx);
     }
 
     private void ApplyPresetToUI(DungeonGenerationPreset preset)

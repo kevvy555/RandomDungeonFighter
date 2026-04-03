@@ -2790,8 +2790,10 @@ public sealed class DungeonGameScene : BaseScene
                 // Weapon display scale is proportional to actual weapon size.
                 // ReferenceWeaponSize (100 canvas units) ? one tile-sized weapon.
                 // Bigger weapons look bigger, smaller ones look smaller.
+                // Cap to match monster weapon rendering (0.6f) so picking up a
+                // monster's weapon does not make it appear much larger on the player.
                 const float ReferenceWeaponSize = 100f;
-                _weaponDisplayScale = boundsMax / ReferenceWeaponSize;
+                _weaponDisplayScale = System.Math.Clamp(boundsMax / ReferenceWeaponSize, 0.3f, 0.7f);
             }
 
             _weaponScaleLockedId = weaponId.Value;
@@ -5329,6 +5331,9 @@ public sealed class DungeonGameScene : BaseScene
 
         var rng = new System.Random(depthLevel * 7919 + Environment.TickCount);
 
+        // Track used floor-drop positions so two keys don't land on the same tile
+        var usedDropPositions = new HashSet<(int, int)>();
+
         foreach (var door in lockedDoors)
         {
             var keyId = door.LinkedKeyId!.Value;
@@ -5354,13 +5359,16 @@ public sealed class DungeonGameScene : BaseScene
             var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % 3;
             keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
 
+            // Random small scale so key weighs 0.1–0.3 kg (iron density 7.8)
+            var keyScale = 0.12f + (float)(rng.NextDouble() * 0.07); // 0.12–0.19
+
             var keyPart = new PartInstance(
                 rootPartId,
                 new DefinitionId("key"),
                 new DefinitionId("mat_iron"),
                 mq: 50,
                 aq: 50,
-                new Transform2D(0, 0, 0, 1, 1),
+                new Transform2D(0, 0, 0, keyScale, keyScale),
                 new DurabilityState(1.0),
                 new InstabilityState(0));
             keyItem.Parts[rootPartId] = keyPart;
@@ -5397,6 +5405,18 @@ public sealed class DungeonGameScene : BaseScene
                     dropX = door.AbsX + rng.Next(-3, 4);
                     dropY = door.AbsY + rng.Next(-3, 4);
                 }
+
+                // Ensure keys don't overlap — nudge if position already taken
+                var tileKey = ((int)dropX, (int)dropY);
+                var nudgeAttempts = 0;
+                while (usedDropPositions.Contains(tileKey) && nudgeAttempts < 20)
+                {
+                    dropX += rng.Next(-2, 3);
+                    dropY += rng.Next(-2, 3);
+                    tileKey = ((int)dropX, (int)dropY);
+                    nudgeAttempts++;
+                }
+                usedDropPositions.Add(tileKey);
 
                 _monsterService.LoadDroppedItems(new[]
                 {

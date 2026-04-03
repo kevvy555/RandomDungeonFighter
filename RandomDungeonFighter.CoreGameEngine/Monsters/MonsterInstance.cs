@@ -134,6 +134,12 @@ public sealed class MonsterInstance : Character
     /// <summary>Last known position of the chase target (for investigating after losing sight).</summary>
     public (float X, float Y)? LastKnownTargetPos { get; set; }
 
+    /// <summary>
+    /// Set to true when the monster takes damage. Checked by CombatRecovery
+    /// to interrupt retreat and re-engage the attacker immediately.
+    /// </summary>
+    public bool WasRecentlyHit { get; set; }
+
     // ── Overrides ───────────────────────────────────────────────────
     public override bool IsTargetable => State == MonsterState.Alive && Health > 0f;
 
@@ -145,6 +151,9 @@ public sealed class MonsterInstance : Character
         var before = Health;
         var dealt = (float)Math.Min(amount, before);
         Health = before - dealt;
+
+        // Flag for CombatRecovery to detect incoming damage and re-engage
+        WasRecentlyHit = true;
 
         if (Health <= 0f)
         {

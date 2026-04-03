@@ -709,11 +709,12 @@ public sealed class DungeonLevelGenerator
         var (perpX, perpY) = face is CardinalDirection.North or CardinalDirection.South
             ? (1, 0) : (0, 1);
 
-        var halfW = width / 2;
-        var minX = absX - perpX * halfW;
-        var minY = absY - perpY * halfW;
-        var maxX = absX + perpX * halfW;
-        var maxY = absY + perpY * halfW;
+        var halfLo = width / 2;
+        var halfHi = (width - 1) / 2;
+        var minX = absX - perpX * halfLo;
+        var minY = absY - perpY * halfLo;
+        var maxX = absX + perpX * halfHi;
+        var maxY = absY + perpY * halfHi;
 
         if (!IsFootprintValid(minX, minY, maxX, maxY)) return null;
         if (!_grid.CanPlace(minX, minY, maxX, maxY, parentStructureId)) return null;
@@ -754,11 +755,12 @@ public sealed class DungeonLevelGenerator
     {
         var (perpX, perpY) = door.FaceDirection is CardinalDirection.North or CardinalDirection.South
             ? (1, 0) : (0, 1);
-        var halfW = door.Width / 2;
-        var minX = door.AbsX - perpX * halfW;
-        var minY = door.AbsY - perpY * halfW;
-        var maxX = door.AbsX + perpX * halfW;
-        var maxY = door.AbsY + perpY * halfW;
+        var halfLo = door.Width / 2;
+        var halfHi = (door.Width - 1) / 2;
+        var minX = door.AbsX - perpX * halfLo;
+        var minY = door.AbsY - perpY * halfLo;
+        var maxX = door.AbsX + perpX * halfHi;
+        var maxY = door.AbsY + perpY * halfHi;
 
         for (var py = minY; py <= maxY; py++)
         for (var px = minX; px <= maxX; px++)
@@ -914,31 +916,13 @@ public sealed class DungeonLevelGenerator
             var door = allDoors[i];
             door.IsLocked = true;
 
-            // Create a unique key item that unlocks this door.
+            // Create a unique key ID that unlocks this door.
+            // The actual key ItemInstance is created later by SpawnKeysForLevel
+            // which distributes keys among monsters and floor drops.
             var keyId = EntityId.New();
             door.LinkedKeyId = keyId;
-
-            // Derive a deterministic key graphic index from the key ID so it persists across save/load.
-            var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % KeyGraphicCount;
-
-            var keyItem = new ItemInstance(
-                new SchemaVersion(1),
-                new DefinitionVersion("v1.0"),
-                keyId,
-                keyId)
-            {
-                Name = $"Key #{i + 1}",
-                LifecycleState = ItemLifecycleState.Finalized,
-            };
-            keyItem.Tags.Add("Key");
-            keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
-
-            _digState.GeneratedKeys.Add(keyItem);
         }
     }
-
-    /// <summary>Number of key graphic variants available in Content/Images/Dungeon/Items/Keys/.</summary>
-    private const int KeyGraphicCount = 3;
 
     // ──────────────────────────────────────────────────────────────────────────────
     //  Junction type selection (weighted percentages)

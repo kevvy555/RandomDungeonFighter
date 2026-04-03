@@ -302,14 +302,16 @@ public sealed class DoorManager
         door.IsClickOpening = true;
         IsDirty = true;
 
-        // For double doors, also open the paired leaf.
+        // For double doors, also open the paired leaf in the same swing direction.
         if (door.IsDoubleLeaf && door.PairedDoorId.HasValue)
         {
             if (_doors.TryGetValue(door.PairedDoorId.Value, out var paired) &&
                 paired.State == DoorState.Closed)
             {
+                paired.SwingDirection = door.SwingDirection;
                 paired.TargetAngleDegrees = door.TargetAngleDegrees;
                 paired.State = DoorState.Opening;
+                paired.IsClickOpening = true;
             }
         }
     }

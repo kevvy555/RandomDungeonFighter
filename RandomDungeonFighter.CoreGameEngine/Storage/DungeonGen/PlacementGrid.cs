@@ -177,13 +177,14 @@ public sealed class PlacementGrid
     public static (long MinX, long MinY, long MaxX, long MaxY) CorridorBounds(
         long startX, long startY, int length, int width, CardinalDirection dir)
     {
-        var halfW = width / 2;
+        var halfLo = width / 2;           // tiles below/left of centre
+        var halfHi = (width - 1) / 2;     // tiles above/right of centre (1 less for even widths)
         return dir switch
         {
-            CardinalDirection.North => (startX - halfW, startY - length + 1, startX + halfW, startY),
-            CardinalDirection.South => (startX - halfW, startY, startX + halfW, startY + length - 1),
-            CardinalDirection.East  => (startX, startY - halfW, startX + length - 1, startY + halfW),
-            CardinalDirection.West  => (startX - length + 1, startY - halfW, startX, startY + halfW),
+            CardinalDirection.North => (startX - halfLo, startY - length + 1, startX + halfHi, startY),
+            CardinalDirection.South => (startX - halfLo, startY, startX + halfHi, startY + length - 1),
+            CardinalDirection.East  => (startX, startY - halfLo, startX + length - 1, startY + halfHi),
+            CardinalDirection.West  => (startX - length + 1, startY - halfLo, startX, startY + halfHi),
             _ => (startX, startY, startX, startY)
         };
     }

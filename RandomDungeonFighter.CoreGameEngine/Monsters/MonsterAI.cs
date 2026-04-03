@@ -232,8 +232,21 @@ public static class MonsterAI
                 break;
 
             case AiBehavior.CombatRecovery:
+                // Incoming damage interrupts recovery — re-engage immediately
+                if (monster.WasRecentlyHit)
+                {
+                    monster.WasRecentlyHit = false;
+                    if (canSeePlayer)
+                        TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                    else
+                    {
+                        monster.Behavior = AiBehavior.Search;
+                        monster.StateTimer = SearchDuration;
+                        repathTimer = 0;
+                    }
+                }
                 // Stamina recovered enough to re-engage?
-                if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
+                else if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
                 {
                     if (canSeePlayer)
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
