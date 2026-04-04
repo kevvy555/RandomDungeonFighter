@@ -723,4 +723,284 @@ public sealed class MonsterService
             && !geometry.IsStairs(x, y, absZ)
             && !geometry.IsShaft(x, y, absZ);
     }
+
+    /// <summary>
+    /// Result of a player-initiated melee attack on a monster.
+    /// </summary>
+    public readonly record struct AttackMonsterResult(
+        MonsterInstance Monster,
+        double Dealt,
+        float WorldX,
+        float WorldY);
+
+    /// <summary>
+    /// Result of a player-initiated melee attack on a corpse.
+    /// </summary>
+    public readonly record struct AttackCorpseResult(
+        CorpseEntity Corpse,
+        double Dealt,
+        float WorldX,
+        float WorldY,
+        bool WasDestroyed);
+
+    /// <summary>
+    /// Attempts a player melee attack against the nearest alive monster.
+    /// Returns a result with hit position for the caller to apply GFX/sound,
+    /// or null if no monster was in range.
+    /// Performs LOS door-block check when <paramref name="doors"/> and
+    /// <paramref name="geometry"/> are provided.
+    /// </summary>
+    public AttackMonsterResult? TryPlayerAttackMonster(
+        float playerAbsX, float playerAbsY, long playerAbsZ,
+        int depthLevel, double damage,
+        VoxelGeometryState? geometry = null, DoorManager? doors = null)
+    {
+        if (damage <= 0) return null;
+
+        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage);
+        if (hit is null) return null;
+
+        var (monster, dealt) = hit.Value;
+
+        if (doors is not null && geometry is not null &&
+            MonsterAI.IsLosBlocked(playerAbsX, playerAbsY, monster.X, monster.Y,
+                geometry, playerAbsZ, doors: doors))
+            return null;
+
+        monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
+
+        var kbDx = monster.X - playerAbsX;
+        var kbDy = monster.Y - playerAbsY;
+        var kbDist = MathF.Sqrt(kbDx * kbDx + kbDy * kbDy);
+        if (kbDist > 0.01f)
+        {
+            monster.X += kbDx / kbDist * MonsterAI.KnockbackDistance;
+            monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
+        }
+
+        AddBloodSplatter(monster.X, monster.Y, depthLevel);
+
+        return new AttackMonsterResult(monster, dealt, monster.X, monster.Y);
+    }
+
+    /// <summary>
+    /// Attempts a player melee attack against the nearest active corpse.
+    /// Returns a result with hit position for the caller to apply GFX/sound,
+    /// or null if no corpse was in range.
+    /// </summary>
+    public AttackCorpseResult? TryPlayerAttackCorpse(
+        float playerAbsX, float playerAbsY, int depthLevel, double damage)
+    {
+        if (damage <= 0) return null;
+
+        var hit = TryAttackNearestCorpse(playerAbsX, playerAbsY, depthLevel, damage);
+        if (hit is null) return null;
+
+        var (corpse, dealt) = hit.Value;
+
+        AddBloodSplatter(corpse.X, corpse.Y, depthLevel);
+
+        return new AttackCorpseResult(corpse, dealt, corpse.X, corpse.Y, !corpse.IsActive);
+    }
+
+    /// <summary>
+    /// If the provided <see cref="CelestialBodyState"/> contains previously saved monsters,
+    /// loads them into this service and re-attaches their <see cref="MonsterConfig"/>
+    /// by matching <see cref="MonsterInstance.SpeciesId"/>.
+    /// Returns true if any monsters were restored (caller should skip fresh spawning).
+    /// </summary>
+    public bool RestoreFromDigState(CelestialBodyState digState)
+    {
+        if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0 && digState.DroppedItems.Count == 0)
+            return false;
+
+        var configs = GetConfigBySpecies();
+        foreach (var m in digState.Monsters)
+        {
+            if (configs.TryGetValue(m.SpeciesId, out var cfg))
+                m.Config = cfg;
+        }
+
+        LoadMonsters(digState.Monsters);
+        LoadCorpses(digState.Corpses);
+        LoadDroppedItems(digState.DroppedItems);
+
+        // Clear the transient bridge lists so they don't persist into the next save
+        // without being refreshed by PersistToDigState().
+        digState.Monsters.Clear();
+        digState.Corpses.Clear();
+        digState.DroppedItems.Clear();
+
+        return true;
+    }
+
+    /// <summary>
+    /// Creates key <see cref="Items.Instances.ItemInstance"/> objects for each locked door
+    /// on the given level and distributes them among live monsters (corpse loot) and floor
+    /// drops (spec 1.4). Called once per level on first visit.
+    /// </summary>
+    /// <param name="digState">The current celestial body state containing door definitions.</param>
+    /// <param name="layout">The dungeon layout for the current body.</param>
+    /// <param name="depthLevel">The depth level index being populated.</param>
+    /// <param name="itemStorage">Storage used to register created key items.</param>
+    public void SpawnKeysForLevel(
+        CelestialBodyState digState,
+        SphereDungeonLayout layout,
+        int depthLevel,
+        ItemStorageService itemStorage)
+    {
+        var lockedDoors = new List<DoorInstance>();
+        foreach (var door in digState.Doors.AllDoors)
+        {
+            if (!door.IsLocked || !door.LinkedKeyId.HasValue) continue;
+            var doorLevel = layout.ResolveLevelIndex(door.AbsZ);
+            if (doorLevel == depthLevel)
+                lockedDoors.Add(door);
+        }
+
+        if (lockedDoors.Count == 0) return;
+
+        var levelRooms = new List<SphereDungeonLayout.RoomInfo>();
+        foreach (var room in layout.Rooms)
+        {
+            if (room.LevelIndex == depthLevel)
+                levelRooms.Add(room);
+        }
+
+        var eligibleMonsters = new List<MonsterInstance>();
+        foreach (var m in _monsters)
+        {
+            if (m.DepthLevel == depthLevel && m.State == MonsterState.Alive && !m.CarriedKeyId.HasValue)
+                eligibleMonsters.Add(m);
+        }
+
+        var rng = new Random(depthLevel * 7919 + System.Environment.TickCount);
+        var usedDropPositions = new HashSet<(int, int)>();
+
+        foreach (var door in lockedDoors)
+        {
+            var keyId = door.LinkedKeyId!.Value;
+
+            if (itemStorage.GetItem(keyId) is not null)
+                continue;
+
+            var rootPartId = EntityId.New();
+            var keyItem = new Items.Instances.ItemInstance(
+                new Items.Common.SchemaVersion(1),
+                new Items.Common.DefinitionVersion("1.0"),
+                keyId,
+                rootPartId)
+            {
+                Name = "Dungeon Key",
+                LifecycleState = Items.Common.ItemLifecycleState.Finalized
+            };
+            keyItem.Tags.Add("key");
+
+            var keyGraphicIndex = Math.Abs(keyId.Value.GetHashCode()) % 3;
+            keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
+
+            var keyScale = 0.12f + (float)(rng.NextDouble() * 0.07);
+            var keyPart = new Items.Instances.PartInstance(
+                rootPartId,
+                new DefinitionId("key"),
+                new DefinitionId("mat_iron"),
+                mq: 50, aq: 50,
+                new Items.Common.Transform2D(0, 0, 0, keyScale, keyScale),
+                new Items.Common.DurabilityState(1.0),
+                new Items.Common.InstabilityState(0));
+            keyItem.Parts[rootPartId] = keyPart;
+
+            itemStorage.StoreItem(keyItem);
+
+            var placeOnMonster = eligibleMonsters.Count > 0 && rng.Next(2) == 0;
+
+            if (placeOnMonster)
+            {
+                var idx = rng.Next(eligibleMonsters.Count);
+                eligibleMonsters[idx].CarriedKeyId = keyId;
+                eligibleMonsters.RemoveAt(idx);
+            }
+            else
+            {
+                float dropX, dropY;
+                if (levelRooms.Count > 0)
+                {
+                    var room = levelRooms[rng.Next(levelRooms.Count)];
+                    var offsetX = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                    var offsetY = rng.Next(-room.RadiusTiles + 1, room.RadiusTiles);
+                    dropX = room.CenterAbsX + offsetX;
+                    dropY = room.CenterAbsY + offsetY;
+                }
+                else
+                {
+                    dropX = door.AbsX + rng.Next(-3, 4);
+                    dropY = door.AbsY + rng.Next(-3, 4);
+                }
+
+                var tileKey = ((int)dropX, (int)dropY);
+                var nudgeAttempts = 0;
+                while (usedDropPositions.Contains(tileKey) && nudgeAttempts < 20)
+                {
+                    dropX += rng.Next(-2, 3);
+                    dropY += rng.Next(-2, 3);
+                    tileKey = ((int)dropX, (int)dropY);
+                    nudgeAttempts++;
+                }
+                usedDropPositions.Add(tileKey);
+
+                LoadDroppedItems(new[]
+                {
+                    new DroppedItemEntity
+                    {
+                        X = dropX,
+                        Y = dropY,
+                        DepthLevel = depthLevel,
+                        ItemId = keyId,
+                        SourceSpeciesId = "key"
+                    }
+                });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copies the current monster, corpse, and dropped-item lists into the provided
+    /// <see cref="CelestialBodyState"/> so they survive a dig-state transition or save.
+    /// </summary>
+    public void PersistToDigState(CelestialBodyState digState)
+    {
+        digState.Monsters.Clear();
+        foreach (var m in _monsters)
+            digState.Monsters.Add(m);
+
+        digState.Corpses.Clear();
+        foreach (var c in _corpses)
+            digState.Corpses.Add(c);
+
+        digState.DroppedItems.Clear();
+        foreach (var d in _droppedItems)
+            digState.DroppedItems.Add(d);
+    }
+
+    /// <summary>
+    /// Computes the attack damage a monster deals based on its equipped weapon (spec 2.15.1).
+    /// Falls back to <see cref="MonsterInstance.BaseDamage"/> if no weapon is equipped or
+    /// <paramref name="combatDamage"/> is null.
+    /// </summary>
+    public double ComputeAttackDamage(MonsterInstance attacker, CombatDamageService? combatDamage)
+    {
+        if (combatDamage is null || _itemStorage is null)
+            return attacker.BaseDamage;
+
+        var weaponId = attacker.Equipment.GetSlot(EquipmentSlot.MainHand);
+        if (!weaponId.HasValue)
+            return attacker.BaseDamage;
+
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null)
+            return attacker.BaseDamage;
+
+        var wielder = attacker.ToItemsCharacter();
+        return combatDamage.ComputeSwingDamage(weapon, wielder);
+    }
 }
