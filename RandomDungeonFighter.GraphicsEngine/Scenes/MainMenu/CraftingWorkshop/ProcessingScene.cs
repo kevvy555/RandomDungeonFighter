@@ -15,7 +15,9 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -240,24 +242,24 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
         private void LoadInventoryFromCharacter()
         {
-            if (_character != null && _character.MaterialBag.Count > 0)
+            if (_character != null && _character.ResourceChunks.Count > 0)
             {
-                foreach (var stack in _character.MaterialBag)
+                foreach (var chunk in _character.ResourceChunks.Values)
                 {
-                    if (stack.Quantity <= 0) continue;
+                    if (!chunk.IsActive || chunk.Mass <= 0) continue;
 
-                    if (!_defs.TryGetMaterial(stack.MaterialId, out var mat))
+                    if (!_defs.TryGetMaterial(chunk.MaterialId, out var mat))
                     {
-                        Debug.Warn($"[ProcessingScene] Material '{stack.MaterialId.Value}' in character bag not found in definitions – skipped.");
+                        Debug.Warn($"[ProcessingScene] Material '{chunk.MaterialId.Value}' in resource chunks not found in definitions – skipped.");
                         continue;
                     }
 
                     var bp = mat.BaseProps;
                     _materialInventory.Add(new MaterialInstance(
-                        MaterialId: stack.MaterialId,
+                        MaterialId: chunk.MaterialId,
                         State: MaterialState.Solid,
-                        Quantity: stack.Quantity,
-                        Purity: Math.Round(Math.Clamp((stack.MQ / 100.0), 0.0, 1.0), 2),
+                        Quantity: chunk.Mass,
+                        Purity: Math.Round(Math.Clamp(chunk.Purity, 0.0, 1.0), 2),
                         ProcessedTier: 0,
                         Tags: ProcessingTag.None,
                         EffectiveProps: new ProcessedMaterialProps(
@@ -270,14 +272,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                             Stability: bp.Stability,
                             InherentEssence: bp.InherentEssence),
                         WarpedSeverity: null,
-                        Yield: Math.Clamp(stack.Yield / 100.0, 0.01, 1.0)));
+                        Yield: Math.Clamp(chunk.Yield, 0.01, 1.0)));
                 }
 
                 Debug.Log($"[ProcessingScene] Loaded {_materialInventory.Count} material type(s) from character '{_character.Name}'");
             }
             else
             {
-                Debug.Warn("[ProcessingScene] No character material bag available – inventory will be empty.");
+                Debug.Warn("[ProcessingScene] No character resource chunks available – inventory will be empty.");
             }
         }
 
@@ -1507,14 +1509,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             if (_character == null || _characterService == null) return;
 
-            _character.ClearMaterialBag();
+            _character.ClearResourceChunks();
             foreach (var m in _materialInventory)
             {
-                _character.AddMaterial(new MaterialStack(
-                    m.MaterialId,
-                    (int)Math.Round(m.Purity * 100),
-                    m.Quantity,
-                    (int)Math.Round(m.Yield * 100)));
+                if (m.Quantity <= 0) continue;
+                var density = _defs.TryGetMaterial(m.MaterialId, out var matDef)
+                    ? matDef.BaseProps.Density : 1.0;
+                var chunk = ResourceChunkService.CreateFromMass(
+                    m.MaterialId, m.Quantity, density,
+                    purity: m.Purity, yield: m.Yield);
+                _character.AddResourceChunk(chunk);
             }
 
             _ = _characterService.SaveCurrentCharacterAsync();

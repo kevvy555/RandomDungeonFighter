@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 {
@@ -19,6 +22,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 DefinitionVersion = "1.0",
                 CharacterId = c.Id.Value.ToString("D"),
                 Name = c.Name,
+                SpeciesId = c.SpeciesId ?? string.Empty,
                 Race = (int)c.Race,
                 Class = (int)c.Class,
                 Kind = (int)c.Kind,
@@ -30,6 +34,26 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 BodyMaterialId = c.BodyMaterialId.Value,
                 VisionRange = c.VisionRange,
                 VisionArcDegrees = c.VisionArcDegrees,
+                BodyParts = c.BodyParts.Select(bp => new BodyPartDto
+                {
+                    ComponentId = bp.ComponentId.Value,
+                    MaterialId = bp.MaterialId.Value,
+                    PartType = (int)bp.PartType,
+                    WoundSeverity = (int)bp.CurrentWound,
+                    BleedRateMultiplier = bp.BleedRateMultiplier,
+                    Width = bp.Width,
+                    Height = bp.Height,
+                    Depth = bp.Depth,
+                    JointType = (int)bp.JointType,
+                    SpritePathTemplate = bp.SpritePathTemplate
+                }).ToList(),
+                Blood = c.BodyParts.Count > 0 ? new BloodStateDto
+                {
+                    TotalVolume = c.Blood.TotalVolume,
+                    CurrentVolume = c.Blood.CurrentVolume,
+                    Type = (int)c.Blood.Type,
+                    BloodColorPacked = c.Blood.BloodColorPacked
+                } : null,
                 Lifeforce = new LifeforceDto
                 {
                     Current = c.LifeforceCurrent,
@@ -47,13 +71,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 },
                 Inventory = new InventoryDto
                 {
-                    ItemIds = c.Inventory.ItemIds.Select(id => id.Value.ToString("D")).ToList(),
-                    Materials = c.MaterialBag.Select(ms => new MaterialStackDto
+                    ItemIds = c.Inventory.ItemIds
+                        .Where(id => !c.ResourceChunks.ContainsKey(id))
+                        .Select(id => id.Value.ToString("D")).ToList(),
+                    Materials = new List<MaterialStackDto>(),
+                    ResourceChunks = c.ResourceChunks.Values.Select(rc => new ResourceChunkEntityDto
                     {
-                        MaterialId = ms.MaterialId.Value,
-                        MQ = ms.MQ,
-                        Quantity = ms.Quantity,
-                        Yield = ms.Yield
+                        Id = rc.Id.Value.ToString("D"),
+                        X = rc.X,
+                        Y = rc.Y,
+                        Z = rc.Z,
+                        Width = rc.Width,
+                        Height = rc.Height,
+                        Depth = rc.Depth,
+                        MaterialId = rc.MaterialId.Value,
+                        Purity = rc.Purity,
+                        Yield = rc.Yield
                     }).ToList()
                 },
                 Equipped = new EquipmentDto
@@ -71,6 +104,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             {
                 Id = new EntityId(Guid.Parse(dto.CharacterId)),
                 Name = dto.Name ?? string.Empty,
+                SpeciesId = dto.SpeciesId ?? string.Empty,
                 Race = (CharacterRace)dto.Race,
                 Class = (CharacterClass)dto.Class,
                 Kind = (CharacterKind)dto.Kind,
@@ -100,6 +134,43 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     character.Health = character.MaxHealth;
             }
 
+            // Restore body parts (wound/bleed system)
+            if (dto.BodyParts is { Count: > 0 })
+            {
+                var parts = new List<BodyPartComponent>(dto.BodyParts.Count);
+                foreach (var bp in dto.BodyParts)
+                {
+                    var part = new BodyPartComponent(
+                        componentId: new EntityId(bp.ComponentId),
+                        definitionId: new DefinitionId(((BodyPartType)bp.PartType).ToString()),
+                        partType: (BodyPartType)bp.PartType,
+                        width: bp.Width,
+                        height: bp.Height,
+                        depth: bp.Depth)
+                    {
+                        CurrentWound = (WoundSeverity)bp.WoundSeverity,
+                        BleedRateMultiplier = bp.BleedRateMultiplier,
+                        JointType = (JointType)bp.JointType,
+                        SpritePathTemplate = bp.SpritePathTemplate
+                    };
+                    part.MaterialId = new DefinitionId(bp.MaterialId ?? "mat_flesh");
+                    parts.Add(part);
+                }
+                character.SetBodyParts(parts);
+
+                // Restore blood state (overrides the auto-calculated values from SetBodyParts)
+                if (dto.Blood is not null)
+                {
+                    character.Blood = new BloodState
+                    {
+                        TotalVolume = dto.Blood.TotalVolume,
+                        CurrentVolume = dto.Blood.CurrentVolume,
+                        Type = (BloodType)dto.Blood.Type,
+                        BloodColorPacked = dto.Blood.BloodColorPacked
+                    };
+                }
+            }
+
             // Restore stats from DTO (replaces defaults)
             if (dto.Stats.TryGetValue("Strength", out var str)) character.Strength = str;
             if (dto.Stats.TryGetValue("Dexterity", out var dex)) character.Dexterity = dex;
@@ -113,13 +184,42 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     character.Inventory.Add(new EntityId(Guid.Parse(idStr)));
             }
 
-            // Restore material bag
+            // Migrate legacy material bag entries to resource chunks
             if (dto.Inventory?.Materials != null)
             {
                 foreach (var ms in dto.Inventory.Materials)
-                    character.AddMaterial(new MaterialStack(
+                {
+                    if (ms.Quantity <= 0) continue;
+                    var chunk = ResourceChunkService.CreateFromMass(
                         new DefinitionId(ms.MaterialId),
-                        ms.MQ, ms.Quantity, ms.Yield));
+                        ms.Quantity,
+                        density: 1.0,
+                        purity: ms.MQ / 100.0,
+                        yield: ms.Yield / 100.0);
+                    character.AddResourceChunk(chunk);
+                }
+            }
+
+            // Restore resource chunks
+            if (dto.Inventory?.ResourceChunks != null)
+            {
+                foreach (var rc in dto.Inventory.ResourceChunks)
+                {
+                    var chunk = new ResourceChunkEntity
+                    {
+                        Id = new EntityId(Guid.Parse(rc.Id)),
+                        X = rc.X,
+                        Y = rc.Y,
+                        Z = rc.Z,
+                        MaterialId = new DefinitionId(rc.MaterialId),
+                        Purity = rc.Purity,
+                        Yield = rc.Yield
+                    };
+                    chunk.Width = (float)rc.Width;
+                    chunk.Height = (float)rc.Height;
+                    chunk.Depth = (float)rc.Depth;
+                    character.AddResourceChunk(chunk);
+                }
             }
 
             // Restore equipment slots

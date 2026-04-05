@@ -6,6 +6,8 @@ using System.Text.Json.Serialization;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 {
@@ -29,7 +31,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 LifecycleState: item.LifecycleState.ToString(),
                 Parts: item.Parts.Values
                     .OrderBy(p => p.PartId.Value)
-                    .Select(ToDto)
+                    .Select(p => ToDto(p))
                     .ToList(),
                 Connections: item.Connections
                     .OrderBy(c => c.AnchorKind)
@@ -78,7 +80,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
             return item;
         }
 
-        public PartInstanceDto ToDto(PartInstance part)
+        public PartInstanceDto ToDto(ItemPartComponent part)
         {
             return new PartInstanceDto(
                 PartId: part.PartId.Value.ToString(),
@@ -90,23 +92,28 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 {
                     X = part.Transform.X,
                     Y = part.Transform.Y,
+                    Z = part.Transform.Z,
                     RotationDeg = part.Transform.RotationDeg,
                     ScaleX = part.Transform.ScaleX,
-                    ScaleY = part.Transform.ScaleY
+                    ScaleY = part.Transform.ScaleY,
+                    ScaleZ = part.Transform.ScaleZ
                 });
         }
 
-        public PartInstance FromDto(PartInstanceDto dto)
+        public ItemPartComponent FromDto(PartInstanceDto dto)
         {
-            return new PartInstance(
-                partId: new EntityId(Guid.Parse(dto.PartId)),
+            return new ItemPartComponent(
+                componentId: new EntityId(Guid.Parse(dto.PartId)),
                 definitionId: new DefinitionId(dto.DefinitionId),
                 materialId: new DefinitionId(dto.MaterialId),
                 mq: dto.MQ,
                 aq: dto.AQ,
-                transform: new Transform2D(dto.Transform.X, dto.Transform.Y, dto.Transform.RotationDeg, dto.Transform.ScaleX, dto.Transform.ScaleY),
+                transform: new Transform3D(dto.Transform.X, dto.Transform.Y, dto.Transform.Z,
+                                           dto.Transform.RotationDeg,
+                                           dto.Transform.ScaleX, dto.Transform.ScaleY, dto.Transform.ScaleZ),
                 durability: new DurabilityState(1.0),
-                instability: new InstabilityState(0));
+                instability: new InstabilityState(0),
+                width: 1.0, height: 1.0, depth: 1.0);
         }
 
         public ConnectionInstanceDto ToDto(ConnectionInstance c)
@@ -148,7 +155,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 RemainingSeconds: dto.RemainingSeconds);
         }
 
-        public CharacterSnapshotDto ToDto(CharacterInstance character)
+        public CharacterSnapshotDto ToDto(ICreatureStats character)
         {
             return new CharacterSnapshotDto(
                 CharacterId: character.CharacterId.Value.ToString(),
@@ -163,9 +170,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 CraftingSkill: character.CraftingSkill);
         }
 
-        public CharacterInstance FromDto(CharacterSnapshotDto dto)
+        public ICreatureStats FromDto(CharacterSnapshotDto dto)
         {
-            var c = new CharacterInstance(new EntityId(Guid.Parse(dto.CharacterId)))
+            var c = new MinimalCreatureStats(new EntityId(Guid.Parse(dto.CharacterId)))
             {
                 LifeforceCurrent = dto.LifeforceCurrent,
                 LifeforceMax = dto.LifeforceMax,

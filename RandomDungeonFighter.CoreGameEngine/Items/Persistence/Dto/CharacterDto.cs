@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Models;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 {
@@ -10,6 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         // Identity
         public string CharacterId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+        public string SpeciesId { get; set; } = string.Empty;
 
         // Gameplay
         public int Race { get; set; }
@@ -23,6 +25,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string BodyMaterialId { get; set; } = "mat_flesh";
         public float VisionRange { get; set; } = 20f;
         public float VisionArcDegrees { get; set; } = 120f;
+
+        // Body parts & blood (wound/bleed system)
+        public List<BodyPartDto> BodyParts { get; set; } = new();
+        public BloodStateDto? Blood { get; set; }
 
         // Items system - attributes & crafting (forward-compatible)
         public AttributesDto Attributes { get; set; } = new();
@@ -84,6 +90,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
     {
         public List<string> ItemIds { get; set; } = new();
         public List<MaterialStackDto> Materials { get; set; } = new();
+        public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = new();
     }
 
     public sealed class MaterialStackDto

@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -48,6 +49,7 @@ internal sealed class DungeonTileRenderer
     private DungeonTileTextureManager? _dungeonTextures;
     private MonsterRenderer? _monsterRenderer;
     private CharacterBodyRenderer? _bodyRenderer;
+    private bool _playerBodyLayoutApplied;
 
     // ── Per-frame flags ──────────────────────────────────────────────────────
     private readonly Func<float> _getTileSize;
@@ -136,6 +138,17 @@ internal sealed class DungeonTileRenderer
         _dungeonTextures = dungeonTextures;
         _monsterRenderer = monsterRenderer;
         _bodyRenderer = bodyRenderer;
+
+        // Apply data-driven body layout from character's body parts
+        if (_bodyRenderer is not null && !_playerBodyLayoutApplied)
+        {
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && character.BodyParts.Count > 0)
+            {
+                _bodyRenderer.SetBodyLayout(character.BodyParts);
+                _playerBodyLayoutApplied = true;
+            }
+        }
     }
 
     // ── Public entry points ──────────────────────────────────────────────────
@@ -676,6 +689,20 @@ internal sealed class DungeonTileRenderer
 
         if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
         {
+            // Apply player wound tints from body-part state
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && character.BodyParts.Count > 0)
+            {
+                _bodyRenderer.SetWoundTints(character.BodyParts);
+
+                // Lazy-apply body layout if not yet done (e.g. character loaded after renderer init)
+                if (!_playerBodyLayoutApplied)
+                {
+                    _bodyRenderer.SetBodyLayout(character.BodyParts);
+                    _playerBodyLayoutApplied = true;
+                }
+            }
+
             var jumpProgress = _sessionController.IsJumping ? _sessionController.JumpProgress : 0f;
             _bodyRenderer.Draw(sb, centre, bodySize,
                 _sessionController.FacingAngle, weaponTex, _weaponDisplayScale,

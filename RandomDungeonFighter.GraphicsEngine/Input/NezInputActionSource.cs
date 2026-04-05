@@ -32,8 +32,8 @@ public sealed class NezInputActionSource : IInputActionSource
         [InputAction.LeaveGame] = [Keys.L],
         [InputAction.LevelUp] = [Keys.O],
         [InputAction.LevelDown] = [Keys.L],
-        [InputAction.MoveZUp] = [Keys.R],
-        [InputAction.MoveZDown] = [Keys.F],
+        [InputAction.MoveZUp] = [Keys.PageUp],
+        [InputAction.MoveZDown] = [Keys.PageDown],
         [InputAction.ToggleSdf] = [Keys.F1],
         [InputAction.ToggleContours] = [Keys.F2],
         [InputAction.ToggleMask] = [Keys.F3],
@@ -45,7 +45,7 @@ public sealed class NezInputActionSource : IInputActionSource
         [InputAction.SpeedUp] = [Keys.Z],
         [InputAction.SpeedDown] = [Keys.X],
         [InputAction.CycleEntryNext] = [Keys.R],
-        [InputAction.CycleEntryPrev] = [Keys.OemOpenBrackets]
+        [InputAction.CycleEntryPrev] = [Keys.F]
     };
 
     private KeyboardState _previous;

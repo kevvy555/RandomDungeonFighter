@@ -24,6 +24,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
@@ -60,6 +61,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         private DesktopStorageClient _desktopStorage;
         private ICharacterStore _characterStore;
         private CharacterService _characterService;
+
+        // Species definitions (shared across character creation and dungeon)
+        private SpeciesDefinitionStore _speciesStore;
 
         // Save system
         private GameSaveService _saveService;
@@ -119,7 +123,11 @@ namespace RandomDungeonFighter.GraphicsEngine
                     _definitionsStorage.Save(_definitionsDocument);
                 }
                 _definitionStore = new GameDefinitionStore(_definitionsDocument, _partService);
-                
+
+                // Seed species definitions (shared for character creation and dungeon scenes)
+                _speciesStore = new SpeciesDefinitionStore();
+                InitialSpeciesData.SeedAll(_speciesStore);
+
                 // Initialize Core services
                 _assemblyService = new ItemAssemblyService();
                 _queryService = new AssemblyQueryService();
@@ -470,6 +478,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 characterStore: _characterStore,
                 characterService: _characterService,
                 definitionStore: _definitionStore,
+                speciesStore: _speciesStore,
                 onBack: GoToMainMenu
             );
         }

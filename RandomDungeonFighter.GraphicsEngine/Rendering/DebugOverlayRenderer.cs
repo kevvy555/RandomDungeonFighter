@@ -21,9 +21,9 @@ internal sealed class DebugOverlayRenderer
 {
     private readonly Texture2D _px;
     private readonly SpriteFont? _font;
-    private readonly float _tileSize;
+    private readonly Func<float> _getTileSize;
     private readonly GameSessionController _sessionController;
-    private readonly SegmentWorld _world;
+    private readonly Func<SegmentWorld> _getWorld;
     private readonly MonsterService? _monsterService;
     private readonly MaterialColorLookup? _materialColors;
 
@@ -33,18 +33,18 @@ internal sealed class DebugOverlayRenderer
     public DebugOverlayRenderer(
         Texture2D px,
         SpriteFont? font,
-        float tileSize,
+        Func<float> getTileSize,
         GameSessionController sessionController,
-        SegmentWorld world,
+        Func<SegmentWorld> getWorld,
         MonsterService? monsterService,
         MaterialColorLookup? materialColors,
         Func<DoorInstance, Vector2, long, long, Vector2> getDoorHingeScreen)
     {
         _px = px;
         _font = font;
-        _tileSize = tileSize;
+        _getTileSize = getTileSize;
         _sessionController = sessionController;
-        _world = world;
+        _getWorld = getWorld;
         _monsterService = monsterService;
         _materialColors = materialColors;
         _getDoorHingeScreen = getDoorHingeScreen;
@@ -58,8 +58,10 @@ internal sealed class DebugOverlayRenderer
     {
         if (!showCollisionDebug) return;
 
+        var tileSize = _getTileSize();
+        var world = _getWorld();
         var digState = _sessionController.CurrentDigState;
-        var seg = _world.Player.Position.Segment;
+        var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var segOffsetX = seg.SegX * segSize;
         var segOffsetY = seg.SegY * segSize;
@@ -67,9 +69,9 @@ internal sealed class DebugOverlayRenderer
         sb.Begin(samplerState: SamplerState.PointClamp);
 
         // Player circle (green)
-        var playerScreenX = origin.X + _world.Player.X * _tileSize;
-        var playerScreenY = origin.Y + _world.Player.Y * _tileSize;
-        var playerRadiusPx = _world.Player.CollisionRadius * _tileSize;
+        var playerScreenX = origin.X + world.Player.X * tileSize;
+        var playerScreenY = origin.Y + world.Player.Y * tileSize;
+        var playerRadiusPx = world.Player.CollisionRadius * tileSize;
         sb.DrawCircle(new Vector2(playerScreenX, playerScreenY), playerRadiusPx,
             new Color(0, 255, 0, 120), thickness: 2f, resolution: 24);
 
@@ -85,18 +87,18 @@ internal sealed class DebugOverlayRenderer
                 foreach (var corpse in _monsterService.Corpses)
                 {
                     if (corpse.DepthLevel != depthLevel || !corpse.IsActive) continue;
-                    var cx = origin.X + (corpse.X - segOffsetX) * _tileSize;
-                    var cy = origin.Y + (corpse.Y - segOffsetY) * _tileSize;
-                    sb.DrawCircle(new Vector2(cx, cy), corpse.CollisionRadius * _tileSize,
+                    var cx = origin.X + (corpse.X - segOffsetX) * tileSize;
+                    var cy = origin.Y + (corpse.Y - segOffsetY) * tileSize;
+                    sb.DrawCircle(new Vector2(cx, cy), corpse.CollisionRadius * tileSize,
                         new Color(180, 180, 180, 100), thickness: 2f, resolution: 20);
                 }
 
                 foreach (var monster in _monsterService.Monsters)
                 {
                     if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel) continue;
-                    var mx = origin.X + (monster.X - segOffsetX) * _tileSize;
-                    var my = origin.Y + (monster.Y - segOffsetY) * _tileSize;
-                    sb.DrawCircle(new Vector2(mx, my), monster.CollisionRadius * _tileSize,
+                    var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+                    var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
+                    sb.DrawCircle(new Vector2(mx, my), monster.CollisionRadius * tileSize,
                         new Color(255, 40, 40, 120), thickness: 2f, resolution: 24);
                 }
             }
@@ -111,8 +113,8 @@ internal sealed class DebugOverlayRenderer
 
                 var hingeScreen = _getDoorHingeScreen(door, origin, segOffsetX, segOffsetY);
                 var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
-                var doorWidthPx = door.Width * _tileSize;
-                var doorHeightPx = _tileSize * 0.25f;
+                var doorWidthPx = door.Width * tileSize;
+                var doorHeightPx = tileSize * 0.25f;
 
                 var destRect = new Rectangle(
                     (int)hingeScreen.X, (int)hingeScreen.Y,
@@ -148,15 +150,17 @@ internal sealed class DebugOverlayRenderer
         var digState = _sessionController.CurrentDigState;
         if (digState is null) return;
 
-        var seg = _world.Player.Position.Segment;
+        var tileSize = _getTileSize();
+        var world = _getWorld();
+        var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var segOffsetX = seg.SegX * segSize;
         var segOffsetY = seg.SegY * segSize;
         var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
         var depthLevel = digState.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? -1;
 
-        var playerScreenX = origin.X + _world.Player.X * _tileSize;
-        var playerScreenY = origin.Y + _world.Player.Y * _tileSize;
+        var playerScreenX = origin.X + world.Player.X * tileSize;
+        var playerScreenY = origin.Y + world.Player.Y * tileSize;
         var playerPos = new Vector2(playerScreenX, playerScreenY);
 
         Func<int, int, bool>? isCorpseBlocking = null;
@@ -167,14 +171,14 @@ internal sealed class DebugOverlayRenderer
         {
             if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel) continue;
 
-            var mx = origin.X + (monster.X - segOffsetX) * _tileSize;
-            var my = origin.Y + (monster.Y - segOffsetY) * _tileSize;
+            var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+            var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
             var monsterPos = new Vector2(mx, my);
 
             var canSee = MonsterAI.CanSee(
                 monster,
-                (float)(segOffsetX + _world.Player.X),
-                (float)(segOffsetY + _world.Player.Y),
+                (float)(segOffsetX + world.Player.X),
+                (float)(segOffsetY + world.Player.Y),
                 monster.VisionRange, monster.VisionArcDegrees,
                 digState.Geometry, playerAbsZ,
                 isCorpseBlocking, digState.Doors);
@@ -200,8 +204,10 @@ internal sealed class DebugOverlayRenderer
     {
         if (_font is null || !showCellDebug) return;
 
+        var tileSize = _getTileSize();
+        var world = _getWorld();
         var tileLayer = _sessionController.Session.TileLayer;
-        var map = _world.Map;
+        var map = world.Map;
         if (tileLayer.Tiles.Count == 0) return;
 
         var targetLayer = debugViewLayer >= 0 ? debugViewLayer : GetPlayerLayer();
@@ -226,7 +232,7 @@ internal sealed class DebugOverlayRenderer
                 ? (isWall ? Color.Yellow : Color.LimeGreen)
                 : Color.OrangeRed;
 
-            var pos = new Vector2(origin.X + (x * _tileSize) + 2, origin.Y + (y * _tileSize) + 2);
+            var pos = new Vector2(origin.X + (x * tileSize) + 2, origin.Y + (y * tileSize) + 2);
             sb.DrawString(_font, $"L{targetLayer}", pos, textColor, 0f, Vector2.Zero, debugScale, SpriteEffects.None, 0f);
 
             if (tileLayer.TryGetTile(x, y, targetLayer, out var tile))
@@ -247,6 +253,7 @@ internal sealed class DebugOverlayRenderer
     {
         if (hoverTile is null) return;
 
+        var tileSize = _getTileSize();
         var (hx, hy) = hoverTile.Value;
         var hoveredStructureId = map.SampleStructureId(hx, hy);
         if (hoveredStructureId < 0) return;
@@ -260,10 +267,10 @@ internal sealed class DebugOverlayRenderer
             if (map.SampleStructureId(x, y) != hoveredStructureId) continue;
 
             var r = new Rectangle(
-                (int)(origin.X + x * _tileSize),
-                (int)(origin.Y + y * _tileSize),
-                (int)_tileSize,
-                (int)_tileSize);
+                (int)(origin.X + x * tileSize),
+                (int)(origin.Y + y * tileSize),
+                (int)tileSize,
+                (int)tileSize);
 
             if (map.SampleStructureId(x, y - 1) != hoveredStructureId)
                 sb.Draw(_px, new Rectangle(r.X, r.Y, r.Width, border), Color.Black);
@@ -330,8 +337,9 @@ internal sealed class DebugOverlayRenderer
         };
         lines.Add(($"Texture: {tileColorName}", Color.White));
 
-        var seg = _world.Player.Position.Segment;
-        var size = _world.Map.Width;
+        var world = _getWorld();
+        var seg = world.Player.Position.Segment;
+        var size = world.Map.Width;
         var absX = seg.SegX * size + hx;
         var absY = seg.SegY * size + hy;
         lines.Add(($"Location: ({absX}, {absY})", Color.White));
@@ -432,9 +440,10 @@ internal sealed class DebugOverlayRenderer
     {
         if (_font is null || _sessionController.Spatial is null) return;
 
-        var currentSeg = _world.Player.Position.Segment;
+        var tileSize = _getTileSize();
+        var currentSeg = _getWorld().Player.Position.Segment;
         var size = _sessionController.Session.Config.SegmentSizeTiles;
-        var segSizePx = size * _tileSize;
+        var segSizePx = size * tileSize;
         const float labelScale = 3f;
 
         sb.Begin(samplerState: SamplerState.PointClamp);
@@ -461,15 +470,16 @@ internal sealed class DebugOverlayRenderer
     {
         if (_font is null) return;
 
+        var tileSize = _getTileSize();
         var vp = Core.GraphicsDevice.Viewport;
         var surfaceTiles = _sessionController.SurfaceTileTypes;
         var surfaceMode = _sessionController.IsSurfaceMode;
-        var scale = Math.Max(0.35f, _tileSize / 200f);
+        var scale = Math.Max(0.35f, tileSize / 200f);
 
-        var startX = Math.Max(0, (int)((-origin.X) / _tileSize));
-        var startY = Math.Max(0, (int)((-origin.Y) / _tileSize));
-        var endX = Math.Min(map.Width, (int)((vp.Width - origin.X) / _tileSize) + 1);
-        var endY = Math.Min(map.Height, (int)((vp.Height - origin.Y) / _tileSize) + 1);
+        var startX = Math.Max(0, (int)((-origin.X) / tileSize));
+        var startY = Math.Max(0, (int)((-origin.Y) / tileSize));
+        var endX = Math.Min(map.Width, (int)((vp.Width - origin.X) / tileSize) + 1);
+        var endY = Math.Min(map.Height, (int)((vp.Height - origin.Y) / tileSize) + 1);
 
         if (startX >= endX || startY >= endY) return;
 
@@ -480,7 +490,7 @@ internal sealed class DebugOverlayRenderer
         {
             if (map.Sample(x, y) > 0) continue;
 
-            var pos = new Vector2(origin.X + (x * _tileSize) + 2, origin.Y + (y * _tileSize) + 2);
+            var pos = new Vector2(origin.X + (x * tileSize) + 2, origin.Y + (y * tileSize) + 2);
 
             string label;
             Color textColor;

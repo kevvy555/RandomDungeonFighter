@@ -190,7 +190,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             double width,
             double height,
             int majorAnchors,
-            int augmentAnchors)
+            int augmentAnchors,
+            double depth = 1.0)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -236,6 +237,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Category: category,
                 DefaultWidth: width,
                 DefaultHeight: height,
+                DefaultDepth: depth,
                 Anchors: anchors,
                 DefaultSprite: null,
                 AllowedMaterialCategories: allowedCategories);

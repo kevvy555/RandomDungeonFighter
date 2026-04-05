@@ -4,6 +4,7 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 {
@@ -30,7 +31,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
         public AssemblyAnalysisResult Analyze(
             ItemInstance item,
-            CharacterInstance wielder,
+            ICreatureStats wielder,
             IDefinitionStore defs)
         {
             var limits = defs.Limits;

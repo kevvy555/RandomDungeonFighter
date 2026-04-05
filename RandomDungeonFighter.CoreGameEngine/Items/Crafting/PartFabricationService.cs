@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
 {
@@ -18,6 +22,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
         }
 
         public CraftPartResult Craft(CraftPartRequest request, IDefinitionStore defs)
+        {
+            return CraftInternal(request, defs, chunkResolver: null);
+        }
+
+        public CraftPartResult Craft(CraftPartRequest request, IDefinitionStore defs,
+            Func<EntityId, ResourceChunkEntity?> chunkResolver)
+        {
+            return CraftInternal(request, defs, chunkResolver);
+        }
+
+        private CraftPartResult CraftInternal(CraftPartRequest request, IDefinitionStore defs,
+            Func<EntityId, ResourceChunkEntity?>? chunkResolver)
         {
             var events = new List<IGameEvent>();
 
@@ -48,6 +64,50 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
                         $"Material '{matDef.DisplayName}' (category {matDef.Category}) is not allowed for part '{partDef.DisplayName}'.");
             }
 
+            // Consume resource chunks when a resolver is provided and chunk IDs are specified
+            if (chunkResolver != null && request.AdditionalChunkIds.Count > 0)
+            {
+                var partVolume = partDef.DefaultWidth * partDef.DefaultHeight * partDef.DefaultDepth;
+                var density = defs.TryGetMaterial(request.PrimaryMaterialId, out var md)
+                    ? md.BaseProps.Density : 1.0;
+                var requiredMass = partVolume * density;
+
+                var resolvedChunks = new List<ResourceChunkEntity>();
+                foreach (var chunkId in request.AdditionalChunkIds)
+                {
+                    var chunk = chunkResolver(chunkId);
+                    if (chunk is null || !chunk.IsActive)
+                        throw new InvalidOperationException($"Resource chunk '{chunkId}' not found or inactive.");
+                    if (chunk.MaterialId != request.PrimaryMaterialId)
+                        throw new InvalidOperationException(
+                            $"Resource chunk '{chunkId}' material '{chunk.MaterialId}' does not match required '{request.PrimaryMaterialId}'.");
+                    resolvedChunks.Add(chunk);
+                }
+
+                var totalAvailable = resolvedChunks.Sum(c => c.Mass);
+                if (totalAvailable < requiredMass * 0.99)
+                    throw new InvalidOperationException(
+                        $"Insufficient chunk mass: need {requiredMass:F2} kg, have {totalAvailable:F2} kg.");
+
+                // Consume mass from the provided chunks
+                var remaining = requiredMass;
+                foreach (var chunk in resolvedChunks.OrderByDescending(c => c.Mass))
+                {
+                    if (remaining <= 0.0) break;
+                    var consumed = ResourceChunkService.ConsumeMass(chunk, remaining);
+                    remaining -= consumed;
+                }
+
+                events.Add(new GameEvent(
+                    DateTimeOffset.UtcNow.Ticks,
+                    "ChunksConsumed",
+                    new Dictionary<string, string>
+                    {
+                        ["RequiredMass"] = $"{requiredMass:F2}",
+                        ["ChunkCount"] = request.AdditionalChunkIds.Count.ToString(),
+                    }));
+            }
+
             // AQ = capped crafting skill; MQ = from the material stack
             var aq = Math.Clamp(request.MaterialMQ, 0, 100);
             var mq = request.MaterialMQ;
@@ -56,16 +116,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
             var aqNorm = aq / 100.0;
             var initialInstability = (int)((1.0 - aqNorm) * 15);
 
-            // Build the PartInstance
-            var part = new PartInstance(
+            // Build the ItemPartComponent — successor to PartInstance
+            var transform3d = Transform3D.From2D(request.BuildParameters.DefaultTransform);
+            var part = new ItemPartComponent(
                 EntityId.New(),
                 request.PartDefId,
                 request.PrimaryMaterialId,
                 mq,
                 aq,
-                request.BuildParameters.DefaultTransform,
+                transform3d,
                 new DurabilityState(1.0),
-                new InstabilityState(initialInstability));
+                new InstabilityState(initialInstability),
+                width: partDef.DefaultWidth,
+                height: partDef.DefaultHeight,
+                depth: partDef.DefaultDepth);
 
             events.Add(new GameEvent(
                 DateTimeOffset.UtcNow.Ticks,

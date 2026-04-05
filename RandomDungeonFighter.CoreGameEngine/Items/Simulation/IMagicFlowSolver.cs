@@ -2,17 +2,18 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
     public sealed record MagicFlowContext(
         ItemInstance Item,
-        CharacterInstance Wielder,
+        ICreatureStats Wielder,
         double ReinforcementDeficit,
         bool IsPassive);
 
     public sealed record MagicFlowResult(
-        CharacterInstance UpdatedWielder,
+        ICreatureStats UpdatedWielder,
         ItemInstance UpdatedItem,
         IReadOnlyList<IGameEvent> Events);
 

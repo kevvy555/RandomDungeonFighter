@@ -1,14 +1,17 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
 {
     public interface ICraftRequest { }
 
-    public sealed record ProcessMaterialsRequest(
+    /// <summary>
+    /// Chunk-based material processing request. Inputs are EntityIds pointing to
+    /// <see cref="WorldObjects.ResourceChunkEntity"/> objects in the crafter's inventory.
+    /// </summary>
+    public sealed record ProcessChunksRequest(
         EntityId CrafterId,
-        IReadOnlyList<MaterialStack> Inputs,
+        IReadOnlyList<EntityId> InputChunkIds,
         DefinitionId ProcessingSkillId,
         EntityId? StationItemId,
         double OptionalMagicInfusionAmount) : ICraftRequest;
@@ -18,7 +21,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
         DefinitionId PartDefId,
         DefinitionId PrimaryMaterialId,
         int MaterialMQ,
-        IReadOnlyList<MaterialStack> AdditionalMaterials,
+        IReadOnlyList<EntityId> AdditionalChunkIds,
+        EntityId? StationItemId,
+        double OptionalMagicInfusionAmount,
+        PartBuildParameters BuildParameters) : ICraftRequest;
+
+    /// <summary>
+    /// Chunk-based part crafting request. Additional materials are EntityIds pointing to
+    /// <see cref="WorldObjects.ResourceChunkEntity"/> objects.
+    /// </summary>
+    public sealed record CraftPartFromChunksRequest(
+        EntityId CrafterId,
+        DefinitionId PartDefId,
+        EntityId PrimaryChunkId,
+        IReadOnlyList<EntityId> AdditionalChunkIds,
         EntityId? StationItemId,
         double OptionalMagicInfusionAmount,
         PartBuildParameters BuildParameters) : ICraftRequest;

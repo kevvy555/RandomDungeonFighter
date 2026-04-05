@@ -10,6 +10,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
@@ -48,7 +50,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             _stamina = stamina;
         }
 
-        public CreateEmptyItemResult CreateEmptyItem(PartInstance rootPart, SchemaVersion schema, DefinitionVersion defsVersion)
+        public CreateEmptyItemResult CreateEmptyItem(ItemPartComponent rootPart, SchemaVersion schema, DefinitionVersion defsVersion)
             => _assembly.CreateEmptyItem(rootPart, schema, defsVersion);
 
         public AssemblyResult AttachPart(ItemInstance item, AttachPartRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
@@ -60,10 +62,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         public AssemblyResult FinalizeItem(ItemInstance item, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
             => _assembly.Finalize(item, defs, validation, ctx);
 
-        public ItemDerivedStats ComputeDerived(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs)
+        public ItemDerivedStats ComputeDerived(ItemInstance item, ICreatureStats? wielder, IDefinitionStore defs)
             => _derived.ComputeItem(item, wielder, defs);
 
-        public EncumbranceDerived ComputeEncumbrance(CharacterInstance character, IEnumerable<ItemInstance> items, IDefinitionStore defs)
+        public EncumbranceDerived ComputeEncumbrance(ICreatureStats character, IEnumerable<ItemInstance> items, IDefinitionStore defs)
             => _derived.ComputeEncumbrance(character, items, defs);
 
         public StressApplyResult ApplyImpact(ItemInstance item, ImpactRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
@@ -78,16 +80,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         public DurabilityWearResult ApplyDurabilityWear(ItemInstance item, DurabilityWearRequest request, IDefinitionStore defs)
             => _durability.ApplyWear(item, request, defs);
 
-        public bool CanAffordStamina(CharacterInstance character, double amount)
+        public bool CanAffordStamina(ICreatureStats character, double amount)
             => _stamina.CanAfford(character, amount);
 
-        public void DrainStamina(CharacterInstance character, double amount)
+        public void DrainStamina(ICreatureStats character, double amount)
             => _stamina.Drain(character, amount);
 
-        public void RegenerateStamina(CharacterInstance character, double deltaSeconds)
+        public void RegenerateStamina(ICreatureStats character, double deltaSeconds)
             => _stamina.Regenerate(character, deltaSeconds);
 
-        public PassiveMagicTickResult TickMagic(ItemInstance item, CharacterInstance wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
+        public PassiveMagicTickResult TickMagic(ItemInstance item, ICreatureStats wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
             => _magicTick.TickPassiveMagic(item, wielder, request, defs, validation, ctx);
 
         public EffectsResult ApplyEffects(EffectsContext ctx, IDefinitionStore defs)
@@ -105,7 +107,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             return _serializer.FromDto(dto);
         }
 
-        public CharacterSnapshotDto SaveCharacter(CharacterInstance character) => _serializer.ToDto(character);
-        public CharacterInstance LoadCharacter(CharacterSnapshotDto dto) => _serializer.FromDto(dto);
+        public CharacterSnapshotDto SaveCharacter(ICreatureStats character) => _serializer.ToDto(character);
+        public ICreatureStats LoadCharacter(CharacterSnapshotDto dto) => _serializer.FromDto(dto);
     }
 }

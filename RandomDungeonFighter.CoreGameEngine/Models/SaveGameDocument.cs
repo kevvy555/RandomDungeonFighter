@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 
 namespace RandomDungeonFighter.CoreGameEngine.Models;
 
@@ -76,6 +77,20 @@ public sealed class PlayerPositionDto
 }
 
 /// <summary>
+/// Serializable spatial coordinate: segment address + local offset.
+/// Mirrors <see cref="RandomDungeonFighter.CoreGameEngine.Spatial.SpatialCoordinate"/>.
+/// </summary>
+public sealed class SpatialCoordinateDto
+{
+    public long SegX { get; set; }
+    public long SegY { get; set; }
+    public long SegZ { get; set; }
+    public float LocalX { get; set; }
+    public float LocalY { get; set; }
+    public float LocalZ { get; set; }
+}
+
+/// <summary>
 /// All persistent state for a single celestial body.
 /// </summary>
 public sealed class CelestialBodyStateDto
@@ -89,6 +104,7 @@ public sealed class CelestialBodyStateDto
     public List<DroppedItemEntityDto> DroppedItems { get; set; } = [];
     public List<DoorInstanceDto> Doors { get; set; } = [];
     public List<DoorLevelConfigDto> DoorLevelConfigs { get; set; } = [];
+    public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = [];
 }
 
 /// <summary>
@@ -228,6 +244,9 @@ public sealed class MonsterInstanceDto
 {
     public Guid Id { get; set; }
     public string SpeciesId { get; set; } = string.Empty;
+    /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
+    public SpatialCoordinateDto? Position { get; set; }
+    // Legacy flat fields — kept for migration from saves written before Position was added
     public float X { get; set; }
     public float Y { get; set; }
     public int DepthLevel { get; set; }
@@ -251,6 +270,20 @@ public sealed class MonsterInstanceDto
     public int OriginRoomRadius { get; set; }
     public bool IsCorridorSpawn { get; set; }
     public float BaseDamage { get; set; }
+
+    // Body part wound/blood state (null = legacy save without body parts)
+    public List<BodyPartDto>? BodyParts { get; set; }
+    public BloodStateDto? Blood { get; set; }
+
+    // Runtime properties formerly on MonsterConfig
+    public float SpeedTilesPerSecond { get; set; } = 3f;
+    public float AttackCooldown { get; set; } = 1.0f;
+    public float AttackRange { get; set; } = 1.5f;
+    public string SpritePrefix { get; set; } = string.Empty;
+    public string DeadSpritePath { get; set; } = string.Empty;
+    public string LootMaterialId { get; set; } = "mat_meat";
+    public int LootCount { get; set; } = 1;
+    public float CollisionRadius { get; set; } = 0.4f;
 }
 
 /// <summary>
@@ -263,6 +296,9 @@ public sealed class CorpseEntityDto
     public string DeadSpritePath { get; set; } = string.Empty;
     public string LootMaterialId { get; set; } = "mat_meat";
     public int LootCount { get; set; } = 1;
+    /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
+    public SpatialCoordinateDto? Position { get; set; }
+    // Legacy flat fields — kept for migration from saves written before Position was added
     public float X { get; set; }
     public float Y { get; set; }
     public int DepthLevel { get; set; }
@@ -281,6 +317,9 @@ public sealed class CorpseEntityDto
 public sealed class DroppedItemEntityDto
 {
     public Guid Id { get; set; }
+    /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
+    public SpatialCoordinateDto? Position { get; set; }
+    // Legacy flat fields — kept for migration from saves written before Position was added
     public float X { get; set; }
     public float Y { get; set; }
     public int DepthLevel { get; set; }
@@ -295,6 +334,9 @@ public sealed class DoorInstanceDto
 {
     public Guid DoorId { get; set; }
     public int StructureId { get; set; }
+    /// <summary>Canonical spatial position. If non-null, supersedes AbsX/AbsY/AbsZ during deserialization.</summary>
+    public SpatialCoordinateDto? Position { get; set; }
+    // Legacy flat fields — kept for migration from saves written before Position was added
     public long AbsX { get; set; }
     public long AbsY { get; set; }
     public long AbsZ { get; set; }
@@ -326,4 +368,32 @@ public sealed class DoorLevelConfigDto
     public int HingeSide { get; set; }
     public int SwingDirection { get; set; }
     public bool IsTwoWaySwing { get; set; }
+}
+
+/// <summary>
+/// Serializable body part state for wound/blood persistence.
+/// </summary>
+public sealed class BodyPartDto
+{
+    public Guid ComponentId { get; set; }
+    public string MaterialId { get; set; } = string.Empty;
+    public int PartType { get; set; }
+    public int WoundSeverity { get; set; }
+    public double BleedRateMultiplier { get; set; } = 1.0;
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public double Depth { get; set; }
+    public int JointType { get; set; }
+    public string? SpritePathTemplate { get; set; }
+}
+
+/// <summary>
+/// Serializable blood volume state for wound/blood persistence.
+/// </summary>
+public sealed class BloodStateDto
+{
+    public double TotalVolume { get; set; }
+    public double CurrentVolume { get; set; }
+    public int Type { get; set; }
+    public uint BloodColorPacked { get; set; } = 0xFF0000FF;
 }

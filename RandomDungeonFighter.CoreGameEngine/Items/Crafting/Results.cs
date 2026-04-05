@@ -3,15 +3,20 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
 {
-    public sealed record ProcessMaterialsResult(
-        IReadOnlyList<MaterialStack> Outputs,
+    /// <summary>
+    /// Result of chunk-based material processing. Outputs are EntityIds of
+    /// <see cref="WorldObjects.ResourceChunkEntity"/> objects created by processing.
+    /// </summary>
+    public sealed record ProcessChunksResult(
+        IReadOnlyList<EntityId> OutputChunkIds,
         IReadOnlyList<IGameEvent> Events);
 
     public sealed record CraftPartResult(
-        PartInstance Part,
+        ItemPartComponent Part,
         IReadOnlyList<IGameEvent> Events);
 
     public sealed record CreateEmptyItemResult(

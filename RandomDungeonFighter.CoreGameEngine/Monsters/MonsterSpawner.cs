@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -20,17 +21,18 @@ public sealed class MonsterSpawner
     private readonly int _baseBudget;
     private readonly int _maxPerLevelOverride;
 
-    private readonly IReadOnlyList<MonsterConfig> _species;
+    private readonly SpeciesDefinitionStore _speciesStore;
     private readonly IDefinitionStore _defs;
     private readonly MonsterWeaponGenerator? _weaponGen;
     private readonly Random _rng;
+    private readonly SpeciesBodyGenerator _bodyGenerator = new();
 
-    public MonsterSpawner(IReadOnlyList<MonsterConfig> species, IDefinitionStore defs, int seed,
+    public MonsterSpawner(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
-        _species = species;
+        _speciesStore = speciesStore;
         _defs = defs;
         _rng = new Random(seed);
         _weaponGen = itemStorage is not null ? new MonsterWeaponGenerator(defs, itemStorage, seed) : null;
@@ -91,10 +93,10 @@ public sealed class MonsterSpawner
         {
             for (var i = 0; i < desired; i++)
             {
-                var config = PickSpecies(depthLevel, speciesCounts);
-                if (config is null) break;
+                var speciesId = PickSpecies(depthLevel, speciesCounts);
+                if (speciesId is null) break;
 
-                var monster = CreateMonster(config, depthLevel,
+                var monster = CreateMonster(speciesId, depthLevel,
                     room.CenterAbsX, room.CenterAbsY, Math.Max(1, room.RadiusTiles - 1),
                     isCorridorSpawn: false, room);
 
@@ -107,8 +109,8 @@ public sealed class MonsterSpawner
 
                 spawned.Add(monster);
                 spent += cost;
-                speciesCounts.TryGetValue(config.SpeciesId, out var cur);
-                speciesCounts[config.SpeciesId] = cur + 1;
+                speciesCounts.TryGetValue(speciesId, out var cur);
+                speciesCounts[speciesId] = cur + 1;
             }
         }
 
@@ -117,8 +119,8 @@ public sealed class MonsterSpawner
         {
             for (var i = 0; i < desired; i++)
             {
-                var config = PickSpecies(depthLevel, speciesCounts);
-                if (config is null) break;
+                var speciesId = PickSpecies(depthLevel, speciesCounts);
+                if (speciesId is null) break;
 
                 // Spawn along the corridor's length
                 var fraction = (float)_rng.NextDouble();
@@ -134,7 +136,7 @@ public sealed class MonsterSpawner
                     cy = corridor.StartAbsY + (float)(_rng.NextDouble() - 0.5) * corridor.Width;
                 }
 
-                var monster = CreateMonster(config, depthLevel,
+                var monster = CreateMonster(speciesId, depthLevel,
                     (long)cx, (long)cy, spreadRadius: 0,
                     isCorridorSpawn: true, originRoom: null);
 
@@ -147,8 +149,8 @@ public sealed class MonsterSpawner
 
                 spawned.Add(monster);
                 spent += cost;
-                speciesCounts.TryGetValue(config.SpeciesId, out var cur);
-                speciesCounts[config.SpeciesId] = cur + 1;
+                speciesCounts.TryGetValue(speciesId, out var cur);
+                speciesCounts[speciesId] = cur + 1;
             }
         }
 
@@ -158,28 +160,53 @@ public sealed class MonsterSpawner
         return spawned;
     }
 
-    /// <summary>Picks a random eligible species config for the given depth level.</summary>
-    private MonsterConfig? PickSpecies(int depthLevel, Dictionary<string, int> speciesCounts)
+    /// <summary>Picks a random eligible species ID for the given depth level using weighted SpawnChance.</summary>
+    private string? PickSpecies(int depthLevel, Dictionary<string, int> speciesCounts)
     {
-        // Build eligible list
-        var eligible = new List<MonsterConfig>();
-        foreach (var config in _species)
+        // Build a weighted pool: each eligible species contributes its SpawnChance as weight.
+        // Species with SpawnChance == 0 are excluded entirely (no content assets yet).
+        var pool = new List<(string SpeciesId, float Weight)>();
+        float totalWeight = 0f;
+
+        foreach (var speciesDef in _speciesStore.AllSpecies)
         {
-            if (depthLevel < config.MinDepthLevel) continue;
-            speciesCounts.TryGetValue(config.SpeciesId, out var cur);
-            var cap = _maxPerLevelOverride > 0 ? Math.Max(config.MaxPerLevel, _maxPerLevelOverride) : config.MaxPerLevel;
+            var sp = _speciesStore.GetSpawnProfile(speciesDef.SpeciesId);
+
+            if (sp.SpawnChance <= 0f) continue;
+            if (depthLevel < sp.MinDepthLevel) continue;
+            speciesCounts.TryGetValue(speciesDef.SpeciesId, out var cur);
+            var cap = _maxPerLevelOverride > 0 ? Math.Max(sp.MaxPerLevel, _maxPerLevelOverride) : sp.MaxPerLevel;
             if (cur >= cap) continue;
-            eligible.Add(config);
+
+            pool.Add((speciesDef.SpeciesId, sp.SpawnChance));
+            totalWeight += sp.SpawnChance;
         }
 
-        return eligible.Count > 0 ? eligible[_rng.Next(eligible.Count)] : null;
+        if (pool.Count == 0 || totalWeight <= 0f)
+            return null;
+
+        // Weighted random pick
+        var roll = (float)_rng.NextDouble() * totalWeight;
+        foreach (var (speciesId, weight) in pool)
+        {
+            roll -= weight;
+            if (roll <= 0f)
+                return speciesId;
+        }
+
+        // Fallback (floating-point edge case)
+        return pool[^1].SpeciesId;
     }
 
     /// <summary>Creates a monster instance with randomized health and depth-scaled stats.</summary>
-    private MonsterInstance CreateMonster(MonsterConfig config, int depthLevel,
+    private MonsterInstance CreateMonster(string speciesId, int depthLevel,
         long centerX, long centerY, int spreadRadius,
         bool isCorridorSpawn, SphereDungeonLayout.RoomInfo? originRoom)
     {
+        var speciesDef = _speciesStore.GetSpecies(speciesId);
+        var spawnProfile = _speciesStore.GetSpawnProfile(speciesId);
+        var combatProfile = _speciesStore.GetCombatProfile(speciesId);
+
         var offsetX = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
         var offsetY = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
 
@@ -187,37 +214,36 @@ public sealed class MonsterSpawner
         var health = 50f + (float)(_rng.NextDouble() * 100f);
 
         // Depth-scaled base stats (spec 2.5.1)
-        var scaledStatMin = config.BaseStatMin + (int)(depthLevel * config.StatScalePerLevel);
-        var scaledStatMax = Math.Max(scaledStatMin, config.BaseStatMax + (int)(depthLevel * config.StatScalePerLevel));
+        var scaledStatMin = spawnProfile.BaseStatMin + (int)(depthLevel * spawnProfile.StatScalePerLevel);
+        var scaledStatMax = Math.Max(scaledStatMin, spawnProfile.BaseStatMax + (int)(depthLevel * spawnProfile.StatScalePerLevel));
         var strength = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
         var dexterity = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
         var intelligence = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
 
         var monster = new MonsterInstance
         {
-            SpeciesId = config.SpeciesId,
-            Config = config,
+            SpeciesId = speciesId,
             X = centerX + offsetX,
             Y = centerY + offsetY,
             DepthLevel = depthLevel,
             FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
             // Character base fields
             Kind = CharacterKind.Monster,
-            Name = config.DisplayName,
+            Name = speciesDef.DisplayName,
             Health = health,
             MaxHealth = health,
-            BaseDamage = (float)config.BaseDamage,
-            VisionRange = config.VisionRange,
-            VisionArcDegrees = config.VisionArcDegrees,
-            BodyMaterialId = new DefinitionId(config.BodyMaterialId),
-            HealthRegenPerSecond = config.HealthRegenPerSecond,
+            BaseDamage = (float)combatProfile.BaseDamage,
+            VisionRange = combatProfile.VisionRange,
+            VisionArcDegrees = combatProfile.VisionArcDegrees,
+            BodyMaterialId = speciesDef.DefaultBodyMaterialId,
+            HealthRegenPerSecond = spawnProfile.HealthRegenPerSecond,
             Strength = strength,
             Dexterity = dexterity,
             Intelligence = intelligence,
             // Stamina
-            StaminaCurrent = config.BaseStamina,
-            StaminaMax = config.BaseStamina,
-            StaminaRegenPerSecond = config.StaminaRegenPerSecond,
+            StaminaCurrent = spawnProfile.BaseStamina,
+            StaminaMax = spawnProfile.BaseStamina,
+            StaminaRegenPerSecond = spawnProfile.StaminaRegenPerSecond,
             // Origin / spawn context
             IsCorridorSpawn = isCorridorSpawn,
             OriginRoomCenterX = originRoom.HasValue ? originRoom.Value.CenterAbsX : centerX + offsetX,
@@ -226,8 +252,26 @@ public sealed class MonsterSpawner
             // Monster-specific fields
             State = MonsterState.Alive,
             Behavior = AiBehavior.Wander,
-            Tier = SimulationTier.Dormant
+            Tier = SimulationTier.Dormant,
+            // Runtime properties
+            SpeedTilesPerSecond = spawnProfile.SpeedTilesPerSecond,
+            AttackCooldownDuration = combatProfile.AttackCooldown,
+            AttackRange = combatProfile.AttackRange,
+            SpritePrefix = spawnProfile.SpritePrefix,
+            DeadSpritePath = spawnProfile.DeadSpritePath,
+            LootMaterialId = combatProfile.LootMaterialId,
+            LootCount = combatProfile.LootCount,
+            CollisionRadius = spawnProfile.CollisionRadius,
         };
+
+        // Generate body parts from SpeciesDefinition
+        var bodySeed = _rng.Next();
+        Func<DefinitionId, double>? densityResolver = null;
+        if (_defs is not null)
+            densityResolver = matId => _defs.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
+
+        var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
+        monster.SetBodyParts(bodyParts);
 
         return monster;
     }
@@ -237,7 +281,7 @@ public sealed class MonsterSpawner
     {
         return MonsterBudget.ComputeCost(
             m.Health, m.BaseDamage,
-            m.Config?.SpeedTilesPerSecond ?? 3f,
+            m.SpeedTilesPerSecond,
             m.Strength, m.Dexterity, m.Intelligence);
     }
 }

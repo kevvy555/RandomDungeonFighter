@@ -802,9 +802,7 @@ public sealed class DungeonLevelGenerator
         {
             StructureId = door.Id,
             MaterialId = material.MaterialId,
-            AbsX = door.AbsX,
-            AbsY = door.AbsY,
-            AbsZ = _level.AbsZ,
+            Position = new SpatialCoordinate(new SegmentAddress(door.AbsX, door.AbsY, _level.AbsZ), LocalPosition.Zero),
             Width = door.Width,
             FaceDirection = door.FaceDirection,
             HingeSide = _doorLevelConfig.HingeSide,
@@ -863,9 +861,7 @@ public sealed class DungeonLevelGenerator
         {
             StructureId = door.Id,
             MaterialId = material.MaterialId,
-            AbsX = leftAbsX,
-            AbsY = leftAbsY,
-            AbsZ = _level.AbsZ,
+            Position = new SpatialCoordinate(new SegmentAddress(leftAbsX, leftAbsY, _level.AbsZ), LocalPosition.Zero),
             Width = leftWidth,
             FaceDirection = door.FaceDirection,
             HingeSide = _doorLevelConfig.HingeSide,
@@ -883,9 +879,7 @@ public sealed class DungeonLevelGenerator
         {
             StructureId = door.Id,
             MaterialId = material.MaterialId,
-            AbsX = rightAbsX,
-            AbsY = rightAbsY,
-            AbsZ = _level.AbsZ,
+            Position = new SpatialCoordinate(new SegmentAddress(rightAbsX, rightAbsY, _level.AbsZ), LocalPosition.Zero),
             Width = rightWidth,
             FaceDirection = door.FaceDirection,
             HingeSide = _doorLevelConfig.HingeSide,

@@ -691,8 +691,9 @@ public sealed class GameSession
         var content = (SegmentContent)segment.Content!;
 
         var size = config.SegmentSizeTiles;
-        content.World.Player.X = size / 2 + 0.5f;
-        content.World.Player.Y = size / 2 + 0.5f;
+        content.World.Player.Position = new SpatialCoordinate(
+            spawnAddress,
+            new LocalPosition(size / 2 + 0.5f, size / 2 + 0.5f, 0f));
 
         var session = new GameSession(
             characterId,

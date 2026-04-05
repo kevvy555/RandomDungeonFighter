@@ -60,6 +60,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             Category: PartCategory.Structural,
             DefaultWidth: 40,
             DefaultHeight: 120,
+            DefaultDepth: 1.0,
             Anchors: new List<AnchorAuthoringDef>(),
             DefaultSprite: null);
         private int _selectedAnchorIndex = -1;
@@ -414,6 +415,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 Category: PartCategory.Structural,
                 DefaultWidth: 40,
                 DefaultHeight: 120,
+                DefaultDepth: 1.0,
                 Anchors: new List<AnchorAuthoringDef>(),
                 DefaultSprite: null);
 
@@ -471,6 +473,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 Category: category,
                 DefaultWidth: width,
                 DefaultHeight: height,
+                DefaultDepth: _workingPart.DefaultDepth,
                 Anchors: anchors,
                 DefaultSprite: spriteRef);
 

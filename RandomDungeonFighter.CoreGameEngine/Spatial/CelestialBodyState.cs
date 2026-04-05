@@ -65,6 +65,12 @@ public sealed class CelestialBodyState
     public List<DroppedItemEntity> DroppedItems { get; } = [];
 
     /// <summary>
+    /// Resource chunks dropped on the ground (mined but not yet picked up).
+    /// Populated before save, consumed on load.
+    /// </summary>
+    public List<WorldObjects.ResourceChunkEntity> ResourceChunks { get; } = [];
+
+    /// <summary>
     /// Key items generated during dungeon creation for locked doors.
     /// Transferred to the player's inventory when the session starts.
     /// </summary>

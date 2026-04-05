@@ -6,6 +6,7 @@ using Nez;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering
 {
@@ -156,7 +157,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
         /// Renders a single part into a <see cref="RenderTarget2D"/>.
         /// Used for dropped-part sprites on the dungeon floor.
         /// </summary>
-        public RenderTarget2D RenderPart(PartInstance part, int width, int height)
+        public RenderTarget2D RenderPart(ItemPartComponent part, int width, int height)
         {
             if (part == null)
                 return null;
@@ -209,7 +210,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
         // ════════════════════════════════════════════════════════════════
 
         private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h,
-            float rotationDeg, Color fallbackColor, PartDef partDef, PartInstance part)
+            float rotationDeg, Color fallbackColor, PartDef partDef, ItemPartComponent part)
         {
             Texture2D spriteTexture = null;
 
@@ -253,7 +254,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
             }
         }
 
-        private Texture2D ResolveStructuralMaterialTexture(PartInstance part)
+        private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
         {
             var materialId = part.MaterialId.Value;
             if (string.IsNullOrEmpty(materialId))

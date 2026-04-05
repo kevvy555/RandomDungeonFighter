@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CustomControls
 {
@@ -196,7 +197,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawPart(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
+        private void DrawPart(Batcher batcher, EntityId partId, ItemPartComponent part, PartDef partDef, bool isSelected)
         {
             var screenPos = CanvasToScreen(new Vector2((float)part.Transform.X, (float)part.Transform.Y));
             var width = Math.Max((float)(partDef.DefaultWidth * part.Transform.ScaleX * _zoomLevel), 12f);
@@ -298,7 +299,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawAnchors(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
+        private void DrawAnchors(Batcher batcher, EntityId partId, ItemPartComponent part, PartDef partDef, bool isSelected)
         {
             foreach (var anchorDef in partDef.Anchors)
             {
@@ -376,7 +377,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             DrawCircle(batcher, screenPos, 10 * _zoomLevel, highlightColor);
         }
 
-        private Vector2 GetAnchorWorldPosition(PartInstance part, PartDef partDef, AnchorDef anchorDef)
+        private Vector2 GetAnchorWorldPosition(ItemPartComponent part, PartDef partDef, AnchorDef anchorDef)
         {
             if (anchorDef.Visual == null)
                 return new Vector2((float)part.Transform.X, (float)part.Transform.Y);

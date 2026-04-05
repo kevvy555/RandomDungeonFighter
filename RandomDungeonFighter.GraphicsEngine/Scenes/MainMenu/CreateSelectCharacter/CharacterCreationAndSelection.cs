@@ -6,6 +6,7 @@ using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
@@ -24,6 +25,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
     private readonly ICharacterStore _characterStore;
     private readonly CharacterService _characterService;
     private readonly IDefinitionStore _definitionStore;
+    private readonly SpeciesDefinitionStore _speciesStore;
 
     private CharacterSelectionController _controller;
     private SpriteAtlas _forgeAtlas;
@@ -58,11 +60,13 @@ public sealed class CharacterCreationAndSelection : BaseScene
         ICharacterStore characterStore,
         CharacterService characterService,
         IDefinitionStore definitionStore,
+        SpeciesDefinitionStore speciesStore,
         Action onBack)
     {
         _characterStore = characterStore;
         _characterService = characterService;
         _definitionStore = definitionStore;
+        _speciesStore = speciesStore;
         _onBack = onBack;
     }
 
@@ -81,7 +85,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         base.OnStart();
         InitializeMenuScene();
 
-        _controller = new CharacterSelectionController(_characterStore, _characterService, _definitionStore);
+        _controller = new CharacterSelectionController(_characterStore, _characterService, _definitionStore, _speciesStore);
         _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
 
         try

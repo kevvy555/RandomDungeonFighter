@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 {
@@ -16,7 +16,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 
         public string Name { get; set; } = string.Empty;
 
-        public Dictionary<EntityId, PartInstance> Parts { get; } = new();
+        public Dictionary<EntityId, ItemPartComponent> Parts { get; } = new();
         public List<ConnectionInstance> Connections { get; } = new();
 
         public HashSet<string> Tags { get; } = new(StringComparer.OrdinalIgnoreCase);

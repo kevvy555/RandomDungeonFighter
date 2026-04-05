@@ -4,10 +4,15 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using DroppedItemEntity = RandomDungeonFighter.CoreGameEngine.Monsters.DroppedItemEntity;
+using ResourceChunkEntity = RandomDungeonFighter.CoreGameEngine.WorldObjects.ResourceChunkEntity;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
@@ -215,6 +220,7 @@ public static class SaveGameSerializer
             DroppedItems = state.DroppedItems.Select(SerializeDroppedItem).ToList(),
             Doors = state.Doors.AllDoors.Select(SerializeDoor).ToList(),
             DoorLevelConfigs = state.Doors.AllLevelConfigs.Select(SerializeDoorLevelConfig).ToList(),
+            ResourceChunks = state.ResourceChunks.Select(SerializeResourceChunk).ToList(),
         };
     }
 
@@ -253,6 +259,10 @@ public static class SaveGameSerializer
 
         foreach (var configDto in dto.DoorLevelConfigs)
             state.Doors.RestoreLevelConfig(DeserializeDoorLevelConfig(configDto));
+
+        // Resource chunks
+        foreach (var rcDto in dto.ResourceChunks)
+            state.ResourceChunks.Add(DeserializeResourceChunk(rcDto));
 
         return state;
     }
@@ -449,10 +459,11 @@ public static class SaveGameSerializer
 
     private static MonsterInstanceDto SerializeMonster(MonsterInstance m)
     {
-        return new MonsterInstanceDto
+        var dto = new MonsterInstanceDto
         {
             Id = m.Id.Value,
             SpeciesId = m.SpeciesId,
+            Position = ToSpatialCoordinateDto(m.Position),
             X = m.X,
             Y = m.Y,
             DepthLevel = m.DepthLevel,
@@ -474,18 +485,59 @@ public static class SaveGameSerializer
             OriginRoomRadius = m.OriginRoomRadius,
             IsCorridorSpawn = m.IsCorridorSpawn,
             BaseDamage = m.BaseDamage,
+            // Runtime properties (sourced from Species profiles at spawn)
+            SpeedTilesPerSecond = m.SpeedTilesPerSecond,
+            AttackCooldown = m.AttackCooldownDuration,
+            AttackRange = m.AttackRange,
+            SpritePrefix = m.SpritePrefix,
+            DeadSpritePath = m.DeadSpritePath,
+            LootMaterialId = m.LootMaterialId,
+            LootCount = m.LootCount,
+            CollisionRadius = m.CollisionRadius,
         };
+
+        // Serialize body parts (wound state)
+        if (m.BodyParts.Count > 0)
+        {
+            dto.BodyParts = new List<BodyPartDto>(m.BodyParts.Count);
+            foreach (var bp in m.BodyParts)
+            {
+                dto.BodyParts.Add(new BodyPartDto
+                {
+                    ComponentId = bp.ComponentId.Value,
+                    MaterialId = bp.MaterialId.Value,
+                    PartType = (int)bp.PartType,
+                    WoundSeverity = (int)bp.CurrentWound,
+                    BleedRateMultiplier = bp.BleedRateMultiplier,
+                    Width = bp.Width,
+                    Height = bp.Height,
+                    Depth = bp.Depth,
+                    JointType = (int)bp.JointType,
+                    SpritePathTemplate = bp.SpritePathTemplate,
+                });
+            }
+
+            dto.Blood = new BloodStateDto
+            {
+                TotalVolume = m.Blood.TotalVolume,
+                CurrentVolume = m.Blood.CurrentVolume,
+                Type = (int)m.Blood.Type,
+                BloodColorPacked = m.Blood.BloodColorPacked,
+            };
+        }
+
+        return dto;
     }
 
     private static MonsterInstance DeserializeMonster(MonsterInstanceDto dto)
     {
-        return new MonsterInstance
+        var monster = new MonsterInstance
         {
             Id = new EntityId(dto.Id),
             SpeciesId = dto.SpeciesId,
-            X = dto.X,
-            Y = dto.Y,
-            DepthLevel = dto.DepthLevel,
+            Position = dto.Position is { } p
+                ? FromSpatialCoordinateDto(p)
+                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
             FacingAngle = dto.FacingAngle,
             Health = (float)dto.Health,
             MaxHealth = (float)dto.MaxHealth,
@@ -504,7 +556,49 @@ public static class SaveGameSerializer
             OriginRoomRadius = dto.OriginRoomRadius,
             IsCorridorSpawn = dto.IsCorridorSpawn,
             BaseDamage = dto.BaseDamage,
+            // Runtime properties (sourced from Species profiles at spawn)
+            SpeedTilesPerSecond = dto.SpeedTilesPerSecond,
+            AttackCooldownDuration = dto.AttackCooldown,
+            AttackRange = dto.AttackRange,
+            SpritePrefix = dto.SpritePrefix,
+            DeadSpritePath = dto.DeadSpritePath,
+            LootMaterialId = dto.LootMaterialId,
+            LootCount = dto.LootCount,
+            CollisionRadius = dto.CollisionRadius,
         };
+
+        // Restore body parts (wound state)
+        if (dto.BodyParts is { Count: > 0 })
+        {
+            var parts = new List<BodyPartComponent>(dto.BodyParts.Count);
+            foreach (var bpDto in dto.BodyParts)
+            {
+                var part = new BodyPartComponent(
+                    new EntityId(bpDto.ComponentId),
+                    new DefinitionId(bpDto.MaterialId),
+                    (BodyPartType)bpDto.PartType,
+                    bpDto.Width, bpDto.Height, bpDto.Depth)
+                {
+                    CurrentWound = (WoundSeverity)bpDto.WoundSeverity,
+                    BleedRateMultiplier = bpDto.BleedRateMultiplier,
+                    JointType = (JointType)bpDto.JointType,
+                    SpritePathTemplate = bpDto.SpritePathTemplate,
+                };
+                parts.Add(part);
+            }
+            monster.SetBodyParts(parts);
+
+            // Restore blood state (SetBodyParts recalculates to full — override with saved values)
+            if (dto.Blood is not null)
+            {
+                monster.Blood.TotalVolume = dto.Blood.TotalVolume;
+                monster.Blood.CurrentVolume = dto.Blood.CurrentVolume;
+                monster.Blood.Type = (BloodType)dto.Blood.Type;
+                monster.Blood.BloodColorPacked = dto.Blood.BloodColorPacked;
+            }
+        }
+
+        return monster;
     }
 
     private static CorpseEntityDto SerializeCorpse(CorpseEntity c)
@@ -516,6 +610,7 @@ public static class SaveGameSerializer
             DeadSpritePath = c.DeadSpritePath,
             LootMaterialId = c.LootMaterialId,
             LootCount = c.LootCount,
+            Position = ToSpatialCoordinateDto(c.Position),
             X = c.X,
             Y = c.Y,
             DepthLevel = c.DepthLevel,
@@ -538,9 +633,9 @@ public static class SaveGameSerializer
             DeadSpritePath = dto.DeadSpritePath,
             LootMaterialId = dto.LootMaterialId,
             LootCount = dto.LootCount,
-            X = dto.X,
-            Y = dto.Y,
-            DepthLevel = dto.DepthLevel,
+            Position = dto.Position is { } p
+                ? FromSpatialCoordinateDto(p)
+                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
             FacingAngle = dto.FacingAngle,
             Age = dto.Age,
             MaxAge = dto.MaxAge,
@@ -556,6 +651,7 @@ public static class SaveGameSerializer
         return new DroppedItemEntityDto
         {
             Id = d.Id.Value,
+            Position = ToSpatialCoordinateDto(d.Position),
             X = d.X,
             Y = d.Y,
             DepthLevel = d.DepthLevel,
@@ -569,11 +665,47 @@ public static class SaveGameSerializer
         return new DroppedItemEntity
         {
             Id = new EntityId(dto.Id),
-            X = dto.X,
-            Y = dto.Y,
-            DepthLevel = dto.DepthLevel,
+            Position = dto.Position is { } p
+                ? FromSpatialCoordinateDto(p)
+                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
             ItemId = new EntityId(dto.ItemId),
             SourceSpeciesId = dto.SourceSpeciesId,
+        };
+    }
+
+    // ── Resource chunks ──
+
+    private static ResourceChunkEntityDto SerializeResourceChunk(ResourceChunkEntity rc)
+    {
+        return new ResourceChunkEntityDto
+        {
+            Id = rc.Id.Value.ToString(),
+            X = rc.X,
+            Y = rc.Y,
+            Z = rc.Z,
+            Width = rc.Width,
+            Height = rc.Height,
+            Depth = rc.Depth,
+            MaterialId = rc.MaterialId.Value,
+            Purity = rc.Purity,
+            Yield = rc.Yield,
+        };
+    }
+
+    private static ResourceChunkEntity DeserializeResourceChunk(ResourceChunkEntityDto dto)
+    {
+        return new ResourceChunkEntity
+        {
+            Id = Guid.TryParse(dto.Id, out var id) ? new EntityId(id) : EntityId.New(),
+            X = dto.X,
+            Y = dto.Y,
+            Z = dto.Z,
+            Width = (float)dto.Width,
+            Height = (float)dto.Height,
+            Depth = (float)dto.Depth,
+            MaterialId = new DefinitionId(dto.MaterialId),
+            Purity = dto.Purity,
+            Yield = dto.Yield,
         };
     }
 
@@ -604,6 +736,19 @@ public static class SaveGameSerializer
         return arr;
     }
 
+    private static SpatialCoordinateDto ToSpatialCoordinateDto(SpatialCoordinate coord) => new()
+    {
+        SegX = coord.Segment.SegX,
+        SegY = coord.Segment.SegY,
+        SegZ = coord.Segment.SegZ,
+        LocalX = coord.Local.X,
+        LocalY = coord.Local.Y,
+        LocalZ = coord.Local.Z,
+    };
+
+    private static SpatialCoordinate FromSpatialCoordinateDto(SpatialCoordinateDto dto) =>
+        new(new SegmentAddress(dto.SegX, dto.SegY, dto.SegZ), new LocalPosition(dto.LocalX, dto.LocalY, dto.LocalZ));
+
     // ── Doors ──
 
     private static DoorInstanceDto SerializeDoor(DoorInstance door)
@@ -612,6 +757,7 @@ public static class SaveGameSerializer
         {
             DoorId = door.DoorId.Value,
             StructureId = door.StructureId,
+            Position = ToSpatialCoordinateDto(door.Position),
             AbsX = door.AbsX,
             AbsY = door.AbsY,
             AbsZ = door.AbsZ,
@@ -639,9 +785,9 @@ public static class SaveGameSerializer
         var door = new DoorInstance(new EntityId(dto.DoorId))
         {
             StructureId = dto.StructureId,
-            AbsX = dto.AbsX,
-            AbsY = dto.AbsY,
-            AbsZ = dto.AbsZ,
+            Position = dto.Position is { } p
+                ? FromSpatialCoordinateDto(p)
+                : new SpatialCoordinate(new SegmentAddress(dto.AbsX, dto.AbsY, dto.AbsZ), LocalPosition.Zero),
             Width = dto.Width,
             FaceDirection = (CardinalDirection)dto.FaceDirection,
             HingeSide = (DoorHingeSide)dto.HingeSide,

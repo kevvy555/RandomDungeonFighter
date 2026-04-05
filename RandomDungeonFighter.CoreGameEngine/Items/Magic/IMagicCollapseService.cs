@@ -1,6 +1,7 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Magic
 {
@@ -19,7 +20,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Magic
     {
         PassiveMagicTickResult TickPassiveMagic(
             ItemInstance item,
-            CharacterInstance wielder,
+            ICreatureStats wielder,
             PassiveMagicTickRequest request,
             IDefinitionStore defs,
             IValidationService validation,

@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
@@ -88,7 +89,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
                 overallBefore, overallAfter, partChanges, events);
         }
 
-        private double ComputeWear(PartInstance part, double impactSeverity, double targetHardness, IDefinitionStore defs)
+        private double ComputeWear(ItemPartComponent part, double impactSeverity, double targetHardness, IDefinitionStore defs)
         {
             var effective = _materials.AggregateForPart(part, null, defs).Effective;
             var materialDurability = Math.Max(0.01, effective.Durability);
@@ -104,7 +105,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
         }
 
         private static void ApplyPartWear(
-            PartInstance part,
+            ItemPartComponent part,
             double wear,
             List<IGameEvent> events,
             List<EntityId> thresholdParts,
@@ -199,7 +200,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
             return totalWeight > 0 ? weightedSum / totalWeight : 0.0;
         }
 
-        private static double GetStructuralWeight(PartInstance part)
+        private static double GetStructuralWeight(ItemPartComponent part)
         {
             // Heuristic: use definition naming convention until PartCategory is on PartInstance
             // Structural parts are the most important for overall condition

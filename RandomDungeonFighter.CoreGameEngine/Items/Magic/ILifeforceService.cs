@@ -1,10 +1,10 @@
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Magic
 {
     public interface ILifeforceService
     {
-        LifeforceDrainResult Drain(CharacterInstance character, double amount);
-        LifeforceRegenResult Regenerate(CharacterInstance character, double deltaSeconds);
+        LifeforceDrainResult Drain(ICreatureStats character, double amount);
+        LifeforceRegenResult Regenerate(ICreatureStats character, double deltaSeconds);
     }
 }

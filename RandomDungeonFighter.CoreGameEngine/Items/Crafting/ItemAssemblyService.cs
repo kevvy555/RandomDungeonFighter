@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
 {
@@ -14,7 +15,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting
     /// </summary>
     public sealed class ItemAssemblyService : IItemAssemblyService
     {
-        public CreateEmptyItemResult CreateEmptyItem(PartInstance rootPart, SchemaVersion schema, DefinitionVersion defsVersion)
+        public CreateEmptyItemResult CreateEmptyItem(ItemPartComponent rootPart, SchemaVersion schema, DefinitionVersion defsVersion)
         {
             var itemId = EntityId.New();
             var item = new ItemInstance(schema, defsVersion, itemId, rootPart.PartId);

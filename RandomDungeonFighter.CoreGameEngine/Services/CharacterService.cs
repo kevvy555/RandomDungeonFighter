@@ -9,7 +9,9 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -214,15 +216,28 @@ public sealed class CharacterService
     public ItemInstance? GetItem(EntityId itemId) => _itemStorage.GetItem(itemId);
 
     /// <summary>
-    /// Adds a raw <see cref="MaterialStack"/> to the current character's material bag.
+    /// Adds a <see cref="ResourceChunkEntity"/> to the current character's inventory,
+    /// merging with an existing compatible chunk if purity is within ±10%.
     /// Returns <c>false</c> if no current character is set.
     /// </summary>
-    public bool AddMaterialToCurrentCharacter(MaterialStack stack)
+    public bool AddResourceChunkToCurrentCharacter(ResourceChunkEntity chunk)
     {
         if (_currentCharacter == null)
             return false;
 
-        _currentCharacter.AddMaterial(stack);
+        // Try merge-on-pickup with existing resource chunks in inventory
+        foreach (var existingId in _currentCharacter.Inventory.ItemIds)
+        {
+            if (_currentCharacter.GetResourceChunk(existingId) is { } existing
+                && ResourceChunkService.CanMerge(existing, chunk))
+            {
+                ResourceChunkService.Merge(existing, chunk);
+                return true;
+            }
+        }
+
+        // No merge — add as new inventory entry
+        _currentCharacter.AddResourceChunk(chunk);
         return true;
     }
 

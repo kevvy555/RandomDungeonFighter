@@ -1,0 +1,535 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Physical;
+
+// ═══════════════════════════════════════════════════════════════════
+//  Phase 7 — Resource Chunk Entity Tests
+// ═══════════════════════════════════════════════════════════════════
+
+[TestFixture]
+public class ResourceChunkEntityTests
+{
+    [Test]
+    public void Chunk_Has_Correct_Mass_From_Dimensions_And_Density()
+    {
+        // Density = 7800 kg/m³ (iron), dimensions 0.1 × 0.1 × 0.1 = 0.001 m³
+        var chunk = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
+            purity: 0.7, yield: 0.9,
+            densityResolver: _ => 7800.0);
+
+        Assert.That(chunk.Mass, Is.EqualTo(7.8).Within(0.01));
+    }
+
+    [Test]
+    public void Chunk_MaterialId_Is_Set_Correctly()
+    {
+        var id = new DefinitionId("mat_gold");
+        var chunk = new ResourceChunkEntity(id, 0.05, 0.05, 0.05, 0.95, 0.8);
+
+        Assert.That(chunk.MaterialId, Is.EqualTo(id));
+    }
+
+    [Test]
+    public void Chunk_Purity_And_Yield_Are_Set()
+    {
+        var chunk = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
+            purity: 0.85, yield: 0.72);
+
+        Assert.That(chunk.Purity, Is.EqualTo(0.85));
+        Assert.That(chunk.Yield, Is.EqualTo(0.72));
+    }
+
+    [Test]
+    public void Chunk_Implements_IDamageable()
+    {
+        var chunk = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
+            purity: 0.7, yield: 0.9);
+
+        chunk.Health = 100f;
+        chunk.MaxHealth = 100f;
+
+        var dealt = chunk.ApplyDamage(30.0);
+
+        Assert.That(dealt, Is.EqualTo(30.0).Within(0.1));
+        Assert.That(chunk.Health, Is.EqualTo(70f).Within(0.1f));
+        Assert.That(chunk.IsTargetable, Is.True);
+    }
+
+    [Test]
+    public void Chunk_Dies_When_Health_Reaches_Zero()
+    {
+        var chunk = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
+            purity: 0.7, yield: 0.9);
+
+        chunk.Health = 10f;
+        chunk.MaxHealth = 100f;
+
+        chunk.ApplyDamage(15.0);
+
+        Assert.That(chunk.Health, Is.EqualTo(0f));
+        Assert.That(chunk.IsActive, Is.False);
+        Assert.That(chunk.IsTargetable, Is.False);
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Phase 7 — Resource Chunk Service Merge Tests
+// ═══════════════════════════════════════════════════════════════════
+
+[TestFixture]
+public class ResourceChunkServiceTests
+{
+    private static ResourceChunkEntity MakeChunk(
+        string materialId, double side, double purity = 0.7, double yield = 0.9, double density = 7800.0)
+    {
+        return new ResourceChunkEntity(
+            new DefinitionId(materialId), side, side, side,
+            purity, yield, densityResolver: _ => density);
+    }
+
+    [Test]
+    public void CanMerge_Same_Material_Close_Purity_Returns_True()
+    {
+        var a = MakeChunk("mat_iron", 0.1, purity: 0.70);
+        var b = MakeChunk("mat_iron", 0.1, purity: 0.75);
+
+        Assert.That(ResourceChunkService.CanMerge(a, b), Is.True);
+    }
+
+    [Test]
+    public void CanMerge_Same_Material_Far_Purity_Returns_False()
+    {
+        var a = MakeChunk("mat_iron", 0.1, purity: 0.70);
+        var b = MakeChunk("mat_iron", 0.1, purity: 0.90);
+
+        Assert.That(ResourceChunkService.CanMerge(a, b), Is.False);
+    }
+
+    [Test]
+    public void CanMerge_Different_Material_Returns_False()
+    {
+        var a = MakeChunk("mat_iron", 0.1, purity: 0.70);
+        var b = MakeChunk("mat_gold", 0.1, purity: 0.70);
+
+        Assert.That(ResourceChunkService.CanMerge(a, b), Is.False);
+    }
+
+    [Test]
+    public void CanMerge_Exact_Boundary_10_Percent_Returns_True()
+    {
+        var a = MakeChunk("mat_iron", 0.1, purity: 0.50);
+        var b = MakeChunk("mat_iron", 0.1, purity: 0.60);
+
+        Assert.That(ResourceChunkService.CanMerge(a, b), Is.True);
+    }
+
+    [Test]
+    public void CanMerge_Just_Beyond_Boundary_Returns_False()
+    {
+        var a = MakeChunk("mat_iron", 0.1, purity: 0.50);
+        var b = MakeChunk("mat_iron", 0.1, purity: 0.61);
+
+        Assert.That(ResourceChunkService.CanMerge(a, b), Is.False);
+    }
+
+    [Test]
+    public void Merge_Doubles_Volume_For_Equal_Chunks()
+    {
+        var target = MakeChunk("mat_iron", 0.1, purity: 0.70, yield: 0.90);
+        var source = MakeChunk("mat_iron", 0.1, purity: 0.70, yield: 0.90);
+
+        var originalVolume = 0.1 * 0.1 * 0.1;
+
+        ResourceChunkService.Merge(target, source);
+
+        var newVolume = target.Width * target.Height * target.Depth;
+        Assert.That(newVolume, Is.EqualTo(originalVolume * 2).Within(0.0001));
+    }
+
+    [Test]
+    public void Merge_Mass_Weighted_Average_Purity()
+    {
+        // Same dimensions → same density → same mass → average purity
+        var target = MakeChunk("mat_iron", 0.1, purity: 0.60);
+        var source = MakeChunk("mat_iron", 0.1, purity: 0.70);
+
+        ResourceChunkService.Merge(target, source);
+
+        Assert.That(target.Purity, Is.EqualTo(0.65).Within(0.01));
+    }
+
+    [Test]
+    public void Merge_Mass_Weighted_Average_Yield()
+    {
+        var target = MakeChunk("mat_iron", 0.1, yield: 0.80);
+        var source = MakeChunk("mat_iron", 0.1, yield: 0.90);
+
+        ResourceChunkService.Merge(target, source);
+
+        Assert.That(target.Yield, Is.EqualTo(0.85).Within(0.01));
+    }
+
+    [Test]
+    public void Merge_Produces_Cubic_Shape()
+    {
+        var target = MakeChunk("mat_iron", 0.1);
+        var source = MakeChunk("mat_iron", 0.1);
+
+        ResourceChunkService.Merge(target, source);
+
+        Assert.That(target.Width, Is.EqualTo(target.Height).Within(0.001));
+        Assert.That(target.Height, Is.EqualTo(target.Depth).Within(0.001));
+    }
+
+    [Test]
+    public void ConsumeMass_Partial_Shrinks_Chunk()
+    {
+        var chunk = MakeChunk("mat_iron", 0.1, density: 7800.0);
+        var originalMass = chunk.Mass;
+
+        var consumed = ResourceChunkService.ConsumeMass(chunk, originalMass / 2.0);
+
+        Assert.That(consumed, Is.EqualTo(originalMass / 2.0).Within(0.01));
+        Assert.That(chunk.Mass, Is.EqualTo(originalMass / 2.0).Within(0.1));
+        Assert.That(chunk.IsActive, Is.True);
+    }
+
+    [Test]
+    public void ConsumeMass_Full_Deactivates_Chunk()
+    {
+        var chunk = MakeChunk("mat_iron", 0.1, density: 7800.0);
+        var originalMass = chunk.Mass;
+
+        var consumed = ResourceChunkService.ConsumeMass(chunk, originalMass + 10.0);
+
+        Assert.That(consumed, Is.EqualTo(originalMass).Within(0.01));
+        Assert.That(chunk.IsActive, Is.False);
+        Assert.That(chunk.Width, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void ConsumeMass_Zero_Request_Returns_Zero()
+    {
+        var chunk = MakeChunk("mat_iron", 0.1);
+
+        var consumed = ResourceChunkService.ConsumeMass(chunk, 0.0);
+
+        Assert.That(consumed, Is.EqualTo(0.0));
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Phase 7 — Creature Resource Chunk Inventory Tests
+// ═══════════════════════════════════════════════════════════════════
+
+[TestFixture]
+public class CreatureResourceChunkTests
+{
+    private static ResourceChunkEntity MakeChunk(string materialId = "mat_iron", double purity = 0.7)
+    {
+        return new ResourceChunkEntity(
+            new DefinitionId(materialId), 0.1, 0.1, 0.1,
+            purity, 0.9, densityResolver: _ => 7800.0);
+    }
+
+    [Test]
+    public void AddResourceChunk_Adds_To_Storage_And_Inventory()
+    {
+        var creature = new CreatureEntity();
+        var chunk = MakeChunk();
+
+        creature.AddResourceChunk(chunk);
+
+        Assert.That(creature.ResourceChunks.ContainsKey(chunk.Id), Is.True);
+        Assert.That(creature.Inventory.Contains(chunk.Id), Is.True);
+    }
+
+    [Test]
+    public void GetResourceChunk_Returns_Correct_Chunk()
+    {
+        var creature = new CreatureEntity();
+        var chunk = MakeChunk();
+        creature.AddResourceChunk(chunk);
+
+        var retrieved = creature.GetResourceChunk(chunk.Id);
+
+        Assert.That(retrieved, Is.SameAs(chunk));
+    }
+
+    [Test]
+    public void GetResourceChunk_Returns_Null_For_Unknown_Id()
+    {
+        var creature = new CreatureEntity();
+
+        var retrieved = creature.GetResourceChunk(EntityId.New());
+
+        Assert.That(retrieved, Is.Null);
+    }
+
+    [Test]
+    public void RemoveResourceChunk_Removes_From_Storage_And_Inventory()
+    {
+        var creature = new CreatureEntity();
+        var chunk = MakeChunk();
+        creature.AddResourceChunk(chunk);
+
+        var removed = creature.RemoveResourceChunk(chunk.Id);
+
+        Assert.That(removed, Is.True);
+        Assert.That(creature.ResourceChunks.ContainsKey(chunk.Id), Is.False);
+        Assert.That(creature.Inventory.Contains(chunk.Id), Is.False);
+    }
+
+    [Test]
+    public void ClearResourceChunks_Empties_Storage_And_Inventory()
+    {
+        var creature = new CreatureEntity();
+        creature.AddResourceChunk(MakeChunk());
+        creature.AddResourceChunk(MakeChunk("mat_gold"));
+
+        creature.ClearResourceChunks();
+
+        Assert.That(creature.ResourceChunks.Count, Is.EqualTo(0));
+        Assert.That(creature.Inventory.Count, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Multiple_Chunks_Tracked_Separately()
+    {
+        var creature = new CreatureEntity();
+        var iron = MakeChunk("mat_iron");
+        var gold = MakeChunk("mat_gold");
+
+        creature.AddResourceChunk(iron);
+        creature.AddResourceChunk(gold);
+
+        Assert.That(creature.ResourceChunks.Count, Is.EqualTo(2));
+        Assert.That(creature.Inventory.Count, Is.EqualTo(2));
+        Assert.That(creature.GetResourceChunk(iron.Id), Is.SameAs(iron));
+        Assert.That(creature.GetResourceChunk(gold.Id), Is.SameAs(gold));
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  Phase 7.11 — Integration Tests
+// ═══════════════════════════════════════════════════════════════════
+
+[TestFixture]
+public class MiningYieldIntegrationTests
+{
+    [Test]
+    public void Mine_Tile_Produces_Chunk_With_Correct_Material()
+    {
+        var defs = new Phase7DefinitionStore();
+        var service = new Services.MiningYieldService(defs);
+
+        var result = new Gameplay.MineVoxelResult(
+            Success: true,
+            MaterialId: new DefinitionId("mat_iron"),
+            AbsX: 10, AbsY: 20, AbsZ: 5,
+            VoxelBroken: true,
+            RemainingHp: 0.0,
+            RemovedVolume: 0.02);
+
+        var chunk = service.CreateChunkYield(result);
+
+        Assert.That(chunk, Is.Not.Null);
+        Assert.That(chunk!.MaterialId, Is.EqualTo(new DefinitionId("mat_iron")));
+        Assert.That(chunk.Mass, Is.GreaterThan(0.0), "Chunk should have positive mass");
+        Assert.That(chunk.Purity, Is.InRange(0.0, 1.0), "Purity should be in [0,1]");
+        Assert.That(chunk.Yield, Is.InRange(0.0, 1.0), "Yield should be in [0,1]");
+        Assert.That(chunk.Width, Is.GreaterThan(0f), "Chunk width should be positive");
+    }
+
+    [Test]
+    public void Mine_Failed_Result_Returns_Null()
+    {
+        var defs = new Phase7DefinitionStore();
+        var service = new Services.MiningYieldService(defs);
+
+        var result = new Gameplay.MineVoxelResult(Success: false, MaterialId: default,
+            AbsX: 0, AbsY: 0, AbsZ: 0);
+
+        var chunk = service.CreateChunkYield(result);
+
+        Assert.That(chunk, Is.Null);
+    }
+}
+
+[TestFixture]
+public class CraftConsumeChunkIntegrationTests
+{
+    [Test]
+    public void Craft_Consumes_Chunk_Mass_And_Produces_Part()
+    {
+        var defs = new Phase7DefinitionStore();
+        var validation = new Items.Validation.ValidationService();
+        var fabrication = new Items.Crafting.PartFabricationService(validation);
+
+        // Create a chunk with plenty of mass (iron, 0.2m cube)
+        var ironId = new DefinitionId("mat_iron");
+        var chunk = new ResourceChunkEntity(ironId, 0.2, 0.2, 0.2,
+            purity: 0.8, yield: 0.9, densityResolver: _ => 7800.0);
+        var originalMass = chunk.Mass;
+
+        var request = new Items.Crafting.CraftPartRequest(
+            CrafterId: EntityId.New(),
+            PartDefId: new DefinitionId("struct_handle"),
+            PrimaryMaterialId: ironId,
+            MaterialMQ: 60,
+            AdditionalChunkIds: new List<EntityId> { chunk.Id },
+            StationItemId: null,
+            OptionalMagicInfusionAmount: 0,
+            BuildParameters: new Items.Crafting.PartBuildParameters(
+                new Items.Common.Transform2D(0, 0, 0, 1, 1),
+                Array.Empty<Items.Crafting.AnchorDefOverride>()));
+
+        var result = fabrication.Craft(request, defs, chunkId => chunkId == chunk.Id ? chunk : null);
+
+        Assert.That(result.Part, Is.Not.Null, "Crafting should produce a part");
+        Assert.That(result.Part.DefinitionId, Is.EqualTo(new DefinitionId("struct_handle")));
+        Assert.That(chunk.Mass, Is.LessThan(originalMass), "Chunk mass should be reduced after crafting");
+    }
+}
+
+[TestFixture]
+public class SaveLoadResourceChunkIntegrationTests
+{
+    [Test]
+    public void SaveLoad_Preserves_ResourceChunks_In_CelestialBodyState()
+    {
+        // Arrange: populate a CelestialBodyState with resource chunks
+        var state = new Spatial.CelestialBodyState();
+        var chunk1 = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
+            purity: 0.75, yield: 0.85, densityResolver: _ => 7800.0)
+        {
+            X = 5.0f, Y = 10.0f, Z = 3.0f
+        };
+        var chunk2 = new ResourceChunkEntity(
+            new DefinitionId("mat_gold"), 0.05, 0.05, 0.05,
+            purity: 0.95, yield: 0.70, densityResolver: _ => 19300.0);
+        state.ResourceChunks.Add(chunk1);
+        state.ResourceChunks.Add(chunk2);
+
+        // Act: serialize then deserialize using reflection to access private methods
+        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+            .GetMethod("SerializeCelestialBodyState",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+            .GetMethod("DeserializeCelestialBodyState",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        Assert.That(serializeMethod, Is.Not.Null, "SerializeCelestialBodyState should exist");
+        Assert.That(deserializeMethod, Is.Not.Null, "DeserializeCelestialBodyState should exist");
+
+        var dto = (Models.CelestialBodyStateDto)serializeMethod!.Invoke(null, new object[] { state })!;
+        var restored = (Spatial.CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
+
+        // Assert
+        Assert.That(restored.ResourceChunks.Count, Is.EqualTo(2));
+
+        var restoredIron = restored.ResourceChunks.FirstOrDefault(
+            rc => rc.MaterialId == new DefinitionId("mat_iron"));
+        Assert.That(restoredIron, Is.Not.Null);
+        Assert.That(restoredIron!.Purity, Is.EqualTo(0.75).Within(0.001));
+        Assert.That(restoredIron.Yield, Is.EqualTo(0.85).Within(0.001));
+        Assert.That(restoredIron.X, Is.EqualTo(5.0f).Within(0.01f));
+        Assert.That(restoredIron.Y, Is.EqualTo(10.0f).Within(0.01f));
+
+        var restoredGold = restored.ResourceChunks.FirstOrDefault(
+            rc => rc.MaterialId == new DefinitionId("mat_gold"));
+        Assert.That(restoredGold, Is.Not.Null);
+        Assert.That(restoredGold!.Purity, Is.EqualTo(0.95).Within(0.001));
+    }
+}
+
+/// <summary>
+/// Minimal IDefinitionStore for Phase 7 integration tests — provides iron and gold materials
+/// plus a structural part definition for crafting tests.
+/// </summary>
+file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
+{
+    private const double IronDensity = 7800.0;
+    private const double GoldDensity = 19300.0;
+
+    public Items.Common.DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public Items.Definitions.HardLimitsDef Limits => Items.Definitions.DefaultHardLimits.Create();
+
+    public Items.Definitions.MaterialDef GetMaterial(DefinitionId id) =>
+        TryGetMaterial(id, out var mat) ? mat : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
+
+    public bool TryGetMaterial(DefinitionId id, out Items.Definitions.MaterialDef material)
+    {
+        switch (id.Value)
+        {
+            case "mat_iron":
+                material = new Items.Definitions.MaterialDef(id, "Iron",
+                    BaseProps: new Items.Definitions.MaterialProps(
+                        Density: IronDensity, StructuralStrength: 200.0, Durability: 100.0,
+                        Flexibility: 30.0, MagicalAffinity: 0.0, MagicalConductivity: 0.0,
+                        Stability: 80.0, InherentEssence: 0.0));
+                return true;
+            case "mat_gold":
+                material = new Items.Definitions.MaterialDef(id, "Gold",
+                    BaseProps: new Items.Definitions.MaterialProps(
+                        Density: GoldDensity, StructuralStrength: 50.0, Durability: 30.0,
+                        Flexibility: 60.0, MagicalAffinity: 0.5, MagicalConductivity: 0.3,
+                        Stability: 90.0, InherentEssence: 5.0));
+                return true;
+            default:
+                material = default!;
+                return false;
+        }
+    }
+
+    public Items.Definitions.PartDef GetPart(DefinitionId id) =>
+        TryGetPart(id, out var part) ? part : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
+
+    public bool TryGetPart(DefinitionId id, out Items.Definitions.PartDef part)
+    {
+        if (id.Value == "struct_handle")
+        {
+            part = new Items.Definitions.PartDef(
+                Id: id,
+                DisplayName: "Handle",
+                Category: Items.Common.PartCategory.Structural,
+                DefaultWidth: 0.03,
+                DefaultHeight: 0.25,
+                DefaultDepth: 0.03,
+                Anchors: new[]
+                {
+                    new Items.Definitions.AnchorDef("top", Items.Common.AnchorKind.Major, AllowsMultipleChildren: false, MaxChildren: 1)
+                },
+                Effects: Array.Empty<Items.Definitions.EffectBinding>(),
+                DefaultSprite: null,
+                AllowedMaterialCategories: null);
+            return true;
+        }
+        part = default!;
+        return false;
+    }
+
+    public Items.Definitions.EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public Items.Definitions.SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public Items.Processing.Definitions.ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public Items.Processing.Definitions.ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetEffect(DefinitionId id, out Items.Definitions.EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out Items.Definitions.SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
+    public System.Collections.Generic.IReadOnlyList<Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<Items.Definitions.MaterialDef>();
+    public System.Collections.Generic.IEnumerable<Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Definitions.ProcessingRecipeDef>();
+    public Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, Items.Processing.Enums.ProcessType processType) => throw new NotImplementedException();
+    public System.Collections.Generic.IEnumerable<Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Enums.ProcessType>();
+}

@@ -6,6 +6,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 {
@@ -22,7 +24,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             _materials = materials;
         }
 
-        public ItemDerivedStats ComputeItem(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs)
+        public ItemDerivedStats ComputeItem(ItemInstance item, ICreatureStats? wielder, IDefinitionStore defs)
         {
             // ── Aggregate MQ/AQ (mass-weighted average) ────────────────
             var limits = defs.Limits;
@@ -155,7 +157,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
         }
 
         public EncumbranceDerived ComputeEncumbrance(
-            CharacterInstance character,
+            ICreatureStats character,
             IEnumerable<ItemInstance> resolvedItems,
             IDefinitionStore defs)
         {
@@ -186,22 +188,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             );
         }
 
-        private double ComputePartMass(PartInstance part, IDefinitionStore defs)
+        private double ComputePartMass(ItemPartComponent part, IDefinitionStore defs)
         {
-            // Option E: effective material props from primary + optional additives (none at runtime currently)
-            var agg = _materials.AggregateForPart(part, additionalMaterials: null, defs);
+            // If the part has a density resolver set, use PhysicalBase.Mass directly (W×H×D × density).
+            if (part.HasDensityResolver)
+                return Math.Min(part.Mass, defs.Limits.MaxItemMass);
 
-            // Mass proxy: density * areaProxy (scaleX*scaleY) * baseVolume(=1)
+            // Fallback: effective material props from aggregation service, then scale proxy (for parts
+            // that were created before density resolver was wired in).
+            var agg = _materials.AggregateForPart(part, additionalChunks: null, defs);
             var sx = Math.Abs(part.Transform.ScaleX);
             var sy = Math.Abs(part.Transform.ScaleY);
             var sizeProxy = Math.Max(1e-6, sx * sy);
-
             var mass = agg.Effective.Density * sizeProxy;
-
-            // Apply hard max mass sanity (per-part bound derived from MaxItemMass)
-            mass = Math.Min(mass, defs.Limits.MaxItemMass);
-
-            return mass;
+            return Math.Min(mass, defs.Limits.MaxItemMass);
         }
 
         private static double InferEdgeMass(ItemInstance item, IDefinitionStore defs, Dictionary<EntityId, double> partMass)

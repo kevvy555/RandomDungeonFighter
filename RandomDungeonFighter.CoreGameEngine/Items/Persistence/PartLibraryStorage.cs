@@ -89,6 +89,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 Category: Enum.TryParse<PartCategory>(dto.Category, out var cat) ? cat : PartCategory.Structural,
                 DefaultWidth: dto.DefaultWidth,
                 DefaultHeight: dto.DefaultHeight,
+                DefaultDepth: dto.DefaultDepth,
                 Anchors: anchors,
                 DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
                 AllowedMaterialCategories: allowedCategories);
@@ -103,6 +104,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 Category = def.Category.ToString(),
                 DefaultWidth = def.DefaultWidth,
                 DefaultHeight = def.DefaultHeight,
+                DefaultDepth = def.DefaultDepth,
                 SpriteAssetPath = def.DefaultSprite?.AssetPath,
                 AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
                 Anchors = def.Anchors.Select(a => new AnchorDefinitionDto

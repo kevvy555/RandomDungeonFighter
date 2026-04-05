@@ -7,8 +7,11 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
@@ -19,15 +22,18 @@ public sealed class CharacterSelectionController
     private readonly ICharacterStore _characterStore;
     private readonly CharacterService _characterService;
     private readonly IDefinitionStore _definitionStore;
+    private readonly SpeciesDefinitionStore _speciesStore;
+    private readonly SpeciesBodyGenerator _bodyGenerator = new();
 
     private readonly List<Character> _characters = new();
     private Character? _selectedCharacter;
 
-    public CharacterSelectionController(ICharacterStore characterStore, CharacterService characterService, IDefinitionStore definitionStore)
+    public CharacterSelectionController(ICharacterStore characterStore, CharacterService characterService, IDefinitionStore definitionStore, SpeciesDefinitionStore speciesStore)
     {
         _characterStore = characterStore;
         _characterService = characterService;
         _definitionStore = definitionStore;
+        _speciesStore = speciesStore;
     }
 
     public IReadOnlyList<Character> Characters => _characters;
@@ -120,6 +126,9 @@ public sealed class CharacterSelectionController
             Health = maxHealth,
             MaxHealth = maxHealth
         };
+
+        // Generate body parts from species definition based on race
+        GenerateBodyParts(newChar, rng);
 
         _characters.Add(newChar);
         System.Diagnostics.Debug.WriteLine($"Created character: {newChar.Name}");
@@ -340,29 +349,43 @@ public sealed class CharacterSelectionController
     private void SeedStartingMaterials()
     {
         var character = _characterService.GetCurrentCharacter();
-        if (character == null || character.MaterialBag.Count > 0)
+        if (character == null || character.ResourceChunks.Count > 0)
             return;
 
         var rng = new Random();
 
-        void Add(string id, double quantity, int mqMin = 40, int mqMax = 80)
+        void Add(string id, double massKg, double purityMin = 0.4, double purityMax = 0.8)
         {
-            int mq = rng.Next(mqMin, mqMax + 1);
-            int yield = rng.Next(65, 96);
-            _characterService.AddMaterialToCurrentCharacter(
-                new MaterialStack(new DefinitionId(id), mq, quantity, yield));
+            double purity = purityMin + rng.NextDouble() * (purityMax - purityMin);
+            purity = Math.Round(purity, 2);
+            double yield = 0.65 + rng.NextDouble() * 0.30;
+            yield = Math.Round(yield, 4);
+
+            // Resolve density from definition; fallback to generic 2500 kg/m³
+            double density = 2500.0;
+            if (_definitionStore.TryGetMaterial(new DefinitionId(id), out var def) && def.BaseProps.Density > 0)
+                density = def.BaseProps.Density;
+
+            // Calculate cubic side from mass and density: volume = mass/density, side = cbrt(volume)
+            var volume = massKg / density;
+            var side = Math.Cbrt(volume);
+
+            Func<DefinitionId, double> densityResolver = _ => density;
+            var chunk = new ResourceChunkEntity(
+                new DefinitionId(id), side, side, side, purity, yield, densityResolver);
+            _characterService.AddResourceChunkToCurrentCharacter(chunk);
         }
 
-        Add("mat_iron_ingot",      50);
-        Add("mat_gold_ingot",      50);
-        Add("mat_wood_oak",        50);
-        Add("mat_slag",             1, mqMin: 10, mqMax: 30);
-        Add("mat_coke",             1, mqMin: 10, mqMax: 30);
-        Add("mat_crushed_granite",  1, mqMin: 10, mqMax: 30);
-        Add("mat_crystal",          1, mqMin: 60, mqMax: 90);
-        Add("mat_granite",          1, mqMin: 10, mqMax: 30);
-        Add("mat_iron_ore",        30);
-        Add("mat_gold_ore",        30);
+        Add("mat_iron_ingot",      50.0);
+        Add("mat_gold_ingot",      50.0);
+        Add("mat_wood_oak",        50.0);
+        Add("mat_slag",             1.0, purityMin: 0.10, purityMax: 0.30);
+        Add("mat_coke",             1.0, purityMin: 0.10, purityMax: 0.30);
+        Add("mat_crushed_granite",  1.0, purityMin: 0.10, purityMax: 0.30);
+        Add("mat_crystal",          1.0, purityMin: 0.60, purityMax: 0.90);
+        Add("mat_granite",          1.0, purityMin: 0.10, purityMax: 0.30);
+        Add("mat_iron_ore",        30.0);
+        Add("mat_gold_ore",        30.0);
 
         System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Seeded starting inventory for '{character.Name}'.");
     }
@@ -386,27 +409,33 @@ public sealed class CharacterSelectionController
 
         // Structural root part (the handle)
         var rootPartId = EntityId.New();
-        var rootPart = new PartInstance(
+        var rootPart = new ItemPartComponent(
             rootPartId,
             structDefId,
             materialId,
             mq: 60,
             aq: 50,
-            new Transform2D(0, 0, 0, 1, 1),
+            Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
             new DurabilityState(1.0),
-            new InstabilityState(0));
+            new InstabilityState(0),
+            width: structDef.DefaultWidth,
+            height: structDef.DefaultHeight,
+            depth: structDef.DefaultDepth);
 
         // Finishing part (the blade), positioned above the handle
         var finishPartId = EntityId.New();
-        var finishPart = new PartInstance(
+        var finishPart = new ItemPartComponent(
             finishPartId,
             finishDefId,
             materialId,
             mq: 60,
             aq: 50,
-            new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1),
+            Transform3D.From2D(new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1)),
             new DurabilityState(1.0),
-            new InstabilityState(0));
+            new InstabilityState(0),
+            width: finishDef.DefaultWidth,
+            height: finishDef.DefaultHeight,
+            depth: finishDef.DefaultDepth);
 
         // Find the first Major anchor on the structural part to attach the blade
         string? anchorSlot = null;
@@ -438,5 +467,44 @@ public sealed class CharacterSelectionController
         character.Equipment.Equip(EquipmentSlot.MainHand, weapon.ItemId);
 
         System.Diagnostics.Debug.WriteLine($"SeedStartingWeapon: Equipped '{weapon.Name}' for '{character.Name}'.");
+    }
+
+    /// <summary>
+    /// Maps a <see cref="CharacterRace"/> to the corresponding species ID
+    /// registered in <see cref="InitialSpeciesData"/>.
+    /// </summary>
+    private static string RaceToSpeciesId(CharacterRace race) => race switch
+    {
+        CharacterRace.Human => InitialSpeciesData.Human.Id,
+        CharacterRace.Elf   => InitialSpeciesData.Elf.Id,
+        CharacterRace.Dwarf => InitialSpeciesData.Dwarf.Id,
+        _                   => InitialSpeciesData.Human.Id,
+    };
+
+    /// <summary>
+    /// Generates body parts for a character from their race's species definition
+    /// and initialises the blood system.
+    /// </summary>
+    private void GenerateBodyParts(Character character, Random rng)
+    {
+        var speciesId = RaceToSpeciesId(character.Race);
+        if (!_speciesStore.HasSpecies(speciesId))
+        {
+            System.Diagnostics.Debug.WriteLine($"GenerateBodyParts: No species definition for '{speciesId}' — skipping body generation.");
+            return;
+        }
+
+        var speciesDef = _speciesStore.GetSpecies(speciesId);
+        character.SpeciesId = speciesId;
+
+        Func<DefinitionId, double>? densityResolver = null;
+        if (_definitionStore is not null)
+            densityResolver = matId => _definitionStore.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
+
+        var bodyParts = _bodyGenerator.Generate(speciesDef, rng.Next(), densityResolver);
+        character.SetBodyParts(bodyParts);
+
+        System.Diagnostics.Debug.WriteLine(
+            $"GenerateBodyParts: Generated {bodyParts.Count} body parts for '{character.Name}' (species={speciesId}, mass={character.Mass:F1}kg, blood={character.Blood.TotalVolume:F1}mL).");
     }
 }

@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
 {
@@ -90,7 +91,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
             return new ValidationResult(v.Count == 0, v, null);
         }
 
-        public ValidationResult ValidateCharacter(CharacterInstance character, ValidationContext ctx)
+        public ValidationResult ValidateCharacter(ICreatureStats character, ValidationContext ctx)
         {
             var v = new List<ValidationViolation>();
             var limits = ctx.Limits;
@@ -139,13 +140,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
                     // Optional infusion cannot be negative
                     if (cp.OptionalMagicInfusionAmount < 0)
                         v.Add(new ValidationViolation("MAGIC_INFUSION_NEG", "OptionalMagicInfusionAmount cannot be negative."));
-                    break;
-
-                case ProcessMaterialsRequest pm:
-                    if (pm.OptionalMagicInfusionAmount < 0)
-                        v.Add(new ValidationViolation("MAGIC_INFUSION_NEG", "OptionalMagicInfusionAmount cannot be negative."));
-                    if (pm.Inputs is null || pm.Inputs.Count == 0)
-                        v.Add(new ValidationViolation("NO_INPUTS", "ProcessMaterialsRequest requires at least one input stack."));
                     break;
 
                 default:

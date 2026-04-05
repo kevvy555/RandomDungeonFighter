@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -60,7 +61,7 @@ public sealed class CombatDamageService
     /// Computes how much damage a single mining swing deals, based on the
     /// wielded weapon's derived stats and the character's strength.
     /// </summary>
-    public double ComputeSwingDamage(ItemInstance weapon, CharacterInstance wielder)
+    public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
         // Strength multiplier: linear scale where 10 str = 1.0x
@@ -72,7 +73,7 @@ public sealed class CombatDamageService
     /// Computes the time in seconds between mining swings, derived from
     /// the weapon's attack speed factor.
     /// </summary>
-    public float ComputeSwingInterval(ItemInstance weapon, CharacterInstance wielder)
+    public float ComputeSwingInterval(ItemInstance weapon, ICreatureStats wielder)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
         var interval = BaseSwingInterval / Math.Max(0.01, stats.AttackSpeedFactor);

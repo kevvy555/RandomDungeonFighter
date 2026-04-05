@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
@@ -20,8 +21,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
             TriggerType trigger,
             long tick,
             ItemInstance item,
-            CharacterInstance source,
-            CharacterInstance target,
+            ICreatureStats source,
+            ICreatureStats target,
             EntityId contactPartId,
             double baseDamage,
             double strikeIntensity,

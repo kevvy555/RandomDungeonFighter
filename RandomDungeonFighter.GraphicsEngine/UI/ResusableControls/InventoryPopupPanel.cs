@@ -10,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -57,7 +58,7 @@ public sealed class InventoryPopupPanel
 
     // Content panels
     private Table? _summaryPanel;
-    private InventoryTableComponent<MaterialStack>? _materialTable;
+    private InventoryTableComponent<MaterialSummary>? _materialTable;
     private InventoryTableComponent<ItemInstance>? _itemTable;
 
     // Right column (list + buttons) outer container
@@ -86,7 +87,7 @@ public sealed class InventoryPopupPanel
 
     // Cached data
     private IReadOnlyList<ItemInstance> _cachedItems = Array.Empty<ItemInstance>();
-    private IReadOnlyList<MaterialStack> _cachedMaterials = Array.Empty<MaterialStack>();
+    private IReadOnlyList<MaterialSummary> _cachedMaterials = Array.Empty<MaterialSummary>();
     private EntityId? _equippedMainHand;
 
     // ── Colours ─────────────────────────────────────────────────────
@@ -265,13 +266,13 @@ public sealed class InventoryPopupPanel
         _rightColumn.Row().SetPadTop(SectionGap);
 
         // Material table
-        var materialColumns = new ColumnDefinition<MaterialStack>[]
+        var materialColumns = new ColumnDefinition<MaterialSummary>[]
         {
             new("Name",   120, s => GetMaterialDisplayName(s.MaterialId), s => (IComparable)GetMaterialDisplayName(s.MaterialId)),
-            new("Amount", 60,  s => $"{s.Quantity:F1}",                   s => (IComparable)s.Quantity),
-            new("Weight", 70,  s => GetMaterialWeightText(s),             s => (IComparable)GetMaterialWeight(s)),
+            new("Amount", 60,  s => $"{s.TotalMass:F1}",                  s => (IComparable)s.TotalMass),
+            new("Weight", 70,  s => $"{s.TotalMass:F2} kg",               s => (IComparable)s.TotalMass),
         };
-        _materialTable = new InventoryTableComponent<MaterialStack>(materialColumns, _skin);
+        _materialTable = new InventoryTableComponent<MaterialSummary>(materialColumns, _skin);
         _materialTable.OnItemSelected += stack =>
         {
             var idx = -1;
@@ -487,13 +488,13 @@ public sealed class InventoryPopupPanel
         if (character == null)
         {
             _cachedItems = Array.Empty<ItemInstance>();
-            _cachedMaterials = Array.Empty<MaterialStack>();
+            _cachedMaterials = Array.Empty<MaterialSummary>();
             _equippedMainHand = null;
             return;
         }
 
         _cachedItems = _characterService.GetInventoryItems(character);
-        _cachedMaterials = character.MaterialBag;
+        _cachedMaterials = character.GetMaterialSummaries();
         _equippedMainHand = character.Equipment.GetSlot(EquipmentSlot.MainHand);
     }
 
@@ -523,8 +524,7 @@ public sealed class InventoryPopupPanel
     {
         if (_derivedStatsService == null || _definitionStore == null) return "N/A";
         var character = _characterService.GetCurrentCharacter();
-        var wielder = character?.ToItemsCharacter();
-        var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
+        var stats = _derivedStatsService.ComputeItem(item, character, _definitionStore);
         return stats != null ? $"{stats.TotalMass:F2} kg" : "N/A";
     }
 
@@ -589,8 +589,7 @@ public sealed class InventoryPopupPanel
         if (_derivedStatsService != null && _definitionStore != null)
         {
             var character = _characterService.GetCurrentCharacter();
-            var wielder = character?.ToItemsCharacter();
-            stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
+            stats = _derivedStatsService.ComputeItem(item, character, _definitionStore);
         }
 
         var durability = item.Parts.TryGetValue(item.RootPartId, out var rp) ? rp.Durability.Current01 : 0.0;
@@ -644,9 +643,9 @@ public sealed class InventoryPopupPanel
             matDef != null ? $"{matDef.BaseProps.MagicalConductivity:F2}" : "N/A",
             matDef != null ? $"{matDef.BaseProps.Stability:F1}" : "N/A",
             matDef != null ? $"{matDef.BaseProps.InherentEssence:F1}" : "N/A",
-            $"{stack.MQ / 100.0:P0}",
+            $"{stack.AveragePurity:P0}",
             "N/A",
-            GetMaterialWeightText(stack),
+            $"{stack.TotalMass:F2} kg",
         };
 
         BuildAttrRows(MaterialAttrDefs, values);
@@ -827,7 +826,12 @@ public sealed class InventoryPopupPanel
         }
         else if (_selectedCategory == ItemCategory.Material && _selectedMaterialIndex >= 0)
         {
-            character.RemoveMaterial(_selectedMaterialIndex);
+            if (_selectedMaterialIndex < _cachedMaterials.Count)
+            {
+                var summary = _cachedMaterials[_selectedMaterialIndex];
+                foreach (var chunk in character.GetChunksByMaterial(summary.MaterialId))
+                    character.RemoveResourceChunk(chunk.Id);
+            }
             await _characterService.SaveCurrentCharacterAsync();
         }
 
@@ -910,17 +914,14 @@ public sealed class InventoryPopupPanel
         return $"Material {materialId.Value[..Math.Min(8, materialId.Value.Length)]}...";
     }
 
-    private double GetMaterialWeight(MaterialStack stack)
+    private double GetMaterialWeight(MaterialSummary summary)
     {
-        if (_definitionStore != null && _definitionStore.TryGetMaterial(stack.MaterialId, out var matDef))
-            return matDef.BaseProps.Density * stack.Quantity;
-        return 0.0;
+        return summary.TotalMass;
     }
 
-    private string GetMaterialWeightText(MaterialStack stack)
+    private string GetMaterialWeightText(MaterialSummary summary)
     {
-        var weight = GetMaterialWeight(stack);
-        return $"{weight:F2} kg";
+        return $"{summary.TotalMass:F2} kg";
     }
 
     private AtlasTextButton MakeButton(string text)

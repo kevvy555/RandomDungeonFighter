@@ -4,6 +4,7 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 {
@@ -34,7 +35,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             };
         }
 
-        public static PartDto ToDto(this PartInstance part)
+        public static PartDto ToDto(this ItemPartComponent part)
         {
             return new PartDto
             {
@@ -43,13 +44,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 MaterialId = part.MaterialId.Value,
                 MQ = part.MQ,
                 AQ = part.AQ,
+                Width = part.Width,
+                Height = part.Height,
+                Depth = part.Depth,
                 Transform = new TransformDto
                 {
                     X = part.Transform.X,
                     Y = part.Transform.Y,
+                    Z = part.Transform.Z,
                     RotationDeg = part.Transform.RotationDeg,
                     ScaleX = part.Transform.ScaleX,
-                    ScaleY = part.Transform.ScaleY
+                    ScaleY = part.Transform.ScaleY,
+                    ScaleZ = part.Transform.ScaleZ
                 },
                 Durability = new DurabilityDto { Current01 = part.Durability.Current01 },
                 Instability = new InstabilityDto { Current = part.Instability.Current }
@@ -98,17 +104,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             return item;
         }
 
-        public static PartInstance ToDomain(this PartDto dto)
+        public static ItemPartComponent ToDomain(this PartDto dto)
         {
-            return new PartInstance(
+            return new ItemPartComponent(
                 new EntityId(Guid.Parse(dto.PartId)),
                 new DefinitionId(dto.DefinitionId),
                 new DefinitionId(dto.MaterialId),
                 dto.MQ,
                 dto.AQ,
-                new Transform2D(dto.Transform.X, dto.Transform.Y, dto.Transform.RotationDeg, dto.Transform.ScaleX, dto.Transform.ScaleY),
+                new Transform3D(dto.Transform.X, dto.Transform.Y, dto.Transform.Z,
+                                dto.Transform.RotationDeg,
+                                dto.Transform.ScaleX, dto.Transform.ScaleY, dto.Transform.ScaleZ),
                 new DurabilityState(dto.Durability.Current01),
-                new InstabilityState(dto.Instability.Current)
+                new InstabilityState(dto.Instability.Current),
+                width: dto.Width,
+                height: dto.Height,
+                depth: dto.Depth
             );
         }
 

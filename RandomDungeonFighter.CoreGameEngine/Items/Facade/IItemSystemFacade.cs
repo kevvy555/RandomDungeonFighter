@@ -9,6 +9,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Magic;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 {
@@ -19,14 +21,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
     public interface IItemSystemFacade
     {
         // Assembly lifecycle
-        CreateEmptyItemResult CreateEmptyItem(PartInstance rootPart, SchemaVersion schema, DefinitionVersion defsVersion);
+        CreateEmptyItemResult CreateEmptyItem(ItemPartComponent rootPart, SchemaVersion schema, DefinitionVersion defsVersion);
         AssemblyResult AttachPart(ItemInstance item, AttachPartRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
         DetachResult Detach(ItemInstance item, EntityId detachRootPartId, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
         AssemblyResult FinalizeItem(ItemInstance item, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
 
         // Query / derived
-        ItemDerivedStats ComputeDerived(ItemInstance item, CharacterInstance? wielder, IDefinitionStore defs);
-        EncumbranceDerived ComputeEncumbrance(CharacterInstance character, IEnumerable<ItemInstance> items, IDefinitionStore defs);
+        ItemDerivedStats ComputeDerived(ItemInstance item, ICreatureStats? wielder, IDefinitionStore defs);
+        EncumbranceDerived ComputeEncumbrance(ICreatureStats character, IEnumerable<ItemInstance> items, IDefinitionStore defs);
 
         // Combat / stress (legacy single-service access)
         StressApplyResult ApplyImpact(ItemInstance item, ImpactRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
@@ -41,12 +43,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         DurabilityWearResult ApplyDurabilityWear(ItemInstance item, DurabilityWearRequest request, IDefinitionStore defs);
 
         // Stamina
-        bool CanAffordStamina(CharacterInstance character, double amount);
-        void DrainStamina(CharacterInstance character, double amount);
-        void RegenerateStamina(CharacterInstance character, double deltaSeconds);
+        bool CanAffordStamina(ICreatureStats character, double amount);
+        void DrainStamina(ICreatureStats character, double amount);
+        void RegenerateStamina(ICreatureStats character, double deltaSeconds);
 
         // Magic tick
-        PassiveMagicTickResult TickMagic(ItemInstance item, CharacterInstance wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
+        PassiveMagicTickResult TickMagic(ItemInstance item, ICreatureStats wielder, PassiveMagicTickRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx);
 
         // Effects
         EffectsResult ApplyEffects(EffectsContext ctx, IDefinitionStore defs);
@@ -57,7 +59,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         string SaveItemJson(ItemInstance item, bool indented = true);
         ItemInstance LoadItemJson(string json);
 
-        CharacterSnapshotDto SaveCharacter(CharacterInstance character);
-        CharacterInstance LoadCharacter(CharacterSnapshotDto dto);
+        CharacterSnapshotDto SaveCharacter(ICreatureStats character);
+        ICreatureStats LoadCharacter(CharacterSnapshotDto dto);
     }
 }

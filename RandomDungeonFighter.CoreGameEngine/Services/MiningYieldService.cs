@@ -2,22 +2,20 @@ using System;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing.Records;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services;
 
 /// <summary>
-/// Converts a successful <see cref="MineVoxelResult"/> into a raw
-/// <see cref="MaterialInstance"/> that can be added to a player's inventory
-/// or fed into the processing pipeline.
+/// Converts a successful <see cref="MineVoxelResult"/> into a
+/// <see cref="ResourceChunkEntity"/> with physical dimensions and mass.
 /// </summary>
 public sealed class MiningYieldService
 {
     private readonly IDefinitionStore _defs;
 
-    /// <summary>Quantity of material yielded per mined voxel.</summary>
-    private const double YieldPerVoxel = 1.0;
+    /// <summary>Base volume (m³) of a mined chunk per voxel hit.</summary>
+    private const double BaseChunkVolume = 0.01;
 
     /// <summary>Minimum raw purity for mined ore (0.0–1.0 scale).</summary>
     private const double MinRawPurity = 0.3;
@@ -35,13 +33,12 @@ public sealed class MiningYieldService
     }
 
     /// <summary>
-    /// Creates a raw <see cref="MaterialInstance"/> from a successful mining result.
-    /// Each ore deposit gets a deterministic random purity and yield based on its
-    /// spatial position, so every voxel in the same deposit shares the same values
-    /// but different deposits vary.
+    /// Creates a physical <see cref="ResourceChunkEntity"/> from a successful mining result.
+    /// Chunk dimensions are cubic, derived from the base chunk volume.
+    /// Each ore deposit gets deterministic random purity and yield based on spatial position.
     /// Returns <c>null</c> if the result was unsuccessful or the material ID is unknown.
     /// </summary>
-    public MaterialInstance? CreateYield(MineVoxelResult result)
+    public ResourceChunkEntity? CreateChunkYield(MineVoxelResult result)
     {
         if (!result.Success)
             return null;
@@ -53,13 +50,10 @@ public sealed class MiningYieldService
             return null;
 
         // Derive deterministic purity and yield from position.
-        // We quantise coordinates so nearby voxels in the same deposit share values
-        // (one "deposit region" ≈ 8×8×8 voxels).
         var regionX = result.AbsX >> 3;
         var regionY = result.AbsY >> 3;
         var regionZ = result.AbsZ >> 3;
 
-        // Use per-material ranges if defined, otherwise fall back to service-wide defaults.
         var purityRange = def.MiningPurityRange ?? new MiningStatRange(MinRawPurity, MaxRawPurity);
         var yieldRange  = def.MiningYieldRange  ?? new MiningStatRange(MinYield, MaxYield);
 
@@ -69,14 +63,33 @@ public sealed class MiningYieldService
 
         var yieldNorm = DeriveNormalisedHash(regionX, regionY, regionZ, seed: 6271);
         var yieldVal  = yieldRange.Min + yieldNorm * (yieldRange.Max - yieldRange.Min);
-        var yieldInt  = (int)Math.Round(yieldVal * 100.0);
+        var yieldFinal = Math.Round(yieldVal, 4);
 
-        return MaterialInstanceAdapter.CreateRawInstance(
-            result.MaterialId,
-            YieldPerVoxel,
-            _defs,
-            purity: purity,
-            yield: yieldInt / 100.0);
+        // Cubic chunk: side = cbrt(volume). Use removed volume from the mining hit when available,
+        // falling back to the fixed base volume for legacy callers.
+        var chunkVolume = result.RemovedVolume > 0 ? result.RemovedVolume : BaseChunkVolume;
+        var side = Math.Cbrt(chunkVolume);
+
+        // Resolve density so mass is computed correctly
+        Func<DefinitionId, double>? densityResolver = null;
+        if (def.BaseProps.Density > 0)
+        {
+            var density = def.BaseProps.Density;
+            densityResolver = _ => density;
+        }
+
+        var chunk = new ResourceChunkEntity(
+            result.MaterialId, side, side, side,
+            purity, yieldFinal, densityResolver)
+        {
+            Name = def.DisplayName ?? result.MaterialId.Value,
+            X = result.AbsX,
+            Y = result.AbsY,
+            Z = result.AbsZ,
+            ChunkSurfaceHardness = def.BaseProps.StructuralStrength
+        };
+
+        return chunk;
     }
 
     /// <summary>

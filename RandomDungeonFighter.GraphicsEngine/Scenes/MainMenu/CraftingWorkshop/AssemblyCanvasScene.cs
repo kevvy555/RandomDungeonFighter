@@ -16,6 +16,9 @@ using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
@@ -69,8 +72,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Table _partPickerInlineArea;
 
         // Material picker state
-        private InventoryTableComponent<MaterialStack> _materialTableComponent;
-        private MaterialStack _selectedMaterialStack;
+        private InventoryTableComponent<MaterialSummary> _materialTableComponent;
+        private MaterialSummary _selectedMaterialSummary;
         private Dictionary<string, DefinitionId> _materialLookup = new();
 
         // Part picker state
@@ -302,13 +305,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 _item.Parts.Remove(_selectedPartId);
             }
 
-            // Material refund — return the part's material to the character's bag
+            // Material refund — return the part's material to the character's resource chunks
             if (!string.IsNullOrEmpty(partToDelete.MaterialId.Value) && _character != null)
             {
                 if (_definitionStore.TryGetPart(partToDelete.DefinitionId, out var partDef))
                 {
                     var cost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
-                    _character.AddMaterial(new MaterialStack(partToDelete.MaterialId, partToDelete.MQ, cost));
+                    var density = _definitionStore.TryGetMaterial(partToDelete.MaterialId, out var matDef)
+                        ? matDef.BaseProps.Density : 1.0;
+                    var refundChunk = ResourceChunkService.CreateFromMass(
+                        partToDelete.MaterialId, cost, density,
+                        purity: partToDelete.MQ / 100.0);
+                    _character.AddResourceChunk(refundChunk);
                 }
             }
 
@@ -342,7 +350,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 if (partId == _selectedPartId)
                 {
                     // Rotate in place
-                    part.Transform = new Transform2D(t.X, t.Y, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
+                    part.Transform2D = new Transform2D(t.X, t.Y, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
                 }
                 else
                 {
@@ -354,7 +362,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     var dy = (float)t.Y - pivot.Y;
                     var newX = pivot.X + dx * cos - dy * sin;
                     var newY = pivot.Y + dx * sin + dy * cos;
-                    part.Transform = new Transform2D(newX, newY, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
+                    part.Transform2D = new Transform2D(newX, newY, (t.RotationDeg + degrees) % 360, t.ScaleX, t.ScaleY);
                 }
             }
 
@@ -380,15 +388,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
 
             // Create root PartInstance from definition
-            var rootPartInstance = new PartInstance(
+            var rootPartInstance = new ItemPartComponent(
                 EntityId.New(),
                 new DefinitionId(_initialPart.Id.Value),
                 new DefinitionId(string.Empty), // No material assigned yet
                 0, // MQ
                 0, // AQ
-                new Transform2D(0, 0, 0, 1.0, 1.0), // At origin
+                Transform3D.Identity,
                 new DurabilityState(1.0), // Full durability
-                new InstabilityState(0)); // No instability
+                new InstabilityState(0),  // No instability
+                width: 1.0, height: 1.0, depth: 1.0);
 
             // Create ItemInstance with root part using Core service
             var result = _assemblyService.CreateEmptyItem(
@@ -481,7 +490,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     {
                         if (_item.Parts.TryGetValue(partId, out var connectedPart))
                         {
-                            _dragStartTransforms[partId] = connectedPart.Transform;
+                            _dragStartTransforms[partId] = connectedPart.Transform2D;
                         }
                     }
 
@@ -509,7 +518,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     if (_item.Parts.TryGetValue(kvp.Key, out var part))
                     {
                         var startTrans = kvp.Value;
-                        part.Transform = new Transform2D(
+                        part.Transform2D = new Transform2D(
                             startTrans.X + dragDelta.X,
                             startTrans.Y + dragDelta.Y,
                             startTrans.RotationDeg,
@@ -722,25 +731,26 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             return part.DefinitionId.ToString();
         }
 
-        private void AddPartToCanvas(PartAuthoringDefinition partDef, MaterialStack materialStack)
+        private void AddPartToCanvas(PartAuthoringDefinition partDef, MaterialSummary materialSummary)
         {
             if (partDef == null)
                 return;
 
-            var materialId = materialStack?.MaterialId ?? new DefinitionId(string.Empty);
-            var materialMQ = materialStack?.MQ ?? 0;
+            var materialId = materialSummary?.MaterialId ?? new DefinitionId(string.Empty);
+            var materialMQ = materialSummary?.MQ ?? 0;
 
-            // Material consumption — deduct from character's bag
-            if (_character != null && materialStack != null && !string.IsNullOrEmpty(materialId.Value))
+            // Material consumption — deduct mass from character's resource chunks
+            if (_character != null && materialSummary != null && !string.IsNullOrEmpty(materialId.Value))
             {
                 var materialCost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
-                if (materialStack.Quantity < materialCost)
+                if (materialSummary.TotalMass < materialCost)
                 {
-                    UpdateStatusLabel($"Insufficient material (need {materialCost:F1}, have {materialStack.Quantity:F1})");
+                    UpdateStatusLabel($"Insufficient material (need {materialCost:F1}, have {materialSummary.TotalMass:F1})");
                     return;
                 }
 
-                if (!_character.DeductMaterial(materialId, materialStack.MQ, materialCost))
+                var consumed = _character.DeductChunkMass(materialId, materialCost);
+                if (consumed < materialCost * 0.99)
                 {
                     UpdateStatusLabel("Failed to deduct material");
                     return;
@@ -772,7 +782,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 PartDefId: new DefinitionId(partDef.Id.Value),
                 PrimaryMaterialId: materialId,
                 MaterialMQ: materialMQ,
-                AdditionalMaterials: Array.Empty<MaterialStack>(),
+                AdditionalChunkIds: Array.Empty<EntityId>(),
                 StationItemId: null,
                 OptionalMagicInfusionAmount: 0,
                 BuildParameters: new PartBuildParameters(
@@ -788,10 +798,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 UpdateStatusLabel(ex.Message);
                 // Refund material on fabrication failure
-                if (_character != null && materialStack != null && !string.IsNullOrEmpty(materialId.Value))
+                if (_character != null && materialSummary != null && !string.IsNullOrEmpty(materialId.Value))
                 {
                     var materialCostRefund = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
-                    _character.AddMaterial(new MaterialStack(materialId, materialMQ, materialCostRefund));
+                    var density = _definitionStore.TryGetMaterial(materialId, out var rMatDef)
+                        ? rMatDef.BaseProps.Density : 1.0;
+                    var refundChunk = ResourceChunkService.CreateFromMass(
+                        materialId, materialCostRefund, density,
+                        purity: materialMQ / 100.0);
+                    _character.AddResourceChunk(refundChunk);
                     RefreshMaterialPicker();
                 }
                 return;
@@ -907,29 +922,28 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             if (_materialTableComponent == null || _character == null)
                 return;
 
-            var materialBag = _character.MaterialBag?.Where(s => s.Quantity > 0).ToList()
-                              ?? new List<MaterialStack>();
+            var summaries = _character.GetMaterialSummaries()
+                .Where(s => s.TotalMass > 0).ToList();
 
             // Filter by AllowedMaterialCategories of the currently selected part
             var allowed = _selectedPickerPartDef?.AllowedMaterialCategories;
             if (allowed != null)
             {
-                materialBag = materialBag.Where(s =>
+                summaries = summaries.Where(s =>
                     _definitionStore.TryGetMaterial(s.MaterialId, out var matDef) &&
                     allowed.Contains(matDef.Category)).ToList();
             }
 
-            _materialTableComponent.SetItems(materialBag);
+            _materialTableComponent.SetItems(summaries);
 
-            // Clear selection if the previously selected stack is no longer available
-            if (_selectedMaterialStack != null)
+            // Clear selection if the previously selected material is no longer available
+            if (_selectedMaterialSummary != null)
             {
-                var stillExists = materialBag.Any(s =>
-                    s.MaterialId == _selectedMaterialStack.MaterialId &&
-                    s.MQ == _selectedMaterialStack.MQ &&
-                    s.Quantity > 0);
+                var stillExists = summaries.Any(s =>
+                    s.MaterialId == _selectedMaterialSummary.MaterialId &&
+                    s.TotalMass > 0);
                 if (!stillExists)
-                    _selectedMaterialStack = null;
+                    _selectedMaterialSummary = null;
             }
         }
 
@@ -1107,7 +1121,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _partPreviewImage = null;
             _partPickerErrorLabel = null;
             _materialTableComponent = null;
-            _selectedMaterialStack = null;
+            _selectedMaterialSummary = null;
         }
 
         private void AddDivider(Table panel)
@@ -1234,32 +1248,33 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             _partPickerInlineArea.Row().SetPadTop(4);
 
             // ── Material inventory table (Build before SetItems) ─────
-            _selectedMaterialStack = null;
+            _selectedMaterialSummary = null;
             var gameSkin = CustomSkinHelper.CreateGameSkin(Core.Content);
-            var materialColumns = new ColumnDefinition<MaterialStack>[]
+            var materialColumns = new ColumnDefinition<MaterialSummary>[]
             {
                 new("Name", 80,
                     s => _definitionStore.TryGetMaterial(s.MaterialId, out var d) ? d.DisplayName : s.MaterialId.Value,
                     s => _definitionStore.TryGetMaterial(s.MaterialId, out var d) ? (IComparable)d.DisplayName : s.MaterialId.Value),
-                new("Qty", 40, s => $"{s.Quantity:F0}", s => (IComparable)s.Quantity),
+                new("Mass", 40, s => $"{s.TotalMass:F0}", s => (IComparable)s.TotalMass),
                 new("MQ",  30, s => s.MQ.ToString(),     s => (IComparable)s.MQ),
             };
-            _materialTableComponent = new InventoryTableComponent<MaterialStack>(
+            _materialTableComponent = new InventoryTableComponent<MaterialSummary>(
                 materialColumns, gameSkin,
                 (s, text) => string.IsNullOrEmpty(text)
                     || (_definitionStore.TryGetMaterial(s.MaterialId, out var d) && d.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)));
-            _materialTableComponent.OnItemSelected += stack =>
+            _materialTableComponent.OnItemSelected += summary =>
             {
-                _selectedMaterialStack = stack;
+                _selectedMaterialSummary = summary;
                 _partPickerErrorLabel?.SetText("");
             };
 
             // Build first so _tableContainer exists, then populate items
             var materialTable = _materialTableComponent.Build();
 
-            var materialBag = _character?.MaterialBag?.Where(s => s.Quantity > 0).ToList()
-                              ?? new List<MaterialStack>();
-            _materialTableComponent.SetItems(materialBag);
+            var summaries = _character?.GetMaterialSummaries()
+                .Where(s => s.TotalMass > 0).ToList()
+                ?? new List<MaterialSummary>();
+            _materialTableComponent.SetItems(summaries);
 
             _partPickerInlineArea.Add(materialTable).SetFillX().Expand().Fill();
             _partPickerInlineArea.Row().SetPadTop(6);
@@ -1287,8 +1302,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 var selectedPartName = _partSelect?.GetSelected() ?? "";
                 var partValid = _partPickerLookup.TryGetValue(selectedPartName, out var partDef);
-                var materialValid = _selectedMaterialStack != null
-                                    && !string.IsNullOrEmpty(_selectedMaterialStack.MaterialId.Value);
+                var materialValid = _selectedMaterialSummary != null
+                                    && !string.IsNullOrEmpty(_selectedMaterialSummary.MaterialId.Value);
 
                 if (!partValid || !materialValid)
                 {
@@ -1296,10 +1311,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                     return;
                 }
 
-                // Capture full material stack before ClosePartPicker nullifies _selectedMaterialStack
-                var capturedStack = _selectedMaterialStack;
+                // Capture full material summary before ClosePartPicker nullifies _selectedMaterialSummary
+                var capturedSummary = _selectedMaterialSummary;
                 ClosePartPicker();
-                AddPartToCanvas(partDef, capturedStack);
+                AddPartToCanvas(partDef, capturedSummary);
             };
             _partPickerInlineArea.Add(addBtn).SetFillX().Height(50);
 
@@ -1583,8 +1598,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 {
                     try
                     {
-                        var charInst = _character.ToItemsCharacter();
-                        var enc = _derivedStatsService.ComputeEncumbrance(charInst, new[] { _item }, _definitionStore);
+                        var enc = _derivedStatsService.ComputeEncumbrance(_character, new[] { _item }, _definitionStore);
                         _sumTotalCarriedMass?.SetText(enc.TotalCarriedMass.ToString("F3"));
                         _sumEncumbranceRatio?.SetText((enc.EncumbranceRatio * 100).ToString("F1") + "%");
                         _sumMovementSpeed?.SetText((enc.MovementSpeedMultiplier * 100).ToString("F1") + "%");
@@ -1631,8 +1645,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 try
                 {
-                    var wielder = _character?.ToItemsCharacter();
-                    var analysis = _analysisService.Analyze(_item, wielder, _definitionStore);
+                    var analysis = _analysisService.Analyze(_item, _character, _definitionStore);
 
                     _sumGravityStress?.SetText(analysis.GravityStress.ToString("F2"));
                     _sumDesignLoadStress?.SetText(analysis.DesignLoadStress.ToString("F2"));

@@ -230,22 +230,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
         {
             // Default: if anything missing, return child's current transform unchanged
             if (!item.Parts.TryGetValue(parentPartId, out var parent))
-                return item.Parts.TryGetValue(childPartId, out var c0) ? c0.Transform : new Transform2D(0, 0, 0, 1, 1);
+                return item.Parts.TryGetValue(childPartId, out var c0) ? c0.Transform2D : new Transform2D(0, 0, 0, 1, 1);
 
             if (!item.Parts.TryGetValue(childPartId, out var child))
                 return new Transform2D(0, 0, 0, 1, 1);
 
             if (!TryGetAnchorDef(item, parentPartId, defs, anchorKind, anchorSlotId, out var anchorDef, out _))
-                return child.Transform;
+                return child.Transform2D;
 
             // Get child part definition to access its anchors
             if (!defs.TryGetPart(child.DefinitionId, out var childPartDef))
-                return child.Transform;
+                return child.Transform2D;
 
             // Get all child anchors of the matching kind
             var childAnchors = childPartDef.Anchors.Where(a => a.Kind == anchorKind).ToList();
             if (childAnchors.Count == 0)
-                return child.Transform; // Child has no anchors of this kind, can't snap
+                return child.Transform2D; // Child has no anchors of this kind, can't snap
 
             // Get parent anchor world position
             var (pax, pay, _, snapRotDeg) = GetAnchorWorldInfo(item, parentPartId, anchorDef!);
@@ -269,7 +269,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries
             }
 
             if (closestChildAnchor == null)
-                return child.Transform; // Shouldn't happen, but safety
+                return child.Transform2D; // Shouldn't happen, but safety
 
             // Rotation: parent rotation + anchor snap rotation + child's own rotation (user-applied)
             var newRot = NormalizeDeg(parent.Transform.RotationDeg + snapRotDeg + child.Transform.RotationDeg);

@@ -64,10 +64,6 @@ public static class MonsterAI
         if (monster.State != MonsterState.Alive)
             return;
 
-        var config = monster.Config;
-        if (config is null)
-            return;
-
         // ── 1. Simulation tier gate ─────────────────────────────────
         if (monster.Tier == SimulationTier.Dormant)
             return;
@@ -171,7 +167,7 @@ public static class MonsterAI
                     // Check if in attack range — transition to Attack
                     var adx = playerX - monster.X;
                     var ady = playerY - monster.Y;
-                    if (adx * adx + ady * ady <= config.AttackRange * config.AttackRange)
+                    if (adx * adx + ady * ady <= monster.AttackRange * monster.AttackRange)
                     {
                         monster.Behavior = AiBehavior.Attack;
                         // Stop moving when entering combat — prevents jitter from
@@ -215,7 +211,7 @@ public static class MonsterAI
                     // Move back to Chase if player moved out of range
                     var atkDx = playerX - monster.X;
                     var atkDy = playerY - monster.Y;
-                    if (atkDx * atkDx + atkDy * atkDy > config.AttackRange * config.AttackRange)
+                    if (atkDx * atkDx + atkDy * atkDy > monster.AttackRange * monster.AttackRange)
                     {
                         monster.Behavior = AiBehavior.Chase;
                         monster.StateTimer = ChaseTimeout;
@@ -429,8 +425,7 @@ public static class MonsterAI
         if (monster.State != MonsterState.Alive)
             return false;
 
-        var config = monster.Config;
-        if (config is null || monster.Tier == SimulationTier.Dormant)
+        if (monster.Tier == SimulationTier.Dormant)
             return false;
 
         // ── 2. Refresh timers and cooldowns ─────────────────────────
@@ -471,13 +466,13 @@ public static class MonsterAI
                          monster.StaminaCurrent >= AttackStaminaCost)
                 {
                     // Attack the locked door (spec 4.2)
-                    var dmg = config.BaseDamage;
+                    var dmg = monster.BaseDamage;
                     doorAtWp.ApplyDamage(dmg);
                     if (doorAtWp.State == DoorState.Destroyed)
                     {
                         doors.DestroyDoor(doorAtWp.DoorId, digState);
                     }
-                    monster.AttackCooldownRemaining = config.AttackCooldown;
+                    monster.AttackCooldownRemaining = monster.AttackCooldownDuration;
                     monster.StaminaCurrent = Math.Max(0.0, monster.StaminaCurrent - AttackStaminaCost);
                     // Face the door while attacking it
                     var faceDx = nextWp.X - monster.X;
@@ -520,7 +515,7 @@ public static class MonsterAI
                 monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
-                var speed = config.SpeedTilesPerSecond * deltaTime;
+                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
                 if (monster.Tier == SimulationTier.Reduced)
                     speed *= 0.5f;
 
@@ -556,7 +551,7 @@ public static class MonsterAI
                 monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
-                var speed = config.SpeedTilesPerSecond * deltaTime;
+                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
                 if (monster.Tier == SimulationTier.Reduced)
                     speed *= 0.5f;
 
@@ -583,7 +578,7 @@ public static class MonsterAI
                 monster.StaminaCurrent - MovementStaminaDrain * deltaTime);
 
             // Accumulate distance for footstep sound triggering
-            var moveSpeed = config.SpeedTilesPerSecond * deltaTime;
+            var moveSpeed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
             if (monster.Tier == SimulationTier.Reduced)
                 moveSpeed *= 0.5f;
             monster.FootstepAccum += moveSpeed;
@@ -601,7 +596,7 @@ public static class MonsterAI
             var aDy = playerY - monster.Y;
             var attackDistSq = aDx * aDx + aDy * aDy;
 
-            if (attackDistSq <= config.AttackRange * config.AttackRange &&
+            if (attackDistSq <= monster.AttackRange * monster.AttackRange &&
                 monster.SwingTimer <= 0 &&
                 monster.StaminaCurrent >= AttackStaminaCost)
             {

@@ -101,7 +101,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade
             if (item.Parts.TryGetValue(snapQuery.DraggedChildPartId, out var child))
             {
                 var t2d = best.SnappedChildTransform;
-                child.Transform = new Transform2D(
+                child.Transform2D = new Transform2D(
                     t2d.X, 
                     t2d.Y,
                     t2d.RotationDeg,

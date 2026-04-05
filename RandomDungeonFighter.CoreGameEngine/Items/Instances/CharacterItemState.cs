@@ -3,8 +3,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 {
-    public sealed record MaterialStack(DefinitionId MaterialId, int MQ, double Quantity, int Yield = 100);
-
     public sealed record CharacterAttributes(double Strength, double MagicalAttribute);
 
     public sealed record CraftingAptitudes(double Physical, double Precision, double Arcane);
@@ -21,7 +19,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 
     public sealed record StaminaState(double Current, double Max);
 
-    public sealed record InventoryState(IReadOnlyList<EntityId> ItemIds, IReadOnlyList<MaterialStack> Materials);
+    public sealed record InventoryState(IReadOnlyList<EntityId> ItemIds);
 
     public sealed record EquipmentState(EntityId? MainHandItemId, EntityId? OffHandItemId, IReadOnlyList<EntityId> ArmorItemIds);
 

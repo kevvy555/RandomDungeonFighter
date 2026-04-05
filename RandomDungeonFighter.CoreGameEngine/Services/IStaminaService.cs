@@ -1,4 +1,4 @@
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
@@ -13,8 +13,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
     public interface IStaminaService
     {
-        StaminaDrainResult Drain(CharacterInstance character, double amount);
-        StaminaRegenResult Regenerate(CharacterInstance character, double deltaSeconds);
-        bool CanAfford(CharacterInstance character, double amount);
+        StaminaDrainResult Drain(ICreatureStats character, double amount);
+        StaminaRegenResult Regenerate(ICreatureStats character, double deltaSeconds);
+        bool CanAfford(ICreatureStats character, double amount);
     }
 }

@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CustomControls
 {
@@ -201,7 +202,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawPart(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
+        private void DrawPart(Batcher batcher, EntityId partId, ItemPartComponent part, PartDef partDef, bool isSelected)
         {
             var screenPos = CanvasToScreen(new Vector2((float)part.Transform.X, (float)part.Transform.Y));
             var w = Math.Max((float)(partDef.DefaultWidth * part.Transform.ScaleX * _zoomLevel), 12f);
@@ -228,7 +229,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color fallbackColor, PartDef partDef, PartInstance part)
+        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color fallbackColor, PartDef partDef, ItemPartComponent part)
         {
             Texture2D spriteTexture = null;
 
@@ -276,7 +277,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
         /// Resolves the correct structural texture for a part based on its MaterialId.
         /// Uses a stable per-part random choice for materials with multiple texture variants (e.g. Gold).
         /// </summary>
-        private Texture2D ResolveStructuralMaterialTexture(PartInstance part)
+        private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
         {
             var materialId = part.MaterialId.Value;
             if (string.IsNullOrEmpty(materialId))
@@ -320,7 +321,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
             }
         }
 
-        private void DrawAnchors(Batcher batcher, EntityId partId, PartInstance part, PartDef partDef, bool isSelected)
+        private void DrawAnchors(Batcher batcher, EntityId partId, ItemPartComponent part, PartDef partDef, bool isSelected)
         {
             foreach (var anchorDef in partDef.Anchors)
             {
@@ -395,7 +396,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
 
         #region Coordinate helpers
 
-        private Vector2 GetAnchorWorldPosition(PartInstance part, PartDef partDef, AnchorDef anchorDef)
+        private Vector2 GetAnchorWorldPosition(ItemPartComponent part, PartDef partDef, AnchorDef anchorDef)
         {
             if (anchorDef.Visual == null)
                 return new Vector2((float)part.Transform.X, (float)part.Transform.Y);

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.World;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -15,8 +15,9 @@ public sealed class SegmentWorld
 
     /// <summary>
     /// The player's simulation entity — owns position and collision radius.
+    /// Typed as <see cref="WorldEntity"/> so any world-space entity can fill this role.
     /// </summary>
-    public CharacterEntity Player { get; }
+    public WorldEntity Player { get; }
 
     private float[] _distanceToWall;
 
@@ -44,7 +45,7 @@ public sealed class SegmentWorld
     /// </summary>
     private readonly Dictionary<(int dx, int dy), DensityMap> _neighborMaps = new();
 
-    public SegmentWorld(DensityMap map, CharacterEntity player)
+    public SegmentWorld(DensityMap map, WorldEntity player)
     {
         Map = map;
         Player = player ?? throw new ArgumentNullException(nameof(player));

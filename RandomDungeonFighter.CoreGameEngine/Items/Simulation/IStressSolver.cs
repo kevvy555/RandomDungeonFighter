@@ -3,12 +3,13 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
     public sealed record StressSolveContext(
         ItemInstance Item,
-        CharacterInstance? Wielder,
+        ICreatureStats? Wielder,
         double ImpactSeverity,
         EntityId ContactPartId);
 

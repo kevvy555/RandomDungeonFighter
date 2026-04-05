@@ -5,6 +5,9 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -26,8 +29,9 @@ public sealed class MonsterService
     private readonly MonsterSpawner _spawner;
     private readonly IDefinitionStore _defs;
     private readonly ItemStorageService? _itemStorage;
-    private readonly IReadOnlyList<MonsterConfig> _species;
     private readonly Random _rng;
+    private readonly SpeciesDefinitionStore _speciesStore;
+    private readonly BleedService _bleedService = new();
 
     // Per-monster AI timers (indexed by position in _monsters list — rebuilt on spawn)
     private readonly List<float> _repathTimers = [];
@@ -50,16 +54,16 @@ public sealed class MonsterService
 
     private int _splatSeedCounter;
 
-    public MonsterService(IReadOnlyList<MonsterConfig> species, IDefinitionStore defs, int seed,
+    public MonsterService(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
         _defs = defs;
         _itemStorage = itemStorage;
-        _species = species;
         _rng = new Random(seed);
-        _spawner = new MonsterSpawner(species, defs, seed, itemStorage,
+        _speciesStore = speciesStore;
+        _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage,
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
 
@@ -77,18 +81,6 @@ public sealed class MonsterService
 
     /// <summary>Backing item storage for monster weapons (may be null if not available).</summary>
     public ItemStorageService? ItemStorage => _itemStorage;
-
-    /// <summary>
-    /// Returns a dictionary mapping SpeciesId → MonsterConfig for all registered species.
-    /// Used to re-attach Config references when restoring monsters from a save.
-    /// </summary>
-    public Dictionary<string, MonsterConfig> GetConfigBySpecies()
-    {
-        var dict = new Dictionary<string, MonsterConfig>(_species.Count);
-        foreach (var cfg in _species)
-            dict[cfg.SpeciesId] = cfg;
-        return dict;
-    }
 
     /// <summary>
     /// Spawns initial monsters for a dungeon level using the budget system.
@@ -228,14 +220,22 @@ public sealed class MonsterService
             ClampMonstersToWalkableTiles(geometry, absZ, playerDepthLevel);
         }
 
+        // ── Phase 3b: Per-frame bleed tick — drain blood from wounded body parts ──
+        for (var i = 0; i < _monsters.Count; i++)
+        {
+            var m = _monsters[i];
+            if (m.State != MonsterState.Alive || m.BodyParts.Count == 0) continue;
+
+            var bleedResult = _bleedService.Update(m, deltaTime);
+            if (bleedResult.DeathOccurred)
+                m.State = MonsterState.Dead;
+        }
+
         // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──
         for (var i = _monsters.Count - 1; i >= 0; i--)
         {
             var m = _monsters[i];
             if (m.State != MonsterState.Dead) continue;
-
-            var config = m.Config;
-            if (config is null) continue;
 
             // Determine corpse placement tile (stacking: max 3 per tile, 4th slides)
             var (corpseX, corpseY) = FindCorpsePlacement(
@@ -252,9 +252,9 @@ public sealed class MonsterService
                 Y = corpseY,
                 DepthLevel = m.DepthLevel,
                 SpeciesId = m.SpeciesId,
-                DeadSpritePath = config.DeadSpritePath,
-                LootMaterialId = config.LootMaterialId,
-                LootCount = config.LootCount,
+                DeadSpritePath = m.DeadSpritePath,
+                LootMaterialId = m.LootMaterialId,
+                LootCount = m.LootCount,
                 FacingAngle = m.FacingAngle,
                 Age = 0f,
                 MaxAge = float.MaxValue,
@@ -547,6 +547,19 @@ public sealed class MonsterService
     }
 
     /// <summary>
+    /// Computes blood splatter intensity based on damage dealt relative to target max health.
+    /// Mirrors wound severity thresholds: Scratch ≈ 2-4, Cut ≈ 6-8, DeepWound ≈ 12-16.
+    /// </summary>
+    public static int SplatIntensityForDamage(double damageDealt, float targetMaxHealth)
+    {
+        if (targetMaxHealth <= 0f) return 8;
+        var ratio = damageDealt / targetMaxHealth;
+        if (ratio >= 0.30) return 16; // DeepWound-level
+        if (ratio >= 0.10) return 8;  // Cut-level
+        return 4;                     // Scratch-level
+    }
+
+    /// <summary>
     /// Ages blood splatters and removes expired ones. Called once per frame from Update.
     /// </summary>
     /// <summary>
@@ -778,7 +791,8 @@ public sealed class MonsterService
             monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
         }
 
-        AddBloodSplatter(monster.X, monster.Y, depthLevel);
+        AddBloodSplatter(monster.X, monster.Y, depthLevel,
+            SplatIntensityForDamage(dealt, monster.MaxHealth));
 
         return new AttackMonsterResult(monster, dealt, monster.X, monster.Y);
     }
@@ -798,28 +812,22 @@ public sealed class MonsterService
 
         var (corpse, dealt) = hit.Value;
 
-        AddBloodSplatter(corpse.X, corpse.Y, depthLevel);
+        AddBloodSplatter(corpse.X, corpse.Y, depthLevel,
+            SplatIntensityForDamage(dealt, (float)corpse.MaxCorpseHealth));
 
         return new AttackCorpseResult(corpse, dealt, corpse.X, corpse.Y, !corpse.IsActive);
     }
 
     /// <summary>
     /// If the provided <see cref="CelestialBodyState"/> contains previously saved monsters,
-    /// loads them into this service and re-attaches their <see cref="MonsterConfig"/>
-    /// by matching <see cref="MonsterInstance.SpeciesId"/>.
+    /// loads them into this service. Runtime properties are persisted on the instance so
+    /// no Config re-attachment is needed.
     /// Returns true if any monsters were restored (caller should skip fresh spawning).
     /// </summary>
     public bool RestoreFromDigState(CelestialBodyState digState)
     {
         if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0 && digState.DroppedItems.Count == 0)
             return false;
-
-        var configs = GetConfigBySpecies();
-        foreach (var m in digState.Monsters)
-        {
-            if (configs.TryGetValue(m.SpeciesId, out var cfg))
-                m.Config = cfg;
-        }
 
         LoadMonsters(digState.Monsters);
         LoadCorpses(digState.Corpses);
@@ -900,14 +908,15 @@ public sealed class MonsterService
             keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
 
             var keyScale = 0.12f + (float)(rng.NextDouble() * 0.07);
-            var keyPart = new Items.Instances.PartInstance(
+            var keyPart = new ItemPartComponent(
                 rootPartId,
                 new DefinitionId("key"),
                 new DefinitionId("mat_iron"),
                 mq: 50, aq: 50,
-                new Items.Common.Transform2D(0, 0, 0, keyScale, keyScale),
+                Transform3D.From2D(new Items.Common.Transform2D(0, 0, 0, keyScale, keyScale)),
                 new Items.Common.DurabilityState(1.0),
-                new Items.Common.InstabilityState(0));
+                new Items.Common.InstabilityState(0),
+                width: 1.0, height: 1.0, depth: 1.0);
             keyItem.Parts[rootPartId] = keyPart;
 
             itemStorage.StoreItem(keyItem);
@@ -986,21 +995,33 @@ public sealed class MonsterService
     /// Computes the attack damage a monster deals based on its equipped weapon (spec 2.15.1).
     /// Falls back to <see cref="MonsterInstance.BaseDamage"/> if no weapon is equipped or
     /// <paramref name="combatDamage"/> is null.
+    /// Damage is scaled by <see cref="CreatureEntity.BloodStrengthMultiplier"/> — wounded
+    /// monsters deal less damage proportional to blood loss.
     /// </summary>
     public double ComputeAttackDamage(MonsterInstance attacker, CombatDamageService? combatDamage)
     {
+        double raw;
         if (combatDamage is null || _itemStorage is null)
-            return attacker.BaseDamage;
+        {
+            raw = attacker.BaseDamage;
+        }
+        else
+        {
+            var weaponId = attacker.Equipment.GetSlot(EquipmentSlot.MainHand);
+            if (!weaponId.HasValue)
+            {
+                raw = attacker.BaseDamage;
+            }
+            else
+            {
+                var weapon = _itemStorage.GetItem(weaponId.Value);
+                raw = weapon is not null
+                    ? combatDamage.ComputeSwingDamage(weapon, attacker)
+                    : attacker.BaseDamage;
+            }
+        }
 
-        var weaponId = attacker.Equipment.GetSlot(EquipmentSlot.MainHand);
-        if (!weaponId.HasValue)
-            return attacker.BaseDamage;
-
-        var weapon = _itemStorage.GetItem(weaponId.Value);
-        if (weapon is null)
-            return attacker.BaseDamage;
-
-        var wielder = attacker.ToItemsCharacter();
-        return combatDamage.ComputeSwingDamage(weapon, wielder);
+        // Scale damage by blood loss — at 50% blood, deal 50% damage
+        return raw * attacker.BloodStrengthMultiplier;
     }
 }

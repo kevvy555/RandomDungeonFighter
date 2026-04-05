@@ -10,6 +10,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Magic;
 using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
@@ -116,6 +118,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder);
 
+            // Scale damage by blood loss — at 50% blood, deal 50% damage
+            rawDamage *= wielder.BloodStrengthMultiplier;
+
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
 
             var contactPartId = _contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
@@ -140,7 +145,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 5b: Snapshot all parts before stress/cascade can remove them ──
             //     Used to produce DroppedPart sprites on the dungeon floor.
-            var partSnapshotsBefore = new Dictionary<EntityId, PartInstance>();
+            var partSnapshotsBefore = new Dictionary<EntityId, ItemPartComponent>();
             foreach (var (pid, pInst) in weapon.Parts)
                 partSnapshotsBefore[pid] = pInst;
 
@@ -244,7 +249,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
         private static CombatSwingResult Blocked(
             SwingBlockReason reason,
-            CharacterInstance wielder,
+            ICreatureStats wielder,
             ItemInstance weapon,
             List<IGameEvent> events)
         {

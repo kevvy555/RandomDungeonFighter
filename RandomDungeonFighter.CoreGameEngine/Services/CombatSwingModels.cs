@@ -3,6 +3,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
@@ -10,7 +12,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     /// Input for a single combat swing against a target.
     /// </summary>
     public sealed record CombatSwingRequest(
-        CharacterInstance Wielder,
+        ICreatureStats Wielder,
         ItemInstance Weapon,
         DefinitionId TargetMaterialId,
         double TargetHardness,
@@ -33,7 +35,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     /// </summary>
     public sealed record DetachedPartSnapshot(
         EntityId PartId,
-        PartInstance Part);
+        ItemPartComponent Part);
 
     /// <summary>
     /// Full result of a combat swing: damage output, weapon degradation, resource costs, events.
@@ -67,7 +69,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         IReadOnlyList<DetachedPartSnapshot> DetachedPartSnapshots,
 
         /// <summary>Updated wielder after stamina/lifeforce drain.</summary>
-        CharacterInstance UpdatedWielder,
+        ICreatureStats UpdatedWielder,
 
         /// <summary>Updated weapon after stress/durability/cascade.</summary>
         ItemInstance UpdatedWeapon,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Magic
 {
@@ -27,7 +28,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Magic
             ConnectionInstance joint,
             double stressTotalOnJoint,
             double physicalTolerance,
-            CharacterInstance wielder,
+            ICreatureStats wielder,
             IDefinitionStore defs)
         {
             var notes = new List<string>();

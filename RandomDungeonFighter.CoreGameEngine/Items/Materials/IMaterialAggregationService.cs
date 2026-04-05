@@ -1,28 +1,28 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
 {
     public interface IMaterialAggregationService
     {
         /// <summary>
-        /// Aggregates a part's materials into a single effective property set.
-        /// Current runtime supports any material for any part; additional materials are treated as minor alloy/overlay inputs.
+        /// Aggregates a part's materials using physical resource chunks as additional inputs.
+        /// Mass is used as the weighting factor instead of abstract quantity.
         /// </summary>
         AggregatedMaterialResult AggregateForPart(
-            PartInstance part,
-            IReadOnlyList<MaterialStack>? additionalMaterials,
+            ItemPartComponent part,
+            IReadOnlyList<ResourceChunkEntity>? additionalChunks,
             IDefinitionStore defs);
 
         /// <summary>
-        /// Aggregates raw input materials into an effective output (for processing/refining flows).
+        /// Aggregates raw resource chunks into an effective output for processing.
         /// </summary>
-        AggregatedMaterialResult AggregateForMaterialProcessing(
-            IReadOnlyList<MaterialStack> inputs,
+        AggregatedMaterialResult AggregateForChunkProcessing(
+            IReadOnlyList<ResourceChunkEntity> inputs,
             DefinitionId outputMaterialId,
-            int outputMQ,
             IDefinitionStore defs);
     }
 }

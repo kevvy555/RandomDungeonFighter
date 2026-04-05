@@ -1,6 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Providers;
 
@@ -35,7 +35,7 @@ public sealed class SpaceContentProvider : ISegmentContentProvider
         for (var x = 0; x < size; x++)
             tileMap.Tiles[y][x] = TileType.Floor;
 
-        var player = new CharacterEntity(EntityId.New(), 0f, 0f);
+        var player = new PlaceholderEntity(EntityId.New(), 0f, 0f);
         var world = new SegmentWorld(map, player);
 
         return SegmentContent.CreateSimple(map, tileMap, world, seed);

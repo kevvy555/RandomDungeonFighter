@@ -20,6 +20,10 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -76,7 +80,7 @@ internal sealed class DungeonRenderer : Renderer
 /// </summary>
 internal sealed class DroppedPart
 {
-    public PartInstance Part;
+    public ItemPartComponent Part;
     public float WorldX;
     public float WorldY;
     public Texture2D? Texture;
@@ -106,6 +110,7 @@ public sealed class DungeonGameScene : BaseScene
     private MonsterRenderer? _monsterRenderer;
     private bool _monstersSpawnedForLevel;
     private int _lastSpawnedDepthLevel = -1;
+    private readonly BleedService _playerBleedService = new();
 
     private readonly GameSessionController _sessionController;
     private SegmentWorld _world;
@@ -276,28 +281,13 @@ public sealed class DungeonGameScene : BaseScene
         // Monster system
         if (definitionStore is not null)
         {
-            var orcConfig = new MonsterConfig(
-                SpeciesId: "orc",
-                DisplayName: "Orc",
-                BaseHealth: 80,
-                HealthRegenPerSecond: 0.5f,
-                SpeedTilesPerSecond: 2.5f,
-                BaseDamage: 12.0,
-                AttackCooldown: 1.2f,
-                AttackRange: 1.5f,
-                VisionRange: 20f,
-                VisionArcDegrees: 360f,
-                BodyMaterialId: "mat_flesh",
-                LootMaterialId: "mat_meat",
-                LootCount: 2,
-                MinDepthLevel: 0,
-                MaxPerLevel: 2000,
-                SpawnChance: 0.9f,
-                SpritePrefix: "Images/Monsters/Orc/Orc",
-                DeadSpritePath: "Images/Monsters/Orc/DeadOrc");
+            // Seed species definitions so monsters spawn with body parts,
+            // combat profiles, and blood/wound systems active.
+            var speciesStore = new SpeciesDefinitionStore();
+            InitialSpeciesData.SeedAll(speciesStore);
 
             _monsterService = new MonsterService(
-                new[] { orcConfig }, definitionStore, Environment.TickCount,
+                speciesStore, definitionStore, Environment.TickCount,
                 _characterService.ItemStorage,
                 maxMonstersPerRoom: GameSessionStore.Current?.Config.MaxMonstersPerRoom ?? 20,
                 maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
@@ -1225,8 +1215,6 @@ public sealed class DungeonGameScene : BaseScene
                 }
             }
 
-            _tileRenderer?.DrawFloorHoles(sb, origin, GetPlayerLayer());
-
             if (_showPlayer)
             {
                 _tileRenderer?.DrawMonsters(sb, origin);
@@ -1240,7 +1228,10 @@ public sealed class DungeonGameScene : BaseScene
         sb.End();
 
         if (underground)
+        {
+            _tileRenderer?.DrawFloorHoles(sb, origin, GetPlayerLayer());
             _doorHandler?.DrawDoorInstances(sb, origin);
+        }
 
         if (_useContours && _contour is not null)
         {
@@ -1271,22 +1262,6 @@ public sealed class DungeonGameScene : BaseScene
         DrawFloatingTexts(sb);
     }
 
-    // DrawDepartureTransition, DrawTransitionStarField, DrawDeparturePlanetDisc,
-    // DrawSpaceView, DrawStarField, DrawSpacePlanets, DrawPlanetLabels,
-    // GetPlanetColor, HashStarPosition ? moved to SpaceRenderer.cs
-
-    // DrawSegmentLabels, DrawTileCoordinates → moved to DebugOverlayRenderer.cs
-
-    // DrawSphereDepthLayers, DrawDepthRing, DrawNeighborSegments, DrawDirectionArrow,
-    // GetVoxelTileDebugColor, MaterialTileColor, DrawUndergroundGameTile, DrawStairTile,
-    // DrawEdgeLines, JunctionConnectedSides → moved to DungeonTileRenderer.cs
-
-    // DrawStructureInfoPanel → moved to DebugOverlayRenderer.cs
-
-    // DrawPlayerSprite, GetOrRenderWeaponTexture, InvalidateWeaponCache,
-    // DrawRemotePlayers, DrawMonsters → moved to DungeonTileRenderer.cs
-
-    // DrawCollisionDebug, DrawLosDebug → moved to DebugOverlayRenderer.cs
 
     private void SetupHud()
     {
@@ -1751,7 +1726,7 @@ public sealed class DungeonGameScene : BaseScene
 
         if (_debugOverlay is null && _px is not null)
             _debugOverlay = new DebugOverlayRenderer(
-                _px, _font, _tileSize, _sessionController, _world,
+                _px, _font, () => _tileSize, _sessionController, () => _world,
                 _monsterService, _materialColors,
                 (door, origin, segOffX, segOffY) =>
                     _doorHandler?.GetDoorHingeScreen(door, origin, segOffX, segOffY, _tileSize)
@@ -1809,8 +1784,7 @@ public sealed class DungeonGameScene : BaseScene
             {
                 foreach (var m in _monsterService.Monsters)
                 {
-                    if (m.Config is not null)
-                        _monsterRenderer.EnsureSpeciesLoaded(m.Config, TryLoadTexture);
+                    _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
                 }
             }
         }
@@ -1865,9 +1839,16 @@ public sealed class DungeonGameScene : BaseScene
         {
             return Core.Content.Load<Texture2D>(assetName);
         }
-        catch (Exception ex)
+        catch (Microsoft.Xna.Framework.Content.ContentLoadException ex)
         {
             DebugLog.Log($"Failed to load texture '{assetName}': {ex.Message}", DebugLogSeverity.Warning);
+            return null;
+        }
+        catch (System.IO.IOException ex)
+        {
+            // DirectoryNotFoundException / FileNotFoundException can escape ContentLoadException
+            // wrapping in some Nez/MonoGame paths when the asset directory doesn't exist at all.
+            DebugLog.Log($"Failed to load texture '{assetName}' (IO): {ex.Message}", DebugLogSeverity.Warning);
             return null;
         }
     }
@@ -1877,21 +1858,6 @@ public sealed class DungeonGameScene : BaseScene
         return TryLoadTexture("Images/Characters/HeadAndShoulders");
     }
 
-    // GetDoorHingeScreen, DrawDoorInstances → moved to DoorInteractionHandler.cs
-
-    // DrawFloorHoles, GetRockDamageTexture → moved to DungeonTileRenderer.cs
-
-    // DrawTileDurability → moved to DebugOverlayRenderer.cs
-
-    // DepositMinedMaterial, ResolveMiningSwing, ProcessDigSwing, ResolveOreResistance,
-    // SwingContext, PrepareSwingContext, ExecuteOrchestratedSwing, ProcessSwingEvents,
-    // ShowSwingFloatingText, SpawnDroppedParts ? moved to MiningSwingHandler.cs
-
-    // DrawDroppedParts, DrawDroppedWeapons, TryPickupDroppedPart, TryLootCorpseKey, TryPickupDroppedWeapon
-    // ? moved to ItemPickupHandler.cs
-
-    // GetDoorHingeScreen, DrawDoorInstances, TryClickDoor, AttackDoor, TryAttackHoveredDoor
-    // ? moved to DoorInteractionHandler.cs
 
     /// <summary>
     /// Updates the stamina bar with current/max values, colour and flash.
@@ -1967,7 +1933,7 @@ public sealed class DungeonGameScene : BaseScene
         // Equipped + inventory items via DerivedStatsService
         if (_derivedStatsService is not null && _definitionStore is not null)
         {
-            var wielder = character.ToItemsCharacter();
+            var wielder = (ICreatureStats)character;
             var allItemIds = new List<EntityId>();
             allItemIds.AddRange(character.Equipment.GetAllEquippedIds());
             allItemIds.AddRange(character.Inventory.ItemIds);
@@ -1981,11 +1947,10 @@ public sealed class DungeonGameScene : BaseScene
             }
         }
 
-        // Material bag: density × quantity (quantity is already in mass-like units)
-        foreach (var stack in character.MaterialBag)
+        // Resource chunks: sum mass directly
+        foreach (var chunk in character.ResourceChunks.Values)
         {
-            if (_definitionStore is not null && _definitionStore.TryGetMaterial(stack.MaterialId, out var mDef))
-                totalMass += mDef.BaseProps.Density * stack.Quantity;
+            totalMass += chunk.Mass;
         }
 
         character.CurrentCarryMass = totalMass;
@@ -2392,8 +2357,7 @@ public sealed class DungeonGameScene : BaseScene
             {
                 foreach (var m in _monsterService.Monsters)
                 {
-                    if (m.Config is not null)
-                        _monsterRenderer.EnsureSpeciesLoaded(m.Config, TryLoadTexture);
+                    _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
                 }
             }
         }
@@ -2442,18 +2406,25 @@ public sealed class DungeonGameScene : BaseScene
                         }
                     }
 
-                    // Blood splatter at the player's position
-                    _monsterService.AddBloodSplatter((float)playerAbsX, (float)playerAbsY, depthLevel);
+                    // Blood splatter at the player's position (intensity scaled by wound severity)
+                    _monsterService.AddBloodSplatter((float)playerAbsX, (float)playerAbsY, depthLevel,
+                        MonsterService.SplatIntensityForDamage(damage, character.MaxHealth));
 
                     _floatingTextMgr.Spawn($"-{damage:F0}",
                         new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
                         lifetime: 1.2f, driftLeft: false);
                 }
+            }
+        }
 
-                // Check for player death
-                if (character.Health <= 0f)
+        // Per-frame player bleed tick: drain blood from wounded body parts (Phase 6.8)
+        {
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && character.IsActive && character.BodyParts.Count > 0)
+            {
+                var bleedResult = _playerBleedService.Update(character, deltaTime);
+                if (bleedResult.DeathOccurred)
                 {
-                    // Mark character as permanently dead and persist
                     character.IsDead = true;
                     _ = _characterService.SaveCurrentCharacterAsync();
                     _characterService.SetCurrentCharacterLocal(null);

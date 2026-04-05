@@ -13,6 +13,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -179,17 +181,17 @@ internal sealed class MiningSwingHandler
         _floatingTextMgr.Spawn(hpText,
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
-        if (result.VoxelBroken)
+        // Every hit removes volume and yields material (dimension-based mining)
+        if (result.RemovedVolume > 0)
             DepositMinedMaterial(result);
     }
 
     private void DepositMinedMaterial(MineVoxelResult result)
     {
         if (_miningYield is null) return;
-        var mat = _miningYield.CreateYield(result);
-        if (mat is null) return;
-        var stack = MaterialInstanceAdapter.InstanceToStack(mat);
-        _characterService.AddMaterialToCurrentCharacter(stack);
+        var chunk = _miningYield.CreateChunkYield(result);
+        if (chunk is null) return;
+        _characterService.AddResourceChunkToCurrentCharacter(chunk);
     }
 
     private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()
@@ -221,7 +223,7 @@ internal sealed class MiningSwingHandler
             return (0, 0.15f, false);
         }
 
-        var wielder = character.ToItemsCharacter();
+        var wielder = character;
         var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
         System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
@@ -253,7 +255,7 @@ internal sealed class MiningSwingHandler
         if (weapon is null)
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
-        var wielder = character.ToItemsCharacter();
+        var wielder = character;
         var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
 
@@ -390,6 +392,6 @@ internal sealed class MiningSwingHandler
         public double FallbackDamage { get; init; }
         public Character? Character { get; init; }
         public ItemInstance? Weapon { get; init; }
-        public CharacterInstance? Wielder { get; init; }
+        public ICreatureStats? Wielder { get; init; }
     }
 }

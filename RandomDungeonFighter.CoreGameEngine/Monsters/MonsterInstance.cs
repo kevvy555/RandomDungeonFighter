@@ -1,6 +1,7 @@
 using System;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -54,91 +55,182 @@ public enum AiBehavior
 /// A single live monster in the dungeon. Extends <see cref="Character"/> for
 /// identity, health, equipment, and <see cref="Combat.IDamageable"/> support.
 /// Adds monster-specific spatial, AI, and animation state.
+/// Position, X, Y, CollisionRadius, and SpeciesId are inherited from
+/// <see cref="Physical.CreatureEntity"/> via <see cref="Character"/>.
+/// <para>
+/// AI state is stored in the inherited <see cref="Physical.CreatureEntity.StateController"/>
+/// (<see cref="Physical.CreatureStateController"/>). The properties on this class delegate to it
+/// so existing consumer code needs no changes.
+/// </para>
 /// </summary>
 public sealed class MonsterInstance : Character
 {
-    // ── Species identity ────────────────────────────────────────────
-    public string SpeciesId { get; init; } = "";
+    public MonsterInstance()
+    {
+        // Every monster gets a state controller auto-created for AI use.
+        StateController = new Physical.CreatureStateController
+        {
+            ControllerKind = Physical.CreatureStateKind.Monster
+        };
+        Kind = CharacterKind.Monster;
+    }
 
-    // ── Config reference (set at spawn) ─────────────────────────────
-    public MonsterConfig? Config { get; set; }
+    // ── Runtime properties (persisted per instance, sourced from Species profiles at spawn) ──
+    public float SpeedTilesPerSecond { get; set; } = 3f;
+    public float AttackCooldownDuration { get; set; } = 1.0f;
+    public float AttackRange { get; set; } = 1.5f;
+    public string SpritePrefix { get; set; } = string.Empty;
+    public string DeadSpritePath { get; set; } = string.Empty;
+    public string LootMaterialId { get; set; } = "mat_meat";
+    public int LootCount { get; set; } = 1;
 
-    // ── Spatial ─────────────────────────────────────────────────────
-    /// <summary>World X position in tiles (fractional).</summary>
-    public float X { get; set; }
+    // ── Spatial (Position, X, Y, CollisionRadius inherited from WorldEntity) ──
+    /// <summary>Dungeon depth level index (delegates to the integer part of Z).</summary>
+    public int DepthLevel
+    {
+        get => (int)Z;
+        set => Z = value;
+    }
 
-    /// <summary>Circle collision radius in tiles (set from <see cref="MonsterConfig.CollisionRadius"/> at spawn).</summary>
-    public float CollisionRadius { get; set; } = 0.4f;
-
-    /// <summary>World Y position in tiles (fractional).</summary>
-    public float Y { get; set; }
-
-    /// <summary>Dungeon depth level index where this monster resides.</summary>
-    public int DepthLevel { get; set; }
-
-    // ── State / AI ──────────────────────────────────────────────────
+    // ── State / AI (delegated to StateController) ───────────────────
     public MonsterState State { get; set; } = MonsterState.Alive;
-    public AiBehavior Behavior { get; set; } = AiBehavior.Idle;
-    public SimulationTier Tier { get; set; } = SimulationTier.Dormant;
+
+    /// <summary>Current AI behavioural mode (delegates to <see cref="Physical.CreatureEntity.StateController"/>).</summary>
+    public new AiBehavior Behavior
+    {
+        get => StateController!.Behavior;
+        set => StateController!.Behavior = value;
+    }
+
+    /// <summary>Simulation tier (delegates to <see cref="Physical.CreatureEntity.StateController"/>).</summary>
+    public new SimulationTier Tier
+    {
+        get => StateController!.Tier;
+        set => StateController!.Tier = value;
+    }
 
     /// <summary>Once activated (entered Full tier), stays Full until death or level exit (spec 2.10.2).</summary>
-    public bool EverActivated { get; set; }
+    public new bool EverActivated
+    {
+        get => StateController!.EverActivated;
+        set => StateController!.EverActivated = value;
+    }
 
     /// <summary>Cooldown timer remaining before the monster can attack again (seconds).</summary>
-    public float AttackCooldownRemaining { get; set; }
+    public new float AttackCooldownRemaining
+    {
+        get => StateController!.AttackCooldownRemaining;
+        set => StateController!.AttackCooldownRemaining = value;
+    }
 
     /// <summary>Remaining time for the visual weapon swing animation (seconds).</summary>
-    public float SwingTimer { get; set; }
+    public new float SwingTimer
+    {
+        get => StateController!.SwingTimer;
+        set => StateController!.SwingTimer = value;
+    }
 
     /// <summary>Total duration of the current swing animation (seconds).</summary>
-    public float SwingDuration { get; set; }
+    public new float SwingDuration
+    {
+        get => StateController!.SwingDuration;
+        set => StateController!.SwingDuration = value;
+    }
 
     /// <summary>Time since death in seconds (used for corpse fade / cleanup).</summary>
-    public float TimeSinceDeath { get; set; }
+    public new float TimeSinceDeath
+    {
+        get => StateController!.TimeSinceDeath;
+        set => StateController!.TimeSinceDeath = value;
+    }
 
     /// <summary>Distance accumulator for footstep sound triggering (tiles).</summary>
-    public float FootstepAccum { get; set; }
+    public new float FootstepAccum
+    {
+        get => StateController!.FootstepAccum;
+        set => StateController!.FootstepAccum = value;
+    }
 
     /// <summary>Timer for the current AI state (chase timeout, search duration, etc.).</summary>
-    public float StateTimer { get; set; }
+    public new float StateTimer
+    {
+        get => StateController!.StateTimer;
+        set => StateController!.StateTimer = value;
+    }
 
     // Stamina uses inherited Character.StaminaCurrent / StaminaMax / StaminaRegenPerSecond
 
-    // ── Origin / spawn context ──────────────────────────────────────
+    // ── Origin / spawn context (delegated to StateController) ───────
     /// <summary>Center X of the room this monster was spawned in (for room-bound wandering).</summary>
-    public float OriginRoomCenterX { get; set; }
+    public new float OriginRoomCenterX
+    {
+        get => StateController!.OriginRoomCenterX;
+        set => StateController!.OriginRoomCenterX = value;
+    }
 
     /// <summary>Center Y of the room this monster was spawned in (for room-bound wandering).</summary>
-    public float OriginRoomCenterY { get; set; }
+    public new float OriginRoomCenterY
+    {
+        get => StateController!.OriginRoomCenterY;
+        set => StateController!.OriginRoomCenterY = value;
+    }
 
     /// <summary>Radius of the origin room in tiles (for room-bound wandering).</summary>
-    public int OriginRoomRadius { get; set; }
+    public new int OriginRoomRadius
+    {
+        get => StateController!.OriginRoomRadius;
+        set => StateController!.OriginRoomRadius = value;
+    }
 
     /// <summary>True if this monster was spawned in a corridor rather than a room.</summary>
-    public bool IsCorridorSpawn { get; set; }
+    public new bool IsCorridorSpawn
+    {
+        get => StateController!.IsCorridorSpawn;
+        set => StateController!.IsCorridorSpawn = value;
+    }
 
     /// <summary>
     /// Key item ID carried by this monster (null if none). When the monster dies,
     /// this transfers to its <see cref="CorpseEntity"/>. The player can loot the
     /// key by right-clicking the corpse.
     /// </summary>
-    public EntityId? CarriedKeyId { get; set; }
+    public new EntityId? CarriedKeyId
+    {
+        get => StateController!.CarriedKeyId;
+        set => StateController!.CarriedKeyId = value;
+    }
 
-    // ── Pathfinding ─────────────────────────────────────────────────
+    // ── Pathfinding (delegated to StateController) ──────────────────
     /// <summary>Current path the monster is following (tile coordinates).</summary>
-    public (int X, int Y)[]? CurrentPath { get; set; }
+    public new (int X, int Y)[]? CurrentPath
+    {
+        get => StateController!.CurrentPath;
+        set => StateController!.CurrentPath = value;
+    }
 
     /// <summary>Index into <see cref="CurrentPath"/> for the next waypoint.</summary>
-    public int PathIndex { get; set; }
+    public new int PathIndex
+    {
+        get => StateController!.PathIndex;
+        set => StateController!.PathIndex = value;
+    }
 
     /// <summary>Last known position of the chase target (for investigating after losing sight).</summary>
-    public (float X, float Y)? LastKnownTargetPos { get; set; }
+    public new (float X, float Y)? LastKnownTargetPos
+    {
+        get => StateController!.LastKnownTargetPos;
+        set => StateController!.LastKnownTargetPos = value;
+    }
 
     /// <summary>
     /// Set to true when the monster takes damage. Checked by CombatRecovery
     /// to interrupt retreat and re-engage the attacker immediately.
     /// </summary>
-    public bool WasRecentlyHit { get; set; }
+    public new bool WasRecentlyHit
+    {
+        get => StateController!.WasRecentlyHit;
+        set => StateController!.WasRecentlyHit = value;
+    }
 
     // ── Overrides ───────────────────────────────────────────────────
     public override bool IsTargetable => State == MonsterState.Alive && Health > 0f;
@@ -148,16 +240,14 @@ public sealed class MonsterInstance : Character
         if (State != MonsterState.Alive || amount <= 0)
             return 0;
 
-        var before = Health;
-        var dealt = (float)Math.Min(amount, before);
-        Health = before - dealt;
+        // Delegate to base for wound/bleed system (or direct HP if no body parts)
+        var dealt = base.ApplyDamage(amount);
 
         // Flag for CombatRecovery to detect incoming damage and re-engage
         WasRecentlyHit = true;
 
-        if (Health <= 0f)
+        if (IsDead || Health <= 0f)
         {
-            Health = 0f;
             State = MonsterState.Dead;
             IsActive = false;
             TimeSinceDeath = 0f;

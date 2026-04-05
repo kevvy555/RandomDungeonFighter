@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
@@ -10,8 +11,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
         TriggerType Trigger,
         long Tick,
         ItemInstance SourceItem,
-        CharacterInstance SourceCharacter,
-        CharacterInstance TargetCharacter,
+        ICreatureStats SourceCharacter,
+        ICreatureStats TargetCharacter,
 
         // Deterministic selection / contact
         EntityId ContactPartId,

@@ -6,8 +6,8 @@ using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -319,10 +319,10 @@ internal sealed class DoorInteractionHandler
             {
                 try
                 {
-                    var mat = MaterialInstanceAdapter.CreateRawInstance(
-                        materialId.Value, quantity: 1.0, _definitionStore);
-                    var stack = MaterialInstanceAdapter.InstanceToStack(mat);
-                    _characterService.AddMaterialToCurrentCharacter(stack);
+                    var matDef = _definitionStore.GetMaterial(materialId.Value);
+                    var chunk = ResourceChunkService.CreateFromMass(
+                        materialId.Value, mass: 1.0, matDef.BaseProps.Density, purity: 0.7);
+                    _characterService.AddResourceChunkToCurrentCharacter(chunk);
                 }
                 catch { /* Material definition not found — skip yield */ }
             }

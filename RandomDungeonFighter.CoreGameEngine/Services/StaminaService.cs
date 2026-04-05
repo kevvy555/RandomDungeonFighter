@@ -1,5 +1,5 @@
 using System;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     /// </summary>
     public sealed class StaminaService : IStaminaService
     {
-        public StaminaDrainResult Drain(CharacterInstance character, double amount)
+        public StaminaDrainResult Drain(ICreatureStats character, double amount)
         {
             amount = Math.Max(0.0, amount);
 
@@ -24,7 +24,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 Exhausted: after <= 0.0);
         }
 
-        public StaminaRegenResult Regenerate(CharacterInstance character, double deltaSeconds)
+        public StaminaRegenResult Regenerate(ICreatureStats character, double deltaSeconds)
         {
             deltaSeconds = Math.Max(0.0, deltaSeconds);
 
@@ -39,7 +39,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 Current: after);
         }
 
-        public bool CanAfford(CharacterInstance character, double amount)
+        public bool CanAfford(ICreatureStats character, double amount)
         {
             return character.StaminaCurrent >= Math.Max(0.0, amount);
         }

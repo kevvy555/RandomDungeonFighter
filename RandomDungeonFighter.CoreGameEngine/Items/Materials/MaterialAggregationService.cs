@@ -4,14 +4,15 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
 {
     /// <summary>
-    /// Option E (pragmatic): A single effective material profile per part, built from:
+    /// A single effective material profile per part, built from:
     /// - Primary material (dominant)
-    /// - Optional additional materials (minor weighted influence)
+    /// - Optional additional resource chunks (minor weighted influence)
     /// - Quality modifiers (MQ/AQ) using diminishing returns and HardLimits caps
     /// 
     /// Deterministic, data-driven, and bounded.
@@ -19,61 +20,49 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
     public sealed class MaterialAggregationService : IMaterialAggregationService
     {
         public AggregatedMaterialResult AggregateForPart(
-            PartInstance part,
-            IReadOnlyList<MaterialStack>? additionalMaterials,
+            ItemPartComponent part,
+            IReadOnlyList<ResourceChunkEntity>? additionalChunks,
             IDefinitionStore defs)
         {
             var primary = defs.GetMaterial(part.MaterialId);
             var baseProps = primary.BaseProps;
 
-            // Blend in additional materials (minor influence)
-            var blended = Blend(baseProps, additionalMaterials, defs);
-
-            // Apply quality modifiers (bounded by limits)
+            var blended = BlendChunks(baseProps, additionalChunks, defs);
             var effective = ApplyQuality(blended, part.MQ, part.AQ, defs.Limits);
-
-            // Apply durability degradation: degraded parts have reduced effective properties.
-            // This automatically flows into stress tolerance, damage potential, handling, etc.
             effective = ApplyDurabilityScaling(effective, part.Durability.Current01);
 
             return new AggregatedMaterialResult(primary.Id, effective);
         }
 
-        public AggregatedMaterialResult AggregateForMaterialProcessing(
-            IReadOnlyList<MaterialStack> inputs,
+        public AggregatedMaterialResult AggregateForChunkProcessing(
+            IReadOnlyList<ResourceChunkEntity> inputs,
             DefinitionId outputMaterialId,
-            int outputMQ,
             IDefinitionStore defs)
         {
             var output = defs.GetMaterial(outputMaterialId);
-
-            // Treat "output base" as output material, inputs as contributors (refining/alloying)
-            var blended = Blend(output.BaseProps, inputs, defs);
-
-            // No AQ in raw processing; AQ=0
-            var effective = ApplyQuality(blended, outputMQ, 0, defs.Limits);
+            var blended = BlendChunks(output.BaseProps, inputs, defs);
+            // No MQ/AQ in raw processing
+            var effective = ApplyQuality(blended, 50, 0, defs.Limits);
 
             return new AggregatedMaterialResult(output.Id, effective);
         }
 
-        private static MaterialProps Blend(MaterialProps primary, IReadOnlyList<MaterialStack>? additional, IDefinitionStore defs)
+        private static MaterialProps BlendChunks(MaterialProps primary, IReadOnlyList<ResourceChunkEntity>? additional, IDefinitionStore defs)
         {
             if (additional is null || additional.Count == 0)
                 return primary;
 
-            // Weight additional materials at max 35% influence overall to keep primary meaningful (bounded)
-            double totalAdd = additional.Sum(a => Math.Max(0.0, a.Quantity));
-            if (totalAdd <= 0)
+            double totalMass = additional.Sum(a => Math.Max(0.0, a.Mass));
+            if (totalMass <= 0)
                 return primary;
 
-            var influence = Math.Min(0.35, totalAdd / (totalAdd + 10.0)); // diminishing contribution, deterministic
+            var influence = Math.Min(0.35, totalMass / (totalMass + 10.0));
 
-            // Compute weighted average of additional props
             var addProps = new MaterialProps(0,0,0,0,0,0,0,0);
-            foreach (var a in additional.Where(x => x.Quantity > 0).OrderBy(x => x.MaterialId.Value, StringComparer.Ordinal))
+            foreach (var a in additional.Where(x => x.Mass > 0).OrderBy(x => x.MaterialId.Value, StringComparer.Ordinal))
             {
                 var m = defs.GetMaterial(a.MaterialId);
-                var w = a.Quantity / totalAdd;
+                var w = a.Mass / totalMass;
 
                 addProps = new MaterialProps(
                     addProps.Density + m.BaseProps.Density * w,
@@ -87,7 +76,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
                 );
             }
 
-            // Blend primary with additional average
             return new MaterialProps(
                 Lerp(primary.Density, addProps.Density, influence),
                 Lerp(primary.StructuralStrength, addProps.StructuralStrength, influence),

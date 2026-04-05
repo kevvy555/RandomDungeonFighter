@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -90,27 +91,33 @@ public sealed class MonsterWeaponGenerator
 
         // Create root structural part
         var rootPartId = EntityId.New();
-        var rootPart = new PartInstance(
+        var rootPart = new ItemPartComponent(
             rootPartId,
             structDefId,
             materialId,
             mq,
             aq: 50,
-            new Transform2D(0, 0, 0, 1, 1),
+            Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
             new DurabilityState(1.0),
-            new InstabilityState(0));
+            new InstabilityState(0),
+            width: structDef.DefaultWidth,
+            height: structDef.DefaultHeight,
+            depth: structDef.DefaultDepth);
 
         // Create finishing part (positioned at top of structural part)
         var finishPartId = EntityId.New();
-        var finishPart = new PartInstance(
+        var finishPart = new ItemPartComponent(
             finishPartId,
             finishDefId,
             materialId,
             mq,
             aq: 50,
-            new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1),
+            Transform3D.From2D(new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1)),
             new DurabilityState(1.0),
-            new InstabilityState(0));
+            new InstabilityState(0),
+            width: finishDef.DefaultWidth,
+            height: finishDef.DefaultHeight,
+            depth: finishDef.DefaultDepth);
 
         // Build the ItemInstance
         var itemId = EntityId.New();

@@ -46,11 +46,11 @@ public sealed class BloodSplatter
 /// A corpse left behind when a monster dies. Displayed as a single dead sprite.
 /// Can be hit/destroyed to yield meat loot. Persists forever (spec 2.18).
 /// Supports stacking: up to 3 high, 2-3 high blocks LOS and pathfinding (spec 2.17.1-3).
-/// Extends <see cref="WorldObjectBase"/> so it participates in the standard world-object
+/// Extends <see cref="WorldEntity"/> so it participates in the standard world-object
 /// hierarchy (X, Y, Z, Rotation, Scale, IsVisible, etc.) and implements
 /// <see cref="IDamageable"/> for combat interaction.
 /// </summary>
-public sealed class CorpseEntity : WorldObjectBase, IDamageable
+public sealed class CorpseEntity : WorldEntity, IDamageable
 {
     /// <summary>Dungeon depth level index (convenience alias for the integer part of Z).</summary>
     public int DepthLevel
@@ -136,7 +136,7 @@ public sealed class CorpseEntity : WorldObjectBase, IDamageable
 /// A weapon or item dropped on the ground when a monster dies (spec 2.18).
 /// Exists as a separate world entity from the corpse.
 /// </summary>
-public sealed class DroppedItemEntity : WorldObjectBase
+public sealed class DroppedItemEntity : WorldEntity
 {
     /// <summary>Dungeon depth level index.</summary>
     public int DepthLevel

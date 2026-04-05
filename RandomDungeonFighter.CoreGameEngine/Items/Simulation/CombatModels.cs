@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
@@ -15,8 +16,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
     public sealed record AttackContext(
         GameMode Mode,
         long Tick,
-        CharacterInstance Attacker,
-        CharacterInstance Defender,
+        ICreatureStats Attacker,
+        ICreatureStats Defender,
         ItemInstance AttackerWeapon,
         IReadOnlyList<ItemInstance> DefenderArmor,
         double StrikeIntensity,
@@ -32,8 +33,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
         DamageBreakdown Damage,
         IReadOnlyList<StatusEffectInstance> StatusAppliedOrUpdated,
         IReadOnlyList<IGameEvent> Events,
-        CharacterInstance UpdatedAttacker,
-        CharacterInstance UpdatedDefender,
+        ICreatureStats UpdatedAttacker,
+        ICreatureStats UpdatedDefender,
         ItemInstance UpdatedWeapon,
         IReadOnlyList<ItemInstance> UpdatedDefenderArmor,
         bool DefenderDefeated);
@@ -48,7 +49,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
     public sealed record UniversalAttackContext(
         GameMode Mode,
         long Tick,
-        CharacterInstance Attacker,
+        ICreatureStats Attacker,
         IDamageable Target,
         ItemInstance AttackerWeapon,
         double StrikeIntensity,
@@ -60,7 +61,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
     public sealed record UniversalAttackResult(
         DamageBreakdown Damage,
         IReadOnlyList<IGameEvent> Events,
-        CharacterInstance UpdatedAttacker,
+        ICreatureStats UpdatedAttacker,
         ItemInstance UpdatedWeapon,
         bool TargetDestroyed);
 }

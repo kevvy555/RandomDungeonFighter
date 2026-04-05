@@ -1,28 +1,29 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.World;
 
 /// <summary>
-/// Maps between data models (<see cref="Models.Character"/>) and simulation entities
-/// (<see cref="CharacterEntity"/>). Used when entering or leaving a dungeon.
+/// Maps between data models (<see cref="Models.Character"/>) and simulation entities.
+/// Used when entering or leaving a dungeon.
 /// </summary>
 public static class WorldAdapter
 {
     /// <summary>
-    /// Creates a <see cref="CharacterEntity"/> positioned at the given spawn point
-    /// within the origin segment.
+    /// Creates a <see cref="PlaceholderEntity"/> positioned at the given spawn point
+    /// within the origin segment. Used when a lightweight spatial stand-in is needed.
     /// </summary>
-    public static CharacterEntity CreateEntity(EntityId characterId, float startX, float startY)
+    public static PlaceholderEntity CreateEntity(EntityId characterId, float startX, float startY)
     {
-        return new CharacterEntity(characterId, startX, startY);
+        return new PlaceholderEntity(characterId, startX, startY);
     }
 
     /// <summary>
-    /// Creates a <see cref="CharacterEntity"/> at an explicit universal position.
+    /// Creates a <see cref="PlaceholderEntity"/> at an explicit universal position.
     /// </summary>
-    public static CharacterEntity CreateEntity(EntityId characterId, SpatialCoordinate position)
+    public static PlaceholderEntity CreateEntity(EntityId characterId, SpatialCoordinate position)
     {
-        return new CharacterEntity(characterId, position);
+        return new PlaceholderEntity(characterId, position);
     }
 }

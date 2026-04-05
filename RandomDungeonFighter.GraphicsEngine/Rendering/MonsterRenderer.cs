@@ -6,6 +6,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
@@ -66,16 +68,18 @@ public sealed class MonsterRenderer
     /// <summary>
     /// Ensures a body renderer is loaded for the given species. Call when a new species spawns.
     /// </summary>
-    /// <param name="config">Monster species config.</param>
+    /// <param name="speciesId">Species identifier.</param>
+    /// <param name="spritePrefix">Content path prefix for species sprites.</param>
+    /// <param name="deadSpritePath">Content path for the dead sprite.</param>
     /// <param name="loadTexture">Content loader function (path → Texture2D?).</param>
-    public void EnsureSpeciesLoaded(MonsterConfig config, Func<string, Texture2D?> loadTexture)
+    public void EnsureSpeciesLoaded(string speciesId, string spritePrefix, string deadSpritePath, Func<string, Texture2D?> loadTexture)
     {
-        if (_bodyRenderers.ContainsKey(config.SpeciesId))
+        if (_bodyRenderers.ContainsKey(speciesId))
             return;
 
         var renderer = new CharacterBodyRenderer();
-        // Build species-specific content paths from the config's SpritePrefix
-        var prefix = config.SpritePrefix;
+        // Build species-specific content paths from the SpritePrefix
+        var prefix = spritePrefix;
         renderer.TryLoad(name =>
         {
             // Map generic part names to species-specific paths.
@@ -94,10 +98,73 @@ public sealed class MonsterRenderer
             };
         });
 
-        _bodyRenderers[config.SpeciesId] = renderer;
+        _bodyRenderers[speciesId] = renderer;
 
         // Load dead sprite
-        _deadSprites[config.SpeciesId] = loadTexture(config.DeadSpritePath);
+        _deadSprites[speciesId] = loadTexture(deadSpritePath);
+    }
+
+    /// <summary>
+    /// Ensures a body renderer is loaded for the given species using data-driven
+    /// <see cref="SpeciesDefinition"/> body-part sprite paths. Falls back to
+    /// sprite prefix paths when no SpritePathTemplate is set on parts.
+    /// </summary>
+    /// <param name="speciesId">Species identifier.</param>
+    /// <param name="spritePrefix">Content path prefix for species sprites (fallback).</param>
+    /// <param name="deadSpritePath">Content path for the dead sprite.</param>
+    /// <param name="species">Species definition with body-part sprite templates.</param>
+    /// <param name="loadTexture">Content loader function (path → Texture2D?).</param>
+    public void EnsureSpeciesLoaded(string speciesId, string spritePrefix, string deadSpritePath,
+        SpeciesDefinition species, Func<string, Texture2D?> loadTexture)
+    {
+        if (_bodyRenderers.ContainsKey(speciesId))
+            return;
+
+        var renderer = new CharacterBodyRenderer();
+
+        // Check if any body-part slot has a SpritePathTemplate
+        bool hasDataDrivenPaths = false;
+        foreach (var slot in species.BodyPartSlots)
+        {
+            if (slot.SpritePathTemplate is not null)
+            {
+                hasDataDrivenPaths = true;
+                break;
+            }
+        }
+
+        if (hasDataDrivenPaths)
+        {
+            // Build temporary BodyPartComponents to pass to the data-driven TryLoad
+            var bodyGen = new SpeciesBodyGenerator();
+            var parts = bodyGen.Generate(species, speciesId.GetHashCode());
+            renderer.TryLoad(parts, loadTexture);
+            renderer.SetBodyLayout(parts);
+        }
+        else
+        {
+            // Fall back to SpritePrefix-based loading
+            var prefix = spritePrefix;
+            renderer.TryLoad(name => name switch
+            {
+                "Images/Characters/HeadAndShoulders" => loadTexture($"{prefix}HeadAndShoulders"),
+                "Images/Characters/FrontLeftArm" => loadTexture($"{prefix}FrontLeftArm"),
+                "Images/Characters/FrontRightArm" => loadTexture($"{prefix}FrontRightArm"),
+                "Images/Characters/FrontLeftFoot" => loadTexture($"{prefix}FrontLeftFoot"),
+                "Images/Characters/FrontRightFoot" => loadTexture($"{prefix}FrontRightFoot"),
+                "Images/Characters/RearLeftFoot" => loadTexture($"{prefix}RearLeftFoot"),
+                "Images/Characters/RearRightFoot" => loadTexture($"{prefix}RearRightFoot"),
+                _ => loadTexture(name)
+            });
+
+            // Generate temporary parts for data-driven body layout even with prefix-based textures
+            var bodyGen = new SpeciesBodyGenerator();
+            var parts = bodyGen.Generate(species, speciesId.GetHashCode());
+            renderer.SetBodyLayout(parts);
+        }
+
+        _bodyRenderers[speciesId] = renderer;
+        _deadSprites[speciesId] = loadTexture(deadSpritePath);
     }
 
     /// <summary>
@@ -168,6 +235,10 @@ public sealed class MonsterRenderer
             // Apply this specific monster's walk cycle phase so each animates independently
             _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
             renderer.WalkCyclePhase = walkPhase;
+
+            // Apply wound tints from the monster's body-part wound state
+            if (monster.BodyParts.Count > 0)
+                renderer.SetWoundTints(monster.BodyParts);
 
             renderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
                 weaponTex: weaponTex, weaponScale: 0.6f, swingRotation: swingRot,

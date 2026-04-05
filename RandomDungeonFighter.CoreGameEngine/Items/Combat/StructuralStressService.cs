@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Magic;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
 {
@@ -56,7 +57,7 @@ public StructuralStressService(
             var contact = _impact.SelectActiveContactPart(item, defs, request.ContactSelectionRoll);
 
             // Compute derived stats for damage potential baseline
-            var wielder = new CharacterInstance(request.AttackerCharacterId)
+            var wielder = new MinimalCreatureStats(request.AttackerCharacterId)
             {
                 LifeforceCurrent = request.LifeforceCurrent,
                 LifeforceMax = request.LifeforceMax,

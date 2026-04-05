@@ -11,6 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         PartCategory Category,
         double DefaultWidth,
         double DefaultHeight,
+        double DefaultDepth,
         IReadOnlyList<AnchorAuthoringDef> Anchors,
         SpriteRef? DefaultSprite,
         IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null)
@@ -38,6 +39,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Category: Category,
                 DefaultWidth: DefaultWidth,
                 DefaultHeight: DefaultHeight,
+                DefaultDepth: DefaultDepth,
                 Anchors: anchors,
                 Effects: Array.Empty<EffectBinding>(),
                 DefaultSprite: DefaultSprite,

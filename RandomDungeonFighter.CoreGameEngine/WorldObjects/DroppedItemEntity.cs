@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
     /// by any entity. Implements <see cref="IDamageable"/> with full per-part durability
     /// semantics (design decision D5).
     /// </summary>
-    public sealed class DroppedItemEntity : WorldObjectBase, IDamageable
+    public sealed class DroppedItemEntity : WorldEntity, IDamageable
     {
         /// <summary>
         /// The full item instance (parts, connections, lifecycle state, etc.).

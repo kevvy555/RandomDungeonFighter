@@ -1,5 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 {
@@ -7,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
     {
         AssemblyAnalysisResult Analyze(
             ItemInstance item,
-            CharacterInstance wielder,
+            ICreatureStats wielder,
             IDefinitionStore defs);
     }
 }

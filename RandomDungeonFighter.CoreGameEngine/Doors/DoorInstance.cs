@@ -1,6 +1,7 @@
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using System;
 
 namespace RandomDungeonFighter.CoreGameEngine.Doors;
@@ -100,14 +101,22 @@ public sealed class DoorInstance : IDamageable
     public int StructureId { get; init; }
 
     // ── Position ────────────────────────────────────────────────
-    /// <summary>Absolute tile X of the door's center position.</summary>
-    public long AbsX { get; init; }
+    /// <summary>
+    /// Universal position of the door's centre tile.
+    /// AbsX, AbsY, AbsZ are convenience accessors over the segment address components.
+    /// Doors use <see cref="SegmentAddress"/> for the absolute tile address and
+    /// <see cref="LocalPosition.Zero"/> as the local offset.
+    /// </summary>
+    public SpatialCoordinate Position { get; init; } = SpatialCoordinate.None;
 
-    /// <summary>Absolute tile Y of the door's center position.</summary>
-    public long AbsY { get; init; }
+    /// <summary>Absolute tile X of the door's center position (delegates to <see cref="Position"/>).</summary>
+    public long AbsX => Position.Segment.SegX;
 
-    /// <summary>Absolute Z level.</summary>
-    public long AbsZ { get; init; }
+    /// <summary>Absolute tile Y of the door's center position (delegates to <see cref="Position"/>).</summary>
+    public long AbsY => Position.Segment.SegY;
+
+    /// <summary>Absolute Z level (delegates to <see cref="Position"/>).</summary>
+    public long AbsZ => Position.Segment.SegZ;
 
     /// <summary>Width of this door leaf in tiles.</summary>
     public int Width { get; init; }

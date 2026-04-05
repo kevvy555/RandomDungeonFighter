@@ -44,7 +44,7 @@ public sealed class DungeonContentProvider : ISegmentContentProvider
             for (var ry = 0; ry < rockSize; ry++)
             for (var rx = 0; rx < rockSize; rx++)
                 rockTileMap.Tiles[ry][rx] = TileType.Wall;
-            var rockPlayer = new CharacterEntity(_characterId, 0f, 0f);
+            var rockPlayer = new PlaceholderEntity(_characterId, 0f, 0f);
             var rockWorld = new SegmentWorld(rockMap, rockPlayer);
             return SegmentContent.CreateSimple(rockMap, rockTileMap, rockWorld, segment.DerivedSeed);
         }

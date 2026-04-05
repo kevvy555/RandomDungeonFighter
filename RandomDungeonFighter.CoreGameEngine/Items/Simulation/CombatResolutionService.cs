@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
@@ -285,7 +286,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 
         private ItemInstance ResolveWeaponSide(
             ItemInstance weapon,
-            CharacterInstance attacker,
+            ICreatureStats attacker,
             EntityId contactPartId,
             double strikeIntensity,
             double targetHardness,
