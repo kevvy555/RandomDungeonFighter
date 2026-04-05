@@ -175,6 +175,7 @@ namespace RandomDungeonFighter.GraphicsEngine
             Window.AllowUserResizing = true;
             IsMouseVisible = true;
 
+            SetBorderlessFullscreen(true);
             GoToMainMenu();
         }
 

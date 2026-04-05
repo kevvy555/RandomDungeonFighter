@@ -79,6 +79,8 @@ The dungeon theme shall be available to gameplay systems for:
 Each generated dungeon shall have a dungeon-level difficulty value assigned to it.
 
 This difficulty shall be separate from level depth and shall represent the overall difficulty of the dungeon.
+However a dungeon with a higher depth may have a higher difficulty value, but this is not guaranteed. 
+The difficulty value may be influenced by other factors such as theme, random variation.
 
 The difficulty value shall be available to gameplay systems for:
 
@@ -113,15 +115,8 @@ The game shall assign a gameplay role to generated rooms after geometric generat
 
 For MVP, the system shall support the following room roles:
 
-- Entrance
 - Standard
 - Boss
-
-## 4.5 Entrance Room Requirement
-
-Each dungeon shall contain exactly one entrance room.
-
-The entrance room shall be identifiable by gameplay systems and the HUD.
 
 ## 4.6 Boss Room Requirement
 
@@ -129,7 +124,6 @@ Each dungeon shall contain exactly one boss room.
 
 The boss room shall be identifiable by gameplay systems and objective systems.
 
-The boss room shall not be the same room as the entrance room.
 
 ## 4.7 Standard Room Requirement
 
@@ -142,7 +136,6 @@ Each room shall have a stable identity that can be referenced by scenario, spawn
 ### Phase 2 Success Criteria
 
 - Every room has a role.
-- Exactly one room is marked as Entrance.
 - Exactly one room is marked as Boss.
 - The boss room can be referenced as the objective location.
 
@@ -162,6 +155,7 @@ Each dungeon objective shall track its current state.
 
 For MVP, the system shall support at minimum:
 
+- Not Started
 - In Progress
 - Completed
 
@@ -178,6 +172,7 @@ The active objective shall expose player-facing text describing the goal.
 For MVP, this text shall clearly communicate the kill-boss objective in theme-appropriate form, such as:
 
 - Kill the Orc Chieftain
+
 
 ## 4.13 One Active Objective
 
@@ -201,6 +196,9 @@ For MVP, the system shall support:
 - Normal
 - Boss
 
+4.15.1 Bosses will always have a uniquely generated orc type name with three parts.
+4.15.2 Any monster in a dungeon should be given a unique name with just 1 part.
+
 ## 4.15 Boss Spawn Requirement
 
 The boss room shall contain exactly one boss-tier monster.
@@ -218,6 +216,7 @@ For MVP, this distinction shall require:
 - boss-tier classification
 - stronger combat capability than normal monsters
 - unique or clearly differentiated display name
+- Is physically larger than normal monsters by at least 25%
 
 ## 4.18 Non-Boss Room Spawning
 
@@ -246,7 +245,7 @@ When the boss monster is defeated:
 
 When the objective completes, the game shall notify the player with clear completion feedback.
 
-This feedback shall be visible and unambiguous.
+This feedback will be in the form of text "Dungeon Completed!" in the middle of the screen in large green font for 5 seconds and then fade away.
 
 ## 4.22 Single Completion
 
@@ -257,6 +256,11 @@ Further monster deaths or repeated checks shall not re-trigger completion effect
 ## 4.23 Completion Persistence in Session
 
 Once completed, the dungeon objective shall remain completed for the current gameplay session.
+
+There will be a objective for every dungeon that is generated in the dungeongeneration scene
+For MVP the objective will always be to kill the orc boss for each dungeon
+The completion of the objective must be tracked per dungeon, so that if the player enters multiple dungeons in one session, the completion of one dungeon does not affect the completion state of another dungeon.
+
 
 ### Phase 5 Success Criteria
 
@@ -302,19 +306,22 @@ The player shall be able to determine from the game UI:
 - The player can always see whether the objective is completed.
 - The dungeon no longer feels goal-less.
 
+The dungeon and objective HUD shall be displayed in a rectangle box at the top of the dungeon game screen with a transparent 50% black background and a green border outline.
+It will have a title of Dungeon Info at the top of the box and then the objectives and dungeon info text below.
+
+
+
 # Phase 7 — Reward Outcome Requirements
 
 ## 4.28 Completion Outcome
 
-Completing the dungeon objective shall produce a reward or completion outcome.
+Completing the dungeon objective shall produce a reward.
 
-For MVP, this may be simple, but it must exist.
+The reward will be a random amount of ingots in KG from the materials availiable called ingots.
+The amount of ingots rewarded will be determined by the difficulty of the dungeon, with higher difficulty dungeons yielding more ingots.
+There will always be a random variation of both material types and weight in kg received.
+The reward will be in the bosses material storage and as soon as the boss is killed the reward will drop onto the room floor, in the same place as the boss is.
 
-Acceptable MVP examples include:
-
-- a boss reward drop
-- a completion reward grant
-- a marked completed dungeon state visible to the player
 
 ## 4.29 Reward Separation
 
@@ -326,11 +333,17 @@ The completion reward shall not be granted as a result of entering the objective
 
 The reward/completion outcome shall be structured so that future versions can expand it into:
 
-- chest rewards
-- dungeon clear rewards
-- unlock systems
-- extraction rewards
-- quest progression rewards
+- unlocking doors
+- unlocking furniture
+
+Which should be considered in the design but are not required for MVP.
+
+4.30 Dungeon completion record
+
+The hero shall have a list of completed dungeons that is updated when a dungeon is completed, stored against the character as a simple text.
+The list will also store the date and time of completion for each dungeon, as well as the difficulty level of the completed dungeon.
+The list will also the name and strength of the boss that was defeated in the completed dungeon.
+
 
 ### Phase 7 Success Criteria
 
@@ -385,7 +398,6 @@ For MVP, the playable content baseline shall be limited to:
 
 ### 6.2 Room Roles
 
-- Entrance
 - Standard
 - Boss
 

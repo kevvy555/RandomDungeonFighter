@@ -70,7 +70,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
 
         private void SetupUI()
         {
-            var ui = CreateMenuUi(_forgeAtlas, fontIndex: 2, renderLayer: 999);
+            var ui = CreateMenuUi(_forgeAtlas, fontIndex: 0, renderLayer: 999);
             var stage = ui.Stage;
             var buttonStyle = ui.ButtonStyle;
 
@@ -88,44 +88,50 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             table.Add(backgroundContainer);
             table.Row();
 
-            // Pad(7.5f) gives ~25% less height than the old Pad(10)
-            const float btnPad = 7.5f;
-            const float rowGap = 15f;
+            const float btnPad = 0f;
+            const float rowGap = 2f;
 
             if (_hasSaveGame)
             {
                 var continueButton = new AtlasTextButton("Continue", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+                continueButton.SetTextPadding(24f, 0f);
                 continueButton.OnClicked += _ => _continue();
                 backgroundContainer.Add(continueButton).Center().Pad(btnPad).Fill(false);
                 backgroundContainer.Row().SetPadTop(rowGap);
             }
 
             var singlePlayerButton = new AtlasTextButton("New Single Player Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            singlePlayerButton.SetTextPadding(24f, 0f);
             singlePlayerButton.OnClicked += _ => _startSinglePlayer();
             backgroundContainer.Add(singlePlayerButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             var multiplayerButton = new AtlasTextButton("New Multiplayer Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            multiplayerButton.SetTextPadding(24f, 0f);
             multiplayerButton.OnClicked += _ => _startMultiplayer();
             backgroundContainer.Add(multiplayerButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             var characterButton = new AtlasTextButton("Create/Select Character", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            characterButton.SetTextPadding(24f, 0f);
             characterButton.OnClicked += _ => _createSelectCharacter();
             backgroundContainer.Add(characterButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             var settingsButton = new AtlasTextButton("Settings", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            settingsButton.SetTextPadding(24f, 0f);
             settingsButton.OnClicked += _ => _openSettings();
             backgroundContainer.Add(settingsButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             var controlTestingButton = new AtlasTextButton("Control Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            controlTestingButton.SetTextPadding(24f, 0f);
             controlTestingButton.OnClicked += _ => _openControlTesting();
             backgroundContainer.Add(controlTestingButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            quitButton.SetTextPadding(24f, 0f);
             quitButton.OnClicked += _ => _quit();
             backgroundContainer.Add(quitButton).Center().Pad(btnPad).Fill(false);
 
