@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -26,6 +27,7 @@ public sealed class MonsterSpawner
     private readonly MonsterWeaponGenerator? _weaponGen;
     private readonly Random _rng;
     private readonly SpeciesBodyGenerator _bodyGenerator = new();
+    private readonly HashSet<string> _usedMonsterNames = new();
 
     public MonsterSpawner(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null,
@@ -46,11 +48,13 @@ public sealed class MonsterSpawner
     /// Spawns monsters for a given dungeon level using the budget system.
     /// Allocates desired counts per room/corridor first, then fills within budget.
     /// </summary>
+    /// <param name="excludeRoomId">Optional room ID to exclude from spawning (e.g. boss room).</param>
     public List<MonsterInstance> SpawnForLevel(
         IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms,
         IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors,
         int depthLevel,
-        IReadOnlyList<MonsterInstance> existingMonsters)
+        IReadOnlyList<MonsterInstance> existingMonsters,
+        int? excludeRoomId = null)
     {
         var spawned = new List<MonsterInstance>();
 
@@ -76,6 +80,7 @@ public sealed class MonsterSpawner
         foreach (var room in rooms)
         {
             if (room.LevelIndex != depthLevel) continue;
+            if (excludeRoomId.HasValue && room.Id == excludeRoomId.Value) continue;
             var count = _rng.Next(0, _maxMonstersPerRoom + 1); // 0–max
             if (count > 0) roomAllocations.Add((room, count));
         }
@@ -96,7 +101,7 @@ public sealed class MonsterSpawner
                 var speciesId = PickSpecies(depthLevel, speciesCounts);
                 if (speciesId is null) break;
 
-                var monster = CreateMonster(speciesId, depthLevel,
+                var monster = CreateMonster(speciesId, depthLevel, room.DungeonIndex,
                     room.CenterAbsX, room.CenterAbsY, Math.Max(1, room.RadiusTiles - 1),
                     isCorridorSpawn: false, room);
 
@@ -136,7 +141,7 @@ public sealed class MonsterSpawner
                     cy = corridor.StartAbsY + (float)(_rng.NextDouble() - 0.5) * corridor.Width;
                 }
 
-                var monster = CreateMonster(speciesId, depthLevel,
+                var monster = CreateMonster(speciesId, depthLevel, corridor.DungeonIndex,
                     (long)cx, (long)cy, spreadRadius: 0,
                     isCorridorSpawn: true, originRoom: null);
 
@@ -199,7 +204,7 @@ public sealed class MonsterSpawner
     }
 
     /// <summary>Creates a monster instance with randomized health and depth-scaled stats.</summary>
-    private MonsterInstance CreateMonster(string speciesId, int depthLevel,
+    private MonsterInstance CreateMonster(string speciesId, int depthLevel, int dungeonIndex,
         long centerX, long centerY, int spreadRadius,
         bool isCorridorSpawn, SphereDungeonLayout.RoomInfo? originRoom)
     {
@@ -226,6 +231,7 @@ public sealed class MonsterSpawner
             X = centerX + offsetX,
             Y = centerY + offsetY,
             DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
             FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
             // Character base fields
             Kind = CharacterKind.Monster,
@@ -273,7 +279,117 @@ public sealed class MonsterSpawner
         var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
         monster.SetBodyParts(bodyParts);
 
+        // Set species-specific blood colour (green for orcs)
+        if (speciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
+            monster.Blood.BloodColorPacked = 0x00FF00FF;
+
+        // Derive collision radius from the widest body part (torso)
+        monster.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
+
+        // Override display name with a unique 1-part orc name
+        var uniqueName = OrcNameGenerator.GenerateMonsterName(_rng, _usedMonsterNames);
+        monster.Name = uniqueName;
+
         return monster;
+    }
+
+    /// <summary>
+    /// Spawns a boss-tier monster at the centre of the given boss room.
+    /// Uses the <c>orc_boss</c> species with larger body parts and higher stats.
+    /// </summary>
+    public MonsterInstance SpawnBoss(
+        SphereDungeonLayout.RoomInfo bossRoom,
+        int depthLevel,
+        string bossName)
+    {
+        const string bossSpeciesId = "orc_boss";
+        var speciesDef = _speciesStore.GetSpecies(bossSpeciesId);
+        var spawnProfile = _speciesStore.GetSpawnProfile(bossSpeciesId);
+        var combatProfile = _speciesStore.GetCombatProfile(bossSpeciesId);
+
+        var health = (float)(spawnProfile.BaseHealth + _rng.NextDouble() * spawnProfile.BaseHealth * 0.2);
+
+        var scaledStatMin = spawnProfile.BaseStatMin + (int)(depthLevel * spawnProfile.StatScalePerLevel);
+        var scaledStatMax = Math.Max(scaledStatMin, spawnProfile.BaseStatMax + (int)(depthLevel * spawnProfile.StatScalePerLevel));
+        var strength = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+        var dexterity = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+        var intelligence = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
+
+        var boss = new MonsterInstance
+        {
+            SpeciesId = bossSpeciesId,
+            MonsterTier = MonsterTier.Boss,
+            X = bossRoom.CenterAbsX,
+            Y = bossRoom.CenterAbsY,
+            DepthLevel = depthLevel,
+            FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
+            Kind = CharacterKind.Monster,
+            Name = bossName,
+            Health = health,
+            MaxHealth = health,
+            BaseDamage = (float)combatProfile.BaseDamage,
+            VisionRange = combatProfile.VisionRange,
+            VisionArcDegrees = combatProfile.VisionArcDegrees,
+            BodyMaterialId = speciesDef.DefaultBodyMaterialId,
+            HealthRegenPerSecond = spawnProfile.HealthRegenPerSecond,
+            Strength = strength,
+            Dexterity = dexterity,
+            Intelligence = intelligence,
+            StaminaCurrent = spawnProfile.BaseStamina,
+            StaminaMax = spawnProfile.BaseStamina,
+            StaminaRegenPerSecond = spawnProfile.StaminaRegenPerSecond,
+            IsCorridorSpawn = false,
+            OriginRoomCenterX = bossRoom.CenterAbsX,
+            OriginRoomCenterY = bossRoom.CenterAbsY,
+            OriginRoomRadius = bossRoom.RadiusTiles,
+            State = MonsterState.Alive,
+            Behavior = AiBehavior.Wander,
+            Tier = SimulationTier.Dormant,
+            SpeedTilesPerSecond = spawnProfile.SpeedTilesPerSecond,
+            AttackCooldownDuration = combatProfile.AttackCooldown,
+            AttackRange = combatProfile.AttackRange,
+            SpritePrefix = spawnProfile.SpritePrefix,
+            DeadSpritePath = spawnProfile.DeadSpritePath,
+            LootMaterialId = combatProfile.LootMaterialId,
+            LootCount = combatProfile.LootCount,
+            CollisionRadius = spawnProfile.CollisionRadius,
+        };
+
+        var bodySeed = _rng.Next();
+        Func<DefinitionId, double>? densityResolver = null;
+        if (_defs is not null)
+            densityResolver = matId => _defs.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
+
+        var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
+        boss.SetBodyParts(bodyParts);
+
+        // Boss orcs bleed green
+        boss.Blood.BloodColorPacked = 0x00FF00FF;
+
+        boss.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
+
+        boss.DungeonIndex = bossRoom.DungeonIndex;
+        boss.ResolveSurfaceHardness(_defs);
+        _weaponGen?.GenerateAndEquip(boss);
+
+        return boss;
+    }
+
+    /// <summary>
+    /// Computes a collision radius from generated body parts by finding the widest torso
+    /// and using half its width. Falls back to the species profile value if no torso exists.
+    /// </summary>
+    private static float ComputeCollisionRadiusFromBody(
+        List<BodyPartComponent> bodyParts, float fallback)
+    {
+        double maxTorsoWidth = 0.0;
+        foreach (var part in bodyParts)
+        {
+            if (part.PartType == BodyPartType.Torso && part.Width > maxTorsoWidth)
+                maxTorsoWidth = part.Width;
+        }
+
+        return maxTorsoWidth > 0.0 ? (float)(maxTorsoWidth / 2.0) : fallback;
     }
 
     /// <summary>Computes placement cost for budget tracking.</summary>

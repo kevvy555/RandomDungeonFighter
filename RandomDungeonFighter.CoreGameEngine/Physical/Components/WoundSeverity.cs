@@ -9,5 +9,6 @@ public enum WoundSeverity
     None = 0,
     Scratch = 1,
     Cut = 2,
-    DeepWound = 3
+    DeepWound = 3,
+    Severed = 4
 }

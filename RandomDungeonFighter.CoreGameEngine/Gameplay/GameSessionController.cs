@@ -78,8 +78,20 @@ public sealed class GameSessionController
     private const double SpaceEntryGracePeriod = 2.0; // seconds after entering space before re-entry can trigger
     private const double EscapeVelocityMultiplier = 0.5; // outward velocity given on space entry (segment-units/sec)
 
-    // Voxel HP tracking for multi-hit mining
-    private readonly System.Collections.Generic.Dictionary<(long, long, long), double> _voxelHp = new();
+    // Voxel HP tracking for multi-hit mining: current HP and max HP per voxel
+    private readonly System.Collections.Generic.Dictionary<(long, long, long), (double Current, double Max)> _voxelHp = new();
+
+    /// <summary>
+    /// Returns the remaining HP fraction (0.0–1.0) for the voxel at the given absolute
+    /// coordinates. Returns 1.0 if the voxel has never been hit or is not tracked.
+    /// </summary>
+    public double GetVoxelHpFraction(long absX, long absY, long absZ)
+    {
+        var key = (absX, absY, absZ);
+        if (!_voxelHp.TryGetValue(key, out var entry) || entry.Max <= 0)
+            return 1.0;
+        return System.Math.Clamp(entry.Current / entry.Max, 0.0, 1.0);
+    }
 
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
@@ -152,6 +164,23 @@ public sealed class GameSessionController
 
     /// <summary>True when the player is underground inside a sphere (cross-section mining view).</summary>
     public bool IsUndergroundMode => _undergroundMode;
+
+    /// <summary>
+    /// True when the player is underground and standing on a dungeon entrance tile
+    /// (JunctionEntrance). Used by the UI to show a "Leave Dungeon" prompt.
+    /// </summary>
+    public bool IsOnDungeonEntrance
+    {
+        get
+        {
+            if (!_undergroundMode) return false;
+            var map = World.Map;
+            var px = (int)MathF.Floor(World.Player.X);
+            var py = (int)MathF.Floor(World.Player.Y);
+            if (px < 0 || py < 0 || px >= map.Width || py >= map.Height) return false;
+            return (VoxelTileType)map.AtType(px, py) == VoxelTileType.JunctionEntrance;
+        }
+    }
 
     /// <summary>
     /// Current underground Z level relative to the sphere centre (0 = centre of planet,
@@ -1300,6 +1329,11 @@ public sealed class GameSessionController
             return false;
         }
 
+        // Auto-select the nearest surface entry when the player presses F without
+        // having cycled to a specific entry (e.g. on first dungeon descent).
+        if (_currentSurfaceEntryIndex < 0 && digState.SurfaceEntryPositions.Count > 0)
+            _currentSurfaceEntryIndex = FindNearestSurfaceEntryIndex(digState, sphere);
+
         var entry = ComputeInwardEntryPoint(sphere);
         if (entry is null) return false;
 
@@ -1334,6 +1368,38 @@ public sealed class GameSessionController
         // the correctly Z-sliced neighbour maps with raw (un-sliced) content.
         ApplyZSlice();
         return true;
+    }
+
+    /// <summary>
+    /// Returns the index into <see cref="CelestialBodyState.SurfaceEntryPositions"/> of the
+    /// entry closest to the player's current spherical surface position.
+    /// Falls back to 0 when the list is empty.
+    /// </summary>
+    private int FindNearestSurfaceEntryIndex(CelestialBodyState digState, SphereRegionShape sphere)
+    {
+        var entries = digState.SurfaceEntryPositions;
+        if (entries.Count == 0) return 0;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+
+        // Player's current 3D world position on the sphere surface
+        var px = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var py = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var pz = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+
+        var bestIdx = 0;
+        var bestDist = double.MaxValue;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            var dx = e.AbsX * tileUnit - px;
+            var dy = e.AbsY * tileUnit - py;
+            var dz = e.AbsZ * tileUnit - pz;
+            var d = dx * dx + dy * dy + dz * dz;
+            if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        return bestIdx;
     }
 
     /// <summary>
@@ -2136,21 +2202,21 @@ public sealed class GameSessionController
         if (damage > 0 && oreResistance > 0)
         {
             var key = (absX, absY, absZ);
-            if (!_voxelHp.TryGetValue(key, out var hp))
-                hp = oreResistance;
+            if (!_voxelHp.TryGetValue(key, out var entry))
+                entry = (oreResistance, oreResistance);
 
-            var dealt = Math.Min(damage, hp);
+            var dealt = Math.Min(damage, entry.Current);
             var fraction = dealt / oreResistance;
             var voxelVolume = tileSize * tileSize * tileSize;
             var removedVolume = fraction * voxelVolume;
 
-            hp -= dealt;
-            if (hp > 0)
+            var remaining = entry.Current - dealt;
+            if (remaining > 0)
             {
-                _voxelHp[key] = hp;
-                DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={hp:F1}");
+                _voxelHp[key] = (remaining, entry.Max);
+                DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={remaining:F1}");
                 return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                    VoxelBroken: false, RemainingHp: hp, RemovedVolume: removedVolume);
+                    VoxelBroken: false, RemainingHp: remaining, RemovedVolume: removedVolume);
             }
 
             _voxelHp.Remove(key);
@@ -2252,21 +2318,21 @@ public sealed class GameSessionController
         if (damage > 0 && oreResistance > 0)
         {
             var key = (absX, absY, absZ);
-            if (!_voxelHp.TryGetValue(key, out var hp))
-                hp = oreResistance;
+            if (!_voxelHp.TryGetValue(key, out var entry))
+                entry = (oreResistance, oreResistance);
 
-            var dealt = Math.Min(damage, hp);
+            var dealt = Math.Min(damage, entry.Current);
             var fraction = dealt / oreResistance;
             var voxelVolume = tileUnit * tileUnit * tileUnit;
             var removedVolume = fraction * voxelVolume;
 
-            hp -= dealt;
-            if (hp > 0)
+            var remaining = entry.Current - dealt;
+            if (remaining > 0)
             {
-                _voxelHp[key] = hp;
-                DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={hp:F1}");
+                _voxelHp[key] = (remaining, entry.Max);
+                DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={remaining:F1}");
                 return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                    VoxelBroken: false, RemainingHp: hp, RemovedVolume: removedVolume);
+                    VoxelBroken: false, RemainingHp: remaining, RemovedVolume: removedVolume);
             }
 
             _voxelHp.Remove(key);
@@ -2290,6 +2356,221 @@ public sealed class GameSessionController
         DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
             VoxelBroken: true, RemainingHp: 0, RemovedVolume: fullVoxelVolume);
+    }
+
+    /// <summary>
+    /// Resolves which dungeon a surface entry tile belongs to by converting the
+    /// screen tile to sphere grid coordinates and matching against
+    /// <see cref="CelestialBodyState.SurfaceEntryPositions"/>.
+    /// Returns the dungeon index, or -1 if no entry matches.
+    /// </summary>
+    public int ResolveSurfaceEntryDungeonIndex(int screenTileX, int screenTileY)
+    {
+        if (!_surfaceMode) return -1;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return -1;
+
+        var digState = CurrentDigState;
+        if (digState is null) return -1;
+
+        var size = Session.Config.SegmentSizeTiles;
+        var tileUnit = 1.0 / size;
+        var R = sphere.Radius;
+        var centerInt = size / 2;
+        var angStep = tileUnit / R;
+
+        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
+        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
+        var gridPhi = playerGridPhi + (screenTileX - centerInt);
+        var gridTheta = playerGridTheta + (screenTileY - centerInt);
+
+        if (!digState.IsSurfaceEntry(gridPhi, gridTheta))
+            return -1;
+
+        // Convert grid coords to 3D voxel position (same as TryDigSurfaceTile)
+        var tilePhi = (gridPhi + 0.5) * angStep;
+        var tileTheta = (gridTheta + 0.5) * angStep;
+        var sinTT = Math.Sin(tileTheta);
+        double sx = sinTT * Math.Cos(tilePhi);
+        double sy = sinTT * Math.Sin(tilePhi);
+        double sz = Math.Cos(tileTheta);
+
+        var surfX = sphere.CenterX + R * sx;
+        var surfY = sphere.CenterY + R * sy;
+        var surfZ = sphere.CenterZ + R * sz;
+        var worldX = surfX - sx * tileUnit;
+        var worldY = surfY - sy * tileUnit;
+        var worldZ = surfZ - sz * tileUnit;
+
+        var segX = (long)Math.Floor(worldX);
+        var segY = (long)Math.Floor(worldY);
+        var absX = segX * size + (int)((worldX - segX) * size);
+        var absY = segY * size + (int)((worldY - segY) * size);
+        var absZ = (long)Math.Round(worldZ * size);
+
+        // Match against entry positions by proximity (entries store absolute voxel coords)
+        var entries = digState.SurfaceEntryPositions;
+        var bestDist = long.MaxValue;
+        var bestIdx = -1;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            var dx = e.AbsX - absX;
+            var dy = e.AbsY - absY;
+            var dz = e.AbsZ - absZ;
+            var d = dx * dx + dy * dy + dz * dz;
+            if (d < bestDist)
+            {
+                bestDist = d;
+                bestIdx = i;
+            }
+        }
+
+        // Accept matches within a small tolerance (entries may be off by a voxel)
+        if (bestIdx >= 0 && bestDist <= 9)
+            return entries[bestIdx].DungeonIndex;
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Teleports the player to the surface entry matching the given dungeon index
+    /// without entering underground. Used by the dungeon browser panel.
+    /// </summary>
+    public bool TeleportToDungeonSurface(int dungeonIndex)
+    {
+        if (!_surfaceMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var entries = digState.SurfaceEntryPositions;
+        var entryIdx = -1;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].DungeonIndex == dungeonIndex)
+            {
+                entryIdx = i;
+                break;
+            }
+        }
+
+        if (entryIdx < 0) return false;
+
+        _currentSurfaceEntryIndex = entryIdx;
+        var entry = entries[entryIdx];
+        var targetTheta = entry.Theta;
+        var targetPhi = entry.Phi;
+        if (targetPhi < 0) targetPhi += 2 * Math.PI;
+
+        var deltaPhi = targetPhi - _spherePhi;
+        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
+        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
+        _unwrappedPhi += deltaPhi;
+        _unwrappedTheta += (targetTheta - _sphereTheta);
+
+        _sphereTheta = targetTheta;
+        _spherePhi = targetPhi;
+
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        var newSegAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        var prevSegAddr = World.Player.Position.Segment;
+        if (newSegAddr != prevSegAddr)
+            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        else
+            ApplySurfaceProjection(sphere);
+
+        var size = Session.Config.SegmentSizeTiles;
+        var half = (float)(size / 2);
+        World.Player.Position = new SpatialCoordinate(
+            World.Player.Position.Segment,
+            new LocalPosition(half + _surfaceFracPhi, half + _surfaceFracTheta, 0f));
+
+        DebugLog.Log($"[TELEPORT] Teleported to dungeon {dungeonIndex} surface entry");
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the active surface entry to the one matching the given dungeon index,
+    /// then transitions from surface mode into underground mode.
+    /// Returns true if the transition succeeded.
+    /// </summary>
+    public bool EnterDungeonByIndex(int dungeonIndex)
+    {
+        if (!_surfaceMode) return false;
+
+        var sphere = FindSphereShape();
+        if (sphere is null) return false;
+
+        var digState = CurrentDigState;
+        if (digState is null) return false;
+
+        var entries = digState.SurfaceEntryPositions;
+        var entryIdx = -1;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].DungeonIndex == dungeonIndex)
+            {
+                entryIdx = i;
+                break;
+            }
+        }
+
+        if (entryIdx < 0) return false;
+
+        // Teleport to the entry on the surface first (same as CycleSurfaceEntry)
+        _currentSurfaceEntryIndex = entryIdx;
+        var entry = entries[entryIdx];
+        var targetTheta = entry.Theta;
+        var targetPhi = entry.Phi;
+        if (targetPhi < 0) targetPhi += 2 * Math.PI;
+
+        var deltaPhi = targetPhi - _spherePhi;
+        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
+        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
+        _unwrappedPhi += deltaPhi;
+        _unwrappedTheta += (targetTheta - _sphereTheta);
+
+        _sphereTheta = targetTheta;
+        _spherePhi = targetPhi;
+
+        // Compute 3D world position and update segment (matching CycleSurfaceEntry)
+        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
+        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
+        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
+        _zSliceZ = worldZ;
+
+        var newSegAddr = new SegmentAddress(
+            (long)Math.Floor(worldX),
+            (long)Math.Floor(worldY),
+            (long)Math.Floor(worldZ));
+
+        var prevSegAddr = World.Player.Position.Segment;
+        if (newSegAddr != prevSegAddr)
+            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        else
+            ApplySurfaceProjection(sphere);
+
+        var size = Session.Config.SegmentSizeTiles;
+        var half = (float)(size / 2);
+        World.Player.Position = new SpatialCoordinate(
+            World.Player.Position.Segment,
+            new LocalPosition(half + _surfaceFracPhi, half + _surfaceFracTheta, 0f));
+
+        // Now enter underground
+        return EnterUnderground();
     }
 
     // ??????????????????????????????????????????????????????????????

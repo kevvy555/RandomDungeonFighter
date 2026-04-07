@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -34,4 +35,7 @@ public class Character : CreatureEntity
 {
     // Character-specific properties not in CreatureEntity
     public float HealthRegenPerSecond { get; set; } = 1f;
+
+    /// <summary>Completed dungeon records for this character (persisted in save game).</summary>
+    public List<DungeonCompletionRecord> CompletedDungeons { get; } = new();
 }

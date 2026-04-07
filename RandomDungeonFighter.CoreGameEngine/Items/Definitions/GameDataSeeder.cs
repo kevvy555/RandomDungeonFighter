@@ -517,7 +517,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_flesh"),
                     DisplayName: "Flesh",
                     BaseProps: new MaterialProps(
-                        Density: 1.0, StructuralStrength: 0.1, Durability: 0.3, Flexibility: 0.8,
+                        Density: 1050.0, StructuralStrength: 0.1, Durability: 0.3, Flexibility: 0.8,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 2.0),
                     Category: MaterialCategory.Organic),
 

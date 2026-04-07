@@ -360,6 +360,7 @@ public sealed class DungeonLevelGenerator
 
         _stairPlaced = true;
         var next = nextLevel.Value;
+        _layout.Levels.Add(next);
 
         // Carve the staircase between this level and the next
         var upperZ = Math.Max(_level.AbsZ, next.AbsZ);
@@ -566,7 +567,7 @@ public sealed class DungeonLevelGenerator
             var room = new PlacedRoom(id, _level.Index, _dungeonIndex, cx, cy, halfW, halfH, shape, RoomType.Normal, polyVerts, footprint);
             _rooms.Add(room);
             _roomCount++;
-            _layout.Rooms.Add(new SphereDungeonLayout.RoomInfo(_level.Index, cx, cy, Math.Max(halfW, halfH), layoutShape, _dungeonIndex));
+            _layout.Rooms.Add(new SphereDungeonLayout.RoomInfo(id, _level.Index, cx, cy, Math.Max(halfW, halfH), layoutShape, _dungeonIndex));
             _digState.RegisterStructure(id, new StructureDisplayInfo("Room", [
                 ("Dungeon Index", $"{_dungeonIndex}"),
                 ("Level Index", $"{_level.Index}"),

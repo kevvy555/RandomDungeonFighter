@@ -75,6 +75,11 @@ public sealed class GameSession
     public Dictionary<Guid, CelestialBodyState> SphereDigStates { get; } = [];
 
     /// <summary>
+    /// Dungeon scenario data keyed by <c>DungeonIndex</c>. Populated after dungeon generation.
+    /// </summary>
+    public Dictionary<int, DungeonScenario> DungeonScenarios { get; } = new();
+
+    /// <summary>
     /// Snapshot of <see cref="GameSessionController"/> mode/position state.
     /// Populated just before leaving the gameplay scene so the controller
     /// can be reconstructed at the same position when the scene is re-entered.
@@ -670,6 +675,7 @@ public sealed class GameSession
         // Generate dungeons inside each celestial body sphere and collect the dig states
         var allBodies = new[] { body1, body2, body3, body4, body5, body6 };
         var digStates = new Dictionary<Guid, CelestialBodyState>();
+        var allScenarios = new Dictionary<int, DungeonScenario>();
         foreach (var body in allBodies)
         {
             if (body.Shape is SphereRegionShape bodyShape)
@@ -677,6 +683,15 @@ public sealed class GameSession
                 var dungeonResult = SphereDungeonGenerator.Generate(
                     bodyShape, config, config.SegmentSizeTiles, body.DerivedSeed);
                 digStates[body.Id] = dungeonResult.DigState;
+
+                // Build dungeon scenarios from the generated layout
+                if (dungeonResult.Layout.Dungeons.Count > 0)
+                {
+                    var scenarios = DungeonScenarioBuilder.BuildScenarios(
+                        dungeonResult.Layout, body.DerivedSeed);
+                    foreach (var kvp in scenarios)
+                        allScenarios[kvp.Key] = kvp.Value;
+                }
             }
             else
             {
@@ -717,6 +732,9 @@ public sealed class GameSession
 
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
+
+        foreach (var (index, scenario) in allScenarios)
+            session.DungeonScenarios[index] = scenario;
 
         return session;
     }

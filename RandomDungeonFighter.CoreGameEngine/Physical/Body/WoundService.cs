@@ -27,8 +27,9 @@ public sealed class WoundResult
 /// Applies wound effects to body parts based on damage amount relative to part mass.
 /// <para>
 /// Severity thresholds (fraction of part mass):
-/// &lt; 10% → Scratch, 10–30% → Cut, &gt; 30% → DeepWound.
-/// A hit on an already-wounded part escalates severity by one level (capped at DeepWound).
+/// &lt; 10% → Scratch, 10–30% → Cut, &gt; 30% → DeepWound, &gt; 200% → Severed.
+/// A hit on an already-wounded part escalates severity by one level.
+/// Two consecutive DeepWound-level hits on the same part will sever it.
 /// </para>
 /// </summary>
 public sealed class WoundService
@@ -39,16 +40,33 @@ public sealed class WoundService
     /// <summary>Damage as fraction of part mass below which it's a cut (above scratch).</summary>
     public const double CutThreshold = 0.30;
 
+    /// <summary>Damage as fraction of part mass at or above which the limb is severed outright.</summary>
+    public const double SeveredThreshold = 2.00;
+
     /// <summary>
     /// Applies a wound to the given body part based on the damage amount.
     /// Severity is determined by damage as a fraction of the part's mass.
     /// Existing wounds escalate: a Cut on a Scratched part becomes a Cut;
     /// a Scratch on a Cut part becomes a DeepWound.
+    /// A massive single hit (≥ 200% of part mass) severs the limb outright.
+    /// Two consecutive DeepWound-level hits on the same part also sever it.
     /// </summary>
     public WoundResult ApplyWound(BodyPartComponent part, double damageAmount)
     {
         var previous = part.CurrentWound;
         var partMass = part.Mass;
+
+        // Already severed — no further wound escalation possible
+        if (previous == WoundSeverity.Severed)
+        {
+            return new WoundResult
+            {
+                Part = part,
+                PreviousSeverity = previous,
+                NewSeverity = previous,
+                BleedRate = part.ActiveBleedRate
+            };
+        }
 
         // Determine base severity from damage ratio
         WoundSeverity baseSeverity;
@@ -59,21 +77,48 @@ public sealed class WoundService
         else
         {
             var ratio = damageAmount / partMass;
+
+            // Massive single hit severs outright
+            if (ratio >= SeveredThreshold)
+            {
+                part.CurrentWound = WoundSeverity.Severed;
+                return new WoundResult
+                {
+                    Part = part,
+                    PreviousSeverity = previous,
+                    NewSeverity = WoundSeverity.Severed,
+                    BleedRate = part.ActiveBleedRate
+                };
+            }
+
             baseSeverity = ratio < ScratchThreshold ? WoundSeverity.Scratch
                          : ratio < CutThreshold     ? WoundSeverity.Cut
                          :                            WoundSeverity.DeepWound;
         }
 
         // Escalate: take the higher of the new hit severity or one level above the existing wound
-        var escalated = previous < baseSeverity
-            ? baseSeverity
-            : previous < WoundSeverity.DeepWound
-                ? previous + 1
-                : WoundSeverity.DeepWound;
-
-        // If baseSeverity is None (zero damage), don't escalate
+        WoundSeverity escalated;
         if (baseSeverity == WoundSeverity.None)
+        {
             escalated = previous;
+        }
+        else if (previous >= WoundSeverity.DeepWound && baseSeverity >= WoundSeverity.DeepWound)
+        {
+            // Two strong hits on the same part sever it
+            escalated = WoundSeverity.Severed;
+        }
+        else if (previous < baseSeverity)
+        {
+            escalated = baseSeverity;
+        }
+        else if (previous < WoundSeverity.DeepWound)
+        {
+            escalated = previous + 1;
+        }
+        else
+        {
+            escalated = WoundSeverity.DeepWound;
+        }
 
         part.CurrentWound = escalated;
 

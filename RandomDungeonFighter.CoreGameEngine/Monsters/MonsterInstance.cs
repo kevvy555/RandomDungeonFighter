@@ -76,6 +76,7 @@ public sealed class MonsterInstance : Character
     }
 
     // ── Runtime properties (persisted per instance, sourced from Species profiles at spawn) ──
+    public MonsterTier MonsterTier { get; set; } = MonsterTier.Normal;
     public float SpeedTilesPerSecond { get; set; } = 3f;
     public float AttackCooldownDuration { get; set; } = 1.0f;
     public float AttackRange { get; set; } = 1.5f;
@@ -91,6 +92,9 @@ public sealed class MonsterInstance : Character
         get => (int)Z;
         set => Z = value;
     }
+
+    /// <summary>Dungeon index this monster was spawned in (for multi-dungeon isolation).</summary>
+    public int DungeonIndex { get; set; }
 
     // ── State / AI (delegated to StateController) ───────────────────
     public MonsterState State { get; set; } = MonsterState.Alive;

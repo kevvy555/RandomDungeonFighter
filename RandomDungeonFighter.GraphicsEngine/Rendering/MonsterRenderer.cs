@@ -428,6 +428,11 @@ public sealed class MonsterRenderer
         if (_pixel is null || splatter.SplatCount <= 0)
             return;
 
+        // Unpack RGBA from BloodColorPacked (0xRRGGBBAA)
+        var baseR = (int)((splatter.BloodColorPacked >> 24) & 0xFF);
+        var baseG = (int)((splatter.BloodColorPacked >> 16) & 0xFF);
+        var baseB = (int)((splatter.BloodColorPacked >> 8) & 0xFF);
+
         var tex = _circleTexture ?? _pixel;
         var rng = new Random(splatter.Seed);
         var halfSize = tileSize * 0.5f;
@@ -438,8 +443,12 @@ public sealed class MonsterRenderer
             var ox = (float)(rng.NextDouble() * 2 - 1) * halfSize;
             var oy = (float)(rng.NextDouble() * 2 - 1) * halfSize;
 
-            var shade = (byte)(100 + rng.Next(0, 100));
-            var bloodColor = new Color((int)shade, 0, 0, 180 + rng.Next(0, 76));
+            // Vary brightness by scaling each channel proportionally
+            var brightness = 0.4 + rng.NextDouble() * 0.6;
+            var r = Math.Clamp((int)(baseR * brightness), 0, 255);
+            var g = Math.Clamp((int)(baseG * brightness), 0, 255);
+            var b = Math.Clamp((int)(baseB * brightness), 0, 255);
+            var bloodColor = new Color(r, g, b, 180 + rng.Next(0, 76));
 
             // Draw a cluster of 2–4 overlapping circles for an irregular rounded blob
             var clusterCount = 2 + rng.Next(3);

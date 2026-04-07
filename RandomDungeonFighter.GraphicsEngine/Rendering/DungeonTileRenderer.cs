@@ -78,6 +78,9 @@ internal sealed class DungeonTileRenderer
     // ── Smoothed corpse scale ─────────────────────────────────────────────────
     private float _smoothCorpseScale = 1f;
 
+    // ── Erosion effect for damaged rock tiles ─────────────────────────────────
+    private Texture2D? _erosionCircle;
+
     public DungeonTileRenderer(
         GameSessionController sessionController,
         CharacterService characterService,
@@ -515,6 +518,11 @@ internal sealed class DungeonTileRenderer
             {
                 var matId = map.SampleMaterialId(x, y);
                 var tex = _dungeonTextures!.GetMaterialTexture(matId);
+
+                var absZ = (long)System.Math.Round(_sessionController.ZSlice * size);
+                var hpFrac = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
+
+                // Draw full tile first
                 if (tex is not null)
                     sb.Draw(tex, r, Color.White);
                 else
@@ -523,6 +531,18 @@ internal sealed class DungeonTileRenderer
                     if (fallbackTex is not null) sb.Draw(fallbackTex, r, Color.White);
                     else if (_px is not null)    sb.Draw(_px, r, new Color(80, 80, 80));
                 }
+
+                // Overlay erosion holes when tile is damaged, starting from the player-facing edge
+                if (hpFrac < 1.0)
+                {
+                    var player = _getWorld().Player;
+                    var playerAbsX = player.X + segAddr.SegX * size;
+                    var playerAbsY = player.Y + segAddr.SegY * size;
+                    var dirX = (float)(playerAbsX - (absX + 0.5));
+                    var dirY = (float)(playerAbsY - (absY + 0.5));
+                    DrawTileErosion(sb, r, hpFrac, absX, absY, absZ, dirX, dirY);
+                }
+
                 break;
             }
 
@@ -592,6 +612,119 @@ internal sealed class DungeonTileRenderer
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Draws procedural erosion holes on a rock tile based on damage level.
+    /// Holes are placed preferentially at edges/corners using the voxel coordinates
+    /// as a deterministic seed, and grow inward as HP decreases.
+    /// Each hole is an irregular blob of overlapping circles (same style as blood splatters).
+    /// </summary>
+    /// <summary>
+    /// Draws procedural erosion holes on a rock tile based on damage level.
+    /// Holes start from the edge nearest to the player and erode inward
+    /// as damage increases. <paramref name="dirX"/> and <paramref name="dirY"/>
+    /// point from the tile center toward the player.
+    /// </summary>
+    private void DrawTileErosion(SpriteBatch sb, Rectangle r, double hpFrac,
+        long absX, long absY, long absZ, float dirX, float dirY)
+    {
+        EnsureErosionCircle(sb.GraphicsDevice);
+        if (_erosionCircle is null) return;
+
+        var damage = 1.0 - hpFrac;
+        var holeCount = Math.Max(1, (int)(damage * 10));
+        var rng = new System.Random(unchecked((int)(absX * 374761393L + absY * 668265263L + absZ * 1103515245L)));
+        var darkColor = new Color(15, 12, 10, 240);
+
+        // Normalise the direction toward the player so we know which edge to erode from.
+        // If the direction is zero (player on top of tile), fall back to eroding from all edges.
+        var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+        var hasDir = dirLen > 0.001f;
+        float ndx = 0f, ndy = 0f;
+        if (hasDir) { ndx = dirX / dirLen; ndy = dirY / dirLen; }
+
+        // Maximum depth (0..1) that erosion has reached from the player-facing edge.
+        // At low damage only the very edge is chipped; at full damage holes span the tile.
+        var erosionDepth = (float)Math.Min(1.0, damage * 1.5);
+
+        for (var i = 0; i < holeCount; i++)
+        {
+            int cx, cy;
+            if (hasDir)
+            {
+                // Place the hole along the player-facing edge and progressively deeper.
+                // t controls how far from the player-edge the hole can appear (0 = edge, 1 = far side).
+                var t = (float)rng.NextDouble() * erosionDepth;
+
+                // Perpendicular scatter along the edge width
+                var perp = (float)(rng.NextDouble() * 2 - 1);
+
+                // Start from the player-facing edge (0.5 in tile-local space moves to the edge)
+                // and move inward (away from player) as t increases.
+                cx = (int)(r.Width * (0.5f + ndx * (0.5f - t) + (-ndy) * perp * 0.45f));
+                cy = (int)(r.Height * (0.5f + ndy * (0.5f - t) + ndx * perp * 0.45f));
+            }
+            else
+            {
+                // No clear direction — erode from all edges
+                var edge = rng.Next(4);
+                switch (edge)
+                {
+                    case 0: cx = rng.Next(r.Width); cy = rng.Next(r.Height / 3); break;
+                    case 1: cx = r.Width - rng.Next(r.Width / 3); cy = rng.Next(r.Height); break;
+                    case 2: cx = rng.Next(r.Width); cy = r.Height - rng.Next(r.Height / 3); break;
+                    default: cx = rng.Next(r.Width / 3); cy = rng.Next(r.Height); break;
+                }
+            }
+
+            var baseSize = Math.Max(3, r.Width / 6);
+            var clusterCount = 2 + rng.Next(3);
+            var spread = baseSize * 0.5f;
+
+            for (var j = 0; j < clusterCount; j++)
+            {
+                var blobOx = (float)(rng.NextDouble() * 2 - 1) * spread;
+                var blobOy = (float)(rng.NextDouble() * 2 - 1) * spread;
+                var w = baseSize + rng.Next(baseSize);
+                var h = baseSize + rng.Next(baseSize);
+                var blobRect = new Rectangle(
+                    r.X + cx + (int)blobOx - w / 2,
+                    r.Y + cy + (int)blobOy - h / 2,
+                    w, h);
+
+                var clampedX = Math.Max(r.X, Math.Min(blobRect.X, r.Right - 1));
+                var clampedY = Math.Max(r.Y, Math.Min(blobRect.Y, r.Bottom - 1));
+                var clampedR = Math.Min(blobRect.Right, r.Right);
+                var clampedB = Math.Min(blobRect.Bottom, r.Bottom);
+                if (clampedR <= clampedX || clampedB <= clampedY) continue;
+
+                sb.Draw(_erosionCircle,
+                    new Rectangle(clampedX, clampedY, clampedR - clampedX, clampedB - clampedY),
+                    darkColor);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lazily generates a small circle texture for erosion blob rendering.
+    /// </summary>
+    private void EnsureErosionCircle(GraphicsDevice device)
+    {
+        if (_erosionCircle is not null) return;
+        const int s = 16;
+        var data = new Color[s * s];
+        var center = (s - 1) / 2f;
+        var radiusSq = center * center;
+        for (var cy = 0; cy < s; cy++)
+        for (var cx = 0; cx < s; cx++)
+        {
+            var dx = cx - center;
+            var dy = cy - center;
+            data[cy * s + cx] = (dx * dx + dy * dy <= radiusSq) ? Color.White : Color.Transparent;
+        }
+        _erosionCircle = new Texture2D(device, s, s);
+        _erosionCircle.SetData(data);
     }
 
     public void DrawStairTile(SpriteBatch sb, Rectangle r, byte direction, byte originMarker)
@@ -856,12 +989,14 @@ internal sealed class DungeonTileRenderer
         var digState = _sessionController.CurrentDigState;
         if (digState?.DungeonLayout is null) return;
         var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
-        if (depthLevel < 0) return;
+        var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
+        if (levelInfo is null) return;
+        var depthLevel = levelInfo.Value.Index;
+        var renderDungeonIndex = levelInfo.Value.DungeonIndex;
 
         foreach (var corpse in _monsterService.Corpses)
         {
-            if (corpse.DepthLevel != depthLevel || !corpse.IsActive)
+            if (corpse.DepthLevel != depthLevel || corpse.DungeonIndex != renderDungeonIndex || !corpse.IsActive)
                 continue;
 
             var localX = corpse.X - seg.SegX * segSize;
@@ -882,7 +1017,7 @@ internal sealed class DungeonTileRenderer
         {
             foreach (var splatter in _monsterService.BloodSplatters)
             {
-                if (splatter.DepthLevel != depthLevel)
+                if (splatter.DepthLevel != depthLevel || splatter.DungeonIndex != renderDungeonIndex)
                     continue;
 
                 var localX = splatter.X - seg.SegX * segSize;
@@ -897,7 +1032,7 @@ internal sealed class DungeonTileRenderer
 
         foreach (var monster in _monsterService.Monsters)
         {
-            if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel)
+            if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel || monster.DungeonIndex != renderDungeonIndex)
                 continue;
 
             var localX = monster.X - seg.SegX * segSize;

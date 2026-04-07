@@ -50,6 +50,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
         // Equipment (slot-based)
         public EquipmentDto Equipped { get; set; } = new();
+
+        // Dungeon completion records
+        public List<DungeonCompletionRecordDto> CompletedDungeons { get; set; } = new();
     }
 
     public sealed class AttributesDto
@@ -104,5 +107,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
     public sealed class EquipmentDto
     {
         public Dictionary<string, string> Slots { get; set; } = new();
+    }
+
+    public sealed class DungeonCompletionRecordDto
+    {
+        public string DungeonName { get; set; } = "";
+        public string CompletedAtUtc { get; set; } = "";
+        public int Difficulty { get; set; }
+        public string BossName { get; set; } = "";
+        public double BossStrength { get; set; }
     }
 }

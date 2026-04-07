@@ -70,11 +70,12 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
     /// <summary>
     /// Recalculates total blood volume from current body mass and resets current to full.
+    /// Preserves existing blood type and colour across recalculation.
     /// Call after body parts are set or regenerated.
     /// </summary>
     public void RecalculateBlood()
     {
-        Blood = BloodState.FromMass(Mass, Blood.Type);
+        Blood = BloodState.FromMass(Mass, Blood.Type, Blood.BloodColorPacked);
     }
 
     // ── Health ────────────────────────────────────────────────────────
@@ -339,6 +340,21 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         ? Blood.BloodRatio
         : 1.0;
 
+    /// <summary>
+    /// Total active bleed rate across all wounded body parts (litres/sec).
+    /// Used by bleeding trail visuals to scale intensity.
+    /// </summary>
+    public double TotalBleedRate
+    {
+        get
+        {
+            var total = 0.0;
+            foreach (var part in _bodyParts)
+                total += part.ActiveBleedRate;
+            return total;
+        }
+    }
+
     // ── IDamageable ─────────────────────────────────────────────────
     EntityId IDamageable.DamageableId => Id;
     double IDamageable.SurfaceHardness => SurfaceHardness;
@@ -362,6 +378,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// <summary>
     /// Applies raw damage. When body parts exist, routes through the wound system:
     /// selects a body part → applies wound → bleed accumulates per-tick via <see cref="BleedService"/>.
+    /// Surface hardness provides damage reduction before wound severity is calculated.
     /// When no body parts exist, falls back to direct HP reduction.
     /// </summary>
     /// <returns>The actual damage dealt (for combat log / UI compatibility).</returns>
@@ -369,12 +386,16 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     {
         if (!IsTargetable || amount <= 0.0) return 0.0;
 
+        // Surface hardness damage reduction
+        var effectiveDamage = amount / (1.0 + SurfaceHardness);
+        if (effectiveDamage <= 0.0) return 0.0;
+
         // Wound path: select a body part and wound it
         if (_bodyParts.Count > 0)
         {
             var target = s_hitLocationService.SelectHitTarget(this, HitZone.Random, s_hitRng);
             if (target != null)
-                s_woundService.ApplyWound(target, amount);
+                s_woundService.ApplyWound(target, effectiveDamage);
 
             // Check for instant death from massive damage
             // (blood drain normally handled per-tick by BleedService,
@@ -385,12 +406,12 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
                 IsActive = false;
             }
 
-            return amount;
+            return effectiveDamage;
         }
 
         // Fallback: direct HP reduction (no body parts)
         var before = Health;
-        var dealt = (float)Math.Min(amount, before);
+        var dealt = (float)Math.Min(effectiveDamage, before);
         _directHealth = before - dealt;
 
         if (_directHealth <= 0f)

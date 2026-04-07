@@ -16,7 +16,7 @@ public sealed class SphereDungeonLayout
 
     public readonly record struct LevelInfo(int Index, long AbsZ, double WorldZ, double CrossSectionRadiusTiles, int DungeonIndex = 0);
 
-    public readonly record struct RoomInfo(int LevelIndex, long CenterAbsX, long CenterAbsY, int RadiusTiles, RoomShape Shape, int DungeonIndex = 0);
+    public readonly record struct RoomInfo(int Id, int LevelIndex, long CenterAbsX, long CenterAbsY, int RadiusTiles, RoomShape Shape, int DungeonIndex = 0);
 
     public readonly record struct CorridorInfo(int LevelIndex, long StartAbsX, long StartAbsY, int Length, int Width, CardinalDirection Direction, int DungeonIndex = 0);
 
@@ -68,5 +68,31 @@ public sealed class SphereDungeonLayout
         }
 
         return bestIndex;
+    }
+
+    /// <summary>
+    /// Resolves a player's absolute Z tile coordinate to the nearest dungeon level's full info.
+    /// Returns null if there are no levels in the layout.
+    /// Unlike <see cref="ResolveLevelIndex"/>, this returns the complete <see cref="LevelInfo"/>
+    /// including <see cref="LevelInfo.DungeonIndex"/>, which is globally unique per dungeon.
+    /// </summary>
+    public LevelInfo? ResolveLevelInfo(long playerAbsZ)
+    {
+        if (Levels.Count == 0) return null;
+
+        var best = Levels[0];
+        var bestDist = Math.Abs(playerAbsZ - best.AbsZ);
+
+        for (var i = 1; i < Levels.Count; i++)
+        {
+            var dist = Math.Abs(playerAbsZ - Levels[i].AbsZ);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = Levels[i];
+            }
+        }
+
+        return best;
     }
 }

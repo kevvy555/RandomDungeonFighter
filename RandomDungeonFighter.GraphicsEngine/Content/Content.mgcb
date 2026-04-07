@@ -840,6 +840,16 @@
 /processorParam:TextureFormat=Color
 /build:Images/Tiles/Stairs.png
 
+#begin Images/Tiles/StairsEntrance.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/StairsEntrance.png
+
 #begin Images/Characters/HeadAndShoulders.png
 /importer:TextureImporter
 /processor:TextureProcessor

@@ -182,6 +182,33 @@ internal sealed class DungeonTileTextureManager
                 _materialTextures[matId] = tex;
             }
         }
+
+        // Refined metals / structural parts — loaded from Items/Parts/Structural/
+        var refinedMappings = new Dictionary<string, string>
+        {
+            ["mat_iron"] = "Iron",
+            ["mat_iron_ingot"] = "Iron",
+            ["mat_refined_iron_ingot"] = "Iron",
+            ["mat_pure_iron"] = "Iron",
+            ["mat_steel"] = "Steel",
+            ["mat_blacksteel"] = "Blacksteel",
+            ["mat_gold_ingot"] = "Gold1",
+            ["mat_mithril"] = "Mithril",
+            ["mat_orichalcum"] = "Orichalcum",
+            ["mat_bronze"] = "Bronze",
+            ["mat_silver"] = "Silver",
+            ["mat_platinum"] = "Platinum",
+            ["mat_tin"] = "Tin",
+            ["mat_copper"] = "Copper",
+        };
+
+        foreach (var (matId, texName) in refinedMappings)
+        {
+            if (_materialTextures.ContainsKey(matId)) continue;
+            var tex = tryLoadTexture($"Images/Items/Parts/Structural/{texName}");
+            if (tex is not null)
+                _materialTextures[matId] = tex;
+        }
     }
 
     /// <summary>

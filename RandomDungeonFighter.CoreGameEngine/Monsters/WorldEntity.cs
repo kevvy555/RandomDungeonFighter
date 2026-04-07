@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -16,7 +17,7 @@ public enum WorldEntityKind
 
 /// <summary>
 /// A persistent blood splatter left on the floor at the site of a combat hit.
-/// Rendered as procedural red pixels and fades out over its lifetime.
+/// Rendered as procedural pixels coloured by <see cref="BloodColorPacked"/> and fades out over its lifetime.
 /// </summary>
 public sealed class BloodSplatter
 {
@@ -29,6 +30,9 @@ public sealed class BloodSplatter
     /// <summary>Dungeon depth level where the splatter exists.</summary>
     public int DepthLevel { get; init; }
 
+    /// <summary>Dungeon index where the splatter exists (for multi-dungeon isolation).</summary>
+    public int DungeonIndex { get; init; }
+
     /// <summary>Number of blood pixels to draw (scales with hit severity).</summary>
     public int SplatCount { get; init; } = 8;
 
@@ -40,6 +44,12 @@ public sealed class BloodSplatter
 
     /// <summary>Total lifetime at creation (for computing fade alpha).</summary>
     public float TotalLifetime { get; init; } = 8f;
+
+    /// <summary>
+    /// Packed RGBA blood colour (0xRRGGBBAA). Default red (0xFF0000FF).
+    /// Allows species-specific blood colours (e.g. green for orcs).
+    /// </summary>
+    public uint BloodColorPacked { get; init; } = 0xFF0000FF;
 }
 
 /// <summary>
@@ -58,6 +68,9 @@ public sealed class CorpseEntity : WorldEntity, IDamageable
         get => (int)Z;
         set => Z = value;
     }
+
+    /// <summary>Dungeon index where this corpse exists (for multi-dungeon isolation).</summary>
+    public int DungeonIndex { get; set; }
 
     /// <summary>Species ID of the monster this corpse came from (used for sprite lookup).</summary>
     public string SpeciesId { get; init; } = "";
@@ -97,11 +110,23 @@ public sealed class CorpseEntity : WorldEntity, IDamageable
     public int HitCount { get; set; }
 
     /// <summary>
-    /// Key item ID carried by this corpse (transferred from the monster on death).
-    /// The player can loot the key by right-clicking the corpse.
-    /// Null if the monster carried no key.
+    /// Packed RGBA blood colour inherited from the living monster.
+    /// Used for blood splatters when the corpse is struck.
     /// </summary>
-    public EntityId? CarriedKeyId { get; set; }
+    public uint BloodColorPacked { get; init; } = 0xFF0000FF;
+
+    /// <summary>
+    /// Item IDs carried by this corpse (transferred from the monster on death).
+    /// The player can loot all items by right-clicking the corpse.
+    /// </summary>
+    public List<EntityId> CarriedItemIds { get; set; } = [];
+
+    /// <summary>
+    /// Resource chunks carried by this corpse (e.g. boss ingot rewards).
+    /// The player can loot all chunks by right-clicking the corpse.
+    /// If the corpse is destroyed, carried chunks spill onto the floor.
+    /// </summary>
+    public List<ResourceChunkEntity> CarriedChunks { get; set; } = [];
 
     public WorldEntityKind EntityKind => WorldEntityKind.Corpse;
 

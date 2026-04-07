@@ -58,6 +58,7 @@ The architecture is intentionally designed so `Core` remains portable and can su
 8. **Follow existing project conventions**
    - Match the repository’s established naming, folder layout, DI style, async patterns, logging approach, and coding conventions.
    - Reuse established patterns before introducing new ones.
+9. Never use non ASCII characters when outputting text on a User Interface
 
 ## How Copilot Should Work
 

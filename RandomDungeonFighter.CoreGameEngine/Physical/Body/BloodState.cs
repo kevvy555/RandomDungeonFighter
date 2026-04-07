@@ -39,14 +39,16 @@ public sealed class BloodState
     /// <summary>
     /// Creates a blood state from creature mass using the standard proportionality constant.
     /// </summary>
-    public static BloodState FromMass(double creatureMassKg, BloodType type = BloodType.Normal)
+    public static BloodState FromMass(double creatureMassKg, BloodType type = BloodType.Normal,
+        uint bloodColorPacked = 0xFF0000FF)
     {
         var totalVolume = creatureMassKg * BloodVolumePerKg;
         return new BloodState
         {
             TotalVolume = totalVolume,
             CurrentVolume = totalVolume,
-            Type = type
+            Type = type,
+            BloodColorPacked = bloodColorPacked
         };
     }
 }

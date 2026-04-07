@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -10,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -54,6 +56,18 @@ public sealed class MonsterService
 
     private int _splatSeedCounter;
 
+    /// <summary>Accumulates time between bleeding trail drips (seconds).</summary>
+    private float _bleedTrailAccumulator;
+
+    /// <summary>Fired when a boss kill completes a dungeon objective.</summary>
+    public event Action<DungeonScenario>? DungeonObjectiveCompleted;
+
+    /// <summary>Active dungeon scenarios for boss death detection.</summary>
+    private readonly List<DungeonScenario> _activeScenarios = [];
+
+    /// <summary>Boss names already used in this session (for uniqueness).</summary>
+    private readonly HashSet<string> _usedBossNames = new();
+
     public MonsterService(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
@@ -86,10 +100,12 @@ public sealed class MonsterService
     /// Spawns initial monsters for a dungeon level using the budget system.
     /// Call once when the player first enters a level.
     /// </summary>
+    /// <param name="excludeRoomId">Optional room ID to exclude from spawning (e.g. boss room).</param>
     public void SpawnForLevel(IReadOnlyList<SphereDungeonLayout.RoomInfo> rooms,
-        IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors, int depthLevel)
+        IReadOnlyList<SphereDungeonLayout.CorridorInfo> corridors, int depthLevel,
+        int? excludeRoomId = null)
     {
-        var spawned = _spawner.SpawnForLevel(rooms, corridors, depthLevel, _monsters);
+        var spawned = _spawner.SpawnForLevel(rooms, corridors, depthLevel, _monsters, excludeRoomId);
         foreach (var m in spawned)
         {
             _monsters.Add(m);
@@ -97,6 +113,40 @@ public sealed class MonsterService
             // Stagger initial wander so monsters begin moving within 0-1.5 seconds
             _wanderTimers.Add((float)(_rng.NextDouble() * 1.5));
         }
+    }
+
+    /// <summary>
+    /// Registers dungeon scenarios so the service can detect boss deaths and trigger completion.
+    /// </summary>
+    public void RegisterScenarios(IEnumerable<DungeonScenario> scenarios)
+    {
+        _activeScenarios.Clear();
+        foreach (var s in scenarios)
+            _activeScenarios.Add(s);
+    }
+
+    /// <summary>
+    /// Spawns a boss monster for the given scenario and links it to the objective.
+    /// </summary>
+    public MonsterInstance SpawnBossForScenario(
+        DungeonScenario scenario,
+        SphereDungeonLayout.RoomInfo bossRoom,
+        int depthLevel)
+    {
+        var bossName = OrcNameGenerator.GenerateBossName(_rng, _usedBossNames);
+        var boss = _spawner.SpawnBoss(bossRoom, depthLevel, bossName);
+
+        scenario.Objective.TargetMonsterId = boss.Id;
+        scenario.Objective.DisplayText = $"Kill {bossName} in {scenario.DungeonName}";
+        scenario.BossSpawned = true;
+        scenario.BossName = bossName;
+        scenario.BossStrength = boss.Strength + boss.Dexterity + boss.Intelligence;
+
+        _monsters.Add(boss);
+        _repathTimers.Add(0f);
+        _wanderTimers.Add(0f);
+
+        return boss;
     }
 
     /// <summary>
@@ -109,8 +159,10 @@ public sealed class MonsterService
         float deltaTime,
         VoxelGeometryState geometry, long absZ,
         float playerRadius = 0.35f, double playerStrength = 10.0,
+        double playerDexterity = 10.0,
         DoorManager? doors = null,
-        CelestialBodyState? digState = null)
+        CelestialBodyState? digState = null,
+        int playerDungeonIndex = -1)
     {
         var attackers = new List<MonsterInstance>();
 
@@ -121,6 +173,11 @@ public sealed class MonsterService
             if (m.State != MonsterState.Alive) continue;
 
             if (m.DepthLevel != playerDepthLevel)
+            {
+                m.Tier = SimulationTier.Dormant;
+                continue;
+            }
+            if (playerDungeonIndex >= 0 && m.DungeonIndex != playerDungeonIndex)
             {
                 m.Tier = SimulationTier.Dormant;
                 continue;
@@ -160,7 +217,13 @@ public sealed class MonsterService
                 deltaTime, _monsters, doors, absZ, digState);
 
             if (wantsAttack)
-                attackers.Add(m);
+            {
+                // Hit/miss roll for monster→player: base 70% + 2% per dex advantage
+                var monsterHitChance = Math.Clamp(
+                    0.70 + (m.Dexterity - playerDexterity) * 0.02, 0.25, 0.95);
+                if (s_combatRng.NextDouble() <= monsterHitChance)
+                    attackers.Add(m);
+            }
         }
 
         // ── Phase 2b: Per-frame monster→player overlap resolution ──
@@ -231,6 +294,26 @@ public sealed class MonsterService
                 m.State = MonsterState.Dead;
         }
 
+        // ── Phase 3c: Bleeding trail — wounded monsters drip blood as they move ──
+        _bleedTrailAccumulator += deltaTime;
+        if (_bleedTrailAccumulator >= 0.25f)
+        {
+            _bleedTrailAccumulator = 0f;
+            for (var i = 0; i < _monsters.Count; i++)
+            {
+                var m = _monsters[i];
+                if (m.State != MonsterState.Alive) continue;
+
+                var bleedRate = m.TotalBleedRate;
+                if (bleedRate <= 0.0) continue;
+
+                // Scale splat count by bleed severity: tiny drip (2) to heavy flow (10)
+                var trailIntensity = Math.Clamp((int)(bleedRate * 40.0), 2, 10);
+                AddBloodSplatter(m.X, m.Y, m.DepthLevel, m.DungeonIndex,
+                    trailIntensity, m.Blood.BloodColorPacked);
+            }
+        }
+
         // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──
         for (var i = _monsters.Count - 1; i >= 0; i--)
         {
@@ -251,6 +334,7 @@ public sealed class MonsterService
                 X = corpseX,
                 Y = corpseY,
                 DepthLevel = m.DepthLevel,
+                DungeonIndex = m.DungeonIndex,
                 SpeciesId = m.SpeciesId,
                 DeadSpritePath = m.DeadSpritePath,
                 LootMaterialId = m.LootMaterialId,
@@ -260,8 +344,14 @@ public sealed class MonsterService
                 MaxAge = float.MaxValue,
                 StackHeight = stackHeight,
                 CollisionRadius = 0.35f,
-                CarriedKeyId = m.CarriedKeyId
+                BloodColorPacked = m.Blood.BloodColorPacked
             });
+
+            var corpse = _corpses[^1];
+
+            // Transfer carried key to corpse
+            if (m.CarriedKeyId.HasValue)
+                corpse.CarriedItemIds.Add(m.CarriedKeyId.Value);
 
             // Drop weapon on death (spec 2.18)
             var mainHandId = m.Equipment.GetSlot(CoreGameEngine.Models.EquipmentSlot.MainHand);
@@ -275,6 +365,50 @@ public sealed class MonsterService
                     ItemId = mainHandId.Value,
                     SourceSpeciesId = m.SpeciesId
                 });
+            }
+
+            // Check if this dead monster is a boss that completes a dungeon objective
+            if (m.MonsterTier == MonsterTier.Boss)
+            {
+                foreach (var scenario in _activeScenarios)
+                {
+                    if (scenario.IsCompleted) continue;
+                    if (scenario.Objective.TargetMonsterId.HasValue &&
+                        scenario.Objective.TargetMonsterId.Value == m.Id)
+                    {
+                        if (scenario.Objective.Complete())
+                        {
+                            scenario.MarkCompleted();
+
+                            // Generate ingot rewards stored on boss corpse
+                            var rewards = IngotRewardGenerator.Generate(scenario.Difficulty, _defs, _rng);
+                            Func<DefinitionId, double> densityRes = matId =>
+                                _defs.TryGetMaterial(matId, out var mat2) ? mat2.BaseProps.Density : 7800.0;
+                            foreach (var (materialId, weightKg) in rewards)
+                            {
+                                // Convert weight to a small cube dimension (approximate)
+                                var density = densityRes(materialId);
+                                var volume = density > 0 ? weightKg / density : 0.001;
+                                var dim = Math.Pow(volume, 1.0 / 3.0);
+                                var chunk = new ResourceChunkEntity(
+                                    materialId, dim, dim, dim,
+                                    purity: 0.9 + _rng.NextDouble() * 0.1,
+                                    yield: 1.0,
+                                    densityResolver: densityRes)
+                                {
+                                    X = corpse.X,
+                                    Y = corpse.Y,
+                                    Z = corpse.Z,
+                                    IsActive = true
+                                };
+                                corpse.CarriedChunks.Add(chunk);
+                            }
+
+                            DungeonObjectiveCompleted?.Invoke(scenario);
+                        }
+                        break;
+                    }
+                }
             }
 
             // Remove the dead monster from the active list
@@ -291,17 +425,29 @@ public sealed class MonsterService
 
             if (!c.IsActive) // Only remove when destroyed by player
             {
-                // Drop any key the corpse was carrying
-                if (c.CarriedKeyId.HasValue)
+                // Drop all carried items on the floor
+                foreach (var itemId in c.CarriedItemIds)
                 {
                     _droppedItems.Add(new DroppedItemEntity
                     {
                         X = c.X,
                         Y = c.Y,
                         DepthLevel = c.DepthLevel,
-                        ItemId = c.CarriedKeyId.Value,
-                        SourceSpeciesId = "key"
+                        ItemId = itemId,
+                        SourceSpeciesId = c.SpeciesId
                     });
+                }
+
+                // Spill all carried chunks onto the floor
+                if (digState is not null)
+                {
+                    foreach (var chunk in c.CarriedChunks)
+                    {
+                        chunk.X = c.X + (float)(_rng.NextDouble() - 0.5) * 1.0f;
+                        chunk.Y = c.Y + (float)(_rng.NextDouble() - 0.5) * 1.0f;
+                        chunk.IsActive = true;
+                        digState.ResourceChunks.Add(chunk);
+                    }
                 }
 
                 // Decrement stack grid
@@ -373,9 +519,12 @@ public sealed class MonsterService
     /// <param name="playerDepthLevel">Player's current depth level index.</param>
     /// <param name="damage">Raw damage to apply.</param>
     /// <param name="meleeRange">Maximum range in tiles for melee attack.</param>
+    /// <summary>Shared RNG for hit/miss rolls.</summary>
+    private static readonly Random s_combatRng = new();
+
     public (MonsterInstance Monster, double Dealt)? TryAttackNearest(
         float playerX, float playerY, int playerDepthLevel,
-        double damage, float meleeRange = 2.0f)
+        double damage, double attackerDexterity, float meleeRange = 2.0f)
     {
         MonsterInstance? best = null;
         float bestDistSq = meleeRange * meleeRange;
@@ -399,6 +548,11 @@ public sealed class MonsterService
 
         if (best is null)
             return null;
+
+        // Hit/miss roll: base 70% + 2% per dex advantage, clamped 25–95%
+        var hitChance = Math.Clamp(0.70 + (attackerDexterity - best.Dexterity) * 0.02, 0.25, 0.95);
+        if (s_combatRng.NextDouble() > hitChance)
+            return (best, 0.0); // miss — still return monster for "miss" feedback
 
         var dealt = best.ApplyDamage(damage);
         return (best, dealt);
@@ -532,17 +686,20 @@ public sealed class MonsterService
     /// <summary>
     /// Adds a blood splatter at the given position (called on any successful combat hit).
     /// </summary>
-    public void AddBloodSplatter(float x, float y, int depthLevel, int intensity = 8)
+    public void AddBloodSplatter(float x, float y, int depthLevel, int dungeonIndex,
+        int intensity = 8, uint bloodColorPacked = 0xFF0000FF)
     {
         _bloodSplatters.Add(new BloodSplatter
         {
             X = x,
             Y = y,
             DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
             SplatCount = Math.Clamp(intensity, 4, 20),
             Seed = _splatSeedCounter++,
             TimeRemaining = 8f,
-            TotalLifetime = 8f
+            TotalLifetime = 8f,
+            BloodColorPacked = bloodColorPacked
         });
     }
 
@@ -759,18 +916,18 @@ public sealed class MonsterService
     /// <summary>
     /// Attempts a player melee attack against the nearest alive monster.
     /// Returns a result with hit position for the caller to apply GFX/sound,
-    /// or null if no monster was in range.
+    /// or null if no monster was in range or the attack missed.
     /// Performs LOS door-block check when <paramref name="doors"/> and
     /// <paramref name="geometry"/> are provided.
     /// </summary>
     public AttackMonsterResult? TryPlayerAttackMonster(
         float playerAbsX, float playerAbsY, long playerAbsZ,
-        int depthLevel, double damage,
+        int depthLevel, double damage, double playerDexterity,
         VoxelGeometryState? geometry = null, DoorManager? doors = null)
     {
         if (damage <= 0) return null;
 
-        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage);
+        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage, playerDexterity);
         if (hit is null) return null;
 
         var (monster, dealt) = hit.Value;
@@ -779,6 +936,10 @@ public sealed class MonsterService
             MonsterAI.IsLosBlocked(playerAbsX, playerAbsY, monster.X, monster.Y,
                 geometry, playerAbsZ, doors: doors))
             return null;
+
+        // Miss: return result with 0 dealt so caller can show "Miss!" text
+        if (dealt <= 0.0)
+            return new AttackMonsterResult(monster, 0.0, monster.X, monster.Y);
 
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
 
@@ -791,8 +952,8 @@ public sealed class MonsterService
             monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
         }
 
-        AddBloodSplatter(monster.X, monster.Y, depthLevel,
-            SplatIntensityForDamage(dealt, monster.MaxHealth));
+        AddBloodSplatter(monster.X, monster.Y, depthLevel, monster.DungeonIndex,
+            SplatIntensityForDamage(dealt, monster.MaxHealth), monster.Blood.BloodColorPacked);
 
         return new AttackMonsterResult(monster, dealt, monster.X, monster.Y);
     }
@@ -812,8 +973,8 @@ public sealed class MonsterService
 
         var (corpse, dealt) = hit.Value;
 
-        AddBloodSplatter(corpse.X, corpse.Y, depthLevel,
-            SplatIntensityForDamage(dealt, (float)corpse.MaxCorpseHealth));
+        AddBloodSplatter(corpse.X, corpse.Y, depthLevel, corpse.DungeonIndex,
+            SplatIntensityForDamage(dealt, (float)corpse.MaxCorpseHealth), corpse.BloodColorPacked);
 
         return new AttackCorpseResult(corpse, dealt, corpse.X, corpse.Y, !corpse.IsActive);
     }

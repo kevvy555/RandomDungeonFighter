@@ -46,7 +46,7 @@ public sealed class HitLocationService
         for (var i = 0; i < target.BodyParts.Count; i++)
         {
             var part = target.BodyParts[i];
-            if (!IsInZone(part.PartType, zone))
+            if (part.IsSevered || !IsInZone(part.PartType, zone))
             {
                 weights[i] = 0.0;
                 continue;

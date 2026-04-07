@@ -186,12 +186,34 @@ internal sealed class MiningSwingHandler
             DepositMinedMaterial(result);
     }
 
+    private static readonly System.Random _depositRng = new();
+
     private void DepositMinedMaterial(MineVoxelResult result)
     {
         if (_miningYield is null) return;
         var chunk = _miningYield.CreateChunkYield(result);
         if (chunk is null) return;
-        _characterService.AddResourceChunkToCurrentCharacter(chunk);
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null)
+        {
+            _characterService.AddResourceChunkToCurrentCharacter(chunk);
+            return;
+        }
+
+        // Spread chunks randomly around the player position (within +-1.5 tiles)
+        var world = _sessionController.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
+        var angle = _depositRng.NextDouble() * Math.PI * 2.0;
+        var dist = 0.5 + _depositRng.NextDouble() * 1.0; // 0.5 to 1.5 tiles from player
+        chunk.X = playerAbsX + (float)(Math.Cos(angle) * dist);
+        chunk.Y = playerAbsY + (float)(Math.Sin(angle) * dist);
+        chunk.Z = (float)result.AbsZ;
+        chunk.IsActive = true;
+        digState.ResourceChunks.Add(chunk);
     }
 
     private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()

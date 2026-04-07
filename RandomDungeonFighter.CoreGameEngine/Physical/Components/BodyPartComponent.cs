@@ -50,15 +50,22 @@ public sealed class BodyPartComponent : ComponentObject
     /// <summary>
     /// Active bleed rate in units of blood-volume per second.
     /// Zero when unwounded. Computed from wound severity and <see cref="BleedRateMultiplier"/>.
+    /// Rates are tuned so that with realistic body mass (~1050 kg/m3 flesh density)
+    /// a single Cut bleeds slowly (minutes to death) while a Severed limb is critical
+    /// (30-90 seconds depending on the part).
     /// </summary>
     public double ActiveBleedRate => CurrentWound switch
     {
         WoundSeverity.None      => 0.0,
-        WoundSeverity.Scratch   => 0.0,                        // scratches don't bleed
-        WoundSeverity.Cut       => 0.5 * BleedRateMultiplier,
-        WoundSeverity.DeepWound => 2.0 * BleedRateMultiplier,
+        WoundSeverity.Scratch   => 0.0,                          // scratches don't bleed
+        WoundSeverity.Cut       => 0.01 * BleedRateMultiplier,   // slow bleed — survivable for minutes
+        WoundSeverity.DeepWound => 0.05 * BleedRateMultiplier,   // moderate bleed — dangerous within 1-2 min
+        WoundSeverity.Severed   => 0.15 * BleedRateMultiplier,   // heavy bleed — critical, 30-90 sec
         _                       => 0.0
     };
+
+    /// <summary>True when this body part has been completely severed from the creature.</summary>
+    public bool IsSevered => CurrentWound == WoundSeverity.Severed;
 
     public BodyPartComponent(
         EntityId componentId,

@@ -26,7 +26,7 @@ public static class InitialSpeciesData
 
     // ── Public API ───────────────────────────────────────────────────────
 
-    /// <summary>Registers all four initial species into the provided store.</summary>
+    /// <summary>Registers all initial species into the provided store.</summary>
     public static void SeedAll(SpeciesDefinitionStore store)
     {
         store.Register(Human.Definition);
@@ -44,6 +44,10 @@ public static class InitialSpeciesData
         store.Register(Orc.Definition);
         store.Register(Orc.CombatProfile);
         store.Register(Orc.SpawnProfile);
+
+        store.Register(OrcBoss.Definition);
+        store.Register(OrcBoss.CombatProfile);
+        store.Register(OrcBoss.SpawnProfile);
     }
 
     // ── Human ────────────────────────────────────────────────────────────
@@ -212,6 +216,48 @@ public static class InitialSpeciesData
             SpritePrefix:          "Images/Monsters/Orc/Orc",
             DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
             CollisionRadius:       0.4f);
+    }
+
+    // ── Orc Boss ─────────────────────────────────────────────────────────
+
+    public static class OrcBoss
+    {
+        public const string Id = "orc_boss";
+
+        public static readonly SpeciesDefinition Definition = new(
+            SpeciesId:             Id,
+            DisplayName:           "Orc Boss",
+            BodyPartSlots:         BuildOrcBossSlots(),
+            DefaultBodyMaterialId: Flesh,
+            MinTotalHeight:        2.125,   // 1.7 × 1.25
+            MaxTotalHeight:        2.75);   // 2.2 × 1.25
+
+        public static readonly SpeciesCombatProfile CombatProfile = new(
+            SpeciesId:        Id,
+            BaseDamage:       30.0,
+            AttackCooldown:   1.0f,
+            AttackRange:      2.25f,
+            VisionRange:      50f,
+            VisionArcDegrees: 140f,
+            LootMaterialId:   "mat_meat",
+            LootCount:        4);
+
+        public static readonly SpeciesSpawnProfile SpawnProfile = new(
+            SpeciesId:             Id,
+            MinDepthLevel:         0,
+            MaxPerLevel:           1,
+            SpawnChance:           0.0f,   // never spawned by normal spawner
+            BaseStatMin:           4,
+            BaseStatMax:           14,     // 7 × 2
+            StatScalePerLevel:     0.7f,
+            BaseStamina:           250.0,
+            StaminaRegenPerSecond: 4.0,
+            BaseHealth:            240.0,  // 80 × 3
+            HealthRegenPerSecond:  1.0f,
+            SpeedTilesPerSecond:   2.0f,
+            SpritePrefix:          "Images/Monsters/Orc/Orc",
+            DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
+            CollisionRadius:       0.5f);  // fallback; overridden by body-derived radius
     }
 
     // ── Species-specific body-part slot builders ──────────────────────────
@@ -569,6 +615,97 @@ public static class InitialSpeciesData
                 MinWidth: 0.012, MaxWidth: 0.022,
                 MinHeight: 0.03, MaxHeight: 0.06,
                 MinDepth: 0.022, MaxDepth: 0.045,
+                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+        };
+    }
+
+    /// <summary>
+    /// Orc Boss: same structure as Orc but all dimensions scaled by 1.25×+.
+    /// Produces genuinely larger body parts for a physically imposing boss.
+    /// </summary>
+    private static IReadOnlyList<BodyPartSlotTemplate> BuildOrcBossSlots()
+    {
+        return new List<BodyPartSlotTemplate>
+        {
+            // Massive skull with heavy brow
+            new(BodyPartType.Head,
+                MinCount: 1, MaxCount: 1,
+                MinWidth: 0.25, MaxWidth: 0.34,     // 0.20/0.27 × 1.25
+                MinHeight: 0.28, MaxHeight: 0.35,   // 0.22/0.28 × 1.25
+                MinDepth: 0.25, MaxDepth: 0.33,     // 0.20/0.26 × 1.25
+                MaterialOverride: null, BleedRateMultiplier: 1.5, Tissues: SkinFleshBone,
+                SpritePathTemplate: null,
+                SubParts: BuildSubFaceSlots(earMinH: 0.06, earMaxH: 0.10)),
+
+            // Enormous barrel torso
+            new(BodyPartType.Torso,
+                MinCount: 1, MaxCount: 1,
+                MinWidth: 0.60, MaxWidth: 0.85,     // 0.48/0.68 × 1.25
+                MinHeight: 0.65, MaxHeight: 0.88,   // 0.52/0.70 × 1.25
+                MinDepth: 0.33, MaxDepth: 0.45,     // 0.26/0.36 × 1.25
+                MaterialOverride: null, BleedRateMultiplier: 1.8, Tissues: SkinFleshBone),
+
+            // Massive upper arms
+            new(BodyPartType.UpperArm,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
+                MinHeight: 0.35, MaxHeight: 0.48,   // 0.28/0.38 × 1.25
+                MinDepth: 0.11, MaxDepth: 0.18,
+                MaterialOverride: null, BleedRateMultiplier: 1.4, Tissues: SkinFleshBone),
+
+            // Thick forearms
+            new(BodyPartType.LowerArm,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.09, MaxWidth: 0.14,     // 0.07/0.11 × 1.25
+                MinHeight: 0.33, MaxHeight: 0.43,   // 0.26/0.34 × 1.25
+                MinDepth: 0.09, MaxDepth: 0.14,
+                MaterialOverride: null, BleedRateMultiplier: 1.2, Tissues: SkinFleshBone),
+
+            // Huge brutish hands
+            new(BodyPartType.Hand,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
+                MinHeight: 0.14, MaxHeight: 0.20,   // 0.11/0.16 × 1.25
+                MinDepth: 0.04, MaxDepth: 0.06,
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
+
+            // Thick fingers
+            new(BodyPartType.Finger,
+                MinCount: 10, MaxCount: 10,
+                MinWidth: 0.015, MaxWidth: 0.031,    // 0.012/0.025 × 1.25
+                MinHeight: 0.06, MaxHeight: 0.10,    // 0.05/0.08 × 1.25
+                MinDepth: 0.015, MaxDepth: 0.031,
+                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+
+            // Tree-trunk thighs
+            new(BodyPartType.UpperLeg,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.14, MaxWidth: 0.21,     // 0.11/0.17 × 1.25
+                MinHeight: 0.45, MaxHeight: 0.60,   // 0.36/0.48 × 1.25
+                MinDepth: 0.14, MaxDepth: 0.21,
+                MaterialOverride: null, BleedRateMultiplier: 2.2, Tissues: SkinFleshBone),
+
+            // Thick calves
+            new(BodyPartType.LowerLeg,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
+                MinHeight: 0.43, MaxHeight: 0.55,   // 0.34/0.44 × 1.25
+                MinDepth: 0.11, MaxDepth: 0.18,
+                MaterialOverride: null, BleedRateMultiplier: 2.0, Tissues: SkinFleshBone),
+
+            // Wide, heavy feet
+            new(BodyPartType.Foot,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
+                MinHeight: 0.06, MaxHeight: 0.11,   // 0.05/0.09 × 1.25
+                MinDepth: 0.30, MaxDepth: 0.40,     // 0.24/0.32 × 1.25
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
+
+            new(BodyPartType.Toe,
+                MinCount: 10, MaxCount: 10,
+                MinWidth: 0.015, MaxWidth: 0.028,    // 0.012/0.022 × 1.25
+                MinHeight: 0.04, MaxHeight: 0.08,    // 0.03/0.06 × 1.25
+                MinDepth: 0.028, MaxDepth: 0.056,    // 0.022/0.045 × 1.25
                 MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
         };
     }

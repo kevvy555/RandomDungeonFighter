@@ -92,7 +92,7 @@ public class MonsterSpawnBodyTests
         for (int i = 0; i < count; i++)
         {
             rooms.Add(new SphereDungeonLayout.RoomInfo(
-                LevelIndex: levelIndex, CenterAbsX: 50 + i * 20, CenterAbsY: 50,
+                Id: i, LevelIndex: levelIndex, CenterAbsX: 50 + i * 20, CenterAbsY: 50,
                 RadiusTiles: 5, Shape: SphereDungeonLayout.RoomShape.Circle));
         }
         return rooms;

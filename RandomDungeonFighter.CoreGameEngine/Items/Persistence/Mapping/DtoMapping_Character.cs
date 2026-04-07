@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
@@ -94,7 +95,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     Slots = c.Equipment.Slots.ToDictionary(
                         k => k.Key.ToString(),
                         v => v.Value.Value.ToString("D"))
-                }
+                },
+                CompletedDungeons = c.CompletedDungeons.Select(r => new DungeonCompletionRecordDto
+                {
+                    DungeonName = r.DungeonName,
+                    CompletedAtUtc = r.CompletedAtUtc.ToString("o"),
+                    Difficulty = r.Difficulty,
+                    BossName = r.BossName,
+                    BossStrength = r.BossStrength
+                }).ToList()
             };
         }
 
@@ -229,6 +238,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 {
                     if (Enum.TryParse<EquipmentSlot>(slot.Key, out var slotEnum))
                         character.Equipment.Equip(slotEnum, new EntityId(Guid.Parse(slot.Value)));
+                }
+            }
+
+            // Restore dungeon completion records
+            if (dto.CompletedDungeons is { Count: > 0 })
+            {
+                foreach (var rec in dto.CompletedDungeons)
+                {
+                    character.CompletedDungeons.Add(new DungeonCompletionRecord
+                    {
+                        DungeonName = rec.DungeonName ?? "",
+                        CompletedAtUtc = DateTime.TryParse(rec.CompletedAtUtc, null,
+                            System.Globalization.DateTimeStyles.RoundtripKind, out var dt)
+                            ? dt : DateTime.UtcNow,
+                        Difficulty = rec.Difficulty,
+                        BossName = rec.BossName ?? "",
+                        BossStrength = rec.BossStrength
+                    });
                 }
             }
 
