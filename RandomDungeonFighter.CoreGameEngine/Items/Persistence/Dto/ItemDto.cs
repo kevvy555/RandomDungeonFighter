@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
@@ -17,6 +18,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string? OwnerCharacterId { get; set; }
 
         public string LifecycleState { get; set; } = "Draft";
+
+        // ── Placement ────────────────────────────────────────────────
+        public bool IsPlaceable { get; set; }
+        public bool IsWearable { get; set; }
+        public string? EquipMode { get; set; }
+
+        // ── Container ────────────────────────────────────────────────
+        public double? MaxVolume { get; set; }
+        public double? MaxWeight { get; set; }
+        public List<Guid>? ContainedItemIds { get; set; }
+
+        // ── Scrap / Lifecycle ─────────────────────────────────────────
+        public bool IsScrap { get; set; }
+        public double? GameSecondsCreated { get; set; }
+
+        // ── Armour Coverage (Phase 6) ────────────────────────────────
+        public List<ArmourPartCoverageDto>? ArmourCoverage { get; set; }
     }
 
     public sealed class PartDto
@@ -38,6 +56,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public TransformDto Transform { get; set; } = new();
         public DurabilityDto Durability { get; set; } = new();
         public InstabilityDto Instability { get; set; } = new();
+
+        public CompartmentDto? Compartment { get; set; }
     }
 
     public sealed class ConnectionDto
@@ -68,5 +88,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
     public sealed class InstabilityDto
     {
         public int Current { get; set; } = 0;
+    }
+
+    public sealed class CompartmentDto
+    {
+        public double MaxVolume { get; set; }
+        public double MaxWeight { get; set; }
+        public double CurrentVolume { get; set; }
+        public double CurrentWeight { get; set; }
+        public float AccessSpeed { get; set; } = 1.0f;
+        public bool IsDetachable { get; set; }
+        public List<string> ContentIds { get; set; } = new();
     }
 }

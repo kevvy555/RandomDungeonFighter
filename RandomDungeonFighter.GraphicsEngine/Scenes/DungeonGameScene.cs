@@ -23,6 +23,7 @@ using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
@@ -85,6 +86,26 @@ internal sealed class DroppedPart
     public float WorldX;
     public float WorldY;
     public Texture2D? Texture;
+    public int DepthLevel;
+    public int DungeonIndex;
+    public bool IsActive = true;
+}
+
+/// <summary>
+/// A severed body part that has landed on the dungeon floor after flying off a monster.
+/// Rendered at its world tile position; right-click to pick up.
+/// </summary>
+public sealed class DroppedLimb
+{
+    public BodyPartType PartType;
+    public double Mass;
+    public float WorldX;
+    public float WorldY;
+    public int DepthLevel;
+    public int DungeonIndex;
+    public Texture2D? Texture;
+    /// <summary>Draw size in pixels (based on body part mass via log scale).</summary>
+    public float DrawSize;
 }
 
 public sealed class DungeonGameScene : BaseScene
@@ -98,8 +119,8 @@ public sealed class DungeonGameScene : BaseScene
     private readonly MiningYieldService? _miningYield;
     private readonly IDefinitionStore? _definitionStore;
     private readonly IDerivedStatsService? _derivedStatsService;
-    private readonly CombatDamageService? _combatDamage;
-    private readonly ICombatSwingOrchestrator? _combatOrchestrator;
+    private readonly MiningDamageService? _combatDamage;
+    private readonly IMiningSwingOrchestrator? _combatOrchestrator;
     private readonly NezInputActionSource _input = new();
 
     // ?? Sound system ??
@@ -181,6 +202,7 @@ public sealed class DungeonGameScene : BaseScene
     private bool _showTileCoords;
     private bool _showCombatDebug;
     private bool _showBlood = true;
+    private bool _showCorpses = true;
     private bool _showCollisionDebug;
     private bool _showLosDebug;
 
@@ -225,11 +247,13 @@ public sealed class DungeonGameScene : BaseScene
     private Rendering.DungeonTileRenderer? _tileRenderer;
     private readonly SwingAnimState _swingAnim = new();
     private readonly List<DroppedPart> _droppedParts = new();
+    private readonly List<DroppedLimb> _droppedLimbs = new();
 
     // ?? Footstep tracking ??
     private float _playerFootstepAccum;
     private const float FootstepDistanceThreshold = 0.55f;
     private readonly FloatingTextManager _floatingTextMgr = new();
+    private readonly SeveredLimbManager _severedLimbMgr = new();
     private SpaceRenderer? _spaceRenderer;
     private DebugOverlayRenderer? _debugOverlay;
     private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures = new();
@@ -313,10 +337,10 @@ public sealed class DungeonGameScene : BaseScene
         _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
         _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
         _combatDamage = definitionStore is not null && derivedStatsService is not null
-            ? new CombatDamageService(definitionStore, derivedStatsService)
+            ? new MiningDamageService(definitionStore, derivedStatsService)
             : null;
         _combatOrchestrator = definitionStore is not null && derivedStatsService is not null
-            ? ItemSystemFacadeFactory.CreateCombatOrchestrator(definitionStore, derivedStatsService)
+            ? ItemSystemFacadeFactory.CreateMiningOrchestrator(definitionStore, derivedStatsService)
             : null;
 
         // Monster system
@@ -329,7 +353,7 @@ public sealed class DungeonGameScene : BaseScene
 
             _monsterService = new MonsterService(
                 speciesStore, definitionStore, Environment.TickCount,
-                _characterService.ItemStorage,
+                _characterService.ItemStorage, new EquipService(),
                 maxMonstersPerRoom: GameSessionStore.Current?.Config.MaxMonstersPerRoom ?? 20,
                 maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
                 baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
@@ -539,10 +563,10 @@ public sealed class DungeonGameScene : BaseScene
             }
         }
 
-        // Right-click: pick up dropped parts, weapons, or loot keys from corpses
+        // Right-click: pick up dropped parts, weapons, limbs, or loot keys from corpses
         // Skip if a door was already interacted with on this frame
         if (!popupOpen && !doorClickedThisFrame && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
-            && (_droppedParts.Count > 0 || (_monsterService is not null
+            && (_droppedParts.Count > 0 || _droppedLimbs.Count > 0 || (_monsterService is not null
                 && (_monsterService.DroppedItems.Count > 0 || _monsterService.Corpses.Count > 0))
                 || (_sessionController.CurrentDigState?.ResourceChunks.Count > 0)))
         {
@@ -554,8 +578,9 @@ public sealed class DungeonGameScene : BaseScene
                 var clickPos = new Vector2(worldX, worldY);
                 if (!(_pickupHandler?.TryLootCorpse(clickPos) ?? false))
                     if (!(_pickupHandler?.TryPickupDroppedPart(clickPos) ?? false))
-                        if (!(_pickupHandler?.TryPickupDroppedWeapon(clickPos) ?? false))
-                            _pickupHandler?.TryPickupFloorChunk(clickPos);
+                        if (!(_pickupHandler?.TryPickupDroppedLimb(clickPos) ?? false))
+                            if (!(_pickupHandler?.TryPickupDroppedWeapon(clickPos) ?? false))
+                                _pickupHandler?.TryPickupFloorChunk(clickPos);
             }
         }
 
@@ -627,6 +652,7 @@ public sealed class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
+        _severedLimbMgr.Update(Time.DeltaTime);
 
         if (_completionOverlayTimer > 0f)
             _completionOverlayTimer -= Time.DeltaTime;
@@ -650,6 +676,8 @@ public sealed class DungeonGameScene : BaseScene
             _showCollisionDebug = !_showCollisionDebug;
         if (keyboard.IsKeyDown(Keys.D9) && _prevKeyboard.IsKeyUp(Keys.D9))
             _showLosDebug = !_showLosDebug;
+        if (keyboard.IsKeyDown(Keys.D7) && _prevKeyboard.IsKeyUp(Keys.D7))
+            _showCorpses = !_showCorpses;
     }
 
     private void ProcessInventoryAndMenuKeys(KeyboardState keyboard)
@@ -867,6 +895,12 @@ public sealed class DungeonGameScene : BaseScene
 
         _wasSurfaceOrSpace = isSurfaceOrSpace;
 
+        // Snap camera to whole-pixel coordinates so that (int)(origin + worldCoord * tileSize)
+        // truncates consistently for ALL items regardless of fractional world positions.
+        // Without this, sub-pixel camera drift from Lerp smoothing causes floor items with
+        // fractional tile coords (blood, limbs, parts) to jitter ±1px independently each frame.
+        _cameraPx = new Vector2(MathF.Round(_cameraPx.X), MathF.Round(_cameraPx.Y));
+
         var origin = -_cameraPx - _debugCameraOffsetTiles * _tileSize;
 
         if (_sessionController.IsSpaceMode)
@@ -881,6 +915,7 @@ public sealed class DungeonGameScene : BaseScene
         {
             DrawLayerDebugView(sb, origin, _debugViewLayer);
             _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+            DrawSeveredLimbs(sb);
             DrawFloatingTexts(sb);
             DrawCompletionOverlay(sb);
             return;
@@ -900,14 +935,19 @@ public sealed class DungeonGameScene : BaseScene
 
             if (_showPlayer)
             {
+                var seg2 = _world.Player.Position.Segment;
+                var segSize2 = _sessionController.Session.Config.SegmentSizeTiles;
+                var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                    (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
+                _pickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 _tileRenderer?.DrawMonsters(sb, origin);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
-                _pickupHandler?.DrawDroppedParts(sb, origin);
                 sb.End();
             }
 
             _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+            DrawSeveredLimbs(sb);
             DrawFloatingTexts(sb);
             DrawCompletionOverlay(sb);
             return;
@@ -1093,8 +1133,12 @@ public sealed class DungeonGameScene : BaseScene
             sb.End();
             if (_pickupHandler is not null)
             {
-                sb.Begin(samplerState: SamplerState.LinearClamp);
-                _pickupHandler.DrawDroppedParts(sb, origin);
+                var dlSeg = _world.Player.Position.Segment;
+                var dlSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+                var dlDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                    (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                _pickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
                 _pickupHandler.DrawFloorChunks(sb, origin);
                 sb.End();
             }
@@ -1288,15 +1332,19 @@ public sealed class DungeonGameScene : BaseScene
                 }
             }
 
+            var limbSeg = _world.Player.Position.Segment;
+            var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
+            _pickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
+            _pickupHandler?.DrawFloorChunks(sb, origin);
+
             if (_showPlayer)
             {
                 _tileRenderer?.DrawMonsters(sb, origin);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
                 _tileRenderer?.DrawRemotePlayers(sb, origin);
             }
-
-            _pickupHandler?.DrawDroppedParts(sb, origin);
-            _pickupHandler?.DrawFloorChunks(sb, origin);
         }
 
         sb.End();
@@ -1333,9 +1381,9 @@ public sealed class DungeonGameScene : BaseScene
             _debugOverlay?.DrawTileCoordinates(sb, origin, map);
         }
 
+        DrawSeveredLimbs(sb);
         DrawFloatingTexts(sb);
     }
-
 
     private void SetupHud()
     {
@@ -1636,7 +1684,8 @@ public sealed class DungeonGameScene : BaseScene
             _fontSmallStyle,
             _fontMedStyle,
             _forgeAtlas,
-            (GameSkin)skin);
+            (GameSkin)skin,
+            getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>());
         _inventoryPopup.AddToStage(_hudStage!);
     }
 
@@ -2170,7 +2219,7 @@ public sealed class DungeonGameScene : BaseScene
         _pickupHandler ??= new ItemPickupHandler(
             _sessionController, _characterService, _definitionStore,
             _monsterService, _floatingTextMgr,
-            _droppedParts, _droppedWeaponTextures,
+            _droppedParts, _droppedLimbs, _droppedWeaponTextures,
             getTileSize: () => _tileSize,
             getPx: () => _px,
             getFont: () => _font,
@@ -2206,6 +2255,24 @@ public sealed class DungeonGameScene : BaseScene
                 }
             }
         }
+
+        // Initialise severed limb projectile manager
+        _severedLimbMgr.Init(_px);
+        _severedLimbMgr.LoadTextures(TryLoadTexture);
+        _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass) =>
+        {
+            _droppedLimbs.Add(new DroppedLimb
+            {
+                PartType = partType,
+                Mass = mass,
+                WorldX = worldX,
+                WorldY = worldY,
+                DepthLevel = depthLevel,
+                DungeonIndex = dungeonIndex,
+                Texture = _severedLimbMgr.GetTexture(partType),
+                DrawSize = SeveredLimbManager.PartTypeToSize(partType)
+            });
+        };
 
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
         _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
@@ -2243,7 +2310,8 @@ public sealed class DungeonGameScene : BaseScene
             getShowBlood: () => _showBlood,
             getShowCombatDebug: () => _showCombatDebug,
             getShowFloor: () => _showFloor,
-            getShowExteriorWalls: () => _showExteriorWalls);
+            getShowExteriorWalls: () => _showExteriorWalls,
+            getShowCorpses: () => _showCorpses);
 
         _tileRenderer.SetTextures(
             _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
@@ -2354,8 +2422,9 @@ public sealed class DungeonGameScene : BaseScene
         {
             var wielder = (ICreatureStats)character;
             var allItemIds = new List<EntityId>();
-            allItemIds.AddRange(character.Equipment.GetAllEquippedIds());
-            allItemIds.AddRange(character.Inventory.ItemIds);
+            if (character.MainHandItemId is { } heldId)
+                allItemIds.Add(heldId);
+            allItemIds.AddRange(character.OwnedItemIds);
 
             foreach (var itemId in allItemIds.Distinct())
             {
@@ -2450,7 +2519,7 @@ public sealed class DungeonGameScene : BaseScene
             return;
         }
 
-        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        var weaponId = character.MainHandItemId;
         if (weaponId is null)
         {
             _weaponOverallBar?.SetValue(0f).SetLabel("Overall: -");
@@ -2579,6 +2648,19 @@ public sealed class DungeonGameScene : BaseScene
     /// Draws active floating damage text on screen.
     /// </summary>
     private void DrawFloatingTexts(SpriteBatch sb) => _floatingTextMgr.Draw(sb);
+
+    /// <summary>
+    /// Draws active severed limb projectiles on screen.
+    /// </summary>
+    private void DrawSeveredLimbs(SpriteBatch sb)
+    {
+        if (_severedLimbMgr.Projectiles.Count == 0)
+            return;
+
+        sb.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.PointClamp);
+        _severedLimbMgr.Draw(sb);
+        sb.End();
+    }
 
     private void DrawCompletionOverlay(SpriteBatch sb)
     {
@@ -3041,6 +3123,31 @@ public sealed class DungeonGameScene : BaseScene
 
         _floatingTextMgr.Spawn($"Hit! -{result.Value.Dealt:F0}",
             new Vector2((float)screenX, (float)screenY), lifetime: 1.2f);
+
+        // Spawn severed limb projectiles when body parts are chopped off
+        if (result.Value.SeveredParts is { Count: > 0 } severed)
+        {
+            // Direction: away from the player toward the monster
+            var dirX = result.Value.WorldX - playerAbsX;
+            var dirY = result.Value.WorldY - playerAbsY;
+            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
+            else { dirX = 1f; dirY = 0f; }
+
+            foreach (var limb in severed)
+            {
+                _severedLimbMgr.Spawn(
+                    (float)screenX, (float)screenY,
+                    limb.PartType, limb.Mass, limb.DamageDealt,
+                    dirX, dirY,
+                    result.Value.WorldX, result.Value.WorldY,
+                    depthLevel, result.Value.Monster.DungeonIndex,
+                    _tileSize);
+
+                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
+                    new Vector2((float)screenX, (float)screenY - 20f), lifetime: 1.5f);
+            }
+        }
 
         return true;
     }

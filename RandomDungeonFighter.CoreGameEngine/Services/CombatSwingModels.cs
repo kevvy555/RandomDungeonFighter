@@ -9,9 +9,9 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
     /// <summary>
-    /// Input for a single combat swing against a target.
+    /// Input for a single mining swing against a target.
     /// </summary>
-    public sealed record CombatSwingRequest(
+    public sealed record MiningSwingRequest(
         ICreatureStats Wielder,
         ItemInstance Weapon,
         DefinitionId TargetMaterialId,
@@ -38,9 +38,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         ItemPartComponent Part);
 
     /// <summary>
-    /// Full result of a combat swing: damage output, weapon degradation, resource costs, events.
+    /// Full result of a mining swing: damage output, weapon degradation, resource costs, events.
     /// </summary>
-    public sealed record CombatSwingResult(
+    public sealed record MiningSwingResult(
         bool Succeeded,
         SwingBlockReason BlockReason,
 

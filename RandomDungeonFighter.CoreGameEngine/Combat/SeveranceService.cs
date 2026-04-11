@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+
+namespace RandomDungeonFighter.CoreGameEngine.Combat;
+
+/// <summary>
+/// Processes the cascade effects of a body part severance.
+/// 4-step algorithm:
+/// 1. Detach worn items (armour to scrap, non-armour survives intact).
+/// 2. Destroy child organs (cascades through ChildOrganIds).
+/// 3. Apply bleed rate spike (species-specific, data-driven).
+/// 4. Create PlacedObject for the severed limb.
+/// </summary>
+public sealed class SeveranceService
+{
+    private readonly EquipService _equipService;
+
+    public SeveranceService(EquipService equipService)
+    {
+        _equipService = equipService;
+    }
+
+    /// <summary>
+    /// Processes a severance event on the target creature.
+    /// </summary>
+    /// <param name="target">The creature whose body part was severed.</param>
+    /// <param name="severedPart">The body part that was severed.</param>
+    /// <param name="speciesDefinition">Species definition for bleed rates.</param>
+    /// <returns>A report capturing all severance cascade outcomes.</returns>
+    public SeveranceReport ProcessSeverance(
+        CreatureEntity target,
+        BodyPartComponent severedPart,
+        SpeciesDefinition? speciesDefinition)
+    {
+        var scrapEntries = new List<ScrapEntry>();
+        var survivedEntries = new List<WornItemSurvivedEntry>();
+        var organsDestroyed = new List<OrganDestroyedEntry>();
+
+        // Step 1: Detach worn items
+        DetachWornItems(severedPart, scrapEntries, survivedEntries);
+
+        // Step 2: Destroy child organs
+        DestroyChildOrgans(severedPart, target.BodyParts, organsDestroyed);
+
+        // Step 3: Apply bleed rate spike
+        double bleedRate = ApplyBleedSpike(severedPart, speciesDefinition);
+
+        // Step 4: Create PlacedObject for severed limb
+        var placedObject = CreateSeveredLimbPlacedObject(severedPart, target);
+
+        return new SeveranceReport
+        {
+            SeveredPart = severedPart,
+            OrgansDestroyed = organsDestroyed,
+            WornItemsAsScrap = scrapEntries,
+            SurvivingItems = survivedEntries,
+            BleedRateApplied = bleedRate,
+            CreatedPlacedObject = placedObject
+        };
+    }
+
+    private void DetachWornItems(
+        BodyPartComponent severedPart,
+        List<ScrapEntry> scrapEntries,
+        List<WornItemSurvivedEntry> survivedEntries)
+    {
+        if (severedPart.WornItems.Count == 0)
+            return;
+
+        // Force-unequip all worn items (bypasses normal unequip order — severance override)
+        foreach (var worn in severedPart.WornItems)
+        {
+            // Armour items become scrap (weight halved)
+            // Non-armour items (rings, amulets) survive intact
+            bool isArmour = worn.MaterialCategory != null &&
+                            worn.MaterialCategory.Length > 0;
+
+            if (isArmour)
+            {
+                scrapEntries.Add(new ScrapEntry
+                {
+                    MaterialId = Guid.Empty,
+                    ScrapMass = 0.5,
+                    IsScrap = true
+                });
+            }
+            else
+            {
+                survivedEntries.Add(new WornItemSurvivedEntry
+                {
+                    ItemId = worn.ItemId,
+                    ItemName = string.Empty
+                });
+            }
+        }
+
+        // Force clear all worn items on the severed part
+        var itemIds = new List<EntityId>(severedPart.WornItems.Count);
+        foreach (var worn in severedPart.WornItems)
+            itemIds.Add(worn.ItemId);
+
+        foreach (var itemId in itemIds)
+            _equipService.ForceUnequip(severedPart, itemId);
+    }
+
+    private static void DestroyChildOrgans(
+        BodyPartComponent severedPart,
+        IReadOnlyList<BodyPartComponent> allParts,
+        List<OrganDestroyedEntry> destroyed)
+    {
+        if (severedPart.ChildOrganIds.Count == 0)
+            return;
+
+        foreach (var organId in severedPart.ChildOrganIds)
+        {
+            for (int i = 0; i < allParts.Count; i++)
+            {
+                var organ = allParts[i];
+                if (organ.ComponentId.Value != organId)
+                    continue;
+
+                // Destroy the organ
+                organ.OrganHealth = 0f;
+
+                destroyed.Add(new OrganDestroyedEntry
+                {
+                    Organ = organ,
+                    OrganType = organ.OrganType ?? organ.PartType.ToString(),
+                    TriggersInstantDeath = organ.PartType == BodyPartType.Brain,
+                    DeathTimerSeconds = organ.PartType == BodyPartType.Heart ? 300.0 : null
+                });
+
+                break;
+            }
+        }
+    }
+
+    private static double ApplyBleedSpike(
+        BodyPartComponent severedPart,
+        SpeciesDefinition? speciesDefinition)
+    {
+        if (speciesDefinition?.SeveranceBleedRates == null)
+            return 0.0;
+
+        if (!speciesDefinition.SeveranceBleedRates.TryGetValue(severedPart.PartType, out var bleedRate))
+            return 0.0;
+
+        return bleedRate;
+    }
+
+    private static PlacedObject CreateSeveredLimbPlacedObject(
+        BodyPartComponent severedPart,
+        CreatureEntity target)
+    {
+        return new PlacedObject
+        {
+            ObjectId = Guid.NewGuid(),
+            Category = PlacedObjectCategory.BodyPart,
+            Location = PlacedLocationContext.Dungeon,
+            Mass = (float)severedPart.Mass,
+            DisplayName = $"Severed {severedPart.PartType}",
+            IsActive = true,
+            IsScrap = false,
+            SpeciesId = new DefinitionId(target.SpeciesId)
+        };
+    }
+}

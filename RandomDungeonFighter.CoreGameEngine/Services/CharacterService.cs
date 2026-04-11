@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -31,12 +32,13 @@ public sealed class CharacterService
         _store = store;
         _itemStorage = itemStorage;
 
-        var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage);
+        var containerService = new ContainerService(itemStorage);
+        var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, containerService);
         var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter);
 
         _dispatcher = new CommandDispatcher();
-        _dispatcher.Register<AddItemToInventoryCommand>(inventoryHandler.HandleAdd);
-        _dispatcher.Register<RemoveItemFromInventoryCommand>(inventoryHandler.HandleRemove);
+        _dispatcher.Register<AddItemToContainerCommand>(inventoryHandler.HandleAdd);
+        _dispatcher.Register<RemoveItemFromContainerCommand>(inventoryHandler.HandleRemove);
         _dispatcher.Register<StoreItemCommand>(inventoryHandler.HandleStore);
         _dispatcher.Register<EquipItemCommand>(equipmentHandler.HandleEquip);
         _dispatcher.Register<UnequipItemCommand>(equipmentHandler.HandleUnequip);
@@ -161,7 +163,7 @@ public sealed class CharacterService
             return false;
 
         var result = _dispatcher.Dispatch<InventoryCommandResult>(
-            new AddItemToInventoryCommand(_currentCharacter.Id, itemId));
+            new AddItemToContainerCommand(_currentCharacter.Id, itemId));
         return result.Success;
     }
 
@@ -171,7 +173,7 @@ public sealed class CharacterService
             return false;
 
         var result = _dispatcher.Dispatch<InventoryCommandResult>(
-            new RemoveItemFromInventoryCommand(_currentCharacter.Id, itemId));
+            new RemoveItemFromContainerCommand(_currentCharacter.Id, itemId));
         return result.Success;
     }
 
@@ -201,7 +203,7 @@ public sealed class CharacterService
             return [];
 
         var items = new List<ItemInstance>();
-        foreach (var itemId in character.Inventory.ItemIds)
+        foreach (var itemId in character.OwnedItemIds)
         {
             var item = _itemStorage.GetItem(itemId);
             if (item != null)
@@ -226,7 +228,7 @@ public sealed class CharacterService
             return false;
 
         // Try merge-on-pickup with existing resource chunks in inventory
-        foreach (var existingId in _currentCharacter.Inventory.ItemIds)
+        foreach (var existingId in _currentCharacter.OwnedItemIds)
         {
             if (_currentCharacter.GetResourceChunk(existingId) is { } existing
                 && ResourceChunkService.CanMerge(existing, chunk))

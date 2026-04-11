@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -70,6 +72,88 @@ public sealed class ItemStorageService
     {
         _items.Remove(itemId);
         PersistAsync();
+    }
+
+    // ── Container-based operations ──────────────────────────────────────
+
+    /// <summary>
+    /// Stores an item in both in-memory storage and a container.
+    /// The item is added to the container's contents list (volume/weight tracked by the container).
+    /// Returns <see langword="false"/> if the container rejects the item (capacity exceeded).
+    /// </summary>
+    public bool Store(IContainer container, ItemInstance item)
+    {
+        if (container is null) throw new ArgumentNullException(nameof(container));
+        if (item is null) throw new ArgumentNullException(nameof(item));
+
+        double volume = ComputeVolumeLitres(item);
+        double weight = ComputeWeightKg(item);
+
+        if (!container.TryAdd(item.ItemId, volume, weight))
+            return false;
+
+        _items[item.ItemId] = item;
+        PersistAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Retrieves an item that is stored in the given container.
+    /// Returns <see langword="null"/> if the item is not present in both the container
+    /// and in-memory storage.
+    /// </summary>
+    public ItemInstance? TryGet(IContainer container, Guid itemId)
+    {
+        if (container is null) throw new ArgumentNullException(nameof(container));
+
+        var entityId = new EntityId(itemId);
+        bool inContainer = false;
+        foreach (var id in container.Contents)
+        {
+            if (id == entityId)
+            {
+                inContainer = true;
+                break;
+            }
+        }
+
+        if (!inContainer)
+            return null;
+
+        return _items.TryGetValue(entityId, out var item) ? item : null;
+    }
+
+    /// <summary>
+    /// Removes an item from a container and from in-memory storage.
+    /// Returns <see langword="false"/> if the item was not found in the container.
+    /// </summary>
+    public bool Remove(IContainer container, Guid itemId)
+    {
+        if (container is null) throw new ArgumentNullException(nameof(container));
+
+        var entityId = new EntityId(itemId);
+        if (!container.Remove(entityId))
+            return false;
+
+        _items.Remove(entityId);
+        PersistAsync();
+        return true;
+    }
+
+    private static double ComputeVolumeLitres(ItemInstance item)
+    {
+        double total = 0.0;
+        foreach (var (_, part) in item.Parts)
+            total += part.Volume * 1000.0; // m³ → litres
+        return total;
+    }
+
+    private static double ComputeWeightKg(ItemInstance item)
+    {
+        double total = 0.0;
+        foreach (var (_, part) in item.Parts)
+            total += part.Mass;
+        return total;
     }
 
     /// <summary>

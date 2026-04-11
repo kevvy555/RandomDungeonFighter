@@ -6,8 +6,10 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -69,7 +71,7 @@ public sealed class MonsterService
     private readonly HashSet<string> _usedBossNames = new();
 
     public MonsterService(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
-        ItemStorageService? itemStorage = null,
+        ItemStorageService? itemStorage = null, EquipService? equipService = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
@@ -77,12 +79,28 @@ public sealed class MonsterService
         _itemStorage = itemStorage;
         _rng = new Random(seed);
         _speciesStore = speciesStore;
-        _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage,
+        _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage, equipService,
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
 
     /// <summary>All currently tracked monsters (alive and dead).</summary>
     public IReadOnlyList<MonsterInstance> Monsters => _monsters;
+
+    /// <summary>
+    /// All monsters that are alive and active — excludes dead monsters (corpses).
+    /// Use this for AI queries, spawning counts, and targeting logic.
+    /// </summary>
+    public IEnumerable<MonsterInstance> ActiveMonsters
+    {
+        get
+        {
+            foreach (var m in _monsters)
+            {
+                if (m.State == MonsterState.Alive && (m.DeathState is null || !m.DeathState.IsDead))
+                    yield return m;
+            }
+        }
+    }
 
     /// <summary>All active corpses in the world.</summary>
     public IReadOnlyList<CorpseEntity> Corpses => _corpses;
@@ -354,7 +372,7 @@ public sealed class MonsterService
                 corpse.CarriedItemIds.Add(m.CarriedKeyId.Value);
 
             // Drop weapon on death (spec 2.18)
-            var mainHandId = m.Equipment.GetSlot(CoreGameEngine.Models.EquipmentSlot.MainHand);
+            var mainHandId = m.MainHandItemId;
             if (mainHandId.HasValue)
             {
                 _droppedItems.Add(new DroppedItemEntity
@@ -901,7 +919,8 @@ public sealed class MonsterService
         MonsterInstance Monster,
         double Dealt,
         float WorldX,
-        float WorldY);
+        float WorldY,
+        IReadOnlyList<SeveredLimbInfo>? SeveredParts);
 
     /// <summary>
     /// Result of a player-initiated melee attack on a corpse.
@@ -939,7 +958,7 @@ public sealed class MonsterService
 
         // Miss: return result with 0 dealt so caller can show "Miss!" text
         if (dealt <= 0.0)
-            return new AttackMonsterResult(monster, 0.0, monster.X, monster.Y);
+            return new AttackMonsterResult(monster, 0.0, monster.X, monster.Y, null);
 
         monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
 
@@ -955,7 +974,15 @@ public sealed class MonsterService
         AddBloodSplatter(monster.X, monster.Y, depthLevel, monster.DungeonIndex,
             SplatIntensityForDamage(dealt, monster.MaxHealth), monster.Blood.BloodColorPacked);
 
-        return new AttackMonsterResult(monster, dealt, monster.X, monster.Y);
+        // Collect any body parts that were just severed by this hit
+        IReadOnlyList<SeveredLimbInfo>? severed = null;
+        if (monster.RecentlySeveredParts.Count > 0)
+        {
+            severed = new List<SeveredLimbInfo>(monster.RecentlySeveredParts);
+            monster.ClearRecentlySeveredParts();
+        }
+
+        return new AttackMonsterResult(monster, dealt, monster.X, monster.Y, severed);
     }
 
     /// <summary>
@@ -1159,7 +1186,7 @@ public sealed class MonsterService
     /// Damage is scaled by <see cref="CreatureEntity.BloodStrengthMultiplier"/> — wounded
     /// monsters deal less damage proportional to blood loss.
     /// </summary>
-    public double ComputeAttackDamage(MonsterInstance attacker, CombatDamageService? combatDamage)
+    public double ComputeAttackDamage(MonsterInstance attacker, MiningDamageService? combatDamage)
     {
         double raw;
         if (combatDamage is null || _itemStorage is null)
@@ -1168,7 +1195,7 @@ public sealed class MonsterService
         }
         else
         {
-            var weaponId = attacker.Equipment.GetSlot(EquipmentSlot.MainHand);
+            var weaponId = attacker.MainHandItemId;
             if (!weaponId.HasValue)
             {
                 raw = attacker.BaseDamage;

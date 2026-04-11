@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -11,6 +12,34 @@ namespace RandomDungeonFighter.CoreGameEngine.Physical.Species;
 /// </summary>
 public sealed class SpeciesBodyGenerator
 {
+    private readonly ISpeciesDefinitionService? _speciesService;
+
+    public SpeciesBodyGenerator() { }
+
+    public SpeciesBodyGenerator(ISpeciesDefinitionService speciesService)
+    {
+        _speciesService = speciesService ?? throw new ArgumentNullException(nameof(speciesService));
+    }
+
+    /// <summary>
+    /// Generates a flat list of <see cref="BodyPartComponent"/> instances for the given species ID.
+    /// Resolves the definition via the injected <see cref="ISpeciesDefinitionService"/>.
+    /// </summary>
+    public List<BodyPartComponent> Generate(
+        string speciesId,
+        int seed,
+        Func<DefinitionId, double>? densityResolver = null)
+    {
+        if (_speciesService == null)
+            throw new InvalidOperationException(
+                "Cannot resolve species by ID without an ISpeciesDefinitionService. Use the Generate(SpeciesDefinition, ...) overload or provide the service at construction.");
+
+        var species = _speciesService.GetDefinition(speciesId)
+            ?? throw new KeyNotFoundException($"Species '{speciesId}' not found in ISpeciesDefinitionService.");
+
+        return Generate(species, seed, densityResolver);
+    }
+
     /// <summary>
     /// Generates a flat list of <see cref="BodyPartComponent"/> instances for the given species.
     /// </summary>
@@ -18,7 +47,7 @@ public sealed class SpeciesBodyGenerator
     /// <param name="seed">Seed for deterministic generation. Same seed → same body.</param>
     /// <param name="densityResolver">
     /// Optional delegate to resolve material density from a <see cref="DefinitionId"/>.
-    /// When provided, each part's mass is automatically computed from dimensions × density.
+    /// When provided, each part's mass is automatically computed from dimensions x density.
     /// </param>
     /// <returns>Flat ordered list of all generated body parts.</returns>
     public List<BodyPartComponent> Generate(
@@ -33,6 +62,9 @@ public sealed class SpeciesBodyGenerator
         double targetHeight = Lerp(species.MinTotalHeight, species.MaxTotalHeight, rng.NextDouble());
 
         GenerateSlots(species.BodyPartSlots, species, targetHeight, rng, densityResolver, parts);
+
+        // Generate organs as child body parts linked to their containing external part.
+        GenerateOrgans(species, densityResolver, parts);
 
         return parts;
     }
@@ -93,10 +125,71 @@ public sealed class SpeciesBodyGenerator
             BleedRateMultiplier = slot.BleedRateMultiplier,
             Tissues = slot.Tissues,
             SpritePathTemplate = slot.SpritePathTemplate,
+            AimedStrikePenalty = species.AimedStrikePenalties != null
+                && species.AimedStrikePenalties.TryGetValue(slot.PartType, out var penalty)
+                ? penalty
+                : 0f,
         };
 
         part.MaterialId = materialId;
         return part;
+    }
+
+    /// <summary>
+    /// Generates organ body parts from the species' <see cref="SpeciesDefinition.Organs"/> list.
+    /// Each organ becomes a <see cref="BodyPartComponent"/> linked to its containing external part
+    /// via <see cref="BodyPartComponent.ParentBodyPartId"/> / <see cref="BodyPartComponent.ChildOrganIds"/>.
+    /// </summary>
+    private static void GenerateOrgans(
+        SpeciesDefinition species,
+        Func<DefinitionId, double>? densityResolver,
+        List<BodyPartComponent> parts)
+    {
+        if (species.Organs == null || species.Organs.Count == 0)
+            return;
+
+        // Index external parts by PartType for fast lookup.
+        var partsByType = parts
+            .Where(p => p.ParentBodyPartId == null)
+            .GroupBy(p => p.PartType)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var organDef in species.Organs)
+        {
+            if (!partsByType.TryGetValue(organDef.ContainedIn, out var containers))
+                continue;
+
+            // Distribute organs across all matching container parts.
+            // For single-container types (Head, Torso) this is straightforward.
+            // For paired containers (e.g. lungs in Torso) all organs go to the first match.
+            var container = containers[0];
+
+            for (int i = 0; i < organDef.Count; i++)
+            {
+                DefinitionId materialId = species.DefaultBodyMaterialId;
+
+                var organ = new BodyPartComponent(
+                    componentId: EntityId.New(),
+                    definitionId: new DefinitionId(organDef.OrganType.ToString()),
+                    partType: organDef.OrganType,
+                    width: 0.05,
+                    height: 0.05,
+                    depth: 0.05,
+                    densityResolver: densityResolver)
+                {
+                    ParentBodyPartId = container.ComponentId.Value,
+                    OrganHealth = 1.0f,
+                    OrganType = organDef.OrganType.ToString(),
+                    BleedRateMultiplier = 0.0,
+                    CanRegenerate = false,
+                };
+
+                organ.MaterialId = materialId;
+
+                container.ChildOrganIds.Add(organ.ComponentId.Value);
+                parts.Add(organ);
+            }
+        }
     }
 
     /// <summary>

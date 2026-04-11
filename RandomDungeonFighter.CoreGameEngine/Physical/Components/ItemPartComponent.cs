@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -31,6 +32,12 @@ public sealed class ItemPartComponent : ComponentObject
         get => Transform.To2D();
         set => Transform = Transform3D.From2D(value, Transform.Z, Transform.ScaleZ);
     }
+
+    /// <summary>
+    /// Optional compartment provided by this part for container-capable items.
+    /// <see langword="null"/> when this part does not contribute storage volume.
+    /// </summary>
+    public Compartment? Compartment { get; set; }
 
     public ItemPartComponent(
         EntityId componentId,

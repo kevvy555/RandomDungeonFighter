@@ -39,6 +39,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
         double ApplyDamage(double amount);
 
         /// <summary>
+        /// Apply damage using a structured <see cref="DamagePacket"/> that carries attacker context,
+        /// weapon properties, and strike metadata. Returns the actual damage dealt.
+        /// <para>Default implementation delegates to <see cref="ApplyDamage(double)"/> for backward compatibility.
+        /// Targets that need full pipeline context should override this.</para>
+        /// </summary>
+        double ApplyDamage(DamagePacket packet) => ApplyDamage(packet.RawDamage);
+
+        /// <summary>
         /// The kind of damageable target, used for combat log categorization
         /// and any type-specific branching in the resolution layer.
         /// </summary>

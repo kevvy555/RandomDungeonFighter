@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+
+namespace RandomDungeonFighter.GraphicsEngine.Rendering;
+
+/// <summary>
+/// A severed body part flying through the air in a 2D parabolic arc.
+/// Spawned when a monster's limb is severed during combat.
+/// </summary>
+internal struct SeveredLimbProjectile
+{
+    /// <summary>Screen-space X position.</summary>
+    public float ScreenX;
+
+    /// <summary>Screen-space Y position (baseline — ground level).</summary>
+    public float ScreenY;
+
+    /// <summary>Simulated height above the ground in pixels (0 = on the floor).</summary>
+    public float Height;
+
+    /// <summary>Horizontal velocity in pixels/sec.</summary>
+    public float VelocityX;
+
+    /// <summary>Horizontal velocity in pixels/sec (screen Y axis).</summary>
+    public float VelocityY;
+
+    /// <summary>Vertical velocity in pixels/sec (simulated Z — positive = upward).</summary>
+    public float VelocityZ;
+
+    /// <summary>Current tumble rotation in radians.</summary>
+    public float Rotation;
+
+    /// <summary>Tumble rotation speed in radians/sec.</summary>
+    public float RotationSpeed;
+
+    /// <summary>Draw size in pixels (based on body part mass).</summary>
+    public float Size;
+
+    /// <summary>The body part type (for texture lookup).</summary>
+    public BodyPartType PartType;
+
+    /// <summary>Mass of the severed part in kg.</summary>
+    public double Mass;
+
+    /// <summary>World-space X of the monster when the limb was severed (for floor placement).</summary>
+    public float WorldOriginX;
+
+    /// <summary>World-space Y of the monster when the limb was severed.</summary>
+    public float WorldOriginY;
+
+    /// <summary>Screen-space X at spawn time (used to compute landing world offset).</summary>
+    public float InitialScreenX;
+
+    /// <summary>Screen-space Y at spawn time (used to compute landing world offset).</summary>
+    public float InitialScreenY;
+
+    /// <summary>Tile size in pixels at spawn time (for screen-to-world conversion).</summary>
+    public float TileSize;
+
+    /// <summary>True when the projectile has landed and should become a floor item.</summary>
+    public bool HasLanded;
+
+    /// <summary>Depth level index of the monster.</summary>
+    public int DepthLevel;
+
+    /// <summary>Dungeon index of the monster.</summary>
+    public int DungeonIndex;
+}
+
+/// <summary>
+/// Manages the lifecycle of severed limb projectiles: spawning, physics update, and rendering.
+/// Uses a 2D parabolic arc with tumble rotation and a ground shadow.
+/// </summary>
+internal sealed class SeveredLimbManager
+{
+    private readonly List<SeveredLimbProjectile> _projectiles = new();
+    private readonly Dictionary<BodyPartType, Texture2D?> _limbTextures = new();
+    private Texture2D? _pixel;
+
+    /// <summary>Gravity acceleration in pixels/sec^2 for the simulated Z axis.</summary>
+    private const float Gravity = 600f;
+
+    /// <summary>Base launch speed multiplier — scales with damage.</summary>
+    private const float BaseLaunchSpeed = 300f;
+
+    /// <summary>Base upward velocity in pixels/sec.</summary>
+    private const float BaseUpwardSpeed = 600f;
+
+    /// <summary>Maximum physics time-step to prevent projectiles skipping their entire arc.</summary>
+    private const float MaxDeltaTime = 0.05f;
+
+    /// <summary>Callback invoked when a projectile lands, providing world position and part info.</summary>
+    public Action<float, float, int, int, BodyPartType, double>? OnLanded { get; set; }
+
+    /// <summary>Active projectiles that are still in flight.</summary>
+    public IReadOnlyList<SeveredLimbProjectile> Projectiles => _projectiles;
+
+    /// <summary>
+    /// Gets the loaded texture for a given body part type, or null if not loaded.
+    /// Used by the scene to assign textures to landed limb floor items.
+    /// </summary>
+    public Texture2D? GetTexture(BodyPartType partType)
+    {
+        _limbTextures.TryGetValue(partType, out var tex);
+        return tex;
+    }
+
+    /// <summary>
+    /// Initialises the manager with a 1x1 white pixel for shadow rendering.
+    /// </summary>
+    public void Init(Texture2D? pixel)
+    {
+        _pixel = pixel;
+    }
+
+    /// <summary>
+    /// Loads limb textures using the content loader. Maps each <see cref="BodyPartType"/>
+    /// to its corresponding Orc limb image. Unmapped types fall back to null.
+    /// </summary>
+    public void LoadTextures(Func<string, Texture2D?> loadTexture)
+    {
+        _limbTextures[BodyPartType.Head] = loadTexture("Images/Monsters/Orc/Limbs/Head");
+        _limbTextures[BodyPartType.Torso] = loadTexture("Images/Monsters/Orc/Limbs/Torso");
+        _limbTextures[BodyPartType.UpperArm] = loadTexture("Images/Monsters/Orc/Limbs/UpperArm");
+        _limbTextures[BodyPartType.LowerArm] = loadTexture("Images/Monsters/Orc/Limbs/LowerArm");
+        _limbTextures[BodyPartType.Hand] = loadTexture("Images/Monsters/Orc/Limbs/Hand");
+        _limbTextures[BodyPartType.Finger] = loadTexture("Images/Monsters/Orc/Limbs/Finger");
+        _limbTextures[BodyPartType.UpperLeg] = loadTexture("Images/Monsters/Orc/Limbs/FullLeg");
+        _limbTextures[BodyPartType.LowerLeg] = loadTexture("Images/Monsters/Orc/Limbs/LowerLeg");
+        _limbTextures[BodyPartType.Foot] = loadTexture("Images/Monsters/Orc/Limbs/Foot");
+        _limbTextures[BodyPartType.Toe] = loadTexture("Images/Monsters/Orc/Limbs/Toe");
+        _limbTextures[BodyPartType.Ear] = loadTexture("Images/Monsters/Orc/Limbs/Ear");
+        _limbTextures[BodyPartType.Eye] = loadTexture("Images/Monsters/Orc/Limbs/Eye");
+        _limbTextures[BodyPartType.Nose] = loadTexture("Images/Monsters/Orc/Limbs/Nose");
+    }
+
+    /// <summary>
+    /// Spawns a severed limb projectile at the given screen position.
+    /// </summary>
+    /// <param name="screenX">Screen X of the monster.</param>
+    /// <param name="screenY">Screen Y of the monster.</param>
+    /// <param name="partType">The body part type that was severed.</param>
+    /// <param name="mass">Mass of the part in kg (drives sprite size).</param>
+    /// <param name="damageDealt">Damage that caused the severing (drives arc intensity).</param>
+    /// <param name="directionX">Normalised X direction away from the player.</param>
+    /// <param name="directionY">Normalised Y direction away from the player.</param>
+    /// <param name="worldX">World X of the monster (for floor item placement).</param>
+    /// <param name="worldY">World Y of the monster.</param>
+    /// <param name="depthLevel">Dungeon depth level.</param>
+    /// <param name="dungeonIndex">Dungeon index.</param>
+    /// <param name="tileSize">Current tile size in pixels (for screen-to-world conversion at landing).</param>
+    public void Spawn(float screenX, float screenY,
+        BodyPartType partType, double mass, double damageDealt,
+        float directionX, float directionY,
+        float worldX, float worldY,
+        int depthLevel, int dungeonIndex,
+        float tileSize)
+    {
+        var rng = new Random();
+
+        // Scale launch intensity with damage (clamped to reasonable range)
+        var intensity = (float)Math.Clamp(damageDealt / 20.0, 0.3, 3.0);
+
+        // Add some random scatter to the direction
+        var scatter = (float)(rng.NextDouble() - 0.5) * 0.6f;
+        var launchDirX = directionX + scatter;
+        var launchDirY = directionY + scatter * 0.5f;
+        var dirLen = MathF.Sqrt(launchDirX * launchDirX + launchDirY * launchDirY);
+        if (dirLen > 0.01f)
+        {
+            launchDirX /= dirLen;
+            launchDirY /= dirLen;
+        }
+
+        // Compute size from body part type
+        var size = PartTypeToSize(partType);
+
+        var proj = new SeveredLimbProjectile
+        {
+            ScreenX = screenX,
+            ScreenY = screenY,
+            Height = 0f,
+            VelocityX = launchDirX * BaseLaunchSpeed * intensity,
+            VelocityY = launchDirY * BaseLaunchSpeed * intensity * 0.5f,
+            VelocityZ = BaseUpwardSpeed * intensity * (0.7f + (float)rng.NextDouble() * 0.6f),
+            Rotation = 0f,
+            RotationSpeed = (3f + (float)rng.NextDouble() * 8f) * (rng.NextDouble() < 0.5 ? -1f : 1f),
+            Size = size,
+            PartType = partType,
+            Mass = mass,
+            WorldOriginX = worldX,
+            WorldOriginY = worldY,
+            InitialScreenX = screenX,
+            InitialScreenY = screenY,
+            TileSize = tileSize,
+            HasLanded = false,
+            DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex
+        };
+
+        _projectiles.Add(proj);
+    }
+
+    /// <summary>
+    /// Updates all active projectiles: applies gravity, moves position, checks for landing.
+    /// </summary>
+    public void Update(float deltaTime)
+    {
+        for (var i = _projectiles.Count - 1; i >= 0; i--)
+        {
+            var p = _projectiles[i];
+
+            // Sub-step large frames so projectiles don't skip their entire arc
+            var remaining = deltaTime;
+            while (remaining > 0f)
+            {
+                var dt = Math.Min(remaining, MaxDeltaTime);
+                remaining -= dt;
+
+                // Update positions first (symplectic Euler — more stable for arcs)
+                p.ScreenX += p.VelocityX * dt;
+                p.ScreenY += p.VelocityY * dt;
+                p.Height += p.VelocityZ * dt;
+
+                // Then apply gravity to vertical velocity
+                p.VelocityZ -= Gravity * dt;
+
+                // Tumble
+                p.Rotation += p.RotationSpeed * dt;
+
+                // Apply air drag to horizontal movement
+                p.VelocityX *= 1f - 1.5f * dt;
+                p.VelocityY *= 1f - 1.5f * dt;
+
+                // Landing check — break out of sub-step loop on landing
+                if (p.Height <= 0f && p.VelocityZ < 0f)
+                {
+                    remaining = 0f; // exit sub-step loop
+                }
+            }
+
+            if (p.Height <= 0f && p.VelocityZ < 0f)
+            {
+                p.Height = 0f;
+                p.HasLanded = true;
+
+                // Compute actual landing world position from screen-space drift
+                var landingWorldX = p.TileSize > 0f
+                    ? p.WorldOriginX + (p.ScreenX - p.InitialScreenX) / p.TileSize
+                    : p.WorldOriginX;
+                var landingWorldY = p.TileSize > 0f
+                    ? p.WorldOriginY + (p.ScreenY - p.InitialScreenY) / p.TileSize
+                    : p.WorldOriginY;
+
+                OnLanded?.Invoke(landingWorldX, landingWorldY,
+                    p.DepthLevel, p.DungeonIndex, p.PartType, p.Mass);
+
+                _projectiles.RemoveAt(i);
+                continue;
+            }
+
+            _projectiles[i] = p;
+        }
+    }
+
+    /// <summary>
+    /// Draws all active projectiles with their limb sprites, tumble rotation, and ground shadows.
+    /// Must be called inside an active SpriteBatch.Begin block.
+    /// </summary>
+    public void Draw(SpriteBatch sb)
+    {
+        foreach (var p in _projectiles)
+        {
+            var drawY = p.ScreenY - p.Height;
+
+            // Draw shadow on the ground (ellipse flattened, darkened, scaled by height)
+            if (_pixel is not null)
+            {
+                var shadowAlpha = Math.Clamp(1f - p.Height / 400f, 0.1f, 0.5f);
+                var shadowScale = 1f + p.Height / 300f;
+                var shadowW = (int)(p.Size * 0.6f * shadowScale);
+                var shadowH = (int)(p.Size * 0.2f * shadowScale);
+                var shadowRect = new Rectangle(
+                    (int)(p.ScreenX - shadowW * 0.5f),
+                    (int)(p.ScreenY - shadowH * 0.5f + p.Size * 0.3f),
+                    shadowW, shadowH);
+                sb.Draw(_pixel, shadowRect, Color.Black * shadowAlpha);
+            }
+
+            // Draw the limb texture if loaded, otherwise a coloured fallback square
+            _limbTextures.TryGetValue(p.PartType, out var tex);
+            if (tex is not null)
+            {
+                var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
+
+                // Scale texture to the target size
+                var scaleX = p.Size / tex.Width;
+                var scaleY = p.Size / tex.Height;
+                var scale = Math.Max(scaleX, scaleY);
+
+                sb.Draw(tex,
+                    new Vector2(p.ScreenX, drawY),
+                    null, Color.White,
+                    p.Rotation, origin, scale,
+                    SpriteEffects.None, 0f);
+            }
+            else if (_pixel is not null)
+            {
+                var chunkSize = Math.Max(12, (int)p.Size);
+                var chunkRect = new Rectangle(
+                    (int)p.ScreenX - chunkSize / 2,
+                    (int)drawY - chunkSize / 2,
+                    chunkSize, chunkSize);
+                sb.Draw(_pixel, chunkRect, GetPartColor(p.PartType));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns a colour representing the given body part type for fallback rendering.
+    /// </summary>
+    internal static Color GetPartColor(BodyPartType partType)
+    {
+        return partType switch
+        {
+            BodyPartType.Head => new Color(180, 140, 110),
+            BodyPartType.Torso => new Color(160, 80, 80),
+            BodyPartType.UpperArm or BodyPartType.LowerArm => new Color(140, 100, 80),
+            BodyPartType.Hand or BodyPartType.Finger => new Color(170, 130, 100),
+            BodyPartType.UpperLeg or BodyPartType.LowerLeg => new Color(130, 90, 70),
+            BodyPartType.Foot or BodyPartType.Toe => new Color(150, 110, 90),
+            BodyPartType.Ear or BodyPartType.Nose => new Color(190, 140, 120),
+            BodyPartType.Eye => new Color(200, 200, 180),
+            _ => new Color(140, 60, 60)
+        };
+    }
+
+    /// <summary>
+    /// Returns a draw size in pixels for the given body part type.
+    /// Sizes are proportional to realistic anatomy so a torso is visibly larger
+    /// than a finger, independent of mass calculation accuracy.
+    /// </summary>
+    internal static float PartTypeToSize(BodyPartType partType)
+    {
+        return partType switch
+        {
+            BodyPartType.Torso                                  => 64f,
+            BodyPartType.Head                                   => 48f,
+            BodyPartType.UpperLeg or BodyPartType.LowerLeg      => 44f,
+            BodyPartType.UpperArm or BodyPartType.LowerArm      => 36f,
+            BodyPartType.Hand                                   => 28f,
+            BodyPartType.Foot                                   => 28f,
+            BodyPartType.Ear or BodyPartType.Nose               => 20f,
+            BodyPartType.Eye                                    => 16f,
+            BodyPartType.Finger or BodyPartType.Toe             => 14f,
+            _                                                   => 32f
+        };
+    }
+}

@@ -59,6 +59,7 @@ internal sealed class DungeonTileRenderer
     private readonly Func<bool> _getShowCombatDebug;
     private readonly Func<bool> _getShowFloor;
     private readonly Func<bool> _getShowExteriorWalls;
+    private readonly Func<bool> _getShowCorpses;
 
     // ── Pickup handler reference (for DrawDroppedWeapons inside DrawMonsters) ─
     private readonly ItemPickupHandler? _pickupHandler;
@@ -100,7 +101,8 @@ internal sealed class DungeonTileRenderer
         Func<bool> getShowBlood,
         Func<bool> getShowCombatDebug,
         Func<bool> getShowFloor,
-        Func<bool> getShowExteriorWalls)
+        Func<bool> getShowExteriorWalls,
+        Func<bool>? getShowCorpses = null)
     {
         _sessionController = sessionController;
         _characterService = characterService;
@@ -121,6 +123,7 @@ internal sealed class DungeonTileRenderer
         _getShowCombatDebug = getShowCombatDebug;
         _getShowFloor = getShowFloor;
         _getShowExteriorWalls = getShowExteriorWalls;
+        _getShowCorpses = getShowCorpses ?? (() => true);
     }
 
     // ── Texture injection (called from EnsureLoadedContent) ──────────────────
@@ -864,7 +867,7 @@ internal sealed class DungeonTileRenderer
         if (character is null)
             return null;
 
-        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        var weaponId = character.MainHandItemId;
         if (weaponId is null)
         {
             _weaponDisplayTex?.Dispose();
@@ -996,6 +999,7 @@ internal sealed class DungeonTileRenderer
 
         foreach (var corpse in _monsterService.Corpses)
         {
+            if (!_getShowCorpses()) break;
             if (corpse.DepthLevel != depthLevel || corpse.DungeonIndex != renderDungeonIndex || !corpse.IsActive)
                 continue;
 
@@ -1011,6 +1015,7 @@ internal sealed class DungeonTileRenderer
                 _monsterRenderer.DrawCorpseDebug(sb, corpse, screenPos, bodySize);
         }
 
+        _pickupHandler?.DrawDroppedParts(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel, renderDungeonIndex);
         _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture);
 
         if (showBlood)

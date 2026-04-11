@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -27,6 +28,56 @@ public sealed class BodyPartComponent : ComponentObject
     /// <summary>Whether this part can regenerate naturally over time.</summary>
     public bool CanRegenerate { get; init; } = true;
 
+    // ── Organ Containment ───────────────────────────────────────────────
+
+    /// <summary>
+    /// ComponentId of the parent body part that contains this organ.
+    /// <see langword="null"/> for root external parts (Head, Torso, etc.).
+    /// Set for organ body parts to link them to the containing external part.
+    /// </summary>
+    public Guid? ParentBodyPartId { get; set; }
+
+    /// <summary>
+    /// ComponentIds of organs contained within this body part.
+    /// Empty for parts that have no organs (or for organ parts themselves).
+    /// </summary>
+    public List<Guid> ChildOrganIds { get; set; } = new();
+
+    /// <summary>
+    /// Health of this organ (0.0 = destroyed, 1.0 = healthy).
+    /// <see langword="null"/> for non-organ body parts.
+    /// </summary>
+    public float? OrganHealth { get; set; }
+
+    /// <summary>
+    /// Organ type identifier (e.g. "Heart", "Brain", "Lung").
+    /// <see langword="null"/> for non-organ body parts.
+    /// </summary>
+    public string? OrganType { get; set; }
+
+    // ── Equipment ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Items currently worn on this body part, ordered by layer index.
+    /// Empty for parts that cannot wear equipment or have nothing equipped.
+    /// Wear capability is validated by <see cref="EquipService"/> using species data.
+    /// </summary>
+    public List<WornItemEntry> WornItems { get; set; } = new();
+
+    /// <summary>
+    /// Entity ID of the item currently held by this body part.
+    /// Only meaningful for holdable body parts (e.g. Hand).
+    /// <see langword="null"/> when not holding anything.
+    /// </summary>
+    public EntityId? HeldItemId { get; set; }
+
+    /// <summary>
+    /// Accuracy penalty for aimed strikes targeting this body part.
+    /// Populated from species definition <see cref="Species.SpeciesDefinition.AimedStrikePenalties"/>.
+    /// 0.0 = no penalty, higher = harder to target precisely.
+    /// </summary>
+    public float AimedStrikePenalty { get; set; }
+
     // ── Rendering ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -50,17 +101,18 @@ public sealed class BodyPartComponent : ComponentObject
     /// <summary>
     /// Active bleed rate in units of blood-volume per second.
     /// Zero when unwounded. Computed from wound severity and <see cref="BleedRateMultiplier"/>.
-    /// Rates are tuned so that with realistic body mass (~1050 kg/m3 flesh density)
-    /// a single Cut bleeds slowly (minutes to death) while a Severed limb is critical
-    /// (30-90 seconds depending on the part).
+    /// Rates are calibrated so that with realistic body mass (~1050 kg/m3 flesh density) and
+    /// typical orc blood volume (~5.5 litres) an untreated Cut is survivable for many minutes,
+    /// a DeepWound becomes critical over 2-5 minutes, and a Severed limb is fatal within
+    /// 1-3 minutes depending on the part's BleedRateMultiplier.
     /// </summary>
     public double ActiveBleedRate => CurrentWound switch
     {
         WoundSeverity.None      => 0.0,
-        WoundSeverity.Scratch   => 0.0,                          // scratches don't bleed
-        WoundSeverity.Cut       => 0.01 * BleedRateMultiplier,   // slow bleed — survivable for minutes
-        WoundSeverity.DeepWound => 0.05 * BleedRateMultiplier,   // moderate bleed — dangerous within 1-2 min
-        WoundSeverity.Severed   => 0.15 * BleedRateMultiplier,   // heavy bleed — critical, 30-90 sec
+        WoundSeverity.Scratch   => 0.0,                           // scratches don't bleed
+        WoundSeverity.Cut       => 0.003 * BleedRateMultiplier,   // slow bleed — survivable for many minutes
+        WoundSeverity.DeepWound => 0.015 * BleedRateMultiplier,   // moderate bleed — critical over 2-5 min
+        WoundSeverity.Severed   => 0.05  * BleedRateMultiplier,   // heavy bleed — fatal within 1-3 min
         _                       => 0.0
     };
 

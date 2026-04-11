@@ -207,7 +207,7 @@ internal sealed class DoorInteractionHandler
             if (door.LinkedKeyId is { } keyId)
             {
                 var character = _characterService.GetCurrentCharacter();
-                var hasKey = character is not null && character.Inventory.Contains(keyId);
+                var hasKey = character is not null && character.OwnsItem(keyId);
                 if (hasKey)
                 {
                     digState.Doors.UnlockDoor(door.DoorId, keyId);

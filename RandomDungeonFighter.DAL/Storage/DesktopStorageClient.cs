@@ -20,6 +20,8 @@ public sealed class DesktopStorageClient
     private readonly SemaphoreSlim _settingsGate = new(1, 1);
     private readonly SemaphoreSlim _presetsGate = new(1, 1);
     private readonly SemaphoreSlim _saveGameGate = new(1, 1);
+    private readonly SemaphoreSlim _sessionSaveGate = new(1, 1);
+    private readonly SemaphoreSlim _worldSaveGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -30,6 +32,11 @@ public sealed class DesktopStorageClient
     private string SettingsFilePath => Path.Combine(_appDataPath, "settings.json");
     private string PresetsFilePath => Path.Combine(_appDataPath, "dungeon_presets.json");
     private string SaveGameFilePath => Path.Combine(_appDataPath, "savegame.json");
+    private string SessionSaveFilePath => Path.Combine(_appDataPath, "savegame-session.json");
+    private string WorldSaveFilePath => Path.Combine(_appDataPath, "savegame-world.json");
+
+    /// <summary>Path to the species JSON data subfolder.</summary>
+    public string SpeciesDataPath => Path.Combine(_appDataPath, "species");
 
     public DesktopStorageClient()
     {
@@ -46,6 +53,12 @@ public sealed class DesktopStorageClient
         if (!Directory.Exists(_appDataPath))
         {
             Directory.CreateDirectory(_appDataPath);
+        }
+
+        var speciesDir = SpeciesDataPath;
+        if (!Directory.Exists(speciesDir))
+        {
+            Directory.CreateDirectory(speciesDir);
         }
     }
 
@@ -282,5 +295,112 @@ public sealed class DesktopStorageClient
         {
             _saveGameGate.Release();
         }
+    }
+
+    // ========== Split Save Game Storage ==========
+
+    /// <summary>Returns true if both split save files exist.</summary>
+    public bool SplitSaveGameExists() =>
+        File.Exists(SessionSaveFilePath) && File.Exists(WorldSaveFilePath);
+
+    public async Task<SessionSaveDocument?> LoadSessionSaveAsync(CancellationToken cancellationToken = default)
+    {
+        await _sessionSaveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(SessionSaveFilePath))
+                return null;
+
+            await using var stream = File.OpenRead(SessionSaveFilePath);
+            return await JsonSerializer.DeserializeAsync<SessionSaveDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error loading session save: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _sessionSaveGate.Release();
+        }
+    }
+
+    public async Task SaveSessionSaveAsync(SessionSaveDocument doc, CancellationToken cancellationToken = default)
+    {
+        await _sessionSaveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureStorageDirectory();
+            await WriteAtomicAsync(SessionSaveFilePath, doc, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"Session save saved to {SessionSaveFilePath}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving session save: {ex.Message}");
+            throw;
+        }
+        finally
+        {
+            _sessionSaveGate.Release();
+        }
+    }
+
+    public async Task<WorldSaveDocument?> LoadWorldSaveAsync(CancellationToken cancellationToken = default)
+    {
+        await _worldSaveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(WorldSaveFilePath))
+                return null;
+
+            await using var stream = File.OpenRead(WorldSaveFilePath);
+            return await JsonSerializer.DeserializeAsync<WorldSaveDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error loading world save: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _worldSaveGate.Release();
+        }
+    }
+
+    public async Task SaveWorldSaveAsync(WorldSaveDocument doc, CancellationToken cancellationToken = default)
+    {
+        await _worldSaveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureStorageDirectory();
+            await WriteAtomicAsync(WorldSaveFilePath, doc, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"World save saved to {WorldSaveFilePath}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving world save: {ex.Message}");
+            throw;
+        }
+        finally
+        {
+            _worldSaveGate.Release();
+        }
+    }
+
+    // ========== Atomic Write Helpers ==========
+
+    /// <summary>
+    /// Writes JSON to a temp file then renames to the target path, preventing
+    /// corruption if the process crashes mid-write.
+    /// </summary>
+    private static async Task WriteAtomicAsync<T>(string targetPath, T document, CancellationToken cancellationToken)
+    {
+        string tempPath = targetPath + ".tmp";
+        await using (var stream = File.Create(tempPath))
+        {
+            await JsonSerializer.SerializeAsync(stream, document, JsonOptions, cancellationToken).ConfigureAwait(false);
+        }
+
+        File.Move(tempPath, targetPath, overwrite: true);
     }
 }

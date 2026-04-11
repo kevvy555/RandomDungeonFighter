@@ -27,9 +27,11 @@ public sealed class WoundResult
 /// Applies wound effects to body parts based on damage amount relative to part mass.
 /// <para>
 /// Severity thresholds (fraction of part mass):
-/// &lt; 10% → Scratch, 10–30% → Cut, &gt; 30% → DeepWound, &gt; 200% → Severed.
+/// &lt; 10% → Scratch, 10–30% → Cut, &gt; 30% → DeepWound, &gt; 5000% → Severed outright.
 /// A hit on an already-wounded part escalates severity by one level.
 /// Two consecutive DeepWound-level hits on the same part will sever it.
+/// Standard combat attacks will not sever limbs in a single blow; only extreme or boss-level
+/// damage (thousands of percent of part mass) can do so outright.
 /// </para>
 /// </summary>
 public sealed class WoundService
@@ -40,15 +42,20 @@ public sealed class WoundService
     /// <summary>Damage as fraction of part mass below which it's a cut (above scratch).</summary>
     public const double CutThreshold = 0.30;
 
-    /// <summary>Damage as fraction of part mass at or above which the limb is severed outright.</summary>
-    public const double SeveredThreshold = 2.00;
+    /// <summary>
+    /// Damage as fraction of part mass at or above which the limb is severed outright in a single blow.
+    /// Set very high so that standard attacks always reach this via the two-consecutive-DeepWound
+    /// escalation rule rather than raw damage alone. Only extreme hits (e.g. boss abilities) can
+    /// ever sever a limb in one strike.
+    /// </summary>
+    public const double SeveredThreshold = 50.00;
 
     /// <summary>
     /// Applies a wound to the given body part based on the damage amount.
     /// Severity is determined by damage as a fraction of the part's mass.
     /// Existing wounds escalate: a Cut on a Scratched part becomes a Cut;
     /// a Scratch on a Cut part becomes a DeepWound.
-    /// A massive single hit (≥ 200% of part mass) severs the limb outright.
+    /// A catastrophic single hit (≥ 5000% of part mass) severs the limb outright.
     /// Two consecutive DeepWound-level hits on the same part also sever it.
     /// </summary>
     public WoundResult ApplyWound(BodyPartComponent part, double damageAmount)
@@ -78,8 +85,8 @@ public sealed class WoundService
         {
             var ratio = damageAmount / partMass;
 
-            // Massive single hit severs outright
-            if (ratio >= SeveredThreshold)
+            // Catastrophic single hit severs outright (requires ~5000% of part mass — boss-level only)
+                if (ratio >= SeveredThreshold)
             {
                 part.CurrentWound = WoundSeverity.Severed;
                 return new WoundResult

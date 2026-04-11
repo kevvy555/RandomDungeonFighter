@@ -382,7 +382,7 @@ namespace RandomDungeonFighter.GraphicsEngine
             if (character != null)
             {
                 _characterService.SetCurrentCharacter(character);
-                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId}), MainHand={character.Equipment.GetSlot(EquipmentSlot.MainHand)}");
+                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId}), MainHand={character.MainHandItemId}");
             }
             else
             {

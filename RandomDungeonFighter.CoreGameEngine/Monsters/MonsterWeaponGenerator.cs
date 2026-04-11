@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -62,7 +61,7 @@ public sealed class MonsterWeaponGenerator
             return;
 
         _itemStorage.StoreItem(weapon);
-        monster.Equipment.Equip(EquipmentSlot.MainHand, weapon.ItemId);
+        monster.TryHoldItem(weapon.ItemId);
     }
 
     /// <summary>

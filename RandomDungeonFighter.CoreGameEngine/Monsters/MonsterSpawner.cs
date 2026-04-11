@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -25,12 +26,13 @@ public sealed class MonsterSpawner
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly IDefinitionStore _defs;
     private readonly MonsterWeaponGenerator? _weaponGen;
+    private readonly MonsterArmourGenerator? _armourGen;
     private readonly Random _rng;
     private readonly SpeciesBodyGenerator _bodyGenerator = new();
     private readonly HashSet<string> _usedMonsterNames = new();
 
     public MonsterSpawner(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
-        ItemStorageService? itemStorage = null,
+        ItemStorageService? itemStorage = null, EquipService? equipService = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
@@ -38,6 +40,9 @@ public sealed class MonsterSpawner
         _defs = defs;
         _rng = new Random(seed);
         _weaponGen = itemStorage is not null ? new MonsterWeaponGenerator(defs, itemStorage, seed) : null;
+        _armourGen = itemStorage is not null && equipService is not null
+            ? new MonsterArmourGenerator(defs, itemStorage, equipService, seed)
+            : null;
         _maxMonstersPerRoom = maxMonstersPerRoom;
         _maxMonstersPerCorridor = maxMonstersPerCorridor;
         _baseBudget = baseBudget;
@@ -111,6 +116,7 @@ public sealed class MonsterSpawner
 
                 monster.ResolveSurfaceHardness(_defs);
                 _weaponGen?.GenerateAndEquip(monster);
+                _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -151,6 +157,7 @@ public sealed class MonsterSpawner
 
                 monster.ResolveSurfaceHardness(_defs);
                 _weaponGen?.GenerateAndEquip(monster);
+                _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -371,6 +378,7 @@ public sealed class MonsterSpawner
         boss.DungeonIndex = bossRoom.DungeonIndex;
         boss.ResolveSurfaceHardness(_defs);
         _weaponGen?.GenerateAndEquip(boss);
+        _armourGen?.GenerateAndEquip(boss, speciesDef);
 
         return boss;
     }

@@ -72,7 +72,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 },
                 Inventory = new InventoryDto
                 {
-                    ItemIds = c.Inventory.ItemIds
+                    ItemIds = c.OwnedItemIds
                         .Where(id => !c.ResourceChunks.ContainsKey(id))
                         .Select(id => id.Value.ToString("D")).ToList(),
                     Materials = new List<MaterialStackDto>(),
@@ -92,10 +92,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 },
                 Equipped = new EquipmentDto
                 {
-                    Slots = c.Equipment.Slots.ToDictionary(
-                        k => k.Key.ToString(),
-                        v => v.Value.Value.ToString("D"))
+                    Slots = new Dictionary<string, string>()
                 },
+                HandSlots = c.BodyParts
+                    .Where(bp => bp.PartType == BodyPartType.Hand)
+                    .Select((bp, i) => new HandSlotDto
+                    {
+                        SlotIndex = i,
+                        HeldItemId = bp.HeldItemId?.Value.ToString("D")
+                    })
+                    .Where(h => h.HeldItemId != null)
+                    .ToArray(),
                 CompletedDungeons = c.CompletedDungeons.Select(r => new DungeonCompletionRecordDto
                 {
                     DungeonName = r.DungeonName,
@@ -190,7 +197,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             if (dto.Inventory?.ItemIds != null)
             {
                 foreach (var idStr in dto.Inventory.ItemIds)
-                    character.Inventory.Add(new EntityId(Guid.Parse(idStr)));
+                    character.AddOwnedItem(new EntityId(Guid.Parse(idStr)));
             }
 
             // Migrate legacy material bag entries to resource chunks
@@ -231,13 +238,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 }
             }
 
-            // Restore equipment slots
-            if (dto.Equipped?.Slots != null)
+            // Restore held items from HandSlots (body-part model)
+            if (dto.HandSlots is { Length: > 0 })
             {
+                foreach (var hs in dto.HandSlots)
+                {
+                    if (hs.HeldItemId is null) continue;
+                    character.TryHoldItem(new EntityId(Guid.Parse(hs.HeldItemId)));
+                }
+            }
+            else if (dto.Equipped?.Slots != null)
+            {
+                // Legacy migration: restore from old EquipmentDto MainHand slot
                 foreach (var slot in dto.Equipped.Slots)
                 {
-                    if (Enum.TryParse<EquipmentSlot>(slot.Key, out var slotEnum))
-                        character.Equipment.Equip(slotEnum, new EntityId(Guid.Parse(slot.Value)));
+                    if (slot.Key == "MainHand")
+                        character.TryHoldItem(new EntityId(Guid.Parse(slot.Value)));
                 }
             }
 

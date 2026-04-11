@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical;
@@ -28,6 +29,35 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// Character identity for the Items system. Delegates to <see cref="GameEntity.Id"/>.
     /// </summary>
     EntityId ICreatureStats.CharacterId => Id;
+
+    // ── Hand Slots ──────────────────────────────────────────────────
+    private readonly List<HandSlot> _handSlots = new();
+
+    /// <summary>
+    /// Hand slots available to this creature.
+    /// Count matches <see cref="SpeciesDefinition.HandCount"/> for the creature's species.
+    /// Creatures with 0 hands cannot hold or equip anything.
+    /// </summary>
+    public IReadOnlyList<HandSlot> HandSlots => _handSlots;
+
+    /// <summary>
+    /// Initialises hand slots to match the given species hand count.
+    /// Call after body generation. Replaces any existing slots.
+    /// </summary>
+    public void InitialiseHandSlots(int handCount)
+    {
+        _handSlots.Clear();
+        for (var i = 0; i < handCount; i++)
+            _handSlots.Add(new HandSlot { SlotIndex = i });
+    }
+
+    // ── Death State ─────────────────────────────────────────────────
+    /// <summary>
+    /// Death and decay state for this creature.
+    /// <see langword="null"/> while the creature is alive.
+    /// Populated on death; the creature becomes a corpse in-place.
+    /// </summary>
+    public DeathState? DeathState { get; set; }
 
     // ── Body Parts ──────────────────────────────────────────────────
     private readonly List<BodyPartComponent> _bodyParts = new();
@@ -170,9 +200,79 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public float VisionArcDegrees { get; set; } = 120f;
     public float FacingAngle { get; set; }
 
-    // ── Inventory & Equipment ───────────────────────────────────────
-    public Inventory Inventory { get; } = new();
-    public Equipment Equipment { get; } = new();
+    // ── Owned Items ──────────────────────────────────────────────────
+    private readonly List<EntityId> _ownedItemIds = new();
+
+    /// <summary>All item IDs owned by this creature (weapons, keys, etc.).</summary>
+    public IReadOnlyList<EntityId> OwnedItemIds => _ownedItemIds;
+
+    /// <summary>Number of owned items.</summary>
+    public int OwnedItemCount => _ownedItemIds.Count;
+
+    /// <summary>Adds an item ID to the creature's owned-item list. Ignores duplicates.</summary>
+    public void AddOwnedItem(EntityId itemId)
+    {
+        if (!_ownedItemIds.Contains(itemId))
+            _ownedItemIds.Add(itemId);
+    }
+
+    /// <summary>Removes an item ID from the owned-item list.</summary>
+    public bool RemoveOwnedItem(EntityId itemId) => _ownedItemIds.Remove(itemId);
+
+    /// <summary>Returns true if the creature owns the given item.</summary>
+    public bool OwnsItem(EntityId itemId) => _ownedItemIds.Contains(itemId);
+
+    /// <summary>
+    /// Returns the entity ID of the item held in the creature's main hand
+    /// (first <see cref="BodyPartType.Hand"/> body part with a non-null <see cref="BodyPartComponent.HeldItemId"/>).
+    /// Returns <see langword="null"/> if no weapon is held.
+    /// </summary>
+    public EntityId? MainHandItemId
+    {
+        get
+        {
+            foreach (var part in _bodyParts)
+            {
+                if (part.PartType == BodyPartType.Hand && part.HeldItemId is not null)
+                    return part.HeldItemId;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Assigns the given item ID to the first available <see cref="BodyPartType.Hand"/> body part.
+    /// Returns <see langword="false"/> if no hand body part exists or all hands are occupied.
+    /// </summary>
+    public bool TryHoldItem(EntityId itemId)
+    {
+        foreach (var part in _bodyParts)
+        {
+            if (part.PartType == BodyPartType.Hand && part.HeldItemId is null)
+            {
+                part.HeldItemId = itemId;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Releases the given item from whichever hand body part is holding it.
+    /// Returns <see langword="false"/> if the item is not held in any hand.
+    /// </summary>
+    public bool TryReleaseItem(EntityId itemId)
+    {
+        foreach (var part in _bodyParts)
+        {
+            if (part.PartType == BodyPartType.Hand && part.HeldItemId == itemId)
+            {
+                part.HeldItemId = null;
+                return true;
+            }
+        }
+        return false;
+    }
 
     // ── Resource Chunk Storage (physical resource model) ────────────
     private readonly Dictionary<EntityId, ResourceChunkEntity> _resourceChunks = new();
@@ -186,7 +286,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public void AddResourceChunk(ResourceChunkEntity chunk)
     {
         _resourceChunks[chunk.Id] = chunk;
-        Inventory.Add(chunk.Id);
+        AddOwnedItem(chunk.Id);
     }
 
     /// <summary>
@@ -204,7 +304,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     {
         if (!_resourceChunks.Remove(id))
             return false;
-        Inventory.Remove(id);
+        RemoveOwnedItem(id);
         return true;
     }
 
@@ -214,7 +314,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public void ClearResourceChunks()
     {
         foreach (var id in _resourceChunks.Keys)
-            Inventory.Remove(id);
+            RemoveOwnedItem(id);
         _resourceChunks.Clear();
     }
 
@@ -236,25 +336,27 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// </summary>
     public IReadOnlyList<MaterialSummary> GetMaterialSummaries()
     {
-        var groups = new Dictionary<string, (DefinitionId Id, double Mass, double PuritySum, double YieldSum)>();
+        var groups = new Dictionary<string, (DefinitionId Id, double Mass, double WeightSum, double PuritySum, double YieldSum)>();
 
         foreach (var chunk in _resourceChunks.Values)
         {
-            if (!chunk.IsActive || chunk.Mass <= 0.0)
+            if (!chunk.IsActive || (chunk.Mass <= 0.0 && chunk.Volume <= 0.0))
                 continue;
 
             var key = chunk.MaterialId.Value;
+            // Use Volume as weight fallback when no density resolver is set (Mass would be 0)
+            var weight = chunk.Mass > 0.0 ? chunk.Mass : chunk.Volume;
             if (groups.TryGetValue(key, out var g))
-                groups[key] = (g.Id, g.Mass + chunk.Mass, g.PuritySum + chunk.Purity * chunk.Mass, g.YieldSum + chunk.Yield * chunk.Mass);
+                groups[key] = (g.Id, g.Mass + chunk.Mass, g.WeightSum + weight, g.PuritySum + chunk.Purity * weight, g.YieldSum + chunk.Yield * weight);
             else
-                groups[key] = (chunk.MaterialId, chunk.Mass, chunk.Purity * chunk.Mass, chunk.Yield * chunk.Mass);
+                groups[key] = (chunk.MaterialId, chunk.Mass, weight, chunk.Purity * weight, chunk.Yield * weight);
         }
 
         var result = new List<MaterialSummary>(groups.Count);
         foreach (var g in groups.Values)
         {
-            var avgPurity = g.Mass > 0.0 ? g.PuritySum / g.Mass : 0.0;
-            var avgYield = g.Mass > 0.0 ? g.YieldSum / g.Mass : 1.0;
+            var avgPurity = g.WeightSum > 0.0 ? g.PuritySum / g.WeightSum : 0.0;
+            var avgYield = g.WeightSum > 0.0 ? g.YieldSum / g.WeightSum : 1.0;
             result.Add(new MaterialSummary(g.Id, g.Mass, avgPurity, avgYield, (int)System.Math.Round(avgPurity * 100.0)));
         }
         return result;
@@ -375,6 +477,21 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     private static readonly HitLocationService s_hitLocationService = new();
     private static readonly WoundService s_woundService = new();
 
+    // ── Severed Limb Tracking ───────────────────────────────────────
+    private List<SeveredLimbInfo>? _recentlySeveredParts;
+
+    /// <summary>
+    /// Body parts that were severed during the most recent <see cref="ApplyDamage"/> call.
+    /// Callers should read and clear this after each call. Empty when no severing occurred.
+    /// </summary>
+    public IReadOnlyList<SeveredLimbInfo> RecentlySeveredParts =>
+        _recentlySeveredParts as IReadOnlyList<SeveredLimbInfo> ?? Array.Empty<SeveredLimbInfo>();
+
+    /// <summary>
+    /// Clears the recently severed parts list. Call after processing severing events.
+    /// </summary>
+    public void ClearRecentlySeveredParts() => _recentlySeveredParts?.Clear();
+
     /// <summary>
     /// Applies raw damage. When body parts exist, routes through the wound system:
     /// selects a body part → applies wound → bleed accumulates per-tick via <see cref="BleedService"/>.
@@ -395,7 +512,18 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         {
             var target = s_hitLocationService.SelectHitTarget(this, HitZone.Random, s_hitRng);
             if (target != null)
-                s_woundService.ApplyWound(target, effectiveDamage);
+            {
+                var woundResult = s_woundService.ApplyWound(target, effectiveDamage);
+
+                // Track newly severed parts for limb-projectile effects
+                if (woundResult.NewSeverity == WoundSeverity.Severed &&
+                    woundResult.PreviousSeverity != WoundSeverity.Severed)
+                {
+                    _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
+                    _recentlySeveredParts.Add(new SeveredLimbInfo(
+                        target.PartType, target.Mass, effectiveDamage));
+                }
+            }
 
             // Check for instant death from massive damage
             // (blood drain normally handled per-tick by BleedService,

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Species;
 
@@ -25,4 +26,20 @@ public sealed record SpeciesDefinition(
     double MinTotalHeight,
 
     /// <summary>Maximum total standing height (metres) for this species.</summary>
-    double MaxTotalHeight);
+    double MaxTotalHeight)
+{
+    /// <summary>Number of hands this species has (default 2 for humanoids).</summary>
+    public int HandCount { get; init; } = 2;
+
+    /// <summary>Internal organs carried by this species.</summary>
+    public List<OrganDefinition>? Organs { get; init; }
+
+    /// <summary>Per-body-part wear/hold capabilities for this species.</summary>
+    public Dictionary<BodyPartType, BodyPartWearCapability>? WearCapabilities { get; init; }
+
+    /// <summary>Per-body-part bleed rate on severance (units per second).</summary>
+    public Dictionary<BodyPartType, float>? SeveranceBleedRates { get; init; }
+
+    /// <summary>Per-body-part aimed-strike accuracy penalties.</summary>
+    public Dictionary<BodyPartType, float>? AimedStrikePenalties { get; init; }
+}

@@ -18,6 +18,7 @@ public sealed class GameSaveService
     private readonly CharacterService _characterService;
     private readonly GameDefinitionsStorage? _definitionsStorage;
     private readonly GameDefinitionsDocument? _definitionsDocument;
+    private readonly GameTimeService? _gameTimeService;
 
     /// <summary>
     /// Delegate used to persist the save-game document to storage.
@@ -29,12 +30,14 @@ public sealed class GameSaveService
         CharacterService characterService,
         GameDefinitionsStorage? definitionsStorage = null,
         GameDefinitionsDocument? definitionsDocument = null,
-        Func<SaveGameDocument, CancellationToken, Task>? saveSaveGame = null)
+        Func<SaveGameDocument, CancellationToken, Task>? saveSaveGame = null,
+        GameTimeService? gameTimeService = null)
     {
         _characterService = characterService;
         _definitionsStorage = definitionsStorage;
         _definitionsDocument = definitionsDocument;
         _saveSaveGame = saveSaveGame;
+        _gameTimeService = gameTimeService;
     }
 
     /// <summary>
@@ -94,6 +97,11 @@ public sealed class GameSaveService
             try
             {
                 var doc = SaveGameSerializer.ToDocument(session);
+
+                // Stamp game-time onto the document so it round-trips across save/load.
+                if (_gameTimeService != null)
+                    doc.TotalGameSeconds = _gameTimeService.TotalGameSeconds;
+
                 await _saveSaveGame(doc, cancellationToken);
                 result.SessionSaved = true;
             }
@@ -107,6 +115,16 @@ public sealed class GameSaveService
         result.Success = result.Errors.Count == 0;
         System.Diagnostics.Debug.WriteLine($"GameSaveService: Save complete. Success={result.Success}");
         return result;
+    }
+
+    /// <summary>
+    /// Restores accumulated game time from a loaded save document.
+    /// Call after <see cref="SaveGameSerializer.FromDocument"/> to resume the game clock.
+    /// </summary>
+    public void RestoreGameTime(SaveGameDocument document)
+    {
+        if (_gameTimeService != null && document != null)
+            _gameTimeService.TotalGameSeconds = document.TotalGameSeconds;
     }
 }
 

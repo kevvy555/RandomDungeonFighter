@@ -76,7 +76,7 @@ public sealed class CharacterSelectionController
         {
             var ownedItems = itemStorage.GetItemsForCharacter(character.Id);
             foreach (var item in ownedItems)
-                character.Inventory.Add(item.ItemId);
+                character.AddOwnedItem(item.ItemId);
 
             if (ownedItems.Count > 0)
                 System.Diagnostics.Debug.WriteLine($"Hydrated {ownedItems.Count} inventory items for {character.Name}");
@@ -284,16 +284,16 @@ public sealed class CharacterSelectionController
         }
 
         // Unequip current MainHand if occupied
-        if (_selectedCharacter.Equipment.IsSlotOccupied(EquipmentSlot.MainHand))
+        var currentWeaponId = _selectedCharacter.MainHandItemId;
+        if (currentWeaponId is not null)
         {
-            _selectedCharacter.Equipment.Unequip(EquipmentSlot.MainHand);
+            _selectedCharacter.TryReleaseItem(currentWeaponId.Value);
             System.Diagnostics.Debug.WriteLine("EquipToMainHand: unequipped previous weapon");
         }
 
-        var result = _selectedCharacter.Equipment.Equip(EquipmentSlot.MainHand, itemId);
-        if (!result.Success)
+        if (!_selectedCharacter.TryHoldItem(itemId))
         {
-            System.Diagnostics.Debug.WriteLine($"EquipToMainHand: failed - {result.Status}");
+            System.Diagnostics.Debug.WriteLine("EquipToMainHand: failed - no available hand");
             return false;
         }
 
@@ -312,12 +312,14 @@ public sealed class CharacterSelectionController
             return false;
         }
 
-        var result = _selectedCharacter.Equipment.Unequip(EquipmentSlot.MainHand);
-        if (!result.Success)
+        var currentWeaponId = _selectedCharacter.MainHandItemId;
+        if (currentWeaponId is null)
         {
-            System.Diagnostics.Debug.WriteLine($"UnequipMainHand: failed - {result.Status}");
+            System.Diagnostics.Debug.WriteLine("UnequipMainHand: no weapon equipped");
             return false;
         }
+
+        _selectedCharacter.TryReleaseItem(currentWeaponId.Value);
 
         System.Diagnostics.Debug.WriteLine($"UnequipMainHand: unequipped from {_selectedCharacter.Name}");
         return await SaveCharactersAsync();
@@ -393,7 +395,7 @@ public sealed class CharacterSelectionController
     private void SeedStartingWeapon()
     {
         var character = _characterService.GetCurrentCharacter();
-        if (character == null || character.Equipment.IsSlotOccupied(EquipmentSlot.MainHand))
+        if (character == null || character.MainHandItemId is not null)
             return;
 
         var structDefId = new DefinitionId("struct_handle");
@@ -463,8 +465,8 @@ public sealed class CharacterSelectionController
         weapon.Name              = $"{finishDef.DisplayName} on {structDef.DisplayName}";
 
         _characterService.ItemStorage.StoreItem(weapon);
-        character.Inventory.Add(weapon.ItemId);
-        character.Equipment.Equip(EquipmentSlot.MainHand, weapon.ItemId);
+        character.AddOwnedItem(weapon.ItemId);
+        character.TryHoldItem(weapon.ItemId);
 
         System.Diagnostics.Debug.WriteLine($"SeedStartingWeapon: Equipped '{weapon.Name}' for '{character.Name}'.");
     }

@@ -13,6 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 using System.Collections.Generic;
@@ -36,6 +37,7 @@ public sealed class InventoryPopupPanel
     private readonly LabelStyle _fontMedStyle;
     private readonly SpriteAtlas? _forgeAtlas;
     private readonly GameSkin _skin;
+    private readonly Func<IReadOnlyList<DroppedLimb>>? _getPickedUpLimbs;
 
     // ── Layout constants ────────────────────────────────────────────
     private const float PopupWidthPct = 0.70f;
@@ -55,17 +57,20 @@ public sealed class InventoryPopupPanel
     private ItemCategory _activeFilter = ItemCategory.Material; // default to materials
     private AtlasTextButton? _filterMaterials;
     private AtlasTextButton? _filterItems;
+    private AtlasTextButton? _filterBodyParts;
 
     // Content panels
     private Table? _summaryPanel;
     private InventoryTableComponent<MaterialSummary>? _materialTable;
     private InventoryTableComponent<ItemInstance>? _itemTable;
+    private InventoryTableComponent<DroppedLimb>? _bodyPartTable;
 
     // Right column (list + buttons) outer container
     private Table? _rightColumn;
     private Table? _listOuter;
     private Table? _materialTableRoot;
     private Table? _itemTableRoot;
+    private Table? _bodyPartTableRoot;
 
     // Summary labels
     private Image? _previewImage;
@@ -83,11 +88,13 @@ public sealed class InventoryPopupPanel
     // ── Selection state ─────────────────────────────────────────────
     private EntityId? _selectedItemId;
     private int _selectedMaterialIndex = -1;
+    private int _selectedBodyPartIndex = -1;
     private ItemCategory? _selectedCategory;
 
     // Cached data
     private IReadOnlyList<ItemInstance> _cachedItems = Array.Empty<ItemInstance>();
     private IReadOnlyList<MaterialSummary> _cachedMaterials = Array.Empty<MaterialSummary>();
+    private IReadOnlyList<DroppedLimb> _cachedBodyParts = Array.Empty<DroppedLimb>();
     private EntityId? _equippedMainHand;
 
     // ── Colours ─────────────────────────────────────────────────────
@@ -143,7 +150,8 @@ public sealed class InventoryPopupPanel
         LabelStyle fontSmallStyle,
         LabelStyle fontMedStyle,
         SpriteAtlas? forgeAtlas,
-        GameSkin skin)
+        GameSkin skin,
+        Func<IReadOnlyList<DroppedLimb>>? getPickedUpLimbs = null)
     {
         _characterService = characterService;
         _definitionStore = definitionStore;
@@ -152,6 +160,7 @@ public sealed class InventoryPopupPanel
         _fontMedStyle = fontMedStyle;
         _forgeAtlas = forgeAtlas;
         _skin = skin;
+        _getPickedUpLimbs = getPickedUpLimbs;
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -297,8 +306,32 @@ public sealed class InventoryPopupPanel
         {
             _selectedItemId = item.ItemId;
             _selectedMaterialIndex = -1;
+            _selectedBodyPartIndex = -1;
             _selectedCategory = ItemCategory.Item;
             _materialTable?.ClearSelection();
+            _bodyPartTable?.ClearSelection();
+            RefreshSummary();
+            RefreshButtonStates();
+        };
+
+        // Body part table
+        var bodyPartColumns = new ColumnDefinition<DroppedLimb>[]
+        {
+            new("Part Type", 160, limb => limb.PartType.ToString(), limb => (IComparable)limb.PartType.ToString()),
+            new("Mass",      80,  limb => $"{limb.Mass:F2} kg",     limb => (IComparable)limb.Mass),
+        };
+        _bodyPartTable = new InventoryTableComponent<DroppedLimb>(bodyPartColumns, _skin);
+        _bodyPartTable.OnItemSelected += limb =>
+        {
+            var idx = -1;
+            for (var i = 0; i < _cachedBodyParts.Count; i++)
+                if (ReferenceEquals(_cachedBodyParts[i], limb)) { idx = i; break; }
+            _selectedBodyPartIndex = idx;
+            _selectedItemId = null;
+            _selectedMaterialIndex = -1;
+            _selectedCategory = ItemCategory.BodyPart;
+            _materialTable?.ClearSelection();
+            _itemTable?.ClearSelection();
             RefreshSummary();
             RefreshButtonStates();
         };
@@ -325,6 +358,7 @@ public sealed class InventoryPopupPanel
         // We swap which one is visible in RefreshList via ClearChildren + re-add.
         _materialTableRoot = _materialTable.Build();
         _itemTableRoot     = _itemTable.Build();
+        _bodyPartTableRoot = _bodyPartTable?.Build();
 
         // Start with material table visible
         listOuter.Add(_materialTableRoot).Expand().Fill().Top();
@@ -396,12 +430,15 @@ public sealed class InventoryPopupPanel
 
         _filterMaterials = MakeButton("Materials");
         _filterItems = MakeButton("Items");
+        _filterBodyParts = MakeButton("Body Parts");
 
         _filterMaterials.OnClicked += _ => SetFilter(ItemCategory.Material);
         _filterItems.OnClicked += _ => SetFilter(ItemCategory.Item);
+        _filterBodyParts.OnClicked += _ => SetFilter(ItemCategory.BodyPart);
 
         filterRow.Add(_filterMaterials).SetMinWidth(110).SetMinHeight(32).SetPadRight(6);
-        filterRow.Add(_filterItems).SetMinWidth(90).SetMinHeight(32);
+        filterRow.Add(_filterItems).SetMinWidth(90).SetMinHeight(32).SetPadRight(6);
+        filterRow.Add(_filterBodyParts).SetMinWidth(110).SetMinHeight(32);
 
         parent.Add(filterRow).Left().SetExpandX();
     }
@@ -455,6 +492,7 @@ public sealed class InventoryPopupPanel
     {
         StyleFilterButton(_filterMaterials, _activeFilter == ItemCategory.Material);
         StyleFilterButton(_filterItems, _activeFilter == ItemCategory.Item);
+        StyleFilterButton(_filterBodyParts, _activeFilter == ItemCategory.BodyPart);
     }
 
     private void StyleFilterButton(AtlasTextButton? btn, bool active)
@@ -489,13 +527,15 @@ public sealed class InventoryPopupPanel
         {
             _cachedItems = Array.Empty<ItemInstance>();
             _cachedMaterials = Array.Empty<MaterialSummary>();
+            _cachedBodyParts = Array.Empty<DroppedLimb>();
             _equippedMainHand = null;
             return;
         }
 
         _cachedItems = _characterService.GetInventoryItems(character);
         _cachedMaterials = character.GetMaterialSummaries();
-        _equippedMainHand = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        _cachedBodyParts = _getPickedUpLimbs?.Invoke() ?? Array.Empty<DroppedLimb>();
+        _equippedMainHand = character.MainHandItemId;
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -510,12 +550,18 @@ public sealed class InventoryPopupPanel
         _listOuter.ClearChildren();
         if (_activeFilter == ItemCategory.Material)
         {
-            _materialTable.SetItems(_cachedMaterials);   // updates rows in the existing UI tree
+            _materialTable.SetItems(_cachedMaterials);
             _listOuter.Add(_materialTableRoot).Expand().Fill().Top();
+        }
+        else if (_activeFilter == ItemCategory.BodyPart)
+        {
+            _bodyPartTable?.SetItems(_cachedBodyParts);
+            if (_bodyPartTableRoot != null)
+                _listOuter.Add(_bodyPartTableRoot).Expand().Fill().Top();
         }
         else
         {
-            _itemTable.SetItems(_cachedItems);           // updates rows in the existing UI tree
+            _itemTable.SetItems(_cachedItems);
             _listOuter.Add(_itemTableRoot).Expand().Fill().Top();
         }
     }
@@ -536,9 +582,11 @@ public sealed class InventoryPopupPanel
     {
         _selectedItemId = null;
         _selectedMaterialIndex = -1;
+        _selectedBodyPartIndex = -1;
         _selectedCategory = null;
         _materialTable?.ClearSelection();
         _itemTable?.ClearSelection();
+        _bodyPartTable?.ClearSelection();
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -551,6 +599,8 @@ public sealed class InventoryPopupPanel
             RefreshItemSummary();
         else if (_selectedCategory == ItemCategory.Material && _selectedMaterialIndex >= 0)
             RefreshMaterialSummary();
+        else if (_selectedCategory == ItemCategory.BodyPart && _selectedBodyPartIndex >= 0)
+            RefreshBodyPartSummary();
         else
             ResetSummary();
     }
@@ -649,6 +699,44 @@ public sealed class InventoryPopupPanel
         };
 
         BuildAttrRows(MaterialAttrDefs, values);
+    }
+
+    private void RefreshBodyPartSummary()
+    {
+        if (_selectedBodyPartIndex < 0 || _selectedBodyPartIndex >= _cachedBodyParts.Count)
+        {
+            ResetSummary();
+            return;
+        }
+
+        var limb = _cachedBodyParts[_selectedBodyPartIndex];
+
+        _summaryName?.SetText(limb.PartType.ToString());
+        _summaryName?.SetFontColor(Color.White);
+        _summaryCategory?.SetText("Severed Body Part");
+        _summaryCategory?.SetFontColor(DimText);
+        _summaryEquipped?.SetText("Not Equippable");
+        _summaryEquipped?.SetFontColor(DimText);
+
+        if (limb.Texture is not null)
+            _previewImage?.SetDrawable(new SpriteDrawable(limb.Texture));
+        else
+            _previewImage?.SetDrawable(null);
+
+        _attrContainer?.ClearChildren();
+        var row = new Table();
+        row.Left();
+        var iconSquare = new Table();
+        iconSquare.SetBackground(new PrimitiveDrawable(new Color(180, 60, 60)));
+        row.Add(iconSquare).SetMinWidth(AttrIconSize).SetMinHeight(AttrIconSize)
+            .SetMaxWidth(AttrIconSize).SetMaxHeight(AttrIconSize).SetPadRight(6);
+        var lbl = new FancyLabel("Mass", _skin);
+        lbl.SetFontColor(AttrLabelColor);
+        row.Add(lbl).Left().SetExpandX();
+        var val = new FancyLabel($"{limb.Mass:F2} kg", _skin);
+        val.SetFontColor(AttrValueColor);
+        row.Add(val).Right().SetPadRight(Pad);
+        _attrContainer?.Add(row).SetExpandX().SetFillX().SetPadRight(Pad / 2);
     }
 
     private void BuildAttrRows((string Label, Color IconColor)[] attrDefs, string[] values)
@@ -793,12 +881,13 @@ public sealed class InventoryPopupPanel
     {
         var hasSelection = _selectedCategory != null;
         var isItem = _selectedCategory == ItemCategory.Item;
+        var isBodyPart = _selectedCategory == ItemCategory.BodyPart;
 
         var isEquipped = false;
         if (isItem && _selectedItemId.HasValue)
             isEquipped = _equippedMainHand.HasValue && _equippedMainHand.Value == _selectedItemId.Value;
 
-        _btnDelete?.SetDisabled(!hasSelection);
+        _btnDelete?.SetDisabled(!hasSelection || isBodyPart);
         _btnEquip?.SetDisabled(!isItem || !hasSelection || isEquipped);
         _btnUnequip?.SetDisabled(!isItem || !hasSelection || !isEquipped);
     }
@@ -814,11 +903,11 @@ public sealed class InventoryPopupPanel
             if (isEquipped)
             {
                 _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
-                    new UnequipItemCommand(character.Id, EquipmentSlot.MainHand));
+                    new UnequipItemCommand(character.Id, ItemId: _selectedItemId));
             }
 
             _characterService.Dispatcher.Dispatch<InventoryCommandResult>(
-                new RemoveItemFromInventoryCommand(character.Id, _selectedItemId.Value));
+                new RemoveItemFromContainerCommand(character.Id, _selectedItemId.Value));
 
             _characterService.ItemStorage.RemoveItem(_selectedItemId.Value);
 
@@ -850,11 +939,11 @@ public sealed class InventoryPopupPanel
         if (_equippedMainHand.HasValue)
         {
             _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
-                new UnequipItemCommand(character.Id, EquipmentSlot.MainHand));
+                new UnequipItemCommand(character.Id, ItemId: _equippedMainHand));
         }
 
         var result = _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
-            new EquipItemCommand(character.Id, _selectedItemId.Value, EquipmentSlot.MainHand));
+            new EquipItemCommand(character.Id, _selectedItemId.Value));
 
         if (result.Success)
         {
@@ -872,7 +961,7 @@ public sealed class InventoryPopupPanel
         if (character == null) return;
 
         var result = _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
-            new UnequipItemCommand(character.Id, EquipmentSlot.MainHand));
+            new UnequipItemCommand(character.Id));
 
         if (result.Success)
         {

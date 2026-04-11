@@ -20,4 +20,19 @@ public sealed class GameSettings
 
     /// <summary>If true, all audio output is muted regardless of volume levels.</summary>
     public bool AudioMuted { get; set; }
+
+    // ── Time ────────────────────────────────────────────────────────
+    /// <summary>In-game time progression settings.</summary>
+    public GameTimeSettings GameTimeSettings { get; set; } = new();
+
+    // ── Corpse Decay ────────────────────────────────────────────────
+    /// <summary>Corpse rot and decay behaviour settings.</summary>
+    public CorpseSettings CorpseSettings { get; set; } = new();
+
+    // ── Scrap ───────────────────────────────────────────────────────
+    /// <summary>
+    /// Game-seconds a scrap object lives before automatic cleanup.
+    /// Default is 86 400 (one game-day at multiplier 1x).
+    /// </summary>
+    public double ScrapCleanupGameSeconds { get; set; } = 86400.0;
 }

@@ -251,7 +251,7 @@ public class CreatureResourceChunkTests
         creature.AddResourceChunk(chunk);
 
         Assert.That(creature.ResourceChunks.ContainsKey(chunk.Id), Is.True);
-        Assert.That(creature.Inventory.Contains(chunk.Id), Is.True);
+        Assert.That(creature.OwnsItem(chunk.Id), Is.True);
     }
 
     [Test]
@@ -287,7 +287,7 @@ public class CreatureResourceChunkTests
 
         Assert.That(removed, Is.True);
         Assert.That(creature.ResourceChunks.ContainsKey(chunk.Id), Is.False);
-        Assert.That(creature.Inventory.Contains(chunk.Id), Is.False);
+        Assert.That(creature.OwnsItem(chunk.Id), Is.False);
     }
 
     [Test]
@@ -300,7 +300,7 @@ public class CreatureResourceChunkTests
         creature.ClearResourceChunks();
 
         Assert.That(creature.ResourceChunks.Count, Is.EqualTo(0));
-        Assert.That(creature.Inventory.Count, Is.EqualTo(0));
+        Assert.That(creature.OwnedItemCount, Is.EqualTo(0));
     }
 
     [Test]
@@ -314,7 +314,7 @@ public class CreatureResourceChunkTests
         creature.AddResourceChunk(gold);
 
         Assert.That(creature.ResourceChunks.Count, Is.EqualTo(2));
-        Assert.That(creature.Inventory.Count, Is.EqualTo(2));
+        Assert.That(creature.OwnedItemCount, Is.EqualTo(2));
         Assert.That(creature.GetResourceChunk(iron.Id), Is.SameAs(iron));
         Assert.That(creature.GetResourceChunk(gold.Id), Is.SameAs(gold));
     }

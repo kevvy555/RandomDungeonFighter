@@ -12,6 +12,7 @@ public sealed class SaveGameDocument
 {
     public Guid CharacterId { get; set; }
     public string SessionConfigJson { get; set; } = string.Empty;
+    public double TotalGameSeconds { get; set; }
     public int MinRadius { get; set; }
     public int MaxRadius { get; set; }
     public SpatialManagerDto SpatialManager { get; set; } = new();
@@ -284,6 +285,23 @@ public sealed class MonsterInstanceDto
     public string LootMaterialId { get; set; } = "mat_meat";
     public int LootCount { get; set; } = 1;
     public float CollisionRadius { get; set; } = 0.4f;
+
+    // Hand slots
+    public HandSlotDto[] HandSlots { get; set; } = Array.Empty<HandSlotDto>();
+
+    // Death / Decay (null fields indicate still alive)
+    public bool IsDead { get; set; }
+    public double? DeathGameTime { get; set; }
+    public int? DecayStage { get; set; }
+    public float? FacingAngleAtDeath { get; set; }
+    public uint? BloodColorPacked { get; set; }
+    public string? CauseOfDeath { get; set; }
+
+    /// <summary>
+    /// Active death countdown timers at save time.
+    /// Null when the creature is alive and healthy (no timers running).
+    /// </summary>
+    public List<DeathTimerDto>? ActiveTimers { get; set; }
 }
 
 /// <summary>
@@ -325,6 +343,13 @@ public sealed class DroppedItemEntityDto
     public int DepthLevel { get; set; }
     public Guid ItemId { get; set; }
     public string SourceSpeciesId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Game-time (in seconds) when this item was dropped. Used for scrap cleanup
+    /// scheduling and placed furniture positioning. <see langword="null"/> for items
+    /// dropped before this field was introduced (legacy saves).
+    /// </summary>
+    public double? GameSecondsDropped { get; set; }
 }
 
 /// <summary>
@@ -385,6 +410,17 @@ public sealed class BodyPartDto
     public double Depth { get; set; }
     public int JointType { get; set; }
     public string? SpritePathTemplate { get; set; }
+
+    // ── Organ Containment (Phase 5, Task 5.1) ────────────────────────
+    public string? ParentBodyPartId { get; set; }
+    public List<string>? ChildOrganIds { get; set; }
+    public float? OrganHealth { get; set; }
+    public string? OrganType { get; set; }
+
+    // ── Equipment (Phase 5, Task 5.2) ────────────────────────────────
+    public List<WornItemEntryDto>? WornItems { get; set; }
+    public string? HeldItemId { get; set; }
+    public float AimedStrikePenalty { get; set; }
 }
 
 /// <summary>

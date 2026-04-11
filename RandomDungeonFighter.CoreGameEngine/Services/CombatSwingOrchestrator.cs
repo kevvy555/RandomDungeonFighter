@@ -16,8 +16,8 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 namespace RandomDungeonFighter.CoreGameEngine.Services
 {
     /// <summary>
-    /// Full per-swing combat orchestrator. Each call to <see cref="ExecuteSwing"/>
-    /// runs through the complete combat pipeline:
+    /// Full per-swing mining orchestrator. Each call to <see cref="ExecuteSwing"/>
+    /// runs through the complete weapon-stress pipeline:
     /// 1. Preconditions (weapon usable, handling ratio)
     /// 2. Stamina drain
     /// 3. Swing damage computation
@@ -30,7 +30,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
     /// 10. Magic passive tick (magic weapons)
     /// 11. Return aggregated result
     /// </summary>
-    public sealed class CombatSwingOrchestrator : ICombatSwingOrchestrator
+    public sealed class MiningSwingOrchestrator : IMiningSwingOrchestrator
     {
         private readonly IDefinitionStore _defs;
         private readonly IDerivedStatsService _derived;
@@ -43,11 +43,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         private readonly IMagicCollapseService _magicTick;
         private readonly IImpactResolver _contactResolver;
         private readonly IValidationService _validation;
-        private readonly CombatDamageService _combatDamage;
+        private readonly MiningDamageService _combatDamage;
         private readonly EffectsContextBuilder _effectsBuilder;
         private readonly CombatTuning _tuning;
 
-        public CombatSwingOrchestrator(
+        public MiningSwingOrchestrator(
             IDefinitionStore defs,
             IDerivedStatsService derived,
             IStaminaService stamina,
@@ -59,7 +59,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             IMagicCollapseService magicTick,
             IImpactResolver contactResolver,
             IValidationService validation,
-            CombatDamageService combatDamage,
+            MiningDamageService combatDamage,
             EffectsContextBuilder effectsBuilder,
             CombatTuning? tuning = null)
         {
@@ -79,7 +79,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             _tuning = tuning ?? CombatTuning.Default;
         }
 
-        public CombatSwingResult ExecuteSwing(CombatSwingRequest request)
+        public MiningSwingResult ExecuteSwing(MiningSwingRequest request)
         {
             var events = new List<IGameEvent>();
             var wielder = request.Wielder;
@@ -231,7 +231,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                     detachedSnapshots.Add(new DetachedPartSnapshot(dpId, snap));
             }
 
-            return new CombatSwingResult(
+            return new MiningSwingResult(
                 Succeeded: true,
                 BlockReason: SwingBlockReason.None,
                 EffectiveDamage: Math.Max(0.0, effectiveDamage),
@@ -247,13 +247,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 Events: events);
         }
 
-        private static CombatSwingResult Blocked(
+        private static MiningSwingResult Blocked(
             SwingBlockReason reason,
             ICreatureStats wielder,
             ItemInstance weapon,
             List<IGameEvent> events)
         {
-            return new CombatSwingResult(
+            return new MiningSwingResult(
                 Succeeded: false,
                 BlockReason: reason,
                 EffectiveDamage: 0.0,

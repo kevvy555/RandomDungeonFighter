@@ -101,24 +101,75 @@ public static class MonsterAI
         switch (monster.Behavior)
         {
             case AiBehavior.Idle:
-                if (canSeePlayer)
+                // Reactive combat: attacked while idle → face attacker and engage
+                if (monster.WasRecentlyHit)
+                {
+                    monster.WasRecentlyHit = false;
+                    FaceToward(monster, playerX, playerY);
+                    if (CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+                            geometry, absZ, isCorpseBlocking, doors))
+                        TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                    else
+                    {
+                        monster.Behavior = AiBehavior.Search;
+                        monster.LastKnownTargetPos = (playerX, playerY);
+                        monster.StateTimer = SearchDuration;
+                        repathTimer = 0;
+                    }
+                }
+                else if (canSeePlayer)
                 {
                     TransitionToChase(monster, playerX, playerY, ref repathTimer);
                 }
                 else
                 {
-                    // Transition to Wander after a short idle interval
+                    // Enhanced idle: count down, then pick a random sub-behavior
                     wanderTimer -= deltaTime;
                     if (wanderTimer <= 0)
                     {
-                        monster.Behavior = AiBehavior.Wander;
-                        wanderTimer = 0.5f + (float)(rng.NextDouble() * 1.5);
+                        var roll = rng.NextDouble();
+                        if (roll < 0.40)
+                        {
+                            // Turn in place: rotate facing by a random arc (30-180 degrees)
+                            var arcRad = MathF.PI / 6f + (float)(rng.NextDouble() * MathF.PI * 5f / 6f);
+                            if (rng.NextDouble() < 0.5) arcRad = -arcRad;
+                            monster.FacingAngle += arcRad;
+                            wanderTimer = 1.0f + (float)(rng.NextDouble() * 2.0);
+                        }
+                        else if (roll < 0.70)
+                        {
+                            // Walk to a nearby tile
+                            monster.Behavior = AiBehavior.Wander;
+                            wanderTimer = 0.5f + (float)(rng.NextDouble() * 1.5);
+                        }
+                        else
+                        {
+                            // Extended pause: stand still a bit longer
+                            wanderTimer = 2.0f + (float)(rng.NextDouble() * 2.0);
+                        }
                     }
                 }
                 break;
 
             case AiBehavior.Wander:
-                if (canSeePlayer)
+                // Reactive combat: attacked while wandering → face attacker and engage
+                if (monster.WasRecentlyHit)
+                {
+                    monster.WasRecentlyHit = false;
+                    monster.CurrentPath = null;
+                    FaceToward(monster, playerX, playerY);
+                    if (CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+                            geometry, absZ, isCorpseBlocking, doors))
+                        TransitionToChase(monster, playerX, playerY, ref repathTimer);
+                    else
+                    {
+                        monster.Behavior = AiBehavior.Search;
+                        monster.LastKnownTargetPos = (playerX, playerY);
+                        monster.StateTimer = SearchDuration;
+                        repathTimer = 0;
+                    }
+                }
+                else if (canSeePlayer)
                 {
                     TransitionToChase(monster, playerX, playerY, ref repathTimer);
                 }
@@ -633,6 +684,18 @@ public static class MonsterAI
     }
 
     // ── State transition helpers ─────────────────────────────────────
+
+    /// <summary>
+    /// Instantly faces the monster toward a target position.
+    /// Used when reacting to being attacked from behind.
+    /// </summary>
+    private static void FaceToward(MonsterInstance monster, float targetX, float targetY)
+    {
+        var dx = targetX - monster.X;
+        var dy = targetY - monster.Y;
+        if (dx * dx + dy * dy > 0.01f)
+            monster.FacingAngle = MathF.Atan2(dx, -dy);
+    }
 
     private static void TransitionToChase(MonsterInstance monster, float playerX, float playerY, ref float repathTimer)
     {

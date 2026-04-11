@@ -480,7 +480,7 @@ public sealed class MonsterRenderer
         if (_definitionStore is null || _itemStorage is null)
             return null;
 
-        var weaponId = monster.Equipment.GetSlot(EquipmentSlot.MainHand);
+        var weaponId = monster.MainHandItemId;
         if (weaponId is null)
             return null;
 

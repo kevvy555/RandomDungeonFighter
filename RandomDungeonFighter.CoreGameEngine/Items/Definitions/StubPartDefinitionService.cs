@@ -174,6 +174,67 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 10,
                 majorAnchors: 0,
                 augmentAnchors: 1));
+
+            // Armour structural parts (single-part items worn on body parts)
+            _parts.Add(CreateDefaultPart(
+                id: "armour_chestplate",
+                name: "Chestplate",
+                category: PartCategory.Structural,
+                width: 40,
+                height: 60,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 5));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_helmet",
+                name: "Helmet",
+                category: PartCategory.Structural,
+                width: 25,
+                height: 30,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 25));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_pauldron",
+                name: "Pauldron",
+                category: PartCategory.Structural,
+                width: 20,
+                height: 20,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 8));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_gauntlet",
+                name: "Gauntlet",
+                category: PartCategory.Structural,
+                width: 12,
+                height: 20,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 10));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_greave",
+                name: "Greave",
+                category: PartCategory.Structural,
+                width: 15,
+                height: 40,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 8));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_boot",
+                name: "Boot",
+                category: PartCategory.Structural,
+                width: 12,
+                height: 15,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 25));
         }
 
         private static readonly IReadOnlySet<MaterialCategory> StructuralMaterials =

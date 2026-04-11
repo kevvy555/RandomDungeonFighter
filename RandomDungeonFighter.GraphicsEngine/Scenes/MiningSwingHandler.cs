@@ -32,8 +32,8 @@ internal sealed class MiningSwingHandler
 {
     // ── Services (read-only references) ─────────────────────────────────────
     private readonly MiningYieldService? _miningYield;
-    private readonly CombatDamageService? _combatDamage;
-    private readonly ICombatSwingOrchestrator? _combatOrchestrator;
+    private readonly MiningDamageService? _combatDamage;
+    private readonly IMiningSwingOrchestrator? _combatOrchestrator;
     private readonly IDefinitionStore? _definitionStore;
     private readonly CharacterService _characterService;
     private readonly GameSessionController _sessionController;
@@ -61,8 +61,8 @@ internal sealed class MiningSwingHandler
 
     public MiningSwingHandler(
         MiningYieldService? miningYield,
-        CombatDamageService? combatDamage,
-        ICombatSwingOrchestrator? combatOrchestrator,
+        MiningDamageService? combatDamage,
+        IMiningSwingOrchestrator? combatOrchestrator,
         IDefinitionStore? definitionStore,
         CharacterService characterService,
         GameSessionController sessionController,
@@ -231,7 +231,7 @@ internal sealed class MiningSwingHandler
             return (0, 0.15f, false);
         }
 
-        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        var weaponId = character.MainHandItemId;
         if (weaponId is null)
         {
             System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: no weapon in MainHand slot");
@@ -269,7 +269,7 @@ internal sealed class MiningSwingHandler
         if (character is null)
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
-        var weaponId = character.Equipment.GetSlot(EquipmentSlot.MainHand);
+        var weaponId = character.MainHandItemId;
         if (weaponId is null)
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
@@ -303,7 +303,7 @@ internal sealed class MiningSwingHandler
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
         var hardness = _combatDamage?.GetOreHardness(materialId) ?? 1.0;
 
-        var request = new CombatSwingRequest(
+        var request = new MiningSwingRequest(
             ctx.Wielder,
             ctx.Weapon,
             materialId,
@@ -386,8 +386,15 @@ internal sealed class MiningSwingHandler
         _itemRenderer ??= new ItemRenderer(_definitionStore);
 
         var rng = new System.Random();
-        var playerX = (float)_sessionController.World.Player.X;
-        var playerY = (float)_sessionController.World.Player.Y;
+        var seg = _sessionController.World.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _sessionController.World.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _sessionController.World.Player.Y);
+
+        var digState = _sessionController.CurrentDigState;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+        var dungeonIndex = digState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
 
         foreach (var snap in snapshots)
         {
@@ -398,9 +405,12 @@ internal sealed class MiningSwingHandler
             _droppedParts.Add(new DroppedPart
             {
                 Part = snap.Part,
-                WorldX = playerX + offsetX,
-                WorldY = playerY + offsetY,
-                Texture = rt
+                WorldX = playerAbsX + offsetX,
+                WorldY = playerAbsY + offsetY,
+                Texture = rt,
+                DepthLevel = depthLevel,
+                DungeonIndex = dungeonIndex,
+                IsActive = true
             });
         }
     }

@@ -51,6 +51,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         // Equipment (slot-based)
         public EquipmentDto Equipped { get; set; } = new();
 
+        // Hand slots
+        public HandSlotDto[] HandSlots { get; set; } = System.Array.Empty<HandSlotDto>();
+
         // Dungeon completion records
         public List<DungeonCompletionRecordDto> CompletedDungeons { get; set; } = new();
     }

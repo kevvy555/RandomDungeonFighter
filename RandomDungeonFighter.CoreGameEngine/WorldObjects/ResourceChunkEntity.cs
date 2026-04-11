@@ -1,19 +1,23 @@
 using System;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Interfaces;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 /// <summary>
-/// A physical resource chunk in the game world — spawned by mining, picked up into inventory,
+/// A physical resource chunk in the game world -- spawned by mining, picked up into inventory,
 /// consumed by crafting. Extends <see cref="WorldEntity"/> for spatial presence and implements
 /// <see cref="IDamageable"/> so chunks can be smashed into smaller pieces.
+/// Also implements <see cref="IHoldable"/> (can be carried) and <see cref="IWorldPresence"/>
+/// (has position in the world).
 /// <para>
-/// Mass is derived from <see cref="Physical.PhysicalBase"/> (Density × Width × Height × Depth).
+/// Mass is derived from <see cref="Physical.PhysicalBase"/> (Density x Width x Height x Depth).
 /// Replaces the abstract <c>MaterialStack</c> count-based model with physical mass-based resources.
 /// </para>
 /// </summary>
-public class ResourceChunkEntity : WorldEntity, IDamageable
+public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPresence
 {
     /// <summary>
     /// Material purity on a 0.0–1.0 scale.
@@ -52,12 +56,22 @@ public class ResourceChunkEntity : WorldEntity, IDamageable
         DensityResolver = densityResolver;
     }
 
-    // ── IDamageable ─────────────────────────────────────────────────
+    // -- IDamageable --
     EntityId IDamageable.DamageableId => Id;
     double IDamageable.SurfaceHardness => ChunkSurfaceHardness;
     double IDamageable.CurrentHealth => Health;
     double IDamageable.MaxHealth => MaxHealth;
     DamageableKind IDamageable.Kind => DamageableKind.WorldEntity;
+
+    // -- IHoldable --
+    EntityId IHoldable.ObjectId => Id;
+    string IHoldable.DisplayName => Name;
+    double IHoldable.Width => base.Width;
+    double IHoldable.Height => base.Height;
+    double IHoldable.Depth => base.Depth;
+
+    // -- IWorldPresence --
+    // Position, Rotation, Scale, IsVisible are inherited from WorldEntity and satisfy IWorldPresence directly.
 
     /// <summary>Whether this chunk can receive damage (not destroyed yet).</summary>
     public bool IsTargetable => IsActive && Health > 0f;

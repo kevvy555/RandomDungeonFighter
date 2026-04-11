@@ -28,6 +28,8 @@ internal sealed class ItemPickupHandler
     private readonly MonsterService? _monsterService;
     private readonly FloatingTextManager _floatingTextMgr;
     private readonly List<DroppedPart> _droppedParts;
+    private readonly List<DroppedLimb> _droppedLimbs;
+    private readonly List<DroppedLimb> _pickedUpLimbs = new();
     private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures;
     private readonly Func<float> _getTileSize;
     private readonly Func<Texture2D?> _getPx;
@@ -46,6 +48,7 @@ internal sealed class ItemPickupHandler
         MonsterService? monsterService,
         FloatingTextManager floatingTextMgr,
         List<DroppedPart> droppedParts,
+        List<DroppedLimb> droppedLimbs,
         Dictionary<EntityId, Texture2D?> droppedWeaponTextures,
         Func<float> getTileSize,
         Func<Texture2D?> getPx,
@@ -58,6 +61,7 @@ internal sealed class ItemPickupHandler
         _monsterService = monsterService;
         _floatingTextMgr = floatingTextMgr;
         _droppedParts = droppedParts;
+        _droppedLimbs = droppedLimbs;
         _droppedWeaponTextures = droppedWeaponTextures;
         _getTileSize = getTileSize;
         _getPx = getPx;
@@ -67,7 +71,10 @@ internal sealed class ItemPickupHandler
 
     // ── Rendering ─────────────────────────────────────────────────────────────
 
-    public void DrawDroppedParts(SpriteBatch sb, Vector2 origin)
+    /// <summary>All severed limbs the player has picked up from the floor this session.</summary>
+    public IReadOnlyList<DroppedLimb> PickedUpLimbs => _pickedUpLimbs;
+
+    public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex)
     {
         if (_droppedParts.Count == 0) return;
         var px = _getPx();
@@ -79,9 +86,13 @@ internal sealed class ItemPickupHandler
 
         foreach (var drop in _droppedParts)
         {
-            var screenX = (int)(origin.X + drop.WorldX * tileSize) - halfDrop;
-            var screenY = (int)(origin.Y + drop.WorldY * tileSize) - halfDrop;
-            var rect = new Rectangle(screenX, screenY, dropSize, dropSize);
+            if (drop.DepthLevel != depthLevel || drop.DungeonIndex != dungeonIndex || !drop.IsActive) continue;
+
+            var localX = drop.WorldX - segX * segSize;
+            var localY = drop.WorldY - segY * segSize;
+            var screenX = origin.X + localX * tileSize - halfDrop;
+            var screenY = origin.Y + localY * tileSize - halfDrop;
+            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
 
             if (drop.Texture is not null)
                 sb.Draw(drop.Texture, rect, Color.White);
@@ -134,9 +145,9 @@ internal sealed class ItemPickupHandler
             var dropSize = Math.Max(4, (int)(tileSize * scale));
             var halfDrop = dropSize / 2;
 
-            var screenX = (int)(origin.X + localX * tileSize) - halfDrop;
-            var screenY = (int)(origin.Y + localY * tileSize) - halfDrop;
-            var rect = new Rectangle(screenX, screenY, dropSize, dropSize);
+            var screenX = origin.X + localX * tileSize - halfDrop;
+            var screenY = origin.Y + localY * tileSize - halfDrop;
+            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
 
             // Pick a deterministic mask variant based on chunk position
             var maskIndex = Math.Abs(HashChunkSeed(chunk.X, chunk.Y)) % _splatMasks!.Length;
@@ -312,9 +323,9 @@ internal sealed class ItemPickupHandler
 
             var localX = drop.X - segX * segSize;
             var localY = drop.Y - segY * segSize;
-            var screenX = (int)(origin.X + localX * tileSize) - halfDrop;
-            var screenY = (int)(origin.Y + localY * tileSize) - halfDrop;
-            var rect = new Rectangle(screenX, screenY, dropSize, dropSize);
+            var screenX = origin.X + localX * tileSize - halfDrop;
+            var screenY = origin.Y + localY * tileSize - halfDrop;
+            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
 
             if (tex is not null)
                 sb.Draw(tex, rect, Color.White);
@@ -336,13 +347,18 @@ internal sealed class ItemPickupHandler
     {
         if (_droppedParts.Count == 0 || _definitionStore is null) return false;
 
+        var world = _sessionController.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         const float pickupRadius = 1.2f;
 
         for (var i = _droppedParts.Count - 1; i >= 0; i--)
         {
             var drop = _droppedParts[i];
-            var dx = canvasClickPos.X - drop.WorldX;
-            var dy = canvasClickPos.Y - drop.WorldY;
+            var localX = (float)(drop.WorldX - seg.SegX * segSize);
+            var localY = (float)(drop.WorldY - seg.SegY * segSize);
+            var dx = canvasClickPos.X - localX;
+            var dy = canvasClickPos.Y - localY;
             if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
 
             var character = _characterService.GetCurrentCharacter();
@@ -531,6 +547,64 @@ internal sealed class ItemPickupHandler
             _characterService.AddResourceChunkToCurrentCharacter(chunk);
             chunks.RemoveAt(i);
             SpawnMsg("Picked up resource!");
+            return true;
+        }
+
+        return false;
+    }
+
+    // ── Severed limbs on the floor ──────────────────────────────────────────
+
+    public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel)
+    {
+        if (_droppedLimbs.Count == 0) return;
+        var px = _getPx();
+        if (px is null) return;
+
+        var tileSize = _getTileSize();
+
+        foreach (var limb in _droppedLimbs)
+        {
+            if (limb.DepthLevel != depthLevel) continue;
+
+            // Convert absolute world coords to local segment-relative tile coords
+            var localX = limb.WorldX - segX * segSize;
+            var localY = limb.WorldY - segY * segSize;
+
+            var halfSize = limb.DrawSize * 0.5f;
+            var screenX = origin.X + localX * tileSize - halfSize;
+            var screenY = origin.Y + localY * tileSize - halfSize;
+            var rect = new Rectangle((int)screenX, (int)screenY, (int)limb.DrawSize, (int)limb.DrawSize);
+
+            if (limb.Texture is not null)
+                sb.Draw(limb.Texture, rect, Color.White);
+            else
+                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(limb.PartType));
+        }
+    }
+
+    public bool TryPickupDroppedLimb(Vector2 localClickPos)
+    {
+        if (_droppedLimbs.Count == 0) return false;
+
+        var world = _sessionController.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        const float pickupRadius = 1.2f;
+
+        for (var i = _droppedLimbs.Count - 1; i >= 0; i--)
+        {
+            var limb = _droppedLimbs[i];
+            // Convert absolute world coords to segment-local tile coords
+            var localX = (float)(limb.WorldX - seg.SegX * segSize);
+            var localY = (float)(limb.WorldY - seg.SegY * segSize);
+            var dx = localClickPos.X - localX;
+            var dy = localClickPos.Y - localY;
+            if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
+
+            SpawnMsg($"Picked up severed {limb.PartType}!");
+            _pickedUpLimbs.Add(limb);
+            _droppedLimbs.RemoveAt(i);
             return true;
         }
 

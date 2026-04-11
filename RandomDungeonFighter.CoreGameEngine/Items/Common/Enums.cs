@@ -56,7 +56,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
     public enum ItemCategory
     {
         Material,
-        Item
+        Item,
+        BodyPart
     }
 
     /// <summary>

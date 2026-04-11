@@ -141,17 +141,18 @@ namespace Nez
 			_instance = this;
 			Emitter = new Emitter<CoreEvents>(new CoreEventsComparer());
 
-			var graphicsManager = new GraphicsDeviceManager(this)
-			{
-				PreferredBackBufferWidth = width,
-				PreferredBackBufferHeight = height,
-				IsFullScreen = isFullScreen,
-				SynchronizeWithVerticalRetrace = true,
-#if MONOGAME_38
-				HardwareModeSwitch = hardwareModeSwitch,
-				PreferHalfPixelOffset = true
-#endif
-			};
+					var graphicsManager = new GraphicsDeviceManager(this)
+						{
+							PreferredBackBufferWidth = width,
+							PreferredBackBufferHeight = height,
+							IsFullScreen = isFullScreen,
+							SynchronizeWithVerticalRetrace = true,
+							GraphicsProfile = GraphicsProfile.HiDef,
+			#if MONOGAME_38
+							HardwareModeSwitch = hardwareModeSwitch,
+							PreferHalfPixelOffset = true
+			#endif
+						};
 			graphicsManager.DeviceReset += OnGraphicsDeviceReset;
 			graphicsManager.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
 

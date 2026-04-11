@@ -19,8 +19,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
 
     public sealed record StaminaState(double Current, double Max);
 
-    public sealed record InventoryState(IReadOnlyList<EntityId> ItemIds);
-
     public sealed record EquipmentState(EntityId? MainHandItemId, EntityId? OffHandItemId, IReadOnlyList<EntityId> ArmorItemIds);
 
     /// <summary>
@@ -45,8 +43,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         public LifeforceState Lifeforce { get; set; }
         public StaminaState Stamina { get; set; }
 
-        // Inventory & equipment
-        public InventoryState Inventory { get; set; }
+        // Equipment (items now stored in containers, not a separate inventory)
         public EquipmentState Equipped { get; set; }
 
         // Encumbrance tracking (derived from inventory)
@@ -64,7 +61,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
             CraftingProfile crafting,
             LifeforceState lifeforce,
             StaminaState stamina,
-            InventoryState inventory,
             EquipmentState equipped)
         {
             SchemaVersion = schemaVersion;
@@ -74,7 +70,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
             Crafting = crafting;
             Lifeforce = lifeforce;
             Stamina = stamina;
-            Inventory = inventory;
             Equipped = equipped;
             CurrentCarryMass = 0.0;
             MaxCarryMass = 100.0;
