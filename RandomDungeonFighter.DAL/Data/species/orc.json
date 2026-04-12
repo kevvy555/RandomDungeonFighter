@@ -166,7 +166,7 @@
   "handCount": 2,
   "organs": [
     {
-      "organType": "Head",
+      "organType": "Brain",
       "count": 1,
       "containedIn": "Head",
       "isVital": true,
@@ -174,7 +174,7 @@
       "specialAbilityId": null
     },
     {
-      "organType": "Torso",
+      "organType": "Heart",
       "count": 1,
       "containedIn": "Torso",
       "isVital": true,
@@ -182,11 +182,11 @@
       "specialAbilityId": null
     },
     {
-      "organType": "Torso",
+      "organType": "Lung",
       "count": 2,
       "containedIn": "Torso",
-      "isVital": false,
-      "deathTimerSeconds": null,
+      "isVital": true,
+      "deathTimerSeconds": 30.0,
       "specialAbilityId": null
     }
   ],

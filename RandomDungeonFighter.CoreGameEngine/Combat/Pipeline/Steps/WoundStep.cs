@@ -22,5 +22,10 @@ public sealed class WoundStep : IPipelineStep
 
         var result = _woundService.ApplyWound(report.HitBodyPart, report.DamageAfterArmour);
         report.WoundSeverityResult = result.NewSeverity;
+
+        // Track whether this wound was caused by blunt damage.
+        // Blunt wounds below Severed produce no blood loss (bruising, not open wounds).
+        if (context.Damage.WeaponType == WeaponType.Blunt)
+            report.HitBodyPart.IsBluntWound = true;
     }
 }

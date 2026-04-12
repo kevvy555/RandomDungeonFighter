@@ -77,12 +77,23 @@ public sealed class SpeciesBodyGenerator
         double targetHeight,
         Random rng,
         Func<DefinitionId, double>? densityResolver,
-        List<BodyPartComponent> output)
+        List<BodyPartComponent> output,
+        double? parentScale = null)
     {
         // Compute the raw sum of mid-heights across all slots (using 1 count per slot) so
         // we can scale dimensions proportionally to the target body height.
-        double rawMidHeight = ComputeRawMidHeight(slots);
-        double scale = rawMidHeight > 0.0 ? targetHeight / rawMidHeight : 1.0;
+        // When called for sub-parts, reuse the parent's scale factor to avoid inflating
+        // tiny sub-part dimensions (e.g. eyes, ears) with a disproportionate scale.
+        double scale;
+        if (parentScale.HasValue)
+        {
+            scale = parentScale.Value;
+        }
+        else
+        {
+            double rawMidHeight = ComputeRawMidHeight(slots);
+            scale = rawMidHeight > 0.0 ? targetHeight / rawMidHeight : 1.0;
+        }
 
         foreach (var slot in slots)
         {
@@ -92,9 +103,10 @@ public sealed class SpeciesBodyGenerator
                 var part = CreatePart(slot, species, scale, rng, densityResolver);
                 output.Add(part);
 
-                // Recurse into sub-parts (stub — keeps flat list for MVP)
+                // Recurse into sub-parts using the same scale factor so their
+                // dimensions remain proportional to their defined size ranges.
                 if (slot.SubParts is { Count: > 0 })
-                    GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output);
+                    GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output, parentScale: scale);
             }
         }
     }

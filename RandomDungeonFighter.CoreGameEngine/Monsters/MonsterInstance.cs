@@ -237,7 +237,7 @@ public sealed class MonsterInstance : Character
     }
 
     // ── Overrides ───────────────────────────────────────────────────
-    public override bool IsTargetable => State == MonsterState.Alive && Health > 0f;
+    public override bool IsTargetable => State == MonsterState.Alive && !IsDead;
 
     public override double ApplyDamage(double amount)
     {

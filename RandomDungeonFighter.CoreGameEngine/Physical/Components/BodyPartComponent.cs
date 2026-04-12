@@ -93,6 +93,13 @@ public sealed class BodyPartComponent : ComponentObject
     public WoundSeverity CurrentWound { get; set; } = WoundSeverity.None;
 
     /// <summary>
+    /// True when the wound on this part was caused by blunt damage.
+    /// Blunt wounds below Severed produce no blood loss (bruising instead of cuts).
+    /// Set by the damage pipeline when a wound is applied.
+    /// </summary>
+    public bool IsBluntWound { get; set; }
+
+    /// <summary>
     /// Multiplier applied to the base bleed rate for this part type.
     /// High-blood-flow parts (legs = 2.0) bleed faster than small extremities (fingers = 0.1).
     /// </summary>
@@ -101,20 +108,31 @@ public sealed class BodyPartComponent : ComponentObject
     /// <summary>
     /// Active bleed rate in units of blood-volume per second.
     /// Zero when unwounded. Computed from wound severity and <see cref="BleedRateMultiplier"/>.
+    /// Blunt wounds below Severed produce no blood loss (bruising does not bleed).
     /// Rates are calibrated so that with realistic body mass (~1050 kg/m3 flesh density) and
     /// typical orc blood volume (~5.5 litres) an untreated Cut is survivable for many minutes,
     /// a DeepWound becomes critical over 2-5 minutes, and a Severed limb is fatal within
     /// 1-3 minutes depending on the part's BleedRateMultiplier.
     /// </summary>
-    public double ActiveBleedRate => CurrentWound switch
+    public double ActiveBleedRate
     {
-        WoundSeverity.None      => 0.0,
-        WoundSeverity.Scratch   => 0.0,                           // scratches don't bleed
-        WoundSeverity.Cut       => 0.003 * BleedRateMultiplier,   // slow bleed — survivable for many minutes
-        WoundSeverity.DeepWound => 0.015 * BleedRateMultiplier,   // moderate bleed — critical over 2-5 min
-        WoundSeverity.Severed   => 0.05  * BleedRateMultiplier,   // heavy bleed — fatal within 1-3 min
-        _                       => 0.0
-    };
+        get
+        {
+            // Blunt wounds below Severed produce no blood loss (bruising, not open wounds)
+            if (IsBluntWound && CurrentWound < WoundSeverity.Severed)
+                return 0.0;
+
+            return CurrentWound switch
+            {
+                WoundSeverity.None      => 0.0,
+                WoundSeverity.Scratch   => 0.0,                           // scratches don't bleed
+                WoundSeverity.Cut       => 0.003 * BleedRateMultiplier,   // slow bleed
+                WoundSeverity.DeepWound => 0.015 * BleedRateMultiplier,   // moderate bleed
+                WoundSeverity.Severed   => 0.05  * BleedRateMultiplier,   // heavy bleed
+                _                       => 0.0
+            };
+        }
+    }
 
     /// <summary>True when this body part has been completely severed from the creature.</summary>
     public bool IsSevered => CurrentWound == WoundSeverity.Severed;

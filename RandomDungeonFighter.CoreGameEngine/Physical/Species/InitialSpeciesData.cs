@@ -62,7 +62,15 @@ public static class InitialSpeciesData
             BodyPartSlots:        BuildHumanSlots(),
             DefaultBodyMaterialId: Flesh,
             MinTotalHeight:       1.6,
-            MaxTotalHeight:       1.9);
+            MaxTotalHeight:       1.9)
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+            }
+        };
 
         public static readonly SpeciesCombatProfile CombatProfile = new(
             SpeciesId:        Id,
@@ -104,7 +112,15 @@ public static class InitialSpeciesData
             BodyPartSlots:         BuildElfSlots(),
             DefaultBodyMaterialId: Flesh,
             MinTotalHeight:        1.7,
-            MaxTotalHeight:        2.1);
+            MaxTotalHeight:        2.1)
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+            }
+        };
 
         public static readonly SpeciesCombatProfile CombatProfile = new(
             SpeciesId:        Id,
@@ -146,7 +162,15 @@ public static class InitialSpeciesData
             BodyPartSlots:         BuildDwarfSlots(),
             DefaultBodyMaterialId: Flesh,
             MinTotalHeight:        0.9,
-            MaxTotalHeight:        1.3);
+            MaxTotalHeight:        1.3)
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+            }
+        };
 
         public static readonly SpeciesCombatProfile CombatProfile = new(
             SpeciesId:        Id,
@@ -188,7 +212,15 @@ public static class InitialSpeciesData
             BodyPartSlots:         BuildOrcSlots(),
             DefaultBodyMaterialId: Flesh,
             MinTotalHeight:        1.7,
-            MaxTotalHeight:        2.2);
+            MaxTotalHeight:        2.2)
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+            }
+        };
 
         public static readonly SpeciesCombatProfile CombatProfile = new(
             SpeciesId:        Id,
@@ -230,7 +262,15 @@ public static class InitialSpeciesData
             BodyPartSlots:         BuildOrcBossSlots(),
             DefaultBodyMaterialId: Flesh,
             MinTotalHeight:        2.125,   // 1.7 × 1.25
-            MaxTotalHeight:        2.75);   // 2.2 × 1.25
+            MaxTotalHeight:        2.75)    // 2.2 × 1.25
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 8.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 45.0 },
+            }
+        };
 
         public static readonly SpeciesCombatProfile CombatProfile = new(
             SpeciesId:        Id,

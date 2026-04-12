@@ -25,6 +25,52 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
         private void InitializeSampleMaterials()
         {
+            // Body tissue materials (used by SpeciesBodyGenerator for body part mass calculations)
+            _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_flesh"),
+                DisplayName: "Flesh",
+                Category: MaterialCategory.Organic,
+                BaseProps: new MaterialProps(
+                    Density: 1050.0,
+                    StructuralStrength: 0.05,
+                    Durability: 0.1,
+                    Flexibility: 0.8,
+                    MagicalAffinity: 0.0,
+                    MagicalConductivity: 0.0,
+                    Stability: 10.0,
+                    InherentEssence: 1.0),
+                IconPath: "Leather"));
+
+            _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_bone"),
+                DisplayName: "Bone",
+                Category: MaterialCategory.Organic,
+                BaseProps: new MaterialProps(
+                    Density: 1900.0,
+                    StructuralStrength: 0.6,
+                    Durability: 0.5,
+                    Flexibility: 0.05,
+                    MagicalAffinity: 0.1,
+                    MagicalConductivity: 0.05,
+                    Stability: 40.0,
+                    InherentEssence: 2.0),
+                IconPath: "OgreBone"));
+
+            _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_cartilage"),
+                DisplayName: "Cartilage",
+                Category: MaterialCategory.Organic,
+                BaseProps: new MaterialProps(
+                    Density: 1100.0,
+                    StructuralStrength: 0.15,
+                    Durability: 0.2,
+                    Flexibility: 0.6,
+                    MagicalAffinity: 0.0,
+                    MagicalConductivity: 0.0,
+                    Stability: 15.0,
+                    InherentEssence: 0.5),
+                IconPath: "Leather"));
+
             // Raw Materials (for processing)
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_iron_ore"),
