@@ -4,10 +4,12 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 {
@@ -40,7 +42,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                     .ThenBy(c => c.AnchorSlotId, StringComparer.Ordinal)
                     .Select(ToDto)
                     .ToList()
-            );
+            )
+            {
+                IsScrap = item.IsScrap,
+                ArmourCoverage = item.ArmourCoverage is { Count: > 0 }
+                    ? item.ArmourCoverage.Select(ac => new ArmourPartCoverageDto
+                    {
+                        ItemPartId = ac.ItemPartId.Value.ToString(),
+                        BodyPartId = ac.BodyPartId.Value.ToString(),
+                        CoveragePercent = ac.CoveragePercent,
+                        ThicknessAtPart = ac.ThicknessAtPart,
+                        CurrentDurability = ac.Durability,
+                        MaxDurability = ac.MaxDurability,
+                    }).ToList()
+                    : null,
+            };
         }
 
         public ItemInstance FromDto(ItemInstanceDto dto)
@@ -75,6 +91,31 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
             if (Enum.TryParse<ItemLifecycleState>(dto.LifecycleState, out var ls))
                 item.LifecycleState = ls;
 
+            // Scrap flag
+            item.IsScrap = dto.IsScrap;
+
+            // Armour coverage
+            if (dto.ArmourCoverage is { Count: > 0 })
+            {
+                item.ArmourCoverage = new List<ArmourPartCoverage>(dto.ArmourCoverage.Count);
+                foreach (var ac in dto.ArmourCoverage)
+                {
+                    if (Guid.TryParse(ac.ItemPartId, out var ipGuid)
+                        && Guid.TryParse(ac.BodyPartId, out var bpGuid))
+                    {
+                        item.ArmourCoverage.Add(new ArmourPartCoverage
+                        {
+                            ItemPartId = new EntityId(ipGuid),
+                            BodyPartId = new EntityId(bpGuid),
+                            CoveragePercent = ac.CoveragePercent,
+                            ThicknessAtPart = ac.ThicknessAtPart,
+                            Durability = ac.CurrentDurability,
+                            MaxDurability = ac.MaxDurability,
+                        });
+                    }
+                }
+            }
+
             // Runtime-only state is intentionally not loaded (StressState/MagicState reset)
 
             return item;
@@ -97,12 +138,24 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                     ScaleX = part.Transform.ScaleX,
                     ScaleY = part.Transform.ScaleY,
                     ScaleZ = part.Transform.ScaleZ
-                });
+                })
+            {
+                Compartment = part.Compartment is { } c ? new CompartmentDto
+                {
+                    MaxVolume = c.MaxVolume,
+                    MaxWeight = c.MaxWeight,
+                    CurrentVolume = c.CurrentVolume,
+                    CurrentWeight = c.CurrentWeight,
+                    AccessSpeed = c.AccessSpeed,
+                    IsDetachable = c.IsDetachable,
+                    ContentIds = c.Contents.Select(id => id.Value.ToString()).ToList(),
+                } : null,
+            };
         }
 
         public ItemPartComponent FromDto(PartInstanceDto dto)
         {
-            return new ItemPartComponent(
+            var part = new ItemPartComponent(
                 componentId: new EntityId(Guid.Parse(dto.PartId)),
                 definitionId: new DefinitionId(dto.DefinitionId),
                 materialId: new DefinitionId(dto.MaterialId),
@@ -114,6 +167,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 durability: new DurabilityState(1.0),
                 instability: new InstabilityState(0),
                 width: 1.0, height: 1.0, depth: 1.0);
+
+            // Restore compartment
+            if (dto.Compartment is { } cd)
+            {
+                var compartment = new Compartment
+                {
+                    SourcePartId = part.PartId,
+                    MaxVolume = cd.MaxVolume,
+                    MaxWeight = cd.MaxWeight,
+                    CurrentVolume = cd.CurrentVolume,
+                    CurrentWeight = cd.CurrentWeight,
+                    AccessSpeed = cd.AccessSpeed,
+                    IsDetachable = cd.IsDetachable,
+                };
+                foreach (var idStr in cd.ContentIds)
+                {
+                    if (Guid.TryParse(idStr, out var g))
+                        compartment.Contents.Add(new EntityId(g));
+                }
+                part.Compartment = compartment;
+            }
+
+            return part;
         }
 
         public ConnectionInstanceDto ToDto(ConnectionInstance c)

@@ -6,6 +6,7 @@ using Nez.Sprites;
 using Nez.UI;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
@@ -17,6 +18,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -26,6 +28,9 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -134,6 +139,16 @@ public sealed class DungeonGameScene : BaseScene
     private int _lastSpawnedDepthLevel = -1;
     private int _lastSpawnedDungeonIndex = -1;
     private readonly BleedService _playerBleedService = new();
+
+    // ?? Combat pipeline services ??
+    private CombatService? _combatService;
+    private GameTimeService? _gameTimeService;
+    private DeathTimerService? _deathTimerService;
+    private CorpseDecayService? _corpseDec;
+    private ScrapCleanupService? _scrapCleanupService;
+    private long _lastScrapCleanupGameDay = -1;
+    private InjuryEffectService? _injuryEffectService;
+    private IInjuryEffectDefinitionService? _injuryDefService;
 
     /// <summary>Accumulates time between player bleeding trail drips.</summary>
     private float _playerBleedTrailAccumulator;
@@ -351,13 +366,49 @@ public sealed class DungeonGameScene : BaseScene
             var speciesStore = new SpeciesDefinitionStore();
             InitialSpeciesData.SeedAll(speciesStore);
 
+            // Combat pipeline services (dependency order)
+            var equipService = new EquipService();
+            var speciesDataPath = Path.Combine(AppContext.BaseDirectory, "Data", "species");
+            var speciesDefService = new SpeciesDefinitionService(speciesStore, speciesDataPath);
+            _deathTimerService = new DeathTimerService();
+            var deathTimerService = _deathTimerService;
+            var hitLocationService = new HitLocationService();
+            var woundService = new WoundService();
+            var injuryEffectService = new InjuryEffectService();
+            _injuryEffectService = injuryEffectService;
+            var injuryEffectsPath = Path.Combine(AppContext.BaseDirectory, "Data", "InjuryEffects");
+            IInjuryEffectDefinitionService injuryDefService = new InjuryEffectDefinitionService(injuryEffectsPath);
+            _injuryDefService = injuryDefService;
+            var criticalInjuryService = new CriticalInjuryService(deathTimerService);
+            var damageReportPool = new DamageReportPool();
+            var damagePipelineService = new DamagePipelineService(
+                hitLocationService, woundService, injuryEffectService,
+                injuryDefService, criticalInjuryService, speciesDefService, damageReportPool);
+            var severanceService = new SeveranceService(equipService);
+            var combatOutcomeProcessor = new CombatOutcomeProcessor(severanceService, equipService);
+            _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
+
+            // Wire the pipeline into all CreatureEntity instances
+            CreatureEntity.SetPipelineService(damagePipelineService);
+
+            // Game time service
+            _gameTimeService = new GameTimeService(new GameTimeSettings());
+
+            // Corpse decay service (advances decay stages on dead creatures)
+            if (_audioSettings is not null)
+                _corpseDec = new CorpseDecayService(_gameTimeService, _audioSettings);
+
+            if (_audioSettings is not null)
+                _scrapCleanupService = new ScrapCleanupService(_gameTimeService, _audioSettings);
+
             _monsterService = new MonsterService(
                 speciesStore, definitionStore, Environment.TickCount,
-                _characterService.ItemStorage, new EquipService(),
+                _characterService.ItemStorage, equipService,
                 maxMonstersPerRoom: GameSessionStore.Current?.Config.MaxMonstersPerRoom ?? 20,
                 maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
                 baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
-                maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0);
+                maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0,
+                combatService: _combatService);
             _monsterRenderer = new MonsterRenderer();
         }
 
@@ -371,7 +422,8 @@ public sealed class DungeonGameScene : BaseScene
             _monsterService.DungeonObjectiveCompleted += OnDungeonObjectiveCompleted;
         }
 
-        _sessionController = new GameSessionController(session, _multiplayer, _characterService);
+        _sessionController = new GameSessionController(session, _multiplayer, _characterService,
+            _injuryEffectService, _injuryDefService);
         _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
@@ -380,6 +432,10 @@ public sealed class DungeonGameScene : BaseScene
             _sessionController.RestoreSnapshot(snapshot);
             session.LastControllerSnapshot = null;
         }
+
+        // Wire severed-limb PlacedObject storage into the current celestial body state
+        if (_monsterService is not null && _sessionController.CurrentDigState is { } digState)
+            _monsterService.PlacedObjectSink = digState.PlacedObjects;
 
         _world = _sessionController.World;
 
@@ -449,6 +505,9 @@ public sealed class DungeonGameScene : BaseScene
     public override void Update()
     {
         base.Update();
+
+        // Advance game clock before any game logic
+        _gameTimeService?.Update(Time.DeltaTime);
 
         // Track the current world reference (may change after segment swap)
         _world = _sessionController.World;
@@ -547,7 +606,8 @@ public sealed class DungeonGameScene : BaseScene
         {
             if (!IsMouseOverHud())
             {
-                var damage = _characterService.GetCurrentCharacter()?.BaseDamage ?? 10f;
+                var damage = (_characterService.GetCurrentCharacter()?.BaseDamage ?? 10f)
+                    * _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
 
                 _soundService?.Play(GameSoundId.PlayerSwing);
 
@@ -567,8 +627,9 @@ public sealed class DungeonGameScene : BaseScene
         // Skip if a door was already interacted with on this frame
         if (!popupOpen && !doorClickedThisFrame && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
             && (_droppedParts.Count > 0 || _droppedLimbs.Count > 0 || (_monsterService is not null
-                && (_monsterService.DroppedItems.Count > 0 || _monsterService.Corpses.Count > 0))
-                || (_sessionController.CurrentDigState?.ResourceChunks.Count > 0)))
+                && (_monsterService.DroppedItems.Count > 0 || _monsterService.DeadMonsters.Count > 0))
+                || (_sessionController.CurrentDigState?.ResourceChunks.Count > 0)
+                || (_sessionController.CurrentDigState?.PlacedObjects.Count > 0)))
         {
             if (!IsMouseOverHud())
             {
@@ -580,7 +641,8 @@ public sealed class DungeonGameScene : BaseScene
                     if (!(_pickupHandler?.TryPickupDroppedPart(clickPos) ?? false))
                         if (!(_pickupHandler?.TryPickupDroppedLimb(clickPos) ?? false))
                             if (!(_pickupHandler?.TryPickupDroppedWeapon(clickPos) ?? false))
-                                _pickupHandler?.TryPickupFloorChunk(clickPos);
+                                if (!(_pickupHandler?.TryPickupFloorChunk(clickPos) ?? false))
+                                    _pickupHandler?.TryPickupPlacedObject(clickPos);
             }
         }
 
@@ -648,6 +710,32 @@ public sealed class DungeonGameScene : BaseScene
         if (_sessionController.IsUndergroundMode && _monsterService is not null)
         {
             UpdateMonsters(Time.DeltaTime);
+        }
+
+        // Tick death timers on all living monsters (vital organ failure countdowns)
+        if (_deathTimerService is not null && _monsterService is not null && _gameTimeService is not null)
+        {
+            var deltaGameSec = _gameTimeService.DeltaGameTime;
+            foreach (var m in _monsterService.Monsters)
+            {
+                if (m.DeathState is not null && !m.DeathState.IsDead)
+                    _deathTimerService.Tick(m, deltaGameSec);
+            }
+        }
+
+        // Advance corpse decay stages on dead creatures
+        _corpseDec?.Update(_monsterService?.DeadMonsters ?? (IEnumerable<CreatureEntity>)Array.Empty<CreatureEntity>());
+
+        // Run scrap cleanup once per game-day
+        if (_scrapCleanupService is not null && _gameTimeService is not null
+            && _sessionController.CurrentDigState is { } scrapDigState)
+        {
+            var currentGameDay = (long)(_gameTimeService.TotalGameSeconds / 86400.0);
+            if (currentGameDay > _lastScrapCleanupGameDay)
+            {
+                _lastScrapCleanupGameDay = currentGameDay;
+                _scrapCleanupService.Cleanup(scrapDigState.PlacedObjects);
+            }
         }
 
         UpdateHudLabels();
@@ -2979,7 +3067,28 @@ public sealed class DungeonGameScene : BaseScene
                 {
                     // Use weapon damage from equipped weapon (spec 2.15.1)
                     var damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-                    character.ApplyDamage(damage);
+
+                    // Route through combat service for full pipeline + attribution
+                    if (_combatService is not null)
+                    {
+                        var attack = new AttackDefinition
+                        {
+                            RawDamage = damage,
+                            StrikeIntensity = damage,
+                            WeaponSurfaceHardness = attacker.SurfaceHardness,
+                            WeaponType = WeaponType.Blunt
+                        };
+                        var combatTarget = new CombatTarget { Target = character, Attack = attack };
+                            var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
+                            var severanceReport = _combatService.ResolveCombat(combatTarget, combatSource);
+
+                            if (severanceReport?.CreatedPlacedObject is not null)
+                                _sessionController.CurrentDigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
+                        }
+                    else
+                    {
+                        character.ApplyDamage(damage);
+                    }
 
                     // Sound: monster swing, weapon impact, player pain
                     _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
@@ -3153,7 +3262,7 @@ public sealed class DungeonGameScene : BaseScene
     }
 
     /// <summary>
-    /// Attempts a player melee attack on the nearest active corpse.
+    /// Attempts a player melee attack on the nearest attackable dead monster.
     /// Delegates combat to Core; applies floating text.
     /// When a corpse is destroyed, scatters its carried resource chunks
     /// onto the floor around the corpse position.
@@ -3189,8 +3298,9 @@ public sealed class DungeonGameScene : BaseScene
         {
             var corpse = result.Value.Corpse;
             var rng = new System.Random();
+            var chunkCount = corpse.ResourceChunks.Count;
 
-            foreach (var chunk in corpse.CarriedChunks)
+            foreach (var chunk in corpse.ResourceChunks.Values)
             {
                 // Spread chunks randomly around the corpse position (within +-1.5 tiles)
                 var angle = rng.NextDouble() * System.Math.PI * 2.0;
@@ -3202,13 +3312,13 @@ public sealed class DungeonGameScene : BaseScene
                 digState.ResourceChunks.Add(chunk);
             }
 
-            if (corpse.CarriedChunks.Count > 0)
+            if (chunkCount > 0)
             {
-                _floatingTextMgr.Spawn($"+{corpse.CarriedChunks.Count} resources dropped!",
+                _floatingTextMgr.Spawn($"+{chunkCount} resources dropped!",
                     new Vector2((float)screenX, (float)screenY - _tileSize * 0.5f), lifetime: 1.5f);
             }
 
-            corpse.CarriedChunks.Clear();
+            corpse.ClearResourceChunks();
         }
 
         return true;

@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using DroppedItemEntity = RandomDungeonFighter.CoreGameEngine.Monsters.DroppedItemEntity;
@@ -64,6 +68,77 @@ public static class SaveGameSerializer
             doc.SphereDigStates[regionId.ToString()] = SerializeCelestialBodyState(bodyState);
 
         return doc;
+    }
+
+    /// <summary>
+    /// Produces the session-only portion of the split save (savegame-session.json).
+    /// </summary>
+    public static SessionSaveDocument ToSessionDocument(GameSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(session.Spatial);
+
+        var spatial = session.Spatial;
+        var player = session.World.Player;
+        return new SessionSaveDocument
+        {
+            CharacterId = session.CharacterId.Value,
+            SessionConfigJson = SessionConfigSerializer.ToJson(session.Config),
+            MinRadius = 0,
+            MaxRadius = 0,
+            SpatialManager = new SpatialManagerDto
+            {
+                MasterSeed = spatial.MasterSeed,
+                SegmentSizeTiles = spatial.SegmentSizeTiles,
+                RootRegions = spatial.RootRegions.Select(SerializeRegion).ToList(),
+            },
+            PlayerPosition = new PlayerPositionDto
+            {
+                SegX = player.Position.Segment.SegX,
+                SegY = player.Position.Segment.SegY,
+                SegZ = player.Position.Segment.SegZ,
+                LocalX = player.Position.Local.X,
+                LocalY = player.Position.Local.Y,
+                LocalZ = player.Position.Local.Z,
+            },
+        };
+    }
+
+    /// <summary>
+    /// Produces the world-state portion of the split save (savegame-world.json).
+    /// </summary>
+    public static WorldSaveDocument ToWorldDocument(GameSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        var doc = new WorldSaveDocument();
+        foreach (var (regionId, bodyState) in session.SphereDigStates)
+            doc.CelestialBodyStates[regionId.ToString()] = SerializeCelestialBodyState(bodyState);
+
+        return doc;
+    }
+
+    /// <summary>
+    /// Reconstructs a full <see cref="GameSession"/> from split save documents.
+    /// </summary>
+    public static GameSession FromDocuments(SessionSaveDocument session, WorldSaveDocument world)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(world);
+
+        var combined = new SaveGameDocument
+        {
+            CharacterId = session.CharacterId,
+            SessionConfigJson = session.SessionConfigJson,
+            TotalGameSeconds = session.TotalGameSeconds,
+            MinRadius = session.MinRadius,
+            MaxRadius = session.MaxRadius,
+            PlayerPosition = session.PlayerPosition,
+            SpatialManager = session.SpatialManager,
+            SphereDigStates = world.CelestialBodyStates,
+        };
+
+        return FromDocument(combined);
     }
 
     // ───────────────────────── LOAD ─────────────────────────
@@ -216,11 +291,12 @@ public static class SaveGameSerializer
                 ? SerializeMaterialProfile(state.MaterialProfile)
                 : null,
             Monsters = state.Monsters.Select(SerializeMonster).ToList(),
-            Corpses = state.Corpses.Select(SerializeCorpse).ToList(),
-            DroppedItems = state.DroppedItems.Select(SerializeDroppedItem).ToList(),
+            DeadMonsters = state.DeadMonsters.Select(SerializeMonster).ToList(),
+            DroppedItems = state.DroppedItems.Select(d => SerializeDroppedItem(d)).ToList(),
             Doors = state.Doors.AllDoors.Select(SerializeDoor).ToList(),
             DoorLevelConfigs = state.Doors.AllLevelConfigs.Select(SerializeDoorLevelConfig).ToList(),
             ResourceChunks = state.ResourceChunks.Select(SerializeResourceChunk).ToList(),
+            PlacedObjects = state.PlacedObjects.Select(PlacedObjectMapper.Serialize).ToList(),
         };
     }
 
@@ -245,9 +321,13 @@ public static class SaveGameSerializer
         foreach (var mDto in dto.Monsters)
             state.Monsters.Add(DeserializeMonster(mDto));
 
-        // Corpses
-        foreach (var cDto in dto.Corpses)
-            state.Corpses.Add(DeserializeCorpse(cDto));
+        // Dead monsters
+        if (dto.DeadMonsters is not null)
+        {
+            foreach (var mDto in dto.DeadMonsters)
+                state.DeadMonsters.Add(DeserializeMonster(mDto));
+        }
+        // Legacy corpse data ignored (Q8=B complete save reset)
 
         // Dropped items
         foreach (var dDto in dto.DroppedItems)
@@ -263,6 +343,10 @@ public static class SaveGameSerializer
         // Resource chunks
         foreach (var rcDto in dto.ResourceChunks)
             state.ResourceChunks.Add(DeserializeResourceChunk(rcDto));
+
+        // Placed objects
+        foreach (var poDto in dto.PlacedObjects)
+            state.PlacedObjects.Add(PlacedObjectMapper.Deserialize(poDto));
 
         return state;
     }
@@ -496,7 +580,23 @@ public static class SaveGameSerializer
             CollisionRadius = m.CollisionRadius,
         };
 
-        // Serialize body parts (wound state)
+        // Serialize hand slots
+        if (m.HandSlots.Count > 0)
+        {
+            dto.HandSlots = new HandSlotDto[m.HandSlots.Count];
+            for (var i = 0; i < m.HandSlots.Count; i++)
+            {
+                var hs = m.HandSlots[i];
+                dto.HandSlots[i] = new HandSlotDto
+                {
+                    SlotIndex = hs.SlotIndex,
+                    EquippedItemId = hs.EquippedItemId?.Value.ToString(),
+                    HeldItemId = hs.HeldItemId?.Value.ToString(),
+                };
+            }
+        }
+
+        // Serialize body parts (wound state + organ fields + equipment)
         if (m.BodyParts.Count > 0)
         {
             dto.BodyParts = new List<BodyPartDto>(m.BodyParts.Count);
@@ -514,6 +614,25 @@ public static class SaveGameSerializer
                     Depth = bp.Depth,
                     JointType = (int)bp.JointType,
                     SpritePathTemplate = bp.SpritePathTemplate,
+                    // Organ containment
+                    ParentBodyPartId = bp.ParentBodyPartId?.ToString(),
+                    ChildOrganIds = bp.ChildOrganIds.Count > 0
+                        ? bp.ChildOrganIds.ConvertAll(g => g.ToString())
+                        : null,
+                    OrganHealth = bp.OrganHealth,
+                    OrganType = bp.OrganType,
+                    // Equipment
+                    WornItems = bp.WornItems.Count > 0
+                        ? bp.WornItems.ConvertAll(w => new WornItemEntryDto
+                        {
+                            ItemId = w.ItemId.Value.ToString(),
+                            ItemPartId = w.ItemPartId.Value.ToString(),
+                            LayerIndex = w.LayerIndex,
+                            MaterialCategory = w.MaterialCategory,
+                        })
+                        : null,
+                    HeldItemId = bp.HeldItemId?.Value.ToString(),
+                    AimedStrikePenalty = bp.AimedStrikePenalty,
                 });
             }
 
@@ -524,6 +643,30 @@ public static class SaveGameSerializer
                 Type = (int)m.Blood.Type,
                 BloodColorPacked = m.Blood.BloodColorPacked,
             };
+        }
+
+        // Serialize death state
+        if (m.DeathState is { } ds)
+        {
+            dto.IsDead = ds.IsDead;
+            dto.DeathGameTime = ds.DeathGameTime;
+            dto.DecayStage = (int)ds.Stage;
+            dto.FacingAngleAtDeath = ds.FacingAngleAtDeath;
+            dto.BloodColorPacked = ds.BloodColorPacked;
+            dto.CauseOfDeath = ds.CauseOfDeath;
+            dto.StackHeight = ds.StackHeight;
+            dto.HitCount = ds.HitCount;
+
+            if (ds.ActiveTimers.Count > 0)
+            {
+                dto.ActiveTimers = ds.ActiveTimers.ConvertAll(t => new DeathTimerDto
+                {
+                    OrganType = t.OrganType,
+                    Cause = t.Cause,
+                    RemainingGameSeconds = t.RemainingGameSeconds,
+                    IsPaused = t.IsPaused,
+                });
+            }
         }
 
         return dto;
@@ -567,7 +710,22 @@ public static class SaveGameSerializer
             CollisionRadius = dto.CollisionRadius,
         };
 
-        // Restore body parts (wound state)
+        // Restore hand slots
+        if (dto.HandSlots is { Length: > 0 })
+        {
+            monster.InitialiseHandSlots(dto.HandSlots.Length);
+            for (var i = 0; i < dto.HandSlots.Length; i++)
+            {
+                var hsDto = dto.HandSlots[i];
+                var slot = monster.HandSlots[i];
+                if (!string.IsNullOrEmpty(hsDto.EquippedItemId) && Guid.TryParse(hsDto.EquippedItemId, out var eqGuid))
+                    slot.EquippedItemId = new EntityId(eqGuid);
+                if (!string.IsNullOrEmpty(hsDto.HeldItemId) && Guid.TryParse(hsDto.HeldItemId, out var heldGuid))
+                    slot.HeldItemId = new EntityId(heldGuid);
+            }
+        }
+
+        // Restore body parts (wound state + organ fields + equipment)
         if (dto.BodyParts is { Count: > 0 })
         {
             var parts = new List<BodyPartComponent>(dto.BodyParts.Count);
@@ -583,68 +741,93 @@ public static class SaveGameSerializer
                     BleedRateMultiplier = bpDto.BleedRateMultiplier,
                     JointType = (JointType)bpDto.JointType,
                     SpritePathTemplate = bpDto.SpritePathTemplate,
+                    // Organ containment
+                    ParentBodyPartId = !string.IsNullOrEmpty(bpDto.ParentBodyPartId)
+                        && Guid.TryParse(bpDto.ParentBodyPartId, out var parentGuid)
+                        ? parentGuid : null,
+                    ChildOrganIds = bpDto.ChildOrganIds is { Count: > 0 }
+                        ? bpDto.ChildOrganIds.ConvertAll(s => Guid.TryParse(s, out var g) ? g : Guid.Empty)
+                        : new List<Guid>(),
+                    OrganHealth = bpDto.OrganHealth,
+                    OrganType = bpDto.OrganType,
+                    // Equipment
+                    HeldItemId = !string.IsNullOrEmpty(bpDto.HeldItemId)
+                        && Guid.TryParse(bpDto.HeldItemId, out var heldPartGuid)
+                        ? new EntityId(heldPartGuid) : null,
+                    AimedStrikePenalty = bpDto.AimedStrikePenalty,
                 };
+
+                // Restore worn items
+                if (bpDto.WornItems is { Count: > 0 })
+                {
+                    foreach (var wDto in bpDto.WornItems)
+                    {
+                        if (Guid.TryParse(wDto.ItemId, out var wItemGuid)
+                            && Guid.TryParse(wDto.ItemPartId, out var wPartGuid))
+                        {
+                            part.WornItems.Add(new WornItemEntry
+                            {
+                                ItemId = new EntityId(wItemGuid),
+                                ItemPartId = new EntityId(wPartGuid),
+                                LayerIndex = wDto.LayerIndex,
+                                MaterialCategory = wDto.MaterialCategory,
+                            });
+                        }
+                    }
+                }
+
                 parts.Add(part);
             }
             monster.SetBodyParts(parts);
 
             // Restore blood state (SetBodyParts recalculates to full — override with saved values)
-            if (dto.Blood is not null)
-            {
-                monster.Blood.TotalVolume = dto.Blood.TotalVolume;
-                monster.Blood.CurrentVolume = dto.Blood.CurrentVolume;
-                monster.Blood.Type = (BloodType)dto.Blood.Type;
-                monster.Blood.BloodColorPacked = dto.Blood.BloodColorPacked;
+                if (dto.Blood is not null)
+                {
+                    monster.Blood.TotalVolume = dto.Blood.TotalVolume;
+                    monster.Blood.CurrentVolume = dto.Blood.CurrentVolume;
+                    monster.Blood.Type = (BloodType)dto.Blood.Type;
+                    monster.Blood.BloodColorPacked = dto.Blood.BloodColorPacked;
+                }
             }
-        }
 
-        return monster;
+            // Restore death state
+            if (dto.IsDead)
+            {
+                var deathState = new DeathState
+                {
+                    IsDead = true,
+                    DeathGameTime = dto.DeathGameTime ?? 0.0,
+                    Stage = (DecayStage)(dto.DecayStage ?? 0),
+                    FacingAngleAtDeath = dto.FacingAngleAtDeath ?? 0f,
+                    BloodColorPacked = dto.BloodColorPacked ?? 0,
+                    CauseOfDeath = dto.CauseOfDeath,
+                    StackHeight = dto.StackHeight ?? 1,
+                    HitCount = dto.HitCount ?? 0,
+                };
+
+                // Restore death timers
+                if (dto.ActiveTimers is { Count: > 0 })
+                {
+                    foreach (var tDto in dto.ActiveTimers)
+                    {
+                        deathState.ActiveTimers.Add(new DeathTimer
+                        {
+                            OrganType = tDto.OrganType,
+                            Cause = tDto.Cause,
+                            RemainingGameSeconds = tDto.RemainingGameSeconds,
+                            IsPaused = tDto.IsPaused,
+                        });
+                    }
+                }
+
+                monster.DeathState = deathState;
+            }
+
+            return monster;
     }
 
-    private static CorpseEntityDto SerializeCorpse(CorpseEntity c)
-    {
-        return new CorpseEntityDto
-        {
-            Id = c.Id.Value,
-            SpeciesId = c.SpeciesId,
-            DeadSpritePath = c.DeadSpritePath,
-            LootMaterialId = c.LootMaterialId,
-            LootCount = c.LootCount,
-            Position = ToSpatialCoordinateDto(c.Position),
-            X = c.X,
-            Y = c.Y,
-            DepthLevel = c.DepthLevel,
-            FacingAngle = c.FacingAngle,
-            Age = c.Age,
-            MaxAge = c.MaxAge,
-            Health = c.CorpseHealth,
-            MaxHealth = c.MaxCorpseHealth,
-            StackHeight = c.StackHeight,
-            HitCount = c.HitCount,
-        };
-    }
-
-    private static CorpseEntity DeserializeCorpse(CorpseEntityDto dto)
-    {
-        return new CorpseEntity
-        {
-            Id = new EntityId(dto.Id),
-            SpeciesId = dto.SpeciesId,
-            DeadSpritePath = dto.DeadSpritePath,
-            LootMaterialId = dto.LootMaterialId,
-            LootCount = dto.LootCount,
-            Position = dto.Position is { } p
-                ? FromSpatialCoordinateDto(p)
-                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
-            FacingAngle = dto.FacingAngle,
-            Age = dto.Age,
-            MaxAge = dto.MaxAge,
-            CorpseHealth = dto.Health,
-            MaxCorpseHealth = dto.MaxHealth,
-            StackHeight = dto.StackHeight,
-            HitCount = dto.HitCount,
-        };
-    }
+    // Legacy CorpseEntity serialization removed — dead monsters are now serialized
+    // as MonsterInstance via SerializeMonster/DeserializeMonster.
 
     private static DroppedItemEntityDto SerializeDroppedItem(DroppedItemEntity d)
     {

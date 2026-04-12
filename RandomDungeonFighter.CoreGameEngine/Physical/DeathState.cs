@@ -43,4 +43,16 @@ public sealed class DeathState
     /// Empty once the creature is fully dead.
     /// </summary>
     public List<DeathTimer> ActiveTimers { get; set; } = new();
+
+    /// <summary>
+    /// Number of corpses stacked at this grid cell (including this one).
+    /// Used by the corpse-stack collision logic to determine blocking height.
+    /// </summary>
+    public int StackHeight { get; set; } = 1;
+
+    /// <summary>
+    /// Number of times this corpse has been struck since death.
+    /// Used to modulate blood splatter intensity in rendering.
+    /// </summary>
+    public int HitCount { get; set; }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
@@ -28,4 +29,12 @@ public sealed class SeveranceReport
 
     /// <summary>The placed object created for the severed limb on the floor.</summary>
     public PlacedObject? CreatedPlacedObject { get; init; }
+
+    /// <summary>
+    /// Bridges the pipeline's <see cref="SeveranceReport"/> to the rendering layer's
+    /// <see cref="SeveredLimbInfo"/> record for limb-projectile VFX.
+    /// </summary>
+    /// <param name="damageDealt">Effective damage that caused the severing (drives arc intensity).</param>
+    public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt) =>
+        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt);
 }

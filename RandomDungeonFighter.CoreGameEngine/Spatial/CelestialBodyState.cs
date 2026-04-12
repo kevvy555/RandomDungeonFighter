@@ -4,6 +4,8 @@ using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using DroppedItemEntity = RandomDungeonFighter.CoreGameEngine.Monsters.DroppedItemEntity;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -55,9 +57,9 @@ public sealed class CelestialBodyState
     public List<MonsterInstance> Monsters { get; } = [];
 
     /// <summary>
-    /// Transient corpse list used as a bridge for save/load.
+    /// Transient dead monsters list used as a bridge for save/load.
     /// </summary>
-    public List<CorpseEntity> Corpses { get; } = [];
+    public List<MonsterInstance> DeadMonsters { get; } = [];
 
     /// <summary>
     /// Transient dropped items list used as a bridge for save/load.
@@ -69,6 +71,14 @@ public sealed class CelestialBodyState
     /// Populated before save, consumed on load.
     /// </summary>
     public List<WorldObjects.ResourceChunkEntity> ResourceChunks { get; } = [];
+
+    /// <summary>
+    /// Placed objects on the ground (severed limbs, destroyed container spill, dropped items).
+    /// Populated at runtime by <see cref="CoreGameEngine.Combat.SeveranceService"/> and
+    /// <see cref="CoreGameEngine.Items.Containers.ContainerDestructionService"/>.
+    /// Persisted across save/load.
+    /// </summary>
+    public List<PlacedObject> PlacedObjects { get; } = [];
 
     /// <summary>
     /// Key items generated during dungeon creation for locked doors.

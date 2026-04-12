@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -29,13 +30,14 @@ public sealed class MonsterService
     private const float ReducedTierRange = 80f;
 
     private readonly List<MonsterInstance> _monsters = [];
-    private readonly List<CorpseEntity> _corpses = [];
+    private readonly List<MonsterInstance> _deadMonsters = [];
     private readonly MonsterSpawner _spawner;
     private readonly IDefinitionStore _defs;
     private readonly ItemStorageService? _itemStorage;
     private readonly Random _rng;
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly BleedService _bleedService = new();
+    private readonly CombatService? _combatService;
 
     // Per-monster AI timers (indexed by position in _monsters list — rebuilt on spawn)
     private readonly List<float> _repathTimers = [];
@@ -73,12 +75,14 @@ public sealed class MonsterService
     public MonsterService(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
         ItemStorageService? itemStorage = null, EquipService? equipService = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
-        int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
+        int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0,
+        CombatService? combatService = null)
     {
         _defs = defs;
         _itemStorage = itemStorage;
         _rng = new Random(seed);
         _speciesStore = speciesStore;
+        _combatService = combatService;
         _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage, equipService,
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
@@ -102,8 +106,8 @@ public sealed class MonsterService
         }
     }
 
-    /// <summary>All active corpses in the world.</summary>
-    public IReadOnlyList<CorpseEntity> Corpses => _corpses;
+    /// <summary>All dead monsters in the world (corpses).</summary>
+    public IReadOnlyList<MonsterInstance> DeadMonsters => _deadMonsters;
 
     /// <summary>All dropped items on the ground (from monster deaths).</summary>
     public IReadOnlyList<DroppedItemEntity> DroppedItems => _droppedItems;
@@ -113,6 +117,12 @@ public sealed class MonsterService
 
     /// <summary>Backing item storage for monster weapons (may be null if not available).</summary>
     public ItemStorageService? ItemStorage => _itemStorage;
+
+    /// <summary>
+    /// Optional sink for <see cref="PlacedObject"/> instances created during combat
+    /// (e.g. severed limbs). Set from <see cref="CelestialBodyState.PlacedObjects"/> at session start.
+    /// </summary>
+    public IList<PlacedObject>? PlacedObjectSink { get; set; }
 
     /// <summary>
     /// Spawns initial monsters for a dungeon level using the budget system.
@@ -288,7 +298,7 @@ public sealed class MonsterService
 
             // ── Entity collision resolution (after AI decisions settle positions) ──
             CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel);
-            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _corpses, playerDepthLevel, GetCorpseStackHeight);
+            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _deadMonsters, playerDepthLevel, GetCorpseStackHeight);
 
             // Monster ↔ door panel collision (circle-vs-line-segment, same as player)
             if (doors is not null)
@@ -347,30 +357,16 @@ public sealed class MonsterService
             var stackHeight = currentStack + 1;
             _corpseStackGrid[tileKey] = stackHeight;
 
-            _corpses.Add(new CorpseEntity
-            {
-                X = corpseX,
-                Y = corpseY,
-                DepthLevel = m.DepthLevel,
-                DungeonIndex = m.DungeonIndex,
-                SpeciesId = m.SpeciesId,
-                DeadSpritePath = m.DeadSpritePath,
-                LootMaterialId = m.LootMaterialId,
-                LootCount = m.LootCount,
-                FacingAngle = m.FacingAngle,
-                Age = 0f,
-                MaxAge = float.MaxValue,
-                StackHeight = stackHeight,
-                CollisionRadius = 0.35f,
-                BloodColorPacked = m.Blood.BloodColorPacked
-            });
+            // Set death state on the monster — it becomes a corpse in-place
+            m.X = corpseX;
+            m.Y = corpseY;
+            m.DeathState ??= new DeathState();
+            m.DeathState.IsDead = true;
+            m.DeathState.FacingAngleAtDeath = m.FacingAngle;
+            m.DeathState.BloodColorPacked = m.Blood.BloodColorPacked;
+            m.DeathState.StackHeight = stackHeight;
 
-            var corpse = _corpses[^1];
-
-            // Transfer carried key to corpse
-            if (m.CarriedKeyId.HasValue)
-                corpse.CarriedItemIds.Add(m.CarriedKeyId.Value);
-
+            // CarriedKeyId stays on MonsterInstance — no transfer needed
             // Drop weapon on death (spec 2.18)
             var mainHandId = m.MainHandItemId;
             if (mainHandId.HasValue)
@@ -398,7 +394,7 @@ public sealed class MonsterService
                         {
                             scenario.MarkCompleted();
 
-                            // Generate ingot rewards stored on boss corpse
+                            // Generate ingot rewards stored on boss corpse (in ResourceChunks)
                             var rewards = IngotRewardGenerator.Generate(scenario.Difficulty, _defs, _rng);
                             Func<DefinitionId, double> densityRes = matId =>
                                 _defs.TryGetMaterial(matId, out var mat2) ? mat2.BaseProps.Density : 7800.0;
@@ -414,12 +410,12 @@ public sealed class MonsterService
                                     yield: 1.0,
                                     densityResolver: densityRes)
                                 {
-                                    X = corpse.X,
-                                    Y = corpse.Y,
-                                    Z = corpse.Z,
+                                    X = m.X,
+                                    Y = m.Y,
+                                    Z = m.Z,
                                     IsActive = true
                                 };
-                                corpse.CarriedChunks.Add(chunk);
+                                m.AddResourceChunk(chunk);
                             }
 
                             DungeonObjectiveCompleted?.Invoke(scenario);
@@ -429,29 +425,29 @@ public sealed class MonsterService
                 }
             }
 
-            // Remove the dead monster from the active list
+            // Move to dead monsters list
+            _deadMonsters.Add(m);
             _monsters.RemoveAt(i);
             _repathTimers.RemoveAt(i);
             _wanderTimers.RemoveAt(i);
         }
 
-        // ── Phase 5: Corpse cleanup — only remove destroyed corpses, not aged ones (spec 2.18) ──
-        for (var i = _corpses.Count - 1; i >= 0; i--)
+        // ── Phase 5: Corpse cleanup — only remove destroyed corpses (spec 2.18) ──
+        for (var i = _deadMonsters.Count - 1; i >= 0; i--)
         {
-            var c = _corpses[i];
-            c.Age += deltaTime;
+            var c = _deadMonsters[i];
 
             if (!c.IsActive) // Only remove when destroyed by player
             {
                 // Drop all carried items on the floor
-                foreach (var itemId in c.CarriedItemIds)
+                if (c.CarriedKeyId.HasValue)
                 {
                     _droppedItems.Add(new DroppedItemEntity
                     {
                         X = c.X,
                         Y = c.Y,
                         DepthLevel = c.DepthLevel,
-                        ItemId = itemId,
+                        ItemId = c.CarriedKeyId.Value,
                         SourceSpeciesId = c.SpeciesId
                     });
                 }
@@ -459,13 +455,14 @@ public sealed class MonsterService
                 // Spill all carried chunks onto the floor
                 if (digState is not null)
                 {
-                    foreach (var chunk in c.CarriedChunks)
+                    foreach (var chunk in c.ResourceChunks.Values)
                     {
                         chunk.X = c.X + (float)(_rng.NextDouble() - 0.5) * 1.0f;
                         chunk.Y = c.Y + (float)(_rng.NextDouble() - 0.5) * 1.0f;
                         chunk.IsActive = true;
                         digState.ResourceChunks.Add(chunk);
                     }
+                    c.ClearResourceChunks();
                 }
 
                 // Decrement stack grid
@@ -477,7 +474,7 @@ public sealed class MonsterService
                     else
                         _corpseStackGrid[key] = h - 1;
                 }
-                _corpses.RemoveAt(i);
+                _deadMonsters.RemoveAt(i);
             }
         }
 
@@ -501,12 +498,12 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Loads previously saved corpses into the service (for save/load support).
+    /// Loads previously saved dead monsters into the service (for save/load support).
     /// </summary>
-    public void LoadCorpses(IEnumerable<CorpseEntity> corpses)
+    public void LoadDeadMonsters(IEnumerable<MonsterInstance> deadMonsters)
     {
-        foreach (var c in corpses)
-            _corpses.Add(c);
+        foreach (var m in deadMonsters)
+            _deadMonsters.Add(m);
         RebuildCorpseStackGrid();
     }
 
@@ -531,6 +528,7 @@ public sealed class MonsterService
     /// <summary>
     /// Tries to hit the nearest alive monster within melee range of the player.
     /// Returns the monster and actual damage dealt, or null if no monster was in range.
+    /// When <see cref="_combatService"/> is available, routes through the full combat pipeline.
     /// </summary>
     /// <param name="playerX">Player world X.</param>
     /// <param name="playerY">Player world Y.</param>
@@ -567,31 +565,69 @@ public sealed class MonsterService
         if (best is null)
             return null;
 
-        // Hit/miss roll: base 70% + 2% per dex advantage, clamped 25–95%
+        // Hit/miss roll: base 70% + 2% per dex advantage, clamped 25-95%
         var hitChance = Math.Clamp(0.70 + (attackerDexterity - best.Dexterity) * 0.02, 0.25, 0.95);
         if (s_combatRng.NextDouble() > hitChance)
-            return (best, 0.0); // miss — still return monster for "miss" feedback
+            return (best, 0.0); // miss -- still return monster for "miss" feedback
 
-        var dealt = best.ApplyDamage(damage);
-        return (best, dealt);
+        // Full pipeline path
+        if (_combatService is not null)
+        {
+            var speciesDef = _speciesStore.HasSpecies(best.SpeciesId)
+                ? _speciesStore.GetSpecies(best.SpeciesId)
+                : null;
+
+            var attack = new AttackDefinition
+            {
+                RawDamage = damage,
+                StrikeIntensity = damage,
+                WeaponSurfaceHardness = 0.0,
+                WeaponType = WeaponType.Blunt
+            };
+            var target = new CombatTarget { Target = best, Attack = attack };
+            var source = CombatSource.FromCreature(default, "Player");
+            var severanceReport = _combatService.ResolveCombat(target, source, speciesDef);
+
+            // Sync State from IsDead — the pipeline sets IsDead on the CreatureEntity
+            // but the monster loop transitions on MonsterState.Dead
+            if (best.IsDead && best.State == MonsterState.Alive)
+                best.State = MonsterState.Dead;
+
+            // Bridge severance to the existing SeveredLimbInfo system for VFX
+            if (severanceReport is not null)
+            {
+                best.ClearRecentlySeveredParts();
+                var limbInfo = severanceReport.ToSeveredLimbInfo(damage);
+                best.InjectSeveredPart(limbInfo);
+
+                if (severanceReport.CreatedPlacedObject is not null)
+                    PlacedObjectSink?.Add(severanceReport.CreatedPlacedObject);
+            }
+
+            return (best, damage / (1.0 + best.SurfaceHardness));
+        }
+
+        // Fallback: old direct path
+        var dealtOld = best.ApplyDamage(damage);
+        return (best, dealtOld);
     }
 
     /// <summary>
-    /// Tries to hit the nearest active corpse within melee range of the player.
+    /// Tries to hit the nearest attackable dead monster within melee range of the player.
     /// Applies damage and increments the corpse's HitCount for blood splatter visuals.
-    /// Returns the corpse and actual damage dealt, or null if no corpse was in range.
+    /// Returns the dead monster and actual damage dealt, or null if no corpse was in range.
     /// </summary>
-    public (CorpseEntity Corpse, double Dealt)? TryAttackNearestCorpse(
+    public (MonsterInstance Corpse, double Dealt)? TryAttackNearestCorpse(
         float playerX, float playerY, int playerDepthLevel,
         double damage, float meleeRange = 2.0f)
     {
-        CorpseEntity? best = null;
+        MonsterInstance? best = null;
         float bestDistSq = meleeRange * meleeRange;
 
-        for (var i = 0; i < _corpses.Count; i++)
+        for (var i = 0; i < _deadMonsters.Count; i++)
         {
-            var c = _corpses[i];
-            if (!c.IsActive || c.DepthLevel != playerDepthLevel)
+            var c = _deadMonsters[i];
+            if (!c.IsCorpseAttackable || c.DepthLevel != playerDepthLevel)
                 continue;
 
             var dx = c.X - playerX;
@@ -608,6 +644,9 @@ public sealed class MonsterService
         if (best is null)
             return null;
 
+        if (best.DeathState is not null)
+            best.DeathState.HitCount++;
+
         var dealt = best.ApplyDamage(damage);
         return (best, dealt);
     }
@@ -618,9 +657,9 @@ public sealed class MonsterService
     public IReadOnlyList<MonsterInstance> GetMonstersForSave() => _monsters;
 
     /// <summary>
-    /// Returns all active corpses for serialization.
+    /// Returns all dead monsters for serialization.
     /// </summary>
-    public IReadOnlyList<CorpseEntity> GetCorpsesForSave() => _corpses;
+    public IReadOnlyList<MonsterInstance> GetDeadMonstersForSave() => _deadMonsters;
 
     /// <summary>
     /// Returns all dropped items for serialization.
@@ -684,7 +723,7 @@ public sealed class MonsterService
             // Player ↔ corpse (speed bump / blocking)
             var corpseResult = CollisionService.ResolvePlayerCorpseCollisions(
                 absNewX, absNewY, absPrevX, absPrevY, collisionRadius,
-                _corpses, playerDepthLevel,
+                _deadMonsters, playerDepthLevel,
                 GetCorpseStackHeight);
 
             // Convert result back to local tile coords
@@ -795,7 +834,7 @@ public sealed class MonsterService
     private void RebuildCorpseStackGrid()
     {
         _corpseStackGrid.Clear();
-        foreach (var c in _corpses)
+        foreach (var c in _deadMonsters)
         {
             if (!c.IsActive) continue;
             var key = ((int)MathF.Round(c.X), (int)MathF.Round(c.Y), c.DepthLevel);
@@ -923,10 +962,10 @@ public sealed class MonsterService
         IReadOnlyList<SeveredLimbInfo>? SeveredParts);
 
     /// <summary>
-    /// Result of a player-initiated melee attack on a corpse.
+    /// Result of a player-initiated melee attack on a dead monster (corpse).
     /// </summary>
     public readonly record struct AttackCorpseResult(
-        CorpseEntity Corpse,
+        MonsterInstance Corpse,
         double Dealt,
         float WorldX,
         float WorldY,
@@ -986,7 +1025,7 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Attempts a player melee attack against the nearest active corpse.
+    /// Attempts a player melee attack against the nearest attackable dead monster.
     /// Returns a result with hit position for the caller to apply GFX/sound,
     /// or null if no corpse was in range.
     /// </summary>
@@ -1001,7 +1040,7 @@ public sealed class MonsterService
         var (corpse, dealt) = hit.Value;
 
         AddBloodSplatter(corpse.X, corpse.Y, depthLevel, corpse.DungeonIndex,
-            SplatIntensityForDamage(dealt, (float)corpse.MaxCorpseHealth), corpse.BloodColorPacked);
+            SplatIntensityForDamage(dealt, corpse.MaxHealth), corpse.Blood.BloodColorPacked);
 
         return new AttackCorpseResult(corpse, dealt, corpse.X, corpse.Y, !corpse.IsActive);
     }
@@ -1014,17 +1053,17 @@ public sealed class MonsterService
     /// </summary>
     public bool RestoreFromDigState(CelestialBodyState digState)
     {
-        if (digState.Monsters.Count == 0 && digState.Corpses.Count == 0 && digState.DroppedItems.Count == 0)
+        if (digState.Monsters.Count == 0 && digState.DeadMonsters.Count == 0 && digState.DroppedItems.Count == 0)
             return false;
 
         LoadMonsters(digState.Monsters);
-        LoadCorpses(digState.Corpses);
+        LoadDeadMonsters(digState.DeadMonsters);
         LoadDroppedItems(digState.DroppedItems);
 
         // Clear the transient bridge lists so they don't persist into the next save
         // without being refreshed by PersistToDigState().
         digState.Monsters.Clear();
-        digState.Corpses.Clear();
+        digState.DeadMonsters.Clear();
         digState.DroppedItems.Clear();
 
         return true;
@@ -1170,9 +1209,9 @@ public sealed class MonsterService
         foreach (var m in _monsters)
             digState.Monsters.Add(m);
 
-        digState.Corpses.Clear();
-        foreach (var c in _corpses)
-            digState.Corpses.Add(c);
+        digState.DeadMonsters.Clear();
+        foreach (var c in _deadMonsters)
+            digState.DeadMonsters.Add(c);
 
         digState.DroppedItems.Clear();
         foreach (var d in _droppedItems)

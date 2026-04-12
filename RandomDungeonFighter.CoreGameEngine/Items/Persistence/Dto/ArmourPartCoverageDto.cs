@@ -6,6 +6,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 /// </summary>
 public sealed class ArmourPartCoverageDto
 {
+    /// <summary>String-serialised entity ID of the armour item part providing this coverage.</summary>
+    public string ItemPartId { get; set; } = string.Empty;
+
     /// <summary>String-serialised entity ID of the body part being covered.</summary>
     public string BodyPartId { get; set; } = string.Empty;
 

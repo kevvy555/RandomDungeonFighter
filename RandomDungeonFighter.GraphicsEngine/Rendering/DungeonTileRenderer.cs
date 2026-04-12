@@ -997,7 +997,7 @@ internal sealed class DungeonTileRenderer
         var depthLevel = levelInfo.Value.Index;
         var renderDungeonIndex = levelInfo.Value.DungeonIndex;
 
-        foreach (var corpse in _monsterService.Corpses)
+        foreach (var corpse in _monsterService.DeadMonsters)
         {
             if (!_getShowCorpses()) break;
             if (corpse.DepthLevel != depthLevel || corpse.DungeonIndex != renderDungeonIndex || !corpse.IsActive)

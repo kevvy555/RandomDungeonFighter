@@ -26,18 +26,33 @@ public sealed class GameSaveService
     /// </summary>
     private readonly Func<SaveGameDocument, CancellationToken, Task>? _saveSaveGame;
 
+    /// <summary>
+    /// Optional delegate for writing the split session document (savegame-session.json).
+    /// When provided alongside <see cref="_saveWorldDocument"/>, the split-file path is used.
+    /// </summary>
+    private readonly Func<SessionSaveDocument, CancellationToken, Task>? _saveSessionDocument;
+
+    /// <summary>
+    /// Optional delegate for writing the split world document (savegame-world.json).
+    /// </summary>
+    private readonly Func<WorldSaveDocument, CancellationToken, Task>? _saveWorldDocument;
+
     public GameSaveService(
         CharacterService characterService,
         GameDefinitionsStorage? definitionsStorage = null,
         GameDefinitionsDocument? definitionsDocument = null,
         Func<SaveGameDocument, CancellationToken, Task>? saveSaveGame = null,
-        GameTimeService? gameTimeService = null)
+        GameTimeService? gameTimeService = null,
+        Func<SessionSaveDocument, CancellationToken, Task>? saveSessionDocument = null,
+        Func<WorldSaveDocument, CancellationToken, Task>? saveWorldDocument = null)
     {
         _characterService = characterService;
         _definitionsStorage = definitionsStorage;
         _definitionsDocument = definitionsDocument;
         _saveSaveGame = saveSaveGame;
         _gameTimeService = gameTimeService;
+        _saveSessionDocument = saveSessionDocument;
+        _saveWorldDocument = saveWorldDocument;
     }
 
     /// <summary>
@@ -92,17 +107,33 @@ public sealed class GameSaveService
         result.PartsSaved = true;
 
         // 4. Save session state (spatial + dig states)
-        if (session?.Spatial != null && _saveSaveGame != null)
+        if (session?.Spatial != null && (_saveSaveGame != null || (_saveSessionDocument != null && _saveWorldDocument != null)))
         {
             try
             {
-                var doc = SaveGameSerializer.ToDocument(session);
+                if (_saveSessionDocument != null && _saveWorldDocument != null)
+                {
+                    // Split-file path (preferred)
+                    var sessionDoc = SaveGameSerializer.ToSessionDocument(session);
+                    var worldDoc = SaveGameSerializer.ToWorldDocument(session);
 
-                // Stamp game-time onto the document so it round-trips across save/load.
-                if (_gameTimeService != null)
-                    doc.TotalGameSeconds = _gameTimeService.TotalGameSeconds;
+                    if (_gameTimeService != null)
+                        sessionDoc.TotalGameSeconds = _gameTimeService.TotalGameSeconds;
 
-                await _saveSaveGame(doc, cancellationToken);
+                    await _saveSessionDocument(sessionDoc, cancellationToken);
+                    await _saveWorldDocument(worldDoc, cancellationToken);
+                }
+                else
+                {
+                    // Legacy single-file path
+                    var doc = SaveGameSerializer.ToDocument(session);
+
+                    if (_gameTimeService != null)
+                        doc.TotalGameSeconds = _gameTimeService.TotalGameSeconds;
+
+                    await _saveSaveGame!(doc, cancellationToken);
+                }
+
                 result.SessionSaved = true;
             }
             catch (Exception ex)
@@ -122,6 +153,15 @@ public sealed class GameSaveService
     /// Call after <see cref="SaveGameSerializer.FromDocument"/> to resume the game clock.
     /// </summary>
     public void RestoreGameTime(SaveGameDocument document)
+    {
+        if (_gameTimeService != null && document != null)
+            _gameTimeService.TotalGameSeconds = document.TotalGameSeconds;
+    }
+
+    /// <summary>
+    /// Restores accumulated game time from a split session document.
+    /// </summary>
+    public void RestoreGameTime(SessionSaveDocument document)
     {
         if (_gameTimeService != null && document != null)
             _gameTimeService.TotalGameSeconds = document.TotalGameSeconds;

@@ -84,7 +84,7 @@ internal sealed class DebugOverlayRenderer
                 var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
                 var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
 
-                foreach (var corpse in _monsterService.Corpses)
+                foreach (var corpse in _monsterService.DeadMonsters)
                 {
                     if (corpse.DepthLevel != depthLevel || !corpse.IsActive) continue;
                     var cx = origin.X + (corpse.X - segOffsetX) * tileSize;

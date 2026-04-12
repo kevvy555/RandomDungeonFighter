@@ -26,6 +26,7 @@ using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
@@ -152,7 +153,9 @@ namespace RandomDungeonFighter.GraphicsEngine
                     _characterService,
                     _definitionsStorage,
                     _definitionsDocument,
-                    saveSaveGame: (doc, ct) => _desktopStorage.SaveSaveGameAsync(doc, ct));
+                    saveSaveGame: (doc, ct) => _desktopStorage.SaveSaveGameAsync(doc, ct),
+                    saveSessionDocument: (doc, ct) => _desktopStorage.SaveSessionSaveAsync(doc, ct),
+                    saveWorldDocument: (doc, ct) => _desktopStorage.SaveWorldSaveAsync(doc, ct));
 
                 // Load persisted items
                 _ = itemStorage.LoadAsync();
@@ -181,7 +184,7 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void GoToMainMenu()
         {
-            var hasSaveGame = _desktopStorage.SaveGameExists();
+            var hasSaveGame = _desktopStorage.SplitSaveGameExists() || _desktopStorage.SaveGameExists();
             Scene = new MainMenuScene(
                 hasSaveGame: hasSaveGame,
                 continueGame: OnContinueGame,
@@ -301,19 +304,45 @@ namespace RandomDungeonFighter.GraphicsEngine
             System.Diagnostics.Debug.WriteLine("Continue clicked - loading save game...");
             try
             {
-                var saveDoc = await _desktopStorage.LoadSaveGameAsync();
-                if (saveDoc is null)
-                {
-                    System.Diagnostics.Debug.WriteLine("No save game found.");
-                    return;
-                }
+                GameSession session;
+                EntityId characterId;
 
-                var session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc);
-                GameSessionStore.Current = session;
+                if (_desktopStorage.SplitSaveGameExists())
+                {
+                    // Preferred: split-file load
+                    var sessionDoc = await _desktopStorage.LoadSessionSaveAsync();
+                    var worldDoc = await _desktopStorage.LoadWorldSaveAsync();
+                    if (sessionDoc is null || worldDoc is null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("Split save files missing or corrupt.");
+                        return;
+                    }
+
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc);
+                    GameSessionStore.Current = session;
+                    characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
+
+                    _saveService.RestoreGameTime(sessionDoc);
+                }
+                else
+                {
+                    // Legacy: single-file load
+                    var saveDoc = await _desktopStorage.LoadSaveGameAsync();
+                    if (saveDoc is null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("No save game found.");
+                        return;
+                    }
+
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc);
+                    GameSessionStore.Current = session;
+                    characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
+
+                    _saveService.RestoreGameTime(saveDoc);
+                }
 
                 // Ensure items are loaded and character is resolved
                 await _characterService.ItemStorage.LoadAsync();
-                var characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
                 var all = await _characterService.GetAllAsync();
                 var character = all.FirstOrDefault(c => c.Id == characterId);
                 if (character != null)
@@ -539,12 +568,18 @@ namespace RandomDungeonFighter.GraphicsEngine
                 onManageMaterials: () =>
                 {
                     System.Diagnostics.Debug.WriteLine("Manage Materials clicked (from game)");
+                    var scrapList = GameSessionStore.Current?.SphereDigStates.Values
+                        .SelectMany(s => s.PlacedObjects)
+                        .Where(p => p.IsScrap && p.IsActive)
+                        .ToList();
                     Scene = new ProcessingScene(
                         onBack: BackToThisHub,
                         defs: _definitionStore,
                         processingService: _processingService,
                         character: _characterService.GetCurrentCharacter(),
-                        characterService: _characterService);
+                        characterService: _characterService,
+                        scrapObjects: scrapList,
+                        onScrapConsumed: _ => { });
                 },
                 onBuildParts: () =>
                 {

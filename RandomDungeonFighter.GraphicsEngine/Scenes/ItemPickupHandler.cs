@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
@@ -375,7 +376,22 @@ internal sealed class ItemPickupHandler
                 salvageItem.OwnerCharacterId = character.Id;
                 salvageItem.LifecycleState = ItemLifecycleState.Finalized;
 
-                _characterService.StoreItemForCurrentCharacter(salvageItem);
+                // DD-12: try container first, then hand, then "No space"
+                var stored = _characterService.StoreItemForCurrentCharacter(salvageItem);
+                if (!stored)
+                {
+                    if (character.TryHoldItem(salvageItem.ItemId))
+                    {
+                        character.AddOwnedItem(salvageItem.ItemId);
+                        _characterService.ItemStorage.StoreItem(salvageItem);
+                    }
+                    else
+                    {
+                        SpawnMsg("No space!");
+                        return false;
+                    }
+                }
+
                 SpawnMsg("Picked up part!");
             }
             else
@@ -407,10 +423,10 @@ internal sealed class ItemPickupHandler
 
         const float lootRadius = 1.5f;
 
-        foreach (var corpse in _monsterService.Corpses)
+        foreach (var corpse in _monsterService.DeadMonsters)
         {
             if (!corpse.IsActive || corpse.DepthLevel != depthLevel) continue;
-            if (corpse.CarriedItemIds.Count == 0 && corpse.CarriedChunks.Count == 0) continue;
+            if (!corpse.CarriedKeyId.HasValue && corpse.ResourceChunks.Count == 0) continue;
 
             var localX = (float)(corpse.X - seg.SegX * segSize);
             var localY = (float)(corpse.Y - seg.SegY * segSize);
@@ -422,30 +438,47 @@ internal sealed class ItemPickupHandler
             var lootedAny = false;
             var msgOffset = 0;
 
-            // Loot all carried items (keys, weapons, etc.)
-            foreach (var itemId in corpse.CarriedItemIds)
+            // Loot carried key
+            if (corpse.CarriedKeyId.HasValue && character is not null)
             {
-                if (character is not null)
+                var itemId = corpse.CarriedKeyId.Value;
+                var item = _characterService.ItemStorage.GetItem(itemId);
+                if (item is not null)
                 {
-                    var item = _characterService.ItemStorage.GetItem(itemId);
-                    if (item is not null)
-                    {
-                        item.OwnerCharacterId = character.Id;
-                        _characterService.StoreItemForCurrentCharacter(item);
+                    item.OwnerCharacterId = character.Id;
 
-                        var label = item.Tags.Contains("key") || item.Tags.Contains("Key")
-                            ? "Found Key"
-                            : $"Looted {item.Name}";
-                        SpawnMsgOffset(label, msgOffset);
-                        msgOffset++;
+                    // DD-12: try container first, then hand, then "No space"
+                    var stored = _characterService.StoreItemForCurrentCharacter(item);
+                    if (!stored)
+                    {
+                        if (character.TryHoldItem(item.ItemId))
+                        {
+                            character.AddOwnedItem(item.ItemId);
+                            _characterService.ItemStorage.StoreItem(item);
+                        }
+                        else
+                        {
+                            SpawnMsg("No space!");
+                            return false;
+                        }
                     }
+
+                    var label = item.Tags.Contains("key") || item.Tags.Contains("Key")
+                        ? "Found Key"
+                        : $"Looted {item.Name}";
+                    SpawnMsgOffset(label, msgOffset);
+                    msgOffset++;
                 }
+                corpse.CarriedKeyId = null;
                 lootedAny = true;
             }
-            corpse.CarriedItemIds.Clear();
 
             // Loot all carried resource chunks
-            foreach (var chunk in corpse.CarriedChunks)
+            var chunksToLoot = new System.Collections.Generic.List<RandomDungeonFighter.CoreGameEngine.WorldObjects.ResourceChunkEntity>();
+            foreach (var chunk in corpse.ResourceChunks.Values)
+                chunksToLoot.Add(chunk);
+
+            foreach (var chunk in chunksToLoot)
             {
                 _characterService.AddResourceChunkToCurrentCharacter(chunk);
                 var chunkName = !string.IsNullOrEmpty(chunk.Name) ? chunk.Name : "Resource";
@@ -453,7 +486,7 @@ internal sealed class ItemPickupHandler
                 msgOffset++;
                 lootedAny = true;
             }
-            corpse.CarriedChunks.Clear();
+            corpse.ClearResourceChunks();
 
             if (lootedAny)
                 return true;
@@ -490,7 +523,24 @@ internal sealed class ItemPickupHandler
                 if (item is not null)
                 {
                     item.OwnerCharacterId = character.Id;
-                    _characterService.StoreItemForCurrentCharacter(item);
+
+                    // DD-12: try container first, then hand, then "No space"
+                    var stored = _characterService.StoreItemForCurrentCharacter(item);
+                    if (!stored)
+                    {
+                        // Container full or unavailable — try placing in an empty hand
+                        if (character.TryHoldItem(item.ItemId))
+                        {
+                            character.AddOwnedItem(item.ItemId);
+                            _characterService.ItemStorage.StoreItem(item);
+                        }
+                        else
+                        {
+                            // No container and no free hand — abort pickup
+                            SpawnMsg("No space!");
+                            return false;
+                        }
+                    }
 
                     if (drop.SourceSpeciesId == "key" || item.Tags.Contains("key"))
                         SpawnMsg("Picked up key");
@@ -605,6 +655,115 @@ internal sealed class ItemPickupHandler
             SpawnMsg($"Picked up severed {limb.PartType}!");
             _pickedUpLimbs.Add(limb);
             _droppedLimbs.RemoveAt(i);
+            return true;
+        }
+
+        return false;
+    }
+
+    // ── PlacedObject pickup ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Renders all active PlacedObject items on the floor for the current depth/dungeon.
+    /// </summary>
+    public void DrawPlacedObjects(SpriteBatch sb, Vector2 origin,
+        int depthLevel, int dungeonIndex, long segX, long segY, int segSize)
+    {
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null || digState.PlacedObjects.Count == 0) return;
+
+        var px = _getPx();
+        if (px is null) return;
+
+        var tileSize = _getTileSize();
+        const int drawSize = 24;
+        const int halfDraw = drawSize / 2;
+
+        foreach (var obj in digState.PlacedObjects)
+        {
+            if (!obj.IsActive) continue;
+            if (obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex) continue;
+            if (!obj.Category.HasFlag(PlacedObjectCategory.Item)) continue;
+
+            var localX = obj.Position.X - (segX * segSize);
+            var localY = obj.Position.Y - (segY * segSize);
+            var screenX = origin.X + localX * tileSize - halfDraw;
+            var screenY = origin.Y + localY * tileSize - halfDraw;
+            var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
+
+            var font = _getFont();
+            if (font is not null)
+                MissingTextureRenderer.Draw(sb, px, font, obj.DisplayName.Length > 0 ? obj.DisplayName : "?", rect);
+            else
+                sb.Draw(px, rect, Color.Goldenrod);
+        }
+    }
+
+    /// <summary>
+    /// Attempts to pick up a <see cref="PlacedObject"/> near the click position.
+    /// Uses <see cref="PlacedPickupService"/> which applies DD-12 pickup order.
+    /// </summary>
+    public bool TryPickupPlacedObject(Vector2 localClickPos)
+    {
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null || digState.PlacedObjects.Count == 0) return false;
+        var layout = digState.DungeonLayout;
+        if (layout is null) return false;
+
+        var seg = _sessionController.World.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
+        if (depthLevel < 0) return false;
+
+        const float pickupRadius = 1.5f;
+        var objects = digState.PlacedObjects;
+
+        for (var i = objects.Count - 1; i >= 0; i--)
+        {
+            var obj = objects[i];
+            if (!obj.IsActive || obj.DepthLevel != depthLevel) continue;
+            if (!obj.Category.HasFlag(PlacedObjectCategory.Item)) continue;
+
+            var localX = obj.Position.X - seg.SegX * segSize;
+            var localY = obj.Position.Y - seg.SegY * segSize;
+            var dx = localClickPos.X - localX;
+            var dy = localClickPos.Y - localY;
+            if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
+
+            var item = _characterService.ItemStorage.GetItem(obj.LinkedItemId);
+            if (item is null)
+            {
+                SpawnMsg("Cannot pick up.");
+                return true;
+            }
+
+            var character = _characterService.GetCurrentCharacter();
+            if (character is null)
+            {
+                SpawnMsg("No space!");
+                return true;
+            }
+
+            item.OwnerCharacterId = character.Id;
+            var stored = _characterService.StoreItemForCurrentCharacter(item);
+            if (!stored)
+            {
+                if (character.TryHoldItem(item.ItemId))
+                {
+                    character.AddOwnedItem(item.ItemId);
+                    _characterService.ItemStorage.StoreItem(item);
+                }
+                else
+                {
+                    SpawnMsg("No space!");
+                    return true;
+                }
+            }
+
+            var name = !string.IsNullOrWhiteSpace(item.Name) ? item.Name : obj.DisplayName;
+            SpawnMsg($"Picked up {(string.IsNullOrWhiteSpace(name) ? "item" : name)}!");
+            objects.RemoveAt(i);
             return true;
         }
 

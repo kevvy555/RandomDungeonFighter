@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
@@ -468,14 +469,23 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public virtual bool IsTargetable => !IsDead && IsActive;
 
     /// <summary>
-    /// Shared RNG for hit-location selection. Seeded per-creature is unnecessary;
-    /// combat randomness is acceptable with a shared instance.
+    /// Whether this creature is a corpse that can be attacked (Q7=B).
+    /// Separate from <see cref="IsTargetable"/> which applies to living creatures.
     /// </summary>
-    private static readonly Random s_hitRng = new();
+    public bool IsCorpseAttackable => IsDead && IsActive && DeathState is not null;
 
-    /// <summary>Services used by the wound/bleed combat path.</summary>
-    private static readonly HitLocationService s_hitLocationService = new();
-    private static readonly WoundService s_woundService = new();
+    // ── Static Pipeline Service ─────────────────────────────────────
+    private static DamagePipelineService? s_pipelineService;
+    private static readonly Random s_combatRng = new();
+
+    /// <summary>
+    /// Registers the damage pipeline service for all creature instances.
+    /// Call once at startup from the composition root.
+    /// </summary>
+    public static void SetPipelineService(DamagePipelineService service)
+    {
+        s_pipelineService = service ?? throw new ArgumentNullException(nameof(service));
+    }
 
     // ── Severed Limb Tracking ───────────────────────────────────────
     private List<SeveredLimbInfo>? _recentlySeveredParts;
@@ -493,51 +503,68 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public void ClearRecentlySeveredParts() => _recentlySeveredParts?.Clear();
 
     /// <summary>
-    /// Applies raw damage. When body parts exist, routes through the wound system:
-    /// selects a body part → applies wound → bleed accumulates per-tick via <see cref="BleedService"/>.
-    /// Surface hardness provides damage reduction before wound severity is calculated.
-    /// When no body parts exist, falls back to direct HP reduction.
+    /// Adds a severed limb info from an external combat path (e.g. <see cref="CombatService"/>).
+    /// </summary>
+    public void InjectSeveredPart(SeveredLimbInfo info)
+    {
+        _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
+        _recentlySeveredParts.Add(info);
+    }
+
+    /// <summary>
+    /// Applies raw damage. When the damage pipeline is available and body parts exist,
+    /// delegates to <see cref="DamagePipelineService.ResolveDamage"/> for full wound resolution.
+    /// When no pipeline is set, falls back to direct HP reduction.
     /// </summary>
     /// <returns>The actual damage dealt (for combat log / UI compatibility).</returns>
     public virtual double ApplyDamage(double amount)
     {
-        if (!IsTargetable || amount <= 0.0) return 0.0;
+        if ((!IsTargetable && !IsCorpseAttackable) || amount <= 0.0) return 0.0;
 
         // Surface hardness damage reduction
         var effectiveDamage = amount / (1.0 + SurfaceHardness);
         if (effectiveDamage <= 0.0) return 0.0;
 
-        // Wound path: select a body part and wound it
-        if (_bodyParts.Count > 0)
+        // Pipeline path: route through the 9-step damage pipeline
+        if (s_pipelineService is not null && _bodyParts.Count > 0)
         {
-            var target = s_hitLocationService.SelectHitTarget(this, HitZone.Random, s_hitRng);
-            if (target != null)
+            var packet = new DamagePacket
             {
-                var woundResult = s_woundService.ApplyWound(target, effectiveDamage);
+                RawDamage = effectiveDamage,
+                StrikeIntensity = effectiveDamage,
+                WeaponSurfaceHardness = 0.0,
+                WeaponType = WeaponType.Blunt
+            };
 
-                // Track newly severed parts for limb-projectile effects
-                if (woundResult.NewSeverity == WoundSeverity.Severed &&
-                    woundResult.PreviousSeverity != WoundSeverity.Severed)
-                {
-                    _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
-                    _recentlySeveredParts.Add(new SeveredLimbInfo(
-                        target.PartType, target.Mass, effectiveDamage));
-                }
+            var report = s_pipelineService.ResolveDamage(this, packet, PipelineStepConfig.CombatDefault, s_combatRng);
+
+            // Track newly severed parts for limb-projectile effects
+            if (report.HitBodyPart is not null &&
+                report.WoundSeverityResult == WoundSeverity.Severed &&
+                !report.HitBodyPart.IsSevered)
+            {
+                _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
+                _recentlySeveredParts.Add(new SeveredLimbInfo(
+                    report.HitBodyPart.PartType, report.HitBodyPart.Mass, effectiveDamage));
             }
 
-            // Check for instant death from massive damage
-            // (blood drain normally handled per-tick by BleedService,
-            //  but we still need to sync Health for immediate UI feedback)
-            if (Blood.IsLethalLoss && !IsDead)
+            // Check for lethal conditions
+            if (report.IsLethal && !IsDead)
+            {
+                IsDead = true;
+                IsActive = false;
+            }
+            else if (Blood.IsLethalLoss && !IsDead)
             {
                 IsDead = true;
                 IsActive = false;
             }
 
+            s_pipelineService.ReturnReport(report);
             return effectiveDamage;
         }
 
-        // Fallback: direct HP reduction (no body parts)
+        // Fallback: direct HP reduction (no pipeline or no body parts)
         var before = Health;
         var dealt = (float)Math.Min(effectiveDamage, before);
         _directHealth = before - dealt;

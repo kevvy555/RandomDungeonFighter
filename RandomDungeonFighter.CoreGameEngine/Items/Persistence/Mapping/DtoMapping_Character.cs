@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
@@ -46,7 +47,26 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     Height = bp.Height,
                     Depth = bp.Depth,
                     JointType = (int)bp.JointType,
-                    SpritePathTemplate = bp.SpritePathTemplate
+                    SpritePathTemplate = bp.SpritePathTemplate,
+                    // Organ containment
+                    ParentBodyPartId = bp.ParentBodyPartId?.ToString(),
+                    ChildOrganIds = bp.ChildOrganIds.Count > 0
+                        ? bp.ChildOrganIds.ConvertAll(g => g.ToString())
+                        : null,
+                    OrganHealth = bp.OrganHealth,
+                    OrganType = bp.OrganType,
+                    // Equipment
+                    WornItems = bp.WornItems.Count > 0
+                        ? bp.WornItems.ConvertAll(w => new WornItemEntryDto
+                        {
+                            ItemId = w.ItemId.Value.ToString(),
+                            ItemPartId = w.ItemPartId.Value.ToString(),
+                            LayerIndex = w.LayerIndex,
+                            MaterialCategory = w.MaterialCategory,
+                        })
+                        : null,
+                    HeldItemId = bp.HeldItemId?.Value.ToString(),
+                    AimedStrikePenalty = bp.AimedStrikePenalty,
                 }).ToList(),
                 Blood = c.BodyParts.Count > 0 ? new BloodStateDto
                 {
@@ -89,10 +109,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         Purity = rc.Purity,
                         Yield = rc.Yield
                     }).ToList()
-                },
-                Equipped = new EquipmentDto
-                {
-                    Slots = new Dictionary<string, string>()
                 },
                 HandSlots = c.BodyParts
                     .Where(bp => bp.PartType == BodyPartType.Hand)
@@ -167,9 +183,43 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         CurrentWound = (WoundSeverity)bp.WoundSeverity,
                         BleedRateMultiplier = bp.BleedRateMultiplier,
                         JointType = (JointType)bp.JointType,
-                        SpritePathTemplate = bp.SpritePathTemplate
+                        SpritePathTemplate = bp.SpritePathTemplate,
+                        // Organ containment
+                        ParentBodyPartId = !string.IsNullOrEmpty(bp.ParentBodyPartId)
+                            && Guid.TryParse(bp.ParentBodyPartId, out var parentGuid)
+                            ? parentGuid : null,
+                        ChildOrganIds = bp.ChildOrganIds is { Count: > 0 }
+                            ? bp.ChildOrganIds.ConvertAll(s => Guid.TryParse(s, out var g) ? g : Guid.Empty)
+                            : new List<Guid>(),
+                        OrganHealth = bp.OrganHealth,
+                        OrganType = bp.OrganType,
+                        // Equipment
+                        HeldItemId = !string.IsNullOrEmpty(bp.HeldItemId)
+                            && Guid.TryParse(bp.HeldItemId, out var heldGuid)
+                            ? new EntityId(heldGuid) : null,
+                        AimedStrikePenalty = bp.AimedStrikePenalty,
                     };
                     part.MaterialId = new DefinitionId(bp.MaterialId ?? "mat_flesh");
+
+                    // Restore worn items
+                    if (bp.WornItems is { Count: > 0 })
+                    {
+                        foreach (var wDto in bp.WornItems)
+                        {
+                            if (Guid.TryParse(wDto.ItemId, out var wItemGuid)
+                                && Guid.TryParse(wDto.ItemPartId, out var wPartGuid))
+                            {
+                                part.WornItems.Add(new WornItemEntry
+                                {
+                                    ItemId = new EntityId(wItemGuid),
+                                    ItemPartId = new EntityId(wPartGuid),
+                                    LayerIndex = wDto.LayerIndex,
+                                    MaterialCategory = wDto.MaterialCategory,
+                                });
+                            }
+                        }
+                    }
+
                     parts.Add(part);
                 }
                 character.SetBodyParts(parts);

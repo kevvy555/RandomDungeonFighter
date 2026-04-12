@@ -9,7 +9,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         string RootPartId,
         string LifecycleState,
         List<PartInstanceDto> Parts,
-        List<ConnectionInstanceDto> Connections);
+        List<ConnectionInstanceDto> Connections)
+    {
+        /// <summary>True when this item is scrap left over from a destroyed item.</summary>
+        public bool IsScrap { get; init; }
+
+        /// <summary>Armour coverage mappings; null for non-armour items.</summary>
+        public List<ArmourPartCoverageDto>? ArmourCoverage { get; init; }
+    }
 
     public sealed record PartInstanceDto(
         string PartId,
@@ -17,7 +24,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         string MaterialId,
         int MQ,
         int AQ,
-        TransformDto Transform);
+        TransformDto Transform)
+    {
+        /// <summary>Compartment data for container-capable parts; null when not a container.</summary>
+        public CompartmentDto? Compartment { get; init; }
+    }
 
     public sealed record ConnectionInstanceDto(
         string ParentPartId,

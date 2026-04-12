@@ -74,6 +74,7 @@ public sealed class InventoryCommandHandler
             return new StoreItemCommandResult(false, "Item stored but character not found.");
 
         cmd.Item.OwnerCharacterId = character.Id;
+        character.AddOwnedItem(cmd.Item.ItemId);
 
         var container = _containerService.FindBestContainer(character);
         if (container == null)

@@ -93,6 +93,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private MaterialInstance _selectedMaterialInstance; // Currently selected material instance
         private DefinitionId _selectedMaterialId; // For recipe lookup
 
+        // Scrap reprocessing
+        private readonly IReadOnlyList<PlacedObject>? _scrapObjects;
+        private readonly Action<PlacedObject>? _onScrapConsumed;
+        private PlacedObject? _selectedScrapObject;
+        private List<PlacedObject> _availableScrap = new();
+        private InventoryTableComponent<PlacedObject>? _scrapTableComponent;
+        private FancyLabel? _scrapRecipeLabel;
+
         // Process All option
         private CheckBox _processAllCheckbox;
         private FancyLabel _combinePurityErrorLabel;
@@ -113,13 +121,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         private Label _essenceExtractedAmountLabel;
         private Table _stateNormalContent;
 
-        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null, CharacterService characterService = null)
+        public ProcessingScene(Action onBack, IDefinitionStore defs, IStage1ProcessingService processingService, Character character = null, CharacterService characterService = null,
+            IReadOnlyList<PlacedObject>? scrapObjects = null, Action<PlacedObject>? onScrapConsumed = null)
         {
             _onBack = onBack;
             _defs = defs ?? throw new ArgumentNullException(nameof(defs));
             _processingService = processingService ?? throw new ArgumentNullException(nameof(processingService));
             _character = character;
             _characterService = characterService;
+            _scrapObjects = scrapObjects;
+            _onScrapConsumed = onScrapConsumed;
         }
 
         public override void Initialize()
@@ -232,6 +243,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             // Load inventory: use the character's mined material bag, fall back to example data if none
             LoadInventoryFromCharacter();
+            LoadScrapFromObjects();
             LoadExampleRecipe();
 
             // Consolidate materials with identical properties into stacks
@@ -283,6 +295,21 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             }
         }
 
+
+        private void LoadScrapFromObjects()
+        {
+            _availableScrap.Clear();
+            if (_scrapObjects == null) return;
+
+            foreach (var obj in _scrapObjects)
+            {
+                if (!obj.IsScrap || !obj.IsActive) continue;
+                if (obj.MaterialId == default || obj.Mass <= 0) continue;
+                _availableScrap.Add(obj);
+            }
+
+            Debug.Log($"[ProcessingScene] Found {_availableScrap.Count} scrap object(s) available for reprocessing.");
+        }
 
         private void LoadExampleRecipe()
         {
@@ -506,6 +533,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             var queueBox = CreateProcessingQueueBox(gameSkin, mainBorder);
             RegisterDebugTable("ProcessingQueue", queueBox);
             leftColumn.Add(WrapWithHeader(queueBox, "Processing Queue", gameSkin)).Expand().Fill();
+
+            if (_availableScrap.Count > 0)
+            {
+                leftColumn.Row().SetPadTop(5);
+                var scrapBox = CreateScrapBox(gameSkin, mainBorder, baseSkin);
+                leftColumn.Add(WrapWithHeader(scrapBox, "Scrap", gameSkin)).Expand().Fill();
+            }
 
             contentTable.Add(leftColumn).SetMinWidth(leftWidth).SetMaxWidth(leftWidth).Fill().Top();
 
@@ -763,6 +797,115 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             section.Add(_combinePurityErrorLabel).Left();
 
             return section;
+        }
+
+        private Table CreateScrapBox(GameSkin gameSkin, NinePatchDrawable border, Skin baseSkin)
+        {
+            var box = new Table();
+            box.Pad(15);
+            if (border != null) box.SetBackground(border);
+
+            var scrapColumns = new ColumnDefinition<PlacedObject>[]
+            {
+                new("Material", 150,
+                    obj => _defs.TryGetMaterial(obj.MaterialId, out var d) ? d.DisplayName : obj.MaterialId.Value,
+                    obj => _defs.TryGetMaterial(obj.MaterialId, out var d) ? (IComparable)d.DisplayName : obj.MaterialId.Value),
+                new("Mass(kg)", 80,
+                    obj => $"{obj.Mass:F2}",
+                    obj => (IComparable)(double)obj.Mass),
+                new("Yield", 70,
+                    obj => $"{ScrapProcessingRecipe.DefaultYieldFactor * obj.Mass:F2}kg",
+                    obj => (IComparable)(double)obj.Mass),
+            };
+
+            _scrapTableComponent = new InventoryTableComponent<PlacedObject>(scrapColumns, gameSkin);
+            _scrapTableComponent.OnItemSelected += obj =>
+            {
+                _selectedScrapObject = obj;
+                if (obj != null && _defs.TryGetMaterial(obj.MaterialId, out var mat))
+                {
+                    var yieldMass = obj.Mass * ScrapProcessingRecipe.DefaultYieldFactor;
+                    _scrapRecipeLabel?.SetText($"Yields {yieldMass:F2}kg of {mat.DisplayName}");
+                }
+                else
+                {
+                    _scrapRecipeLabel?.SetText("");
+                }
+            };
+            _scrapTableComponent.SetItems(_availableScrap);
+
+            var scrapTable = _scrapTableComponent.Build();
+            box.Add(scrapTable).Fill().Expand();
+            box.Row().SetPadTop(5);
+
+            _scrapRecipeLabel = new FancyLabel("", gameSkin);
+            _scrapRecipeLabel.SetFontColor(Color.LightGreen);
+            box.Add(_scrapRecipeLabel).Left();
+            box.Row().SetPadTop(5);
+
+            var buttonStyle = baseSkin.Get<TextButtonStyle>().Clone();
+            buttonStyle.Font = _font22Style?.Font;
+            buttonStyle.FontColor = Color.White;
+
+            var reprocessButton = new AtlasTextButton("Reprocess Scrap", buttonStyle, Color.Black, new Vector2(1.5f, 1.5f), enableChecked: false);
+            reprocessButton.OnClicked += _ => ReprocessSelectedScrap();
+            box.Add(reprocessButton).SetMinWidth(160).SetMinHeight(45).SetMaxHeight(45).Left();
+
+            return box;
+        }
+
+        private void ReprocessSelectedScrap()
+        {
+            if (_selectedScrapObject == null)
+            {
+                Debug.Warn("[ProcessingScene] No scrap selected.");
+                return;
+            }
+
+            if (_character == null)
+            {
+                Debug.Warn("[ProcessingScene] No character available.");
+                return;
+            }
+
+            var obj = _selectedScrapObject;
+            if (!_defs.TryGetMaterial(obj.MaterialId, out var matDef))
+            {
+                Debug.Warn($"[ProcessingScene] Material '{obj.MaterialId.Value}' not found — cannot reprocess scrap.");
+                return;
+            }
+
+            var recipe = ScrapProcessingRecipe.FromScrap(obj.MaterialId, obj.Mass);
+            var outputMass = recipe.OutputMassKg;
+            var density = matDef.BaseProps.Density;
+
+            var chunk = ResourceChunkService.CreateFromMass(
+                recipe.MaterialId,
+                outputMass,
+                density > 0 ? density : 1.0,
+                purity: 0.85,
+                yield: 1.0);
+
+            _character.AddResourceChunk(chunk);
+
+            // Mark scrap as consumed and notify caller
+            obj.IsActive = false;
+            _onScrapConsumed?.Invoke(obj);
+
+            // Refresh local scrap list
+            _availableScrap.Remove(obj);
+            _selectedScrapObject = null;
+            _scrapTableComponent?.SetItems(_availableScrap);
+            _scrapRecipeLabel?.SetText("");
+
+            // Reload material inventory so the new chunk shows up
+            _materialInventory.Clear();
+            LoadInventoryFromCharacter();
+            ConsolidateInventory();
+            UpdateInventoryDisplay();
+
+            _ = _characterService?.SaveCurrentCharacterAsync();
+            Debug.Log($"[ProcessingScene] Reprocessed scrap: {outputMass:F2}kg of {matDef.DisplayName} added to inventory.");
         }
 
         private Table CreateProcessingQueueBox(GameSkin gameSkin, NinePatchDrawable border)

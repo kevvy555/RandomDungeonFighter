@@ -102,7 +102,7 @@ public static class CollisionService
     public static PlayerCollisionResult ResolvePlayerCorpseCollisions(
         float playerX, float playerY, float prevPlayerX, float prevPlayerY,
         float playerRadius,
-        IReadOnlyList<CorpseEntity> corpses, int playerDepthLevel,
+        IReadOnlyList<MonsterInstance> deadMonsters, int playerDepthLevel,
         Func<int, int, int, int> getCorpseStackHeight)
     {
         var result = new PlayerCollisionResult
@@ -136,17 +136,17 @@ public static class CollisionService
             };
         }
 
-        // Check circle-vs-circle with individual corpses for single corpse speed bump
-        for (var i = 0; i < corpses.Count; i++)
+        // Check circle-vs-circle with individual dead monsters for single corpse speed bump
+        for (var i = 0; i < deadMonsters.Count; i++)
         {
-            var c = corpses[i];
+            var c = deadMonsters[i];
             if (!c.IsActive || c.DepthLevel != playerDepthLevel)
                 continue;
 
             var dx = adjustedX - c.X;
             var dy = adjustedY - c.Y;
             var distSq = dx * dx + dy * dy;
-            var minDist = playerRadius + c.CollisionRadius;
+            var minDist = playerRadius + CorpseCollisionRadius;
 
             if (distSq < minDist * minDist)
             {
@@ -230,7 +230,7 @@ public static class CollisionService
     /// </summary>
     public static void ResolveMonsterCorpseCollisions(
         IReadOnlyList<MonsterInstance> monsters,
-        IReadOnlyList<CorpseEntity> corpses, int depthLevel,
+        IReadOnlyList<MonsterInstance> deadMonsters, int depthLevel,
         Func<int, int, int, int>? getCorpseStackHeight = null)
     {
         for (var i = 0; i < monsters.Count; i++)
@@ -239,16 +239,16 @@ public static class CollisionService
             if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel)
                 continue;
 
-            for (var j = 0; j < corpses.Count; j++)
+            for (var j = 0; j < deadMonsters.Count; j++)
             {
-                var c = corpses[j];
+                var c = deadMonsters[j];
                 if (!c.IsActive || c.DepthLevel != depthLevel)
                     continue;
 
                 var dx = m.X - c.X;
                 var dy = m.Y - c.Y;
                 var distSq = dx * dx + dy * dy;
-                var minDist = m.CollisionRadius + c.CollisionRadius;
+                var minDist = m.CollisionRadius + CorpseCollisionRadius;
 
                 if (distSq >= minDist * minDist || distSq < 0.0001f)
                     continue;
@@ -256,7 +256,8 @@ public static class CollisionService
                 // Same logic as player: single corpse = allow passage, 2+ stack = block
                 var cTileX = (int)MathF.Round(c.X);
                 var cTileY = (int)MathF.Round(c.Y);
-                var stackHeight = getCorpseStackHeight?.Invoke(cTileX, cTileY, depthLevel) ?? c.StackHeight;
+                var stackHeight = getCorpseStackHeight?.Invoke(cTileX, cTileY, depthLevel)
+                    ?? c.DeathState?.StackHeight ?? 1;
 
                 if (stackHeight < 2)
                     continue; // Single corpse: allow passage (walk over)

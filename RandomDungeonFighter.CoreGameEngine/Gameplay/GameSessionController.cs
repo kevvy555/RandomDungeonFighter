@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -30,6 +31,8 @@ public sealed class GameSessionController
 {
     private readonly MultiplayerManager _multiplayer;
     private readonly CharacterService? _characterService;
+    private InjuryEffectService? _injuryEffectService;
+    private IInjuryEffectDefinitionService? _injuryDefService;
     private int _activeMapLayer;
     private int _playerLayer;
     private double _zSliceZ = double.NaN;
@@ -233,11 +236,14 @@ public sealed class GameSessionController
     private float _pushAccumulator;
     private float _pushHighAngle;
 
-    public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null)
+    public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null,
+        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         _characterService = characterService;
+        _injuryEffectService = injuryEffectService;
+        _injuryDefService = injuryDefService;
         World = session.World;
         Spatial = session.Spatial;
         LoadNeighborMaps();
@@ -413,7 +419,7 @@ public sealed class GameSessionController
                 }
                 else
                 {
-                    var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier();
+                    var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier() * GetPlayerInjurySpeedMultiplier();
                     UpdateSurfaceMovement(input, deltaSeconds, effectiveSpeed);
 
                     if (isMoving)
@@ -466,7 +472,7 @@ public sealed class GameSessionController
             if (IsExhausted)
                 speedMultiplier = ExhaustedSpeedMultiplier;
 
-            var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier();
+            var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier() * GetPlayerInjurySpeedMultiplier();
 
             // Apply entity collision speed modifier (e.g. walking over corpses)
             if (World is not null)
@@ -3648,5 +3654,35 @@ public sealed class GameSessionController
         if (character is null || character.BodyParts.Count == 0)
             return 1f;
         return (float)character.BloodSpeedMultiplier;
+    }
+
+    /// <summary>
+    /// Gets the speed multiplier from active injury effects (leg wounds etc.).
+    /// Returns 1.0 when no injury service is wired or no character is present.
+    /// </summary>
+    private float GetPlayerInjurySpeedMultiplier()
+    {
+        if (_injuryEffectService is null || _injuryDefService is null) return 1f;
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null || character.BodyParts.Count == 0) return 1f;
+        var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+        var def = _injuryDefService.GetDefinition(speciesId);
+        var modifiers = _injuryEffectService.ComputeEffects(character, def);
+        return (float)modifiers.SpeedMultiplier;
+    }
+
+    /// <summary>
+    /// Gets the attack speed multiplier from active injury effects (arm/hand wounds etc.).
+    /// Returns 1.0 when no injury service is wired or no character is present.
+    /// </summary>
+    public float GetPlayerInjuryAttackSpeedMultiplier()
+    {
+        if (_injuryEffectService is null || _injuryDefService is null) return 1f;
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null || character.BodyParts.Count == 0) return 1f;
+        var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+        var def = _injuryDefService.GetDefinition(speciesId);
+        var modifiers = _injuryEffectService.ComputeEffects(character, def);
+        return (float)modifiers.AttackSpeedMultiplier;
     }
 }

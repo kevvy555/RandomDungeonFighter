@@ -266,30 +266,28 @@ public sealed class MonsterRenderer
     /// Draws a corpse at the given screen position with optional blood splatters (spec 2.17.4)
     /// and stack-based size scaling.
     /// </summary>
-    public void DrawCorpse(SpriteBatch sb, CorpseEntity corpse, Vector2 screenPos, float bodySize)
+    public void DrawCorpse(SpriteBatch sb, MonsterInstance corpse, Vector2 screenPos, float bodySize)
     {
+        var deathState = corpse.DeathState;
+        var stackHeight = deathState?.StackHeight ?? 1;
+
         // Scale corpse size based on stack height: top of a 2+ stack is drawn larger
         var scaledSize = bodySize;
-        if (corpse.StackHeight >= 2)
-            scaledSize = bodySize * (1f + 0.15f * (corpse.StackHeight - 1));
+        if (stackHeight >= 2)
+            scaledSize = bodySize * (1f + 0.15f * (stackHeight - 1));
 
         Texture2D? deadTex = null;
         _deadSprites.TryGetValue(corpse.SpeciesId, out deadTex);
 
         if (deadTex is not null)
         {
-            // Fade out as age approaches max
-            var alpha = 1f;
-            var fadeStart = corpse.MaxAge * 0.75f;
-            if (corpse.Age > fadeStart)
-                alpha = 1f - (corpse.Age - fadeStart) / (corpse.MaxAge - fadeStart);
-
-            var tint = Color.White * Math.Max(0f, alpha);
+            var tint = Color.White;
             var origin = new Vector2(deadTex.Width * 0.5f, deadTex.Height * 0.5f);
+            var facingAngle = deathState?.FacingAngleAtDeath ?? 0f;
             var dest = new Rectangle(
                 (int)screenPos.X, (int)screenPos.Y,
                 (int)scaledSize, (int)scaledSize);
-            sb.Draw(deadTex, dest, null, tint, corpse.FacingAngle, origin, SpriteEffects.None, 0f);
+            sb.Draw(deadTex, dest, null, tint, facingAngle, origin, SpriteEffects.None, 0f);
         }
         else if (_pixel is not null)
         {
@@ -302,9 +300,10 @@ public sealed class MonsterRenderer
         }
 
         // Blood splatters (spec 2.17.4): procedural red pixels based on HitCount
-        if (_pixel is not null && corpse.HitCount > 0 && ShowBlood)
+        var hitCount = deathState?.HitCount ?? 0;
+        if (_pixel is not null && hitCount > 0 && ShowBlood)
         {
-            DrawBloodSplatters(sb, corpse, screenPos, scaledSize);
+            DrawBloodSplatters(sb, corpse, hitCount, screenPos, scaledSize);
         }
     }
 
@@ -312,7 +311,7 @@ public sealed class MonsterRenderer
     /// Draws procedural blood splatter blobs around a corpse, seeded by position for consistency.
     /// Each splat uses a circle texture for irregular rounded shapes.
     /// </summary>
-    private void DrawBloodSplatters(SpriteBatch sb, CorpseEntity corpse, Vector2 screenPos, float bodySize)
+    private void DrawBloodSplatters(SpriteBatch sb, MonsterInstance corpse, int hitCount, Vector2 screenPos, float bodySize)
     {
         var tex = _circleTexture ?? _pixel;
         if (tex is null) return;
@@ -322,7 +321,7 @@ public sealed class MonsterRenderer
         var rng = new Random(seed);
 
         // Number of blood blobs scales with hit count (3-5 per hit, capped at 30)
-        var splatCount = Math.Min(corpse.HitCount * 4, 30);
+        var splatCount = Math.Min(hitCount * 4, 30);
         var halfSize = bodySize * 0.6f;
         var baseSize = Math.Max(3, (int)(bodySize * 0.08f));
 
@@ -502,11 +501,12 @@ public sealed class MonsterRenderer
     /// Draws combat debug info on a corpse: stack height number.
     /// Must be called inside an active SpriteBatch.Begin block.
     /// </summary>
-    public void DrawCorpseDebug(SpriteBatch sb, CorpseEntity corpse, Vector2 screenPos, float bodySize)
+    public void DrawCorpseDebug(SpriteBatch sb, MonsterInstance corpse, Vector2 screenPos, float bodySize)
     {
         if (_font is null) return;
 
-        var text = $"Stack:{corpse.StackHeight}";
+        var stackHeight = corpse.DeathState?.StackHeight ?? 1;
+        var text = $"Stack:{stackHeight}";
         var textSize = _font.MeasureString(text);
         var scale = Math.Max(0.3f, bodySize * 0.015f);
         var pos = new Vector2(
