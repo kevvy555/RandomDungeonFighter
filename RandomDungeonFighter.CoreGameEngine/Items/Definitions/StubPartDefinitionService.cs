@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 
@@ -90,7 +91,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 10,
                 height: 100,
                 majorAnchors: 2,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.2));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_pole_long",
@@ -99,7 +102,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 12,
                 height: 200,
                 majorAnchors: 2,
-                augmentAnchors: 2));
+                augmentAnchors: 2,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.2));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_handle",
@@ -108,7 +113,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 15,
                 height: 60,
                 majorAnchors: 2,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.25));
 
             // Finishing parts
             _parts.Add(CreateDefaultPart(
@@ -118,7 +125,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 30,
                 height: 80,
                 majorAnchors: 1,
-                augmentAnchors: 2));
+                augmentAnchors: 2,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.9));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_blade_long",
@@ -127,7 +136,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 35,
                 height: 150,
                 majorAnchors: 1,
-                augmentAnchors: 3));
+                augmentAnchors: 3,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.9));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_axe_head",
@@ -136,7 +147,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 50,
                 height: 60,
                 majorAnchors: 1,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.85));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_spear_point",
@@ -145,7 +158,31 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 20,
                 height: 40,
                 majorAnchors: 1,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Piercing,
+                contactWeight: 0.9));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_hammer_head",
+                name: "Hammer Head",
+                category: PartCategory.Finishing,
+                width: 45,
+                height: 35,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.85));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_mace_head",
+                name: "Mace Head",
+                category: PartCategory.Finishing,
+                width: 40,
+                height: 40,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.9));
 
             // Augment parts (each needs at least 1 augment anchor as its attach point)
             _parts.Add(CreateDefaultPart(
@@ -252,7 +289,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             double height,
             int majorAnchors,
             int augmentAnchors,
-            double depth = 1.0)
+            double depth = 1.0,
+            WeaponType combatDamageType = WeaponType.Blunt,
+            double contactWeight = 0.2)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -301,7 +340,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultDepth: depth,
                 Anchors: anchors,
                 DefaultSprite: null,
-                AllowedMaterialCategories: allowedCategories);
+                AllowedMaterialCategories: allowedCategories,
+                CombatDamageType: combatDamageType,
+                ContactWeight: contactWeight);
         }
     }
 }

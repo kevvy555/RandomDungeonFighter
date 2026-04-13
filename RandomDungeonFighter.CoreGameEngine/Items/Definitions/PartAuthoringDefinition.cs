@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
@@ -14,7 +15,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double DefaultDepth,
         IReadOnlyList<AnchorAuthoringDef> Anchors,
         SpriteRef? DefaultSprite,
-        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null)
+        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
+        WeaponType CombatDamageType = WeaponType.Blunt,
+        double ContactWeight = 0.2)
     {
         public PartDef ToPartDef()
         {
@@ -43,7 +46,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Anchors: anchors,
                 Effects: Array.Empty<EffectBinding>(),
                 DefaultSprite: DefaultSprite,
-                AllowedMaterialCategories: AllowedMaterialCategories);
+                AllowedMaterialCategories: AllowedMaterialCategories,
+                CombatDamageType: CombatDamageType,
+                ContactWeight: ContactWeight);
         }
 
         public override string ToString() => DisplayName;

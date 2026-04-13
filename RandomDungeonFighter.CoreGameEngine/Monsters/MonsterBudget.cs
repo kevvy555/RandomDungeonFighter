@@ -48,14 +48,17 @@ public static class MonsterBudget
 
     /// <summary>
     /// Computes the placement cost of a single monster instance (spec 2.7).
-    /// Cost = Health + BaseDamage + Speed + sum of base stats.
-    /// The weapon damage is taken from the monster's equipped weapon via BaseDamage.
+    /// Cost = Health + Speed + sum of base stats.
+    /// BaseDamage is deprecated (W11) — damage comes from weapons now, but the field
+    /// is still accepted for backward compatibility with existing callers.
     /// </summary>
     public static int ComputeCost(double health, double baseDamage, float speed,
         double strength, double dexterity, double intelligence)
     {
         var statSum = strength + dexterity + intelligence;
-        var raw = health + baseDamage + speed + statSum;
+        // W11: BaseDamage removed from cost formula — weapon damage is dynamic.
+        // Use strength as a proxy for combat power instead.
+        var raw = health + speed + statSum + strength;
         return Math.Max(1, (int)Math.Round(raw));
     }
 

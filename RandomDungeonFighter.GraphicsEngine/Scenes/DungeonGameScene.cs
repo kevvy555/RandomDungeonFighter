@@ -3333,20 +3333,37 @@ public sealed partial class DungeonGameScene : BaseScene
 
         foreach (var attacker in attackers)
         {
-            var damage = _monsterService!.ComputeAttackDamage(attacker, _combatDamage);
+            // W09/W20: Build weapon-based attack via CombatAttackBuilder when available,
+            // falling back to legacy ComputeAttackDamage for unarmed/no-builder scenarios.
+            var weaponAttack = _monsterService!.BuildCreatureAttack(attacker);
+            double damage;
 
             if (_combatService is not null)
             {
-                var attack = new AttackDefinition
+                AttackDefinition attack;
+                if (weaponAttack is not null)
                 {
-                    RawDamage = damage,
-                    StrikeIntensity = damage,
-                    WeaponSurfaceHardness = getSurfaceHardness(attacker),
-                    WeaponType = WeaponType.Blunt
-                };
+                    attack = weaponAttack.Attack;
+                    damage = attack.RawDamage;
+                }
+                else
+                {
+                    damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
+                    attack = new AttackDefinition
+                    {
+                        RawDamage = damage,
+                        StrikeIntensity = damage,
+                        WeaponSurfaceHardness = getSurfaceHardness(attacker),
+                        WeaponType = WeaponType.Blunt
+                    };
+                }
                 var combatTarget = new CombatTarget { Target = character, Attack = attack };
                 var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
-                var severanceReport = _combatService.ResolveCombat(combatTarget, combatSource);
+                // W12: pass weapon + contact part for post-pipeline durability wear
+                var weaponId = weaponAttack is not null ? (EntityId?)weaponAttack.WeaponId : null;
+                var contactPart = weaponAttack is not null ? (EntityId?)weaponAttack.ContactPartId : null;
+                var severanceReport = _combatService.ResolveCombat(
+                    combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
 
                 if (severanceReport?.CreatedPlacedObject is not null)
                     ctx.DigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
@@ -3356,6 +3373,7 @@ public sealed partial class DungeonGameScene : BaseScene
             }
             else
             {
+                damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
                 character.ApplyDamage(damage);
             }
 
@@ -3396,13 +3414,26 @@ public sealed partial class DungeonGameScene : BaseScene
     /// </summary>
     private bool TryPlayerAttackMonsterCore(double damage, in PlayerContext ctx)
     {
-        if (_monsterService is null || damage <= 0) return false;
+        if (_monsterService is null) return false;
 
-        var playerDexterity = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive) return false;
+
+        // W09/W20: Build weapon-based attack for the player via CombatAttackBuilder
+        var weaponAttack = _monsterService.BuildCreatureAttack(character);
+        var effectiveDamage = weaponAttack?.Attack.RawDamage ?? damage;
+        if (effectiveDamage <= 0 && weaponAttack is null) return false;
+
+        var playerStrength = character.Strength;
+        var playerDexterity = character.Dexterity;
+        var playerBloodMul = character.BloodStrengthMultiplier;
+        var handlingDemand = weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
 
         var result = _monsterService.TryPlayerAttackMonster(
             ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
-            damage, playerDexterity, ctx.Geometry, ctx.Doors);
+            effectiveDamage, playerStrength, playerDexterity,
+            playerBloodMul, handlingDemand, weaponAttack,
+            ctx.Geometry, ctx.Doors);
         if (result is null) return false;
 
         var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);

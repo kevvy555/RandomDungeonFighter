@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
@@ -16,7 +17,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         IReadOnlyList<AnchorDef> Anchors,
         IReadOnlyList<EffectBinding> Effects,
         SpriteRef? DefaultSprite,
-        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null);
+        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
+        /// <summary>
+        /// Damage type this part inflicts when selected as the striking contact part.
+        /// Defaults to <see cref="WeaponType.Blunt"/> (handles, poles, untagged parts).
+        /// </summary>
+        WeaponType CombatDamageType = WeaponType.Blunt,
+        /// <summary>
+        /// Relative weight for contact-part selection during combat.
+        /// Higher values make this part more likely to be the striking part.
+        /// Weights are normalised across all parts in the weapon at runtime.
+        /// Typical values: 0.8-1.0 for finishing parts, 0.2-0.3 for structural parts.
+        /// </summary>
+        double ContactWeight = 0.2);
 
     /// <summary>
     /// Defines an attachment slot on a part.

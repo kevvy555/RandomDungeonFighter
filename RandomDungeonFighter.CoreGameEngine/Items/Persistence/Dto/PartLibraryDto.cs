@@ -19,6 +19,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string? SpriteAssetPath { get; set; }
         public List<string>? AllowedMaterialCategories { get; set; }
         public List<AnchorDefinitionDto> Anchors { get; set; } = new();
+        public string? CombatDamageType { get; set; }
+        public double ContactWeight { get; set; } = 0.2;
     }
 
     public sealed class AnchorDefinitionDto

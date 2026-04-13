@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -129,6 +130,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var overallCondition = ComputeOverallCondition(item);
             var conditionLabel = IDurabilityService.ConditionLabel(overallCondition);
 
+            // ── Per-part combat profiles and weapon reach ───────────────
+            var perPartProfiles = ComputePerPartCombatProfiles(item, defs, partMass, strength, leverage, aqEdgePrecisionBonus);
+
+            // Weapon reach: sum of all part heights (pixel-space) / 50.0 to get tiles.
+            // Only non-augment parts contribute to physical reach.
+            double reachPixels = 0.0;
+            foreach (var p in item.Parts.Values)
+            {
+                if (defs.TryGetPart(p.DefinitionId, out var rPartDef) && rPartDef.Category != PartCategory.Augment)
+                    reachPixels += p.Height;
+            }
+            var weaponReachTiles = reachPixels / 50.0;
+
             return new ItemDerivedStats(
                 TotalMass: totalMass,
                 CenterOfMassX: comX,
@@ -143,7 +157,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 EstimatedPassiveDrainPerMinute: estPassiveDrainPerMin,
                 InstabilityRiskIndicator: instab,
                 OverallCondition01: overallCondition,
-                ConditionLabel: conditionLabel
+                ConditionLabel: conditionLabel,
+                WeaponReachTiles: weaponReachTiles,
+                DamagePotentialByPart: perPartProfiles
             );
         }
 
@@ -226,6 +242,52 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 if (s.Contains(t, StringComparison.OrdinalIgnoreCase))
                     return true;
             return false;
+        }
+
+        /// <summary>
+        /// Computes per-part combat profiles: damage, surface hardness, and damage type.
+        /// Damage formula per part: partMass * leverage * strengthScaling * (1 + aqBonus).
+        /// Surface hardness comes from the part's material StructuralStrength.
+        /// Damage type comes from the PartDef's CombatDamageType tag.
+        /// </summary>
+        private Dictionary<EntityId, PartCombatProfile> ComputePerPartCombatProfiles(
+            ItemInstance item,
+            IDefinitionStore defs,
+            Dictionary<EntityId, double> partMass,
+            double wielderStrength,
+            double leverage,
+            double aqEdgePrecisionBonus)
+        {
+            var result = new Dictionary<EntityId, PartCombatProfile>();
+
+            foreach (var part in item.Parts.Values.OrderBy(p => p.PartId.Value))
+            {
+                if (!defs.TryGetPart(part.DefinitionId, out var partDef))
+                    continue;
+
+                // Augments do not have a combat profile (they are never contact parts).
+                if (partDef.Category == PartCategory.Augment)
+                    continue;
+
+                var mass = partMass.TryGetValue(part.PartId, out var m) ? m : 0.0;
+
+                // Strength scaling: effective strength = wielderStrength * BloodStrengthMultiplier (already in caller scope as raw strength).
+                // Per-part damage = mass * leverage * (strength / 50.0) * (1 + aqBonus)
+                // The (strength / 50.0) normalization centers around a 50-strength baseline.
+                var strengthFactor = wielderStrength / 50.0;
+                var partDamage = mass * leverage * strengthFactor * (1.0 + aqEdgePrecisionBonus);
+
+                // Surface hardness from material StructuralStrength.
+                var agg = _materials.AggregateForPart(part, additionalChunks: null, defs);
+                var surfaceHardness = agg.Effective.StructuralStrength;
+
+                result[part.PartId] = new PartCombatProfile(
+                    Damage: partDamage,
+                    SurfaceHardness: surfaceHardness,
+                    DamageType: partDef.CombatDamageType);
+            }
+
+            return result;
         }
 
         private static int CountCyclesApprox(ItemInstance item)

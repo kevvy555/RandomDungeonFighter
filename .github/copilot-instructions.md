@@ -60,6 +60,8 @@ The architecture is intentionally designed so `Core` remains portable and can su
    - Reuse established patterns before introducing new ones.
 9. Never use non ASCII characters when outputting text on a User Interface
 
+10. Every time we start analysis on a new feature or systme refinement we should create a folder in C:\Users\Kevin\source\repos\RandomDungeonFighter2\RandomDungeonFighter.Specification\Planning And Implmentation\ this will store all the documents for that piece of work.
+
 ## How Copilot Should Work
 
 When implementing a change, Copilot should:

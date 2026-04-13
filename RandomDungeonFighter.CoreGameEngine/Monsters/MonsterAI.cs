@@ -517,7 +517,9 @@ public static class MonsterAI
                          monster.StaminaCurrent >= AttackStaminaCost)
                 {
                     // Attack the locked door (spec 4.2)
-                    var dmg = monster.BaseDamage;
+                    // W11: Use Strength as door damage proxy instead of deprecated BaseDamage.
+                    // Door destruction remains independent of the weapon combat pipeline.
+                    var dmg = Math.Max(monster.Strength, 1.0) * monster.BloodStrengthMultiplier;
                     doorAtWp.ApplyDamage(dmg);
                     if (doorAtWp.State == DoorState.Destroyed)
                     {

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
@@ -92,7 +93,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultDepth: dto.DefaultDepth,
                 Anchors: anchors,
                 DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
-                AllowedMaterialCategories: allowedCategories);
+                AllowedMaterialCategories: allowedCategories,
+                CombatDamageType: Enum.TryParse<WeaponType>(dto.CombatDamageType, out var wt) ? wt : WeaponType.Blunt,
+                ContactWeight: dto.ContactWeight);
         }
 
         private static PartDefinitionDto ToDto(PartAuthoringDefinition def)
@@ -107,6 +110,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultDepth = def.DefaultDepth,
                 SpriteAssetPath = def.DefaultSprite?.AssetPath,
                 AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
+                CombatDamageType = def.CombatDamageType.ToString(),
+                ContactWeight = def.ContactWeight,
                 Anchors = def.Anchors.Select(a => new AnchorDefinitionDto
                 {
                     AnchorSlotId = a.AnchorSlotId,

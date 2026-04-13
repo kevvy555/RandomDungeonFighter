@@ -38,6 +38,7 @@ public sealed class MonsterService
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly BleedService _bleedService = new();
     private readonly CombatService? _combatService;
+    private readonly CombatAttackBuilder? _attackBuilder;
 
     // Per-monster AI timers (indexed by position in _monsters list — rebuilt on spawn)
     private readonly List<float> _repathTimers = [];
@@ -76,13 +77,15 @@ public sealed class MonsterService
         ItemStorageService? itemStorage = null, EquipService? equipService = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0,
-        CombatService? combatService = null)
+        CombatService? combatService = null,
+        CombatAttackBuilder? attackBuilder = null)
     {
         _defs = defs;
         _itemStorage = itemStorage;
         _rng = new Random(seed);
         _speciesStore = speciesStore;
         _combatService = combatService;
+        _attackBuilder = attackBuilder;
         _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage, equipService,
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
@@ -246,9 +249,11 @@ public sealed class MonsterService
 
             if (wantsAttack)
             {
-                // Hit/miss roll for monster→player: base 70% + 2% per dex advantage
-                var monsterHitChance = Math.Clamp(
-                    0.70 + (m.Dexterity - playerDexterity) * 0.02, 0.25, 0.95);
+                // Hit/miss roll for monster→player (W09: includes HandlingDemand + BloodStrengthMultiplier)
+                var handlingDemand = GetWeaponHandlingDemand(m);
+                var monsterHitChance = HitChanceCalculator.Compute(
+                    m.Strength, m.Dexterity, playerDexterity,
+                    m.BloodStrengthMultiplier, handlingDemand);
                 if (s_combatRng.NextDouble() <= monsterHitChance)
                     attackers.Add(m);
             }
@@ -540,7 +545,9 @@ public sealed class MonsterService
 
     public (MonsterInstance Monster, double Dealt)? TryAttackNearest(
         float playerX, float playerY, int playerDepthLevel,
-        double damage, double attackerDexterity, float meleeRange = 2.0f)
+        double damage, double attackerStrength, double attackerDexterity,
+        double attackerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
+        CombatAttackResult? prebuiltAttack = null, float meleeRange = 2.0f)
     {
         MonsterInstance? best = null;
         float bestDistSq = meleeRange * meleeRange;
@@ -565,8 +572,10 @@ public sealed class MonsterService
         if (best is null)
             return null;
 
-        // Hit/miss roll: base 70% + 2% per dex advantage, clamped 25-95%
-        var hitChance = Math.Clamp(0.70 + (attackerDexterity - best.Dexterity) * 0.02, 0.25, 0.95);
+        // Hit/miss roll (W09): includes HandlingDemand and BloodStrengthMultiplier
+        var hitChance = HitChanceCalculator.Compute(
+            attackerStrength, attackerDexterity, best.Dexterity,
+            attackerBloodStrengthMul, weaponHandlingDemand);
         if (s_combatRng.NextDouble() > hitChance)
             return (best, 0.0); // miss -- still return monster for "miss" feedback
 
@@ -577,16 +586,21 @@ public sealed class MonsterService
                 ? _speciesStore.GetSpecies(best.SpeciesId)
                 : null;
 
-            var attack = new AttackDefinition
+            // Use prebuilt weapon attack or fall back to raw damage
+            var attack = prebuiltAttack?.Attack ?? new AttackDefinition
             {
                 RawDamage = damage,
                 StrikeIntensity = damage,
                 WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Slashing
+                WeaponType = WeaponType.Blunt
             };
             var target = new CombatTarget { Target = best, Attack = attack };
             var source = CombatSource.FromCreature(default, "Player");
-            var severanceReport = _combatService.ResolveCombat(target, source, speciesDef);
+            // W12: pass weapon + contact part for post-pipeline durability wear
+            var weaponId = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.WeaponId : null;
+            var contactPart = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.ContactPartId : null;
+            var severanceReport = _combatService.ResolveCombat(
+                target, source, speciesDef, weaponId, contactPart);
 
             // Sync State from IsDead — the pipeline sets IsDead on the CreatureEntity
             // but the monster loop transitions on MonsterState.Dead
@@ -597,14 +611,14 @@ public sealed class MonsterService
             if (severanceReport is not null)
             {
                 best.ClearRecentlySeveredParts();
-                var limbInfo = severanceReport.ToSeveredLimbInfo(damage);
+                var limbInfo = severanceReport.ToSeveredLimbInfo(attack.RawDamage);
                 best.InjectSeveredPart(limbInfo);
 
                 if (severanceReport.CreatedPlacedObject is not null)
                     PlacedObjectSink?.Add(severanceReport.CreatedPlacedObject);
             }
 
-            return (best, damage / (1.0 + best.SurfaceHardness));
+            return (best, attack.RawDamage / (1.0 + best.SurfaceHardness));
         }
 
         // Fallback: old direct path
@@ -978,14 +992,28 @@ public sealed class MonsterService
     /// Performs LOS door-block check when <paramref name="doors"/> and
     /// <paramref name="geometry"/> are provided.
     /// </summary>
+    /// <param name="prebuiltAttack">
+    /// Optional weapon-derived attack from <see cref="CombatAttackBuilder"/>. When provided,
+    /// replaces the hardcoded AttackDefinition and supplies WeaponType + SurfaceHardness
+    /// from the actual weapon part.
+    /// </param>
     public AttackMonsterResult? TryPlayerAttackMonster(
         float playerAbsX, float playerAbsY, long playerAbsZ,
-        int depthLevel, double damage, double playerDexterity,
+        int depthLevel, double damage,
+        double playerStrength, double playerDexterity,
+        double playerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
+        CombatAttackResult? prebuiltAttack = null,
         VoxelGeometryState? geometry = null, DoorManager? doors = null)
     {
-        if (damage <= 0) return null;
+        if (damage <= 0 && prebuiltAttack is null) return null;
 
-        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage, playerDexterity);
+        var meleeRange = prebuiltAttack is not null && prebuiltAttack.DerivedStats.WeaponReachTiles > 0.0
+            ? (float)prebuiltAttack.DerivedStats.WeaponReachTiles
+            : 2.0f;
+
+        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage,
+            playerStrength, playerDexterity, playerBloodStrengthMul, weaponHandlingDemand,
+            prebuiltAttack, meleeRange);
         if (hit is null) return null;
 
         var (monster, dealt) = hit.Value;
@@ -1250,5 +1278,53 @@ public sealed class MonsterService
 
         // Scale damage by blood loss — at 50% blood, deal 50% damage
         return raw * attacker.BloodStrengthMultiplier;
+    }
+
+    /// <summary>
+    /// Builds a weapon-based <see cref="CombatAttackResult"/> for a creature using
+    /// <see cref="CombatAttackBuilder"/>. Returns null if the creature has no weapon
+    /// or the builder is not available.
+    /// </summary>
+    public CombatAttackResult? BuildCreatureAttack(Physical.CreatureEntity creature)
+    {
+        if (_attackBuilder is null || _itemStorage is null) return null;
+        var weaponId = creature.MainHandItemId;
+        if (!weaponId.HasValue) return null;
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null) return null;
+        var roll = _rng.Next();
+        return _attackBuilder.Build(weapon, creature, _defs, roll);
+    }
+
+    /// <summary>
+    /// Returns the <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> for the
+    /// creature's equipped weapon, or 0.0 if unarmed / services unavailable.
+    /// </summary>
+    internal double GetWeaponHandlingDemand(Physical.CreatureEntity creature)
+    {
+        if (_attackBuilder is null || _itemStorage is null) return 0.0;
+        var weaponId = creature.MainHandItemId;
+        if (!weaponId.HasValue) return 0.0;
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null) return 0.0;
+        // Compute derived stats just for handling demand (lightweight — no contact roll needed)
+        var derived = _attackBuilder.ComputeDerivedOnly(weapon, creature, _defs);
+        return derived?.HandlingDemand ?? 0.0;
+    }
+
+    /// <summary>
+    /// Returns the weapon reach in tiles for the creature's equipped weapon,
+    /// or the creature's default <see cref="MonsterInstance.AttackRange"/> if unavailable.
+    /// </summary>
+    internal float GetWeaponReach(MonsterInstance monster)
+    {
+        if (_attackBuilder is null || _itemStorage is null) return monster.AttackRange;
+        var weaponId = monster.MainHandItemId;
+        if (!weaponId.HasValue) return monster.AttackRange;
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null) return monster.AttackRange;
+        var derived = _attackBuilder.ComputeDerivedOnly(weapon, monster, _defs);
+        var reach = derived?.WeaponReachTiles ?? 0.0;
+        return reach > 0.0 ? (float)reach : monster.AttackRange;
     }
 }

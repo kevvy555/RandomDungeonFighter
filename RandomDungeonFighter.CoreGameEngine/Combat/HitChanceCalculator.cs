@@ -1,0 +1,69 @@
+using System;
+
+namespace RandomDungeonFighter.CoreGameEngine.Combat;
+
+/// <summary>
+/// Pure-function hit chance calculator for creature-vs-creature combat (design W09).
+/// Formula: base 70% + 2% per dexterity advantage, penalised when the weapon's
+/// <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> exceeds the wielder's
+/// effective strength. Clamped to [25%, 95%].
+/// </summary>
+public static class HitChanceCalculator
+{
+    private const double BaseHitChance = 0.70;
+    private const double DexModifierPerPoint = 0.02;
+    private const double MinHitChance = 0.25;
+    private const double MaxHitChance = 0.95;
+
+    /// <summary>
+    /// Computes the probability of a melee hit landing.
+    /// </summary>
+    /// <param name="attackerStrength">Raw Strength stat of the attacker.</param>
+    /// <param name="attackerDexterity">Dexterity stat of the attacker.</param>
+    /// <param name="defenderDexterity">Dexterity stat of the defender.</param>
+    /// <param name="bloodStrengthMultiplier">
+    /// Attacker's <see cref="Physical.ICreatureStats.BloodStrengthMultiplier"/>
+    /// (1.0 = full blood, 0.5 = half blood volume).
+    /// </param>
+    /// <param name="handlingDemand">
+    /// Weapon's handling demand from <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/>.
+    /// Zero or negative means no weapon penalty (unarmed or trivially light weapon).
+    /// </param>
+    /// <returns>Hit probability in [0.25, 0.95].</returns>
+    public static double Compute(
+        double attackerStrength,
+        double attackerDexterity,
+        double defenderDexterity,
+        double bloodStrengthMultiplier,
+        double handlingDemand)
+    {
+        // Effective strength accounts for blood loss
+        var effectiveStrength = attackerStrength * Math.Max(0.0, bloodStrengthMultiplier);
+
+        // Handling penalty: if weapon is too heavy for effective strength, reduce accuracy.
+        // handlingRatio >= 1.0 -> no penalty (weapon is manageable).
+        // handlingRatio < 1.0 -> proportional penalty (e.g. ratio 0.5 -> 50% of base hit chance).
+        var handlingPenalty = 1.0;
+        if (handlingDemand > 0.0)
+        {
+            var handlingRatio = effectiveStrength / handlingDemand;
+            handlingPenalty = Math.Clamp(handlingRatio, 0.0, 1.0);
+        }
+
+        var dexAdvantage = attackerDexterity - defenderDexterity;
+        var rawChance = (BaseHitChance + dexAdvantage * DexModifierPerPoint) * handlingPenalty;
+
+        return Math.Clamp(rawChance, MinHitChance, MaxHitChance);
+    }
+
+    /// <summary>
+    /// Convenience overload for when no weapon stats are available (unarmed / fallback).
+    /// Uses handling penalty of 1.0 (no penalty).
+    /// </summary>
+    public static double ComputeUnarmed(
+        double attackerDexterity,
+        double defenderDexterity)
+    {
+        return Compute(10.0, attackerDexterity, defenderDexterity, 1.0, 0.0);
+    }
+}

@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -17,7 +18,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             var materials = new Materials.MaterialAggregationService();
             var derived = new DerivedStatsService(materials);
 
-            var impact = new RandomActiveContactResolver();
+            var impact = new CombatContactPartSelector();
             var validation = new Validation.ValidationService();
             var assembly = new Crafting.ItemAssemblyService();
 
@@ -67,7 +68,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             var materials = new Materials.MaterialAggregationService();
             var derived = derivedOverride ?? new DerivedStatsService(materials);
 
-            var impact = new RandomActiveContactResolver();
+            var impact = new CombatContactPartSelector();
             var validation = new Validation.ValidationService();
 
             var lifeforce = new LifeforceService();

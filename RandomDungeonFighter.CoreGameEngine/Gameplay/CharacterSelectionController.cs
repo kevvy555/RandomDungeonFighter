@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -398,71 +399,12 @@ public sealed class CharacterSelectionController
         if (character == null || character.MainHandItemId is not null)
             return;
 
-        var structDefId = new DefinitionId("struct_handle");
-        var finishDefId = new DefinitionId("finish_blade_short");
-        var materialId  = new DefinitionId("mat_iron");
-
-        if (!_definitionStore.TryGetPart(structDefId, out var structDef) ||
-            !_definitionStore.TryGetPart(finishDefId, out var finishDef))
+        var weapon = DefaultWeaponCatalog.BuildDefault(_definitionStore, character.Id);
+        if (weapon is null)
         {
-            System.Diagnostics.Debug.WriteLine("SeedStartingWeapon: part definitions not found — skipping.");
+            System.Diagnostics.Debug.WriteLine("SeedStartingWeapon: DefaultWeaponCatalog returned null — skipping.");
             return;
         }
-
-        // Structural root part (the handle)
-        var rootPartId = EntityId.New();
-        var rootPart = new ItemPartComponent(
-            rootPartId,
-            structDefId,
-            materialId,
-            mq: 60,
-            aq: 50,
-            Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
-            new DurabilityState(1.0),
-            new InstabilityState(0),
-            width: structDef.DefaultWidth,
-            height: structDef.DefaultHeight,
-            depth: structDef.DefaultDepth);
-
-        // Finishing part (the blade), positioned above the handle
-        var finishPartId = EntityId.New();
-        var finishPart = new ItemPartComponent(
-            finishPartId,
-            finishDefId,
-            materialId,
-            mq: 60,
-            aq: 50,
-            Transform3D.From2D(new Transform2D(0, -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3), 0, 1, 1)),
-            new DurabilityState(1.0),
-            new InstabilityState(0),
-            width: finishDef.DefaultWidth,
-            height: finishDef.DefaultHeight,
-            depth: finishDef.DefaultDepth);
-
-        // Find the first Major anchor on the structural part to attach the blade
-        string? anchorSlot = null;
-        foreach (var anchor in structDef.Anchors)
-        {
-            if (anchor.Kind == AnchorKind.Major)
-            {
-                anchorSlot = anchor.AnchorSlotId;
-                break;
-            }
-        }
-
-        var itemId = EntityId.New();
-        var weapon = new ItemInstance(
-            new SchemaVersion(1),
-            _definitionStore.DefinitionVersion,
-            itemId,
-            rootPartId);
-
-        weapon.Parts[rootPartId]  = rootPart;
-        weapon.Parts[finishPartId] = finishPart;
-        weapon.Connections.Add(new ConnectionInstance(rootPartId, finishPartId, AnchorKind.Major, anchorSlot));
-        weapon.OwnerCharacterId  = character.Id;
-        weapon.LifecycleState    = ItemLifecycleState.Finalized;
-        weapon.Name              = $"{finishDef.DisplayName} on {structDef.DisplayName}";
 
         _characterService.ItemStorage.StoreItem(weapon);
         character.AddOwnedItem(weapon.ItemId);
