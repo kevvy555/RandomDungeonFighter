@@ -39,7 +39,7 @@ It shall show:
 A simplified body figure shall occupy the centre of the panel.
 
 It shall show:
-- body regions currently visible
+- body regions currently visible (all body parts)
 - armour where armour is covering the region
 - exposed body where armour is absent
 - destroyed armour removed from the display
@@ -50,7 +50,7 @@ A compact organ condition list shall sit below or beside the body figure.
 
 It shall not show full organ art.
 
-It shall show short condition lines such as:
+It shall show short condition lines such as (all organs the player has.):
 - Heart: Critical
 - Lungs: Damaged
 - Brain: Fatal
@@ -271,24 +271,5 @@ It shall not display the full set used by the full inspection interface.
 
 ---
 
-## 12. Behavioural Assumptions for Unspecified Areas
 
-The current combat spec does not yet define full effects for hand and fingers in the injury section, even though those parts are tracked. Until those effects are formally defined, the compact combat condition interface should still support the states for those areas and may use temporary generic combat-facing labels such as:
-- Function Impaired
-- Grip Impaired
-- Fine Control Reduced
 
-Where space is limited, those temporary labels should be summarised into short alerts rather than detailed descriptions.
-
----
-
-## 13. Recommended MVP Scope
-
-For the first implementation, the compact combat condition interface MVP should include:
-- blood bar
-- simplified combat body
-- armour/exposed-body switching
-- destroyed armour disappearance
-- severed-part disappearance
-- compact organ warning list
-- critical alert list

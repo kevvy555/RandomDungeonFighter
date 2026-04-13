@@ -253,7 +253,6 @@ public sealed class MonsterInstance : Character
         if (IsDead || Health <= 0f)
         {
             State = MonsterState.Dead;
-            IsActive = false;
             TimeSinceDeath = 0f;
         }
 

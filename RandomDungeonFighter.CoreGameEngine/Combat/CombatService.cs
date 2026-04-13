@@ -17,6 +17,13 @@ public sealed class CombatService
     private readonly CombatOutcomeProcessor _outcomeProcessor;
     private readonly Random _rng;
 
+    /// <summary>
+    /// Fired after each combat resolution, before the report is returned to the pool.
+    /// Subscribers must snapshot any data they need — the report is recycled immediately after.
+    /// Parameters: (DamageReport report, CombatTarget target, CombatSource source).
+    /// </summary>
+    public event Action<DamageReport, CombatTarget, CombatSource>? CombatResolved;
+
     public CombatService(
         DamagePipelineService pipeline,
         CombatOutcomeProcessor outcomeProcessor,
@@ -57,6 +64,9 @@ public sealed class CombatService
         // Apply all side effects
         var severanceReport = _outcomeProcessor.ProcessOutcome(
             target.Target, report, source, speciesDefinition);
+
+        // Notify subscribers before the report is recycled
+        CombatResolved?.Invoke(report, target, source);
 
         // Return report to pool
         _pipeline.ReturnReport(report);
@@ -113,6 +123,10 @@ public sealed class CombatService
                 creature, reports, source, speciesDefinition);
 
             allSeveranceReports.AddRange(severanceReports);
+
+            // Notify subscribers before reports are recycled
+            foreach (var report in reports)
+                CombatResolved?.Invoke(report, new CombatTarget { Target = creature }, source);
 
             // Return all reports to pool
             foreach (var report in reports)

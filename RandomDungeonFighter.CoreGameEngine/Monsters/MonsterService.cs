@@ -582,7 +582,7 @@ public sealed class MonsterService
                 RawDamage = damage,
                 StrikeIntensity = damage,
                 WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Blunt
+                WeaponType = WeaponType.Slashing
             };
             var target = new CombatTarget { Target = best, Attack = attack };
             var source = CombatSource.FromCreature(default, "Player");

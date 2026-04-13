@@ -113,7 +113,7 @@ public sealed class DroppedLimb
     public float DrawSize;
 }
 
-public sealed class DungeonGameScene : BaseScene
+public sealed partial class DungeonGameScene : BaseScene
 {
     private readonly Action _backToDungeonGen;
     private readonly Action? _onOpenCrafting;
@@ -312,6 +312,7 @@ public sealed class DungeonGameScene : BaseScene
 
     // Resource bars (top-right, always visible)
     private StatusBar? _staminaBar;
+    private StatusBar? _bloodBar;
     private StatusBar? _lifeforceBar;
     private StatusBar? _encumbranceBar;
     private StatusBar? _essenceBar;
@@ -500,11 +501,18 @@ public sealed class DungeonGameScene : BaseScene
         }
 
         SetupHud();
+        ArenaOnStart();
     }
 
     public override void Update()
     {
         base.Update();
+
+        // Arena fight-end check (before any game logic)
+        if (IsArenaMode && _arenaOverlayVisible)
+            return; // Freeze gameplay when overlay is shown
+
+        ArenaCheckFightEnd();
 
         // Advance game clock before any game logic
         _gameTimeService?.Update(Time.DeltaTime);
@@ -706,8 +714,8 @@ public sealed class DungeonGameScene : BaseScene
         // Regenerate stamina between swings (paused during swing cooldown)
         ProcessStaminaRegen();
 
-        // Update monster system (underground only)
-        if (_sessionController.IsUndergroundMode && _monsterService is not null)
+        // Update monster system (underground or arena)
+        if ((_sessionController.IsUndergroundMode || IsArenaMode) && _monsterService is not null)
         {
             UpdateMonsters(Time.DeltaTime);
         }
@@ -950,8 +958,9 @@ public sealed class DungeonGameScene : BaseScene
 
         var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
 
-        // Only clamp camera in legacy (non-spatial) mode; spatial mode uses continuous camera
-        if (_sessionController.Spatial is null)
+        // Only clamp camera in legacy (non-spatial) mode; spatial mode uses continuous camera.
+        // Arena mode skips clamping so the room stays centred even when smaller than the viewport.
+        if (_sessionController.Spatial is null && !IsArenaMode)
         {
             var maxCam = new Vector2(
                 MathF.Max(0, mapWpx - viewW),
@@ -1679,6 +1688,10 @@ public sealed class DungeonGameScene : BaseScene
         statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
+        _bloodBar = new StatusBar(new Color(180, 20, 20), _fontSmallStyle);
+        statusPanel.Add(_bloodBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(3);
+
         _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
         statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
@@ -2008,6 +2021,7 @@ public sealed class DungeonGameScene : BaseScene
 
         // Stamina display
         UpdateStaminaHud();
+        UpdateBloodHud();
 
         // Lifeforce, Encumbrance, Essence display
         UpdateLifeforceHud();
@@ -2458,6 +2472,27 @@ public sealed class DungeonGameScene : BaseScene
         var lowStamina = ratio < 0.25f;
         _staminaBar.SetFillColor(lowStamina ? Color.Red : Color.Green);
         _staminaBar.SetFlashing(lowStamina, Color.Red);
+    }
+
+    private void UpdateBloodHud()
+    {
+        if (_bloodBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _bloodBar.SetValue(0f).SetLabel("Blood: -");
+            return;
+        }
+
+        var ratio = (float)character.Blood.BloodRatio;
+        var current = character.Blood.CurrentVolume;
+        var total = character.Blood.TotalVolume;
+
+        _bloodBar.SetValue(ratio);
+        _bloodBar.SetLabel($"Blood: {current:F2}L / {total:F2}L");
+        _bloodBar.SetFillColor(new Color(180, 20, 20));
+        _bloodBar.SetFlashing(ratio < 0.25f, Color.DarkRed);
     }
 
     /// <summary>
@@ -2923,6 +2958,13 @@ public sealed class DungeonGameScene : BaseScene
     {
         if (_monsterService is null) return;
 
+        // Arena mode: simplified monster update without dig state / dungeon layout
+        if (IsArenaMode)
+        {
+            UpdateMonstersArena(deltaTime);
+            return;
+        }
+
         var digState = _sessionController.CurrentDigState;
         if (digState is null) return;
 
@@ -3055,73 +3097,13 @@ public sealed class DungeonGameScene : BaseScene
             playerDungeonIndex: currentDungeonIndex);
 
         // Apply attack damage to player
-        if (attackers.Count > 0)
-        {
-            var character = _characterService.GetCurrentCharacter();
-            if (character is not null && character.IsActive)
-            {
-                // Player blood colour (red by default)
-                var playerBloodColor = character.Blood.BloodColorPacked;
-
-                foreach (var attacker in attackers)
-                {
-                    // Use weapon damage from equipped weapon (spec 2.15.1)
-                    var damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-
-                    // Route through combat service for full pipeline + attribution
-                    if (_combatService is not null)
-                    {
-                        var attack = new AttackDefinition
-                        {
-                            RawDamage = damage,
-                            StrikeIntensity = damage,
-                            WeaponSurfaceHardness = attacker.SurfaceHardness,
-                            WeaponType = WeaponType.Blunt
-                        };
-                        var combatTarget = new CombatTarget { Target = character, Attack = attack };
-                            var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
-                            var severanceReport = _combatService.ResolveCombat(combatTarget, combatSource);
-
-                            if (severanceReport?.CreatedPlacedObject is not null)
-                                _sessionController.CurrentDigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
-                        }
-                    else
-                    {
-                        character.ApplyDamage(damage);
-                    }
-
-                    // Sound: monster swing, weapon impact, player pain
-                    _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
-                    _soundService?.Play(GameSoundId.WeaponHit);
-                    _soundService?.Play(GameSoundId.PlayerDamage);
-
-                    // Knockback: push the player away from the attacking monster
-                    var kbDirX = (float)(playerAbsX - attacker.X);
-                    var kbDirY = (float)(playerAbsY - attacker.Y);
-                    var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
-                    if (kbDist > 0.01f)
-                    {
-                        var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
-                        var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
-                        var newPx = _world.Player.X + kbX;
-                        var newPy = _world.Player.Y + kbY;
-                        if (_world.IsWalkable(newPx, newPy))
-                        {
-                            _world.Player.X = newPx;
-                            _world.Player.Y = newPy;
-                        }
-                    }
-
-                    // Blood splatter at the player's position (player blood colour, intensity scaled by wound severity)
-                    _monsterService.AddBloodSplatter((float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex,
-                        MonsterService.SplatIntensityForDamage(damage, character.MaxHealth), playerBloodColor);
-
-                    _floatingTextMgr.Spawn($"-{damage:F0}",
-                        new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
-                        lifetime: 1.2f, driftLeft: false);
-                }
-            }
-        }
+        var dungeonCtx = new PlayerContext(
+            (float)playerAbsX, (float)playerAbsY, playerAbsZ,
+            depthLevel, currentDungeonIndex,
+            seg.SegX * segSize, seg.SegY * segSize,
+            digState.Geometry, digState.Doors, digState);
+        ApplyMonsterAttacksToPlayer(attackers, dungeonCtx,
+            getSurfaceHardness: m => m.SurfaceHardness);
 
         // Per-frame player bleed tick: drain blood from wounded body parts (Phase 6.8)
         {
@@ -3132,6 +3114,11 @@ public sealed class DungeonGameScene : BaseScene
                 if (bleedResult.DeathOccurred)
                 {
                     character.IsDead = true;
+
+                    // Arena mode: show fight-again overlay instead of GameOverScene
+                    if (ArenaInterceptDeath())
+                        return;
+
                     _ = _characterService.SaveCurrentCharacterAsync();
                     _characterService.SetCurrentCharacterLocal(null);
                     Core.Scene = new GameOverScene(_backToDungeonGen);
@@ -3192,73 +3179,11 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private bool TryPlayerAttackMonster(double damage)
     {
-        if (_monsterService is null || damage <= 0) return false;
+        if (IsArenaMode)
+            return TryPlayerAttackMonsterCore(damage, GetArenaContext());
 
-        var digState = _sessionController.CurrentDigState;
-        if (digState?.DungeonLayout is null) return false;
-
-        var character = _characterService.GetCurrentCharacter();
-        var playerDexterity = character?.Dexterity ?? 10.0;
-
-        var seg = _world.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
-        var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
-        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
-        if (depthLevel < 0) return false;
-
-        var result = _monsterService.TryPlayerAttackMonster(
-            playerAbsX, playerAbsY, playerAbsZ, depthLevel, damage, playerDexterity,
-            digState.Geometry, digState.Doors);
-        if (result is null) return false;
-
-        var localX = result.Value.WorldX - seg.SegX * segSize;
-        var localY = result.Value.WorldY - seg.SegY * segSize;
-        var screenX = localX * _tileSize - _cameraPx.X;
-        var screenY = localY * _tileSize - _cameraPx.Y - _tileSize * 0.5f;
-
-        // Miss: no damage dealt — show miss feedback only
-        if (result.Value.Dealt <= 0.0)
-        {
-            _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
-            _floatingTextMgr.Spawn("Miss!",
-                new Vector2((float)screenX, (float)screenY), lifetime: 1.0f);
-            return true;
-        }
-
-        _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
-        _soundService?.PlayAt(GameSoundId.MonsterDamage, result.Value.WorldX, result.Value.WorldY);
-
-        _floatingTextMgr.Spawn($"Hit! -{result.Value.Dealt:F0}",
-            new Vector2((float)screenX, (float)screenY), lifetime: 1.2f);
-
-        // Spawn severed limb projectiles when body parts are chopped off
-        if (result.Value.SeveredParts is { Count: > 0 } severed)
-        {
-            // Direction: away from the player toward the monster
-            var dirX = result.Value.WorldX - playerAbsX;
-            var dirY = result.Value.WorldY - playerAbsY;
-            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
-            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
-            else { dirX = 1f; dirY = 0f; }
-
-            foreach (var limb in severed)
-            {
-                _severedLimbMgr.Spawn(
-                    (float)screenX, (float)screenY,
-                    limb.PartType, limb.Mass, limb.DamageDealt,
-                    dirX, dirY,
-                    result.Value.WorldX, result.Value.WorldY,
-                    depthLevel, result.Value.Monster.DungeonIndex,
-                    _tileSize);
-
-                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
-                    new Vector2((float)screenX, (float)screenY - 20f), lifetime: 1.5f);
-            }
-        }
-
-        return true;
+        if (!TryGetDungeonContext(out var ctx)) return false;
+        return TryPlayerAttackMonsterCore(damage, ctx);
     }
 
     /// <summary>
@@ -3269,8 +3194,85 @@ public sealed class DungeonGameScene : BaseScene
     /// </summary>
     private bool TryPlayerAttackCorpse(double damage)
     {
-        if (_monsterService is null || damage <= 0) return false;
+        if (IsArenaMode)
+            return TryPlayerAttackCorpseCore(damage, GetArenaContext());
 
+        if (!TryGetDungeonContext(out var ctx)) return false;
+        return TryPlayerAttackCorpseCore(damage, ctx);
+    }
+
+    // ── Shared combat context ───────────────────────────────────────────
+
+    /// <summary>
+    /// Resolved player position and dungeon-specific state used by shared combat methods.
+    /// Populated differently for dungeon vs arena so all shared logic below stays identical.
+    /// </summary>
+    private readonly struct PlayerContext
+    {
+        /// <summary>Absolute world X coordinate of the player.</summary>
+        public readonly float PlayerAbsX;
+        /// <summary>Absolute world Y coordinate of the player.</summary>
+        public readonly float PlayerAbsY;
+        /// <summary>Absolute world Z coordinate of the player.</summary>
+        public readonly long PlayerAbsZ;
+        /// <summary>Dungeon depth level index (0 for arena).</summary>
+        public readonly int DepthLevel;
+        /// <summary>Dungeon index used for blood splatter (0 for arena).</summary>
+        public readonly int DungeonIndex;
+        /// <summary>
+        /// Segment tile offset on X — subtracted from world X to get local tile X.
+        /// Zero in arena mode (single-segment, no offset).
+        /// </summary>
+        public readonly double SegOffsetX;
+        /// <summary>Segment tile offset on Y.</summary>
+        public readonly double SegOffsetY;
+        /// <summary>Voxel geometry for collision and line-of-sight (arena uses flat geometry).</summary>
+        public readonly CoreGameEngine.Spatial.VoxelGeometryState? Geometry;
+        /// <summary>Door manager (null in arena).</summary>
+        public readonly CoreGameEngine.Doors.DoorManager? Doors;
+        /// <summary>Current dig state (null in arena).</summary>
+        public readonly CoreGameEngine.Spatial.CelestialBodyState? DigState;
+
+        public PlayerContext(
+            float playerAbsX, float playerAbsY, long playerAbsZ,
+            int depthLevel, int dungeonIndex,
+            double segOffsetX, double segOffsetY,
+            CoreGameEngine.Spatial.VoxelGeometryState? geometry,
+            CoreGameEngine.Doors.DoorManager? doors,
+            CoreGameEngine.Spatial.CelestialBodyState? digState)
+        {
+            PlayerAbsX = playerAbsX;
+            PlayerAbsY = playerAbsY;
+            PlayerAbsZ = playerAbsZ;
+            DepthLevel = depthLevel;
+            DungeonIndex = dungeonIndex;
+            SegOffsetX = segOffsetX;
+            SegOffsetY = segOffsetY;
+            Geometry = geometry;
+            Doors = doors;
+            DigState = digState;
+        }
+
+        /// <summary>
+        /// Converts an absolute world position to screen pixel coordinates.
+        /// Works for both dungeon (non-zero segment offset) and arena (offset = 0).
+        /// </summary>
+        public (float ScreenX, float ScreenY) WorldToScreen(
+            double worldX, double worldY, float tileSize, Vector2 cameraPx)
+        {
+            var sx = (float)((worldX - SegOffsetX) * tileSize - cameraPx.X);
+            var sy = (float)((worldY - SegOffsetY) * tileSize - cameraPx.Y - tileSize * 0.5f);
+            return (sx, sy);
+        }
+    }
+
+    /// <summary>
+    /// Builds a <see cref="PlayerContext"/> for the current dungeon session.
+    /// Returns false (and leaves ctx default) when prerequisites are not met.
+    /// </summary>
+    private bool TryGetDungeonContext(out PlayerContext ctx)
+    {
+        ctx = default;
         var digState = _sessionController.CurrentDigState;
         if (digState?.DungeonLayout is null) return false;
 
@@ -3279,22 +3281,187 @@ public sealed class DungeonGameScene : BaseScene
         var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
         var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
         var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = digState.DungeonLayout.ResolveLevelIndex(playerAbsZ);
-        if (depthLevel < 0) return false;
 
-        var result = _monsterService.TryPlayerAttackCorpse(playerAbsX, playerAbsY, depthLevel, damage);
+        var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
+        if (levelInfo is null) return false;
+        var depthLevel = levelInfo.Value.Index;
+        var currentDungeonIndex = levelInfo.Value.DungeonIndex;
+
+        ctx = new PlayerContext(
+            playerAbsX, playerAbsY, playerAbsZ,
+            depthLevel, currentDungeonIndex,
+            seg.SegX * segSize, seg.SegY * segSize,
+            digState.Geometry, digState.Doors, digState);
+        return true;
+    }
+
+    /// <summary>
+    /// Builds a <see cref="PlayerContext"/> for arena mode.
+    /// Player coords are direct (no segment offset).
+    /// </summary>
+    private PlayerContext GetArenaContext() =>
+        new PlayerContext(
+            (float)_world.Player.X, (float)_world.Player.Y, 0L,
+            depthLevel: 0, dungeonIndex: 0,
+            segOffsetX: 0, segOffsetY: 0,
+            _arenaGeometry, doors: null, digState: null);
+
+    // ── Shared combat methods ───────────────────────────────────────────
+
+    /// <summary>
+    /// Applies all pending monster attacks to the player: combat pipeline, sounds,
+    /// knockback, floating text, blood splatter.
+    /// <paramref name="getSurfaceHardness"/> resolves the weapon surface hardness for armour
+    /// wear calculations per attacker. Dungeon passes <c>m => m.SurfaceHardness</c>;
+    /// arena passes <c>_ => 0.0</c>.
+    /// <paramref name="onDeathIntercepted"/> is called (and returns true) when the player
+    /// dies and the caller wants to intercept (arena death handling). When it returns true
+    /// the loop is aborted.
+    /// </summary>
+    private void ApplyMonsterAttacksToPlayer(
+        System.Collections.Generic.IList<MonsterInstance> attackers,
+        in PlayerContext ctx,
+        Func<MonsterInstance, double> getSurfaceHardness,
+        Func<bool>? onDeathIntercepted = null)
+    {
+        if (attackers.Count == 0) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive) return;
+
+        var playerBloodColor = character.Blood.BloodColorPacked;
+
+        foreach (var attacker in attackers)
+        {
+            var damage = _monsterService!.ComputeAttackDamage(attacker, _combatDamage);
+
+            if (_combatService is not null)
+            {
+                var attack = new AttackDefinition
+                {
+                    RawDamage = damage,
+                    StrikeIntensity = damage,
+                    WeaponSurfaceHardness = getSurfaceHardness(attacker),
+                    WeaponType = WeaponType.Blunt
+                };
+                var combatTarget = new CombatTarget { Target = character, Attack = attack };
+                var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
+                var severanceReport = _combatService.ResolveCombat(combatTarget, combatSource);
+
+                if (severanceReport?.CreatedPlacedObject is not null)
+                    ctx.DigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
+
+                if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
+                    return;
+            }
+            else
+            {
+                character.ApplyDamage(damage);
+            }
+
+            _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
+            _soundService?.Play(GameSoundId.WeaponHit);
+            _soundService?.Play(GameSoundId.PlayerDamage);
+
+            var kbDirX = (float)(ctx.PlayerAbsX - attacker.X);
+            var kbDirY = (float)(ctx.PlayerAbsY - attacker.Y);
+            var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
+            if (kbDist > 0.01f)
+            {
+                var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
+                var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
+                var newPx = _world.Player.X + kbX;
+                var newPy = _world.Player.Y + kbY;
+                if (_world.IsWalkable(newPx, newPy))
+                {
+                    _world.Player.X = newPx;
+                    _world.Player.Y = newPy;
+                }
+            }
+
+            _floatingTextMgr.Spawn($"-{damage:F0}",
+                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                lifetime: 1.2f, driftLeft: false);
+
+            _monsterService!.AddBloodSplatter(
+                ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, ctx.DungeonIndex,
+                MonsterService.SplatIntensityForDamage(damage, character.MaxHealth),
+                playerBloodColor);
+        }
+    }
+
+    /// <summary>
+    /// Shared player-attacks-monster logic for both dungeon and arena.
+    /// Resolves the hit via Core, plays audio, spawns floating text and severed-limb particles.
+    /// </summary>
+    private bool TryPlayerAttackMonsterCore(double damage, in PlayerContext ctx)
+    {
+        if (_monsterService is null || damage <= 0) return false;
+
+        var playerDexterity = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
+
+        var result = _monsterService.TryPlayerAttackMonster(
+            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
+            damage, playerDexterity, ctx.Geometry, ctx.Doors);
         if (result is null) return false;
 
-        var localX = result.Value.WorldX - seg.SegX * segSize;
-        var localY = result.Value.WorldY - seg.SegY * segSize;
-        var screenX = localX * _tileSize - _cameraPx.X;
-        var screenY = localY * _tileSize - _cameraPx.Y - _tileSize * 0.5f;
-        var text = result.Value.WasDestroyed ? "Corpse destroyed!" : $"Hit corpse! -{result.Value.Dealt:F0}";
-        _floatingTextMgr.Spawn(text,
-            new Vector2((float)screenX, (float)screenY), lifetime: 1.2f);
+        var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);
 
-        // When the corpse is destroyed, scatter carried resource chunks onto the floor
-        if (result.Value.WasDestroyed)
+        if (result.Value.Dealt <= 0.0)
+        {
+            _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
+            _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
+            return true;
+        }
+
+        _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
+        _soundService?.PlayAt(GameSoundId.MonsterDamage, result.Value.WorldX, result.Value.WorldY);
+        _floatingTextMgr.Spawn($"Hit! -{result.Value.Dealt:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
+
+        if (result.Value.SeveredParts is { Count: > 0 } severed)
+        {
+            var dirX = result.Value.WorldX - ctx.PlayerAbsX;
+            var dirY = result.Value.WorldY - ctx.PlayerAbsY;
+            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
+            else { dirX = 1f; dirY = 0f; }
+
+            foreach (var limb in severed)
+            {
+                _severedLimbMgr.Spawn(
+                    screenX, screenY,
+                    limb.PartType, limb.Mass, limb.DamageDealt,
+                    dirX, dirY,
+                    result.Value.WorldX, result.Value.WorldY,
+                    ctx.DepthLevel, result.Value.Monster.DungeonIndex,
+                    _tileSize);
+
+                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
+                    new Vector2(screenX, screenY - 20f), lifetime: 1.5f);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Shared player-attacks-corpse logic for both dungeon and arena.
+    /// In dungeon mode, destroyed corpses scatter resource chunks onto the floor.
+    /// </summary>
+    private bool TryPlayerAttackCorpseCore(double damage, in PlayerContext ctx)
+    {
+        if (_monsterService is null || damage <= 0) return false;
+
+        var result = _monsterService.TryPlayerAttackCorpse(
+            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, damage);
+        if (result is null) return false;
+
+        var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);
+
+        var text = result.Value.WasDestroyed ? "Corpse destroyed!" : $"Hit corpse! -{result.Value.Dealt:F0}";
+        _floatingTextMgr.Spawn(text, new Vector2(screenX, screenY), lifetime: 1.2f);
+
+        if (result.Value.WasDestroyed && ctx.DigState is not null)
         {
             var corpse = result.Value.Corpse;
             var rng = new System.Random();
@@ -3302,20 +3469,19 @@ public sealed class DungeonGameScene : BaseScene
 
             foreach (var chunk in corpse.ResourceChunks.Values)
             {
-                // Spread chunks randomly around the corpse position (within +-1.5 tiles)
                 var angle = rng.NextDouble() * System.Math.PI * 2.0;
                 var dist = 0.3 + rng.NextDouble() * 1.2;
                 chunk.X = result.Value.WorldX + (float)(System.Math.Cos(angle) * dist);
                 chunk.Y = result.Value.WorldY + (float)(System.Math.Sin(angle) * dist);
-                chunk.Z = playerAbsZ;
+                chunk.Z = ctx.PlayerAbsZ;
                 chunk.IsActive = true;
-                digState.ResourceChunks.Add(chunk);
+                ctx.DigState.ResourceChunks.Add(chunk);
             }
 
             if (chunkCount > 0)
             {
                 _floatingTextMgr.Spawn($"+{chunkCount} resources dropped!",
-                    new Vector2((float)screenX, (float)screenY - _tileSize * 0.5f), lifetime: 1.5f);
+                    new Vector2(screenX, screenY - _tileSize * 0.5f), lifetime: 1.5f);
             }
 
             corpse.ClearResourceChunks();

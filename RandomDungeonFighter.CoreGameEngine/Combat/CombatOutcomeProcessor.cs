@@ -53,7 +53,6 @@ public sealed class CombatOutcomeProcessor
         if (report.IsLethal)
         {
             target.IsDead = true;
-            target.IsActive = false;
             target.Health = 0f;
 
             target.DeathState = new DeathState

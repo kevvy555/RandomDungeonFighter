@@ -533,7 +533,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
                 RawDamage = effectiveDamage,
                 StrikeIntensity = effectiveDamage,
                 WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Blunt
+                WeaponType = WeaponType.Slashing
             };
 
             var report = s_pipelineService.ResolveDamage(this, packet, PipelineStepConfig.CombatDefault, s_combatRng);
@@ -552,12 +552,10 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             if (report.IsLethal && !IsDead)
             {
                 IsDead = true;
-                IsActive = false;
             }
             else if (Blood.IsLethalLoss && !IsDead)
             {
                 IsDead = true;
-                IsActive = false;
             }
 
             s_pipelineService.ReturnReport(report);
@@ -572,7 +570,6 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         if (_directHealth <= 0f)
         {
             _directHealth = 0f;
-            IsActive = false;
             IsDead = true;
         }
 

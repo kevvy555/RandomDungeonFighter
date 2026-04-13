@@ -975,9 +975,6 @@ internal sealed class DungeonTileRenderer
         if (_monsterService is null || _monsterRenderer is null)
             return;
 
-        if (!_sessionController.IsUndergroundMode)
-            return;
-
         var showBlood = _getShowBlood();
         var showCombatDebug = _getShowCombatDebug();
         var tileSize = _getTileSize();
@@ -989,13 +986,29 @@ internal sealed class DungeonTileRenderer
         var seg = _getWorld().Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
 
+        // Resolve depth level + dungeon index for filtering.
+        // Arena mode has no dig state or dungeon layout — treat as depth 0, dungeon 0.
+        int depthLevel;
+        int renderDungeonIndex;
         var digState = _sessionController.CurrentDigState;
-        if (digState?.DungeonLayout is null) return;
-        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
-        if (levelInfo is null) return;
-        var depthLevel = levelInfo.Value.Index;
-        var renderDungeonIndex = levelInfo.Value.DungeonIndex;
+        if (digState?.DungeonLayout is not null)
+        {
+            var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+            var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
+            if (levelInfo is null) return;
+            depthLevel = levelInfo.Value.Index;
+            renderDungeonIndex = levelInfo.Value.DungeonIndex;
+        }
+        else if (!_sessionController.IsUndergroundMode)
+        {
+            // Arena or flat-room mode — no dungeon hierarchy
+            depthLevel = 0;
+            renderDungeonIndex = 0;
+        }
+        else
+        {
+            return;
+        }
 
         foreach (var corpse in _monsterService.DeadMonsters)
         {

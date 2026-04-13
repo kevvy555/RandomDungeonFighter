@@ -26,6 +26,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private readonly Action _createSelectCharacter;
         private readonly Action _openSettings;
         private readonly Action _openControlTesting;
+        private readonly Action? _openArena;
         private readonly Action _quit;
         private SpriteAtlas _forgeAtlas;
 
@@ -37,7 +38,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action createSelectCharacter,
             Action openSettings,
             Action openControlTesting,
-            Action quit)
+            Action quit,
+            Action? openArena = null)
         {
             _hasSaveGame = hasSaveGame;
             _continue = continueGame;
@@ -47,6 +49,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _openSettings = openSettings;
             _openControlTesting = openControlTesting;
             _quit = quit;
+            _openArena = openArena;
         }
 
         public override void OnStart()
@@ -129,6 +132,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             controlTestingButton.OnClicked += _ => _openControlTesting();
             backgroundContainer.Add(controlTestingButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
+
+            if (_openArena is not null)
+            {
+                var arenaButton = new AtlasTextButton("Arena", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+                arenaButton.SetTextPadding(24f, 0f);
+                arenaButton.OnClicked += _ => _openArena();
+                backgroundContainer.Add(arenaButton).Center().Pad(btnPad).Fill(false);
+                backgroundContainer.Row().SetPadTop(rowGap);
+            }
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             quitButton.SetTextPadding(24f, 0f);

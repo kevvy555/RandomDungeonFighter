@@ -79,13 +79,13 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         // Fullscreen toggle state
         private bool _isFullscreenBorderless;
-        private int _windowedWidth = 1920;
-        private int _windowedHeight = 1080;
+        private int _windowedWidth = 2560;
+        private int _windowedHeight = 1440;
         private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
-            width: 1920,
-            height: 1080,
+            width: 2560,
+            height: 1440,
             isFullScreen: false,
             windowTitle: "Random Dungeon Fighter",
             contentDirectory: "Content"
@@ -177,8 +177,6 @@ namespace RandomDungeonFighter.GraphicsEngine
 
             Window.AllowUserResizing = true;
             IsMouseVisible = true;
-
-            SetBorderlessFullscreen(true);
             GoToMainMenu();
         }
 
@@ -193,8 +191,30 @@ namespace RandomDungeonFighter.GraphicsEngine
                 createSelectCharacter: OnCreateSelectCharacter,
                 openSettings: OnOpenSettings,
                 openControlTesting: OnOpenControlTesting,
-                quit: Exit
+                quit: Exit,
+                openArena: GoToArenaSetup
             );
+        }
+
+        private void GoToArenaSetup()
+        {
+            Scene = new ArenaSetupScene(
+                onFight: config => GoToArenaFight(config),
+                onCancel: GoToMainMenu);
+        }
+
+        private void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)
+        {
+            var scene = DungeonGameScene.CreateForArena(
+                config,
+                _characterService,
+                _definitionStore,
+                _derivedStatsService,
+                _gameSettings,
+                onReturnToSetup: GoToArenaSetup,
+                onBackToMenu: GoToMainMenu);
+
+            Scene = scene;
         }
 
         protected override void Update(GameTime gameTime)
