@@ -68,11 +68,35 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             _parts.Clear();
             _parts.AddRange(_storage.Load());
 
-            if (_parts.Count == 0)
+            if (_parts.Count == 0 || HasStaleFinishingPartTypes())
             {
+                _parts.Clear();
                 InitializeSampleParts();
                 Persist();
             }
+        }
+
+        /// <summary>
+        /// Detects stale/migrated JSON where finishing parts were saved with a null
+        /// CombatDamageType (which <see cref="PartLibraryStorage"/> silently maps to Blunt).
+        /// Blade and spear-point finishing parts must never be Blunt — if any of the known
+        /// blade/piercing IDs resolve to Blunt the JSON was written by an old schema and
+        /// must be re-seeded from the hardcoded defaults.
+        /// </summary>
+        private bool HasStaleFinishingPartTypes()
+        {
+            // These finishing part IDs must never be Blunt by design.
+            // If any of them are Blunt the JSON is from a pre-CombatDamageType schema.
+            var mustBeNonBlunt = new HashSet<string>
+            {
+                "finish_blade_short",
+                "finish_blade_long",
+                "finish_axe_head",
+                "finish_spear_point"
+            };
+
+            return _parts.Any(p => mustBeNonBlunt.Contains(p.Id.Value)
+                                   && p.CombatDamageType == WeaponType.Blunt);
         }
 
         private void Persist()
@@ -221,7 +245,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 60,
                 majorAnchors: 0,
                 augmentAnchors: 1,
-                depth: 5));
+                depth: 5,
+                thickness: 0.3));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_helmet",
@@ -231,7 +256,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 30,
                 majorAnchors: 0,
                 augmentAnchors: 1,
-                depth: 25));
+                depth: 25,
+                thickness: 0.25));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_pauldron",
@@ -241,7 +267,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 20,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 8));
+                depth: 8,
+                thickness: 0.2));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_gauntlet",
@@ -251,7 +278,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 20,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 10));
+                depth: 10,
+                thickness: 0.15));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_greave",
@@ -261,7 +289,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 40,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 8));
+                depth: 8,
+                thickness: 0.2));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_boot",
@@ -271,7 +300,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 15,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 25));
+                depth: 25,
+                thickness: 0.15));
         }
 
         private static readonly IReadOnlySet<MaterialCategory> StructuralMaterials =
@@ -291,7 +321,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             int augmentAnchors,
             double depth = 1.0,
             WeaponType combatDamageType = WeaponType.Blunt,
-            double contactWeight = 0.2)
+            double contactWeight = 0.2,
+            double thickness = 0.0)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -342,7 +373,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultSprite: null,
                 AllowedMaterialCategories: allowedCategories,
                 CombatDamageType: combatDamageType,
-                ContactWeight: contactWeight);
+                ContactWeight: contactWeight,
+                Thickness: thickness);
         }
     }
 }

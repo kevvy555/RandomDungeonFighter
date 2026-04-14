@@ -112,18 +112,21 @@ public sealed class CombatLogger
             AttackerName = source.AttackerName,
             DefenderId = target.Target.Id.ToString(),
             DefenderName = target.Target.Name,
-            DamageAfterArmour = report.DamageAfterArmour,
+            DamageAfterArmour = System.Math.Round(report.DamageAfterArmour, 4),
             WoundSeverity = report.WoundSeverityResult.ToString(),
             PenetrationDepth = report.PenetrationDepthResult.ToString(),
             IsLethal = report.IsLethal,
-            BleedRateChange = report.BleedRateChange
+            BleedRateChange = System.Math.Round(report.BleedRateChange, 4)
         };
 
         // Hit location
         if (report.HitBodyPart is not null)
         {
-            entry.HitBodyPartName = report.HitBodyPart.PartType.ToString();
             entry.HitBodyPartType = report.HitBodyPart.PartType.ToString();
+            // Use the organ's named type for organs (e.g. "Heart"), PartType for external parts
+            entry.HitBodyPartName = !string.IsNullOrEmpty(report.HitBodyPart.OrganType)
+                ? report.HitBodyPart.OrganType
+                : report.HitBodyPart.PartType.ToString();
         }
 
         // Organs hit

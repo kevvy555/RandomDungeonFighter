@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 {
@@ -131,7 +132,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.4,
                     Stability: 60.0,
                     InherentEssence: 5.0),
-                IconPath: "05_Iron_Ingot"));
+                IconPath: "05_Iron_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_steel"),
@@ -146,7 +150,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.3,
                     Stability: 70.0,
                     InherentEssence: 3.0),
-                IconPath: "07_Steel_Ingot"));
+                IconPath: "07_Steel_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_mithril"),
@@ -161,7 +168,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.9,
                     Stability: 80.0,
                     InherentEssence: 25.0),
-                IconPath: "Mithril"));
+                IconPath: "Mithril",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             // Organic
             _materials.Add(new MaterialDef(
@@ -194,6 +204,25 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     InherentEssence: 10.0),
                 IconPath: "AshWood"));
 
+            // Cloth (wear-layer material — LightLayer, slot cost 1)
+            _materials.Add(new MaterialDef(
+                Id: new DefinitionId("mat_cloth"),
+                DisplayName: "Cloth",
+                Category: MaterialCategory.Organic,
+                BaseProps: new MaterialProps(
+                    Density: 0.3,
+                    StructuralStrength: 0.05,
+                    Durability: 0.3,
+                    Flexibility: 0.95,
+                    MagicalAffinity: 0.05,
+                    MagicalConductivity: 0.05,
+                    Stability: 20.0,
+                    InherentEssence: 1.0),
+                IconPath: "Leather",
+                CategoryGroup: MaterialCategoryGroup.LightLayer,
+                SlotsConsumed: 1,
+                LayerOrder: 1));
+
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_leather"),
                 DisplayName: "Leather",
@@ -207,7 +236,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.1,
                     Stability: 35.0,
                     InherentEssence: 2.0),
-                IconPath: "Leather"));
+                IconPath: "Leather",
+                CategoryGroup: MaterialCategoryGroup.MediumLayer,
+                SlotsConsumed: 2,
+                LayerOrder: 2));
 
             // Exotic
             _materials.Add(new MaterialDef(
@@ -452,7 +484,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.35,
                     Stability: 58.0,
                     InherentEssence: 4.0),
-                IconPath: "05_Iron_Ingot"));
+                IconPath: "05_Iron_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_silver"),
@@ -467,7 +502,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.8,
                     Stability: 52.0,
                     InherentEssence: 15.0),
-                IconPath: "05_Iron_Ingot"));
+                IconPath: "05_Iron_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_platinum"),
@@ -482,7 +520,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.6,
                     Stability: 72.0,
                     InherentEssence: 30.0),
-                IconPath: "05_Iron_Ingot"));
+                IconPath: "05_Iron_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_orichalcum"),
@@ -512,7 +553,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.25,
                     Stability: 78.0,
                     InherentEssence: 8.0),
-                IconPath: "07_Steel_Ingot"));
+                IconPath: "07_Steel_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             _materials.Add(new MaterialDef(
                 Id: new DefinitionId("mat_tin"),
@@ -527,7 +571,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     MagicalConductivity: 0.2,
                     Stability: 40.0,
                     InherentEssence: 3.0),
-                IconPath: "05_Iron_Ingot"));
+                IconPath: "05_Iron_Ingot",
+                CategoryGroup: MaterialCategoryGroup.HeavyLayer,
+                SlotsConsumed: 3,
+                LayerOrder: 3));
 
             // New Wood Materials
             _materials.Add(new MaterialDef(

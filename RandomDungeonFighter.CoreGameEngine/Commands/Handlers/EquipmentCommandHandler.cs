@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -18,6 +19,8 @@ public sealed class EquipmentCommandHandler
     private readonly Func<EntityId, Character?> _resolveCharacter;
     private readonly EquipService _equipService = new();
     private readonly Func<string, SpeciesDefinition?>? _resolveSpecies;
+    private readonly ArmourCoverageBuilder? _armourCoverageBuilder;
+    private readonly Func<EntityId, ItemInstance?>? _resolveItem;
 
     public EquipmentCommandHandler(Func<EntityId, Character?> resolveCharacter)
     {
@@ -30,6 +33,18 @@ public sealed class EquipmentCommandHandler
     {
         _resolveCharacter = resolveCharacter;
         _resolveSpecies = resolveSpecies;
+    }
+
+    public EquipmentCommandHandler(
+        Func<EntityId, Character?> resolveCharacter,
+        Func<string, SpeciesDefinition?>? resolveSpecies,
+        ArmourCoverageBuilder? armourCoverageBuilder,
+        Func<EntityId, ItemInstance?>? resolveItem)
+    {
+        _resolveCharacter = resolveCharacter;
+        _resolveSpecies = resolveSpecies;
+        _armourCoverageBuilder = armourCoverageBuilder;
+        _resolveItem = resolveItem;
     }
 
     public EquipmentCommandResult HandleEquip(EquipItemCommand cmd)
@@ -54,6 +69,13 @@ public sealed class EquipmentCommandHandler
                 cmd.ItemPartId ?? cmd.ItemId,
                 cmd.MaterialCategory ?? string.Empty,
                 capabilities);
+
+            if (result.Success && _armourCoverageBuilder != null && _resolveItem != null)
+            {
+                var item = _resolveItem(cmd.ItemId);
+                if (item is { IsWearable: true })
+                    _armourCoverageBuilder.BuildCoverage(item, bodyPart);
+            }
 
             return new EquipmentCommandResult(result.Success, result.Reason);
         }

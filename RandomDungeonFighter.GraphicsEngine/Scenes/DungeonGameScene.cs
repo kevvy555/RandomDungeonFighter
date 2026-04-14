@@ -165,6 +165,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private Texture2D? _doorOpenTex;
     private Texture2D? _playerTex; // legacy fallback for remote players
     private Rendering.CharacterBodyRenderer? _bodyRenderer;
+    private Rendering.CreatureLimbRenderer? _playerLimbRenderer;
     private Texture2D? _grassTex;
     private Texture2D? _snowTex;
     private Texture2D? _stairsTex;
@@ -249,6 +250,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private CheckBox? _debugErrorCheck;
     private CheckBox? _debugCellCheck;
     private readonly Label?[] _debugLogLabels = new Label?[50];
+    private Rendering.DebugTransparencyPanel? _debugTransparencyPanel;
 
     private (int X, int Y)? _hoverTile;
     private bool _contentLoaded;
@@ -384,7 +386,8 @@ public sealed partial class DungeonGameScene : BaseScene
             var damageReportPool = new DamageReportPool();
             var damagePipelineService = new DamagePipelineService(
                 hitLocationService, woundService, injuryEffectService,
-                injuryDefService, criticalInjuryService, speciesDefService, damageReportPool);
+                injuryDefService, criticalInjuryService, speciesDefService, damageReportPool,
+                _characterService.ItemStorage);
             var severanceService = new SeveranceService(equipService);
             var combatOutcomeProcessor = new CombatOutcomeProcessor(severanceService, equipService);
             _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
@@ -402,6 +405,12 @@ public sealed partial class DungeonGameScene : BaseScene
             if (_audioSettings is not null)
                 _scrapCleanupService = new ScrapCleanupService(_gameTimeService, _audioSettings);
 
+            // Build an attack builder so monsters use their actual weapon type (not hardcoded Blunt).
+            // Requires DerivedStatsService — gracefully degrades to null (Blunt fallback) if unavailable.
+            var attackBuilder = _derivedStatsService is not null
+                ? new CombatAttackBuilder(new CombatContactPartSelector(), _derivedStatsService)
+                : null;
+
             _monsterService = new MonsterService(
                 speciesStore, definitionStore, Environment.TickCount,
                 _characterService.ItemStorage, equipService,
@@ -409,7 +418,8 @@ public sealed partial class DungeonGameScene : BaseScene
                 maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
                 baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
                 maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0,
-                combatService: _combatService);
+                combatService: _combatService,
+                attackBuilder: attackBuilder);
             _monsterRenderer = new MonsterRenderer();
         }
 
@@ -675,6 +685,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // Update character body walk animation
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
+        _playerLimbRenderer?.Update(Time.DeltaTime, isMoving);
 
         // Dismiss surface dungeon info panel when the player starts moving
         if (isMoving && _sessionController.IsSurfaceMode)
@@ -748,6 +759,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
+        _debugTransparencyPanel?.UpdateVisibility();
         _severedLimbMgr.Update(Time.DeltaTime);
 
         if (_completionOverlayTimer > 0f)
@@ -762,6 +774,8 @@ public sealed partial class DungeonGameScene : BaseScene
     {
         if (keyboard.IsKeyDown(Keys.F10) && _prevKeyboard.IsKeyUp(Keys.F10))
             _useGameGraphics = !_useGameGraphics;
+        if (keyboard.IsKeyDown(Keys.F11) && _prevKeyboard.IsKeyUp(Keys.F11))
+            RenderModeState.IsDebugMode = !RenderModeState.IsDebugMode;
         if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
             _showTileCoords = !_showTileCoords;
         if (keyboard.IsKeyDown(Keys.OemPlus) && _prevKeyboard.IsKeyUp(Keys.OemPlus))
@@ -1777,6 +1791,10 @@ public sealed partial class DungeonGameScene : BaseScene
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
 
+        // ===== DEBUG TRANSPARENCY PANEL (hidden, shown only in debug body mode) =====
+        _debugTransparencyPanel = new Rendering.DebugTransparencyPanel();
+        _debugTransparencyPanel.AddToStage(_hudStage!, checkBoxStyle);
+
         // ===== INVENTORY POPUP (hidden by default, toggled with I key) =====
         _inventoryPopup = new InventoryPopupPanel(
             _characterService,
@@ -2345,6 +2363,18 @@ public sealed partial class DungeonGameScene : BaseScene
             _bodyRenderer.TryLoad(TryLoadTexture);
         }
 
+        // Initialise per-limb renderer for the player character
+        if (_playerLimbRenderer is null && _px is not null)
+        {
+            _playerLimbRenderer = new Rendering.CreatureLimbRenderer(_px);
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null)
+            {
+                var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+                _playerLimbRenderer.LoadSpeciesTextures(speciesId, TryLoadTexture);
+            }
+        }
+
         // Initialise monster renderer (load species sprites)
         if (_monsterRenderer is not null && _px is not null)
         {
@@ -2360,7 +2390,12 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Initialise severed limb projectile manager
         _severedLimbMgr.Init(_px);
-        _severedLimbMgr.LoadTextures(TryLoadTexture);
+        _severedLimbMgr.LoadTextures(TryLoadTexture); // default Orc fallback
+        if (_monsterService is not null)
+        {
+            foreach (var m in _monsterService.Monsters)
+                _severedLimbMgr.LoadTextures(TryLoadTexture, m.SpeciesId);
+        }
         _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass) =>
         {
             _droppedLimbs.Add(new DroppedLimb
@@ -2417,7 +2452,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _tileRenderer.SetTextures(
             _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
-            _dungeonTextures, _monsterRenderer, _bodyRenderer);
+            _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
 
         _contentLoaded = true;
     }
@@ -3143,6 +3178,10 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         // Update monster renderer animations
+        if (_monsterRenderer is not null)
+            _monsterRenderer.TransparentPartTypes = _debugTransparencyPanel?.TransparentTypes;
+        if (_tileRenderer is not null)
+            _tileRenderer.TransparentPartTypes = _debugTransparencyPanel?.TransparentTypes;
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
         // Tick down per-monster swing timers
@@ -3465,7 +3504,8 @@ public sealed partial class DungeonGameScene : BaseScene
                     dirX, dirY,
                     result.Value.WorldX, result.Value.WorldY,
                     ctx.DepthLevel, result.Value.Monster.DungeonIndex,
-                    _tileSize);
+                    _tileSize,
+                    limb.SpeciesId);
 
                 _floatingTextMgr.Spawn($"{limb.PartType} severed!",
                     new Vector2(screenX, screenY - 20f), lifetime: 1.5f);

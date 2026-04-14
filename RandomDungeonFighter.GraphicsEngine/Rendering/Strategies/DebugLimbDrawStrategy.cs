@@ -1,0 +1,170 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
+
+namespace RandomDungeonFighter.GraphicsEngine.Rendering.Strategies;
+
+/// <summary>
+/// Draws body parts as coloured debug shapes: light pink fill with dark red outlines.
+/// Head = ellipse, all other external parts = rounded rectangles.
+/// Organs = ellipses with distinct per-organ colours.
+/// Equipment = grey rounded rectangles.
+/// </summary>
+internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
+{
+    // ── External part colours ────────────────────────────────────────
+    private static readonly Color FillColor = new(255, 200, 200);
+    private static readonly Color OutlineColor = new(180, 40, 40);
+    private const int OutlineWidth = 2;
+
+    // ── Equipment colours ────────────────────────────────────────────
+    private static readonly Color EquipmentFill = new(160, 160, 160, 180);
+    private static readonly Color EquipmentOutline = new(80, 80, 80);
+    private const int EquipmentOutlineWidth = 1;
+
+    // ── Organ colours ────────────────────────────────────────────────
+    private static readonly Color OrganOutline = new(100, 60, 60);
+    private const int OrganOutlineWidth = 1;
+
+    private readonly Texture2D _pixel;
+
+    public DebugLimbDrawStrategy(Texture2D pixel)
+    {
+        _pixel = pixel ?? throw new ArgumentNullException(nameof(pixel));
+    }
+
+    public void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+    {
+        int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
+        var fill = FillColor with { A = (byte)alpha };
+
+        if (entry.Part.PartType == BodyPartType.Head)
+        {
+            DrawEllipse(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth);
+        }
+        else
+        {
+            DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth);
+        }
+    }
+
+    public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+    {
+        int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
+        var fill = GetOrganColor(entry.Part.PartType) with { A = (byte)alpha };
+
+        DrawEllipse(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OrganOutline, OrganOutlineWidth);
+    }
+
+    public void DrawEquipment(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
+        float pixelWidth, float pixelHeight, float totalRotation, WornItemEntry item)
+    {
+        DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, EquipmentFill, EquipmentOutline, EquipmentOutlineWidth);
+    }
+
+    // ── Shape drawing helpers ─────────────────────────────────────────
+
+    private void DrawRoundedRect(SpriteBatch sb, Vector2 centre, float width, float height,
+        float rotation, Color fill, Color outline, int outlineThickness)
+    {
+        // Ensure minimum visible size.
+        width = Math.Max(width, 2f);
+        height = Math.Max(height, 2f);
+
+        var origin = new Vector2(0.5f, 0.5f);
+        var destRect = new Rectangle(
+            (int)centre.X, (int)centre.Y,
+            (int)width, (int)height);
+
+        // Fill (the 1px texture scaled to size approximates a rounded rect at small sizes).
+        sb.Draw(_pixel, destRect, null, fill, rotation, origin, SpriteEffects.None, 0f);
+
+        // Outline: draw 4 edges as thin rectangles.
+        DrawOutlineEdges(sb, centre, width, height, rotation, outline, outlineThickness);
+    }
+
+    private void DrawEllipse(SpriteBatch sb, Vector2 centre, float width, float height,
+        float rotation, Color fill, Color outline, int outlineThickness)
+    {
+        width = Math.Max(width, 2f);
+        height = Math.Max(height, 2f);
+
+        // Approximate ellipse: draw the fill as a scaled pixel (same as rounded rect for now).
+        // For a true ellipse we'd need a procedural texture - using the same approach as
+        // the rest of the debug renderer for consistency.
+        var origin = new Vector2(0.5f, 0.5f);
+        var destRect = new Rectangle(
+            (int)centre.X, (int)centre.Y,
+            (int)width, (int)height);
+
+        sb.Draw(_pixel, destRect, null, fill, rotation, origin, SpriteEffects.None, 0f);
+        DrawOutlineEdges(sb, centre, width, height, rotation, outline, outlineThickness);
+    }
+
+    private void DrawOutlineEdges(SpriteBatch sb, Vector2 centre, float width, float height,
+        float rotation, Color colour, int thickness)
+    {
+        float hw = width / 2f;
+        float hh = height / 2f;
+        float cos = MathF.Cos(rotation);
+        float sin = MathF.Sin(rotation);
+
+        // Top edge
+        DrawLine(sb,
+            centre + Rotate(-hw, -hh, cos, sin),
+            centre + Rotate(hw, -hh, cos, sin),
+            colour, thickness);
+        // Bottom edge
+        DrawLine(sb,
+            centre + Rotate(-hw, hh, cos, sin),
+            centre + Rotate(hw, hh, cos, sin),
+            colour, thickness);
+        // Left edge
+        DrawLine(sb,
+            centre + Rotate(-hw, -hh, cos, sin),
+            centre + Rotate(-hw, hh, cos, sin),
+            colour, thickness);
+        // Right edge
+        DrawLine(sb,
+            centre + Rotate(hw, -hh, cos, sin),
+            centre + Rotate(hw, hh, cos, sin),
+            colour, thickness);
+    }
+
+    private void DrawLine(SpriteBatch sb, Vector2 start, Vector2 end, Color colour, int thickness)
+    {
+        var diff = end - start;
+        float length = diff.Length();
+        if (length < 0.5f) return;
+
+        float angle = MathF.Atan2(diff.Y, diff.X);
+        sb.Draw(_pixel,
+            new Rectangle((int)start.X, (int)start.Y, (int)length, thickness),
+            null, colour, angle, Vector2.Zero, SpriteEffects.None, 0f);
+    }
+
+    private static Vector2 Rotate(float x, float y, float cos, float sin)
+    {
+        return new Vector2(x * cos - y * sin, x * sin + y * cos);
+    }
+
+    private static Color GetOrganColor(BodyPartType organType)
+    {
+        return organType switch
+        {
+            BodyPartType.Brain => new Color(220, 180, 220),
+            BodyPartType.Heart => new Color(220, 100, 100),
+            BodyPartType.Lung => new Color(180, 200, 220),
+            BodyPartType.Liver => new Color(160, 120, 80),
+            BodyPartType.Kidney => new Color(180, 140, 100),
+            BodyPartType.Stomach => new Color(200, 200, 160),
+            BodyPartType.Eye => new Color(240, 240, 220),
+            _ => new Color(200, 180, 180),
+        };
+    }
+}

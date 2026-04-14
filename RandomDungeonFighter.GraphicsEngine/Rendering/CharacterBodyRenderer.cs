@@ -14,6 +14,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 /// Always faces forward; the whole assembly rotates to match the facing direction.
 /// The equipped weapon attaches to the left arm.
 /// </summary>
+/// <remarks>
+/// <b>Deprecated</b>: Use <see cref="CreatureLimbRenderer"/> for all new creature rendering.
+/// This class is retained as a legacy fallback during migration.
+/// </remarks>
+[Obsolete("Use CreatureLimbRenderer instead. Retained as legacy fallback.")]
 public sealed class CharacterBodyRenderer
 {
     // ── Textures ──
@@ -200,12 +205,21 @@ public sealed class CharacterBodyRenderer
         _rightFootRestOffset = new Vector2(footXOff, 0.05f);
     }
 
-    /// <summary>
-    /// Maps <see cref="BodyPartType"/> to its current wound tint colour.
-    /// Populated by <see cref="SetWoundTints"/> from body-part wound data.
-    /// Empty when no wound data has been supplied.
-    /// </summary>
-    private readonly Dictionary<BodyPartType, Color> _woundTints = new();
+    // ── Wound state per visual group ────────────────────────────────────
+    // Populated by SetWoundState() from body-part wound counts.
+    // Each entry aggregates wound counts for a visual group (Head, UpperArm, Foot).
+    private readonly Dictionary<BodyPartType, WoundDrawData> _woundData = new();
+    private readonly HashSet<BodyPartType> _severedParts = new();
+    private readonly WoundLineRenderer _woundLineRenderer = new();
+
+    /// <summary>Per-visual-group wound counts and a deterministic seed for line placement.</summary>
+    private struct WoundDrawData
+    {
+        public int ScratchCount;
+        public int CutCount;
+        public int DeepWoundCount;
+        public int Seed;
+    }
 
     /// <summary>
     /// Attempts to load all body part textures. Call once during content loading.
@@ -277,36 +291,65 @@ public sealed class CharacterBodyRenderer
     }
 
     /// <summary>
-    /// Updates wound tint colours from the creature's current body-part wound state.
-    /// Call each frame (or when wounds change) so damaged parts render with a red overlay.
+    /// Updates wound state from the creature's current body-part wound counts.
+    /// Call each frame (or when wounds change) so damaged parts render with wound lines
+    /// and severed parts are hidden.
     /// </summary>
     /// <param name="bodyParts">Creature's body parts with current wound state.</param>
-    public void SetWoundTints(IReadOnlyList<BodyPartComponent> bodyParts)
+    public void SetWoundState(IReadOnlyList<BodyPartComponent> bodyParts)
     {
-        _woundTints.Clear();
+        _woundData.Clear();
+        _severedParts.Clear();
+
         foreach (var part in bodyParts)
         {
-            if (part.CurrentWound == WoundSeverity.None)
+            var visualGroup = ToVisualGroup(part.PartType);
+
+            if (part.IsSevered)
+            {
+                _severedParts.Add(visualGroup);
+                continue;
+            }
+
+            var totalScratches = part.ScratchCount;
+            var totalCuts = part.CutCount + part.BluntCutCount;
+            var totalDeep = part.DeepWoundCount + part.BluntDeepWoundCount;
+
+            if (totalScratches <= 0 && totalCuts <= 0 && totalDeep <= 0)
                 continue;
 
-            var tint = WoundTintFor(part.CurrentWound);
-            // First wound per part type wins (multiple arms → worst-case would need per-instance,
-            // but for MVP the type-level tint is sufficient)
-            if (!_woundTints.ContainsKey(part.PartType))
-                _woundTints[part.PartType] = tint;
+            if (_woundData.TryGetValue(visualGroup, out var existing))
+            {
+                existing.ScratchCount += totalScratches;
+                existing.CutCount += totalCuts;
+                existing.DeepWoundCount += totalDeep;
+                _woundData[visualGroup] = existing;
+            }
+            else
+            {
+                _woundData[visualGroup] = new WoundDrawData
+                {
+                    ScratchCount = totalScratches,
+                    CutCount = totalCuts,
+                    DeepWoundCount = totalDeep,
+                    Seed = part.ComponentId.GetHashCode()
+                };
+            }
         }
     }
 
     /// <summary>
-    /// Returns the tint colour for a given wound severity.
-    /// Scratches are a faint red, cuts medium, deep wounds strong red.
+    /// Maps detailed body part types to the visual groups used by the 7-slot renderer.
+    /// Arms (upper, lower, hand, finger) all map to UpperArm.
+    /// Legs (upper, lower, foot, toe) all map to Foot.
+    /// Head, ears, eyes, nose all map to Head.
     /// </summary>
-    private static Color WoundTintFor(WoundSeverity severity) => severity switch
+    private static BodyPartType ToVisualGroup(BodyPartType partType) => partType switch
     {
-        WoundSeverity.Scratch   => new Color(255, 200, 200, 255), // faint red tint
-        WoundSeverity.Cut       => new Color(255, 120, 120, 255), // medium red tint
-        WoundSeverity.DeepWound => new Color(255, 60, 60, 255),   // strong red tint
-        _                       => Color.White
+        BodyPartType.Head or BodyPartType.Ear or BodyPartType.Eye or BodyPartType.Nose => BodyPartType.Head,
+        BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger => BodyPartType.UpperArm,
+        BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe => BodyPartType.Foot,
+        _ => partType
     };
 
     /// <summary>
@@ -356,6 +399,10 @@ public sealed class CharacterBodyRenderer
         Texture2D? fallbackPixel,
         float jumpProgress = 0f)
     {
+        // Lazily initialise the wound line renderer with the pixel texture
+        if (fallbackPixel is not null)
+            _woundLineRenderer.Init(fallbackPixel);
+
         if (!IsLoaded)
         {
             // Fallback: draw an orange rectangle like the old code
@@ -413,64 +460,100 @@ public sealed class CharacterBodyRenderer
         var leftFootSize  = sinT >= 0f ? _frontFootSize : _rearFootSize;
         var rightFootSize = sinT >= 0f ? _rearFootSize  : _frontFootSize;
 
-        // Wound tint lookups for each part type (defaults to White when no wound)
-        var footTint = GetTint(BodyPartType.Foot);
-        var armTint = GetTint(BodyPartType.UpperArm);
-        var headTint = GetTint(BodyPartType.Head);
+        var feetSevered = _severedParts.Contains(BodyPartType.Foot);
+        var armsSevered = _severedParts.Contains(BodyPartType.UpperArm);
+        var headSevered = _severedParts.Contains(BodyPartType.Head);
 
         // Draw order (bottom to top):
         // 1. The foot that is behind (rear) drawn first
         // 2. The foot that is in front drawn on top
         // 3. Arms (+ weapon on left arm)
         // 4. Head and shoulders (always on top)
+        // Severed parts are skipped entirely.
 
-        // Rear foot drawn first (behind everything)
-        var leftIsForward = sinT >= 0f;
-        if (!leftIsForward)
+        // ── Feet ──
+        if (!feetSevered)
         {
-            DrawPart(sb, leftFootTex, centre, bodySize, _leftFootRestOffset,
-                new Vector2(0f, leftFootStride), leftFootSwing, facingRot, leftFootSize, footTint);
-            DrawPart(sb, rightFootTex, centre, bodySize, _rightFootRestOffset,
-                new Vector2(0f, rightFootStride), rightFootSwing, facingRot, rightFootSize, footTint);
+            var leftIsForward = sinT >= 0f;
+            if (!leftIsForward)
+            {
+                DrawPartWithWounds(sb, leftFootTex, centre, bodySize, _leftFootRestOffset,
+                    new Vector2(0f, leftFootStride), leftFootSwing, facingRot, leftFootSize, BodyPartType.Foot);
+                DrawPartWithWounds(sb, rightFootTex, centre, bodySize, _rightFootRestOffset,
+                    new Vector2(0f, rightFootStride), rightFootSwing, facingRot, rightFootSize, BodyPartType.Foot);
+            }
+            else
+            {
+                DrawPartWithWounds(sb, rightFootTex, centre, bodySize, _rightFootRestOffset,
+                    new Vector2(0f, rightFootStride), rightFootSwing, facingRot, rightFootSize, BodyPartType.Foot);
+                DrawPartWithWounds(sb, leftFootTex, centre, bodySize, _leftFootRestOffset,
+                    new Vector2(0f, leftFootStride), leftFootSwing, facingRot, leftFootSize, BodyPartType.Foot);
+            }
         }
-        else
+
+        // ── Arms ──
+        if (!armsSevered)
         {
-            DrawPart(sb, rightFootTex, centre, bodySize, _rightFootRestOffset,
-                new Vector2(0f, rightFootStride), rightFootSwing, facingRot, rightFootSize, footTint);
-            DrawPart(sb, leftFootTex, centre, bodySize, _leftFootRestOffset,
-                new Vector2(0f, leftFootStride), leftFootSwing, facingRot, leftFootSize, footTint);
-        }
+            // Right arm (no weapon)
+            DrawPartWithWounds(sb, _frontRightArm, centre, bodySize, _rightArmOffset,
+                new Vector2(0f, rightArmStride), rightArmSwing,
+                facingRot, _armSize, BodyPartType.UpperArm);
 
-        // Right arm (no weapon)
-        DrawPart(sb, _frontRightArm, centre, bodySize, _rightArmOffset,
-            new Vector2(0f, rightArmStride), rightArmSwing,
-            facingRot, _armSize, armTint);
-
-        // Left arm (weapon arm) — swings with the weapon during attack
-        var leftArmTotalSwing = leftArmSwing + swingRotation;
-        DrawPart(sb, _frontLeftArm, centre, bodySize, _leftArmOffset,
-            new Vector2(0f, leftArmStride), leftArmTotalSwing,
-            facingRot, _armSize, armTint);
-
-        // Weapon attached to left arm
-        if (weaponTex is not null)
-        {
-            DrawWeapon(sb, weaponTex, centre, bodySize, _leftArmOffset,
+            // Left arm (weapon arm) — swings with the weapon during attack
+            var leftArmTotalSwing = leftArmSwing + swingRotation;
+            DrawPartWithWounds(sb, _frontLeftArm, centre, bodySize, _leftArmOffset,
                 new Vector2(0f, leftArmStride), leftArmTotalSwing,
-                facingRot, weaponScale, swingRotation);
+                facingRot, _armSize, BodyPartType.UpperArm);
+
+            // Weapon attached to left arm
+            if (weaponTex is not null)
+            {
+                DrawWeapon(sb, weaponTex, centre, bodySize, _leftArmOffset,
+                    new Vector2(0f, leftArmStride), leftArmTotalSwing,
+                    facingRot, weaponScale, swingRotation);
+            }
         }
 
-        // Head and shoulders (on top, with body twist)
-        DrawPart(sb, _headAndShoulders, centre, bodySize, Vector2.Zero,
-            Vector2.Zero, bodyTwist,
-            facingRot, new Vector2(1f, _bodyAspect), headTint);
+        // ── Head and shoulders (on top, with body twist) ──
+        if (!headSevered)
+        {
+            DrawPartWithWounds(sb, _headAndShoulders, centre, bodySize, Vector2.Zero,
+                Vector2.Zero, bodyTwist,
+                facingRot, new Vector2(1f, _bodyAspect), BodyPartType.Head);
+        }
     }
 
     /// <summary>
-    /// Returns the wound tint for the given part type, or <see cref="Color.White"/> when unwounded.
+    /// Draws a body part and overlays wound lines if the visual group has wound data.
     /// </summary>
-    private Color GetTint(BodyPartType partType)
-        => _woundTints.TryGetValue(partType, out var tint) ? tint : Color.White;
+    private void DrawPartWithWounds(
+        SpriteBatch sb,
+        Texture2D? tex,
+        Vector2 centre,
+        float bodySize,
+        Vector2 restOffset,
+        Vector2 animOffset,
+        float animRotation,
+        float facingRot,
+        Vector2 normSize,
+        BodyPartType visualGroup)
+    {
+        DrawPart(sb, tex, centre, bodySize, restOffset, animOffset, animRotation, facingRot, normSize, Color.White);
+
+        if (_woundData.TryGetValue(visualGroup, out var wounds))
+        {
+            // Compute part screen position and size (same math as DrawPart)
+            var localOffset = (restOffset + animOffset) * bodySize;
+            var rotatedOffset = RotateVector(localOffset, facingRot);
+            var pos = centre + rotatedOffset;
+            var pw = bodySize * normSize.X;
+            var ph = bodySize * normSize.Y;
+            var totalRot = facingRot + animRotation;
+
+            _woundLineRenderer.DrawWoundLines(sb, pos, pw, ph, totalRot,
+                wounds.ScratchCount, wounds.CutCount, wounds.DeepWoundCount, wounds.Seed);
+        }
+    }
 
     /// <summary>
     /// Draws a single body part at its animated position.

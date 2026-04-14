@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Body;
@@ -46,7 +47,7 @@ public sealed class HitLocationService
         for (var i = 0; i < target.BodyParts.Count; i++)
         {
             var part = target.BodyParts[i];
-            if (part.IsSevered || !IsInZone(part.PartType, zone))
+            if (part.IsSevered || part.IsOrgan || !IsInZone(part.PartType, zone))
             {
                 weights[i] = 0.0;
                 continue;
@@ -57,9 +58,16 @@ public sealed class HitLocationService
             totalWeight += weights[i];
         }
 
-        // If no parts matched the zone, fall back to any part
+        // If no parts matched the zone, fall back to any non-organ, non-severed part
         if (totalWeight <= 0.0)
-            return target.BodyParts[rng.Next(target.BodyParts.Count)];
+        {
+            var eligible = target.BodyParts
+                .Where(p => !p.IsSevered && !p.IsOrgan)
+                .ToList();
+            return eligible.Count > 0
+                ? eligible[rng.Next(eligible.Count)]
+                : null;
+        }
 
         // Weighted random selection
         var roll = rng.NextDouble() * totalWeight;

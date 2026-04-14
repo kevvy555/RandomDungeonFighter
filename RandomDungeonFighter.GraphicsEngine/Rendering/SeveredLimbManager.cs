@@ -68,6 +68,9 @@ internal struct SeveredLimbProjectile
 
     /// <summary>Dungeon index of the monster.</summary>
     public int DungeonIndex;
+
+    /// <summary>Species identifier for per-species texture lookup.</summary>
+    public string SpeciesId;
 }
 
 /// <summary>
@@ -77,7 +80,8 @@ internal struct SeveredLimbProjectile
 internal sealed class SeveredLimbManager
 {
     private readonly List<SeveredLimbProjectile> _projectiles = new();
-    private readonly Dictionary<BodyPartType, Texture2D?> _limbTextures = new();
+    private readonly Dictionary<(string speciesId, BodyPartType partType), Texture2D?> _limbTextures = new();
+    private readonly HashSet<string> _loadedSpecies = new();
     private Texture2D? _pixel;
 
     /// <summary>Gravity acceleration in pixels/sec^2 for the simulated Z axis.</summary>
@@ -99,13 +103,20 @@ internal sealed class SeveredLimbManager
     public IReadOnlyList<SeveredLimbProjectile> Projectiles => _projectiles;
 
     /// <summary>
-    /// Gets the loaded texture for a given body part type, or null if not loaded.
+    /// Gets the loaded texture for a given body part type and species, or null if not loaded.
     /// Used by the scene to assign textures to landed limb floor items.
     /// </summary>
-    public Texture2D? GetTexture(BodyPartType partType)
+    public Texture2D? GetTexture(BodyPartType partType, string speciesId = "")
     {
-        _limbTextures.TryGetValue(partType, out var tex);
-        return tex;
+        if (!string.IsNullOrEmpty(speciesId) && _limbTextures.TryGetValue((speciesId, partType), out var specTex))
+            return specTex;
+        // Fallback: try any loaded species
+        foreach (var kvp in _limbTextures)
+        {
+            if (kvp.Key.partType == partType && kvp.Value is not null)
+                return kvp.Value;
+        }
+        return null;
     }
 
     /// <summary>
@@ -117,24 +128,29 @@ internal sealed class SeveredLimbManager
     }
 
     /// <summary>
-    /// Loads limb textures using the content loader. Maps each <see cref="BodyPartType"/>
-    /// to its corresponding Orc limb image. Unmapped types fall back to null.
+    /// Loads limb textures for a given species using the content loader.
+    /// Maps each <see cref="BodyPartType"/> to its species-specific limb image path.
+    /// Safe to call multiple times for different species; already-loaded species are skipped.
     /// </summary>
-    public void LoadTextures(Func<string, Texture2D?> loadTexture)
+    public void LoadTextures(Func<string, Texture2D?> loadTexture, string speciesId = "Orc")
     {
-        _limbTextures[BodyPartType.Head] = loadTexture("Images/Monsters/Orc/Limbs/Head");
-        _limbTextures[BodyPartType.Torso] = loadTexture("Images/Monsters/Orc/Limbs/Torso");
-        _limbTextures[BodyPartType.UpperArm] = loadTexture("Images/Monsters/Orc/Limbs/UpperArm");
-        _limbTextures[BodyPartType.LowerArm] = loadTexture("Images/Monsters/Orc/Limbs/LowerArm");
-        _limbTextures[BodyPartType.Hand] = loadTexture("Images/Monsters/Orc/Limbs/Hand");
-        _limbTextures[BodyPartType.Finger] = loadTexture("Images/Monsters/Orc/Limbs/Finger");
-        _limbTextures[BodyPartType.UpperLeg] = loadTexture("Images/Monsters/Orc/Limbs/FullLeg");
-        _limbTextures[BodyPartType.LowerLeg] = loadTexture("Images/Monsters/Orc/Limbs/LowerLeg");
-        _limbTextures[BodyPartType.Foot] = loadTexture("Images/Monsters/Orc/Limbs/Foot");
-        _limbTextures[BodyPartType.Toe] = loadTexture("Images/Monsters/Orc/Limbs/Toe");
-        _limbTextures[BodyPartType.Ear] = loadTexture("Images/Monsters/Orc/Limbs/Ear");
-        _limbTextures[BodyPartType.Eye] = loadTexture("Images/Monsters/Orc/Limbs/Eye");
-        _limbTextures[BodyPartType.Nose] = loadTexture("Images/Monsters/Orc/Limbs/Nose");
+        if (!_loadedSpecies.Add(speciesId))
+            return;
+
+        var basePath = $"Images/Creatures/{speciesId}/Limbs";
+        _limbTextures[(speciesId, BodyPartType.Head)] = loadTexture($"{basePath}/Head");
+        _limbTextures[(speciesId, BodyPartType.Torso)] = loadTexture($"{basePath}/Torso");
+        _limbTextures[(speciesId, BodyPartType.UpperArm)] = loadTexture($"{basePath}/UpperArm");
+        _limbTextures[(speciesId, BodyPartType.LowerArm)] = loadTexture($"{basePath}/LowerArm");
+        _limbTextures[(speciesId, BodyPartType.Hand)] = loadTexture($"{basePath}/Hand");
+        _limbTextures[(speciesId, BodyPartType.Finger)] = loadTexture($"{basePath}/Finger");
+        _limbTextures[(speciesId, BodyPartType.UpperLeg)] = loadTexture($"{basePath}/UpperLeg");
+        _limbTextures[(speciesId, BodyPartType.LowerLeg)] = loadTexture($"{basePath}/LowerLeg");
+        _limbTextures[(speciesId, BodyPartType.Foot)] = loadTexture($"{basePath}/Foot");
+        _limbTextures[(speciesId, BodyPartType.Toe)] = loadTexture($"{basePath}/Toe");
+        _limbTextures[(speciesId, BodyPartType.Ear)] = loadTexture($"{basePath}/Ear");
+        _limbTextures[(speciesId, BodyPartType.Eye)] = loadTexture($"{basePath}/Eye");
+        _limbTextures[(speciesId, BodyPartType.Nose)] = loadTexture($"{basePath}/Nose");
     }
 
     /// <summary>
@@ -152,12 +168,14 @@ internal sealed class SeveredLimbManager
     /// <param name="depthLevel">Dungeon depth level.</param>
     /// <param name="dungeonIndex">Dungeon index.</param>
     /// <param name="tileSize">Current tile size in pixels (for screen-to-world conversion at landing).</param>
+    /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
     public void Spawn(float screenX, float screenY,
         BodyPartType partType, double mass, double damageDealt,
         float directionX, float directionY,
         float worldX, float worldY,
         int depthLevel, int dungeonIndex,
-        float tileSize)
+        float tileSize,
+        string speciesId = "")
     {
         var rng = new Random();
 
@@ -198,7 +216,8 @@ internal sealed class SeveredLimbManager
             TileSize = tileSize,
             HasLanded = false,
             DepthLevel = depthLevel,
-            DungeonIndex = dungeonIndex
+            DungeonIndex = dungeonIndex,
+            SpeciesId = speciesId
         };
 
         _projectiles.Add(proj);
@@ -268,6 +287,7 @@ internal sealed class SeveredLimbManager
 
     /// <summary>
     /// Draws all active projectiles with their limb sprites, tumble rotation, and ground shadows.
+    /// In debug mode, draws coloured rectangles regardless of texture availability.
     /// Must be called inside an active SpriteBatch.Begin block.
     /// </summary>
     public void Draw(SpriteBatch sb)
@@ -290,8 +310,26 @@ internal sealed class SeveredLimbManager
                 sb.Draw(_pixel, shadowRect, Color.Black * shadowAlpha);
             }
 
+            // In debug mode, always draw coloured fallback squares
+            if (RenderModeState.IsDebugMode)
+            {
+                if (_pixel is not null)
+                {
+                    var chunkSize = Math.Max(12, (int)p.Size);
+                    var chunkRect = new Rectangle(
+                        (int)p.ScreenX - chunkSize / 2,
+                        (int)drawY - chunkSize / 2,
+                        chunkSize, chunkSize);
+                    sb.Draw(_pixel, chunkRect, GetPartColor(p.PartType));
+                }
+                continue;
+            }
+
             // Draw the limb texture if loaded, otherwise a coloured fallback square
-            _limbTextures.TryGetValue(p.PartType, out var tex);
+            Texture2D? tex = null;
+            if (!string.IsNullOrEmpty(p.SpeciesId))
+                _limbTextures.TryGetValue((p.SpeciesId, p.PartType), out tex);
+
             if (tex is not null)
             {
                 var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);

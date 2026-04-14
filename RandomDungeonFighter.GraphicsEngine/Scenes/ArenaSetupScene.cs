@@ -5,7 +5,12 @@ using Nez.Textures;
 using Nez.UI;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
@@ -20,6 +25,8 @@ public sealed class ArenaSetupScene : BaseScene
 {
     private readonly Action<ArenaConfig> _onFight;
     private readonly Action _onCancel;
+    private readonly IDefinitionStore _definitionStore;
+    private readonly IDerivedStatsService _derivedStatsService;
 
     private SpriteAtlas _forgeAtlas;
     private LabelStyle _font22Style;
@@ -37,42 +44,76 @@ public sealed class ArenaSetupScene : BaseScene
     private double _playerStrength = 10.0;
     private double _playerDexterity = 10.0;
     private double _playerMaxBloodVolume;
-    private float _playerHealthRegen = 1f;
     private double _playerStaminaMax = 100.0;
-    private string _playerWeaponStructural = "struct_handle";
-    private string _playerWeaponFinishing = "finish_blade_short";
+    private string _playerWeaponArchetype = "Short Sword";
     private string _playerWeaponMaterial = "mat_iron";
-    private int _playerArmourCoverage = 50;
-    private string _playerArmourMaterial = "mat_iron";
+
+    // Player armour layer toggles
+    private bool _playerTorsoCloth, _playerTorsoLeather, _playerTorsoMetal = true;
+    private bool _playerHeadCloth, _playerHeadLeather, _playerHeadMetal = true;
+    private bool _playerUpperArmCloth, _playerUpperArmLeather;
+    private bool _playerLowerArmCloth, _playerLowerArmLeather;
+    private bool _playerUpperLegCloth, _playerUpperLegLeather, _playerUpperLegMetal;
+    private bool _playerFootCloth, _playerFootLeather;
+    private string _playerClothMaterial = "mat_cloth";
+    private string _playerLeatherMaterial = "mat_leather";
+    private string _playerMetalMaterial = "mat_iron";
 
     // ── Monster settings ──
     private string _monsterSpeciesId = "orc";
     private MonsterTier _monsterTier = MonsterTier.Normal;
     private float _monsterSpeed = 3f;
     private int _monsterCount = 3;
+    private double _monsterStrength = 10.0;
+    private double _monsterDexterity = 10.0;
+    private double _monsterMaxBloodVolume;
+    private double _monsterStaminaMax = 100.0;
+    private float _monsterHealthRegen = 1f;
     private ArenaWeaponMode _monsterWeaponMode = ArenaWeaponMode.Random;
-    private string _monsterWeaponStructural = "struct_handle";
-    private string _monsterWeaponFinishing = "finish_blade_short";
+    private string _monsterWeaponArchetype = "Short Sword";
     private string _monsterWeaponMaterial = "mat_iron";
-    private int _monsterArmourCoverage = 50;
-    private string _monsterArmourMaterial = "mat_iron";
-    private double? _monsterBaseDamageOverride;
-    private float? _monsterAttackCooldownOverride;
-    private float? _monsterAttackRangeOverride;
+
+    // Monster armour layer toggles
+    private bool _monsterTorsoCloth, _monsterTorsoLeather, _monsterTorsoMetal = true;
+    private bool _monsterHeadCloth, _monsterHeadLeather, _monsterHeadMetal = true;
+    private bool _monsterUpperArmCloth, _monsterUpperArmLeather;
+    private bool _monsterLowerArmCloth, _monsterLowerArmLeather;
+    private bool _monsterUpperLegCloth, _monsterUpperLegLeather, _monsterUpperLegMetal;
+    private bool _monsterFootCloth, _monsterFootLeather;
+    private string _monsterClothMaterial = "mat_cloth";
+    private string _monsterLeatherMaterial = "mat_leather";
+    private string _monsterMetalMaterial = "mat_iron";
+
+    // Weapon stats display labels
+    private Label _playerWeaponStatsLabel;
+    private Label _monsterWeaponStatsLabel;
 
     // Species options
     private static readonly string[] SpeciesOptions = { "human", "elf", "dwarf", "orc", "orc_boss" };
-    private static readonly string[] StructuralPartOptions = { "struct_handle", "struct_pole_short", "struct_pole_long" };
-    private static readonly string[] FinishingPartOptions = { "finish_blade_short", "finish_blade_long", "finish_axe_head", "finish_spear_point" };
-    private static readonly string[] MaterialOptions = { "mat_iron", "mat_copper", "mat_bronze" };
+    private static readonly string[] WeaponArchetypeOptions;
+    private static readonly string[] WeaponMaterialOptions = { "mat_iron", "mat_steel", "mat_bronze", "mat_mithril", "mat_blacksteel", "mat_platinum" };
+    private static readonly string[] ArmourClothMaterials = { "mat_cloth" };
+    private static readonly string[] ArmourLeatherMaterials = { "mat_leather" };
+    private static readonly string[] ArmourMetalMaterials = { "mat_iron", "mat_steel", "mat_bronze", "mat_mithril", "mat_blacksteel", "mat_platinum" };
     private static readonly string[] SeedModeOptions = { "Reuse", "Increment" };
     private static readonly string[] WeaponModeOptions = { "Random", "Specific" };
     private static readonly string[] TierOptions = { "Normal", "Boss" };
 
-    public ArenaSetupScene(Action<ArenaConfig> onFight, Action onCancel)
+    static ArenaSetupScene()
+    {
+        WeaponArchetypeOptions = DefaultWeaponCatalog.GetAllEntries().Select(e => e.DisplayName).ToArray();
+    }
+
+    public ArenaSetupScene(
+        Action<ArenaConfig> onFight,
+        Action onCancel,
+        IDefinitionStore definitionStore,
+        IDerivedStatsService derivedStatsService)
     {
         _onFight = onFight ?? throw new ArgumentNullException(nameof(onFight));
         _onCancel = onCancel ?? throw new ArgumentNullException(nameof(onCancel));
+        _definitionStore = definitionStore ?? throw new ArgumentNullException(nameof(definitionStore));
+        _derivedStatsService = derivedStatsService ?? throw new ArgumentNullException(nameof(derivedStatsService));
         _seed = new System.Random().Next(0, 99999);
     }
 
@@ -192,25 +233,43 @@ public sealed class ArenaSetupScene : BaseScene
         AddSliderRow(box, sliderStyle, "Strength", (int)_playerStrength, 1, 100, v => _playerStrength = v);
         AddSliderRow(box, sliderStyle, "Dexterity", (int)_playerDexterity, 1, 100, v => _playerDexterity = v);
         AddSliderRow(box, sliderStyle, "Blood Vol", (int)_playerMaxBloodVolume, 0, 200, v => _playerMaxBloodVolume = v);
-        AddSliderRow(box, sliderStyle, "HP Regen", (int)_playerHealthRegen, 0, 20, v => _playerHealthRegen = v);
         AddSliderRow(box, sliderStyle, "Stamina", (int)_playerStaminaMax, 10, 500, v => _playerStaminaMax = v);
 
+        // ── Weapon Section ──
         var weaponTitle = new Label("Weapon", _font28Style);
         weaponTitle.SetColor(Color.Gold);
         box.Add(weaponTitle).Left();
         box.Row().SetPadTop(6);
 
-        AddSelectRow(box, skin, "Structural", StructuralPartOptions, _playerWeaponStructural, v => _playerWeaponStructural = v);
-        AddSelectRow(box, skin, "Finishing", FinishingPartOptions, _playerWeaponFinishing, v => _playerWeaponFinishing = v);
-        AddSelectRow(box, skin, "Material", MaterialOptions, _playerWeaponMaterial, v => _playerWeaponMaterial = v);
+        AddSelectRow(box, skin, "Type", WeaponArchetypeOptions, _playerWeaponArchetype, v =>
+        {
+            _playerWeaponArchetype = v;
+            RefreshWeaponStats(_playerWeaponStatsLabel, _playerWeaponArchetype, _playerWeaponMaterial);
+        });
+        AddSelectRow(box, skin, "Material", WeaponMaterialOptions, _playerWeaponMaterial, v =>
+        {
+            _playerWeaponMaterial = v;
+            RefreshWeaponStats(_playerWeaponStatsLabel, _playerWeaponArchetype, _playerWeaponMaterial);
+        });
 
+        _playerWeaponStatsLabel = new Label("", _font22Style);
+        _playerWeaponStatsLabel.SetColor(new Color(180, 220, 255));
+        _playerWeaponStatsLabel.SetWrap(true);
+        box.Add(_playerWeaponStatsLabel).SetExpandX().Fill().Left().SetPadTop(2).SetPadBottom(4);
+        box.Row();
+        RefreshWeaponStats(_playerWeaponStatsLabel, _playerWeaponArchetype, _playerWeaponMaterial);
+
+        // ── Armour Section ──
         var armourTitle = new Label("Armour", _font28Style);
         armourTitle.SetColor(Color.Gold);
         box.Add(armourTitle).Left();
         box.Row().SetPadTop(6);
 
-        AddSliderRow(box, sliderStyle, "Coverage %", _playerArmourCoverage, 0, 100, v => _playerArmourCoverage = (int)v);
-        AddSelectRow(box, skin, "Material", MaterialOptions, _playerArmourMaterial, v => _playerArmourMaterial = v);
+        AddSelectRow(box, skin, "Cloth Mat", ArmourClothMaterials, _playerClothMaterial, v => _playerClothMaterial = v);
+        AddSelectRow(box, skin, "Leather Mat", ArmourLeatherMaterials, _playerLeatherMaterial, v => _playerLeatherMaterial = v);
+        AddSelectRow(box, skin, "Metal Mat", ArmourMetalMaterials, _playerMetalMaterial, v => _playerMetalMaterial = v);
+
+        BuildArmourGrid(box, skin, isPlayer: true);
 
         scroll.SetWidget(box);
 
@@ -244,33 +303,48 @@ public sealed class ArenaSetupScene : BaseScene
         AddSelectRow(box, skin, "Tier", TierOptions, _monsterTier.ToString(), v => _monsterTier = v == "Boss" ? MonsterTier.Boss : MonsterTier.Normal);
         AddSliderRow(box, sliderStyle, "Speed", (int)_monsterSpeed, 1, 20, v => _monsterSpeed = v);
         AddSliderRow(box, sliderStyle, "Count", _monsterCount, 1, 100, v => _monsterCount = (int)v);
+        AddSliderRow(box, sliderStyle, "Strength", (int)_monsterStrength, 1, 100, v => _monsterStrength = v);
+        AddSliderRow(box, sliderStyle, "Dexterity", (int)_monsterDexterity, 1, 100, v => _monsterDexterity = v);
+        AddSliderRow(box, sliderStyle, "Blood Vol", (int)_monsterMaxBloodVolume, 0, 200, v => _monsterMaxBloodVolume = v);
+        AddSliderRow(box, sliderStyle, "Stamina", (int)_monsterStaminaMax, 10, 500, v => _monsterStaminaMax = v);
+        AddSliderRow(box, sliderStyle, "HP Regen", (int)_monsterHealthRegen, 0, 20, v => _monsterHealthRegen = v);
 
+        // ── Weapon Section ──
         var weaponTitle = new Label("Weapon", _font28Style);
         weaponTitle.SetColor(Color.Gold);
         box.Add(weaponTitle).Left();
         box.Row().SetPadTop(6);
 
         AddSelectRow(box, skin, "Mode", WeaponModeOptions, _monsterWeaponMode.ToString(), v => _monsterWeaponMode = v == "Specific" ? ArenaWeaponMode.Specific : ArenaWeaponMode.Random);
-        AddSelectRow(box, skin, "Structural", StructuralPartOptions, _monsterWeaponStructural, v => _monsterWeaponStructural = v);
-        AddSelectRow(box, skin, "Finishing", FinishingPartOptions, _monsterWeaponFinishing, v => _monsterWeaponFinishing = v);
-        AddSelectRow(box, skin, "Material", MaterialOptions, _monsterWeaponMaterial, v => _monsterWeaponMaterial = v);
+        AddSelectRow(box, skin, "Type", WeaponArchetypeOptions, _monsterWeaponArchetype, v =>
+        {
+            _monsterWeaponArchetype = v;
+            RefreshWeaponStats(_monsterWeaponStatsLabel, _monsterWeaponArchetype, _monsterWeaponMaterial);
+        });
+        AddSelectRow(box, skin, "Material", WeaponMaterialOptions, _monsterWeaponMaterial, v =>
+        {
+            _monsterWeaponMaterial = v;
+            RefreshWeaponStats(_monsterWeaponStatsLabel, _monsterWeaponArchetype, _monsterWeaponMaterial);
+        });
 
+        _monsterWeaponStatsLabel = new Label("", _font22Style);
+        _monsterWeaponStatsLabel.SetColor(new Color(180, 220, 255));
+        _monsterWeaponStatsLabel.SetWrap(true);
+        box.Add(_monsterWeaponStatsLabel).SetExpandX().Fill().Left().SetPadTop(2).SetPadBottom(4);
+        box.Row();
+        RefreshWeaponStats(_monsterWeaponStatsLabel, _monsterWeaponArchetype, _monsterWeaponMaterial);
+
+        // ── Armour Section ──
         var armourTitle = new Label("Armour", _font28Style);
         armourTitle.SetColor(Color.Gold);
         box.Add(armourTitle).Left();
         box.Row().SetPadTop(6);
 
-        AddSliderRow(box, sliderStyle, "Coverage %", _monsterArmourCoverage, 0, 100, v => _monsterArmourCoverage = (int)v);
-        AddSelectRow(box, skin, "Material", MaterialOptions, _monsterArmourMaterial, v => _monsterArmourMaterial = v);
+        AddSelectRow(box, skin, "Cloth Mat", ArmourClothMaterials, _monsterClothMaterial, v => _monsterClothMaterial = v);
+        AddSelectRow(box, skin, "Leather Mat", ArmourLeatherMaterials, _monsterLeatherMaterial, v => _monsterLeatherMaterial = v);
+        AddSelectRow(box, skin, "Metal Mat", ArmourMetalMaterials, _monsterMetalMaterial, v => _monsterMetalMaterial = v);
 
-        var overridesTitle = new Label("Overrides", _font28Style);
-        overridesTitle.SetColor(Color.Gold);
-        box.Add(overridesTitle).Left();
-        box.Row().SetPadTop(6);
-
-        AddSliderRow(box, sliderStyle, "Base Dmg", 0, 0, 200, v => _monsterBaseDamageOverride = v > 0 ? v : null);
-        AddSliderRow(box, sliderStyle, "Atk CD", 0, 0, 50, v => _monsterAttackCooldownOverride = v > 0 ? v / 10f : null, () => v => v == 0 ? "Auto" : (v / 10f).ToString("0.0"));
-        AddSliderRow(box, sliderStyle, "Atk Range", 0, 0, 50, v => _monsterAttackRangeOverride = v > 0 ? v / 10f : null, () => v => v == 0 ? "Auto" : (v / 10f).ToString("0.0"));
+        BuildArmourGrid(box, skin, isPlayer: false);
 
         scroll.SetWidget(box);
 
@@ -302,6 +376,202 @@ public sealed class ArenaSetupScene : BaseScene
         AddSliderRow(box, sliderStyle, "Room Size", _roomSize, 10, 60, v => _roomSize = (int)v);
 
         return box;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Armour Grid Builder
+    // ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Body-part rows for the armour grid. MaxSlots determines which layer
+    /// checkboxes are available (Metal costs 3 slots, Leather 2, Cloth 1).
+    /// </summary>
+    private static readonly (string Label, int MaxSlots, bool HasMetal)[] ArmourGridRows =
+    {
+        ("Torso",    6, true),
+        ("Head",     3, true),
+        ("UpperArm", 2, false),
+        ("LowerArm", 2, false),
+        ("UpperLeg", 3, true),
+        ("Foot",     2, false),
+    };
+
+    private void BuildArmourGrid(Table parent, Skin skin, bool isPlayer)
+    {
+        // Header row
+        var header = new Table();
+        header.Add(new Label("", _font22Style)).Width(100);
+        var clothHeader = new Label("Cloth", _font22Style);
+        clothHeader.SetColor(Color.LightGray);
+        header.Add(clothHeader).Width(70).Center();
+        var leatherHeader = new Label("Leather", _font22Style);
+        leatherHeader.SetColor(Color.LightGray);
+        header.Add(leatherHeader).Width(70).Center();
+        var metalHeader = new Label("Metal", _font22Style);
+        metalHeader.SetColor(Color.LightGray);
+        header.Add(metalHeader).Width(70).Center();
+        parent.Add(header).SetExpandX().Fill().Left();
+        parent.Row().SetPadTop(2);
+
+        foreach (var (label, maxSlots, hasMetal) in ArmourGridRows)
+        {
+            var row = new Table();
+
+            var nameLabel = new Label(label + ":", _font22Style);
+            nameLabel.SetColor(Color.LightGray);
+            row.Add(nameLabel).Width(100).Right().SetPadRight(4);
+
+            var cbCloth = new CheckBox("", skin);
+            cbCloth.IsChecked = GetArmourToggle(isPlayer, label, "Cloth");
+            cbCloth.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Cloth", isChecked);
+            row.Add(cbCloth).Width(70).Center();
+
+            var cbLeather = new CheckBox("", skin);
+            cbLeather.IsChecked = GetArmourToggle(isPlayer, label, "Leather");
+            cbLeather.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Leather", isChecked);
+            row.Add(cbLeather).Width(70).Center();
+
+            if (hasMetal)
+            {
+                var cbMetal = new CheckBox("", skin);
+                cbMetal.IsChecked = GetArmourToggle(isPlayer, label, "Metal");
+                cbMetal.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Metal", isChecked);
+                row.Add(cbMetal).Width(70).Center();
+            }
+            else
+            {
+                var disabledLabel = new Label("--", _font22Style);
+                disabledLabel.SetColor(Color.DarkGray);
+                row.Add(disabledLabel).Width(70).Center();
+            }
+
+            parent.Add(row).SetExpandX().Fill().Left();
+            parent.Row().SetPadTop(2);
+        }
+    }
+
+    private bool GetArmourToggle(bool isPlayer, string bodyPart, string layer)
+    {
+        if (isPlayer)
+        {
+            return (bodyPart, layer) switch
+            {
+                ("Torso", "Cloth") => _playerTorsoCloth,
+                ("Torso", "Leather") => _playerTorsoLeather,
+                ("Torso", "Metal") => _playerTorsoMetal,
+                ("Head", "Cloth") => _playerHeadCloth,
+                ("Head", "Leather") => _playerHeadLeather,
+                ("Head", "Metal") => _playerHeadMetal,
+                ("UpperArm", "Cloth") => _playerUpperArmCloth,
+                ("UpperArm", "Leather") => _playerUpperArmLeather,
+                ("LowerArm", "Cloth") => _playerLowerArmCloth,
+                ("LowerArm", "Leather") => _playerLowerArmLeather,
+                ("UpperLeg", "Cloth") => _playerUpperLegCloth,
+                ("UpperLeg", "Leather") => _playerUpperLegLeather,
+                ("UpperLeg", "Metal") => _playerUpperLegMetal,
+                ("Foot", "Cloth") => _playerFootCloth,
+                ("Foot", "Leather") => _playerFootLeather,
+                _ => false,
+            };
+        }
+
+        return (bodyPart, layer) switch
+        {
+            ("Torso", "Cloth") => _monsterTorsoCloth,
+            ("Torso", "Leather") => _monsterTorsoLeather,
+            ("Torso", "Metal") => _monsterTorsoMetal,
+            ("Head", "Cloth") => _monsterHeadCloth,
+            ("Head", "Leather") => _monsterHeadLeather,
+            ("Head", "Metal") => _monsterHeadMetal,
+            ("UpperArm", "Cloth") => _monsterUpperArmCloth,
+            ("UpperArm", "Leather") => _monsterUpperArmLeather,
+            ("LowerArm", "Cloth") => _monsterLowerArmCloth,
+            ("LowerArm", "Leather") => _monsterLowerArmLeather,
+            ("UpperLeg", "Cloth") => _monsterUpperLegCloth,
+            ("UpperLeg", "Leather") => _monsterUpperLegLeather,
+            ("UpperLeg", "Metal") => _monsterUpperLegMetal,
+            ("Foot", "Cloth") => _monsterFootCloth,
+            ("Foot", "Leather") => _monsterFootLeather,
+            _ => false,
+        };
+    }
+
+    private void SetArmourToggle(bool isPlayer, string bodyPart, string layer, bool value)
+    {
+        if (isPlayer)
+        {
+            switch (bodyPart, layer)
+            {
+                case ("Torso", "Cloth"): _playerTorsoCloth = value; break;
+                case ("Torso", "Leather"): _playerTorsoLeather = value; break;
+                case ("Torso", "Metal"): _playerTorsoMetal = value; break;
+                case ("Head", "Cloth"): _playerHeadCloth = value; break;
+                case ("Head", "Leather"): _playerHeadLeather = value; break;
+                case ("Head", "Metal"): _playerHeadMetal = value; break;
+                case ("UpperArm", "Cloth"): _playerUpperArmCloth = value; break;
+                case ("UpperArm", "Leather"): _playerUpperArmLeather = value; break;
+                case ("LowerArm", "Cloth"): _playerLowerArmCloth = value; break;
+                case ("LowerArm", "Leather"): _playerLowerArmLeather = value; break;
+                case ("UpperLeg", "Cloth"): _playerUpperLegCloth = value; break;
+                case ("UpperLeg", "Leather"): _playerUpperLegLeather = value; break;
+                case ("UpperLeg", "Metal"): _playerUpperLegMetal = value; break;
+                case ("Foot", "Cloth"): _playerFootCloth = value; break;
+                case ("Foot", "Leather"): _playerFootLeather = value; break;
+            }
+        }
+        else
+        {
+            switch (bodyPart, layer)
+            {
+                case ("Torso", "Cloth"): _monsterTorsoCloth = value; break;
+                case ("Torso", "Leather"): _monsterTorsoLeather = value; break;
+                case ("Torso", "Metal"): _monsterTorsoMetal = value; break;
+                case ("Head", "Cloth"): _monsterHeadCloth = value; break;
+                case ("Head", "Leather"): _monsterHeadLeather = value; break;
+                case ("Head", "Metal"): _monsterHeadMetal = value; break;
+                case ("UpperArm", "Cloth"): _monsterUpperArmCloth = value; break;
+                case ("UpperArm", "Leather"): _monsterUpperArmLeather = value; break;
+                case ("LowerArm", "Cloth"): _monsterLowerArmCloth = value; break;
+                case ("LowerArm", "Leather"): _monsterLowerArmLeather = value; break;
+                case ("UpperLeg", "Cloth"): _monsterUpperLegCloth = value; break;
+                case ("UpperLeg", "Leather"): _monsterUpperLegLeather = value; break;
+                case ("UpperLeg", "Metal"): _monsterUpperLegMetal = value; break;
+                case ("Foot", "Cloth"): _monsterFootCloth = value; break;
+                case ("Foot", "Leather"): _monsterFootLeather = value; break;
+            }
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Weapon Stats Preview
+    // ──────────────────────────────────────────────────────────────
+
+    private void RefreshWeaponStats(Label label, string archetype, string materialId)
+    {
+        if (label == null || _definitionStore == null || _derivedStatsService == null)
+            return;
+
+        try
+        {
+            var tempOwner = EntityId.New();
+            var item = DefaultWeaponCatalog.Build(archetype, _definitionStore, tempOwner, new DefinitionId(materialId));
+            if (item == null)
+            {
+                label.SetText("(unknown weapon)");
+                return;
+            }
+
+            var stats = _derivedStatsService.ComputeItem(item, null, _definitionStore);
+            var dmgType = "Mixed";
+            if (stats.DamagePotentialByPart?.Values.FirstOrDefault() is { } profile)
+                dmgType = profile.DamageType.ToString();
+
+            label.SetText($"Dmg:{stats.DamagePotential:F1} | {dmgType} | Reach:{stats.WeaponReachTiles:F2} | Spd:{stats.AttackSpeedFactor:F2} | Mass:{stats.TotalMass:F1}");
+        }
+        catch
+        {
+            label.SetText("(stats unavailable)");
+        }
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -360,6 +630,56 @@ public sealed class ArenaSetupScene : BaseScene
     }
 
     // ──────────────────────────────────────────────────────────────
+    //  Armour Config Assembly
+    // ──────────────────────────────────────────────────────────────
+
+    private ArenaArmourConfig BuildPlayerArmourConfig()
+    {
+        return new ArenaArmourConfig(
+            ClothMaterialId: _playerClothMaterial,
+            LeatherMaterialId: _playerLeatherMaterial,
+            MetalMaterialId: _playerMetalMaterial,
+            TorsoCloth: _playerTorsoCloth,
+            TorsoLeather: _playerTorsoLeather,
+            TorsoMetal: _playerTorsoMetal,
+            HeadCloth: _playerHeadCloth,
+            HeadLeather: _playerHeadLeather,
+            HeadMetal: _playerHeadMetal,
+            UpperArmCloth: _playerUpperArmCloth,
+            UpperArmLeather: _playerUpperArmLeather,
+            LowerArmCloth: _playerLowerArmCloth,
+            LowerArmLeather: _playerLowerArmLeather,
+            UpperLegCloth: _playerUpperLegCloth,
+            UpperLegLeather: _playerUpperLegLeather,
+            UpperLegMetal: _playerUpperLegMetal,
+            FootCloth: _playerFootCloth,
+            FootLeather: _playerFootLeather);
+    }
+
+    private ArenaArmourConfig BuildMonsterArmourConfig()
+    {
+        return new ArenaArmourConfig(
+            ClothMaterialId: _monsterClothMaterial,
+            LeatherMaterialId: _monsterLeatherMaterial,
+            MetalMaterialId: _monsterMetalMaterial,
+            TorsoCloth: _monsterTorsoCloth,
+            TorsoLeather: _monsterTorsoLeather,
+            TorsoMetal: _monsterTorsoMetal,
+            HeadCloth: _monsterHeadCloth,
+            HeadLeather: _monsterHeadLeather,
+            HeadMetal: _monsterHeadMetal,
+            UpperArmCloth: _monsterUpperArmCloth,
+            UpperArmLeather: _monsterUpperArmLeather,
+            LowerArmCloth: _monsterLowerArmCloth,
+            LowerArmLeather: _monsterLowerArmLeather,
+            UpperLegCloth: _monsterUpperLegCloth,
+            UpperLegLeather: _monsterUpperLegLeather,
+            UpperLegMetal: _monsterUpperLegMetal,
+            FootCloth: _monsterFootCloth,
+            FootLeather: _monsterFootLeather);
+    }
+
+    // ──────────────────────────────────────────────────────────────
     //  Launch
     // ──────────────────────────────────────────────────────────────
 
@@ -373,26 +693,23 @@ public sealed class ArenaSetupScene : BaseScene
             PlayerStrength: _playerStrength,
             PlayerDexterity: _playerDexterity,
             PlayerMaxBloodVolume: _playerMaxBloodVolume,
-            PlayerHealthRegen: _playerHealthRegen,
             PlayerStaminaMax: _playerStaminaMax,
-            PlayerWeaponStructuralPartId: _playerWeaponStructural,
-            PlayerWeaponFinishingPartId: _playerWeaponFinishing,
+            PlayerWeaponArchetype: _playerWeaponArchetype,
             PlayerWeaponMaterial: _playerWeaponMaterial,
-            PlayerArmourCoveragePercent: _playerArmourCoverage,
-            PlayerArmourMaterial: _playerArmourMaterial,
+            PlayerArmour: BuildPlayerArmourConfig(),
             MonsterSpeciesId: _monsterSpeciesId,
             MonsterTier: _monsterTier,
             MonsterSpeed: _monsterSpeed,
             MonsterCount: _monsterCount,
+            MonsterStrength: _monsterStrength,
+            MonsterDexterity: _monsterDexterity,
+            MonsterMaxBloodVolume: _monsterMaxBloodVolume,
+            MonsterStaminaMax: _monsterStaminaMax,
+            MonsterHealthRegen: _monsterHealthRegen,
             MonsterWeaponMode: _monsterWeaponMode,
-            MonsterWeaponStructuralPartId: _monsterWeaponStructural,
-            MonsterWeaponFinishingPartId: _monsterWeaponFinishing,
+            MonsterWeaponArchetype: _monsterWeaponArchetype,
             MonsterWeaponMaterial: _monsterWeaponMaterial,
-            MonsterArmourCoveragePercent: _monsterArmourCoverage,
-            MonsterArmourMaterial: _monsterArmourMaterial,
-            MonsterBaseDamageOverride: _monsterBaseDamageOverride,
-            MonsterAttackCooldownOverride: _monsterAttackCooldownOverride,
-            MonsterAttackRangeOverride: _monsterAttackRangeOverride
+            MonsterArmour: BuildMonsterArmourConfig()
         );
 
         _onFight(config);

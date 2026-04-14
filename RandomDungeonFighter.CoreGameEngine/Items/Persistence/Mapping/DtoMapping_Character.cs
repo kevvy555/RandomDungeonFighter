@@ -42,6 +42,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     MaterialId = bp.MaterialId.Value,
                     PartType = (int)bp.PartType,
                     WoundSeverity = (int)bp.CurrentWound,
+                    ScratchCount = bp.ScratchCount,
+                    CutCount = bp.CutCount,
+                    DeepWoundCount = bp.DeepWoundCount,
+                    BluntCutCount = bp.BluntCutCount,
+                    BluntDeepWoundCount = bp.BluntDeepWoundCount,
+                    IsSevered = bp.IsSevered,
                     BleedRateMultiplier = bp.BleedRateMultiplier,
                     Width = bp.Width,
                     Height = bp.Height,
@@ -180,7 +186,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         height: bp.Height,
                         depth: bp.Depth)
                     {
-                        CurrentWound = (WoundSeverity)bp.WoundSeverity,
+                        ScratchCount = bp.ScratchCount,
+                        CutCount = bp.CutCount,
+                        DeepWoundCount = bp.DeepWoundCount,
+                        BluntCutCount = bp.BluntCutCount,
+                        BluntDeepWoundCount = bp.BluntDeepWoundCount,
+                        IsSevered = bp.IsSevered,
                         BleedRateMultiplier = bp.BleedRateMultiplier,
                         JointType = (JointType)bp.JointType,
                         SpritePathTemplate = bp.SpritePathTemplate,
@@ -199,6 +210,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                             ? new EntityId(heldGuid) : null,
                         AimedStrikePenalty = bp.AimedStrikePenalty,
                     };
+
+                    // Legacy migration: populate from old WoundSeverity if new counts are empty
+                    if (bp.ScratchCount == 0 && bp.CutCount == 0 && bp.DeepWoundCount == 0
+                        && !bp.IsSevered && bp.WoundSeverity != 0)
+                    {
+                        part.CurrentWound = (WoundSeverity)bp.WoundSeverity;
+                    }
+
                     part.MaterialId = new DefinitionId(bp.MaterialId ?? "mat_flesh");
 
                     // Restore worn items

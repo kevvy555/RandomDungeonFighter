@@ -200,7 +200,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new ArenaSetupScene(
                 onFight: config => GoToArenaFight(config),
-                onCancel: GoToMainMenu);
+                onCancel: GoToMainMenu,
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService);
         }
 
         private void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)

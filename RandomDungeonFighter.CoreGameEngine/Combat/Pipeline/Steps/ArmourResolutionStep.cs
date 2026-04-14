@@ -25,7 +25,7 @@ public sealed class ArmourResolutionStep : IPipelineStep
         }
 
         // Collect armour coverages from the target's body parts' worn items
-        var coverages = CollectArmourCoverages(context);
+        var coverages = CollectArmourCoverages(context, report.HitBodyPart);
 
         var result = _armourResolutionService.Resolve(
             report.HitBodyPart,
@@ -39,17 +39,34 @@ public sealed class ArmourResolutionStep : IPipelineStep
         report.ArmourBreakEntries.AddRange(result.BreakEntries);
     }
 
-    private static System.Collections.Generic.List<ArmourPartCoverage>? CollectArmourCoverages(PipelineContext context)
+    /// <summary>
+    /// Collects all <see cref="ArmourPartCoverage"/> entries from armour items worn on the
+    /// hit body part. Looks up each worn item in <see cref="PipelineContext.ItemStorage"/>
+    /// and extracts coverages that match the hit body part.
+    /// </summary>
+    private static System.Collections.Generic.List<ArmourPartCoverage>? CollectArmourCoverages(
+        PipelineContext context,
+        Physical.Components.BodyPartComponent hitPart)
     {
+        if (context.ItemStorage == null)
+            return null;
+
         System.Collections.Generic.List<ArmourPartCoverage>? coverages = null;
 
-        foreach (var part in context.Target.BodyParts)
+        // Iterate worn items on the hit body part
+        foreach (var worn in hitPart.WornItems)
         {
-            foreach (var worn in part.WornItems)
+            var item = context.ItemStorage.GetItem(worn.ItemId);
+            if (item?.ArmourCoverage == null)
+                continue;
+
+            foreach (var coverage in item.ArmourCoverage)
             {
-                // ArmourPartCoverage would come from the item's armour data.
-                // For now, the pipeline step collects what's available.
-                // The full item lookup is wired in Phase 9 when ContainerService exists.
+                if (coverage.BodyPartId != hitPart.ComponentId || coverage.IsDestroyed)
+                    continue;
+
+                coverages ??= new System.Collections.Generic.List<ArmourPartCoverage>();
+                coverages.Add(coverage);
             }
         }
 

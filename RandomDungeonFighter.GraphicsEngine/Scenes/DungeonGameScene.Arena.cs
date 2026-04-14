@@ -158,6 +158,33 @@ public sealed partial class DungeonGameScene
         {
             _backButton.SetText("Back to Setup");
         }
+
+        // Add "Quit Fight" button to bottom-left of arena HUD
+        if (_hudStage is not null)
+        {
+            var skin = CustomSkinHelper.CreateGameSkin(Content);
+            if (_forgeAtlas is not null)
+                CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _forgeAtlas);
+            var btnStyle = skin.Get<TextButtonStyle>().Clone();
+            btnStyle.Font = GetDefaultFont(1);
+
+            var quitContainer = _hudStage.AddElement(new Table());
+            quitContainer.SetFillParent(true);
+            quitContainer.Bottom().Left().Pad(20);
+            quitContainer.SetTouchable(Touchable.ChildrenOnly);
+
+            var quitBtn = new AtlasTextButton("Quit Fight", btnStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            quitBtn.SetTextPadding(12f, 4f);
+            quitBtn.OnClicked += _ =>
+            {
+                if (!_arenaOverlayVisible)
+                {
+                    _arenaOutcome = "ABANDONED";
+                    ShowArenaOverlay();
+                }
+            };
+            quitContainer.Add(quitBtn).SetMinWidth(180).SetMinHeight(40);
+        }
     }
 
     /// <summary>
@@ -248,7 +275,13 @@ public sealed partial class DungeonGameScene
         overlay.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
 
         var resultLabel = new Label(_arenaOutcome, _fontMedStyle);
-        resultLabel.SetColor(_arenaOutcome == "VICTORY" ? Color.Gold : Color.OrangeRed);
+        var resultColor = _arenaOutcome switch
+        {
+            "VICTORY" => Color.Gold,
+            "ABANDONED" => Color.LightGray,
+            _ => Color.OrangeRed
+        };
+        resultLabel.SetColor(resultColor);
         resultLabel.SetFontScale(2f);
         overlay.Add(resultLabel).Center();
         overlay.Row().SetPadTop(8);
@@ -376,6 +409,17 @@ public sealed partial class DungeonGameScene
 
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
+
+        // Tick down per-monster swing timers (mirrors DungeonGameScene main update)
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.SwingTimer > 0f)
+            {
+                m.SwingTimer -= deltaTime;
+                if (m.SwingTimer < 0f)
+                    m.SwingTimer = 0f;
+            }
+        }
     }
 
     // ── Arena player attacks ────────────────────────────────────────

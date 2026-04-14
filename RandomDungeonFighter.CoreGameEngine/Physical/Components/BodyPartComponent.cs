@@ -28,7 +28,28 @@ public sealed class BodyPartComponent : ComponentObject
     /// <summary>Whether this part can regenerate naturally over time.</summary>
     public bool CanRegenerate { get; init; } = true;
 
+    /// <summary>
+    /// Identifies which side of the body this part belongs to for symmetric distribution.
+    /// 0-based index: for a humanoid with 2 arms, left arm = 0, right arm = 1.
+    /// Unpaired parts (Head, Torso) default to 0. Sub-parts inherit their parent's SideIndex.
+    /// </summary>
+    public int SideIndex { get; set; }
+
     // ── Organ Containment ───────────────────────────────────────────────
+
+    /// <summary>
+    /// True when this body part is an internal organ (Brain, Heart, Lung, etc.).
+    /// Organs are reached only via WoundDepthStep organ rolls — they cannot be
+    /// selected as direct hit targets and cannot be severed.
+    /// </summary>
+    public bool IsOrgan => ParentBodyPartId.HasValue;
+
+    /// <summary>
+    /// True when this body part can physically be severed by a high-damage hit.
+    /// Organs and the Torso are never severable.
+    /// </summary>
+    public bool CanBeSevered => !IsOrgan
+        && PartType != BodyPartType.Torso;
 
     /// <summary>
     /// ComponentId of the parent body part that contains this organ.
@@ -88,16 +109,70 @@ public sealed class BodyPartComponent : ComponentObject
     public string? SpritePathTemplate { get; init; }
 
     // ── Wound State ───────────────────────────────────────────────────────
+    // Wounds are tracked as independent counts per severity type.
+    // Each hit adds +1 to the appropriate wound type — wounds do not escalate.
+    // Severing is threshold-based: a single hit must exceed the part's mass × sever threshold.
 
-    /// <summary>Current wound severity on this part. Drives active bleed rate.</summary>
-    public WoundSeverity CurrentWound { get; set; } = WoundSeverity.None;
+    /// <summary>Number of scratch wounds on this part. Cosmetic — no blood loss.</summary>
+    public int ScratchCount { get; set; }
+
+    /// <summary>Number of cut wounds on this part. Each contributes to bleed rate.</summary>
+    public int CutCount { get; set; }
+
+    /// <summary>Number of deep wounds on this part. Each contributes significant bleed rate.</summary>
+    public int DeepWoundCount { get; set; }
 
     /// <summary>
-    /// True when the wound on this part was caused by blunt damage.
-    /// Blunt wounds below Severed produce no blood loss (bruising instead of cuts).
-    /// Set by the damage pipeline when a wound is applied.
+    /// Number of blunt-force cut-equivalent wounds (bruises). Do not produce blood loss.
+    /// Tracked separately so blunt impacts are visible but don't bleed.
     /// </summary>
-    public bool IsBluntWound { get; set; }
+    public int BluntCutCount { get; set; }
+
+    /// <summary>
+    /// Number of blunt-force deep-wound-equivalent wounds (severe bruises). Do not produce blood loss.
+    /// </summary>
+    public int BluntDeepWoundCount { get; set; }
+
+    /// <summary>True when this body part has been completely severed from the creature.</summary>
+    public bool IsSevered { get; set; }
+
+    /// <summary>
+    /// Computed highest wound severity for backward compatibility.
+    /// Returns the most severe wound state based on counts and severed flag.
+    /// </summary>
+    public WoundSeverity CurrentWound
+    {
+        get
+        {
+            if (IsSevered) return WoundSeverity.Severed;
+            if (DeepWoundCount > 0 || BluntDeepWoundCount > 0) return WoundSeverity.DeepWound;
+            if (CutCount > 0 || BluntCutCount > 0) return WoundSeverity.Cut;
+            if (ScratchCount > 0) return WoundSeverity.Scratch;
+            return WoundSeverity.None;
+        }
+        set
+        {
+            // Legacy setter for deserialization backward compatibility.
+            // Translates the old single-severity model into the new count model.
+            switch (value)
+            {
+                case WoundSeverity.Severed:
+                    IsSevered = true;
+                    break;
+                case WoundSeverity.DeepWound:
+                    if (DeepWoundCount == 0) DeepWoundCount = 1;
+                    break;
+                case WoundSeverity.Cut:
+                    if (CutCount == 0) CutCount = 1;
+                    break;
+                case WoundSeverity.Scratch:
+                    if (ScratchCount == 0) ScratchCount = 1;
+                    break;
+                case WoundSeverity.None:
+                    break;
+            }
+        }
+    }
 
     /// <summary>
     /// Multiplier applied to the base bleed rate for this part type.
@@ -107,8 +182,8 @@ public sealed class BodyPartComponent : ComponentObject
 
     /// <summary>
     /// Active bleed rate in units of blood-volume per second.
-    /// Zero when unwounded. Computed from wound severity and <see cref="BleedRateMultiplier"/>.
-    /// Blunt wounds below Severed produce no blood loss (bruising does not bleed).
+    /// Zero when unwounded. Each cut and deep wound contributes independently to bleed rate.
+    /// Scratches and blunt wounds produce no blood loss.
     /// Rates are calibrated so that with realistic body mass (~1050 kg/m3 flesh density) and
     /// typical orc blood volume (~5.5 litres) an untreated Cut is survivable for many minutes,
     /// a DeepWound becomes critical over 2-5 minutes, and a Severed limb is fatal within
@@ -118,24 +193,14 @@ public sealed class BodyPartComponent : ComponentObject
     {
         get
         {
-            // Blunt wounds below Severed produce no blood loss (bruising, not open wounds)
-            if (IsBluntWound && CurrentWound < WoundSeverity.Severed)
-                return 0.0;
+            if (IsSevered)
+                return 0.05 * BleedRateMultiplier;
 
-            return CurrentWound switch
-            {
-                WoundSeverity.None      => 0.0,
-                WoundSeverity.Scratch   => 0.0,                           // scratches don't bleed
-                WoundSeverity.Cut       => 0.003 * BleedRateMultiplier,   // slow bleed
-                WoundSeverity.DeepWound => 0.015 * BleedRateMultiplier,   // moderate bleed
-                WoundSeverity.Severed   => 0.05  * BleedRateMultiplier,   // heavy bleed
-                _                       => 0.0
-            };
+            // Only non-blunt cuts and deep wounds produce blood loss
+            var bleed = CutCount * 0.003 + DeepWoundCount * 0.015;
+            return bleed * BleedRateMultiplier;
         }
     }
-
-    /// <summary>True when this body part has been completely severed from the creature.</summary>
-    public bool IsSevered => CurrentWound == WoundSeverity.Severed;
 
     public BodyPartComponent(
         EntityId componentId,

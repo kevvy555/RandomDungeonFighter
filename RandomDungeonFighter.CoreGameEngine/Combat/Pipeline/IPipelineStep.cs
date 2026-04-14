@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 
@@ -35,4 +37,33 @@ public sealed class PipelineContext
 
     /// <summary>Random number generator for hit rolls and targeting.</summary>
     public System.Random Rng { get; init; } = new();
+
+    /// <summary>
+    /// Item storage for looking up equipped armour items during armour resolution.
+    /// <see langword="null"/> when item storage is not available (unit tests, environmental damage).
+    /// </summary>
+    public ItemStorageService? ItemStorage { get; init; }
+
+    /// <summary>
+    /// Signature keys of injury effects that were already active on the target <em>before</em>
+    /// this hit's wound was applied. Populated by <see cref="DamagePipelineService"/> before
+    /// any steps run so that <see cref="Steps.InjuryEffectStep"/> can report only
+    /// the effects newly triggered by this hit.
+    /// </summary>
+    public HashSet<string> PreHitEffectKeys { get; init; } = new();
+
+    /// <summary>
+    /// ComponentIds of organs that were already at OrganHealth &lt;= 0 <em>before</em>
+    /// this hit's wound was applied. Populated by <see cref="DamagePipelineService"/> before
+    /// any steps run so that <see cref="Steps.BleedStep"/> only adds destruction bleed for
+    /// organs that are <em>newly</em> destroyed by this hit.
+    /// </summary>
+    public HashSet<System.Guid> PreHitDestroyedOrganIds { get; init; } = new();
+
+    /// <summary>
+    /// The total active bleed rate of the hit body part <em>before</em> this hit's wound
+    /// was applied. Populated by <see cref="DamagePipelineService"/> before any steps run
+    /// so that <see cref="Steps.BleedStep"/> can compute a true per-hit delta.
+    /// </summary>
+    public double PreHitPartBleedRate { get; set; }
 }

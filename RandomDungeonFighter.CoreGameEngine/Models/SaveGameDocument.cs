@@ -381,6 +381,7 @@ public sealed class BodyPartDto
     public Guid ComponentId { get; set; }
     public string MaterialId { get; set; } = string.Empty;
     public int PartType { get; set; }
+    /// <summary>Legacy single-severity field. Kept for backward compatibility with older saves.</summary>
     public int WoundSeverity { get; set; }
     public double BleedRateMultiplier { get; set; } = 1.0;
     public double Width { get; set; }
@@ -388,6 +389,14 @@ public sealed class BodyPartDto
     public double Depth { get; set; }
     public int JointType { get; set; }
     public string? SpritePathTemplate { get; set; }
+
+    // ── Wound Counts ─────────────────────────────────────────────────
+    public int ScratchCount { get; set; }
+    public int CutCount { get; set; }
+    public int DeepWoundCount { get; set; }
+    public int BluntCutCount { get; set; }
+    public int BluntDeepWoundCount { get; set; }
+    public bool IsSevered { get; set; }
 
     // ── Organ Containment (Phase 5, Task 5.1) ────────────────────────
     public string? ParentBodyPartId { get; set; }

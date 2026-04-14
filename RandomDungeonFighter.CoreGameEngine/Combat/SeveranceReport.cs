@@ -35,6 +35,7 @@ public sealed class SeveranceReport
     /// <see cref="SeveredLimbInfo"/> record for limb-projectile VFX.
     /// </summary>
     /// <param name="damageDealt">Effective damage that caused the severing (drives arc intensity).</param>
-    public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt) =>
-        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt);
+    /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
+    public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt, string speciesId = "") =>
+        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt, speciesId);
 }

@@ -48,6 +48,7 @@ public sealed class MonsterArmourGenerator
     private readonly IDefinitionStore _defs;
     private readonly ItemStorageService _itemStorage;
     private readonly EquipService _equipService;
+    private readonly ArmourCoverageBuilder _armourCoverageBuilder;
     private readonly Random _rng;
 
     public MonsterArmourGenerator(
@@ -59,6 +60,7 @@ public sealed class MonsterArmourGenerator
         _defs = defs;
         _itemStorage = itemStorage;
         _equipService = equipService;
+        _armourCoverageBuilder = new ArmourCoverageBuilder(defs);
         _rng = new Random(seed);
     }
 
@@ -101,6 +103,10 @@ public sealed class MonsterArmourGenerator
             {
                 // Could not equip — remove from storage
                 _itemStorage.RemoveItem(armourItem.ItemId);
+            }
+            else
+            {
+                _armourCoverageBuilder.BuildCoverage(armourItem, targetPart);
             }
         }
     }

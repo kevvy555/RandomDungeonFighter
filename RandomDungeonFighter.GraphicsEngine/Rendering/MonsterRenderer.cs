@@ -20,12 +20,19 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 public sealed class MonsterRenderer
 {
     private readonly Dictionary<string, CharacterBodyRenderer> _bodyRenderers = [];
+    private readonly Dictionary<string, CreatureLimbRenderer> _limbRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
     private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
     /// <summary>Per-monster walk cycle phase so each monster animates independently.</summary>
     private readonly Dictionary<EntityId, float> _perMonsterWalkCycle = [];
     private const float WalkCycleSpeed = 10f;
     private Texture2D? _pixel;
+
+    /// <summary>
+    /// Set of body part types to render at 50% transparency in debug mode.
+    /// Populated by <see cref="DebugTransparencyPanel"/>.
+    /// </summary>
+    public HashSet<BodyPartType>? TransparentPartTypes { get; set; }
     private Texture2D? _circleTexture;
     private SpriteFont? _font;
     private ItemRenderer? _itemRenderer;
@@ -100,6 +107,14 @@ public sealed class MonsterRenderer
 
         _bodyRenderers[speciesId] = renderer;
 
+        // Create per-limb renderer alongside legacy renderer
+        if (_pixel is not null && !_limbRenderers.ContainsKey(speciesId))
+        {
+            var limbRenderer = new CreatureLimbRenderer(_pixel);
+            limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
+            _limbRenderers[speciesId] = limbRenderer;
+        }
+
         // Load dead sprite
         _deadSprites[speciesId] = loadTexture(deadSpritePath);
     }
@@ -164,6 +179,15 @@ public sealed class MonsterRenderer
         }
 
         _bodyRenderers[speciesId] = renderer;
+
+        // Create per-limb renderer alongside legacy renderer
+        if (_pixel is not null && !_limbRenderers.ContainsKey(speciesId))
+        {
+            var limbRenderer = new CreatureLimbRenderer(_pixel);
+            limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
+            _limbRenderers[speciesId] = limbRenderer;
+        }
+
         _deadSprites[speciesId] = loadTexture(deadSpritePath);
     }
 
@@ -227,19 +251,27 @@ public sealed class MonsterRenderer
             swingRot = MathHelper.Lerp(-halfArc, halfArc, t);
         }
 
-        // Resolve weapon texture from the Parts system (Equipment → ItemStorage → ItemRenderer)
-        var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
-
-        if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
+        // Per-limb renderer path (new system)
+        if (_limbRenderers.TryGetValue(monster.SpeciesId, out var limbRenderer)
+            && monster.BodyParts.Count > 0)
         {
-            // Apply this specific monster's walk cycle phase so each animates independently
+            _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
+            limbRenderer.WalkCyclePhase = walkPhase;
+
+            limbRenderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
+                monster.BodyParts, monster.SpeciesId, TransparentPartTypes);
+        }
+        else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
+        {
+            // Legacy fallback path
             _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
             renderer.WalkCyclePhase = walkPhase;
 
-            // Apply wound tints from the monster's body-part wound state
             if (monster.BodyParts.Count > 0)
-                renderer.SetWoundTints(monster.BodyParts);
+                renderer.SetWoundState(monster.BodyParts);
 
+            // Resolve weapon texture from the Parts system
+            var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
             renderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
                 weaponTex: weaponTex, weaponScale: 0.6f, swingRotation: swingRot,
                 fallbackPixel: _pixel);
@@ -276,27 +308,41 @@ public sealed class MonsterRenderer
         if (stackHeight >= 2)
             scaledSize = bodySize * (1f + 0.15f * (stackHeight - 1));
 
-        Texture2D? deadTex = null;
-        _deadSprites.TryGetValue(corpse.SpeciesId, out deadTex);
-
-        if (deadTex is not null)
+        // Per-limb corpse rendering: frozen pose (walk phase = 0), facing at death angle
+        if (_limbRenderers.TryGetValue(corpse.SpeciesId, out var limbRenderer)
+            && corpse.BodyParts.Count > 0)
         {
-            var tint = Color.White;
-            var origin = new Vector2(deadTex.Width * 0.5f, deadTex.Height * 0.5f);
             var facingAngle = deathState?.FacingAngleAtDeath ?? 0f;
-            var dest = new Rectangle(
-                (int)screenPos.X, (int)screenPos.Y,
-                (int)scaledSize, (int)scaledSize);
-            sb.Draw(deadTex, dest, null, tint, facingAngle, origin, SpriteEffects.None, 0f);
+            limbRenderer.WalkCyclePhase = 0f;
+            limbRenderer.InvalidateLayout();
+            limbRenderer.Draw(sb, screenPos, scaledSize, facingAngle,
+                corpse.BodyParts, corpse.SpeciesId, TransparentPartTypes);
         }
-        else if (_pixel is not null)
+        else
         {
-            // Fallback: dark red square
-            var rect = new Rectangle(
-                (int)(screenPos.X - scaledSize * 0.5f),
-                (int)(screenPos.Y - scaledSize * 0.5f),
-                (int)scaledSize, (int)scaledSize);
-            sb.Draw(_pixel, rect, Color.DarkRed);
+            // Legacy dead sprite fallback
+            Texture2D? deadTex = null;
+            _deadSprites.TryGetValue(corpse.SpeciesId, out deadTex);
+
+            if (deadTex is not null)
+            {
+                var tint = Color.White;
+                var origin = new Vector2(deadTex.Width * 0.5f, deadTex.Height * 0.5f);
+                var facingAngle = deathState?.FacingAngleAtDeath ?? 0f;
+                var dest = new Rectangle(
+                    (int)screenPos.X, (int)screenPos.Y,
+                    (int)scaledSize, (int)scaledSize);
+                sb.Draw(deadTex, dest, null, tint, facingAngle, origin, SpriteEffects.None, 0f);
+            }
+            else if (_pixel is not null)
+            {
+                // Fallback: dark red square
+                var rect = new Rectangle(
+                    (int)(screenPos.X - scaledSize * 0.5f),
+                    (int)(screenPos.Y - scaledSize * 0.5f),
+                    (int)scaledSize, (int)scaledSize);
+                sb.Draw(_pixel, rect, Color.DarkRed);
+            }
         }
 
         // Blood splatters (spec 2.17.4): procedural red pixels based on HitCount

@@ -71,7 +71,8 @@ public sealed class ArmourResolutionService
 
             // Durability loss from the hit
             float durabilityLoss = (float)(strikeIntensity * 0.1 + weaponSurfaceHardness * 0.05);
-            float newDurability = coverage.Durability - durabilityLoss;
+            float newDurability = Math.Max(0f, coverage.Durability - durabilityLoss);
+            coverage.Durability = newDurability;
 
             if (newDurability <= 0f)
             {

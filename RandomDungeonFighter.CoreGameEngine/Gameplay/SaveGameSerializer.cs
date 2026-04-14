@@ -608,6 +608,12 @@ public static class SaveGameSerializer
                     MaterialId = bp.MaterialId.Value,
                     PartType = (int)bp.PartType,
                     WoundSeverity = (int)bp.CurrentWound,
+                    ScratchCount = bp.ScratchCount,
+                    CutCount = bp.CutCount,
+                    DeepWoundCount = bp.DeepWoundCount,
+                    BluntCutCount = bp.BluntCutCount,
+                    BluntDeepWoundCount = bp.BluntDeepWoundCount,
+                    IsSevered = bp.IsSevered,
                     BleedRateMultiplier = bp.BleedRateMultiplier,
                     Width = bp.Width,
                     Height = bp.Height,
@@ -737,7 +743,14 @@ public static class SaveGameSerializer
                     (BodyPartType)bpDto.PartType,
                     bpDto.Width, bpDto.Height, bpDto.Depth)
                 {
-                    CurrentWound = (WoundSeverity)bpDto.WoundSeverity,
+                    // Wound counts (new model). If wound counts are all zero but legacy
+                    // WoundSeverity is set, the CurrentWound setter handles migration.
+                    ScratchCount = bpDto.ScratchCount,
+                    CutCount = bpDto.CutCount,
+                    DeepWoundCount = bpDto.DeepWoundCount,
+                    BluntCutCount = bpDto.BluntCutCount,
+                    BluntDeepWoundCount = bpDto.BluntDeepWoundCount,
+                    IsSevered = bpDto.IsSevered,
                     BleedRateMultiplier = bpDto.BleedRateMultiplier,
                     JointType = (JointType)bpDto.JointType,
                     SpritePathTemplate = bpDto.SpritePathTemplate,
@@ -756,6 +769,14 @@ public static class SaveGameSerializer
                         ? new EntityId(heldPartGuid) : null,
                     AimedStrikePenalty = bpDto.AimedStrikePenalty,
                 };
+
+                // Legacy migration: if new wound counts are all zero but the old WoundSeverity
+                // field has a value, use the CurrentWound setter to populate counts from the legacy model.
+                if (bpDto.ScratchCount == 0 && bpDto.CutCount == 0 && bpDto.DeepWoundCount == 0
+                    && !bpDto.IsSevered && bpDto.WoundSeverity != 0)
+                {
+                    part.CurrentWound = (WoundSeverity)bpDto.WoundSeverity;
+                }
 
                 // Restore worn items
                 if (bpDto.WornItems is { Count: > 0 })

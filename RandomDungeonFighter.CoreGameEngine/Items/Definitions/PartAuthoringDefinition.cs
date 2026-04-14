@@ -17,7 +17,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         SpriteRef? DefaultSprite,
         IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
         WeaponType CombatDamageType = WeaponType.Blunt,
-        double ContactWeight = 0.2)
+        double ContactWeight = 0.2,
+        double Thickness = 0.0)
     {
         public PartDef ToPartDef()
         {
@@ -48,7 +49,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultSprite: DefaultSprite,
                 AllowedMaterialCategories: AllowedMaterialCategories,
                 CombatDamageType: CombatDamageType,
-                ContactWeight: ContactWeight);
+                ContactWeight: ContactWeight,
+                Thickness: Thickness);
         }
 
         public override string ToString() => DisplayName;

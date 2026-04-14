@@ -69,17 +69,20 @@ public class WoundServiceTests
     }
 
     [Test]
-    public void ExistingWound_Escalates()
+    public void MultipleScratches_AccumulateIndependently()
     {
         var part = MakePart(100.0);
-        // First hit: Scratch
+        // First hit: Scratch (5% of mass < 10% threshold)
         _sut.ApplyWound(part, 5.0);
+        Assert.That(part.ScratchCount, Is.EqualTo(1));
         Assert.That(part.CurrentWound, Is.EqualTo(WoundSeverity.Scratch));
 
-        // Second hit also a Scratch by damage ratio, but escalates existing wound
+        // Second hit: another independent Scratch — no escalation
         var result = _sut.ApplyWound(part, 5.0);
-        Assert.That(result.NewSeverity, Is.EqualTo(WoundSeverity.Cut));
-        Assert.That(result.Escalated, Is.True);
+        Assert.That(part.ScratchCount, Is.EqualTo(2));
+        Assert.That(result.AppliedWoundType, Is.EqualTo(WoundSeverity.Scratch));
+        Assert.That(result.NewSeverity, Is.EqualTo(WoundSeverity.Scratch));
+        Assert.That(result.Escalated, Is.False);
     }
 
     [Test]
@@ -101,7 +104,8 @@ public class WoundServiceTests
         var part = MakePart(100.0, bleedMultiplier: 2.0);
         var result = _sut.ApplyWound(part, 15.0); // Cut
 
-        Assert.That(result.BleedRate, Is.EqualTo(0.5 * 2.0).Within(1e-10));
+        // New model: 1 cut × 0.003 base rate × 2.0 multiplier = 0.006
+        Assert.That(result.BleedRate, Is.EqualTo(0.003 * 2.0).Within(1e-10));
     }
 }
 
@@ -145,9 +149,9 @@ public class BleedServiceTests
     public void WoundedPart_DrainsBlood()
     {
         var creature = MakeCreature();
-        // Wound the torso with a Cut
-        creature.BodyParts[0].CurrentWound = WoundSeverity.Cut;
-        var expectedRate = 0.5 * 1.5; // Cut base × torso multiplier
+        // Wound the torso with a single Cut via count
+        creature.BodyParts[0].CutCount = 1;
+        var expectedRate = 0.003 * 1.5; // 1 cut × 0.003 base × torso multiplier 1.5
 
         var result = _sut.Update(creature, 1.0);
 
@@ -160,11 +164,11 @@ public class BleedServiceTests
     public void MultipleWounds_StackBleedRates()
     {
         var creature = MakeCreature();
-        creature.BodyParts[0].CurrentWound = WoundSeverity.Cut;       // 0.5 * 1.5 = 0.75
-        creature.BodyParts[1].CurrentWound = WoundSeverity.DeepWound; // 2.0 * 2.0 = 4.0
+        creature.BodyParts[0].CutCount = 1;        // 1 × 0.003 × 1.5 = 0.0045
+        creature.BodyParts[1].DeepWoundCount = 1;   // 1 × 0.015 × 2.0 = 0.03
 
         var result = _sut.Update(creature, 1.0);
-        Assert.That(result.TotalBleedRate, Is.EqualTo(0.75 + 4.0).Within(1e-10));
+        Assert.That(result.TotalBleedRate, Is.EqualTo(0.0045 + 0.03).Within(1e-10));
     }
 
     [Test]
@@ -382,37 +386,37 @@ public class CreatureBloodHealthTests
     }
 
     [Test]
-    public void ApplyDamage_WithBodyParts_WoundsBodyPart()
+    public void WoundService_AppliedToBodyPart_SetsWound()
     {
-        var creature = new CreatureEntity { MaxHealth = 100f };
-        var parts = new[]
-        {
-            new BodyPartComponent(EntityId.New(), new DefinitionId("mat_flesh"),
-                BodyPartType.Torso, 0.4, 0.6, 0.3, _ => 1000.0)
-        };
-        creature.SetBodyParts(parts);
+        var woundService = new WoundService();
+        var part = new BodyPartComponent(EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Torso, 0.4, 0.6, 0.3, _ => 1000.0);
 
-        creature.ApplyDamage(50.0);
+        // Part mass = 0.4 * 0.6 * 0.3 * 1000 = 72.0
+        // 50 / 72 ≈ 0.694 > CutThreshold (0.30) → DeepWound
+        woundService.ApplyWound(part, 50.0);
 
-        // The only part should now have a wound
-        Assert.That(parts[0].CurrentWound, Is.Not.EqualTo(WoundSeverity.None));
+        Assert.That(part.CurrentWound, Is.Not.EqualTo(WoundSeverity.None));
+        Assert.That(part.DeepWoundCount, Is.EqualTo(1));
     }
 
     [Test]
     public void ApplyDamage_WithoutBodyParts_DirectHpReduction()
     {
-        var creature = new CreatureEntity { MaxHealth = 100f, Health = 100f };
+        var creature = new CreatureEntity { MaxHealth = 100f, Health = 100f, Strength = 0.0 };
         creature.ApplyDamage(30.0);
 
+        // Strength=0 → SurfaceHardness=0 → effectiveDamage = 30/(1+0) = 30
         Assert.That(creature.Health, Is.EqualTo(70f).Within(0.01f));
     }
 
     [Test]
     public void ApplyDamage_WithoutBodyParts_DeathAtZero()
     {
-        var creature = new CreatureEntity { MaxHealth = 100f, Health = 50f };
+        var creature = new CreatureEntity { MaxHealth = 100f, Health = 50f, Strength = 0.0 };
         creature.ApplyDamage(60.0);
 
+        // Strength=0 → SurfaceHardness=0 → effectiveDamage = 60/(1+0) = 60 > 50 HP → dead
         Assert.That(creature.IsDead, Is.True);
         Assert.That(creature.Health, Is.EqualTo(0f).Within(0.01f));
     }

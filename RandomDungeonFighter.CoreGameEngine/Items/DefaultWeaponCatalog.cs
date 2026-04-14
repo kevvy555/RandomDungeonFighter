@@ -30,33 +30,65 @@ public static class DefaultWeaponCatalog
     public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_handle", "finish_blade_short");
 
+    /// <summary>Short sword with material override.</summary>
+    public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_handle", "finish_blade_short", materialId);
+
     /// <summary>Long sword: Short Pole + Long Blade (Slashing, medium range).</summary>
     public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_blade_long");
+
+    /// <summary>Long sword with material override.</summary>
+    public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_blade_long", materialId);
 
     /// <summary>Axe: Handle + Axe Head (Slashing, short range).</summary>
     public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_handle", "finish_axe_head");
 
+    /// <summary>Axe with material override.</summary>
+    public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_handle", "finish_axe_head", materialId);
+
     /// <summary>Spear: Long Pole + Spear Point (Piercing, long range).</summary>
     public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_pole_long", "finish_spear_point");
+
+    /// <summary>Spear with material override.</summary>
+    public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_pole_long", "finish_spear_point", materialId);
 
     /// <summary>Hammer: Handle + Hammer Head (Blunt, short range).</summary>
     public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_handle", "finish_hammer_head");
 
+    /// <summary>Hammer with material override.</summary>
+    public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_handle", "finish_hammer_head", materialId);
+
     /// <summary>Mace: Short Pole + Mace Head (Blunt, medium range).</summary>
     public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId)
         => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_mace_head");
+
+    /// <summary>Mace with material override.</summary>
+    public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_mace_head", materialId);
 
     /// <summary>Halberd: Long Pole + Axe Head &amp; Spear Point (dual-head, long range).</summary>
     public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId)
         => BuildDualHeadWeapon(defs, ownerId, "struct_pole_long", "finish_axe_head", "finish_spear_point");
 
+    /// <summary>Halberd with material override.</summary>
+    public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_long", "finish_axe_head", "finish_spear_point", materialId);
+
     /// <summary>War Hammer: Short Pole + Hammer Head &amp; Mace Head (dual-head Blunt).</summary>
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId)
         => BuildDualHeadWeapon(defs, ownerId, "struct_pole_short", "finish_hammer_head", "finish_mace_head");
+
+    /// <summary>War Hammer with material override.</summary>
+    public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_short", "finish_hammer_head", "finish_mace_head", materialId);
 
     // ── Default starter weapon ──────────────────────────────────────────
 
@@ -66,6 +98,27 @@ public static class DefaultWeaponCatalog
     /// </summary>
     public static ItemInstance? BuildDefault(IDefinitionStore defs, EntityId ownerId)
         => BuildShortSword(defs, ownerId);
+
+    /// <summary>
+    /// Builds a weapon by archetype display name with an optional material override.
+    /// Returns null if the archetype name is not recognised or part definitions are missing.
+    /// </summary>
+    public static ItemInstance? Build(string archetypeDisplayName, IDefinitionStore defs, EntityId ownerId, DefinitionId? materialOverride = null)
+    {
+        var mat = materialOverride ?? DefaultMaterial;
+        return archetypeDisplayName switch
+        {
+            "Short Sword" => BuildShortSword(defs, ownerId, mat),
+            "Long Sword" => BuildLongSword(defs, ownerId, mat),
+            "Axe" => BuildAxe(defs, ownerId, mat),
+            "Spear" => BuildSpear(defs, ownerId, mat),
+            "Hammer" => BuildHammer(defs, ownerId, mat),
+            "Mace" => BuildMace(defs, ownerId, mat),
+            "Halberd" => BuildHalberd(defs, ownerId, mat),
+            "War Hammer" => BuildWarHammer(defs, ownerId, mat),
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// Returns descriptors for every catalog entry so callers can enumerate the full catalog.

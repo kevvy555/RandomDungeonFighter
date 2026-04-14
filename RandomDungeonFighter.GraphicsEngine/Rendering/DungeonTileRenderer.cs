@@ -49,7 +49,13 @@ internal sealed class DungeonTileRenderer
     private DungeonTileTextureManager? _dungeonTextures;
     private MonsterRenderer? _monsterRenderer;
     private CharacterBodyRenderer? _bodyRenderer;
+    private CreatureLimbRenderer? _limbRenderer;
     private bool _playerBodyLayoutApplied;
+
+    /// <summary>
+    /// Set of body part types to render at 50% alpha (debug transparency panel).
+    /// </summary>
+    public HashSet<BodyPartType>? TransparentPartTypes { get; set; }
 
     // ── Per-frame flags ──────────────────────────────────────────────────────
     private readonly Func<float> _getTileSize;
@@ -133,7 +139,8 @@ internal sealed class DungeonTileRenderer
         Texture2D? stairsTex, SpriteFont? font, Texture2D? playerTex,
         DungeonTileTextureManager? dungeonTextures,
         MonsterRenderer? monsterRenderer,
-        CharacterBodyRenderer? bodyRenderer)
+        CharacterBodyRenderer? bodyRenderer,
+        CreatureLimbRenderer? limbRenderer = null)
     {
         _px = px;
         _wallTex = wallTex;
@@ -144,6 +151,7 @@ internal sealed class DungeonTileRenderer
         _dungeonTextures = dungeonTextures;
         _monsterRenderer = monsterRenderer;
         _bodyRenderer = bodyRenderer;
+        _limbRenderer = limbRenderer;
 
         // Apply data-driven body layout from character's body parts
         if (_bodyRenderer is not null && !_playerBodyLayoutApplied)
@@ -823,15 +831,21 @@ internal sealed class DungeonTileRenderer
 
         var weaponTex = GetOrRenderWeaponTexture();
 
-        if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
+        // Per-limb renderer is the primary path; legacy CharacterBodyRenderer is fallback.
+        var character = _characterService.GetCurrentCharacter();
+        if (_limbRenderer is not null && character is not null && character.BodyParts.Count > 0)
         {
-            // Apply player wound tints from body-part state
-            var character = _characterService.GetCurrentCharacter();
+            var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+            _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
+                character.BodyParts, speciesId, TransparentPartTypes);
+        }
+        else if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
+        {
+            // Legacy fallback
             if (character is not null && character.BodyParts.Count > 0)
             {
-                _bodyRenderer.SetWoundTints(character.BodyParts);
+                _bodyRenderer.SetWoundState(character.BodyParts);
 
-                // Lazy-apply body layout if not yet done (e.g. character loaded after renderer init)
                 if (!_playerBodyLayoutApplied)
                 {
                     _bodyRenderer.SetBodyLayout(character.BodyParts);

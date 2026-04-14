@@ -611,7 +611,7 @@ public sealed class MonsterService
             if (severanceReport is not null)
             {
                 best.ClearRecentlySeveredParts();
-                var limbInfo = severanceReport.ToSeveredLimbInfo(attack.RawDamage);
+                var limbInfo = severanceReport.ToSeveredLimbInfo(attack.RawDamage, best.SpeciesId);
                 best.InjectSeveredPart(limbInfo);
 
                 if (severanceReport.CreatedPlacedObject is not null)

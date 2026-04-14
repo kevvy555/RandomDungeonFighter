@@ -1,0 +1,39 @@
+using Microsoft.Xna.Framework;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+
+namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
+
+/// <summary>
+/// Computed layout data for a single body part in the per-limb rendering system.
+/// All spatial values are normalised so that torso width = 1.0.
+/// Converted to screen pixels at draw time.
+/// </summary>
+public sealed class LimbLayoutEntry
+{
+    /// <summary>Reference to the underlying body part.</summary>
+    public BodyPartComponent Part { get; init; } = null!;
+
+    /// <summary>Normalised offset from creature centre (torso width = 1.0).</summary>
+    public Vector2 RestOffset { get; set; }
+
+    /// <summary>Normalised draw size (width, height relative to torso width).</summary>
+    public Vector2 NormSize { get; set; }
+
+    /// <summary>Base draw order. 0 = furthest back; higher = on top.</summary>
+    public int DrawOrder { get; set; }
+
+    /// <summary>The parent part type this limb chains from for animation propagation.</summary>
+    public BodyPartType ParentPartType { get; set; }
+
+    /// <summary>Which side of the body this part is on (copied from Part.SideIndex).</summary>
+    public int SideIndex { get; set; }
+
+    /// <summary>True when this part is an internal organ.</summary>
+    public bool IsOrgan { get; set; }
+
+    /// <summary>
+    /// True when this part is on the left side.
+    /// Convention: even SideIndex (0, 2, 4...) = left. Odd (1, 3, 5...) = right.
+    /// </summary>
+    public bool IsLeftSide => SideIndex % 2 == 0;
+}

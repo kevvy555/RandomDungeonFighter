@@ -78,7 +78,8 @@ public sealed class SpeciesBodyGenerator
         Random rng,
         Func<DefinitionId, double>? densityResolver,
         List<BodyPartComponent> output,
-        double? parentScale = null)
+        double? parentScale = null,
+        int? parentSideIndex = null)
     {
         // Compute the raw sum of mid-heights across all slots (using 1 count per slot) so
         // we can scale dimensions proportionally to the target body height.
@@ -100,13 +101,15 @@ public sealed class SpeciesBodyGenerator
             int count = rng.Next(slot.MinCount, slot.MaxCount + 1);
             for (int i = 0; i < count; i++)
             {
-                var part = CreatePart(slot, species, scale, rng, densityResolver);
+                int sideIndex = parentSideIndex ?? i;
+                var part = CreatePart(slot, species, scale, rng, densityResolver, sideIndex);
                 output.Add(part);
 
                 // Recurse into sub-parts using the same scale factor so their
                 // dimensions remain proportional to their defined size ranges.
+                // Sub-parts inherit the parent's SideIndex.
                 if (slot.SubParts is { Count: > 0 })
-                    GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output, parentScale: scale);
+                    GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output, parentScale: scale, parentSideIndex: sideIndex);
             }
         }
     }
@@ -116,7 +119,8 @@ public sealed class SpeciesBodyGenerator
         SpeciesDefinition species,
         double scale,
         Random rng,
-        Func<DefinitionId, double>? densityResolver)
+        Func<DefinitionId, double>? densityResolver,
+        int sideIndex)
     {
         // Dimensions scaled proportionally so the overall body fits the target height.
         double width  = Lerp(slot.MinWidth,  slot.MaxWidth,  rng.NextDouble()) * scale;
@@ -137,6 +141,7 @@ public sealed class SpeciesBodyGenerator
             BleedRateMultiplier = slot.BleedRateMultiplier,
             Tissues = slot.Tissues,
             SpritePathTemplate = slot.SpritePathTemplate,
+            SideIndex = sideIndex,
             AimedStrikePenalty = species.AimedStrikePenalties != null
                 && species.AimedStrikePenalties.TryGetValue(slot.PartType, out var penalty)
                 ? penalty

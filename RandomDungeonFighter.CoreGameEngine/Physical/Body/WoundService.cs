@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Body;
@@ -10,28 +11,30 @@ public sealed class WoundResult
     /// <summary>The body part that was wounded.</summary>
     public BodyPartComponent Part { get; init; } = null!;
 
-    /// <summary>Wound severity before this hit.</summary>
+    /// <summary>The type of wound that was applied by this hit.</summary>
+    public WoundSeverity AppliedWoundType { get; init; }
+
+    /// <summary>Wound severity before this hit (backward compat — computed from counts).</summary>
     public WoundSeverity PreviousSeverity { get; init; }
 
-    /// <summary>Wound severity after this hit.</summary>
+    /// <summary>Wound severity after this hit (backward compat — computed from counts).</summary>
     public WoundSeverity NewSeverity { get; init; }
 
     /// <summary>Active bleed rate after this wound (units/sec).</summary>
     public double BleedRate { get; init; }
 
-    /// <summary>True if the wound escalated severity.</summary>
+    /// <summary>True if the wound caused a change in the computed severity level.</summary>
     public bool Escalated => NewSeverity > PreviousSeverity;
 }
 
 /// <summary>
 /// Applies wound effects to body parts based on damage amount relative to part mass.
 /// <para>
-/// Severity thresholds (fraction of part mass):
-/// &lt; 10% → Scratch, 10–30% → Cut, &gt; 30% → DeepWound, &gt; 5000% → Severed outright.
-/// A hit on an already-wounded part escalates severity by one level.
-/// Two consecutive DeepWound-level hits on the same part will sever it.
-/// Standard combat attacks will not sever limbs in a single blow; only extreme or boss-level
-/// damage (thousands of percent of part mass) can do so outright.
+/// Each hit adds an independent wound of the determined type:
+/// &lt; 10% of part mass → Scratch, 10–30% → Cut, &gt; 30% → DeepWound.
+/// Wounds do not escalate — multiple scratches remain scratches.
+/// Severing is threshold-based: a single hit must deal damage ≥ part mass × sever threshold.
+/// Weapon type influences both wound classification and sever difficulty.
 /// </para>
 /// </summary>
 public sealed class WoundService
@@ -43,98 +46,119 @@ public sealed class WoundService
     public const double CutThreshold = 0.30;
 
     /// <summary>
-    /// Damage as fraction of part mass at or above which the limb is severed outright in a single blow.
-    /// Set very high so that standard attacks always reach this via the two-consecutive-DeepWound
-    /// escalation rule rather than raw damage alone. Only extreme hits (e.g. boss abilities) can
-    /// ever sever a limb in one strike.
+    /// Base sever threshold: damage must be ≥ part mass × this value to sever in a single hit.
+    /// A big orc arm (high mass) needs massive damage; a goblin finger (tiny mass) is easy.
     /// </summary>
-    public const double SeveredThreshold = 50.00;
+    public const double BaseSeverThreshold = 2.00;
+
+    /// <summary>Sever threshold multiplier for blunt weapons (harder to sever with blunt force).</summary>
+    public const double BluntSeverMultiplier = 3.0;
+
+    /// <summary>Sever threshold multiplier for piercing weapons (stabs don't sever easily).</summary>
+    public const double PierceSeverMultiplier = 1.5;
 
     /// <summary>
-    /// Applies a wound to the given body part based on the damage amount.
-    /// Severity is determined by damage as a fraction of the part's mass.
-    /// Existing wounds escalate: a Cut on a Scratched part becomes a Cut;
-    /// a Scratch on a Cut part becomes a DeepWound.
-    /// A catastrophic single hit (≥ 5000% of part mass) severs the limb outright.
-    /// Two consecutive DeepWound-level hits on the same part also sever it.
+    /// Applies a wound to the given body part based on the damage amount and weapon type.
+    /// Each hit adds +1 to the appropriate wound count. Severing is threshold-based.
+    /// Blunt wounds go to separate blunt counts (no blood loss).
     /// </summary>
-    public WoundResult ApplyWound(BodyPartComponent part, double damageAmount)
+    /// <param name="part">The body part being wounded.</param>
+    /// <param name="damageAmount">Effective damage after armour reduction.</param>
+    /// <param name="weaponType">Weapon type — affects wound classification and sever threshold.</param>
+    public WoundResult ApplyWound(BodyPartComponent part, double damageAmount, WeaponType weaponType = WeaponType.Slashing)
     {
         var previous = part.CurrentWound;
         var partMass = part.Mass;
 
-        // Already severed — no further wound escalation possible
-        if (previous == WoundSeverity.Severed)
+        // Already severed — no further wounding possible
+        if (part.IsSevered)
         {
             return new WoundResult
             {
                 Part = part,
+                AppliedWoundType = WoundSeverity.None,
                 PreviousSeverity = previous,
                 NewSeverity = previous,
                 BleedRate = part.ActiveBleedRate
             };
         }
 
-        // Determine base severity from damage ratio
-        WoundSeverity baseSeverity;
         if (partMass <= 0.0 || damageAmount <= 0.0)
         {
-            baseSeverity = WoundSeverity.None;
-        }
-        else
-        {
-            var ratio = damageAmount / partMass;
-
-            // Catastrophic single hit severs outright (requires ~5000% of part mass — boss-level only)
-                if (ratio >= SeveredThreshold)
+            return new WoundResult
             {
-                part.CurrentWound = WoundSeverity.Severed;
-                return new WoundResult
-                {
-                    Part = part,
-                    PreviousSeverity = previous,
-                    NewSeverity = WoundSeverity.Severed,
-                    BleedRate = part.ActiveBleedRate
-                };
-            }
-
-            baseSeverity = ratio < ScratchThreshold ? WoundSeverity.Scratch
-                         : ratio < CutThreshold     ? WoundSeverity.Cut
-                         :                            WoundSeverity.DeepWound;
+                Part = part,
+                AppliedWoundType = WoundSeverity.None,
+                PreviousSeverity = previous,
+                NewSeverity = previous,
+                BleedRate = part.ActiveBleedRate
+            };
         }
 
-        // Escalate: take the higher of the new hit severity or one level above the existing wound
-        WoundSeverity escalated;
-        if (baseSeverity == WoundSeverity.None)
+        var ratio = damageAmount / partMass;
+
+        // Check for severing first — only parts that can physically be severed are eligible.
+        // Organs and the Torso cannot be severed regardless of damage.
+        var severThreshold = BaseSeverThreshold * SeverMultiplierFor(weaponType);
+        if (part.CanBeSevered && ratio >= severThreshold)
         {
-            escalated = previous;
-        }
-        else if (previous >= WoundSeverity.DeepWound && baseSeverity >= WoundSeverity.DeepWound)
-        {
-            // Two strong hits on the same part sever it
-            escalated = WoundSeverity.Severed;
-        }
-        else if (previous < baseSeverity)
-        {
-            escalated = baseSeverity;
-        }
-        else if (previous < WoundSeverity.DeepWound)
-        {
-            escalated = previous + 1;
-        }
-        else
-        {
-            escalated = WoundSeverity.DeepWound;
+            part.IsSevered = true;
+            return new WoundResult
+            {
+                Part = part,
+                AppliedWoundType = WoundSeverity.Severed,
+                PreviousSeverity = previous,
+                NewSeverity = WoundSeverity.Severed,
+                BleedRate = part.ActiveBleedRate
+            };
         }
 
-        part.CurrentWound = escalated;
+        // Determine wound type from damage ratio
+        var woundType = ratio < ScratchThreshold ? WoundSeverity.Scratch
+                      : ratio < CutThreshold     ? WoundSeverity.Cut
+                      :                            WoundSeverity.DeepWound;
+
+        // Apply the wound — blunt weapons produce non-bleeding bruise equivalents
+        bool isBlunt = weaponType == WeaponType.Blunt;
+        switch (woundType)
+        {
+            case WoundSeverity.Scratch:
+                // Scratches are always cosmetic regardless of weapon type
+                part.ScratchCount++;
+                break;
+            case WoundSeverity.Cut:
+                if (isBlunt)
+                    part.BluntCutCount++;
+                else
+                    part.CutCount++;
+                break;
+            case WoundSeverity.DeepWound:
+                if (isBlunt)
+                    part.BluntDeepWoundCount++;
+                else
+                    part.DeepWoundCount++;
+                break;
+        }
 
         return new WoundResult
         {
             Part = part,
+            AppliedWoundType = woundType,
             PreviousSeverity = previous,
-            NewSeverity = escalated,
+            NewSeverity = part.CurrentWound,
             BleedRate = part.ActiveBleedRate
         };
     }
+
+    /// <summary>
+    /// Returns the sever threshold multiplier for a given weapon type.
+    /// Slashing weapons have the base threshold; blunt and piercing are harder.
+    /// </summary>
+    private static double SeverMultiplierFor(WeaponType weaponType) => weaponType switch
+    {
+        WeaponType.Slashing => 1.0,
+        WeaponType.Blunt    => BluntSeverMultiplier,
+        WeaponType.Piercing => PierceSeverMultiplier,
+        _                   => 1.0
+    };
 }

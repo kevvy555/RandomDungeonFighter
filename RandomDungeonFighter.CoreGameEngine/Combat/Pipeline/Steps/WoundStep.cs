@@ -4,7 +4,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat.Pipeline.Steps;
 
 /// <summary>
 /// Step 3: Applies wound severity based on damage after armour.
-/// Delegates to <see cref="WoundService"/>.
+/// Delegates to <see cref="WoundService"/>. Passes weapon type so the wound service
+/// can classify blunt wounds separately and apply weapon-type sever thresholds.
 /// </summary>
 public sealed class WoundStep : IPipelineStep
 {
@@ -20,12 +21,11 @@ public sealed class WoundStep : IPipelineStep
         if (report.HitBodyPart == null)
             return;
 
-        var result = _woundService.ApplyWound(report.HitBodyPart, report.DamageAfterArmour);
-        report.WoundSeverityResult = result.NewSeverity;
+        var result = _woundService.ApplyWound(
+            report.HitBodyPart,
+            report.DamageAfterArmour,
+            context.Damage.WeaponType);
 
-        // Track whether this wound was caused by blunt damage.
-        // Blunt wounds below Severed produce no blood loss (bruising, not open wounds).
-        if (context.Damage.WeaponType == WeaponType.Blunt)
-            report.HitBodyPart.IsBluntWound = true;
+        report.WoundSeverityResult = result.NewSeverity;
     }
 }

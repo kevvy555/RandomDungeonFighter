@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline.Steps;
+using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 
@@ -21,6 +22,9 @@ public sealed class DamagePipelineService
 {
     private readonly IReadOnlyList<IPipelineStep> _steps;
     private readonly DamageReportPool _pool;
+    private readonly ItemStorageService? _itemStorage;
+    private readonly InjuryEffectService _injuryEffectService;
+    private readonly IInjuryEffectDefinitionService _injuryEffectDefinitionService;
 
     /// <summary>
     /// Creates a new pipeline service with the standard 9-step sequence.
@@ -32,9 +36,13 @@ public sealed class DamagePipelineService
         IInjuryEffectDefinitionService injuryEffectDefinitionService,
         CriticalInjuryService criticalInjuryService,
         ISpeciesDefinitionService speciesDefinitionService,
-        DamageReportPool pool)
+        DamageReportPool pool,
+        ItemStorageService? itemStorage = null)
     {
         _pool = pool;
+        _itemStorage = itemStorage;
+        _injuryEffectService = injuryEffectService;
+        _injuryEffectDefinitionService = injuryEffectDefinitionService;
 
         var armourResolution = new ArmourResolutionService();
         var tissueDepth = new TissueDepthService();
@@ -72,12 +80,20 @@ public sealed class DamagePipelineService
     {
         var report = _pool.Acquire();
 
+        var preHitKeys = BuildPreHitEffectKeys(target);
+        var preHitDestroyedOrganIds = BuildPreHitDestroyedOrganIds(target);
+        var preHitPartBleedRate = BuildPreHitPartBleedRate(target, config);
+
         var context = new PipelineContext
         {
             Target = target,
             Damage = damage,
             Config = config,
-            Rng = rng
+            Rng = rng,
+            ItemStorage = _itemStorage,
+            PreHitEffectKeys = preHitKeys,
+            PreHitDestroyedOrganIds = preHitDestroyedOrganIds,
+            PreHitPartBleedRate = preHitPartBleedRate
         };
 
         foreach (var step in _steps)
@@ -94,5 +110,50 @@ public sealed class DamagePipelineService
     public void ReturnReport(DamageReport report)
     {
         _pool.Return(report);
+    }
+
+    /// <summary>
+    /// Snapshots the injury effect signatures currently active on the target
+    /// <em>before</em> this hit's wound is applied, so <see cref="Steps.InjuryEffectStep"/>
+    /// can report only the effects that are new after the wound.
+    /// </summary>
+    private HashSet<string> BuildPreHitEffectKeys(CreatureEntity target)
+    {
+        var definition = _injuryEffectDefinitionService.GetDefinition(target.SpeciesId);
+        var preHitEffects = _injuryEffectService.ComputeActiveEffects(target, definition);
+        var keys = new HashSet<string>(preHitEffects.Count);
+        foreach (var effect in preHitEffects)
+            keys.Add(InjuryEffectStep.BuildEffectKey(effect));
+        return keys;
+    }
+
+    /// <summary>
+    /// Snapshots the ComponentIds of organs that are already destroyed (OrganHealth &lt;= 0)
+    /// before this hit, so <see cref="Steps.BleedStep"/> only adds destruction bleed for
+    /// organs newly destroyed by this hit.
+    /// </summary>
+    private static HashSet<System.Guid> BuildPreHitDestroyedOrganIds(CreatureEntity target)
+    {
+        var ids = new HashSet<System.Guid>();
+        foreach (var part in target.BodyParts)
+        {
+            if (part.OrganHealth.HasValue && part.OrganHealth.Value <= 0f)
+                ids.Add(part.ComponentId.Value);
+        }
+        return ids;
+    }
+
+    /// <summary>
+    /// Captures the active bleed rate of the part that will be hit, before the wound is applied.
+    /// Used by <see cref="Steps.BleedStep"/> to compute a true per-hit bleed delta.
+    /// Returns 0 when the hit location cannot be determined pre-pipeline (random hit).
+    /// </summary>
+    private static double BuildPreHitPartBleedRate(CreatureEntity target, PipelineStepConfig config)
+    {
+        // Only meaningful when the hit location is forced (aimed strike).
+        // For random hits, HitLocationStep runs first so we cannot know which part will be hit.
+        if (config.SkipHitLocation && config.TargetPart != null)
+            return config.TargetPart.ActiveBleedRate;
+        return 0.0;
     }
 }

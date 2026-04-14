@@ -81,7 +81,13 @@ public sealed class CriticalInjuryService
             if (part.PartType != BodyPartType.Brain)
                 continue;
 
+            // Fatal if the brain body part itself has a deep wound or is severed
             if (part.CurrentWound >= WoundSeverity.DeepWound)
+                return true;
+
+            // Fatal if the brain organ has been destroyed via OrganHealth damage
+            // (reached through the containing Head part rather than targeted directly)
+            if (part.OrganHealth.HasValue && part.OrganHealth.Value <= 0f)
                 return true;
         }
         return false;
