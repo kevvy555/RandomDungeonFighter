@@ -11,11 +11,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 /// All offsets are normalised so that torso Width = 1.0.
 /// Conversion to screen pixels happens at draw time.
 ///
-/// Layout: front-facing standing view (like looking at a person face-on).
+/// Layout: top-down view (looking down at a person from above, facing forward).
 ///   Torso at Y=0 (centre of figure).
-///   Head above torso (negative Y = up on screen).
-///   Arms hang DOWN from torso top-side edges (positive Y = down on screen).
-///   Legs hang DOWN from torso bottom edge (positive Y).
+///   Head overlaps torso centre (negative Y = forward on screen).
+///   Arms hang FORWARD from torso side edges (negative Y = forward, the walk direction).
+///   Legs overlap torso centre (front-facing top-down perspective).
 ///
 /// Dimension rules (front-facing view — Width is left-right, Height is top-to-bottom):
 ///   ALL parts:
@@ -89,10 +89,10 @@ public sealed class CreatureBodyLayout
         // ── Head sub-parts (ears, nose, antenna, mandible) ────────────────
         LayoutHeadSubParts(byType, parts, torsoW, headCentreY, result, severedSet);
 
-        // ── Legs — chain DOWNWARD from torso bottom ───────────────────────
-        LayoutLegsDownward(byType, torsoW, torsoBottomY, result, severedSet);
+        // ── Legs — start at torso centre so torso overlaps their top half ────
+        LayoutLegsDownward(byType, torsoW, torsoCentreY, result, severedSet);
 
-        // ── Arms — hang DOWNWARD from torso top-side edges ────────────────
+        // ── Arms — hang FORWARD from torso side edges ────────────────────
         LayoutArmsDownward(byType, torsoW, torsoTopY, torsoNormH, result, severedSet);
 
         // ── Tail (behind/below torso) ─────────────────────────────────────
@@ -143,15 +143,19 @@ public sealed class CreatureBodyLayout
         var left  = upperLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = upperLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        float normH = upperLegs[0].Height > 0 ? (float)upperLegs[0].Height / torsoW : 0.5f;
-        float centreY = attachTopY + normH * 0.5f;
+        // Height drives position spacing; Depth drives rendered size (Width x Depth = square cross-section).
+        float normH     = upperLegs[0].Height > 0 ? (float)upperLegs[0].Height / torsoW : 0.5f;
+        float normSizeH = upperLegs[0].Depth  > 0 ? (float)upperLegs[0].Depth  / torsoW : normH;
+
+        // Position upper legs to overlap with torso - center at torso center
+        float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.UpperLeg,
-            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso);
+            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.UpperLeg,
-            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso);
+            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH);
 
-        return centreY + normH * 0.5f;
+        return 0f; // Return torso center since legs are now positioned there
     }
 
     private float LayoutLowerLegs(
@@ -166,15 +170,19 @@ public sealed class CreatureBodyLayout
         var left  = lowerLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = lowerLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        float normH = lowerLegs[0].Height > 0 ? (float)lowerLegs[0].Height / torsoW : 0.5f;
-        float centreY = attachTopY + normH * 0.5f;
+        // Height drives position spacing; Depth drives rendered size (Width x Depth = square cross-section).
+        float normH     = lowerLegs[0].Height > 0 ? (float)lowerLegs[0].Height / torsoW : 0.5f;
+        float normSizeH = lowerLegs[0].Depth  > 0 ? (float)lowerLegs[0].Depth  / torsoW : normH;
+
+        // Position lower legs to overlap with torso - center at torso center
+        float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.LowerLeg,
-            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg);
+            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.LowerLeg,
-            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg);
+            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH);
 
-        return centreY + normH * 0.5f;
+        return 0f; // Return torso center since legs are now positioned there
     }
 
     private float LayoutFeet(
@@ -189,12 +197,17 @@ public sealed class CreatureBodyLayout
         var left  = feet.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = feet.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        float normH = feet[0].Height > 0 ? (float)feet[0].Height / torsoW : 0.2f;
-        float centreY = attachTopY + normH * 0.5f;
+        // Use Depth for foot rendered height — Foot.Height is a tiny ankle stub, Depth is the real foot length.
+        float normH = feet[0].Depth > 0 ? (float)feet[0].Depth / torsoW : 0.2f;
 
-        PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.Foot,
+        // Position feet to overlap with torso - feet center should be near torso center
+        // So the front of feet stick out from the front of torso
+        float centreY = 0f; // Same as torso center Y
+
+        // For feet, use Width and Depth for rendering dimensions
+        PlaceFootColumn(left,  torsoW, result, severedSet, BodyPartType.Foot,
             -LegXSpread, centreY, DrawOrderFoot, BodyPartType.LowerLeg);
-        PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.Foot,
+        PlaceFootColumn(right, torsoW, result, severedSet, BodyPartType.Foot,
             +LegXSpread, centreY, DrawOrderFoot, BodyPartType.LowerLeg);
 
         return centreY + normH * 0.5f;
@@ -217,35 +230,51 @@ public sealed class CreatureBodyLayout
             if (severedSet.Contains((BodyPartType.Foot, foot.SideIndex)))
                 continue;
 
-            float footNormW = (float)foot.Width / torsoW;
+            float footNormW = (float)foot.Width / torsoW;  // foot width (left-right)
+            float footNormD = (float)foot.Depth / torsoW;  // foot depth (forward-back, length)
             float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
             float footCentreX = xSign * LegXSpread;
+            // Feet are now centered at torso center (Y=0), not at footBottomY
+            float footCentreY = 0f;
 
             var myToes = toes
-                .Where(t => t.SideIndex == foot.SideIndex && !severedSet.Contains((BodyPartType.Toe, t.SideIndex)))
+                .Where(t => (t.SideIndex % 2 == 0) == (foot.SideIndex % 2 == 0) && !severedSet.Contains((BodyPartType.Toe, t.SideIndex)))
                 .OrderBy(t => t.SideIndex)
                 .ToList();
 
             if (myToes.Count == 0) continue;
 
-            float toeNormW = (float)myToes[0].Width  / torsoW;
-            float toeNormH = (float)myToes[0].Height / torsoW;
-            float toeCentreY = footBottomY + toeNormH * 0.5f;
+            // Toe dimensions: Length extends forward from foot front edge, Width is toe thickness
+            float toeNormLen = (float)myToes[0].Height / torsoW; // toe length (extends forward)
+            float toeNormThk = (float)myToes[0].Width / torsoW;  // toe thickness (width)
 
-            float spread = footNormW * 0.9f;
-            float startX = footCentreX - spread / 2f;
+            // Scale down toe thickness to make them more proportional
+            toeNormThk *= 0.8f;
+
+            // Toes extend from the foot's back edge (toward viewer in front-facing view)
+            float footBackY = footCentreY - footNormD * 0.5f;
+            float toeCentreY = footBackY - toeNormLen * 0.5f;
+
+            // Toes are distributed HORIZONTALLY across the foot width
+            float footLeftX = footCentreX - footNormW * 0.5f;
+            float footRightX = footCentreX + footNormW * 0.5f;
+            float footSpanX = footRightX - footLeftX;
+
+            // Distribute toes evenly across the foot width with small gaps
+            float totalToeWidth = toeNormThk * myToes.Count;
+            float availableSpaceX = footSpanX - totalToeWidth;
+            float gapSize = availableSpaceX / (myToes.Count + 1);
 
             for (int i = 0; i < myToes.Count; i++)
             {
-                float tx = myToes.Count > 1
-                    ? startX + spread * i / (myToes.Count - 1)
-                    : footCentreX;
+                // X: position each toe with gaps between them, distributed horizontally
+                float tx = footLeftX + gapSize + i * (toeNormThk + gapSize) + toeNormThk * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
                     Part = myToes[i],
                     RestOffset = new Vector2(tx, toeCentreY),
-                    NormSize = new Vector2(toeNormW, toeNormH),
+                    NormSize = new Vector2(toeNormThk, toeNormLen), // Width x Length for toe rendering
                     DrawOrder = DrawOrderToe,
                     ParentPartType = BodyPartType.Foot,
                     SideIndex = myToes[i].SideIndex,
@@ -256,7 +285,7 @@ public sealed class CreatureBodyLayout
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Arms — hang downward from torso top-side edges
+    // Arms — hang FORWARD from torso side edges (negative Y = forward)
     // ═══════════════════════════════════════════════════════════════════════
 
     private void LayoutArmsDownward(
@@ -275,8 +304,8 @@ public sealed class CreatureBodyLayout
         var left  = upperArms.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = upperArms.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        LayoutArmSide(left,  lowerArms, hands, fingers, torsoW, torsoTopY, result, severedSet, isLeft: true);
-        LayoutArmSide(right, lowerArms, hands, fingers, torsoW, torsoTopY, result, severedSet, isLeft: false);
+        LayoutArmSide(left,  lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: true);
+        LayoutArmSide(right, lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: false);
     }
 
     private void LayoutArmSide(
@@ -284,12 +313,18 @@ public sealed class CreatureBodyLayout
         List<BodyPartComponent> lowerArmParts,
         List<BodyPartComponent> handParts,
         List<BodyPartComponent> fingerParts,
-        float torsoW, float torsoTopY,
+        float torsoW, float torsoTopY, float torsoNormH,
         List<LimbLayoutEntry> result,
         HashSet<(BodyPartType, int)> severedSet,
         bool isLeft)
     {
         float xSign = isLeft ? -1f : 1f;
+
+        // Arms hang FORWARD (negative Y) from the torso side edges.
+        // In top-down view the arm's long axis runs forward (Y), thickness is left-right (X).
+        // Arm attaches at shoulder: X = torso edge, Y = torso centre.
+        float armBaseX = xSign * 0.5f; // torso side edge
+        float armBaseY = 0f;           // torso centre Y (shoulder level)
 
         for (int idx = 0; idx < upperArmParts.Count; idx++)
         {
@@ -297,100 +332,104 @@ public sealed class CreatureBodyLayout
             int side = ua.SideIndex;
             if (severedSet.Contains((BodyPartType.UpperArm, side))) continue;
 
-            float uaNormW = (float)ua.Width  / torsoW;
-            float uaNormH = (float)ua.Height / torsoW;
+            // Length runs forward (negative Y), thickness is left-right (X).
+            float uaNormLen = (float)ua.Height / torsoW; // how far it extends forward
+            float uaNormThk = (float)ua.Depth  / torsoW; // cross-section width
 
-            // X: just outside the torso edge.
-            float armX = xSign * (0.5f + uaNormW * 0.5f);
+            // Multiple arms stagger along X (further from / closer to body).
+            float xOffset = upperArmParts.Count > 1 ? xSign * (idx - (upperArmParts.Count - 1) / 2f) * uaNormThk * 1.2f : 0f;
 
-            // Multiple arms on same side stagger outward.
-            if (upperArmParts.Count > 1)
-                armX += xSign * idx * uaNormW * 1.1f;
-
-            // Upper arm top aligns with torso top edge; extends DOWNWARD.
-            float uaCentreY = torsoTopY + uaNormH * 0.5f;
+            // Centre Y: starts at shoulder, extends forward by half its length.
+            float uaCentreY = armBaseY - uaNormLen * 0.5f;
+            float uaFrontEdgeY = armBaseY - uaNormLen; // front edge of upper arm
 
             result.Add(new LimbLayoutEntry
             {
                 Part = ua,
-                RestOffset = new Vector2(armX, uaCentreY),
-                NormSize = new Vector2(uaNormW, uaNormH),
+                RestOffset = new Vector2(armBaseX + xOffset, uaCentreY),
+                NormSize = new Vector2(uaNormThk, uaNormLen),
                 DrawOrder = DrawOrderUpperArm,
                 ParentPartType = BodyPartType.Torso,
                 SideIndex = side,
                 IsOrgan = false,
             });
 
-            float currentBottomY = uaCentreY + uaNormH * 0.5f;
+            float currentFrontY = uaFrontEdgeY;
 
-            // Lower arm continues DOWNWARD from bottom of upper arm.
+            // Lower arm continues further FORWARD (negative Y).
             var la = lowerArmParts.FirstOrDefault(p => p.SideIndex == side);
             if (la != null && !severedSet.Contains((BodyPartType.LowerArm, side)))
             {
-                float laNormW = (float)la.Width  / torsoW;
-                float laNormH = (float)la.Height / torsoW;
-                float laCentreY = currentBottomY + laNormH * 0.5f;
+                float laNormLen = (float)la.Height / torsoW;
+                float laNormThk = (float)la.Depth  / torsoW;
+                float laCentreY = currentFrontY - laNormLen * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
                     Part = la,
-                    RestOffset = new Vector2(armX, laCentreY),
-                    NormSize = new Vector2(laNormW, laNormH),
+                    RestOffset = new Vector2(armBaseX + xOffset, laCentreY),
+                    NormSize = new Vector2(laNormThk, laNormLen),
                     DrawOrder = DrawOrderLowerArm,
                     ParentPartType = BodyPartType.UpperArm,
                     SideIndex = side,
                     IsOrgan = false,
                 });
 
-                currentBottomY = laCentreY + laNormH * 0.5f;
+                currentFrontY = currentFrontY - laNormLen;
 
-                // Hand continues DOWNWARD from lower arm.
+                // Hand continues further FORWARD (negative Y).
                 var hand = handParts.FirstOrDefault(p => p.SideIndex == side);
                 if (hand != null && !severedSet.Contains((BodyPartType.Hand, side)))
                 {
-                    float handNormW = (float)hand.Width  / torsoW;
-                    float handNormH = (float)hand.Height / torsoW;
-                    float handCentreY = currentBottomY + handNormH * 0.5f;
+                    // Hand length extends forward (Y), palm width is left-right (X).
+                    float handNormLen = (float)hand.Height / torsoW;
+                    float handNormW   = (float)hand.Width  / torsoW;
+                    float handCentreY = currentFrontY - handNormLen * 0.5f;
 
                     result.Add(new LimbLayoutEntry
                     {
                         Part = hand,
-                        RestOffset = new Vector2(armX, handCentreY),
-                        NormSize = new Vector2(handNormW, handNormH),
+                        RestOffset = new Vector2(armBaseX + xOffset, handCentreY),
+                        NormSize = new Vector2(handNormW, handNormLen),
                         DrawOrder = DrawOrderHand,
                         ParentPartType = BodyPartType.LowerArm,
                         SideIndex = side,
                         IsOrgan = false,
                     });
 
-                    currentBottomY = handCentreY + handNormH * 0.5f;
+                    float handFrontY = currentFrontY - handNormLen;
 
-                    // Fingers spread across hand width, extending DOWNWARD from hand bottom.
+                    // Fingers spread HORIZONTALLY across the hand width at the front edge.
+                    bool isLeftHand = side % 2 == 0;
                     var myFingers = fingerParts
-                        .Where(f => f.SideIndex == side && !severedSet.Contains((BodyPartType.Finger, f.SideIndex)))
+                        .Where(f => (f.SideIndex % 2 == 0) == isLeftHand && !severedSet.Contains((BodyPartType.Finger, f.SideIndex)))
                         .OrderBy(f => f.SideIndex)
                         .ToList();
 
                     if (myFingers.Count > 0)
                     {
-                        float fingerNormW = (float)myFingers[0].Width  / torsoW;
-                        float fingerNormH = (float)myFingers[0].Height / torsoW;
-                        float fingerCentreY = currentBottomY + fingerNormH * 0.5f;
+                        // Finger length extends forward (Y), thickness is left-right (X).
+                        float fingerNormLen = (float)myFingers[0].Height / torsoW;
+                        float fingerNormThk = (float)myFingers[0].Width / torsoW;
 
-                        float spread = handNormW * 0.9f;
-                        float startX = armX - spread / 2f;
+                        // Fingers extend FORWARD from the hand's front edge.
+                        float fingerCentreY = handFrontY - fingerNormLen * 0.5f;
+
+                        // Distribute fingers HORIZONTALLY across the hand's width.
+                        float handLeftX = armBaseX + xOffset - handNormW * 0.5f;
+                        float totalFingerWidth = fingerNormThk * myFingers.Count;
+                        float availableSpace = handNormW - totalFingerWidth;
+                        float gapSize = availableSpace / (myFingers.Count + 1);
 
                         for (int f = 0; f < myFingers.Count; f++)
                         {
-                            float fx = myFingers.Count > 1
-                                ? startX + spread * f / (myFingers.Count - 1)
-                                : armX;
+                            float fx = handLeftX + gapSize + f * (fingerNormThk + gapSize) + fingerNormThk * 0.5f;
 
                             result.Add(new LimbLayoutEntry
                             {
                                 Part = myFingers[f],
                                 RestOffset = new Vector2(fx, fingerCentreY),
-                                NormSize = new Vector2(fingerNormW, fingerNormH),
+                                NormSize = new Vector2(fingerNormThk, fingerNormLen),
                                 DrawOrder = DrawOrderFinger,
                                 ParentPartType = BodyPartType.Hand,
                                 SideIndex = side,
@@ -501,8 +540,9 @@ public sealed class CreatureBodyLayout
             var head = heads[i];
             if (severedSet.Contains((BodyPartType.Head, head.SideIndex))) continue;
 
+            // Top-down view: head is a circle — use Width for both dimensions (equal radius).
             float headNormW = (float)head.Width / torsoW;
-            float headNormH = (float)head.Height / torsoW;
+            float headNormH = headNormW;
 
             float xOffset = 0f;
             if (count > 1)
@@ -511,7 +551,8 @@ public sealed class CreatureBodyLayout
                 xOffset = -spread / 2f + spread * i / (count - 1);
             }
 
-            headCentreY = torsoTopY - headNormH * 0.5f;
+            // Top-down view: head circle overlaps the torso, centred on it.
+            headCentreY = torsoCentreY;
 
             result.Add(new LimbLayoutEntry
             {
@@ -591,14 +632,18 @@ public sealed class CreatureBodyLayout
                 float noseNormW = (float)nose.Width / torsoW;
                 float noseNormH = (float)nose.Height / torsoW;
 
-                float headNormHalfH = 0.25f;
+                float headNormHalfD = 0.125f; // Default head depth/2
                 if (byType.TryGetValue(BodyPartType.Head, out var heads) && heads.Count > 0)
-                    headNormHalfH = (float)heads[0].Height / torsoW * 0.5f;
+                    headNormHalfD = (float)heads[0].Depth / torsoW * 0.5f;
+
+                // Position nose in front of head (toward viewer in front-facing view)
+                // Nose extends forward from the head's front edge
+                float noseCentreY = headCentreY - headNormHalfD - noseNormH * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
                     Part = nose,
-                    RestOffset = new Vector2(0f, headCentreY + headNormHalfH + noseNormH * 0.5f),
+                    RestOffset = new Vector2(0f, noseCentreY),
                     NormSize = new Vector2(noseNormW, noseNormH),
                     DrawOrder = DrawOrderNose,
                     ParentPartType = BodyPartType.Head,
@@ -750,15 +795,17 @@ public sealed class CreatureBodyLayout
         BodyPartType partType,
         float centreX, float centreY,
         int drawOrder,
-        BodyPartType parentType)
+        BodyPartType parentType,
+        float normSizeH = -1f)
     {
         for (int i = 0; i < parts.Count; i++)
         {
             var part = parts[i];
             if (severedSet.Contains((partType, part.SideIndex))) continue;
 
-            float normW = (float)part.Width  / torsoW;
-            float normH = (float)part.Height / torsoW;
+            float normW = (float)part.Width / torsoW;
+            // normSizeH overrides the rendered height (NormSize.Y) independently of position spacing.
+            float renderH = normSizeH >= 0f ? normSizeH : (float)part.Height / torsoW;
 
             float x = centreX + (centreX < 0 ? -1f : 1f) * i * normW * 1.1f;
 
@@ -766,7 +813,41 @@ public sealed class CreatureBodyLayout
             {
                 Part = part,
                 RestOffset = new Vector2(x, centreY),
-                NormSize = new Vector2(normW, normH),
+                NormSize = new Vector2(normW, renderH),
+                DrawOrder = drawOrder,
+                ParentPartType = parentType,
+                SideIndex = part.SideIndex,
+                IsOrgan = false,
+            });
+        }
+    }
+
+    private static void PlaceFootColumn(
+        List<BodyPartComponent> parts,
+        float torsoW,
+        List<LimbLayoutEntry> result,
+        HashSet<(BodyPartType, int)> severedSet,
+        BodyPartType partType,
+        float centreX, float centreY,
+        int drawOrder,
+        BodyPartType parentType)
+    {
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var part = parts[i];
+            if (severedSet.Contains((partType, part.SideIndex))) continue;
+
+            // For feet, use Width for horizontal span and Depth for vertical span
+            float normW = (float)part.Width / torsoW;
+            float normD = (float)part.Depth / torsoW;
+
+            float x = centreX + (centreX < 0 ? -1f : 1f) * i * normW * 1.1f;
+
+            result.Add(new LimbLayoutEntry
+            {
+                Part = part,
+                RestOffset = new Vector2(x, centreY),
+                NormSize = new Vector2(normW, normD), // Width x Depth for foot rendering
                 DrawOrder = drawOrder,
                 ParentPartType = parentType,
                 SideIndex = part.SideIndex,

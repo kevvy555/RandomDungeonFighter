@@ -29,10 +29,10 @@ public sealed class MonsterRenderer
     private Texture2D? _pixel;
 
     /// <summary>
-    /// Set of body part types to render at 50% transparency in debug mode.
+    /// Set of body part types to hide completely in debug mode.
     /// Populated by <see cref="DebugTransparencyPanel"/>.
     /// </summary>
-    public HashSet<BodyPartType>? TransparentPartTypes { get; set; }
+    public HashSet<BodyPartType>? HiddenPartTypes { get; set; }
     private Texture2D? _circleTexture;
     private SpriteFont? _font;
     private ItemRenderer? _itemRenderer;
@@ -259,7 +259,7 @@ public sealed class MonsterRenderer
             limbRenderer.WalkCyclePhase = walkPhase;
 
             limbRenderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
-                monster.BodyParts, monster.SpeciesId, TransparentPartTypes);
+                monster.BodyParts, monster.SpeciesId, HiddenPartTypes);
         }
         else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {
@@ -316,7 +316,7 @@ public sealed class MonsterRenderer
             limbRenderer.WalkCyclePhase = 0f;
             limbRenderer.InvalidateLayout();
             limbRenderer.Draw(sb, screenPos, scaledSize, facingAngle,
-                corpse.BodyParts, corpse.SpeciesId, TransparentPartTypes);
+                corpse.BodyParts, corpse.SpeciesId, HiddenPartTypes);
         }
         else
         {

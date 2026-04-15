@@ -3179,9 +3179,9 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Update monster renderer animations
         if (_monsterRenderer is not null)
-            _monsterRenderer.TransparentPartTypes = _debugTransparencyPanel?.TransparentTypes;
+            _monsterRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
         if (_tileRenderer is not null)
-            _tileRenderer.TransparentPartTypes = _debugTransparencyPanel?.TransparentTypes;
+            _tileRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
         // Tick down per-monster swing timers

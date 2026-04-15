@@ -44,6 +44,15 @@ public sealed class CreatureLimbRenderer
     /// </summary>
     public float WalkCyclePhase { get => _walkCycleT; set => _walkCycleT = value; }
 
+    /// <summary>
+    /// Clears the cached layout, forcing it to be recomputed on the next draw.
+    /// Useful when body part definitions have changed.
+    /// </summary>
+    public void ClearLayoutCache()
+    {
+        _cachedLayout = null;
+    }
+
     public CreatureLimbRenderer(Texture2D pixel)
     {
         _debugStrategy = new DebugLimbDrawStrategy(pixel);
@@ -98,7 +107,7 @@ public sealed class CreatureLimbRenderer
     /// <param name="facingAngle">Facing angle in radians. 0 = up, clockwise.</param>
     /// <param name="parts">The creature's current body parts.</param>
     /// <param name="speciesId">Species identifier for texture lookup.</param>
-    /// <param name="transparentTypes">Set of body part types rendered at 50% alpha (debug panel). Null = all opaque.</param>
+    /// <param name="hiddenTypes">Set of body part types to skip drawing entirely (debug panel). Null = draw all.</param>
     public void Draw(
         SpriteBatch sb,
         Vector2 screenCentre,
@@ -106,13 +115,17 @@ public sealed class CreatureLimbRenderer
         float facingAngle,
         IReadOnlyList<BodyPartComponent> parts,
         string speciesId,
-        HashSet<BodyPartType>? transparentTypes = null)
+        HashSet<BodyPartType>? hiddenTypes = null)
     {
         if (parts == null || parts.Count == 0)
             return;
 
         // Compute or use cached layout.
-        _cachedLayout ??= _layout.ComputeLayout(parts);
+        // In debug mode, always recompute to pick up JSON changes
+        if (RenderModeState.IsDebugMode || _cachedLayout == null)
+        {
+            _cachedLayout = _layout.ComputeLayout(parts);
+        }
         if (_cachedLayout.Count == 0)
             return;
 
@@ -122,18 +135,23 @@ public sealed class CreatureLimbRenderer
 
         float sinT = MathF.Sin(_walkCycleT);
 
-        // Sort by Z-order: compute depth score per entry, draw furthest first.
+        // Sort by Z-order: prioritize logical draw order, then use depth for similar parts.
         var facingDir = new Vector2(MathF.Sin(facingAngle), -MathF.Cos(facingAngle));
         var sortedEntries = _cachedLayout
-            .OrderByDescending(e => Vector2.Dot(e.RestOffset, facingDir))
-            .ThenBy(e => e.DrawOrder)
+            .OrderBy(e => e.DrawOrder)
+            .ThenByDescending(e => Vector2.Dot(e.RestOffset, facingDir))
             .ToList();
 
         foreach (var entry in sortedEntries)
         {
+            // Skip parts that are hidden via the debug panel.
+            if (hiddenTypes != null && hiddenTypes.Contains(entry.Part.PartType))
+            {
+                System.Diagnostics.Debug.WriteLine($"[LimbRenderer] Skipping {entry.Part.PartType} (hidden)");
+                continue;
+            }
+
             float transparency = 1f;
-            if (transparentTypes != null && transparentTypes.Contains(entry.Part.PartType))
-                transparency = 0.5f;
 
             // Compute animation offset and rotation for this part.
             var (animOffset, animRotation) = ComputeAnimation(entry, sinT);

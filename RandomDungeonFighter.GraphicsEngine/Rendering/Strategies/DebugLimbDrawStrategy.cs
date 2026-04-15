@@ -42,13 +42,17 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
         var fill = FillColor with { A = (byte)alpha };
 
+        // Determine if we need to flip the sprite (for ears)
+        bool shouldFlip = entry.Part.PartType == BodyPartType.Ear && entry.IsLeftSide;
+        var spriteEffects = shouldFlip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
         if (entry.Part.PartType == BodyPartType.Head)
         {
-            DrawEllipse(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth);
+            DrawEllipse(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth, spriteEffects);
         }
         else
         {
-            DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth);
+            DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth, spriteEffects);
         }
     }
 
@@ -64,13 +68,17 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     public void DrawEquipment(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, WornItemEntry item)
     {
-        DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, EquipmentFill, EquipmentOutline, EquipmentOutlineWidth);
+        // Determine if we need to flip the sprite (for ears with equipment)
+        bool shouldFlip = entry.Part.PartType == BodyPartType.Ear && entry.IsLeftSide;
+        var spriteEffects = shouldFlip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+        DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, EquipmentFill, EquipmentOutline, EquipmentOutlineWidth, spriteEffects);
     }
 
     // ── Shape drawing helpers ─────────────────────────────────────────
 
     private void DrawRoundedRect(SpriteBatch sb, Vector2 centre, float width, float height,
-        float rotation, Color fill, Color outline, int outlineThickness)
+        float rotation, Color fill, Color outline, int outlineThickness, SpriteEffects spriteEffects = SpriteEffects.None)
     {
         // Ensure minimum visible size.
         width = Math.Max(width, 2f);
@@ -82,32 +90,47 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             (int)width, (int)height);
 
         // Fill (the 1px texture scaled to size approximates a rounded rect at small sizes).
-        sb.Draw(_pixel, destRect, null, fill, rotation, origin, SpriteEffects.None, 0f);
+        sb.Draw(_pixel, destRect, null, fill, rotation, origin, spriteEffects, 0f);
 
         // Outline: draw 4 edges as thin rectangles.
-        DrawOutlineEdges(sb, centre, width, height, rotation, outline, outlineThickness);
+        DrawOutlineEdges(sb, centre, width, height, rotation, outline, outlineThickness, spriteEffects);
     }
 
     private void DrawEllipse(SpriteBatch sb, Vector2 centre, float width, float height,
-        float rotation, Color fill, Color outline, int outlineThickness)
+        float rotation, Color fill, Color outline, int outlineThickness, SpriteEffects spriteEffects = SpriteEffects.None)
     {
-        width = Math.Max(width, 2f);
-        height = Math.Max(height, 2f);
+        // Force a perfect circle using the larger dimension as diameter.
+        float diameter = Math.Max(Math.Max(width, height), 2f);
+        float radius = diameter / 2f;
 
-        // Approximate ellipse: draw the fill as a scaled pixel (same as rounded rect for now).
-        // For a true ellipse we'd need a procedural texture - using the same approach as
-        // the rest of the debug renderer for consistency.
-        var origin = new Vector2(0.5f, 0.5f);
-        var destRect = new Rectangle(
-            (int)centre.X, (int)centre.Y,
-            (int)width, (int)height);
+        const int segments = 24;
+        float angleStep = MathHelper.TwoPi / segments;
 
-        sb.Draw(_pixel, destRect, null, fill, rotation, origin, SpriteEffects.None, 0f);
-        DrawOutlineEdges(sb, centre, width, height, rotation, outline, outlineThickness);
+        // Fill: draw triangle fan from centre using lines between adjacent perimeter points.
+        for (int i = 0; i < segments; i++)
+        {
+            float a0 = i * angleStep;
+            float a1 = (i + 1) * angleStep;
+            var p0 = centre + new Vector2(MathF.Cos(a0) * radius, MathF.Sin(a0) * radius);
+            var p1 = centre + new Vector2(MathF.Cos(a1) * radius, MathF.Sin(a1) * radius);
+            // Draw a filled triangle as two lines: centre->p0->p1, approximated by centre->midpoint with thick line.
+            DrawLine(sb, centre, p0, fill, (int)Math.Max(Vector2.Distance(centre, p0), 1f));
+            DrawLine(sb, p0, p1, fill, (int)Math.Max(radius, 1f));
+        }
+
+        // Outline: connected line segments around the circumference.
+        for (int i = 0; i < segments; i++)
+        {
+            float a0 = i * angleStep;
+            float a1 = (i + 1) * angleStep;
+            var p0 = centre + new Vector2(MathF.Cos(a0) * radius, MathF.Sin(a0) * radius);
+            var p1 = centre + new Vector2(MathF.Cos(a1) * radius, MathF.Sin(a1) * radius);
+            DrawLine(sb, p0, p1, outline, outlineThickness);
+        }
     }
 
     private void DrawOutlineEdges(SpriteBatch sb, Vector2 centre, float width, float height,
-        float rotation, Color colour, int thickness)
+        float rotation, Color colour, int thickness, SpriteEffects spriteEffects = SpriteEffects.None)
     {
         float hw = width / 2f;
         float hh = height / 2f;

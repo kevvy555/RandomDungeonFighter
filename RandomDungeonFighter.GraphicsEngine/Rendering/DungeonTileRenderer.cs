@@ -53,9 +53,9 @@ internal sealed class DungeonTileRenderer
     private bool _playerBodyLayoutApplied;
 
     /// <summary>
-    /// Set of body part types to render at 50% alpha (debug transparency panel).
+    /// Set of body part types to hide completely (debug panel).
     /// </summary>
-    public HashSet<BodyPartType>? TransparentPartTypes { get; set; }
+    public HashSet<BodyPartType>? HiddenPartTypes { get; set; }
 
     // ── Per-frame flags ──────────────────────────────────────────────────────
     private readonly Func<float> _getTileSize;
@@ -837,7 +837,7 @@ internal sealed class DungeonTileRenderer
         {
             var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
-                character.BodyParts, speciesId, TransparentPartTypes);
+                character.BodyParts, speciesId, HiddenPartTypes);
         }
         else if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
         {

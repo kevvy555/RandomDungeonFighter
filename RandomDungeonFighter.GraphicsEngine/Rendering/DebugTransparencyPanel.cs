@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 /// <summary>
 /// A debug-only UI panel that displays a checkbox for each external <see cref="BodyPartType"/>.
-/// Checked types are rendered at 50% alpha in the per-limb creature renderer.
+/// Checked types are hidden completely from rendering.
 /// The panel is placed middle-left and only visible when <see cref="RenderModeState.IsDebugMode"/> is true.
 /// </summary>
 internal sealed class DebugTransparencyPanel
@@ -34,13 +34,13 @@ internal sealed class DebugTransparencyPanel
         BodyPartType.Mandible
     ];
 
-    private readonly HashSet<BodyPartType> _transparentTypes = new();
+    private readonly HashSet<BodyPartType> _hiddenTypes = new();
     private Table? _root;
 
     /// <summary>
-    /// The set of body part types currently marked as transparent (50% alpha).
+    /// The set of body part types currently hidden from rendering.
     /// </summary>
-    public HashSet<BodyPartType> TransparentTypes => _transparentTypes;
+    public HashSet<BodyPartType> HiddenTypes => _hiddenTypes;
 
     /// <summary>
     /// Builds the panel UI and adds it to the given <paramref name="stage"/>.
@@ -56,21 +56,33 @@ internal sealed class DebugTransparencyPanel
         panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
         panel.Pad(6).Top().Left();
 
-        var header = new Label("Limb Transparency");
+        var header = new Label("Hide Limbs");
         header.SetFontColor(Color.Cyan);
         panel.Add(header).Left().SetPadBottom(4);
         panel.Row();
 
         foreach (var partType in ExternalParts)
         {
+            var localPartType = partType; // Capture the current iteration value
             var cb = new CheckBox(partType.ToString(), checkBoxStyle);
-            cb.IsChecked = false;
+
+            // Start with all parts hidden (checked = hidden)
+            cb.IsChecked = true;
+            _hiddenTypes.Add(localPartType);
+
             cb.OnChanged += isChecked =>
             {
+                System.Diagnostics.Debug.WriteLine($"[DebugPanel] {localPartType} checkbox changed to {isChecked}");
                 if (isChecked)
-                    _transparentTypes.Add(partType);
+                {
+                    _hiddenTypes.Add(localPartType);
+                    System.Diagnostics.Debug.WriteLine($"[DebugPanel] Added {localPartType} to hidden set. Count: {_hiddenTypes.Count}");
+                }
                 else
-                    _transparentTypes.Remove(partType);
+                {
+                    _hiddenTypes.Remove(localPartType);
+                    System.Diagnostics.Debug.WriteLine($"[DebugPanel] Removed {localPartType} from hidden set. Count: {_hiddenTypes.Count}");
+                }
             };
             panel.Add(cb).Left().SetPadTop(2);
             panel.Row();

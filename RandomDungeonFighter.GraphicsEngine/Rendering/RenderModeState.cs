@@ -11,7 +11,8 @@ public static class RenderModeState
 {
     /// <summary>
     /// When true, creatures are drawn in debug mode (pink shapes, organ colours, equipment grey overlays).
-    /// When false (default), creatures use texture-based rendering.
+    /// When false, creatures use texture-based rendering.
+    /// Defaults to true for debugging.
     /// </summary>
-    public static bool IsDebugMode { get; set; }
+    public static bool IsDebugMode { get; set; } = true;
 }
