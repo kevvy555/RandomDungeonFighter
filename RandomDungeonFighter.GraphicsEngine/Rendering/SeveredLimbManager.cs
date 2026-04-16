@@ -290,7 +290,7 @@ internal sealed class SeveredLimbManager
     /// In debug mode, draws coloured rectangles regardless of texture availability.
     /// Must be called inside an active SpriteBatch.Begin block.
     /// </summary>
-    public void Draw(SpriteBatch sb)
+    public void Draw(SpriteBatch sb, bool isDebugMode = false)
     {
         foreach (var p in _projectiles)
         {
@@ -311,7 +311,7 @@ internal sealed class SeveredLimbManager
             }
 
             // In debug mode, always draw coloured fallback squares
-            if (RenderModeState.IsDebugMode)
+            if (isDebugMode)
             {
                 if (_pixel is not null)
                 {

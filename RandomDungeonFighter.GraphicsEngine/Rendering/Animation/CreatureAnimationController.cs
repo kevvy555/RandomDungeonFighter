@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
+
+namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
+
+/// <summary>
+/// Per-creature animation state manager. Owns the layer stack, resolver, and clip factories.
+/// Manages walk/idle/swing transitions and fires animation events.
+/// Caches generated clips per context signature to avoid GC pressure from repeated allocation.
+/// </summary>
+public sealed class CreatureAnimationController
+{
+    // ── Layer IDs ────────────────────────────────────────────────────────
+    private const string BaseLayerId = "base";
+    private const string ActionLayerId = "action";
+
+    // ── Clip type identifiers for caching ───────────────────────────────
+    private const int ClipTypeWalk = 0;
+    private const int ClipTypeIdle = 1;
+    private const int ClipTypeSwing = 2;
+
+    // ── Core state ──────────────────────────────────────────────────────
+    private readonly AnimationResolver _resolver = new();
+    private readonly WalkClipFactory _walkFactory = new();
+    private readonly IdleClipFactory _idleFactory = new();
+    private readonly SwingClipFactory _swingFactory = new();
+
+    /// <summary>
+    /// Clip cache keyed by (clipType, contextSignature). Avoids regenerating
+    /// identical clips on every walk/idle/swing transition.
+    /// </summary>
+    private readonly Dictionary<(int ClipType, int Signature), AnimationClip> _clipCache = [];
+
+    private CreatureAnimationContext _context;
+    private int _contextSignature;
+    private bool _isMoving;
+    private bool _baseLayerIsWalk;
+
+    /// <summary>
+    /// Raised whenever an animation event fires (e.g., "impact", "footstep").
+    /// </summary>
+    public event Action<AnimationEvent>? OnAnimationEvent;
+
+    /// <summary>
+    /// Creates a controller with default clip factories.
+    /// Call <see cref="Initialize"/> before using.
+    /// </summary>
+    public CreatureAnimationController()
+    {
+        _context = new CreatureAnimationContext
+        {
+            ArmCount = 2,
+            LegCount = 2,
+            TailCount = 0,
+            WingCount = 0,
+            HeadCount = 1,
+            HandCount = 2,
+            Grip = GripStyle.None,
+            ParticipatingHandSideIndexes = []
+        };
+    }
+
+    /// <summary>
+    /// Initializes the controller with the creature's body configuration.
+    /// Call this when the creature is first created or when its body changes (severance, etc.).
+    /// </summary>
+    /// <param name="parts">The creature's current body parts.</param>
+    /// <param name="grip">Optional grip assessment for weapon holding.</param>
+    public void Initialize(IReadOnlyList<BodyPartComponent> parts, GripAssessment? grip = null)
+    {
+        _context = CreatureAnimationContext.FromBodyParts(parts, grip);
+        _contextSignature = ComputeContextSignature(_context);
+        _clipCache.Clear();
+
+        // Ensure there's always a base layer (idle by default)
+        EnsureBaseLayer();
+    }
+
+    /// <summary>
+    /// Updates the grip assessment (e.g., when a weapon is equipped or unequipped).
+    /// </summary>
+    public void UpdateGrip(GripAssessment? grip)
+    {
+        _context = _context with
+        {
+            Grip = grip?.Style ?? GripStyle.None,
+            ParticipatingHandSideIndexes = grip?.ParticipatingHandSideIndexes ?? []
+        };
+        var newSig = ComputeContextSignature(_context);
+        if (newSig != _contextSignature)
+        {
+            _contextSignature = newSig;
+            _clipCache.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Sets whether the creature is currently moving. Transitions between walk and idle.
+    /// </summary>
+    public void SetMoving(bool isMoving)
+    {
+        if (_isMoving == isMoving)
+            return;
+
+        _isMoving = isMoving;
+        EnsureBaseLayer();
+    }
+
+    /// <summary>
+    /// Triggers a weapon swing animation. Replaces any existing action layer.
+    /// The swing style is determined by the current grip context.
+    /// </summary>
+    public void PlaySwing()
+    {
+        if (_context.Grip == GripStyle.None)
+            return; // Nothing to swing
+
+        var swingClip = GetOrCreateClip(ClipTypeSwing);
+
+        // Remove any existing action layer
+        _resolver.RemoveLayer(ActionLayerId);
+
+        var actionLayer = new AnimationLayer
+        {
+            LayerId = ActionLayerId,
+            Priority = 10, // Higher than base layer
+            Clip = swingClip,
+            Weight = 1.0f,
+            PlaybackSpeed = 1.0f,
+            BlendMode = AnimationBlendMode.Replace,
+            AffectedParts = BodyPartMask.UpperBody(_context.ArmCount), // Cover all arms including multi-armed species
+        };
+
+        _resolver.AddLayer(actionLayer);
+    }
+
+    /// <summary>
+    /// Stops any active swing animation.
+    /// </summary>
+    public void StopSwing()
+    {
+        _resolver.RemoveLayer(ActionLayerId);
+    }
+
+    /// <summary>
+    /// Advances all animation layers and collects triggered events.
+    /// Call once per frame.
+    /// </summary>
+    /// <param name="deltaTime">Time elapsed since the last frame, in seconds.</param>
+    public void Update(float deltaTime)
+    {
+        _resolver.UpdateLayers(deltaTime);
+
+        // Fire triggered events
+        foreach (var evt in _resolver.TriggeredEvents)
+        {
+            OnAnimationEvent?.Invoke(evt);
+        }
+
+        // Auto-remove finished action layers
+        if (_resolver.TryGetLayer(ActionLayerId, out var actionLayer) && actionLayer!.IsFinished)
+        {
+            _resolver.RemoveLayer(ActionLayerId);
+        }
+    }
+
+    /// <summary>
+    /// Returns the current blended animation pose.
+    /// Pass this to <see cref="JointPoseApplier"/> for hierarchical pivot accumulation.
+    /// </summary>
+    public AnimationPose GetCurrentPose()
+    {
+        return _resolver.ResolveFinalPose();
+    }
+
+    // ── Internal helpers ─────────────────────────────────────────────────
+
+    private AnimationClip GetOrCreateClip(int clipType)
+    {
+        var key = (clipType, _contextSignature);
+        if (_clipCache.TryGetValue(key, out var cached))
+            return cached;
+
+        var clip = clipType switch
+        {
+            ClipTypeWalk  => _walkFactory.Create(_context),
+            ClipTypeIdle  => _idleFactory.Create(_context),
+            ClipTypeSwing => _swingFactory.Create(_context),
+            _ => throw new ArgumentOutOfRangeException(nameof(clipType))
+        };
+
+        _clipCache[key] = clip;
+        return clip;
+    }
+
+    private void EnsureBaseLayer()
+    {
+        bool needsWalk = _isMoving;
+
+        // Already in the correct state
+        if (_resolver.TryGetLayer(BaseLayerId, out _) && _baseLayerIsWalk == needsWalk)
+            return;
+
+        // Remove old base layer and create the appropriate one
+        _resolver.RemoveLayer(BaseLayerId);
+
+        AnimationClip baseClip = needsWalk
+            ? GetOrCreateClip(ClipTypeWalk)
+            : GetOrCreateClip(ClipTypeIdle);
+
+        var baseLayer = new AnimationLayer
+        {
+            LayerId = BaseLayerId,
+            Priority = 0, // Lowest priority
+            Clip = baseClip,
+            Weight = 1.0f,
+            PlaybackSpeed = 1.0f,
+            BlendMode = AnimationBlendMode.Replace,
+            AffectedParts = null, // Affects all parts
+        };
+
+        _resolver.AddLayer(baseLayer);
+        _baseLayerIsWalk = needsWalk;
+    }
+
+    /// <summary>
+    /// Computes a hash from the context's structural properties (limb counts + grip)
+    /// so that clips can be cached and reused when the context hasn't changed.
+    /// </summary>
+    private static int ComputeContextSignature(CreatureAnimationContext ctx)
+    {
+        return HashCode.Combine(
+            ctx.ArmCount, ctx.LegCount, ctx.TailCount,
+            ctx.WingCount, ctx.HeadCount, ctx.HandCount,
+            ctx.Grip);
+    }
+}

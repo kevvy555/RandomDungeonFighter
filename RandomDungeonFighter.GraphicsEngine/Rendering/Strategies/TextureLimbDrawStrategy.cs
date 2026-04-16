@@ -129,8 +129,27 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     public void DrawEquipment(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, WornItemEntry item)
     {
-        // In texture mode, equipment rendering is future scope.
-        // For now, no-op (equipment textures will be added later).
+        // TODO: load per-item equipment textures when available.
+        // Until then, delegate to the debug strategy so worn items are always visible.
+        _fallback.DrawEquipment(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, item);
+    }
+
+    public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
+        float pixelWidth, float pixelHeight, float totalRotation,
+        Texture2D? weaponTexture, float weaponScale)
+    {
+        if (weaponTexture == null)
+            return;
+
+        // Position the weapon extending forward from the hand.
+        // Scale the texture relative to the hand size.
+        int drawW = (int)Math.Max(weaponTexture.Width * weaponScale, 2f);
+        int drawH = (int)Math.Max(weaponTexture.Height * weaponScale, 2f);
+
+        var origin = new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f); // Pivot near handle
+        var destRect = new Rectangle((int)screenPos.X, (int)screenPos.Y, drawW, drawH);
+
+        sb.Draw(weaponTexture, destRect, null, Color.White, totalRotation, origin, SpriteEffects.None, 0f);
     }
 
     private Texture2D? ResolveTexture(BodyPartComponent part)

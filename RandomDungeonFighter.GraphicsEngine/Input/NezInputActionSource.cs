@@ -6,50 +6,96 @@ using System.Linq;
 
 namespace RandomDungeonFighter.GraphicsEngine.GameInput;
 
+/// <summary>
+/// XNA/MonoGame implementation of <see cref="IInputActionSource"/>.
+/// Accepts a scene-specific <see cref="IKeyMap"/> so each scene can have its own bindings.
+/// All physical key translation (GameKey -> XNA Keys) is isolated here.
+/// </summary>
 public sealed class NezInputActionSource : IInputActionSource
 {
-    private static readonly IReadOnlyDictionary<InputAction, Keys[]> KeyMap = new Dictionary<InputAction, Keys[]>
+    /// <summary>
+    /// Translates engine-agnostic <see cref="GameKey"/> values to XNA <see cref="Keys"/>.
+    /// This is the only place in the codebase that references XNA Keys for input binding purposes.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<GameKey, Keys> XnaKeyMap = new Dictionary<GameKey, Keys>
     {
-        [InputAction.MoveUp] = [Keys.W, Keys.Up],
-        [InputAction.MoveDown] = [Keys.S, Keys.Down],
-        [InputAction.MoveLeft] = [Keys.A, Keys.Left],
-        [InputAction.MoveRight] = [Keys.D, Keys.Right],
-        [InputAction.TurnLeft] = [Keys.A, Keys.Left],
-        [InputAction.TurnRight] = [Keys.D, Keys.Right],
-        [InputAction.StrafeLeft] = [Keys.Q],
-        [InputAction.StrafeRight] = [Keys.E],
-        [InputAction.Run] = [Keys.LeftShift, Keys.RightShift],
-        [InputAction.Jump] = [Keys.Space],
-        [InputAction.MenuUp] = [Keys.Up],
-        [InputAction.MenuDown] = [Keys.Down],
-        [InputAction.MenuLeft] = [Keys.OemOpenBrackets, Keys.Left],
-        [InputAction.MenuRight] = [Keys.OemCloseBrackets, Keys.Right],
-        [InputAction.Confirm] = [Keys.Enter, Keys.Space],
-        [InputAction.Cancel] = [Keys.Escape, Keys.Back],
-        [InputAction.Retry] = [Keys.T],
-        [InputAction.HostGame] = [Keys.H],
-        [InputAction.JoinGame] = [Keys.J],
-        [InputAction.LeaveGame] = [Keys.L],
-        [InputAction.LevelUp] = [Keys.O],
-        [InputAction.LevelDown] = [Keys.L],
-        [InputAction.MoveZUp] = [Keys.T],
-        [InputAction.MoveZDown] = [Keys.F, Keys.H],
-        [InputAction.ToggleSdf] = [Keys.F1],
-        [InputAction.ToggleContours] = [Keys.F2],
-        [InputAction.ToggleMask] = [Keys.F3],
-        [InputAction.ToggleDistanceField] = [Keys.F4],
-        [InputAction.ToggleFloor] = [Keys.F5],
-        [InputAction.ToggleInteriorWalls] = [Keys.F6],
-        [InputAction.ToggleExteriorWalls] = [Keys.F7],
-        [InputAction.TogglePlayer] = [Keys.F8],
-        [InputAction.SpeedUp] = [Keys.Z],
-        [InputAction.SpeedDown] = [Keys.X],
-        [InputAction.CycleEntryNext] = [Keys.R],
-        [InputAction.CycleEntryPrev] = [Keys.G]
+        // Letters
+        [GameKey.A] = Keys.A,
+        [GameKey.D] = Keys.D,
+        [GameKey.E] = Keys.E,
+        [GameKey.F] = Keys.F,
+        [GameKey.G] = Keys.G,
+        [GameKey.I] = Keys.I,
+        [GameKey.J] = Keys.J,
+        [GameKey.K] = Keys.K,
+        [GameKey.N] = Keys.N,
+        [GameKey.O] = Keys.O,
+        [GameKey.Q] = Keys.Q,
+        [GameKey.R] = Keys.R,
+        [GameKey.S] = Keys.S,
+        [GameKey.T] = Keys.T,
+        [GameKey.U] = Keys.U,
+        [GameKey.W] = Keys.W,
+        [GameKey.X] = Keys.X,
+        [GameKey.Y] = Keys.Y,
+        [GameKey.Z] = Keys.Z,
+
+        // Arrow keys
+        [GameKey.Up]    = Keys.Up,
+        [GameKey.Down]  = Keys.Down,
+        [GameKey.Left]  = Keys.Left,
+        [GameKey.Right] = Keys.Right,
+
+        // Function keys
+        [GameKey.F1]  = Keys.F1,
+        [GameKey.F2]  = Keys.F2,
+        [GameKey.F3]  = Keys.F3,
+        [GameKey.F4]  = Keys.F4,
+        [GameKey.F5]  = Keys.F5,
+        [GameKey.F6]  = Keys.F6,
+        [GameKey.F7]  = Keys.F7,
+        [GameKey.F8]  = Keys.F8,
+        [GameKey.F9]  = Keys.F9,
+        [GameKey.F10] = Keys.F10,
+        [GameKey.F11] = Keys.F11,
+        [GameKey.F12] = Keys.F12,
+
+        // Number row
+        [GameKey.D0] = Keys.D0,
+        [GameKey.D1] = Keys.D1,
+        [GameKey.D2] = Keys.D2,
+        [GameKey.D3] = Keys.D3,
+        [GameKey.D4] = Keys.D4,
+        [GameKey.D5] = Keys.D5,
+        [GameKey.D6] = Keys.D6,
+        [GameKey.D7] = Keys.D7,
+        [GameKey.D8] = Keys.D8,
+        [GameKey.D9] = Keys.D9,
+
+        // Symbols / punctuation
+        [GameKey.OemPlus]          = Keys.OemPlus,
+        [GameKey.OemMinus]         = Keys.OemMinus,
+        [GameKey.OemOpenBrackets]  = Keys.OemOpenBrackets,
+        [GameKey.OemCloseBrackets] = Keys.OemCloseBrackets,
+
+        // Control keys
+        [GameKey.Escape]     = Keys.Escape,
+        [GameKey.Enter]      = Keys.Enter,
+        [GameKey.Back]       = Keys.Back,
+        [GameKey.Space]      = Keys.Space,
+        [GameKey.Delete]     = Keys.Delete,
+        [GameKey.LeftShift]  = Keys.LeftShift,
+        [GameKey.RightShift] = Keys.RightShift,
     };
 
+    private readonly IKeyMap _keyMap;
     private KeyboardState _previous;
     private KeyboardState _current;
+
+    public NezInputActionSource(IKeyMap keyMap)
+    {
+        _keyMap = keyMap;
+    }
 
     public void Update()
     {
@@ -59,12 +105,16 @@ public sealed class NezInputActionSource : IInputActionSource
 
     public bool IsPressed(InputAction action)
     {
-        return KeyMap.TryGetValue(action, out var keys) && keys.Any(k => _current.IsKeyDown(k));
+        return _keyMap.Bindings.TryGetValue(action, out var gameKeys)
+            && gameKeys.Any(gk => XnaKeyMap.TryGetValue(gk, out var xnaKey) && _current.IsKeyDown(xnaKey));
     }
 
     public bool WasPressed(InputAction action)
     {
-        return KeyMap.TryGetValue(action, out var keys) && keys.Any(k => _current.IsKeyDown(k) && !_previous.IsKeyDown(k));
+        return _keyMap.Bindings.TryGetValue(action, out var gameKeys)
+            && gameKeys.Any(gk => XnaKeyMap.TryGetValue(gk, out var xnaKey)
+                               && _current.IsKeyDown(xnaKey)
+                               && !_previous.IsKeyDown(xnaKey));
     }
 
     public bool IsModifierHeld(InputModifier modifier)
@@ -76,3 +126,4 @@ public sealed class NezInputActionSource : IInputActionSource
         };
     }
 }
+

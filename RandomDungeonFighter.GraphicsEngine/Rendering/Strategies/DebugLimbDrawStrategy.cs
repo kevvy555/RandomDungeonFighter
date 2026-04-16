@@ -75,6 +75,35 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, EquipmentFill, EquipmentOutline, EquipmentOutlineWidth, spriteEffects);
     }
 
+    public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
+        float pixelWidth, float pixelHeight, float totalRotation,
+        Texture2D? weaponTexture, float weaponScale)
+    {
+        // In debug mode, draw held items as a bright cyan rectangle extending forward from the hand.
+        // If a real texture is provided, use it; otherwise draw a placeholder shape.
+        if (weaponTexture != null)
+        {
+            int drawW = (int)Math.Max(weaponTexture.Width * weaponScale, 2f);
+            int drawH = (int)Math.Max(weaponTexture.Height * weaponScale, 2f);
+
+            var origin = new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f);
+            var destRect = new Rectangle((int)screenPos.X, (int)screenPos.Y, drawW, drawH);
+
+            sb.Draw(weaponTexture, destRect, null, Color.White, totalRotation, origin, SpriteEffects.None, 0f);
+        }
+        else
+        {
+            // Placeholder: a thin cyan rectangle extending forward (negative Y) from the hand
+            float weaponWidth = pixelWidth * 0.4f;
+            float weaponHeight = pixelHeight * 2.5f;
+            var weaponFill = new Color(0, 200, 255, 200);
+            var weaponOutline = new Color(0, 120, 180);
+
+            DrawRoundedRect(sb, screenPos, weaponWidth, weaponHeight, totalRotation,
+                weaponFill, weaponOutline, 1);
+        }
+    }
+
     // ── Shape drawing helpers ─────────────────────────────────────────
 
     private void DrawRoundedRect(SpriteBatch sb, Vector2 centre, float width, float height,

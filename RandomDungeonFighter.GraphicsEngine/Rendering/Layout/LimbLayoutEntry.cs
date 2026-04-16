@@ -19,6 +19,14 @@ public sealed class LimbLayoutEntry
     /// <summary>Normalised draw size (width, height relative to torso width).</summary>
     public Vector2 NormSize { get; set; }
 
+    /// <summary>
+    /// Normalised offset from the part centre to the joint attachment point
+    /// (where this part connects to its parent). Used by the articulated pose
+    /// applier to compute hierarchical pivot accumulation. Defaults to (0, 0)
+    /// which means the joint is at the part centre.
+    /// </summary>
+    public Vector2 PivotOffset { get; set; }
+
     /// <summary>Base draw order. 0 = furthest back; higher = on top.</summary>
     public int DrawOrder { get; set; }
 

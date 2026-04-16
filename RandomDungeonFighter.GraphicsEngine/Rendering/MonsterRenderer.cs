@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -9,12 +10,14 @@ using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 /// <summary>
-/// Renders living monsters (via <see cref="CharacterBodyRenderer"/> per species)
-/// and corpses (single dead sprite). Also draws health bars above monsters.
+/// Renders living monsters (via <see cref="CreatureLimbRenderer"/> per species, with
+/// <see cref="CharacterBodyRenderer"/> as a legacy fallback) and corpses (single dead sprite).
+/// Also draws health bars above monsters.
 /// Uses <see cref="ItemRenderer"/> to render equipped weapon textures from the Parts system.
 /// </summary>
 public sealed class MonsterRenderer
@@ -23,10 +26,27 @@ public sealed class MonsterRenderer
     private readonly Dictionary<string, CreatureLimbRenderer> _limbRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
     private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
-    /// <summary>Per-monster walk cycle phase so each monster animates independently.</summary>
-    private readonly Dictionary<EntityId, float> _perMonsterWalkCycle = [];
-    private const float WalkCycleSpeed = 10f;
+
+    /// <summary>Per-monster animation controllers so each monster animates independently.</summary>
+    private readonly Dictionary<EntityId, CreatureAnimationController> _perMonsterAnimControllers = [];
+
+    /// <summary>Tracks whether each monster was swinging last frame to detect swing start/stop.</summary>
+    private readonly Dictionary<EntityId, bool> _perMonsterWasSwinging = [];
+
+    /// <summary>Tracks each monster's last known main-hand weapon ID to detect equipment changes.</summary>
+    private readonly Dictionary<EntityId, EntityId?> _perMonsterWeaponId = [];
+
+
+
+    private readonly GripAssessmentService _gripAssessment = new();
+
     private Texture2D? _pixel;
+
+    /// <summary>
+    /// Raised when any monster's animation fires an event (e.g., impact, footstep).
+    /// The <see cref="EntityId"/> identifies the monster.
+    /// </summary>
+    public event Action<EntityId, AnimationEvent>? OnMonsterAnimationEvent;
 
     /// <summary>
     /// Set of body part types to hide completely in debug mode.
@@ -111,6 +131,7 @@ public sealed class MonsterRenderer
         if (_pixel is not null && !_limbRenderers.ContainsKey(speciesId))
         {
             var limbRenderer = new CreatureLimbRenderer(_pixel);
+            limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
             _limbRenderers[speciesId] = limbRenderer;
         }
@@ -184,6 +205,7 @@ public sealed class MonsterRenderer
         if (_pixel is not null && !_limbRenderers.ContainsKey(speciesId))
         {
             var limbRenderer = new CreatureLimbRenderer(_pixel);
+            limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
             _limbRenderers[speciesId] = limbRenderer;
         }
@@ -192,9 +214,10 @@ public sealed class MonsterRenderer
     }
 
     /// <summary>
-    /// Updates walk cycle animations per monster (not per species).
+    /// Updates animation controllers per monster (not per species).
     /// Only monsters that are actually following a path play the walk animation;
-    /// monsters standing still in Attack state return to rest pose.
+    /// monsters standing still in Attack state return to idle pose.
+    /// Also detects swing start/stop transitions and grip changes.
     /// </summary>
     public void Update(float deltaTime, IReadOnlyList<MonsterInstance> monsters)
     {
@@ -203,7 +226,32 @@ public sealed class MonsterRenderer
             if (m.State != MonsterState.Alive)
                 continue;
 
-            _perMonsterWalkCycle.TryGetValue(m.Id, out var phase);
+            // Ensure this monster has an animation controller.
+            if (!_perMonsterAnimControllers.TryGetValue(m.Id, out var controller))
+            {
+                controller = new CreatureAnimationController();
+                var grip = ComputeMonsterGrip(m);
+                if (m.BodyParts.Count > 0)
+                    controller.Initialize(m.BodyParts, grip);
+                _perMonsterWeaponId[m.Id] = m.MainHandItemId;
+
+                // Subscribe to animation events so combat timing is synchronised.
+                var monsterId = m.Id;
+                controller.OnAnimationEvent += evt => OnMonsterAnimationEvent?.Invoke(monsterId, evt);
+
+                _perMonsterAnimControllers[m.Id] = controller;
+            }
+            else
+            {
+                // Detect weapon change and update grip if necessary.
+                _perMonsterWeaponId.TryGetValue(m.Id, out var prevWeaponId);
+                if (m.MainHandItemId != prevWeaponId)
+                {
+                    var grip = ComputeMonsterGrip(m);
+                    controller.UpdateGrip(grip);
+                    _perMonsterWeaponId[m.Id] = m.MainHandItemId;
+                }
+            }
 
             // A monster is visually moving only when it has a live path to follow
             // AND is not in Attack state (Attack = standing still to fight).
@@ -211,25 +259,43 @@ public sealed class MonsterRenderer
                 && m.CurrentPath is not null
                 && m.PathIndex < m.CurrentPath.Length;
 
-            if (isMoving)
-            {
-                phase += WalkCycleSpeed * deltaTime;
-                if (phase > MathHelper.TwoPi)
-                    phase -= MathHelper.TwoPi;
-            }
-            else
-            {
-                // Smoothly return to rest pose
-                if (phase != 0f)
-                {
-                    phase += WalkCycleSpeed * deltaTime;
-                    if (phase > MathHelper.TwoPi)
-                        phase = 0f;
-                }
-            }
+            controller.SetMoving(isMoving);
 
-            _perMonsterWalkCycle[m.Id] = phase;
+            // Detect swing transitions.
+            bool isSwinging = m.SwingTimer > 0f && m.SwingDuration > 0f;
+            _perMonsterWasSwinging.TryGetValue(m.Id, out var wasSwinging);
+            if (isSwinging && !wasSwinging)
+                controller.PlaySwing();
+            else if (!isSwinging && wasSwinging)
+                controller.StopSwing();
+            _perMonsterWasSwinging[m.Id] = isSwinging;
+
+            controller.Update(deltaTime);
+
+            // Let legacy body renderer track its own walk cycle (shared per-species).
+            if (_bodyRenderers.TryGetValue(m.SpeciesId, out var legacyRenderer))
+                legacyRenderer.Update(deltaTime, isMoving);
         }
+    }
+
+    /// <summary>
+    /// Computes a grip assessment for a monster based on its equipped weapon.
+    /// Returns <see langword="null"/> when the monster has no weapon or no usable hands.
+    /// </summary>
+    private GripAssessment? ComputeMonsterGrip(MonsterInstance monster)
+    {
+        if (_itemStorage is null)
+            return null;
+
+        var weaponId = monster.MainHandItemId;
+        if (weaponId is null)
+            return null;
+
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null)
+            return null;
+
+        return _gripAssessment.Assess(monster, weapon);
     }
 
     /// <summary>
@@ -239,9 +305,10 @@ public sealed class MonsterRenderer
     /// <param name="monster">The monster to draw.</param>
     /// <param name="screenPos">Screen-space centre position.</param>
     /// <param name="bodySize">Pixel size of the body.</param>
-    public void DrawMonster(SpriteBatch sb, MonsterInstance monster, Vector2 screenPos, float bodySize)
+    /// <param name="isDebugMode">When true, use debug (coloured shape) rendering instead of textures.</param>
+    public void DrawMonster(SpriteBatch sb, MonsterInstance monster, Vector2 screenPos, float bodySize, bool isDebugMode = false)
     {
-        // Compute weapon swing rotation from monster's swing timer
+        // Compute weapon swing rotation from monster's swing timer (legacy path only)
         float swingRot = 0f;
         const float swingArcDeg = 90f;
         if (monster.SwingTimer > 0f && monster.SwingDuration > 0f)
@@ -251,21 +318,31 @@ public sealed class MonsterRenderer
             swingRot = MathHelper.Lerp(-halfArc, halfArc, t);
         }
 
-        // Per-limb renderer path (new system)
+        // Per-limb renderer path (new articulated system)
         if (_limbRenderers.TryGetValue(monster.SpeciesId, out var limbRenderer)
             && monster.BodyParts.Count > 0)
         {
-            _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
-            limbRenderer.WalkCyclePhase = walkPhase;
+            // Get the per-monster animation pose.
+            AnimationPose pose;
+            if (_perMonsterAnimControllers.TryGetValue(monster.Id, out var controller))
+            {
+                pose = controller.GetCurrentPose();
+            }
+            else
+            {
+                pose = new AnimationPose(); // rest pose
+            }
 
-            limbRenderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
-                monster.BodyParts, monster.SpeciesId, HiddenPartTypes);
+            // Resolve weapon texture for held-item rendering.
+            var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
+
+            limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
+                monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
+                weaponTex, 0.6f);
         }
         else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {
-            // Legacy fallback path
-            _perMonsterWalkCycle.TryGetValue(monster.Id, out var walkPhase);
-            renderer.WalkCyclePhase = walkPhase;
+            // Legacy fallback — body renderer manages its own walk cycle internally.
 
             if (monster.BodyParts.Count > 0)
                 renderer.SetWoundState(monster.BodyParts);
@@ -298,7 +375,7 @@ public sealed class MonsterRenderer
     /// Draws a corpse at the given screen position with optional blood splatters (spec 2.17.4)
     /// and stack-based size scaling.
     /// </summary>
-    public void DrawCorpse(SpriteBatch sb, MonsterInstance corpse, Vector2 screenPos, float bodySize)
+    public void DrawCorpse(SpriteBatch sb, MonsterInstance corpse, Vector2 screenPos, float bodySize, bool isDebugMode = false)
     {
         var deathState = corpse.DeathState;
         var stackHeight = deathState?.StackHeight ?? 1;
@@ -308,15 +385,15 @@ public sealed class MonsterRenderer
         if (stackHeight >= 2)
             scaledSize = bodySize * (1f + 0.15f * (stackHeight - 1));
 
-        // Per-limb corpse rendering: frozen pose (walk phase = 0), facing at death angle
+        // Per-limb corpse rendering: rest pose (no animation), facing at death angle
         if (_limbRenderers.TryGetValue(corpse.SpeciesId, out var limbRenderer)
             && corpse.BodyParts.Count > 0)
         {
             var facingAngle = deathState?.FacingAngleAtDeath ?? 0f;
-            limbRenderer.WalkCyclePhase = 0f;
+            var restPose = new AnimationPose(); // frozen rest pose
             limbRenderer.InvalidateLayout();
-            limbRenderer.Draw(sb, screenPos, scaledSize, facingAngle,
-                corpse.BodyParts, corpse.SpeciesId, HiddenPartTypes);
+            limbRenderer.DrawWithPose(sb, screenPos, scaledSize, facingAngle,
+                corpse.BodyParts, corpse.SpeciesId, restPose, isDebugMode, HiddenPartTypes);
         }
         else
         {

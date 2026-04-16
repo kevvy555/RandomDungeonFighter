@@ -16,6 +16,12 @@
       "bleedRateMultiplier": 1.5,
       "tissues": ["Skin", "Flesh", "Bone"],
       "spritePathTemplate": null,
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": -1.5707963,
+        "maxRotationRadians": 1.5707963,
+        "restRotationRadians": 0.0
+      },
       "subParts": [
         {
           "partType": "Eye",
@@ -73,7 +79,13 @@
       "maxDepth": 0.14,
       "materialOverride": null,
       "bleedRateMultiplier": 1.2,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": -3.1415927,
+        "maxRotationRadians": 3.1415927,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "LowerArm",
@@ -87,7 +99,13 @@
       "maxDepth": 0.12,
       "materialOverride": null,
       "bleedRateMultiplier": 1.0,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "Hinge",
+        "minRotationRadians": -0.1,
+        "maxRotationRadians": 2.6,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "Hand",
@@ -101,7 +119,13 @@
       "maxDepth": 0.05,
       "materialOverride": null,
       "bleedRateMultiplier": 0.5,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": -1.0471976,
+        "maxRotationRadians": 1.0471976,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "Finger",
@@ -115,7 +139,13 @@
       "maxDepth": 0.025,
       "materialOverride": null,
       "bleedRateMultiplier": 0.1,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "Hinge",
+        "minRotationRadians": 0.0,
+        "maxRotationRadians": 1.57,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "UpperLeg",
@@ -129,7 +159,13 @@
       "maxDepth": 0.18,
       "materialOverride": null,
       "bleedRateMultiplier": 2.0,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": -1.57,
+        "maxRotationRadians": 2.0,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "LowerLeg",
@@ -143,7 +179,13 @@
       "maxDepth": 0.14,
       "materialOverride": null,
       "bleedRateMultiplier": 1.8,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "Hinge",
+        "minRotationRadians": -2.4,
+        "maxRotationRadians": 0.1,
+        "restRotationRadians": 0.0
+      }
     },
     {
       "partType": "Foot",
@@ -157,7 +199,13 @@
       "maxDepth": 0.32,
       "materialOverride": null,
       "bleedRateMultiplier": 0.5,
-      "tissues": ["Skin", "Flesh", "Bone"]
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": -0.7,
+        "maxRotationRadians": 0.7,
+        "restRotationRadians": 0.0
+      }
     }
   ],
   "defaultBodyMaterialId": "mat_flesh",

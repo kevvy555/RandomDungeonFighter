@@ -105,6 +105,9 @@ public sealed class CreatureBodyLayout
         // ── Organs — deferred until all containers are placed ─────────────
         LayoutOrgansDeferred(parts, torsoW, result);
 
+        // ── Compute pivot offsets for articulated animation ───────────────
+        ComputePivotOffsets(result);
+
         return result;
     }
 
@@ -880,6 +883,67 @@ public sealed class CreatureBodyLayout
         {
             if (severed.Add((childType, sideIndex)))
                 PropagateChildSeverance(childType, sideIndex, severed);
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Pivot offsets for articulated animation
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Assigns pivot offsets to each layout entry. The pivot offset is the
+    /// normalised offset from the part centre to the joint where this part
+    /// attaches to its parent.
+    ///
+    /// Convention (top-down forward-facing view):
+    ///   Torso: pivot at centre (0, 0) — it is the root.
+    ///   Limb chains (arms, legs): pivot at the parent-facing end = top
+    ///     of the part in its local space → (0, -NormHeight/2).
+    ///   Head: pivot at neck = bottom of head → (0, +NormHeight/2).
+    ///   Tail: pivot at base (torso end) → (0, -NormHeight/2).
+    ///   Organs: no pivot (organs inherit parent transform directly).
+    /// </summary>
+    private static void ComputePivotOffsets(List<LimbLayoutEntry> layout)
+    {
+        foreach (var entry in layout)
+        {
+            if (entry.IsOrgan)
+            {
+                entry.PivotOffset = Vector2.Zero;
+                continue;
+            }
+
+            entry.PivotOffset = entry.Part.PartType switch
+            {
+                // Root: pivot at centre
+                BodyPartType.Torso => Vector2.Zero,
+
+                // Head: pivot at neck (bottom of head, towards torso)
+                BodyPartType.Head => new Vector2(0f, entry.NormSize.Y * 0.5f),
+
+                // Arm chain: pivot at parent-facing end (top of each part)
+                BodyPartType.UpperArm => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.LowerArm => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.Hand     => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.Finger   => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+
+                // Leg chain: pivot at parent-facing end (top of each part)
+                BodyPartType.UpperLeg => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.LowerLeg => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.Foot     => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+                BodyPartType.Toe      => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+
+                // Tail: pivot at base (torso end)
+                BodyPartType.Tail => new Vector2(0f, -entry.NormSize.Y * 0.5f),
+
+                // Wings: pivot at inner edge (torso side)
+                BodyPartType.Wing => new Vector2(
+                    entry.IsLeftSide ? entry.NormSize.X * 0.5f : -entry.NormSize.X * 0.5f,
+                    0f),
+
+                // Head sub-parts: pivot at centre
+                _ => Vector2.Zero,
+            };
         }
     }
 }

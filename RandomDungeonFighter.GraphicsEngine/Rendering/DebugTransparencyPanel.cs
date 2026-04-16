@@ -9,7 +9,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 /// <summary>
 /// A debug-only UI panel that displays a checkbox for each external <see cref="BodyPartType"/>.
 /// Checked types are hidden completely from rendering.
-/// The panel is placed middle-left and only visible when <see cref="RenderModeState.IsDebugMode"/> is true.
+/// The panel is placed middle-left and only visible when creature render mode is Debug.
 /// </summary>
 internal sealed class DebugTransparencyPanel
 {
@@ -93,11 +93,11 @@ internal sealed class DebugTransparencyPanel
     }
 
     /// <summary>
-    /// Updates visibility based on the current debug mode state.
+    /// Updates panel visibility based on the current creature debug mode state.
     /// Call each frame from the scene update loop.
     /// </summary>
-    public void UpdateVisibility()
+    public void UpdateVisibility(bool isCreatureDebugMode)
     {
-        _root?.SetVisible(RenderModeState.IsDebugMode);
+        _root?.SetVisible(isCreatureDebugMode);
     }
 }

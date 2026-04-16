@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using Nez;
 using Nez.Sprites;
 using Nez.UI;
@@ -126,7 +127,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private readonly IDerivedStatsService? _derivedStatsService;
     private readonly MiningDamageService? _combatDamage;
     private readonly IMiningSwingOrchestrator? _combatOrchestrator;
-    private readonly NezInputActionSource _input = new();
+    private readonly NezInputActionSource _input = new(new DungeonKeyMap());
 
     // ?? Sound system ??
     private SoundService? _soundService;
@@ -139,6 +140,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private int _lastSpawnedDepthLevel = -1;
     private int _lastSpawnedDungeonIndex = -1;
     private readonly BleedService _playerBleedService = new();
+    private readonly GripAssessmentService _gripAssessmentService = new();
 
     // ?? Combat pipeline services ??
     private CombatService? _combatService;
@@ -177,16 +179,9 @@ public sealed partial class DungeonGameScene : BaseScene
     private ContourRenderer? _contour;
 
     // ?? Render toggles ??????????????????????????????????????????????????????
-    private bool _useGameGraphics = true;
+    private readonly ComponentRenderState _renderState = new();
     private DungeonTileTextureManager? _dungeonTextures;
 
-    private bool _useContours = false;
-    private bool _useContourMask = false;
-    private bool _showDistanceField = false;
-    private bool _showFloor = true;
-    private bool _showInteriorWalls = false;
-    private bool _showExteriorWalls = true;
-    private bool _showPlayer = true;
     private float _tileSize = 72f;
     private const float MinTileSize = 1.2f;
     private const float MaxTileSize = 200f;
@@ -206,21 +201,13 @@ public sealed partial class DungeonGameScene : BaseScene
 
     private int _prevScrollValue;
     private MouseState _prevMouse;
-    private KeyboardState _prevKeyboard;
 
     // ?? Debug overlay flags ?????????????????????????????????????????????????
-    private bool _showDebugWindow;
     private bool _showDebugInfo = true;
     private bool _showDebugWarnings = true;
     private bool _showDebugErrors = true;
     private int _debugViewLayer = -1;
     private bool _showCellDebug = true;
-    private bool _showTileCoords;
-    private bool _showCombatDebug;
-    private bool _showBlood = true;
-    private bool _showCorpses = true;
-    private bool _showCollisionDebug;
-    private bool _showLosDebug;
 
     private const int HudRenderLayer = 999;
     private Stage? _hudStage;
@@ -265,6 +252,9 @@ public sealed partial class DungeonGameScene : BaseScene
     private readonly SwingAnimState _swingAnim = new();
     private readonly List<DroppedPart> _droppedParts = new();
     private readonly List<DroppedLimb> _droppedLimbs = new();
+
+    // -- Grip change detection --
+    private EntityId? _lastKnownWeaponId;
 
     // ?? Footstep tracking ??
     private float _playerFootstepAccum;
@@ -340,7 +330,7 @@ public sealed partial class DungeonGameScene : BaseScene
     /// LinearClamp produces smooth filtering for high-res textures downscaled to tile size;
     /// PointClamp is used for the debug colour view where sharp pixel edges are desired.
     /// </summary>
-    private SamplerState TileSamplerState => _useGameGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
+    private SamplerState TileSamplerState => _renderState.Environment == ComponentRenderMode.FullGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
     public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null)
     {
@@ -421,6 +411,7 @@ public sealed partial class DungeonGameScene : BaseScene
                 combatService: _combatService,
                 attackBuilder: attackBuilder);
             _monsterRenderer = new MonsterRenderer();
+            _monsterRenderer.OnMonsterAnimationEvent += HandleMonsterAnimationEvent;
         }
 
         var session = GameSessionStore.Current
@@ -535,18 +526,18 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _input.Update();
 
-        if (keyboard.IsKeyDown(Keys.F12) && _prevKeyboard.IsKeyUp(Keys.F12))
+        if (_input.WasPressed(InputAction.ToggleDebugPanel))
         {
-            _showDebugWindow = !_showDebugWindow;
-            if (!_showDebugWindow)
+            _renderState.ShowDebugPanel = !_renderState.ShowDebugPanel;
+            if (!_renderState.ShowDebugPanel)
                 _debugViewLayer = -1;
-            _debugWindowRoot?.SetVisible(_showDebugWindow);
+            _debugWindowRoot?.SetVisible(_renderState.ShowDebugPanel);
             if (_debugStatusPanel is not null)
             {
-                _debugStatusPanel.SetVisible(_showDebugWindow);
+                _debugStatusPanel.SetVisible(_renderState.ShowDebugPanel);
                 // Collapse layout space when hidden so the status panel background
                 // doesn't extend over the invisible debug rows.
-                if (_showDebugWindow)
+                if (_renderState.ShowDebugPanel)
                 {
                     if (_debugStatusPanel.GetParent() is null)
                         _statusPanelTable?.Add(_debugStatusPanel).Left();
@@ -558,8 +549,8 @@ public sealed partial class DungeonGameScene : BaseScene
             }
         }
 
-        ProcessKeyboardToggles(keyboard);
-        ProcessInventoryAndMenuKeys(keyboard);
+        ProcessKeyboardToggles();
+        ProcessInventoryAndMenuKeys();
 
         // Block all game interaction (scrolling, hover, movement, digging) while popup is open
         var popupOpen = _inventoryPopup?.IsVisible ?? false;
@@ -638,6 +629,7 @@ public sealed partial class DungeonGameScene : BaseScene
                     _soundService?.Play(GameSoundId.WeaponMiss);
 
                 _swingAnim.Activate();
+                _playerLimbRenderer?.PlaySwing();
             }
         }
 
@@ -687,6 +679,16 @@ public sealed partial class DungeonGameScene : BaseScene
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
         _playerLimbRenderer?.Update(Time.DeltaTime, isMoving);
 
+        // Detect weapon changes (equip/unequip/pickup/break) and recalculate grip
+        {
+            var currentWeaponId = _characterService.GetCurrentCharacter()?.MainHandItemId;
+            if (currentWeaponId != _lastKnownWeaponId)
+            {
+                _lastKnownWeaponId = currentWeaponId;
+                RecalculatePlayerGrip();
+            }
+        }
+
         // Dismiss surface dungeon info panel when the player starts moving
         if (isMoving && _sessionController.IsSurfaceMode)
             _surfaceInfoDungeonIndex = -1;
@@ -710,15 +712,12 @@ public sealed partial class DungeonGameScene : BaseScene
 
         if (_input.WasPressed(InputAction.SpeedUp)) _sessionController.SpeedTilesPerSecond = Math.Min(40f, _sessionController.SpeedTilesPerSecond + 2f);
         if (_input.WasPressed(InputAction.SpeedDown)) _sessionController.SpeedTilesPerSecond = Math.Max(2f, _sessionController.SpeedTilesPerSecond - 2f);
-        if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
-        if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
-        if (_input.WasPressed(InputAction.ToggleDistanceField)) _showDistanceField = !_showDistanceField;
-        if (_input.WasPressed(InputAction.ToggleFloor)) _showFloor = !_showFloor;
-        if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _showInteriorWalls = !_showInteriorWalls;
-        if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _showExteriorWalls = !_showExteriorWalls;
-        if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
-        if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
-        if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
+        if (_input.WasPressed(InputAction.ToggleContours)) _renderState.ShowContours = !_renderState.ShowContours;
+        if (_input.WasPressed(InputAction.ToggleContourMask)) _renderState.ShowContourMask = !_renderState.ShowContourMask;
+        if (_input.WasPressed(InputAction.ToggleDistanceField)) _renderState.ShowDistanceField = !_renderState.ShowDistanceField;
+        if (_input.WasPressed(InputAction.ToggleFloor)) _renderState.ShowFloor = !_renderState.ShowFloor;
+        if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _renderState.ShowInteriorWalls = !_renderState.ShowInteriorWalls;
+        if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _renderState.ShowExteriorWalls = !_renderState.ShowExteriorWalls;
 
         ProcessMovementInput(keyboard);
 
@@ -759,7 +758,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
-        _debugTransparencyPanel?.UpdateVisibility();
+        _debugTransparencyPanel?.UpdateVisibility(_renderState.IsCreatureDebugMode);
         _severedLimbMgr.Update(Time.DeltaTime);
 
         if (_completionOverlayTimer > 0f)
@@ -767,35 +766,36 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _prevScrollValue = mouse.ScrollWheelValue;
         _prevMouse = mouse;
-        _prevKeyboard = keyboard;
     }
 
-    private void ProcessKeyboardToggles(KeyboardState keyboard)
+    private void ProcessKeyboardToggles()
     {
-        if (keyboard.IsKeyDown(Keys.F10) && _prevKeyboard.IsKeyUp(Keys.F10))
-            _useGameGraphics = !_useGameGraphics;
-        if (keyboard.IsKeyDown(Keys.F11) && _prevKeyboard.IsKeyUp(Keys.F11))
-            RenderModeState.IsDebugMode = !RenderModeState.IsDebugMode;
-        if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
-            _showTileCoords = !_showTileCoords;
-        if (keyboard.IsKeyDown(Keys.OemPlus) && _prevKeyboard.IsKeyUp(Keys.OemPlus))
-            _showCombatDebug = !_showCombatDebug;
-        if (keyboard.IsKeyDown(Keys.OemMinus) && _prevKeyboard.IsKeyUp(Keys.OemMinus))
-            _showBlood = !_showBlood;
-        if (keyboard.IsKeyDown(Keys.D0) && _prevKeyboard.IsKeyUp(Keys.D0))
-            _showCollisionDebug = !_showCollisionDebug;
-        if (keyboard.IsKeyDown(Keys.D9) && _prevKeyboard.IsKeyUp(Keys.D9))
-            _showLosDebug = !_showLosDebug;
-        if (keyboard.IsKeyDown(Keys.D7) && _prevKeyboard.IsKeyUp(Keys.D7))
-            _showCorpses = !_showCorpses;
+        if (_input.WasPressed(InputAction.MasterDebugToggle))
+            _renderState.ApplyMasterToggle();
+        if (_input.WasPressed(InputAction.CycleEnvironment))
+            _renderState.Environment = ComponentRenderState.Cycle(_renderState.Environment);
+        if (_input.WasPressed(InputAction.CycleCreatures))
+            _renderState.Creatures = ComponentRenderState.Cycle(_renderState.Creatures);
+        if (_input.WasPressed(InputAction.CycleBlood))
+            _renderState.Blood = ComponentRenderState.Cycle(_renderState.Blood);
+        if (_input.WasPressed(InputAction.CycleCorpses))
+            _renderState.Corpses = ComponentRenderState.Cycle(_renderState.Corpses);
+        if (_input.WasPressed(InputAction.CycleCollision))
+            _renderState.Collision = ComponentRenderState.Cycle(_renderState.Collision);
+        if (_input.WasPressed(InputAction.CycleLos))
+            _renderState.Los = ComponentRenderState.Cycle(_renderState.Los);
+        if (_input.WasPressed(InputAction.CycleCombatDebug))
+            _renderState.CombatDebug = ComponentRenderState.Cycle(_renderState.CombatDebug);
+        if (_input.WasPressed(InputAction.ToggleTileCoords))
+            _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
     }
 
-    private void ProcessInventoryAndMenuKeys(KeyboardState keyboard)
+    private void ProcessInventoryAndMenuKeys()
     {
-        if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
+        if (_input.WasPressed(InputAction.ToggleInventory))
             _inventoryPopup?.Toggle();
 
-        if (keyboard.IsKeyDown(Keys.O) && _prevKeyboard.IsKeyUp(Keys.O))
+        if (_input.WasPressed(InputAction.OpenCrafting))
         {
             var digState = _sessionController.CurrentDigState;
             if (_monsterService is not null && digState is not null)
@@ -804,7 +804,7 @@ public sealed partial class DungeonGameScene : BaseScene
             _onOpenCrafting?.Invoke();
         }
 
-        if (keyboard.IsKeyDown(Keys.Escape) && _prevKeyboard.IsKeyUp(Keys.Escape))
+        if (_input.WasPressed(InputAction.OpenMenu))
         {
             var digState = _sessionController.CurrentDigState;
             if (_monsterService is not null && digState is not null)
@@ -880,15 +880,15 @@ public sealed partial class DungeonGameScene : BaseScene
         }
         else if (_sessionController.IsUndergroundMode)
         {
-            var yPressed = keyboard.IsKeyDown(Keys.Y) && _prevKeyboard.IsKeyUp(Keys.Y);
-            var gPressed = keyboard.IsKeyDown(Keys.G) && _prevKeyboard.IsKeyUp(Keys.G);
-            var rPressed = keyboard.IsKeyDown(Keys.R) && _prevKeyboard.IsKeyUp(Keys.R);
+            var yPressed = _input.WasPressed(InputAction.DebugZUp);
+            var gPressed = _input.WasPressed(InputAction.DebugZDown);
+            var rPressed = _input.WasPressed(InputAction.DebugCamReset);
             if (yPressed) { _debugZOffset++; _debugMapDirty = true; }
             if (gPressed) { _debugZOffset--; _debugMapDirty = true; }
-            if (keyboard.IsKeyDown(Keys.U)) _debugCameraOffsetTiles.Y -= DebugCameraSpeed * Time.DeltaTime;
-            if (keyboard.IsKeyDown(Keys.J)) _debugCameraOffsetTiles.Y += DebugCameraSpeed * Time.DeltaTime;
-            if (keyboard.IsKeyDown(Keys.N)) _debugCameraOffsetTiles.X -= DebugCameraSpeed * Time.DeltaTime;
-            if (keyboard.IsKeyDown(Keys.K)) _debugCameraOffsetTiles.X += DebugCameraSpeed * Time.DeltaTime;
+            if (_input.IsPressed(InputAction.DebugCamUp)) _debugCameraOffsetTiles.Y -= DebugCameraSpeed * Time.DeltaTime;
+            if (_input.IsPressed(InputAction.DebugCamDown)) _debugCameraOffsetTiles.Y += DebugCameraSpeed * Time.DeltaTime;
+            if (_input.IsPressed(InputAction.DebugCamLeft)) _debugCameraOffsetTiles.X -= DebugCameraSpeed * Time.DeltaTime;
+            if (_input.IsPressed(InputAction.DebugCamRight)) _debugCameraOffsetTiles.X += DebugCameraSpeed * Time.DeltaTime;
             var rConsumedByDebug = false;
             if (rPressed && (_debugZOffset != 0 || _debugCameraOffsetTiles != Vector2.Zero))
             {
@@ -1016,7 +1016,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         if (_sessionController.IsSpaceMode)
         {
-            _spaceRenderer?.DrawSpaceView(sb, origin, _showPlayer && _tileRenderer is not null
+            _spaceRenderer?.DrawSpaceView(sb, origin, _renderState.ShowPlayer && _tileRenderer is not null
                 ? (Action<SpriteBatch, Vector2>)_tileRenderer.DrawPlayerSprite
                 : null);
             return;
@@ -1033,18 +1033,18 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         var playerLayer = GetPlayerLayer();
-        if (playerLayer > 0 && !(_useContourMask && _contour is not null))
+        if (playerLayer > 0 && !(_renderState.ShowContourMask && _contour is not null))
         {
             DrawLayerDebugView(sb, origin, playerLayer);
 
-            if (_useContours && _contour is not null)
+            if (_renderState.ShowContours && _contour is not null)
             {
                 sb.Begin(samplerState: SamplerState.PointClamp);
                 _contour.Draw(sb, _world, origin, _tileSize);
                 sb.End();
             }
 
-            if (_showPlayer)
+            if (_renderState.ShowPlayer)
             {
                 var seg2 = _world.Player.Position.Segment;
                 var segSize2 = _sessionController.Session.Config.SegmentSizeTiles;
@@ -1064,7 +1064,7 @@ public sealed partial class DungeonGameScene : BaseScene
             return;
         }
 
-        if (_useContourMask && _contour is not null)
+        if (_renderState.ShowContourMask && _contour is not null)
         {
             DrawContourMaskPath(sb, origin, map);
             DrawCompletionOverlay(sb);
@@ -1129,7 +1129,7 @@ public sealed partial class DungeonGameScene : BaseScene
             DepthBufferEnable = false
         };
 
-        if (_showFloor)
+        if (_renderState.ShowFloor)
         {
             sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
             if (_px is not null)
@@ -1153,7 +1153,7 @@ public sealed partial class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        if (_showInteriorWalls)
+        if (_renderState.ShowInteriorWalls)
         {
             sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
             if (_px is not null)
@@ -1181,7 +1181,7 @@ public sealed partial class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        if (_showExteriorWalls)
+        if (_renderState.ShowExteriorWalls)
         {
             sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
             if (_px is not null)
@@ -1205,7 +1205,7 @@ public sealed partial class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        if (_showDistanceField && _px is not null)
+        if (_renderState.ShowDistanceField && _px is not null)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             const float maxDist = 3f;
@@ -1235,7 +1235,7 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_sessionController.IsUndergroundMode)
             _doorHandler?.DrawDoorInstances(sb, origin);
 
-        if (_showPlayer)
+        if (_renderState.ShowPlayer)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             _tileRenderer?.DrawMonsters(sb, origin);
@@ -1257,15 +1257,15 @@ public sealed partial class DungeonGameScene : BaseScene
 
         device.DepthStencilState = DepthStencilState.None;
 
-        if (_useContours)
+        if (_renderState.ShowContours)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             _contour.Draw(sb, _world, origin, _tileSize);
             sb.End();
         }
 
-        _debugOverlay?.DrawCollisionDebug(sb, origin, _showCollisionDebug);
-        _debugOverlay?.DrawLosDebug(sb, origin, _showLosDebug);
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible);
+        _debugOverlay?.DrawLosDebug(sb, origin, _renderState.Los != ComponentRenderMode.Invisible);
         _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
     }
 
@@ -1321,7 +1321,7 @@ public sealed partial class DungeonGameScene : BaseScene
                         (int)_tileSize);
 
                     // Game graphics mode: textured tiles instead of debug colours
-                    if (_useGameGraphics && _dungeonTextures is not null && _dungeonTextures.IsLoaded)
+                    if (_renderState.Environment == ComponentRenderMode.FullGraphics && _dungeonTextures is not null && _dungeonTextures.IsLoaded)
                     {
                         _tileRenderer?.DrawUndergroundGameTile(sb, map, x, y, r, tileType, _world.Player.Position.Segment, _tileSize);
                         continue;
@@ -1399,9 +1399,9 @@ public sealed partial class DungeonGameScene : BaseScene
                 if (rockMode && solid)
                     continue;
 
-                if (solid && !_showExteriorWalls)
+                if (solid && !_renderState.ShowExteriorWalls)
                     continue;
-                if (!solid && !_showFloor)
+                if (!solid && !_renderState.ShowFloor)
                     continue;
 
                 var rect = new Rectangle(
@@ -1450,7 +1450,7 @@ public sealed partial class DungeonGameScene : BaseScene
             _pickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
             _pickupHandler?.DrawFloorChunks(sb, origin);
 
-            if (_showPlayer)
+            if (_renderState.ShowPlayer)
             {
                 _tileRenderer?.DrawMonsters(sb, origin);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
@@ -1466,27 +1466,27 @@ public sealed partial class DungeonGameScene : BaseScene
             _doorHandler?.DrawDoorInstances(sb, origin);
         }
 
-        if (_useContours && _contour is not null)
+        if (_renderState.ShowContours && _contour is not null)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
             _contour.Draw(sb, _world, origin, _tileSize);
             sb.End();
         }
 
-        _debugOverlay?.DrawCollisionDebug(sb, origin, _showCollisionDebug);
-        _debugOverlay?.DrawLosDebug(sb, origin, _showLosDebug);
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible);
+        _debugOverlay?.DrawLosDebug(sb, origin, _renderState.Los != ComponentRenderMode.Invisible);
         _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
 
         if (underground)
         {
-            if (!_useGameGraphics)
+            if (_renderState.Environment != ComponentRenderMode.FullGraphics)
                 _debugOverlay?.DrawStructureHoverOutline(sb, origin, map, _hoverTile);
             _debugOverlay?.DrawStructureInfoPanel(sb, map, _hoverTile);
-            if (!_useGameGraphics)
+            if (_renderState.Environment != ComponentRenderMode.FullGraphics)
                 _debugOverlay?.DrawTileLegend(sb);
         }
 
-        if (_showTileCoords)
+        if (_renderState.ShowTileCoords)
         {
             _debugOverlay?.DrawSegmentLabels(sb, origin);
             _debugOverlay?.DrawTileCoordinates(sb, origin, map);
@@ -1981,13 +1981,13 @@ public sealed partial class DungeonGameScene : BaseScene
     private void UpdateHudLabels()
     {
         _mapInfoValue?.SetText($"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px");
-        UpdateToggleLabel(_contoursValue, _useContours);
-        UpdateToggleLabel(_maskValue, _useContourMask);
-        UpdateToggleLabel(_distFieldValue, _showDistanceField);
-        UpdateToggleLabel(_floorValue, _showFloor);
-        UpdateToggleLabel(_intWallsValue, _showInteriorWalls);
-        UpdateToggleLabel(_extWallsValue, _showExteriorWalls);
-        UpdateToggleLabel(_playerValue, _showPlayer);
+        UpdateToggleLabel(_contoursValue, _renderState.ShowContours);
+        UpdateToggleLabel(_maskValue, _renderState.ShowContourMask);
+        UpdateToggleLabel(_distFieldValue, _renderState.ShowDistanceField);
+        UpdateToggleLabel(_floorValue, _renderState.ShowFloor);
+        UpdateToggleLabel(_intWallsValue, _renderState.ShowInteriorWalls);
+        UpdateToggleLabel(_extWallsValue, _renderState.ShowExteriorWalls);
+        UpdateToggleLabel(_playerValue, _renderState.ShowPlayer);
 
         var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
         _debugLayerValue?.SetText($"L{currentLayerDisplay}");
@@ -2023,7 +2023,7 @@ public sealed partial class DungeonGameScene : BaseScene
             _nearestBodyValue?.SetText("None");
 
         // Mode indicator
-        var gfxSuffix = _useGameGraphics ? " [GFX]" : " [DBG]";
+        var gfxSuffix = _renderState.Environment == ComponentRenderMode.FullGraphics ? " [GFX]" : " [DBG]";
         if (_sessionController.IsSpaceMode)
             _modeValue?.SetText("Space");
         else if (_sessionController.IsSurfaceMode)
@@ -2052,7 +2052,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // Character attributes display
         UpdateCharacterAttributesHud();
 
-        if (_showDebugWindow)
+        if (_renderState.ShowDebugPanel)
         {
             var layerInfo = GetDebugLayerInfo();
             _debugLayerInfoLabel?.SetText(string.Join("\n", layerInfo));
@@ -2325,14 +2325,14 @@ public sealed partial class DungeonGameScene : BaseScene
             tryAttackMonster: TryPlayerAttackMonster,
             tryAttackCorpse: TryPlayerAttackCorpse,
             tryAttackDoor: d => _doorHandler?.TryAttackHoveredDoor(d) ?? false,
-            invalidateWeaponCache: () => _tileRenderer?.InvalidateWeaponCache());
+            invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); RecalculatePlayerGrip(); });
 
         _doorHandler ??= new DoorInteractionHandler(
             _sessionController, _characterService, _definitionStore,
             _floatingTextMgr, _miningHandler, _soundService,
             getTileSize: () => _tileSize,
             getCameraPx: () => _cameraPx,
-            getUseGameGraphics: () => _useGameGraphics,
+            getUseGameGraphics: () => _renderState.Environment == ComponentRenderMode.FullGraphics,
             getPx: () => _px,
             getDoorTex: () => _doorTex);
 
@@ -2367,12 +2367,21 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_playerLimbRenderer is null && _px is not null)
         {
             _playerLimbRenderer = new Rendering.CreatureLimbRenderer(_px);
+            _playerLimbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             var character = _characterService.GetCurrentCharacter();
             if (character is not null)
             {
                 var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
                 _playerLimbRenderer.LoadSpeciesTextures(speciesId, TryLoadTexture);
+
+                if (character.BodyParts.Count > 0)
+                {
+                    _playerLimbRenderer.InitializeAnimation(character.BodyParts);
+                    RecalculatePlayerGrip();
+                }
             }
+
+            _playerLimbRenderer.OnAnimationEvent += HandlePlayerAnimationEvent;
         }
 
         // Initialise monster renderer (load species sprites)
@@ -2442,13 +2451,14 @@ public sealed partial class DungeonGameScene : BaseScene
             _pickupHandler,
             tryLoadTexture: TryLoadTexture,
             getTileSize: () => _tileSize,
-            getUseGameGraphics: () => _useGameGraphics,
+            getUseGameGraphics: () => _renderState.Environment == ComponentRenderMode.FullGraphics,
             getPlayerSizeMultiplier: () => _playerSizeMultiplier,
-            getShowBlood: () => _showBlood,
-            getShowCombatDebug: () => _showCombatDebug,
-            getShowFloor: () => _showFloor,
-            getShowExteriorWalls: () => _showExteriorWalls,
-            getShowCorpses: () => _showCorpses);
+            getShowBlood: () => _renderState.Blood != ComponentRenderMode.Invisible,
+            getShowCombatDebug: () => _renderState.CombatDebug != ComponentRenderMode.Invisible,
+            getShowFloor: () => _renderState.ShowFloor,
+            getShowExteriorWalls: () => _renderState.ShowExteriorWalls,
+            getShowCorpses: () => _renderState.Corpses != ComponentRenderMode.Invisible,
+            getIsCreatureDebugMode: () => _renderState.IsCreatureDebugMode);
 
         _tileRenderer.SetTextures(
             _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
@@ -2816,7 +2826,7 @@ public sealed partial class DungeonGameScene : BaseScene
             return;
 
         sb.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.PointClamp);
-        _severedLimbMgr.Draw(sb);
+        _severedLimbMgr.Draw(sb, _renderState.IsCreatureDebugMode);
         sb.End();
     }
 
@@ -3559,5 +3569,84 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         return true;
+    }
+
+    // -- Grip / Animation Integration ---------------------------------------
+
+    /// <summary>
+    /// Recomputes the player's weapon grip from current held weapon and creature stats,
+    /// then pushes the result to the articulated renderer. Call whenever the equipped
+    /// weapon changes (equip, unequip, pickup, weapon break).
+    /// </summary>
+    private void RecalculatePlayerGrip()
+    {
+        if (_playerLimbRenderer is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _playerLimbRenderer.UpdateGrip(null);
+            return;
+        }
+
+        var weaponId = character.MainHandItemId;
+        if (weaponId is null)
+        {
+            _playerLimbRenderer.UpdateGrip(null);
+            return;
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        var grip = _gripAssessmentService.Assess(character, weapon);
+        _playerLimbRenderer.UpdateGrip(grip);
+    }
+
+    /// <summary>
+    /// Handles animation events fired by the player's articulated animation controller.
+    /// Routes events to gameplay systems (sound, combat timing, visual feedback).
+    /// </summary>
+    private void HandlePlayerAnimationEvent(AnimationEvent evt)
+    {
+        switch (evt.EventId)
+        {
+            case AnimationEventId.SwingStart:
+                _soundService?.Play(GameSoundId.PlayerSwing);
+                break;
+
+            case AnimationEventId.Impact:
+                _soundService?.Play(GameSoundId.WeaponHit);
+                break;
+
+            case AnimationEventId.SwingEnd:
+                break;
+
+            case AnimationEventId.Footstep:
+                _soundService?.Play(GameSoundId.PlayerFootstep);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Handles animation events fired by per-monster articulated animation controllers.
+    /// Routes impact events to sound effects; future expansion can synchronise
+    /// monster damage timing with the animated impact point.
+    /// </summary>
+    private void HandleMonsterAnimationEvent(EntityId monsterId, AnimationEvent evt)
+    {
+        switch (evt.EventId)
+        {
+            case AnimationEventId.Impact:
+                var monster = _monsterService?.Monsters.FirstOrDefault(m => m.Id == monsterId);
+                if (monster is not null)
+                    _soundService?.PlayAt(GameSoundId.MonsterSwing, monster.X, monster.Y);
+                break;
+
+            case AnimationEventId.Footstep:
+                var footstepMonster = _monsterService?.Monsters.FirstOrDefault(m => m.Id == monsterId);
+                if (footstepMonster is not null)
+                    _soundService?.PlayAt(GameSoundId.MonsterFootstep, footstepMonster.X, footstepMonster.Y);
+                break;
+        }
     }
 }

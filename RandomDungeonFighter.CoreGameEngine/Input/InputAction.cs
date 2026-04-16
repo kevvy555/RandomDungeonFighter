@@ -2,40 +2,63 @@ namespace RandomDungeonFighter.CoreGameEngine.Input;
 
 public enum InputAction
 {
+    // Movement
     MoveUp,
     MoveDown,
     MoveLeft,
     MoveRight,
+    TurnLeft,
+    TurnRight,
+    StrafeLeft,
+    StrafeRight,
+    Run,
+    Jump,
+    MoveZUp,
+    MoveZDown,
+    SpeedUp,
+    SpeedDown,
+
+    // Menu / UI
     MenuUp,
     MenuDown,
     MenuLeft,
     MenuRight,
     Confirm,
     Cancel,
-    Retry,
-    HostGame,
-    JoinGame,
-    LeaveGame,
-    LevelUp,
-    LevelDown,
-    MoveZUp,
-    MoveZDown,
-    ToggleSdf,
+
+    // Gameplay
+    ToggleInventory,
+    OpenCrafting,
+    OpenMenu,
+    CycleEntryNext,
+    CycleEntryPrev,
+
+    // Rendering tech toggles (number row)
     ToggleContours,
-    ToggleMask,
+    ToggleContourMask,
     ToggleDistanceField,
     ToggleFloor,
     ToggleInteriorWalls,
     ToggleExteriorWalls,
-    TogglePlayer,
-    SpeedUp,
-    SpeedDown,
-    CycleEntryNext,
-    CycleEntryPrev,
-    TurnLeft,
-    TurnRight,
-    StrafeLeft,
-    StrafeRight,
-    Run,
-    Jump
+
+    // Debug render component cycling (F-keys)
+    MasterDebugToggle,
+    CycleEnvironment,
+    CycleCreatures,
+    CycleBlood,
+    CycleCorpses,
+    CycleCollision,
+    CycleLos,
+    CycleCombatDebug,
+    ToggleTileCoords,
+    ToggleDebugPanel,
+
+    // Underground debug camera
+    DebugZUp,
+    DebugZDown,
+    DebugCamUp,
+    DebugCamDown,
+    DebugCamLeft,
+    DebugCamRight,
+    DebugCamReset
 }

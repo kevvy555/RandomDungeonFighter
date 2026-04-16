@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -54,4 +55,11 @@ public sealed record BodyPartSlotTemplate(
     /// Recursive sub-part templates (e.g. head contains eye/ear slots).
     /// Stub for MVP — generation recurses but sub-parts are kept on the flat body-part list.
     /// </summary>
-    IReadOnlyList<BodyPartSlotTemplate>? SubParts = null);
+    IReadOnlyList<BodyPartSlotTemplate>? SubParts = null,
+
+    /// <summary>
+    /// Optional articulation constraint for this body part's joint.
+    /// When null, the animation system uses unconstrained rotation or falls back to
+    /// <see cref="JointConstraint.HumanoidDefaults"/> where appropriate.
+    /// </summary>
+    JointConstraint? JointConstraint = null);

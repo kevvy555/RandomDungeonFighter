@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
+
+namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
+
+/// <summary>
+/// Converts an <see cref="AnimationPose"/> into per-entry animation offsets and rotations
+/// using hierarchical pivot accumulation. Parent transforms cascade into children:
+/// when an upper arm rotates, the lower arm, hand, and fingers follow automatically.
+///
+/// Algorithm:
+///   1. Sort entries by hierarchy depth (roots first).
+///   2. For each entry, look up the pose rotation/offset.
+///   3. Accumulate parent rotation and compute the child's position relative to the
+///      parent's pivot point (not the part centre).
+///   4. Return the final animation offset and total rotation for each entry.
+/// </summary>
+public sealed class JointPoseApplier
+{
+    /// <summary>
+    /// The result of applying a pose to a single layout entry.
+    /// These values are combined with the rest offset and facing angle at draw time.
+    /// </summary>
+    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation);
+
+    /// <summary>
+    /// Applies the given animation pose to a list of layout entries, returning
+    /// per-entry animation offsets and rotations with hierarchical pivot accumulation.
+    /// </summary>
+    /// <param name="pose">The animation pose (from the animation resolver).</param>
+    /// <param name="layout">The rest layout entries for the creature.</param>
+    /// <param name="constraints">Optional per-part-type joint constraints. When provided,
+    /// each part's total rotation is clamped to the constraint's min/max range.</param>
+    /// <returns>A dictionary keyed by (PartType, SideIndex) with the computed animation offset and rotation.</returns>
+    public Dictionary<(BodyPartType, int), AppliedPose> Apply(
+        AnimationPose pose,
+        IReadOnlyList<LimbLayoutEntry> layout,
+        IReadOnlyDictionary<BodyPartType, JointConstraint>? constraints = null)
+    {
+        var result = new Dictionary<(BodyPartType, int), AppliedPose>();
+
+        if (layout == null || layout.Count == 0)
+            return result;
+
+        // Build a lookup for fast entry access by (PartType, SideIndex).
+        var entryLookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>();
+        foreach (var entry in layout)
+        {
+            var key = (entry.Part.PartType, entry.SideIndex);
+            entryLookup.TryAdd(key, entry);
+        }
+
+        // Process entries in hierarchy order (roots first, then children).
+        // Uses a breadth-first approach starting from the torso.
+        var sorted = SortByHierarchyDepth(layout);
+
+        foreach (var entry in sorted)
+        {
+            var key = (entry.Part.PartType, entry.SideIndex);
+
+            // Look up this part's pose rotation and offset.
+            float poseRotation = 0f;
+            float poseOffsetX = 0f;
+            float poseOffsetY = 0f;
+
+            if (pose.TryGetPartPose(entry.Part.PartType, entry.SideIndex, out var partPose))
+            {
+                poseRotation = partPose.RotationRadians;
+                poseOffsetX = partPose.OffsetX;
+                poseOffsetY = partPose.OffsetY;
+            }
+
+            // Find parent's accumulated transform (if any).
+            var parentType = LimbHierarchyRules.GetParentType(entry.Part.PartType);
+            float parentAccumulatedRotation = 0f;
+            Vector2 parentAccumulatedOffset = Vector2.Zero;
+
+            if (parentType.HasValue)
+            {
+                var parentKey = (parentType.Value, entry.SideIndex);
+
+                // For organs, inherit the parent's transform directly.
+                if (entry.IsOrgan)
+                {
+                    parentKey = (entry.ParentPartType, entry.SideIndex);
+                }
+
+                if (result.TryGetValue(parentKey, out var parentPose))
+                {
+                    parentAccumulatedRotation = parentPose.AnimRotation;
+                    parentAccumulatedOffset = parentPose.AnimOffset;
+                }
+            }
+
+            // Compute the animation offset from pivot accumulation.
+            // The pivot offset is where this part attaches to its parent.
+            // When the parent rotates, the child's rest position shifts because
+            // the attachment point sweeps through an arc.
+            Vector2 pivotDisplacement = Vector2.Zero;
+
+            if (parentType.HasValue && parentAccumulatedRotation != 0f)
+            {
+                // Vector from this part's pivot to its rest position (relative to parent).
+                // When the parent rotates by parentAccumulatedRotation, this vector rotates too.
+                var pivotToRest = entry.RestOffset - GetParentRestOffset(entryLookup, entry);
+                var rotatedPivotToRest = RotateVector(pivotToRest, parentAccumulatedRotation);
+                pivotDisplacement = rotatedPivotToRest - pivotToRest;
+            }
+
+            // Total animation offset: parent offset cascades + pivot displacement + own offset
+            var totalOffset = parentAccumulatedOffset + pivotDisplacement + new Vector2(poseOffsetX, poseOffsetY);
+
+            // Total rotation: parent rotation cascades + own rotation
+            float totalRotation = parentAccumulatedRotation + poseRotation;
+
+            // Clamp to joint constraint limits when available (GAP-01).
+            if (constraints is not null
+                && constraints.TryGetValue(entry.Part.PartType, out var constraint))
+            {
+                totalRotation = constraint.Clamp(totalRotation);
+            }
+
+            result[key] = new AppliedPose(totalOffset, totalRotation);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Gets the rest offset of the parent entry for a given entry.
+    /// Falls back to Vector2.Zero if the parent is not found.
+    /// </summary>
+    private static Vector2 GetParentRestOffset(
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> lookup,
+        LimbLayoutEntry entry)
+    {
+        var parentType = LimbHierarchyRules.GetParentType(entry.Part.PartType);
+        if (parentType.HasValue)
+        {
+            var parentKey = (parentType.Value, entry.SideIndex);
+            if (lookup.TryGetValue(parentKey, out var parentEntry))
+                return parentEntry.RestOffset;
+        }
+        return Vector2.Zero;
+    }
+
+    /// <summary>
+    /// Sorts layout entries by hierarchy depth (roots first, then children).
+    /// Torso is always depth 0. Each child is one deeper than its parent.
+    /// </summary>
+    private static List<LimbLayoutEntry> SortByHierarchyDepth(IReadOnlyList<LimbLayoutEntry> layout)
+    {
+        var depthMap = new Dictionary<BodyPartType, int>();
+        ComputeDepth(BodyPartType.Torso, 0, depthMap);
+
+        var sorted = new List<LimbLayoutEntry>(layout);
+        sorted.Sort((a, b) =>
+        {
+            int depthA = depthMap.GetValueOrDefault(a.Part.PartType, 100);
+            int depthB = depthMap.GetValueOrDefault(b.Part.PartType, 100);
+
+            // Organs have the depth of their container + 1
+            if (a.IsOrgan) depthA = depthMap.GetValueOrDefault(a.ParentPartType, 99) + 1;
+            if (b.IsOrgan) depthB = depthMap.GetValueOrDefault(b.ParentPartType, 99) + 1;
+
+            return depthA.CompareTo(depthB);
+        });
+        return sorted;
+    }
+
+    private static void ComputeDepth(BodyPartType partType, int depth, Dictionary<BodyPartType, int> depthMap)
+    {
+        depthMap[partType] = depth;
+        foreach (var child in LimbHierarchyRules.GetChildTypes(partType))
+        {
+            ComputeDepth(child, depth + 1, depthMap);
+        }
+    }
+
+    private static Vector2 RotateVector(Vector2 v, float angle)
+    {
+        float cos = MathF.Cos(angle);
+        float sin = MathF.Sin(angle);
+        return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+    }
+}

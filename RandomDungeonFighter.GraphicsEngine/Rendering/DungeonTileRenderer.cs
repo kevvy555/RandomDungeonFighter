@@ -66,6 +66,7 @@ internal sealed class DungeonTileRenderer
     private readonly Func<bool> _getShowFloor;
     private readonly Func<bool> _getShowExteriorWalls;
     private readonly Func<bool> _getShowCorpses;
+    private readonly Func<bool> _getIsCreatureDebugMode;
 
     // ── Pickup handler reference (for DrawDroppedWeapons inside DrawMonsters) ─
     private readonly ItemPickupHandler? _pickupHandler;
@@ -108,7 +109,8 @@ internal sealed class DungeonTileRenderer
         Func<bool> getShowCombatDebug,
         Func<bool> getShowFloor,
         Func<bool> getShowExteriorWalls,
-        Func<bool>? getShowCorpses = null)
+        Func<bool>? getShowCorpses = null,
+        Func<bool>? getIsCreatureDebugMode = null)
     {
         _sessionController = sessionController;
         _characterService = characterService;
@@ -130,6 +132,7 @@ internal sealed class DungeonTileRenderer
         _getShowFloor = getShowFloor;
         _getShowExteriorWalls = getShowExteriorWalls;
         _getShowCorpses = getShowCorpses ?? (() => true);
+        _getIsCreatureDebugMode = getIsCreatureDebugMode ?? (() => false);
     }
 
     // ── Texture injection (called from EnsureLoadedContent) ──────────────────
@@ -836,8 +839,12 @@ internal sealed class DungeonTileRenderer
         if (_limbRenderer is not null && character is not null && character.BodyParts.Count > 0)
         {
             var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+
+            // Pass held-weapon texture to the articulated renderer.
+            _limbRenderer.SetHeldItemTexture(weaponTex, _weaponDisplayScale);
+
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
-                character.BodyParts, speciesId, HiddenPartTypes);
+                character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes);
         }
         else if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
         {
@@ -1036,7 +1043,7 @@ internal sealed class DungeonTileRenderer
                 origin.X + localX * tileSize,
                 origin.Y + localY * tileSize);
 
-            _monsterRenderer.DrawCorpse(sb, corpse, screenPos, bodySize);
+            _monsterRenderer.DrawCorpse(sb, corpse, screenPos, bodySize, _getIsCreatureDebugMode());
 
             if (showCombatDebug)
                 _monsterRenderer.DrawCorpseDebug(sb, corpse, screenPos, bodySize);
@@ -1073,7 +1080,7 @@ internal sealed class DungeonTileRenderer
                 origin.X + localX * tileSize,
                 origin.Y + localY * tileSize);
 
-            _monsterRenderer.DrawMonster(sb, monster, screenPos, bodySize);
+            _monsterRenderer.DrawMonster(sb, monster, screenPos, bodySize, _getIsCreatureDebugMode());
 
             if (showCombatDebug)
                 _monsterRenderer.DrawMonsterDebug(sb, monster, screenPos, bodySize);
