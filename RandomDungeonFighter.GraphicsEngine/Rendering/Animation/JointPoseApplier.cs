@@ -63,18 +63,28 @@ public sealed class JointPoseApplier
             var key = (entry.Part.PartType, entry.SideIndex);
 
             // Look up this part's pose rotation and offset.
+            // Multi-instance parts (Toe, Finger) can have many SideIndexes per side of the body,
+            // but the clip only generates one track per canonical side (0 = left, 1 = right).
+            // Fall back to the canonical side index so all toes/fingers on the same side
+            // receive the same animation rather than staying stationary.
             float poseRotation = 0f;
             float poseOffsetX = 0f;
             float poseOffsetY = 0f;
 
-            if (pose.TryGetPartPose(entry.Part.PartType, entry.SideIndex, out var partPose))
+            if (!pose.TryGetPartPose(entry.Part.PartType, entry.SideIndex, out var partPose))
             {
-                poseRotation = partPose.RotationRadians;
-                poseOffsetX = partPose.OffsetX;
-                poseOffsetY = partPose.OffsetY;
+                int canonicalSide = entry.SideIndex % 2;
+                pose.TryGetPartPose(entry.Part.PartType, canonicalSide, out partPose);
             }
 
+            poseRotation = partPose.RotationRadians;
+            poseOffsetX  = partPose.OffsetX;
+            poseOffsetY  = partPose.OffsetY;
+
             // Find parent's accumulated transform (if any).
+            // Multi-instance parts (Toe under Foot, Finger under Hand) share the same parent limb
+            // on a given side, but the parent was stored under its own SideIndex (e.g. Foot SideIndex=0
+            // for the left foot). Fall back to canonical side if the exact key is not found.
             var parentType = LimbHierarchyRules.GetParentType(entry.Part.PartType);
             float parentAccumulatedRotation = 0f;
             Vector2 parentAccumulatedOffset = Vector2.Zero;
@@ -89,10 +99,27 @@ public sealed class JointPoseApplier
                     parentKey = (entry.ParentPartType, entry.SideIndex);
                 }
 
-                if (result.TryGetValue(parentKey, out var parentPose))
+                if (!result.TryGetValue(parentKey, out var parentPose))
                 {
-                    parentAccumulatedRotation = parentPose.AnimRotation;
-                    parentAccumulatedOffset = parentPose.AnimOffset;
+                    // Fall back to canonical side (0 = left, 1 = right) for multi-instance parents.
+                    var canonicalParentKey = (parentKey.Item1, entry.SideIndex % 2);
+                    result.TryGetValue(canonicalParentKey, out parentPose);
+                }
+
+                if (result.TryGetValue(parentKey, out var resolvedParentPose))
+                {
+                    parentAccumulatedRotation = resolvedParentPose.AnimRotation;
+                    parentAccumulatedOffset   = resolvedParentPose.AnimOffset;
+                }
+                else
+                {
+                    // Try canonical fallback for multi-instance parents (e.g. Foot side 0 for all left toes).
+                    var canonicalParentKey = (parentKey.Item1, entry.SideIndex % 2);
+                    if (result.TryGetValue(canonicalParentKey, out var canonicalParentPose))
+                    {
+                        parentAccumulatedRotation = canonicalParentPose.AnimRotation;
+                        parentAccumulatedOffset   = canonicalParentPose.AnimOffset;
+                    }
                 }
             }
 

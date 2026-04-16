@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Folder Include="Planning And Implementation\KeybindReference\" />
     <Folder Include="Planning And Implmentation\Diagrams\Archive\" />
     <Folder Include="Planning And Implmentation\GapAnalysis\Archive\" />
     <Folder Include="Planning And Implmentation\Reqiirements\Archive\" />
