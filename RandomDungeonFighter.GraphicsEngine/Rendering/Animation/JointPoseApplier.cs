@@ -25,7 +25,7 @@ public sealed class JointPoseApplier
     /// The result of applying a pose to a single layout entry.
     /// These values are combined with the rest offset and facing angle at draw time.
     /// </summary>
-    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation);
+    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch);
 
     /// <summary>
     /// Applies the given animation pose to a list of layout entries, returning
@@ -70,6 +70,7 @@ public sealed class JointPoseApplier
             float poseRotation = 0f;
             float poseOffsetX = 0f;
             float poseOffsetY = 0f;
+            float posePitch = 0f;
 
             if (!pose.TryGetPartPose(entry.Part.PartType, entry.SideIndex, out var partPose))
             {
@@ -80,6 +81,7 @@ public sealed class JointPoseApplier
             poseRotation = partPose.RotationRadians;
             poseOffsetX  = partPose.OffsetX;
             poseOffsetY  = partPose.OffsetY;
+            posePitch    = partPose.PitchRadians;
 
             // Find parent's accumulated transform (if any).
             // Multi-instance parts (Toe under Foot, Finger under Hand) share the same parent limb
@@ -138,6 +140,36 @@ public sealed class JointPoseApplier
                 pivotDisplacement = rotatedPivotToRest - pivotToRest;
             }
 
+            // If the parent is pitched (foreshortened), the child's attachment point
+            // shifts along the parent's length axis. Scale the Y component of the
+            // pivot-to-rest vector by cos(parentPitch) to approximate this.
+            if (parentType.HasValue)
+            {
+                var parentKey = (parentType.Value, entry.SideIndex);
+                if (entry.IsOrgan)
+                    parentKey = (entry.ParentPartType, entry.SideIndex);
+
+                float parentPitch = 0f;
+                if (result.TryGetValue(parentKey, out var parentPoseForPitch))
+                {
+                    parentPitch = parentPoseForPitch.AnimPitch;
+                }
+                else
+                {
+                    var canonicalParentKey = (parentKey.Item1, entry.SideIndex % 2);
+                    if (result.TryGetValue(canonicalParentKey, out var canonicalPP))
+                        parentPitch = canonicalPP.AnimPitch;
+                }
+
+                if (parentPitch != 0f)
+                {
+                    var pivotToRest = entry.RestOffset - GetParentRestOffset(entryLookup, entry);
+                    float pitchScale = MathF.Cos(MathF.Abs(parentPitch));
+                    float yShift = pivotToRest.Y * (pitchScale - 1f);
+                    pivotDisplacement += new Vector2(0f, yShift);
+                }
+            }
+
             // Total animation offset: parent offset cascades + pivot displacement + own offset
             var totalOffset = parentAccumulatedOffset + pivotDisplacement + new Vector2(poseOffsetX, poseOffsetY);
 
@@ -151,10 +183,97 @@ public sealed class JointPoseApplier
                 totalRotation = constraint.Clamp(totalRotation);
             }
 
-            result[key] = new AppliedPose(totalOffset, totalRotation);
+            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians);
         }
 
+        // Post-process arm chains: unified elevation projection.
+        PostProcessArmElevation(result, entryLookup);
+
         return result;
+    }
+
+    // ── Arm elevation projection ─────────────────────────────────────────
+
+    /// <summary>
+    /// Arm chain part types in parent-to-child order.
+    /// </summary>
+    private static readonly BodyPartType[] ArmChainTypes =
+    [
+        BodyPartType.UpperArm,
+        BodyPartType.LowerArm,
+        BodyPartType.Hand,
+        BodyPartType.Finger
+    ];
+
+    /// <summary>
+    /// Reprojects arm chain parts using a unified elevation model.
+    /// One elevation angle per arm (derived from UpperArm rotation + pitch)
+    /// controls position collapse toward the shoulder and visible height
+    /// (stored as AnimPitch for the renderer to apply).
+    ///
+    /// At elevation 0 (arm pointing at floor): parts collapse to shoulder, pitch = π/2 (invisible).
+    /// At elevation π/2 (arm horizontal): parts at full rest positions, pitch = 0 (full height).
+    /// </summary>
+    private static void PostProcessArmElevation(
+        Dictionary<(BodyPartType, int), AppliedPose> result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+    {
+        // Collect all UpperArm side indexes.
+        var upperArmKeys = new List<(BodyPartType, int)>();
+        foreach (var key in result.Keys)
+        {
+            if (key.Item1 == BodyPartType.UpperArm)
+                upperArmKeys.Add(key);
+        }
+
+        foreach (var uaKey in upperArmKeys)
+        {
+            int sideIndex = uaKey.Item2;
+
+            if (!result.TryGetValue(uaKey, out var uaPose))
+                continue;
+            if (!entryLookup.TryGetValue(uaKey, out var uaEntry))
+                continue;
+
+            // Compute elevation: how far the arm is raised into the camera plane.
+            // |rotation| = how far the arm swings from hanging straight down.
+            // AnimPitch from the animation = explicit elevation modifier (e.g., during attacks).
+            float elevation = MathF.Abs(uaPose.AnimRotation) + uaPose.AnimPitch;
+            elevation = Math.Clamp(elevation, 0f, MathF.PI / 2f);
+
+            float projScale = MathF.Sin(elevation);
+            float foreshortPitch = MathF.PI / 2f - elevation; // pitch for renderer height scaling
+
+            // Shoulder point: top of the UpperArm at rest (attachment to torso).
+            var shoulderOffset = uaEntry.RestOffset - new Vector2(0f, uaEntry.NormSize.Y * 0.5f);
+
+            // Direction the arm extends when raised: follows the rotation vector.
+            float rot = uaPose.AnimRotation;
+            var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
+
+            // Reproject each arm chain part for this side.
+            foreach (var partType in ArmChainTypes)
+            {
+                var partKey = (partType, sideIndex);
+                if (!result.TryGetValue(partKey, out var partPose))
+                    continue;
+                if (!entryLookup.TryGetValue(partKey, out var partEntry))
+                    continue;
+
+                // Distance from shoulder to this part's centre along the chain (in rest pose).
+                var restFromShoulder = partEntry.RestOffset - shoulderOffset;
+                float chainDist = restFromShoulder.Length();
+
+                // Projected position: shoulder + direction × distance × sin(elevation)
+                var projectedOffset = shoulderOffset + chainDir * chainDist * projScale;
+
+                // The animation offset = projected position minus rest position
+                // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)
+                var newAnimOffset = projectedOffset - partEntry.RestOffset;
+
+                result[partKey] = new AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch);
+            }
+        }
     }
 
     /// <summary>

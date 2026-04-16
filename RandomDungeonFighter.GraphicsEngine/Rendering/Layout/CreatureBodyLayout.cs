@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 /// Layout: top-down view (looking down at a person from above, facing forward).
 ///   Torso at Y=0 (centre of figure).
 ///   Head overlaps torso centre (negative Y = forward on screen).
-///   Arms hang FORWARD from torso side edges (negative Y = forward, the walk direction).
+///   Arms hang DOWNWARD alongside the torso from the shoulder line (+Y = toward feet).
 ///   Legs overlap torso centre (front-facing top-down perspective).
 ///
 /// Dimension rules (front-facing view — Width is left-right, Height is top-to-bottom):
@@ -32,11 +32,11 @@ public sealed class CreatureBodyLayout
     private const int DrawOrderLowerLeg     = 10;
     private const int DrawOrderUpperLeg     = 11;
     private const int DrawOrderTail         = 12;
+    private const int DrawOrderUpperArm     = 15;
+    private const int DrawOrderLowerArm     = 16;
+    private const int DrawOrderHand         = 17;
+    private const int DrawOrderFinger       = 18;
     private const int DrawOrderTorso        = 20;
-    private const int DrawOrderUpperArm     = 28;
-    private const int DrawOrderLowerArm     = 29;
-    private const int DrawOrderHand         = 30;
-    private const int DrawOrderFinger       = 31;
     private const int DrawOrderHead         = 40;
     private const int DrawOrderEar          = 41;
     private const int DrawOrderNose         = 42;
@@ -92,7 +92,7 @@ public sealed class CreatureBodyLayout
         // ── Legs — start at torso centre so torso overlaps their top half ────
         LayoutLegsDownward(byType, torsoW, torsoCentreY, result, severedSet);
 
-        // ── Arms — hang FORWARD from torso side edges ────────────────────
+        // ── Arms — hang DOWNWARD alongside the torso from shoulders ───────
         LayoutArmsDownward(byType, torsoW, torsoTopY, torsoNormH, result, severedSet);
 
         // ── Tail (behind/below torso) ─────────────────────────────────────
@@ -323,11 +323,11 @@ public sealed class CreatureBodyLayout
     {
         float xSign = isLeft ? -1f : 1f;
 
-        // Arms hang FORWARD (negative Y) from the torso side edges.
-        // In top-down view the arm's long axis runs forward (Y), thickness is left-right (X).
-        // Arm attaches at shoulder: X = torso edge, Y = torso centre.
-        float armBaseX = xSign * 0.5f; // torso side edge
-        float armBaseY = 0f;           // torso centre Y (shoulder level)
+        // Arms hang DOWNWARD (+Y) alongside the torso from the shoulder.
+        // Dimension convention matches legs: Width = horizontal thickness, Depth = vertical length.
+        // Shoulder attachment: X = slightly outboard of legs, Y = upper torso (shoulder level).
+        float armBaseX = xSign * 0.55f; // slightly outboard of torso edge
+        float armBaseY = torsoTopY + torsoNormH * 0.2f; // shoulder ~20% down from torso top
 
         for (int idx = 0; idx < upperArmParts.Count; idx++)
         {
@@ -335,21 +335,24 @@ public sealed class CreatureBodyLayout
             int side = ua.SideIndex;
             if (severedSet.Contains((BodyPartType.UpperArm, side))) continue;
 
-            // Length runs forward (negative Y), thickness is left-right (X).
-            float uaNormLen = (float)ua.Height / torsoW; // how far it extends forward
-            float uaNormThk = (float)ua.Depth  / torsoW; // cross-section width
+            // Width = horizontal thickness, Depth = vertical length (matching leg convention).
+            float uaNormThk = (float)ua.Width / torsoW;
+            float uaNormLen = (float)ua.Depth / torsoW;
 
-            // Multiple arms stagger along X (further from / closer to body).
-            float xOffset = upperArmParts.Count > 1 ? xSign * (idx - (upperArmParts.Count - 1) / 2f) * uaNormThk * 1.2f : 0f;
+            // Multiple arms stagger vertically along the shoulder line.
+            float yStagger = upperArmParts.Count > 1
+                ? (idx - (upperArmParts.Count - 1) / 2f) * uaNormThk * 1.2f
+                : 0f;
 
-            // Centre Y: starts at shoulder, extends forward by half its length.
-            float uaCentreY = armBaseY - uaNormLen * 0.5f;
-            float uaFrontEdgeY = armBaseY - uaNormLen; // front edge of upper arm
+            // Centre Y: starts at shoulder, extends downward by half its length.
+            float shoulderY = armBaseY + yStagger;
+            float uaCentreY = shoulderY + uaNormLen * 0.5f;
+            float uaBottomEdgeY = shoulderY + uaNormLen;
 
             result.Add(new LimbLayoutEntry
             {
                 Part = ua,
-                RestOffset = new Vector2(armBaseX + xOffset, uaCentreY),
+                RestOffset = new Vector2(armBaseX, uaCentreY),
                 NormSize = new Vector2(uaNormThk, uaNormLen),
                 DrawOrder = DrawOrderUpperArm,
                 ParentPartType = BodyPartType.Torso,
@@ -357,20 +360,20 @@ public sealed class CreatureBodyLayout
                 IsOrgan = false,
             });
 
-            float currentFrontY = uaFrontEdgeY;
+            float currentBottomY = uaBottomEdgeY;
 
-            // Lower arm continues further FORWARD (negative Y).
+            // Lower arm continues further DOWNWARD (+Y).
             var la = lowerArmParts.FirstOrDefault(p => p.SideIndex == side);
             if (la != null && !severedSet.Contains((BodyPartType.LowerArm, side)))
             {
-                float laNormLen = (float)la.Height / torsoW;
-                float laNormThk = (float)la.Depth  / torsoW;
-                float laCentreY = currentFrontY - laNormLen * 0.5f;
+                float laNormThk = (float)la.Width / torsoW;
+                float laNormLen = (float)la.Depth / torsoW;
+                float laCentreY = currentBottomY + laNormLen * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
                     Part = la,
-                    RestOffset = new Vector2(armBaseX + xOffset, laCentreY),
+                    RestOffset = new Vector2(armBaseX, laCentreY),
                     NormSize = new Vector2(laNormThk, laNormLen),
                     DrawOrder = DrawOrderLowerArm,
                     ParentPartType = BodyPartType.UpperArm,
@@ -378,21 +381,20 @@ public sealed class CreatureBodyLayout
                     IsOrgan = false,
                 });
 
-                currentFrontY = currentFrontY - laNormLen;
+                currentBottomY = currentBottomY + laNormLen;
 
-                // Hand continues further FORWARD (negative Y).
+                // Hand continues further DOWNWARD (+Y).
                 var hand = handParts.FirstOrDefault(p => p.SideIndex == side);
                 if (hand != null && !severedSet.Contains((BodyPartType.Hand, side)))
                 {
-                    // Hand length extends forward (Y), palm width is left-right (X).
-                    float handNormLen = (float)hand.Height / torsoW;
-                    float handNormW   = (float)hand.Width  / torsoW;
-                    float handCentreY = currentFrontY - handNormLen * 0.5f;
+                    float handNormW   = (float)hand.Width / torsoW;
+                    float handNormLen = (float)hand.Depth / torsoW;
+                    float handCentreY = currentBottomY + handNormLen * 0.5f;
 
                     result.Add(new LimbLayoutEntry
                     {
                         Part = hand,
-                        RestOffset = new Vector2(armBaseX + xOffset, handCentreY),
+                        RestOffset = new Vector2(armBaseX, handCentreY),
                         NormSize = new Vector2(handNormW, handNormLen),
                         DrawOrder = DrawOrderHand,
                         ParentPartType = BodyPartType.LowerArm,
@@ -400,9 +402,9 @@ public sealed class CreatureBodyLayout
                         IsOrgan = false,
                     });
 
-                    float handFrontY = currentFrontY - handNormLen;
+                    float handBottomY = currentBottomY + handNormLen;
 
-                    // Fingers spread HORIZONTALLY across the hand width at the front edge.
+                    // Fingers spread HORIZONTALLY across the hand width at the bottom edge.
                     bool isLeftHand = side % 2 == 0;
                     var myFingers = fingerParts
                         .Where(f => (f.SideIndex % 2 == 0) == isLeftHand && !severedSet.Contains((BodyPartType.Finger, f.SideIndex)))
@@ -411,15 +413,14 @@ public sealed class CreatureBodyLayout
 
                     if (myFingers.Count > 0)
                     {
-                        // Finger length extends forward (Y), thickness is left-right (X).
-                        float fingerNormLen = (float)myFingers[0].Height / torsoW;
                         float fingerNormThk = (float)myFingers[0].Width / torsoW;
+                        float fingerNormLen = (float)myFingers[0].Depth / torsoW;
 
-                        // Fingers extend FORWARD from the hand's front edge.
-                        float fingerCentreY = handFrontY - fingerNormLen * 0.5f;
+                        // Fingers extend DOWNWARD from the hand's bottom edge.
+                        float fingerCentreY = handBottomY + fingerNormLen * 0.5f;
 
                         // Distribute fingers HORIZONTALLY across the hand's width.
-                        float handLeftX = armBaseX + xOffset - handNormW * 0.5f;
+                        float handLeftX = armBaseX - handNormW * 0.5f;
                         float totalFingerWidth = fingerNormThk * myFingers.Count;
                         float availableSpace = handNormW - totalFingerWidth;
                         float gapSize = availableSpace / (myFingers.Count + 1);

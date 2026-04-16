@@ -18,10 +18,11 @@ public sealed class AnimationPose
     /// <param name="rotation">Rotation in radians.</param>
     /// <param name="offsetX">Horizontal offset from rest position (normalized units).</param>
     /// <param name="offsetY">Vertical offset from rest position (normalized units).</param>
-    public void SetPartPose(BodyPartType partType, int sideIndex, float rotation, float offsetX = 0f, float offsetY = 0f)
+    /// <param name="pitch">Pitch in radians (forward/backward tilt for foreshortening).</param>
+    public void SetPartPose(BodyPartType partType, int sideIndex, float rotation, float offsetX = 0f, float offsetY = 0f, float pitch = 0f)
     {
         var key = (partType, sideIndex);
-        _partPoses[key] = new PartPose(rotation, offsetX, offsetY);
+        _partPoses[key] = new PartPose(rotation, offsetX, offsetY, pitch);
     }
 
     /// <summary>
@@ -65,8 +66,9 @@ public sealed class AnimationPose
                 var blendedRotation = Lerp(thisPose.RotationRadians, otherPose.RotationRadians, weight);
                 var blendedOffsetX = Lerp(thisPose.OffsetX, otherPose.OffsetX, weight);
                 var blendedOffsetY = Lerp(thisPose.OffsetY, otherPose.OffsetY, weight);
+                var blendedPitch = Lerp(thisPose.PitchRadians, otherPose.PitchRadians, weight);
 
-                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY);
+                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY, blendedPitch);
             }
             else
             {
@@ -74,8 +76,9 @@ public sealed class AnimationPose
                 var blendedRotation = Lerp(thisPose.RotationRadians, 0f, weight);
                 var blendedOffsetX = Lerp(thisPose.OffsetX, 0f, weight);
                 var blendedOffsetY = Lerp(thisPose.OffsetY, 0f, weight);
+                var blendedPitch = Lerp(thisPose.PitchRadians, 0f, weight);
 
-                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY);
+                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY, blendedPitch);
             }
         }
 
@@ -91,8 +94,9 @@ public sealed class AnimationPose
                 var blendedRotation = Lerp(0f, otherPose.RotationRadians, weight);
                 var blendedOffsetX = Lerp(0f, otherPose.OffsetX, weight);
                 var blendedOffsetY = Lerp(0f, otherPose.OffsetY, weight);
+                var blendedPitch = Lerp(0f, otherPose.PitchRadians, weight);
 
-                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY);
+                blended.SetPartPose(key.Item1, key.Item2, blendedRotation, blendedOffsetX, blendedOffsetY, blendedPitch);
             }
         }
 
@@ -111,4 +115,4 @@ public sealed class AnimationPose
 /// <param name="RotationRadians">Rotation angle in radians.</param>
 /// <param name="OffsetX">Horizontal offset from rest position (normalized units).</param>
 /// <param name="OffsetY">Vertical offset from rest position (normalized units).</param>
-public readonly record struct PartPose(float RotationRadians, float OffsetX, float OffsetY);
+public readonly record struct PartPose(float RotationRadians, float OffsetX, float OffsetY, float PitchRadians = 0f);

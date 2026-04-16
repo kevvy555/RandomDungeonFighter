@@ -30,6 +30,13 @@ public sealed class LimbLayoutEntry
     /// <summary>Base draw order. 0 = furthest back; higher = on top.</summary>
     public int DrawOrder { get; set; }
 
+    /// <summary>
+    /// Rest pitch in radians for top-down foreshortening. Parts pointing into the
+    /// floor (e.g. arms hanging down) have a rest pitch of π/2, which shrinks their
+    /// visible height via cos(pitch). Defaults to 0 (fully in-plane).
+    /// </summary>
+    public float RestPitchRadians { get; set; }
+
     /// <summary>The parent part type this limb chains from for animation propagation.</summary>
     public BodyPartType ParentPartType { get; set; }
 

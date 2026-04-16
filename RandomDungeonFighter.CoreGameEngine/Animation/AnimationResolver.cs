@@ -139,7 +139,7 @@ public sealed class AnimationResolver
 
             if (mask.Contains(key.PartType, key.SideIndex))
             {
-                filtered.SetPartPose(key.PartType, key.SideIndex, partPose.RotationRadians, partPose.OffsetX, partPose.OffsetY);
+                filtered.SetPartPose(key.PartType, key.SideIndex, partPose.RotationRadians, partPose.OffsetX, partPose.OffsetY, partPose.PitchRadians);
             }
         }
 
@@ -167,13 +167,14 @@ public sealed class AnimationResolver
                     key.SideIndex,
                     basePart.RotationRadians + (additivePart.RotationRadians * weight),
                     basePart.OffsetX + (additivePart.OffsetX * weight),
-                    basePart.OffsetY + (additivePart.OffsetY * weight)
+                    basePart.OffsetY + (additivePart.OffsetY * weight),
+                    basePart.PitchRadians + (additivePart.PitchRadians * weight)
                 );
             }
             else
             {
                 // No additive component, keep base
-                result.SetPartPose(key.PartType, key.SideIndex, basePart.RotationRadians, basePart.OffsetX, basePart.OffsetY);
+                result.SetPartPose(key.PartType, key.SideIndex, basePart.RotationRadians, basePart.OffsetX, basePart.OffsetY, basePart.PitchRadians);
             }
         }
 
@@ -189,7 +190,8 @@ public sealed class AnimationResolver
                     key.SideIndex,
                     additivePart.RotationRadians * weight,
                     additivePart.OffsetX * weight,
-                    additivePart.OffsetY * weight
+                    additivePart.OffsetY * weight,
+                    additivePart.PitchRadians * weight
                 );
             }
         }

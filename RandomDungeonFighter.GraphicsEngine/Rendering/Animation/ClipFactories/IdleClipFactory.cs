@@ -32,11 +32,14 @@ public sealed class IdleClipFactory : IAnimationClipFactory
         for (int h = 0; h < ctx.HeadCount; h++)
             AddBreathTrack(clip, BodyPartType.Head, h, HeadBobRad);
 
-        // Arms hang with micro-sway
+        // Arms hang with micro-sway (full chain) — elevation model handles foreshortening
         for (int i = 0; i < ctx.ArmCount; i++)
         {
             float sign = (i % 2 == 0) ? 1f : -1f;
             AddBreathTrack(clip, BodyPartType.UpperArm, i, ArmSwayRad * sign);
+            AddBreathTrack(clip, BodyPartType.LowerArm, i, ArmSwayRad * 0.6f * sign);
+            AddBreathTrack(clip, BodyPartType.Hand,     i, ArmSwayRad * 0.3f * sign);
+            AddBreathTrack(clip, BodyPartType.Finger,   i, ArmSwayRad * 0.15f * sign);
         }
 
         // Tail gentle sway
@@ -46,7 +49,7 @@ public sealed class IdleClipFactory : IAnimationClipFactory
         return clip;
     }
 
-    private static void AddBreathTrack(AnimationClip clip, BodyPartType partType, int sideIndex, float amplitude)
+    private static void AddBreathTrack(AnimationClip clip, BodyPartType partType, int sideIndex, float amplitude, float pitchAmplitude = 0f)
     {
         var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
         float q = Duration / 4f;
@@ -54,31 +57,31 @@ public sealed class IdleClipFactory : IAnimationClipFactory
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, RotationRadians = 0f, PitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q, RotationRadians = amplitude
+            TimeSeconds = q, RotationRadians = amplitude, PitchRadians = pitchAmplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q * 2f, RotationRadians = 0f
+            TimeSeconds = q * 2f, RotationRadians = 0f, PitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q * 3f, RotationRadians = -amplitude
+            TimeSeconds = q * 3f, RotationRadians = -amplitude, PitchRadians = -pitchAmplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = Duration, RotationRadians = 0f
+            TimeSeconds = Duration, RotationRadians = 0f, PitchRadians = 0f
         });
 
         clip.AddTrack(track);

@@ -32,6 +32,11 @@ public sealed class CreatureLimbRenderer
     private List<LimbLayoutEntry>? _cachedLayout;
     private bool _initialized;
 
+    // ── Debug arm stepping state ─────────────────────────────────────────
+    private float _debugArmRotation;
+    private float _debugArmPitch;
+    private const float DebugArmStep = 5f * (MathF.PI / 180f); // 5 degrees
+
     /// <summary>
     /// Optional joint constraints used to clamp animation rotations to
     /// anatomically realistic ranges. Sourced from species data or
@@ -52,6 +57,21 @@ public sealed class CreatureLimbRenderer
         add => _animController.OnAnimationEvent += value;
         remove => _animController.OnAnimationEvent -= value;
     }
+
+    /// <summary>
+    /// Steps the debug arm rotation offset by one increment.
+    /// </summary>
+    public void StepDebugArmRotation(int direction) => _debugArmRotation += direction * DebugArmStep;
+
+    /// <summary>
+    /// Steps the debug arm pitch offset by one increment.
+    /// </summary>
+    public void StepDebugArmPitch(int direction) => _debugArmPitch += direction * DebugArmStep;
+
+    /// <summary>
+    /// Resets the debug arm pose offsets to zero.
+    /// </summary>
+    public void ResetDebugArmPose() { _debugArmRotation = 0f; _debugArmPitch = 0f; }
 
     /// <summary>
     /// Clears the cached layout, forcing it to be recomputed on the next draw.
@@ -173,6 +193,7 @@ public sealed class CreatureLimbRenderer
         }
 
         var pose = _animController.GetCurrentPose();
+        ApplyDebugArmOffsets(pose);
         DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes);
     }
 
@@ -247,10 +268,12 @@ public sealed class CreatureLimbRenderer
             var key = (entry.Part.PartType, entry.SideIndex);
             var animOffset = Vector2.Zero;
             float animRotation = 0f;
+            float animPitch = 0f;
             if (appliedPoses.TryGetValue(key, out var applied))
             {
                 animOffset = applied.AnimOffset;
                 animRotation = applied.AnimRotation;
+                animPitch = applied.AnimPitch;
             }
 
             // Final screen position.
@@ -260,6 +283,15 @@ public sealed class CreatureLimbRenderer
 
             float pixelWidth = entry.NormSize.X * bodyPixelWidth;
             float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
+
+            // Apply pitch foreshortening: scale visible height by cos(pitch).
+            // Clamped to a minimum of 10% so parts never vanish entirely.
+            if (animPitch != 0f)
+            {
+                float pitchScale = MathF.Cos(MathF.Abs(animPitch));
+                pixelHeight *= Math.Max(pitchScale, 0.1f);
+            }
+
             float totalRotation = facingAngle + animRotation;
 
             if (entry.IsOrgan)
@@ -294,5 +326,33 @@ public sealed class CreatureLimbRenderer
         float cos = MathF.Cos(angle);
         float sin = MathF.Sin(angle);
         return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+    }
+
+    private void ApplyDebugArmOffsets(AnimationPose pose)
+    {
+        if (_debugArmRotation == 0f && _debugArmPitch == 0f)
+            return;
+
+        // Snapshot keys to avoid modifying the dictionary during enumeration.
+        var upperArmKeys = new List<(BodyPartType PartType, int SideIndex)>();
+        foreach (var (key, _) in pose.AllPoses)
+        {
+            if (key.PartType == BodyPartType.UpperArm)
+                upperArmKeys.Add(key);
+        }
+
+        foreach (var key in upperArmKeys)
+        {
+            if (pose.TryGetPartPose(key.PartType, key.SideIndex, out var partPose))
+            {
+                pose.SetPartPose(
+                    key.PartType,
+                    key.SideIndex,
+                    partPose.RotationRadians + _debugArmRotation,
+                    partPose.OffsetX,
+                    partPose.OffsetY,
+                    partPose.PitchRadians + _debugArmPitch);
+            }
+        }
     }
 }

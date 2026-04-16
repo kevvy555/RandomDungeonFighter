@@ -24,5 +24,8 @@ public enum GameKey
 
     // Control keys
     Escape, Enter, Back, Space, Delete,
-    LeftShift, RightShift
+    LeftShift, RightShift,
+
+    // Navigation cluster
+    PageUp, PageDown, Home, End, Insert
 }

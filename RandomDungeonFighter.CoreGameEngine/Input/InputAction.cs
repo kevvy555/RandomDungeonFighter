@@ -60,5 +60,13 @@ public enum InputAction
     DebugCamDown,
     DebugCamLeft,
     DebugCamRight,
-    DebugCamReset
+    DebugCamReset,
+
+    // Debug limb inspection
+    ToggleHeadTorsoVisibility,
+    DebugArmRotationUp,
+    DebugArmRotationDown,
+    DebugArmPitchUp,
+    DebugArmPitchDown,
+    DebugArmReset
 }

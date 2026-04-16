@@ -788,6 +788,34 @@ public sealed partial class DungeonGameScene : BaseScene
             _renderState.CombatDebug = ComponentRenderState.Cycle(_renderState.CombatDebug);
         if (_input.WasPressed(InputAction.ToggleTileCoords))
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
+
+        // Debug limb inspection: toggle head + torso visibility
+        if (_input.WasPressed(InputAction.ToggleHeadTorsoVisibility) && _tileRenderer is not null)
+        {
+            var hidden = _tileRenderer.HiddenPartTypes ??= new HashSet<BodyPartType>();
+            if (hidden.Contains(BodyPartType.Head))
+            {
+                hidden.Remove(BodyPartType.Head);
+                hidden.Remove(BodyPartType.Torso);
+            }
+            else
+            {
+                hidden.Add(BodyPartType.Head);
+                hidden.Add(BodyPartType.Torso);
+            }
+        }
+
+        // Debug limb inspection: arm rotation / pitch stepping
+        if (_input.WasPressed(InputAction.DebugArmRotationUp))
+            _playerLimbRenderer?.StepDebugArmRotation(1);
+        if (_input.WasPressed(InputAction.DebugArmRotationDown))
+            _playerLimbRenderer?.StepDebugArmRotation(-1);
+        if (_input.WasPressed(InputAction.DebugArmPitchUp))
+            _playerLimbRenderer?.StepDebugArmPitch(1);
+        if (_input.WasPressed(InputAction.DebugArmPitchDown))
+            _playerLimbRenderer?.StepDebugArmPitch(-1);
+        if (_input.WasPressed(InputAction.DebugArmReset))
+            _playerLimbRenderer?.ResetDebugArmPose();
     }
 
     private void ProcessInventoryAndMenuKeys()

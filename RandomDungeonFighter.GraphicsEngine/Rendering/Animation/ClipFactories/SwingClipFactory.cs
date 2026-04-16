@@ -106,32 +106,40 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     {
         var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
 
+        // Two-axis overhead chop: raise arm up (-OffsetY), then strike forward/down (+rotation).
+        float raiseOffset = -halfArc * 0.6f; // raise upward during windup (negative Y = up in screen)
+
+        // Pitch adds extra elevation (makes arm more visible) on top of |rotation|.
+        // During windup the arm rises, during strike it's extended forward — both need visibility.
+        float windupPitch = MathF.PI / 4f;    // extra 45 deg elevation during windup
+        float strikePitch = MathF.PI / 6f;    // extra 30 deg elevation during strike
+
         // t=0: rest position
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
         });
 
-        // t=windup: arm pulled back
+        // t=windup: arm raised up and pulled back slightly
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = windupEnd, RotationRadians = -halfArc
+            TimeSeconds = windupEnd, RotationRadians = -halfArc * 0.3f, OffsetY = raiseOffset, PitchRadians = windupPitch
         });
 
-        // t=strike: arm at maximum forward extension
+        // t=strike: arm swung forward/down past rest
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = strikeEnd, RotationRadians = halfArc
+            TimeSeconds = strikeEnd, RotationRadians = halfArc, OffsetY = halfArc * 0.2f, PitchRadians = strikePitch
         });
 
-        // t=end: return towards rest (slight overshoot for natural follow-through)
+        // t=end: return toward rest with slight follow-through
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = totalDuration, RotationRadians = halfArc * 0.1f
+            TimeSeconds = totalDuration, RotationRadians = halfArc * 0.1f, OffsetY = 0f, PitchRadians = 0f
         });
 
         clip.AddTrack(track);

@@ -25,6 +25,9 @@ public sealed class WalkClipFactory : IAnimationClipFactory
     private const float ArmStride = 0.05f;
     private const float LegStride = 0.08f;
 
+    // Pitch amplitudes (foreshortening during forward/back swing)
+    private const float LegPitchRad = MathF.PI / 12f;             // ~15 deg
+
     public AnimationClip Create(CreatureAnimationContext ctx)
     {
         var clip = new AnimationClip
@@ -47,10 +50,10 @@ public sealed class WalkClipFactory : IAnimationClipFactory
             float phase = LegPhase(i);
             float sign = (i % 2 == 0) ? 1f : -1f;
 
-            AddSwingTrack(clip, BodyPartType.UpperLeg, i, LegSwingRad * sign, LegStride * sign, phase);
-            AddSwingTrack(clip, BodyPartType.LowerLeg, i, LegSwingRad * LowerLimbDamp * sign, LegStride * LowerLimbDamp * sign, phase);
-            AddSwingTrack(clip, BodyPartType.Foot, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase);
-            AddSwingTrack(clip, BodyPartType.Toe, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase);
+            AddSwingTrack(clip, BodyPartType.UpperLeg, i, LegSwingRad * sign, LegStride * sign, phase, LegPitchRad * sign);
+            AddSwingTrack(clip, BodyPartType.LowerLeg, i, LegSwingRad * LowerLimbDamp * sign, LegStride * LowerLimbDamp * sign, phase, LegPitchRad * LowerLimbDamp * 1.3f * sign);
+            AddSwingTrack(clip, BodyPartType.Foot, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase, LegPitchRad * ExtremityDamp * sign);
+            AddSwingTrack(clip, BodyPartType.Toe, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase, LegPitchRad * ExtremityDamp * sign);
         }
 
         // Arms counter-swing (opposite phase to legs on the same side)
@@ -87,7 +90,7 @@ public sealed class WalkClipFactory : IAnimationClipFactory
 
     private static void AddSwingTrack(
         AnimationClip clip, BodyPartType partType, int sideIndex,
-        float amplitudeRad, float amplitudeOffset, float phaseShift)
+        float amplitudeRad, float amplitudeOffset, float phaseShift, float amplitudePitch = 0f)
     {
         var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
 
@@ -98,35 +101,35 @@ public sealed class WalkClipFactory : IAnimationClipFactory
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = 0f,
-            RotationRadians = 0f, OffsetY = 0f
+            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q,
-            RotationRadians = amplitudeRad, OffsetY = amplitudeOffset
+            RotationRadians = amplitudeRad, OffsetY = amplitudeOffset, PitchRadians = amplitudePitch
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q * 2f,
-            RotationRadians = 0f, OffsetY = 0f
+            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q * 3f,
-            RotationRadians = -amplitudeRad, OffsetY = -amplitudeOffset
+            RotationRadians = -amplitudeRad, OffsetY = -amplitudeOffset, PitchRadians = -amplitudePitch
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = FullCycleDuration,
-            RotationRadians = 0f, OffsetY = 0f
+            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
         });
 
         clip.AddTrack(track);

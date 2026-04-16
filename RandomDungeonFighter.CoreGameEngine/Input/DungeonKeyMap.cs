@@ -69,6 +69,14 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.DebugCamLeft]  = [GameKey.N],
             [InputAction.DebugCamRight] = [GameKey.K],
             [InputAction.DebugCamReset] = [GameKey.R],
+
+            // Debug limb inspection
+            [InputAction.ToggleHeadTorsoVisibility] = [GameKey.F10],
+            [InputAction.DebugArmRotationUp]        = [GameKey.PageUp],
+            [InputAction.DebugArmRotationDown]      = [GameKey.PageDown],
+            [InputAction.DebugArmPitchUp]           = [GameKey.Home],
+            [InputAction.DebugArmPitchDown]         = [GameKey.End],
+            [InputAction.DebugArmReset]             = [GameKey.Insert],
         };
 
     public IReadOnlyDictionary<InputAction, GameKey[]> Bindings => DefaultBindings;

@@ -46,6 +46,15 @@ public sealed record AnimationKeyframe
     public float OffsetY { get; init; } = 0f;
 
     /// <summary>
+    /// Pitch angle in radians (forward/backward tilt toward or away from the camera).
+    /// 0 = fully flat on screen (full visible length).
+    /// PI/2 = pointing directly at/away from camera (zero visible length).
+    /// The renderer uses cos(pitch) to scale the visible height of the segment.
+    /// Default: 0 (no foreshortening).
+    /// </summary>
+    public float PitchRadians { get; init; } = 0f;
+
+    /// <summary>
     /// Validates that the keyframe has sensible values.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if TimeSeconds is negative.</exception>

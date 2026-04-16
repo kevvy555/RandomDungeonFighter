@@ -86,6 +86,13 @@ public sealed class NezInputActionSource : IInputActionSource
         [GameKey.Delete]     = Keys.Delete,
         [GameKey.LeftShift]  = Keys.LeftShift,
         [GameKey.RightShift] = Keys.RightShift,
+
+        // Navigation cluster
+        [GameKey.PageUp]   = Keys.PageUp,
+        [GameKey.PageDown] = Keys.PageDown,
+        [GameKey.Home]     = Keys.Home,
+        [GameKey.End]      = Keys.End,
+        [GameKey.Insert]   = Keys.Insert,
     };
 
     private readonly IKeyMap _keyMap;
