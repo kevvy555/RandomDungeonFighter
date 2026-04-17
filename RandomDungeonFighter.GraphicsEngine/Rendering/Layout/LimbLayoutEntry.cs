@@ -20,6 +20,14 @@ public sealed class LimbLayoutEntry
     public Vector2 NormSize { get; set; }
 
     /// <summary>
+    /// Normalised limb length (part.Height / torsoW) for arm-chain parts.
+    /// Used to lerp the visible Y dimension from the cross-section (NormSize.Y = Depth)
+    /// at rest to the full length (NormHeight = Height) when extended.
+    /// Zero for non-arm parts (unused).
+    /// </summary>
+    public float NormHeight { get; set; }
+
+    /// <summary>
     /// Normalised offset from the part centre to the joint attachment point
     /// (where this part connects to its parent). Used by the articulated pose
     /// applier to compute hierarchical pivot accumulation. Defaults to (0, 0)

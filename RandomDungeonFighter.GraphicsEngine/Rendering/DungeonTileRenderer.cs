@@ -821,7 +821,7 @@ internal sealed class DungeonTileRenderer
         var lerpSpeed = 4f * Time.DeltaTime;
         _smoothCorpseScale += (targetScale - _smoothCorpseScale) * System.Math.Clamp(lerpSpeed, 0f, 1f);
 
-        var bodySize = tileSize * playerSizeMultiplier * _smoothCorpseScale;
+        var bodySize = tileSize * playerSizeMultiplier * _smoothCorpseScale * 7f; // TEMP: large size for debug dimension inspection
         var centre = new Vector2(px, py);
 
         float swingRot = 0f;

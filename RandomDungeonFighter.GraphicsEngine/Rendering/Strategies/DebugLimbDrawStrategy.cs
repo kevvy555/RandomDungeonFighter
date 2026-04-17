@@ -20,6 +20,12 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     private static readonly Color OutlineColor = new(180, 40, 40);
     private const int OutlineWidth = 2;
 
+    // ── Arm-chain debug colours ──────────────────────────────────────
+    private static readonly Color UpperArmFill = new(255, 120, 120);
+    private static readonly Color LowerArmFill = new(120, 180, 255);
+    private static readonly Color HandFill = new(120, 255, 120);
+    private static readonly Color FingerFill = new(255, 255, 100);
+
     // ── Equipment colours ────────────────────────────────────────────
     private static readonly Color EquipmentFill = new(160, 160, 160, 180);
     private static readonly Color EquipmentOutline = new(80, 80, 80);
@@ -30,17 +36,21 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     private const int OrganOutlineWidth = 1;
 
     private readonly Texture2D _pixel;
+    private SpriteFont? _font;
 
     public DebugLimbDrawStrategy(Texture2D pixel)
     {
         _pixel = pixel ?? throw new ArgumentNullException(nameof(pixel));
     }
 
+    /// <summary>Sets a font for drawing dimension labels on debug parts.</summary>
+    public void SetFont(SpriteFont? font) => _font = font;
+
     public void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency)
     {
         int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
-        var fill = FillColor with { A = (byte)alpha };
+        var fill = GetPartFill(entry.Part.PartType) with { A = (byte)alpha };
 
         // Determine if we need to flip the sprite (for ears)
         bool shouldFlip = entry.Part.PartType == BodyPartType.Ear && entry.IsLeftSide;
@@ -54,7 +64,53 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         {
             DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth, spriteEffects);
         }
+
+        // Draw dimension labels on arm-chain parts — one per edge.
+        if (_font != null && IsArmChain(entry.Part.PartType))
+        {
+            var p = entry.Part;
+            float hw = pixelWidth * 0.5f;
+            float hh = pixelHeight * 0.5f;
+            float scale = 0.5f;
+
+            // W label centred on top edge (Width = horizontal screen axis)
+            string wLabel = $"W={p.Width:F3}";
+            var wSize = _font.MeasureString(wLabel) * scale;
+            var wPos = screenPos + new Vector2(-wSize.X * 0.5f, -hh - wSize.Y - 2);
+            DrawLabel(sb, wLabel, wPos, scale, Color.White);
+
+            // D label centred on left edge (Depth = vertical screen axis)
+            string dLabel = $"D={p.Depth:F3}";
+            var dSize = _font.MeasureString(dLabel) * scale;
+            var dPos = screenPos + new Vector2(-hw - dSize.X - 4, -dSize.Y * 0.5f);
+            DrawLabel(sb, dLabel, dPos, scale, Color.White);
+
+            // H label inside the part (Height = not rendered, the missing 3rd dimension)
+            string hLabel = $"H={p.Height:F3}";
+            var hSize = _font.MeasureString(hLabel) * scale;
+            var hPos = screenPos + new Vector2(-hSize.X * 0.5f, -hSize.Y * 0.5f);
+            DrawLabel(sb, hLabel, hPos, scale, Color.Yellow);
+        }
     }
+
+    private void DrawLabel(SpriteBatch sb, string text, Vector2 pos, float scale, Color color)
+    {
+        if (_font == null) return;
+        sb.DrawString(_font, text, pos + Vector2.One, Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        sb.DrawString(_font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+    }
+
+    private static Color GetPartFill(BodyPartType partType) => partType switch
+    {
+        BodyPartType.UpperArm => UpperArmFill,
+        BodyPartType.LowerArm => LowerArmFill,
+        BodyPartType.Hand => HandFill,
+        BodyPartType.Finger => FingerFill,
+        _ => FillColor,
+    };
+
+    private static bool IsArmChain(BodyPartType partType) => partType
+        is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger;
 
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency)

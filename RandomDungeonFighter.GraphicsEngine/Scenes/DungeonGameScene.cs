@@ -2333,6 +2333,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _font ??= Core.Content.Load<SpriteFont>("Fonts/DefaultFont");
         _floatingTextMgr.Font ??= _font;
+        _playerLimbRenderer?.SetDebugFont(_font);
 
         if (_spaceRenderer is null && _px is not null)
             _spaceRenderer = new SpaceRenderer(_px, _wallTex, _tileSize, _font, _sessionController, _world);
@@ -2410,6 +2411,7 @@ public sealed partial class DungeonGameScene : BaseScene
             }
 
             _playerLimbRenderer.OnAnimationEvent += HandlePlayerAnimationEvent;
+            _playerLimbRenderer.SetDebugFont(_font);
         }
 
         // Initialise monster renderer (load species sprites)

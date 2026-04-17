@@ -88,6 +88,9 @@ public sealed class CreatureLimbRenderer
         _textureStrategy = new TextureLimbDrawStrategy(_debugStrategy);
     }
 
+    /// <summary>Sets the font used for debug dimension labels on body parts.</summary>
+    public void SetDebugFont(SpriteFont? font) => _debugStrategy.SetFont(font);
+
     /// <summary>
     /// Pre-loads species textures for texture-mode rendering.
     /// </summary>
