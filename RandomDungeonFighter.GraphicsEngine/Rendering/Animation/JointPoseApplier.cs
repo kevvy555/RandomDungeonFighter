@@ -260,16 +260,22 @@ public sealed class JointPoseApplier
                 if (!entryLookup.TryGetValue(partKey, out var partEntry))
                     continue;
 
-                // Distance from shoulder to this part's centre along the chain (in rest pose).
-                var restFromShoulder = partEntry.RestOffset - shoulderOffset;
-                float chainDist = restFromShoulder.Length();
+                // Along-chain distance: use only the Y component (downward along the arm at rest).
+                // Using the full vector magnitude would inflate the distance for parts with lateral
+                // offsets (e.g. fingers spread across the hand), causing them to scatter when
+                // the arm rotates because each gets a different effective chain length.
+                float yDist = partEntry.RestOffset.Y - shoulderOffset.Y;
 
-                // Projected position: shoulder + direction × distance × sin(elevation).
-                // Preserve any lateral X offset in the rest layout (e.g. left-aligned lower arm)
-                // by carrying the X delta from the upper arm centre through unchanged.
-                float lateralDelta = partEntry.RestOffset.X - uaEntry.RestOffset.X;
-                var projectedOffset = shoulderOffset + chainDir * chainDist * projScale
-                                      + new Vector2(lateralDelta, 0f);
+                // Lateral offset from the upper arm centre (e.g. inboard alignment, finger spread).
+                // Carried perpendicular to the arm direction so it rotates correctly with the arm
+                // rather than always being applied as a flat horizontal correction.
+                float lateralOffset = partEntry.RestOffset.X - uaEntry.RestOffset.X;
+                var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
+
+                // Projected position along the arm axis + perpendicular lateral spread.
+                var projectedOffset = shoulderOffset
+                                      + chainDir * yDist * projScale
+                                      + perpDir * lateralOffset;
 
                 // The animation offset = projected position minus rest position
                 // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)
