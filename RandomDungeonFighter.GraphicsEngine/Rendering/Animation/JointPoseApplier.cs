@@ -276,11 +276,12 @@ public sealed class JointPoseApplier
 
             // Shoulder cap: stays at rest position, inverse foreshortening.
             // At rest (elevation=0) shoulder is fully visible (pitch=0).
-            // At full extension (elevation≥π/2) shoulder is fully foreshortened (pitch=π/2).
+            // Capped at arccos(0.8) so the shoulder never shrinks below 80% of its height.
+            const float MaxShoulderPitch = 0.6435f; // arccos(0.8) ≈ 0.6435 rad
             var shoulderKey = (BodyPartType.Shoulder, sideIndex);
             if (result.TryGetValue(shoulderKey, out var shPose))
             {
-                float shoulderPitch = Math.Min(elevation, MathF.PI / 2f); // inverse of arm chain
+                float shoulderPitch = Math.Min(elevation, MaxShoulderPitch);
                 result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch);
             }
         }

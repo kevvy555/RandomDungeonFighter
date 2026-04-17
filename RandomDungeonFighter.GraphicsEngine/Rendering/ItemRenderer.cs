@@ -21,6 +21,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
         private static readonly System.Random _rng = new();
         private static readonly Dictionary<string, string[]> MaterialTextureMap = new(StringComparer.OrdinalIgnoreCase)
         {
+
             { "mat_iron",               new[] { "Iron" } },
             { "mat_iron_ingot",         new[] { "Iron" } },
             { "mat_refined_iron_ingot", new[] { "Iron" } },
@@ -43,6 +44,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
             { "mat_ogre_bone",          new[] { "Bone" } },
             { "mat_dragonbone",         new[] { "Bone" } },
             { "mat_ground_bone",        new[] { "Bone" } },
+        };
+
+        // ── Finishing part texture map (keyed by PartDef definition id) ──────────────
+        private static readonly Dictionary<string, string[]> FinishingTextureMap = new(StringComparer.OrdinalIgnoreCase)
+        {
+            // Short and long blades → sword blade variants
+            { "finish_blade_short", new[] { "SwordBlade1", "SwordBlade2", "SwordBlade3", "SwordBlade4" } },
+            { "finish_blade_long",  new[] { "SwordBlade5", "SwordBlade6", "SwordBlade7", "SwordBlade8" } },
+            // Axe head variants
+            { "finish_axe_head",    new[] { "AxeHead", "AxeHead2", "AxeHead3" } },
+            // Spear / halberd points
+            { "finish_spear_point", new[] { "Spearhead1", "Spearhead2", "Spearhead3", "Spearhead4" } },
         };
 
         private readonly IDefinitionStore _definitionStore;
@@ -220,6 +233,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
                 spriteTexture = ResolveStructuralMaterialTexture(part);
             }
 
+            // For Finishing parts, resolve texture based on the part definition id
+            if (spriteTexture == null && partDef.Category == PartCategory.Finishing && part != null)
+            {
+                spriteTexture = ResolveFinishingTexture(partDef, part);
+            }
+
             // Fall back to the part definition's default sprite
             if (spriteTexture == null && partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
             {
@@ -252,6 +271,28 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
                         break;
                 }
             }
+        }
+
+        private Texture2D ResolveFinishingTexture(PartDef partDef, ItemPartComponent part)
+        {
+            var defId = partDef.Id.Value;
+            if (string.IsNullOrEmpty(defId))
+                return null;
+
+            if (!_partTextureAssignment.TryGetValue(part.PartId.Value, out var textureName))
+            {
+                if (!FinishingTextureMap.TryGetValue(defId, out var textureNames))
+                    return null;
+
+                textureName = textureNames.Length == 1
+                    ? textureNames[0]
+                    : textureNames[_rng.Next(textureNames.Length)];
+
+                _partTextureAssignment[part.PartId.Value] = textureName;
+            }
+
+            var assetPath = $"Images/Items/Parts/Finishing/{textureName}";
+            return LoadSprite(assetPath);
         }
 
         private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
