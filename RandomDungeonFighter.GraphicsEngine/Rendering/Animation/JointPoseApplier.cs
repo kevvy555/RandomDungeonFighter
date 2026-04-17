@@ -264,8 +264,12 @@ public sealed class JointPoseApplier
                 var restFromShoulder = partEntry.RestOffset - shoulderOffset;
                 float chainDist = restFromShoulder.Length();
 
-                // Projected position: shoulder + direction × distance × sin(elevation)
-                var projectedOffset = shoulderOffset + chainDir * chainDist * projScale;
+                // Projected position: shoulder + direction × distance × sin(elevation).
+                // Preserve any lateral X offset in the rest layout (e.g. left-aligned lower arm)
+                // by carrying the X delta from the upper arm centre through unchanged.
+                float lateralDelta = partEntry.RestOffset.X - uaEntry.RestOffset.X;
+                var projectedOffset = shoulderOffset + chainDir * chainDist * projScale
+                                      + new Vector2(lateralDelta, 0f);
 
                 // The animation offset = projected position minus rest position
                 // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)

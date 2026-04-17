@@ -396,17 +396,21 @@ public sealed class CreatureBodyLayout
             float currentBottomY = uaBottomEdgeY;
 
             // Lower arm continues further DOWNWARD (+Y).
+            // Left-align to the upper arm's left edge so wider parts extend outward only.
+            float uaLeftEdge = armBaseX - uaNormThk * 0.5f;
+
             var la = lowerArmParts.FirstOrDefault(p => p.SideIndex == side);
             if (la != null && !severedSet.Contains((BodyPartType.LowerArm, side)))
             {
                 float laNormThk = (float)la.Width  / torsoW;
                 float laNormLen = (float)la.Height / torsoW;
                 float laCentreY = currentBottomY + laNormLen * 0.5f;
+                float laCentreX = uaLeftEdge + laNormThk * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
                     Part = la,
-                    RestOffset = new Vector2(armBaseX, laCentreY),
+                    RestOffset = new Vector2(laCentreX, laCentreY),
                     NormSize = new Vector2(laNormThk, laNormLen),
                     NormHeight = (float)la.Height / torsoW,
                     DrawOrder = DrawOrderLowerArm,
@@ -424,11 +428,12 @@ public sealed class CreatureBodyLayout
                     float handNormW   = (float)hand.Width  / torsoW;
                     float handNormLen = (float)hand.Height / torsoW;
                     float handCentreY = currentBottomY + handNormLen * 0.5f;
+                    float handCentreX = uaLeftEdge + handNormW * 0.5f;
 
                     result.Add(new LimbLayoutEntry
                     {
                         Part = hand,
-                        RestOffset = new Vector2(armBaseX, handCentreY),
+                        RestOffset = new Vector2(handCentreX, handCentreY),
                         NormSize = new Vector2(handNormW, handNormLen),
                         NormHeight = (float)hand.Height / torsoW,
                         DrawOrder = DrawOrderHand,
@@ -453,24 +458,32 @@ public sealed class CreatureBodyLayout
 
                     if (myFingers.Count > 0)
                     {
-                        float fingerNormThk = (float)myFingers[0].Width  / torsoW;
-                        float fingerNormLen = (float)myFingers[0].Height / torsoW;
+                        float rawFingerNormThk = (float)myFingers[0].Width  / torsoW;
+                        float fingerNormLen    = (float)myFingers[0].Height / torsoW;
+
+                        // Clamp finger thickness so the whole row fits inside the hand width.
+                        // Leave a small inset so fingers never butt against the hand edges.
+                        const float EdgeInset = 0.02f; // ~2% of hand width at each edge
+                        float maxRowWidth = handNormW * (1f - 2f * EdgeInset);
+                        float maxFingerNormThk = maxRowWidth / myFingers.Count;
+                        float fingerNormThk = Math.Min(rawFingerNormThk, maxFingerNormThk);
 
                         // Fingers extend DOWNWARD from the hand's bottom edge.
                         float fingerCentreY = handBottomY + fingerNormLen * 0.5f;
 
-                        // Distribute fingers HORIZONTALLY centred on the hand's centre X.
+                        // Distribute fingers HORIZONTALLY left-aligned to the upper arm's left edge.
+                        // Use (count + 1) equal gaps: one before the first finger, one between
+                        // each pair, and one after the last — so the row is always symmetric.
                         float totalFingerWidth = fingerNormThk * myFingers.Count;
-                        float availableSpace = handNormW - totalFingerWidth;
-                        float gapSize = myFingers.Count > 1
-                            ? Math.Max(0f, availableSpace / (myFingers.Count + 1))
-                            : 0f;
-                        float groupWidth = totalFingerWidth + gapSize * (myFingers.Count - 1);
-                        float groupStartX = armBaseX - groupWidth * 0.5f;
+                        float availableSpace = Math.Max(0f, maxRowWidth - totalFingerWidth);
+                        float gapSize = availableSpace / (myFingers.Count + 1);
+                        float rowStartX = uaLeftEdge;
 
                         for (int f = 0; f < myFingers.Count; f++)
                         {
-                            float fx = groupStartX + f * (fingerNormThk + gapSize) + fingerNormThk * 0.5f;
+                            float fx = rowStartX
+                                     + gapSize * (f + 1)
+                                     + fingerNormThk * (f + 0.5f);
 
                             result.Add(new LimbLayoutEntry
                             {
