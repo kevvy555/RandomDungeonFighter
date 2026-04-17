@@ -53,7 +53,6 @@ public sealed class WalkClipFactory : IAnimationClipFactory
             AddSwingTrack(clip, BodyPartType.UpperLeg, i, LegSwingRad * sign, LegStride * sign, phase, LegPitchRad * sign);
             AddSwingTrack(clip, BodyPartType.LowerLeg, i, LegSwingRad * LowerLimbDamp * sign, LegStride * LowerLimbDamp * sign, phase, LegPitchRad * LowerLimbDamp * 1.3f * sign);
             AddSwingTrack(clip, BodyPartType.Foot, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase, LegPitchRad * ExtremityDamp * sign);
-            AddSwingTrack(clip, BodyPartType.Toe, i, LegSwingRad * ExtremityDamp * sign, LegStride * ExtremityDamp * sign, phase, LegPitchRad * ExtremityDamp * sign);
         }
 
         // Arms counter-swing (opposite phase to legs on the same side)
@@ -65,7 +64,6 @@ public sealed class WalkClipFactory : IAnimationClipFactory
             AddSwingTrack(clip, BodyPartType.UpperArm, i, ArmSwingRad * sign, ArmStride * sign, phase);
             AddSwingTrack(clip, BodyPartType.LowerArm, i, ArmSwingRad * LowerLimbDamp * sign, ArmStride * LowerLimbDamp * sign, phase);
             AddSwingTrack(clip, BodyPartType.Hand, i, ArmSwingRad * ExtremityDamp * sign, ArmStride * ExtremityDamp * sign, phase);
-            AddSwingTrack(clip, BodyPartType.Finger, i, ArmSwingRad * ExtremityDamp * sign, ArmStride * ExtremityDamp * sign, phase);
         }
 
         // Tail sway (opposite phase to body twist)

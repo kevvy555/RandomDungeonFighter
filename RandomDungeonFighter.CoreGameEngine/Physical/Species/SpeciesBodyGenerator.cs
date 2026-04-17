@@ -101,13 +101,16 @@ public sealed class SpeciesBodyGenerator
             int count = rng.Next(slot.MinCount, slot.MaxCount + 1);
             for (int i = 0; i < count; i++)
             {
-                int sideIndex = parentSideIndex ?? i;
+                // Paired sub-parts (e.g. 2 ears under 1 head) must get their own
+                // SideIndex (0 = left, 1 = right) so the layout can distinguish sides.
+                // Only single-instance sub-parts inherit the parent's SideIndex.
+                int sideIndex = (parentSideIndex.HasValue && count > 1) ? i : (parentSideIndex ?? i);
                 var part = CreatePart(slot, species, scale, rng, densityResolver, sideIndex);
                 output.Add(part);
 
                 // Recurse into sub-parts using the same scale factor so their
                 // dimensions remain proportional to their defined size ranges.
-                // Sub-parts inherit the parent's SideIndex.
+                // Sub-parts inherit the parent's SideIndex only when unpaired.
                 if (slot.SubParts is { Count: > 0 })
                     GenerateSlots(slot.SubParts, species, targetHeight, rng, densityResolver, output, parentScale: scale, parentSideIndex: sideIndex);
             }

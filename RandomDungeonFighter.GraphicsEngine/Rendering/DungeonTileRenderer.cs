@@ -821,7 +821,7 @@ internal sealed class DungeonTileRenderer
         var lerpSpeed = 4f * Time.DeltaTime;
         _smoothCorpseScale += (targetScale - _smoothCorpseScale) * System.Math.Clamp(lerpSpeed, 0f, 1f);
 
-        var bodySize = tileSize * playerSizeMultiplier * _smoothCorpseScale * 7f; // TEMP: large size for debug dimension inspection
+        var bodySize = tileSize * playerSizeMultiplier * _smoothCorpseScale * 5f; // TEMP: large size for debug dimension inspection
         var centre = new Vector2(px, py);
 
         float swingRot = 0f;
@@ -940,7 +940,7 @@ internal sealed class DungeonTileRenderer
             {
                 var boundsMax = MathF.Max(maxX - minX, maxY - minY);
                 const float ReferenceWeaponSize = 100f;
-                _weaponDisplayScale = System.Math.Clamp(boundsMax / ReferenceWeaponSize, 0.3f, 0.7f);
+                _weaponDisplayScale = System.Math.Clamp(boundsMax / ReferenceWeaponSize, 0.3f, 0.7f) * 5f;
             }
 
             _weaponScaleLockedId = weaponId.Value;

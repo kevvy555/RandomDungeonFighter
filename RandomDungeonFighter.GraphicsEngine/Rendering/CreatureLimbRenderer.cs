@@ -284,6 +284,15 @@ public sealed class CreatureLimbRenderer
             var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
             var screenPos = screenCentre + rotatedOffset;
 
+            // Apply 3px overlap toward the parent joint to blend limbs together.
+            if (!LimbHierarchyRules.IsRootPart(entry.Part.PartType) && !entry.IsOrgan
+                && entry.PivotOffset != Vector2.Zero)
+            {
+                const float JointOverlapPx = 3f;
+                var pivotDir = Vector2.Normalize(entry.PivotOffset);
+                screenPos += RotateVector(pivotDir * JointOverlapPx, facingAngle + animRotation);
+            }
+
             float pixelWidth = entry.NormSize.X * bodyPixelWidth;
             float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
 
@@ -302,6 +311,13 @@ public sealed class CreatureLimbRenderer
             }
             else
             {
+                // Draw held item BEFORE the hand so it renders underneath.
+                if (entry.Part.PartType == BodyPartType.Hand && effectiveWeaponTex != null)
+                {
+                    strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
+                        totalRotation, effectiveWeaponTex, effectiveWeaponScale);
+                }
+
                 strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency);
 
                 // Equipment overlays.
@@ -311,13 +327,6 @@ public sealed class CreatureLimbRenderer
                     {
                         strategy.DrawEquipment(sb, entry, screenPos, pixelWidth * 0.9f, pixelHeight * 0.9f, totalRotation, worn);
                     }
-                }
-
-                // Draw held item at hand positions.
-                if (entry.Part.PartType == BodyPartType.Hand && effectiveWeaponTex != null)
-                {
-                    strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                        totalRotation, effectiveWeaponTex, effectiveWeaponScale);
                 }
             }
         }

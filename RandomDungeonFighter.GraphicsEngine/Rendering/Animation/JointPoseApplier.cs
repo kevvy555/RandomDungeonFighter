@@ -239,10 +239,10 @@ public sealed class JointPoseApplier
             // |rotation| = how far the arm swings from hanging straight down.
             // AnimPitch from the animation = explicit elevation modifier (e.g., during attacks).
             float elevation = MathF.Abs(uaPose.AnimRotation) + uaPose.AnimPitch;
-            elevation = Math.Clamp(elevation, 0f, MathF.PI / 2f);
+            elevation = Math.Clamp(elevation, 0f, MathF.PI);
 
             float projScale = MathF.Sin(elevation);
-            float foreshortPitch = MathF.PI / 2f - elevation; // pitch for renderer height scaling
+            float foreshortPitch = MathF.PI / 2f - Math.Min(elevation, MathF.PI / 2f); // pitch for renderer height scaling
 
             // Shoulder point: top of the UpperArm at rest (attachment to torso).
             var shoulderOffset = uaEntry.RestOffset - new Vector2(0f, uaEntry.NormSize.Y * 0.5f);
@@ -276,11 +276,11 @@ public sealed class JointPoseApplier
 
             // Shoulder cap: stays at rest position, inverse foreshortening.
             // At rest (elevation=0) shoulder is fully visible (pitch=0).
-            // At full extension (elevation=π/2) shoulder is fully foreshortened (pitch=π/2).
+            // At full extension (elevation≥π/2) shoulder is fully foreshortened (pitch=π/2).
             var shoulderKey = (BodyPartType.Shoulder, sideIndex);
             if (result.TryGetValue(shoulderKey, out var shPose))
             {
-                float shoulderPitch = elevation; // inverse of arm chain's (π/2 - elevation)
+                float shoulderPitch = Math.Min(elevation, MathF.PI / 2f); // inverse of arm chain
                 result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch);
             }
         }
