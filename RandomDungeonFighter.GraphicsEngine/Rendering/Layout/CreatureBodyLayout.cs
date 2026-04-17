@@ -347,10 +347,17 @@ public sealed class CreatureBodyLayout
                 ? (idx - (upperArmParts.Count - 1) / 2f) * uaNormThk * 1.2f
                 : 0f;
 
-            // Centre Y: starts at shoulder, extends downward by half its length.
+            // Shoulder cap: resolved first so the arm attachment point can be offset correctly.
+            // The arm starts from the shoulder CENTRE so the shoulder permanently straddles the
+            // joint — no gap appears as the arm foreshortens/extends.
             float shoulderY = armBaseY + yStagger;
-            float uaCentreY = shoulderY + uaNormLen * 0.5f;
-            float uaBottomEdgeY = shoulderY + uaNormLen;
+            var shoulderPart = shoulderParts.FirstOrDefault(p => p.SideIndex == side);
+            float shNormD = shoulderPart != null ? (float)shoulderPart.Depth / torsoW : 0f;
+
+            // Arm attachment = shoulder centre (half-depth below the shoulder top).
+            float armAttachY = shoulderY + shNormD * 0.5f;
+            float uaCentreY = armAttachY + uaNormLen * 0.5f;
+            float uaBottomEdgeY = armAttachY + uaNormLen;
 
             result.Add(new LimbLayoutEntry
             {
@@ -364,17 +371,15 @@ public sealed class CreatureBodyLayout
                 IsOrgan = false,
             });
 
-            // Shoulder cap: sits at the arm attachment point, drawn on top of the arm.
-            // At rest it shows the top-down cross-section; it foreshortens away as the arm extends.
-            var shoulderPart = shoulderParts.FirstOrDefault(p => p.SideIndex == side);
+            // Shoulder cap: centred at armAttachY so it overlaps the arm top.
+            // Drawn on top of the arm; foreshortens away as the arm extends.
             if (shoulderPart != null && !severedSet.Contains((BodyPartType.Shoulder, side)))
             {
                 float shNormW = (float)shoulderPart.Width / torsoW;
-                float shNormD = (float)shoulderPart.Depth / torsoW;
                 result.Add(new LimbLayoutEntry
                 {
                     Part = shoulderPart,
-                    RestOffset = new Vector2(armBaseX, shoulderY + shNormD * 0.5f),
+                    RestOffset = new Vector2(armBaseX, armAttachY),
                     NormSize = new Vector2(shNormW, shNormD),
                     NormHeight = (float)shoulderPart.Height / torsoW,
                     DrawOrder = DrawOrderShoulder,

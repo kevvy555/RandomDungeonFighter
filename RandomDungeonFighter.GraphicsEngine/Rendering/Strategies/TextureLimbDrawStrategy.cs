@@ -39,6 +39,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var partTypes = new[]
         {
             BodyPartType.Head, BodyPartType.Torso,
+            BodyPartType.Shoulder,
             BodyPartType.UpperArm, BodyPartType.LowerArm, BodyPartType.Hand, BodyPartType.Finger,
             BodyPartType.UpperLeg, BodyPartType.LowerLeg, BodyPartType.Foot, BodyPartType.Toe,
             BodyPartType.Ear, BodyPartType.Eye, BodyPartType.Nose,

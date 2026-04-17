@@ -1264,6 +1264,16 @@
 /processorParam:TextureFormat=Color
 /build:Images/Creatures/Human/Limbs/UpperLeg.png
 
+#begin Images/Creatures/Human/Limbs/Shoulder.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Shoulder.png
+
 #begin Images/Creatures/Human/Limbs/Antenna.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1423,6 +1433,16 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Images/Creatures/Orc/Limbs/Head.png
+
+#begin Images/Creatures/Orc/Limbs/Shoulder.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Shoulder.png
 
 #begin Images/Creatures/Orc/Limbs/LowerArm.png
 /importer:TextureImporter
