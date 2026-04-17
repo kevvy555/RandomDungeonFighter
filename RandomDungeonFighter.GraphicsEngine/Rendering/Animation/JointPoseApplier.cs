@@ -300,6 +300,11 @@ public sealed class JointPoseApplier
             var parentKey = (parentType.Value, entry.SideIndex);
             if (lookup.TryGetValue(parentKey, out var parentEntry))
                 return parentEntry.RestOffset;
+
+            // Canonical-side fallback for multi-instance children (e.g. Toe side 3 -> Foot side 1).
+            var canonicalParentKey = (parentType.Value, entry.SideIndex % 2);
+            if (lookup.TryGetValue(canonicalParentKey, out var canonicalParentEntry))
+                return canonicalParentEntry.RestOffset;
         }
         return Vector2.Zero;
     }
