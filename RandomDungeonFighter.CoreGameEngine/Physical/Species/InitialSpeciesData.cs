@@ -384,9 +384,9 @@ public static class InitialSpeciesData
 
             new(BodyPartType.Shoulder,
                 MinCount: 2, MaxCount: 2,
-                MinWidth: 0.069, MaxWidth: 0.115,
+                MinWidth: 0.1, MaxWidth: 0.115,
                 MinHeight: 0.035, MaxHeight: 0.058,
-                MinDepth: 0.069, MaxDepth: 0.115,
+                MinDepth: 0.1, MaxDepth: 0.115,
                 MaterialOverride: null, BleedRateMultiplier: 0.8, Tissues: SkinFleshBone),
 
             new(BodyPartType.UpperArm,
@@ -406,7 +406,7 @@ public static class InitialSpeciesData
             new(BodyPartType.Hand,
                 MinCount: 2, MaxCount: 2,
                 MinWidth: 0.08, MaxWidth: 0.08,
-                MinHeight: 0.08, MaxHeight: 0.08,
+                MinHeight: 0.10, MaxHeight: 0.10,
                 MinDepth: 0.02, MaxDepth: 0.04,
                 MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone),
 
@@ -433,9 +433,9 @@ public static class InitialSpeciesData
 
             new(BodyPartType.Foot,
                 MinCount: 2, MaxCount: 2,
-                MinWidth: 0.07, MaxWidth: 0.11,
+                MinWidth: 0.05, MaxWidth: 0.08,
                 MinHeight: 0.05, MaxHeight: 0.08,
-                MinDepth: 0.22, MaxDepth: 0.28,
+                MinDepth: 0.14, MaxDepth: 0.17,
                 MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone),
 
             new(BodyPartType.Toe,
