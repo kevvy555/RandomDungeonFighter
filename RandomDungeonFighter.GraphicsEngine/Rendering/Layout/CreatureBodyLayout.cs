@@ -396,8 +396,9 @@ public sealed class CreatureBodyLayout
             float currentBottomY = uaBottomEdgeY;
 
             // Lower arm continues further DOWNWARD (+Y).
-            // Left-align to the upper arm's left edge so wider parts extend outward only.
-            float uaLeftEdge = armBaseX - uaNormThk * 0.5f;
+            // Pin child limbs to the inboard edge of the upper arm so extra width extends outboard.
+            // Right arm (xSign=+1): inboard = left edge.  Left arm (xSign=-1): inboard = right edge.
+            float uaInboardEdge = armBaseX - xSign * uaNormThk * 0.5f;
 
             var la = lowerArmParts.FirstOrDefault(p => p.SideIndex == side);
             if (la != null && !severedSet.Contains((BodyPartType.LowerArm, side)))
@@ -405,7 +406,7 @@ public sealed class CreatureBodyLayout
                 float laNormThk = (float)la.Width  / torsoW;
                 float laNormLen = (float)la.Height / torsoW;
                 float laCentreY = currentBottomY + laNormLen * 0.5f;
-                float laCentreX = uaLeftEdge + laNormThk * 0.5f;
+                float laCentreX = uaInboardEdge + xSign * laNormThk * 0.5f;
 
                 result.Add(new LimbLayoutEntry
                 {
@@ -428,7 +429,7 @@ public sealed class CreatureBodyLayout
                     float handNormW   = (float)hand.Width  / torsoW;
                     float handNormLen = (float)hand.Height / torsoW;
                     float handCentreY = currentBottomY + handNormLen * 0.5f;
-                    float handCentreX = uaLeftEdge + handNormW * 0.5f;
+                    float handCentreX = uaInboardEdge + xSign * handNormW * 0.5f;
 
                     result.Add(new LimbLayoutEntry
                     {
@@ -471,19 +472,18 @@ public sealed class CreatureBodyLayout
                         // Fingers extend DOWNWARD from the hand's bottom edge.
                         float fingerCentreY = handBottomY + fingerNormLen * 0.5f;
 
-                        // Distribute fingers HORIZONTALLY left-aligned to the upper arm's left edge.
-                        // Use (count + 1) equal gaps: one before the first finger, one between
-                        // each pair, and one after the last — so the row is always symmetric.
+                        // Distribute fingers HORIZONTALLY aligned to the inboard edge of the upper arm,
+                        // extending outboard. Use (count + 1) equal gaps symmetrically.
                         float totalFingerWidth = fingerNormThk * myFingers.Count;
                         float availableSpace = Math.Max(0f, maxRowWidth - totalFingerWidth);
                         float gapSize = availableSpace / (myFingers.Count + 1);
-                        float rowStartX = uaLeftEdge;
+                        // Inboard edge of the finger row aligns with the upper arm's inboard edge.
+                        float fingerRowInboardEdge = uaInboardEdge;
 
                         for (int f = 0; f < myFingers.Count; f++)
                         {
-                            float fx = rowStartX
-                                     + gapSize * (f + 1)
-                                     + fingerNormThk * (f + 0.5f);
+                            float fx = fingerRowInboardEdge
+                                     + xSign * (gapSize * (f + 1) + fingerNormThk * (f + 0.5f));
 
                             result.Add(new LimbLayoutEntry
                             {
