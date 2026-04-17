@@ -90,17 +90,17 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             var wPos = screenPos + new Vector2(-wSize.X * 0.5f, -hh - wSize.Y - 2);
             DrawLabel(sb, wLabel, wPos, scale, Color.White);
 
-            // D label centred on left edge (Depth = vertical screen axis)
-            string dLabel = $"D={p.Depth:F3}";
-            var dSize = _font.MeasureString(dLabel) * scale;
-            var dPos = screenPos + new Vector2(-hw - dSize.X - 4, -dSize.Y * 0.5f);
-            DrawLabel(sb, dLabel, dPos, scale, Color.White);
-
-            // H label inside the part (Height = not rendered, the missing 3rd dimension)
+            // H label centred on left edge (Height = vertical rendered length for arm chain)
             string hLabel = $"H={p.Height:F3}";
             var hSize = _font.MeasureString(hLabel) * scale;
-            var hPos = screenPos + new Vector2(-hSize.X * 0.5f, -hSize.Y * 0.5f);
-            DrawLabel(sb, hLabel, hPos, scale, Color.Yellow);
+            var hPos = screenPos + new Vector2(-hw - hSize.X - 4, -hSize.Y * 0.5f);
+            DrawLabel(sb, hLabel, hPos, scale, Color.White);
+
+            // D label inside the part (Depth = cross-section, not rendered for arm chain)
+            string dLabel = $"D={p.Depth:F3}";
+            var dSize = _font.MeasureString(dLabel) * scale;
+            var dPos = screenPos + new Vector2(-dSize.X * 0.5f, -dSize.Y * 0.5f);
+            DrawLabel(sb, dLabel, dPos, scale, Color.Yellow);
         }
     }
 
