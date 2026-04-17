@@ -89,7 +89,7 @@ public sealed class ArenaSetupScene : BaseScene
     private Label _monsterWeaponStatsLabel;
 
     // Species options
-    private static readonly string[] SpeciesOptions = { "human", "elf", "dwarf", "orc", "orc_boss" };
+    private static readonly string[] SpeciesOptions = { "human", "elf", "dwarf", "orc", "orc_boss", "orc_spider" };
     private static readonly string[] WeaponArchetypeOptions;
     private static readonly string[] WeaponMaterialOptions = { "mat_iron", "mat_steel", "mat_bronze", "mat_mithril", "mat_blacksteel", "mat_platinum" };
     private static readonly string[] ArmourClothMaterials = { "mat_cloth" };

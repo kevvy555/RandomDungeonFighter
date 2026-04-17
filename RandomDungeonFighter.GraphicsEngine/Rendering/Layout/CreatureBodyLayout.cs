@@ -229,56 +229,61 @@ public sealed class CreatureBodyLayout
         if (!byType.TryGetValue(BodyPartType.Foot, out var feet) || feet.Count == 0)
             return;
 
-        foreach (var foot in feet)
+        // Pre-partition toes by side so each foot receives its own exclusive chunk.
+        var leftToes  = toes.Where(t => t.SideIndex % 2 == 0 && !severedSet.Contains((BodyPartType.Toe, t.SideIndex))).OrderBy(t => t.SideIndex).ToList();
+        var rightToes = toes.Where(t => t.SideIndex % 2 != 0 && !severedSet.Contains((BodyPartType.Toe, t.SideIndex))).OrderBy(t => t.SideIndex).ToList();
+
+        var leftFeet  = feet.Where(f => f.SideIndex % 2 == 0).OrderBy(f => f.SideIndex).ToList();
+        var rightFeet = feet.Where(f => f.SideIndex % 2 != 0).OrderBy(f => f.SideIndex).ToList();
+
+        LayoutToesForSide(leftFeet,  leftToes,  torsoW, result, severedSet);
+        LayoutToesForSide(rightFeet, rightToes, torsoW, result, severedSet);
+    }
+
+    private void LayoutToesForSide(
+        List<BodyPartComponent> sideFeet,
+        List<BodyPartComponent> sideToes,
+        float torsoW,
+        List<LimbLayoutEntry> result,
+        HashSet<(BodyPartType, int)> severedSet)
+    {
+        if (sideFeet.Count == 0 || sideToes.Count == 0) return;
+
+        // Evenly partition toes across feet on this side.
+        int toesPerFoot = sideToes.Count / sideFeet.Count;
+
+        for (int fi = 0; fi < sideFeet.Count; fi++)
         {
-            if (severedSet.Contains((BodyPartType.Foot, foot.SideIndex)))
-                continue;
+            var foot = sideFeet[fi];
+            if (severedSet.Contains((BodyPartType.Foot, foot.SideIndex))) continue;
 
-            float footNormW = (float)foot.Width / torsoW;  // foot width (left-right)
-            float footNormD = (float)foot.Depth / torsoW;  // foot depth (forward-back, length)
-            float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
-            float footCentreX = xSign * LegXSpread;
-            // Feet are now centered at torso center (Y=0), not at footBottomY
-            float footCentreY = 0f;
-
-            var myToes = toes
-                .Where(t => (t.SideIndex % 2 == 0) == (foot.SideIndex % 2 == 0) && !severedSet.Contains((BodyPartType.Toe, t.SideIndex)))
-                .OrderBy(t => t.SideIndex)
-                .ToList();
-
+            var myToes = sideToes.Skip(fi * toesPerFoot).Take(toesPerFoot).ToList();
             if (myToes.Count == 0) continue;
 
-            // Toe dimensions: Length extends forward from foot front edge, Width is toe thickness
-            float toeNormLen = (float)myToes[0].Height / torsoW; // toe length (extends forward)
-            float toeNormThk = (float)myToes[0].Width / torsoW;  // toe thickness (width)
+            float footNormW = (float)foot.Width / torsoW;
+            float footNormD = (float)foot.Depth / torsoW;
+            float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
+            float footCentreX = xSign * LegXSpread;
+            float footCentreY = 0f;
 
-            // Scale down toe thickness to make them more proportional
-            toeNormThk *= 0.8f;
+            float toeNormLen = (float)myToes[0].Height / torsoW;
+            float toeNormThk = (float)myToes[0].Width  / torsoW * 0.8f;
 
-            // Toes extend from the foot's back edge (toward viewer in front-facing view)
-            float footBackY = footCentreY - footNormD * 0.5f;
+            float footBackY  = footCentreY - footNormD * 0.5f;
             float toeCentreY = footBackY - toeNormLen * 0.5f;
 
-            // Toes are distributed HORIZONTALLY across the foot width
-            float footLeftX = footCentreX - footNormW * 0.5f;
-            float footRightX = footCentreX + footNormW * 0.5f;
-            float footSpanX = footRightX - footLeftX;
-
-            // Distribute toes evenly across the foot width with small gaps
-            float totalToeWidth = toeNormThk * myToes.Count;
-            float availableSpaceX = footSpanX - totalToeWidth;
-            float gapSize = availableSpaceX / (myToes.Count + 1);
+            float footLeftX  = footCentreX - footNormW * 0.5f;
+            float totalToeW  = toeNormThk * myToes.Count;
+            float gap        = (footNormW - totalToeW) / (myToes.Count + 1);
 
             for (int i = 0; i < myToes.Count; i++)
             {
-                // X: position each toe with gaps between them, distributed horizontally
-                float tx = footLeftX + gapSize + i * (toeNormThk + gapSize) + toeNormThk * 0.5f;
-
+                float tx = footLeftX + gap + i * (toeNormThk + gap) + toeNormThk * 0.5f;
                 result.Add(new LimbLayoutEntry
                 {
                     Part = myToes[i],
                     RestOffset = new Vector2(tx, toeCentreY),
-                    NormSize = new Vector2(toeNormThk, toeNormLen), // Width x Length for toe rendering
+                    NormSize = new Vector2(toeNormThk, toeNormLen),
                     DrawOrder = DrawOrderToe,
                     ParentPartType = BodyPartType.Foot,
                     SideIndex = myToes[i].SideIndex,
@@ -291,7 +296,6 @@ public sealed class CreatureBodyLayout
     // ═══════════════════════════════════════════════════════════════════════
     // Arms — hang FORWARD from torso side edges (negative Y = forward)
     // ═══════════════════════════════════════════════════════════════════════
-
     private void LayoutArmsDownward(
         Dictionary<BodyPartType, List<BodyPartComponent>> byType,
         float torsoW, float torsoTopY, float torsoNormH,
@@ -436,11 +440,16 @@ public sealed class CreatureBodyLayout
                     float handBottomY = currentBottomY + handNormLen;
 
                     // Fingers spread HORIZONTALLY across the hand width at the bottom edge.
+                    // With multiple arms per side, evenly partition same-side fingers by arm index.
                     bool isLeftHand = side % 2 == 0;
-                    var myFingers = fingerParts
+                    var allSidedFingers = fingerParts
                         .Where(f => (f.SideIndex % 2 == 0) == isLeftHand && !severedSet.Contains((BodyPartType.Finger, f.SideIndex)))
                         .OrderBy(f => f.SideIndex)
                         .ToList();
+
+                    int armCount = upperArmParts.Count;
+                    int fingersPerHand = armCount > 0 ? allSidedFingers.Count / armCount : allSidedFingers.Count;
+                    var myFingers = allSidedFingers.Skip(idx * fingersPerHand).Take(fingersPerHand).ToList();
 
                     if (myFingers.Count > 0)
                     {

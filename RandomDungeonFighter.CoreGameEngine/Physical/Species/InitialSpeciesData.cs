@@ -48,6 +48,10 @@ public static class InitialSpeciesData
         store.Register(OrcBoss.Definition);
         store.Register(OrcBoss.CombatProfile);
         store.Register(OrcBoss.SpawnProfile);
+
+        store.Register(OrcSpider.Definition);
+        store.Register(OrcSpider.CombatProfile);
+        store.Register(OrcSpider.SpawnProfile);
     }
 
     // ── Human ────────────────────────────────────────────────────────────
@@ -298,6 +302,56 @@ public static class InitialSpeciesData
             SpritePrefix:          "Images/Monsters/Orc/Orc",
             DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
             CollisionRadius:       0.5f);  // fallback; overridden by body-derived radius
+    }
+
+    // ── Orc Spider ────────────────────────────────────────────────────────
+
+    public static class OrcSpider
+    {
+        public const string Id = "orc_spider";
+
+        public static readonly SpeciesDefinition Definition = new(
+            SpeciesId:             Id,
+            DisplayName:           "Orc Spider",
+            BodyPartSlots:         BuildOrcSpiderSlots(),
+            DefaultBodyMaterialId: Flesh,
+            MinTotalHeight:        1.7,
+            MaxTotalHeight:        2.2)
+        {
+            Organs = new List<OrganDefinition>
+            {
+                new() { OrganType = BodyPartType.Brain, Count = 2, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
+                new() { OrganType = BodyPartType.Heart, Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 4, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+            }
+        };
+
+        public static readonly SpeciesCombatProfile CombatProfile = new(
+            SpeciesId:        Id,
+            BaseDamage:       18.0,
+            AttackCooldown:   1.0f,
+            AttackRange:      2.0f,
+            VisionRange:      50f,
+            VisionArcDegrees: 180f,
+            LootMaterialId:   "mat_meat",
+            LootCount:        3);
+
+        public static readonly SpeciesSpawnProfile SpawnProfile = new(
+            SpeciesId:             Id,
+            MinDepthLevel:         0,
+            MaxPerLevel:           5,
+            SpawnChance:           0.0f,
+            BaseStatMin:           3,
+            BaseStatMax:           9,
+            StatScalePerLevel:     0.8f,
+            BaseStamina:           200.0,
+            StaminaRegenPerSecond: 4.0,
+            BaseHealth:            140.0,
+            HealthRegenPerSecond:  0.8f,
+            SpeedTilesPerSecond:   3.0f,
+            SpritePrefix:          "Images/Monsters/Orc/Orc",
+            DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
+            CollisionRadius:       0.5f);
     }
 
     // ── Species-specific body-part slot builders ──────────────────────────
@@ -785,6 +839,106 @@ public static class InitialSpeciesData
                 MinWidth: 0.015, MaxWidth: 0.028,    // 0.012/0.022 × 1.25
                 MinHeight: 0.04, MaxHeight: 0.08,    // 0.03/0.06 × 1.25
                 MinDepth: 0.028, MaxDepth: 0.056,    // 0.022/0.045 × 1.25
+                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+        };
+    }
+
+    /// <summary>
+    /// Orc Spider: four legs, four arms, two heads, 16 fingers, four ears.
+    /// Uses the same proportions as the standard Orc — just more of everything.
+    /// </summary>
+    private static IReadOnlyList<BodyPartSlotTemplate> BuildOrcSpiderSlots()
+    {
+        return new List<BodyPartSlotTemplate>
+        {
+            // Two heavy orc heads, each with face sub-parts (2 ears each = 4 total)
+            new(BodyPartType.Head,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.20, MaxWidth: 0.27,
+                MinHeight: 0.22, MaxHeight: 0.28,
+                MinDepth: 0.20, MaxDepth: 0.26,
+                MaterialOverride: null, BleedRateMultiplier: 1.5, Tissues: SkinFleshBone,
+                SpritePathTemplate: null,
+                SubParts: BuildSubFaceSlots(earMinH: 0.05, earMaxH: 0.08)),
+
+            // Massive barrel torso — supports four arms and four legs
+            new(BodyPartType.Torso,
+                MinCount: 1, MaxCount: 1,
+                MinWidth: 0.55, MaxWidth: 0.78,
+                MinHeight: 0.60, MaxHeight: 0.80,
+                MinDepth: 0.30, MaxDepth: 0.42,
+                MaterialOverride: null, BleedRateMultiplier: 1.8, Tissues: SkinFleshBone),
+
+            // Four shoulder caps
+            new(BodyPartType.Shoulder,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.10, MaxWidth: 0.15,
+                MinHeight: 0.04, MaxHeight: 0.07,
+                MinDepth: 0.10, MaxDepth: 0.15,
+                MaterialOverride: null, BleedRateMultiplier: 0.9, Tissues: SkinFleshBone),
+
+            // Four upper arms
+            new(BodyPartType.UpperArm,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.09, MaxWidth: 0.14,
+                MinHeight: 0.28, MaxHeight: 0.38,
+                MinDepth: 0.09, MaxDepth: 0.14,
+                MaterialOverride: null, BleedRateMultiplier: 1.4, Tissues: SkinFleshBone),
+
+            // Four forearms
+            new(BodyPartType.LowerArm,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.07, MaxWidth: 0.11,
+                MinHeight: 0.26, MaxHeight: 0.34,
+                MinDepth: 0.07, MaxDepth: 0.11,
+                MaterialOverride: null, BleedRateMultiplier: 1.2, Tissues: SkinFleshBone),
+
+            // Four hands
+            new(BodyPartType.Hand,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.09, MaxWidth: 0.14,
+                MinHeight: 0.11, MaxHeight: 0.16,
+                MinDepth: 0.03, MaxDepth: 0.05,
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
+
+            // 16 fingers (4 per hand)
+            new(BodyPartType.Finger,
+                MinCount: 16, MaxCount: 16,
+                MinWidth: 0.012, MaxWidth: 0.025,
+                MinHeight: 0.05, MaxHeight: 0.08,
+                MinDepth: 0.012, MaxDepth: 0.025,
+                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+
+            // Four upper legs
+            new(BodyPartType.UpperLeg,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.11, MaxWidth: 0.17,
+                MinHeight: 0.36, MaxHeight: 0.48,
+                MinDepth: 0.11, MaxDepth: 0.17,
+                MaterialOverride: null, BleedRateMultiplier: 2.2, Tissues: SkinFleshBone),
+
+            // Four lower legs
+            new(BodyPartType.LowerLeg,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.09, MaxWidth: 0.14,
+                MinHeight: 0.34, MaxHeight: 0.44,
+                MinDepth: 0.09, MaxDepth: 0.14,
+                MaterialOverride: null, BleedRateMultiplier: 2.0, Tissues: SkinFleshBone),
+
+            // Four feet
+            new(BodyPartType.Foot,
+                MinCount: 4, MaxCount: 4,
+                MinWidth: 0.09, MaxWidth: 0.14,
+                MinHeight: 0.05, MaxHeight: 0.09,
+                MinDepth: 0.24, MaxDepth: 0.32,
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
+
+            // 20 toes (5 per foot)
+            new(BodyPartType.Toe,
+                MinCount: 20, MaxCount: 20,
+                MinWidth: 0.012, MaxWidth: 0.022,
+                MinHeight: 0.03, MaxHeight: 0.06,
+                MinDepth: 0.022, MaxDepth: 0.045,
                 MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
         };
     }
