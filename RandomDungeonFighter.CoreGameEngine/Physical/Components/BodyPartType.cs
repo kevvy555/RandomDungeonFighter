@@ -10,6 +10,7 @@ public enum BodyPartType
     // ── External Parts ──────────────────────────────────────────────
     Head,
     Torso,
+    Shoulder,
     UpperArm,
     LowerArm,
     Hand,

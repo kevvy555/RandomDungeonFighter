@@ -25,6 +25,7 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     private static readonly Color LowerArmFill = new(120, 180, 255);
     private static readonly Color HandFill = new(120, 255, 120);
     private static readonly Color FingerFill = new(255, 255, 100);
+    private static readonly Color ShoulderFill = new(255, 160, 60);
 
     // ── Equipment colours ────────────────────────────────────────────
     private static readonly Color EquipmentFill = new(160, 160, 160, 180);
@@ -65,6 +66,16 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             DrawRoundedRect(sb, screenPos, pixelWidth, pixelHeight, totalRotation, fill, OutlineColor, OutlineWidth, spriteEffects);
         }
 
+        // Draw part name centred on every part.
+        if (_font != null)
+        {
+            string name = entry.Part.PartType.ToString();
+            float nameScale = 0.55f;
+            var nameSize = _font.MeasureString(name) * nameScale;
+            var namePos = screenPos + new Vector2(-nameSize.X * 0.5f, -nameSize.Y * 0.5f);
+            DrawLabel(sb, name, namePos, nameScale, Color.Cyan);
+        }
+
         // Draw dimension labels on arm-chain parts — one per edge.
         if (_font != null && IsArmChain(entry.Part.PartType))
         {
@@ -102,6 +113,7 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
 
     private static Color GetPartFill(BodyPartType partType) => partType switch
     {
+        BodyPartType.Shoulder => ShoulderFill,
         BodyPartType.UpperArm => UpperArmFill,
         BodyPartType.LowerArm => LowerArmFill,
         BodyPartType.Hand => HandFill,
@@ -110,7 +122,8 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     };
 
     private static bool IsArmChain(BodyPartType partType) => partType
-        is BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger;
+        is BodyPartType.Shoulder or BodyPartType.UpperArm or BodyPartType.LowerArm
+        or BodyPartType.Hand or BodyPartType.Finger;
 
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency)

@@ -36,6 +36,7 @@ public sealed class CreatureBodyLayout
     private const int DrawOrderLowerArm     = 16;
     private const int DrawOrderHand         = 17;
     private const int DrawOrderFinger       = 18;
+    private const int DrawOrderShoulder     = 21;
     private const int DrawOrderTorso        = 20;
     private const int DrawOrderHead         = 40;
     private const int DrawOrderEar          = 41;
@@ -300,6 +301,7 @@ public sealed class CreatureBodyLayout
         if (!byType.TryGetValue(BodyPartType.UpperArm, out var upperArms) || upperArms.Count == 0)
             return;
 
+        var shoulders = byType.GetValueOrDefault(BodyPartType.Shoulder, []);
         var lowerArms = byType.GetValueOrDefault(BodyPartType.LowerArm, []);
         var hands     = byType.GetValueOrDefault(BodyPartType.Hand,     []);
         var fingers   = byType.GetValueOrDefault(BodyPartType.Finger,   []);
@@ -307,12 +309,13 @@ public sealed class CreatureBodyLayout
         var left  = upperArms.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = upperArms.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        LayoutArmSide(left,  lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: true);
-        LayoutArmSide(right, lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: false);
+        LayoutArmSide(left,  shoulders, lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: true);
+        LayoutArmSide(right, shoulders, lowerArms, hands, fingers, torsoW, torsoTopY, torsoNormH, result, severedSet, isLeft: false);
     }
 
     private void LayoutArmSide(
         List<BodyPartComponent> upperArmParts,
+        List<BodyPartComponent> shoulderParts,
         List<BodyPartComponent> lowerArmParts,
         List<BodyPartComponent> handParts,
         List<BodyPartComponent> fingerParts,
@@ -360,6 +363,26 @@ public sealed class CreatureBodyLayout
                 SideIndex = side,
                 IsOrgan = false,
             });
+
+            // Shoulder cap: sits at the arm attachment point, drawn on top of the arm.
+            // At rest it shows the top-down cross-section; it foreshortens away as the arm extends.
+            var shoulderPart = shoulderParts.FirstOrDefault(p => p.SideIndex == side);
+            if (shoulderPart != null && !severedSet.Contains((BodyPartType.Shoulder, side)))
+            {
+                float shNormW = (float)shoulderPart.Width / torsoW;
+                float shNormD = (float)shoulderPart.Depth / torsoW;
+                result.Add(new LimbLayoutEntry
+                {
+                    Part = shoulderPart,
+                    RestOffset = new Vector2(armBaseX, shoulderY + shNormD * 0.5f),
+                    NormSize = new Vector2(shNormW, shNormD),
+                    NormHeight = (float)shoulderPart.Height / torsoW,
+                    DrawOrder = DrawOrderShoulder,
+                    ParentPartType = BodyPartType.Torso,
+                    SideIndex = side,
+                    IsOrgan = false,
+                });
+            }
 
             float currentBottomY = uaBottomEdgeY;
 

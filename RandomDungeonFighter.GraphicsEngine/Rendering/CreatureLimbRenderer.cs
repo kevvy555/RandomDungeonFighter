@@ -287,10 +287,9 @@ public sealed class CreatureLimbRenderer
             float pixelWidth = entry.NormSize.X * bodyPixelWidth;
             float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
 
-            // Apply pitch foreshortening: scale visible height by cos(pitch).
-            // Clamped to a minimum of 10% so parts never vanish entirely.
             if (animPitch != 0f)
             {
+                // All other parts: original foreshortening.
                 float pitchScale = MathF.Cos(MathF.Abs(animPitch));
                 pixelHeight *= Math.Max(pitchScale, 0.1f);
             }

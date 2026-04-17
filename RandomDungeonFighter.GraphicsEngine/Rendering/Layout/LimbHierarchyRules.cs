@@ -24,6 +24,7 @@ public static class LimbHierarchyRules
         [BodyPartType.Mandible] = BodyPartType.Head,
 
         // Arm chain
+        [BodyPartType.Shoulder] = BodyPartType.Torso,
         [BodyPartType.UpperArm] = BodyPartType.Torso,
         [BodyPartType.LowerArm] = BodyPartType.UpperArm,
         [BodyPartType.Hand] = BodyPartType.LowerArm,

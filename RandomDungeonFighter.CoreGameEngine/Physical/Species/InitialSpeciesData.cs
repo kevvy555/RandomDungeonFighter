@@ -328,6 +328,13 @@ public static class InitialSpeciesData
                 MinDepth: 0.20, MaxDepth: 0.28,
                 MaterialOverride: null, BleedRateMultiplier: 1.5, Tissues: SkinFleshBone),
 
+            new(BodyPartType.Shoulder,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.069, MaxWidth: 0.115,
+                MinHeight: 0.035, MaxHeight: 0.058,
+                MinDepth: 0.069, MaxDepth: 0.115,
+                MaterialOverride: null, BleedRateMultiplier: 0.8, Tissues: SkinFleshBone),
+
             new(BodyPartType.UpperArm,
                 MinCount: 2, MaxCount: 2,
                 MinWidth: 0.06, MaxWidth: 0.10,
@@ -411,6 +418,14 @@ public static class InitialSpeciesData
                 MinHeight: 0.55, MaxHeight: 0.72,
                 MinDepth: 0.16, MaxDepth: 0.22,
                 MaterialOverride: null, BleedRateMultiplier: 1.3, Tissues: SkinFleshBone),
+
+            // Narrow shoulder caps
+            new(BodyPartType.Shoulder,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.05, MaxWidth: 0.08,
+                MinHeight: 0.03, MaxHeight: 0.045,
+                MinDepth: 0.05, MaxDepth: 0.08,
+                MaterialOverride: null, BleedRateMultiplier: 0.7, Tissues: SkinFleshBone),
 
             // Long, thin upper arms
             new(BodyPartType.UpperArm,
@@ -503,6 +518,14 @@ public static class InitialSpeciesData
                 MinDepth: 0.28, MaxDepth: 0.38,
                 MaterialOverride: null, BleedRateMultiplier: 1.8, Tissues: SkinFleshBone),
 
+            // Broad, thick shoulder caps
+            new(BodyPartType.Shoulder,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.09, MaxWidth: 0.14,
+                MinHeight: 0.04, MaxHeight: 0.065,
+                MinDepth: 0.09, MaxDepth: 0.14,
+                MaterialOverride: null, BleedRateMultiplier: 0.9, Tissues: SkinFleshBone),
+
             // Short, thick upper arms
             new(BodyPartType.UpperArm,
                 MinCount: 2, MaxCount: 2,
@@ -594,6 +617,14 @@ public static class InitialSpeciesData
                 MinDepth: 0.26, MaxDepth: 0.36,
                 MaterialOverride: null, BleedRateMultiplier: 1.8, Tissues: SkinFleshBone),
 
+            // Heavy shoulder caps
+            new(BodyPartType.Shoulder,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.10, MaxWidth: 0.15,
+                MinHeight: 0.04, MaxHeight: 0.07,
+                MinDepth: 0.10, MaxDepth: 0.15,
+                MaterialOverride: null, BleedRateMultiplier: 0.9, Tissues: SkinFleshBone),
+
             // Thick, powerful upper arms
             new(BodyPartType.UpperArm,
                 MinCount: 2, MaxCount: 2,
@@ -684,6 +715,14 @@ public static class InitialSpeciesData
                 MinHeight: 0.65, MaxHeight: 0.88,   // 0.52/0.70 × 1.25
                 MinDepth: 0.33, MaxDepth: 0.45,     // 0.26/0.36 × 1.25
                 MaterialOverride: null, BleedRateMultiplier: 1.8, Tissues: SkinFleshBone),
+
+            // Enormous shoulder caps
+            new(BodyPartType.Shoulder,
+                MinCount: 2, MaxCount: 2,
+                MinWidth: 0.13, MaxWidth: 0.19,     // 0.10/0.15 × 1.25
+                MinHeight: 0.05, MaxHeight: 0.09,   // 0.04/0.07 × 1.25
+                MinDepth: 0.13, MaxDepth: 0.19,
+                MaterialOverride: null, BleedRateMultiplier: 0.9, Tissues: SkinFleshBone),
 
             // Massive upper arms
             new(BodyPartType.UpperArm,

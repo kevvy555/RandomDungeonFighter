@@ -82,6 +82,26 @@
       "tissues": ["Skin", "Flesh", "Bone"]
     },
     {
+      "partType": "Shoulder",
+      "minCount": 2,
+      "maxCount": 2,
+      "minWidth": 0.069,
+      "maxWidth": 0.115,
+      "minHeight": 0.035,
+      "maxHeight": 0.058,
+      "minDepth": 0.069,
+      "maxDepth": 0.115,
+      "materialOverride": null,
+      "bleedRateMultiplier": 0.8,
+      "tissues": ["Skin", "Flesh", "Bone"],
+      "jointConstraint": {
+        "jointType": "BallSocket",
+        "minRotationRadians": 0.0,
+        "maxRotationRadians": 0.0,
+        "restRotationRadians": 0.0
+      }
+    },
+    {
       "partType": "UpperArm",
       "minCount": 2,
       "maxCount": 2,

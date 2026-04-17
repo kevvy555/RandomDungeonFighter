@@ -273,6 +273,16 @@ public sealed class JointPoseApplier
 
                 result[partKey] = new AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch);
             }
+
+            // Shoulder cap: stays at rest position, inverse foreshortening.
+            // At rest (elevation=0) shoulder is fully visible (pitch=0).
+            // At full extension (elevation=π/2) shoulder is fully foreshortened (pitch=π/2).
+            var shoulderKey = (BodyPartType.Shoulder, sideIndex);
+            if (result.TryGetValue(shoulderKey, out var shPose))
+            {
+                float shoulderPitch = elevation; // inverse of arm chain's (π/2 - elevation)
+                result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch);
+            }
         }
     }
 
