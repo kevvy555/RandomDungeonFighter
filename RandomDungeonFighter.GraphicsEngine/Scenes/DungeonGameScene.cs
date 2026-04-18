@@ -763,6 +763,7 @@ public sealed partial class DungeonGameScene : BaseScene
         UpdateFloatingTexts();
         var showLimbPanel = _renderState.IsCreatureDebugMode || _renderState.Environment == ComponentRenderMode.FullGraphics;
         _limbInspectorPanel?.UpdateVisibility(showLimbPanel);
+        _limbInspectorPanel?.RefreshPyrLabels(_limbInspectorRuntime);
         if (_tileRenderer is not null)
             _tileRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         if (_monsterRenderer is not null)

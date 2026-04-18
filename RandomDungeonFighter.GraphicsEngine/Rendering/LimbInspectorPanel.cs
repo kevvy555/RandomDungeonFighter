@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Nez.UI;
@@ -44,6 +45,8 @@ internal sealed class LimbInspectorPanel
     private readonly List<CheckBox> _selectionBoxes = new();
     /// <summary>Parallel list to <see cref="_selectionBoxes"/>: one visibility checkbox per part type.</summary>
     private readonly List<(BodyPartType PartType, CheckBox Box)> _visibilityBoxes = new();
+    /// <summary>Parallel list: one P/Y/R label per part type, updated each frame.</summary>
+    private readonly List<(BodyPartType PartType, Label PyrLabel)> _pyrLabels = new();
     private Table? _root;
     private bool _suspendSelectionChanged;
     private bool _suspendVisibilityChanged;
@@ -85,7 +88,11 @@ internal sealed class LimbInspectorPanel
 
         var visHeader = new Label("Vis");
         visHeader.SetFontColor(Color.LightGreen);
-        panel.Add(visHeader).Left();
+        panel.Add(visHeader).Left().SetPadRight(8);
+
+        var pyrHeader = new Label("P / Y / R");
+        pyrHeader.SetFontColor(Color.LightSteelBlue);
+        panel.Add(pyrHeader).Left();
         panel.Row();
 
         foreach (var partType in InspectorPartOrder)
@@ -99,12 +106,18 @@ internal sealed class LimbInspectorPanel
             _selectionBoxes.Add(selCb);
             panel.Add(selCb).Left().SetPadTop(2).SetPadRight(8);
 
-            // Right checkbox: visibility (checked = visible, default on)
+            // Middle checkbox: visibility (checked = visible, default on)
             var visCb = new CheckBox("", checkBoxStyle);
             visCb.IsChecked = true;
             visCb.OnChanged += isChecked => OnVisibilityCheckboxChanged(localType, isChecked);
             _visibilityBoxes.Add((localType, visCb));
-            panel.Add(visCb).Left().SetPadTop(2);
+            panel.Add(visCb).Left().SetPadTop(2).SetPadRight(8);
+
+            // Right label: P / Y / R values
+            var pyrLabel = new Label("P=0 Y=0 R=0");
+            pyrLabel.SetFontColor(Color.LightSteelBlue);
+            _pyrLabels.Add((localType, pyrLabel));
+            panel.Add(pyrLabel).Left().SetPadTop(2);
 
             panel.Row();
         }
@@ -119,7 +132,7 @@ internal sealed class LimbInspectorPanel
             FontColor = Color.White,
         });
         resetBtn.OnClicked += _ => ResetAllVisible();
-        panel.Add(resetBtn).SetColspan(2).SetExpandX().SetFillX().SetPadTop(4).SetMinHeight(28);
+        panel.Add(resetBtn).SetColspan(3).SetExpandX().SetFillX().SetPadTop(4).SetMinHeight(28);
 
         _root.Add(panel).SetPadLeft(10);
         _root.SetVisible(false);
@@ -178,5 +191,47 @@ internal sealed class LimbInspectorPanel
     public void UpdateVisibility(bool isVisible)
     {
         _root?.SetVisible(isVisible);
+    }
+
+    /// <summary>
+    /// Refreshes the P/Y/R label for each body part row from the current inspector offsets.
+    /// Call once per frame after <see cref="LimbInspectorRuntimeState.ApplyToPose"/> has run.
+    /// Values are displayed in whole degrees for readability.
+    /// </summary>
+    public void RefreshPyrLabels(LimbInspectorRuntimeState state)
+    {
+        const float RadToDeg = 180f / MathF.PI;
+
+        foreach (var (partType, label) in _pyrLabels)
+        {
+            // Accumulate pitch and rotation across all side instances of this part type.
+            // Most parts have one instance; paired parts (arms, legs) show the average.
+            var totalPitch = 0f;
+            var totalRot = 0f;
+            var count = 0;
+
+            foreach (var kvp in state.Offsets)
+            {
+                if (kvp.Key.PartType != partType) continue;
+                totalPitch += kvp.Value.Pitch;
+                totalRot += kvp.Value.Rot;
+                count++;
+            }
+
+            if (count == 0)
+            {
+                label.SetText("P=0 Y=0 R=0");
+                label.SetFontColor(Color.LightSteelBlue);
+            }
+            else
+            {
+                var avgPitch = (totalPitch / count) * RadToDeg;
+                var avgYaw   = (totalRot   / count) * RadToDeg;
+                // Roll is not yet exposed via the runtime state (offsets only carry Rot/Pitch),
+                // so display 0 for now and expand when roll offsets are added.
+                label.SetText($"P={avgPitch:F0} Y={avgYaw:F0} R=0");
+                label.SetFontColor(Color.LightYellow);
+            }
+        }
     }
 }
