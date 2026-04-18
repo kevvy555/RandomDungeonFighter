@@ -761,7 +761,8 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
-        _limbInspectorPanel?.UpdateVisibility(_renderState.IsCreatureDebugMode);
+        var showLimbPanel = _renderState.IsCreatureDebugMode || _renderState.Environment == ComponentRenderMode.FullGraphics;
+        _limbInspectorPanel?.UpdateVisibility(showLimbPanel);
         if (_tileRenderer is not null)
             _tileRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         if (_monsterRenderer is not null)
@@ -819,7 +820,8 @@ public sealed partial class DungeonGameScene : BaseScene
     /// </summary>
     private void ProcessLimbInspectorKeys(bool popupOpen)
     {
-        if (popupOpen || !_renderState.IsCreatureDebugMode)
+        var showLimbPanel = _renderState.IsCreatureDebugMode || _renderState.Environment == ComponentRenderMode.FullGraphics;
+        if (popupOpen || !showLimbPanel)
             return;
 
         var character = _characterService.GetCurrentCharacter();
@@ -838,16 +840,6 @@ public sealed partial class DungeonGameScene : BaseScene
             _limbInspectorRuntime.StepRotation(sel, parts, 1);
         if (_input.WasPressed(InputAction.LimbInspectorRotateLeft))
             _limbInspectorRuntime.StepRotation(sel, parts, -1);
-
-        if (_input.WasPressed(InputAction.LimbInspectorToggleSelectedVisibility)
-            && panel is not null
-            && sel.HasValue)
-        {
-            if (panel.HiddenTypes.Contains(sel.Value))
-                panel.HiddenTypes.Remove(sel.Value);
-            else
-                panel.HiddenTypes.Add(sel.Value);
-        }
 
         if (_input.WasPressed(InputAction.LimbInspectorResetSelected))
             _limbInspectorRuntime.ResetSelected(sel);

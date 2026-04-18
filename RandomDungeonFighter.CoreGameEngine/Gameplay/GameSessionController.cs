@@ -3319,7 +3319,13 @@ public sealed class GameSessionController
 
         var currentLevelMap = Session.LevelMaps[currentLayerDepth];
         var currentTileMap = Session.LevelTileMaps[currentLayerDepth];
-        var exposedDepth = Session.ExposedLayerDepth[ty][tx];
+
+        // Guard against out-of-bounds access when attacking tiles in adjacent segments
+        // (tx/ty may be negative or beyond the current segment's map dimensions).
+        var exposedRows = Session.ExposedLayerDepth;
+        if (ty < 0 || ty >= exposedRows.Length || tx < 0 || tx >= exposedRows[ty].Length)
+            return false;
+        var exposedDepth = exposedRows[ty][tx];
 
         if (tile.Durability <= 0)
         {

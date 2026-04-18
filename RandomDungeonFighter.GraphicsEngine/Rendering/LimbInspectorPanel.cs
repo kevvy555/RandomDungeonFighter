@@ -6,8 +6,9 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 /// <summary>
-/// Debug-only left panel: select one <see cref="BodyPartType"/> at a time (checkboxes, exclusive),
-/// track type-level hidden parts for rendering, and drive the player limb inspector keys.
+/// Left panel for limb inspection: select one <see cref="BodyPartType"/> at a time (left checkbox,
+/// exclusive), toggle part visibility (right checkbox, checked = visible), and drive the player
+/// limb inspector keys. Works in both debug and full-graphics render modes.
 /// </summary>
 internal sealed class LimbInspectorPanel
 {
@@ -41,8 +42,11 @@ internal sealed class LimbInspectorPanel
 
     private readonly HashSet<BodyPartType> _hiddenTypes = new();
     private readonly List<CheckBox> _selectionBoxes = new();
+    /// <summary>Parallel list to <see cref="_selectionBoxes"/>: one visibility checkbox per part type.</summary>
+    private readonly List<(BodyPartType PartType, CheckBox Box)> _visibilityBoxes = new();
     private Table? _root;
     private bool _suspendSelectionChanged;
+    private bool _suspendVisibilityChanged;
 
     /// <summary>Types hidden from creature rendering (player + monsters).</summary>
     public HashSet<BodyPartType> HiddenTypes => _hiddenTypes;
@@ -66,26 +70,56 @@ internal sealed class LimbInspectorPanel
 
         var header = new Label("Limb inspector");
         header.SetFontColor(Color.Cyan);
-        panel.Add(header).Left().SetPadBottom(2);
+        panel.Add(header).Left().SetColspan(2).SetPadBottom(2);
         panel.Row();
 
-        var hint = new Label("Check = select | Arrows = rot/pitch | PgUp = hide | Ins = row | Back = all");
+        var hint = new Label("Sel = select | Vis = visible | Arrows = rot/pitch | Ins = row | Back = all");
         hint.SetFontColor(Color.LightGray);
-        panel.Add(hint).Left().SetPadBottom(4);
+        panel.Add(hint).Left().SetColspan(2).SetPadBottom(4);
+        panel.Row();
+
+        // Column headers
+        var selHeader = new Label("Sel");
+        selHeader.SetFontColor(Color.Yellow);
+        panel.Add(selHeader).Left().SetPadRight(4);
+
+        var visHeader = new Label("Vis");
+        visHeader.SetFontColor(Color.LightGreen);
+        panel.Add(visHeader).Left();
         panel.Row();
 
         foreach (var partType in InspectorPartOrder)
         {
             var localType = partType;
-            var cb = new CheckBox(partType.ToString(), checkBoxStyle);
-            cb.IsChecked = false;
 
-            cb.OnChanged += isChecked => OnSelectionCheckboxChanged(localType, cb, isChecked);
+            // Left checkbox: selection
+            var selCb = new CheckBox(partType.ToString(), checkBoxStyle);
+            selCb.IsChecked = false;
+            selCb.OnChanged += isChecked => OnSelectionCheckboxChanged(localType, selCb, isChecked);
+            _selectionBoxes.Add(selCb);
+            panel.Add(selCb).Left().SetPadTop(2).SetPadRight(8);
 
-            _selectionBoxes.Add(cb);
-            panel.Add(cb).Left().SetPadTop(2);
+            // Right checkbox: visibility (checked = visible, default on)
+            var visCb = new CheckBox("", checkBoxStyle);
+            visCb.IsChecked = true;
+            visCb.OnChanged += isChecked => OnVisibilityCheckboxChanged(localType, isChecked);
+            _visibilityBoxes.Add((localType, visCb));
+            panel.Add(visCb).Left().SetPadTop(2);
+
             panel.Row();
         }
+
+        // Reset all visible button
+        panel.Row().SetPadTop(6);
+        var resetBtn = new TextButton("Reset All Visible", new TextButtonStyle
+        {
+            Up = new PrimitiveDrawable(new Color(40, 40, 40, 200)),
+            Over = new PrimitiveDrawable(new Color(60, 60, 60, 220)),
+            Down = new PrimitiveDrawable(new Color(20, 20, 20, 220)),
+            FontColor = Color.White,
+        });
+        resetBtn.OnClicked += _ => ResetAllVisible();
+        panel.Add(resetBtn).SetColspan(2).SetExpandX().SetFillX().SetPadTop(4).SetMinHeight(28);
 
         _root.Add(panel).SetPadLeft(10);
         _root.SetVisible(false);
@@ -105,7 +139,6 @@ internal sealed class LimbInspectorPanel
                 if (!ReferenceEquals(other, source))
                     other.IsChecked = false;
             }
-
             _suspendSelectionChanged = false;
         }
         else if (SelectedPartType == partType)
@@ -114,12 +147,36 @@ internal sealed class LimbInspectorPanel
         }
     }
 
-    /// <summary>
-    /// Updates panel visibility based on the current creature debug mode state.
-    /// Call each frame from the scene update loop.
-    /// </summary>
-    public void UpdateVisibility(bool isCreatureDebugMode)
+    private void OnVisibilityCheckboxChanged(BodyPartType partType, bool isVisible)
     {
-        _root?.SetVisible(isCreatureDebugMode);
+        if (_suspendVisibilityChanged)
+            return;
+
+        if (isVisible)
+            _hiddenTypes.Remove(partType);
+        else
+            _hiddenTypes.Add(partType);
+    }
+
+    /// <summary>
+    /// Clears all hidden types and resets every visibility checkbox to checked (visible).
+    /// Works in both debug and full-graphics render modes.
+    /// </summary>
+    public void ResetAllVisible()
+    {
+        _suspendVisibilityChanged = true;
+        _hiddenTypes.Clear();
+        foreach (var (_, box) in _visibilityBoxes)
+            box.IsChecked = true;
+        _suspendVisibilityChanged = false;
+    }
+
+    /// <summary>
+    /// Updates panel visibility. Pass <c>true</c> when the panel should be shown
+    /// (e.g. in creature debug mode or full-graphics mode).
+    /// </summary>
+    public void UpdateVisibility(bool isVisible)
+    {
+        _root?.SetVisible(isVisible);
     }
 }
