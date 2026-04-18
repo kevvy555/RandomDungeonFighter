@@ -211,12 +211,14 @@ public sealed class JointPoseApplier
 
     /// <summary>
     /// Reprojects arm chain parts using a unified elevation model.
-    /// One elevation angle per arm (derived from UpperArm rotation + pitch)
+    /// One elevation angle per arm (UpperArm <see cref="AppliedPose.AnimPitch"/> after hierarchy)
     /// controls position collapse toward the shoulder and visible height
-    /// (stored as AnimPitch for the renderer to apply).
+    /// (stored as <see cref="AppliedPose.AnimPitch"/> for the renderer).
     ///
-    /// At elevation 0 (arm pointing at floor): parts collapse to shoulder, pitch = π/2 (invisible).
-    /// At elevation π/2 (arm horizontal): parts at full rest positions, pitch = 0 (full height).
+    /// Convention (radians):
+    ///   0 — arm toward floor / collapsed; ±π/2 — horizontal in front (+) or behind (−); ±π — toward ceiling / collapsed.
+    /// Negative elevation mirrors extension (chain projects opposite the forward half-space) so debug
+    /// pitch-down and future clips can show limbs reaching through the back instead of clamping to "down."
     /// </summary>
     private static void PostProcessArmElevation(
         Dictionary<(BodyPartType, int), AppliedPose> result,
@@ -244,10 +246,14 @@ public sealed class JointPoseApplier
             // and must never affect how extended/foreshortened the arm is — those are
             // orthogonal degrees of freedom.
             float elevation = uaPose.AnimPitch;
-            elevation = Math.Clamp(elevation, 0f, MathF.PI);
+            elevation = Math.Clamp(elevation, -MathF.PI, MathF.PI);
 
-            float projScale = MathF.Sin(elevation);
-            float foreshortPitch = MathF.PI / 2f - Math.Min(elevation, MathF.PI / 2f); // pitch for renderer height scaling
+            // |sin| gives full extension at ±π/2 (horizontal front / horizontal back); 0 at 0 and ±π.
+            float projScale = MathF.Abs(MathF.Sin(elevation));
+            float foreshortPitch = MathF.PI / 2f - MathF.Min(MathF.Abs(elevation), MathF.PI / 2f);
+
+            // Forward half-space (+elevation): extend along chainDir. Behind (−elevation): opposite depth.
+            float depthSign = elevation < 0f ? -1f : 1f;
 
             // Shoulder point: top of the UpperArm at rest (attachment to torso).
             var shoulderOffset = uaEntry.RestOffset - new Vector2(0f, uaEntry.NormSize.Y * 0.5f);
@@ -279,7 +285,7 @@ public sealed class JointPoseApplier
 
                 // Projected position along the arm axis + perpendicular lateral spread.
                 var projectedOffset = shoulderOffset
-                                      + chainDir * yDist * projScale
+                                      + chainDir * (yDist * projScale * depthSign)
                                       + perpDir * lateralOffset;
 
                 // The animation offset = projected position minus rest position
@@ -296,7 +302,7 @@ public sealed class JointPoseApplier
             var shoulderKey = (BodyPartType.Shoulder, sideIndex);
             if (result.TryGetValue(shoulderKey, out var shPose))
             {
-                float shoulderPitch = Math.Min(elevation, MaxShoulderPitch);
+                float shoulderPitch = MathF.Min(MathF.Abs(elevation), MaxShoulderPitch);
                 result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch);
             }
         }
