@@ -137,12 +137,13 @@ public sealed record JointConstraint
             RestRotationRadians = 0f
         },
 
-        // Lower arm (elbow): Hinge joint, can't hyperextend much
+        // Lower arm (elbow): Hinge joint — rotation is driven by the arm chain projection,
+        // no independent left/right swing allowed.
         [BodyPartType.LowerArm] = new JointConstraint
         {
             JointType = JointType.Hinge,
-            MinRotationRadians = -0.1f,           // Slight hyperextension (~-6°)
-            MaxRotationRadians = 2.6f,            // Flex to ~150°
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
             RestRotationRadians = 0f
         },
 
@@ -155,12 +156,12 @@ public sealed record JointConstraint
             RestRotationRadians = 0f
         },
 
-        // Fingers: Hinge joints, can curl but not hyperextend
+        // Fingers: locked to the hand — no independent rotation allowed.
         [BodyPartType.Finger] = new JointConstraint
         {
             JointType = JointType.Hinge,
             MinRotationRadians = 0f,
-            MaxRotationRadians = 1.57f,           // ~90°
+            MaxRotationRadians = 0f,
             RestRotationRadians = 0f
         },
 
