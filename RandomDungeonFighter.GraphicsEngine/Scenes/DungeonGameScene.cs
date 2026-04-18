@@ -237,7 +237,8 @@ public sealed partial class DungeonGameScene : BaseScene
     private CheckBox? _debugErrorCheck;
     private CheckBox? _debugCellCheck;
     private readonly Label?[] _debugLogLabels = new Label?[50];
-    private Rendering.DebugTransparencyPanel? _debugTransparencyPanel;
+    private Rendering.LimbInspectorPanel? _limbInspectorPanel;
+    private readonly Rendering.LimbInspectorRuntimeState _limbInspectorRuntime = new();
 
     private (int X, int Y)? _hoverTile;
     private bool _contentLoaded;
@@ -555,6 +556,8 @@ public sealed partial class DungeonGameScene : BaseScene
         // Block all game interaction (scrolling, hover, movement, digging) while popup is open
         var popupOpen = _inventoryPopup?.IsVisible ?? false;
 
+        ProcessLimbInspectorKeys(popupOpen);
+
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         ProcessCameraAndZoom(keyboard, mouse, scrollDelta, popupOpen);
 
@@ -758,7 +761,11 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
-        _debugTransparencyPanel?.UpdateVisibility(_renderState.IsCreatureDebugMode);
+        _limbInspectorPanel?.UpdateVisibility(_renderState.IsCreatureDebugMode);
+        if (_tileRenderer is not null)
+            _tileRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
+        if (_monsterRenderer is not null)
+            _monsterRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         _severedLimbMgr.Update(Time.DeltaTime);
 
         if (_completionOverlayTimer > 0f)
@@ -789,10 +796,10 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.ToggleTileCoords))
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
 
-        // Debug limb inspection: toggle head + torso visibility
-        if (_input.WasPressed(InputAction.ToggleHeadTorsoVisibility) && _tileRenderer is not null)
+        // Debug limb inspection: toggle head + torso visibility (same hidden set as limb inspector panel)
+        if (_input.WasPressed(InputAction.ToggleHeadTorsoVisibility) && _limbInspectorPanel is not null)
         {
-            var hidden = _tileRenderer.HiddenPartTypes ??= new HashSet<BodyPartType>();
+            var hidden = _limbInspectorPanel.HiddenTypes;
             if (hidden.Contains(BodyPartType.Head))
             {
                 hidden.Remove(BodyPartType.Head);
@@ -804,18 +811,49 @@ public sealed partial class DungeonGameScene : BaseScene
                 hidden.Add(BodyPartType.Torso);
             }
         }
+    }
 
-        // Debug limb inspection: arm rotation / pitch stepping
-        if (_input.WasPressed(InputAction.DebugArmRotationUp))
-            _playerLimbRenderer?.StepDebugArmRotation(1);
-        if (_input.WasPressed(InputAction.DebugArmRotationDown))
-            _playerLimbRenderer?.StepDebugArmRotation(-1);
-        if (_input.WasPressed(InputAction.DebugArmPitchUp))
-            _playerLimbRenderer?.StepDebugArmPitch(1);
-        if (_input.WasPressed(InputAction.DebugArmPitchDown))
-            _playerLimbRenderer?.StepDebugArmPitch(-1);
-        if (_input.WasPressed(InputAction.DebugArmReset))
-            _playerLimbRenderer?.ResetDebugArmPose();
+    /// <summary>
+    /// Player limb inspector: arrows adjust pitch/rotation for the selected type; PageUp toggles visibility;
+    /// Insert resets offsets for the selection; Backspace clears all offsets. Gated when inventory is open.
+    /// </summary>
+    private void ProcessLimbInspectorKeys(bool popupOpen)
+    {
+        if (popupOpen || !_renderState.IsCreatureDebugMode)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || character.BodyParts.Count == 0)
+            return;
+
+        var parts = character.BodyParts;
+        var panel = _limbInspectorPanel;
+        var sel = panel?.SelectedPartType;
+
+        if (_input.WasPressed(InputAction.LimbInspectorPitchUp))
+            _limbInspectorRuntime.StepPitch(sel, parts, 1);
+        if (_input.WasPressed(InputAction.LimbInspectorPitchDown))
+            _limbInspectorRuntime.StepPitch(sel, parts, -1);
+        if (_input.WasPressed(InputAction.LimbInspectorRotateRight))
+            _limbInspectorRuntime.StepRotation(sel, parts, 1);
+        if (_input.WasPressed(InputAction.LimbInspectorRotateLeft))
+            _limbInspectorRuntime.StepRotation(sel, parts, -1);
+
+        if (_input.WasPressed(InputAction.LimbInspectorToggleSelectedVisibility)
+            && panel is not null
+            && sel.HasValue)
+        {
+            if (panel.HiddenTypes.Contains(sel.Value))
+                panel.HiddenTypes.Remove(sel.Value);
+            else
+                panel.HiddenTypes.Add(sel.Value);
+        }
+
+        if (_input.WasPressed(InputAction.LimbInspectorResetSelected))
+            _limbInspectorRuntime.ResetSelected(sel);
+
+        if (_input.WasPressed(InputAction.LimbInspectorResetAll))
+            _limbInspectorRuntime.ResetAll();
     }
 
     private void ProcessInventoryAndMenuKeys()
@@ -1819,9 +1857,9 @@ public sealed partial class DungeonGameScene : BaseScene
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
 
-        // ===== DEBUG TRANSPARENCY PANEL (hidden, shown only in debug body mode) =====
-        _debugTransparencyPanel = new Rendering.DebugTransparencyPanel();
-        _debugTransparencyPanel.AddToStage(_hudStage!, checkBoxStyle);
+        // ===== LIMB INSPECTOR PANEL (hidden, shown only in creature debug mode) =====
+        _limbInspectorPanel = new Rendering.LimbInspectorPanel();
+        _limbInspectorPanel.AddToStage(_hudStage!, checkBoxStyle);
 
         // ===== INVENTORY POPUP (hidden by default, toggled with I key) =====
         _inventoryPopup = new InventoryPopupPanel(
@@ -2396,6 +2434,7 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_playerLimbRenderer is null && _px is not null)
         {
             _playerLimbRenderer = new Rendering.CreatureLimbRenderer(_px);
+            _playerLimbRenderer.LimbInspectorState = _limbInspectorRuntime;
             _playerLimbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             var character = _characterService.GetCurrentCharacter();
             if (character is not null)
@@ -3218,10 +3257,6 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         // Update monster renderer animations
-        if (_monsterRenderer is not null)
-            _monsterRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
-        if (_tileRenderer is not null)
-            _tileRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
         // Tick down per-monster swing timers

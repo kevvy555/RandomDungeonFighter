@@ -10,13 +10,13 @@ public sealed class DungeonKeyMap : IKeyMap
     private static readonly IReadOnlyDictionary<InputAction, GameKey[]> DefaultBindings =
         new Dictionary<InputAction, GameKey[]>
         {
-            // Movement
-            [InputAction.MoveUp]        = [GameKey.W, GameKey.Up],
-            [InputAction.MoveDown]      = [GameKey.S, GameKey.Down],
-            [InputAction.MoveLeft]      = [GameKey.A, GameKey.Left],
-            [InputAction.MoveRight]     = [GameKey.D, GameKey.Right],
-            [InputAction.TurnLeft]      = [GameKey.A, GameKey.Left],
-            [InputAction.TurnRight]     = [GameKey.D, GameKey.Right],
+            // Movement (WASD only — arrow keys reserved for limb inspector on the game screen)
+            [InputAction.MoveUp]        = [GameKey.W],
+            [InputAction.MoveDown]      = [GameKey.S],
+            [InputAction.MoveLeft]      = [GameKey.A],
+            [InputAction.MoveRight]     = [GameKey.D],
+            [InputAction.TurnLeft]      = [GameKey.A],
+            [InputAction.TurnRight]     = [GameKey.D],
             [InputAction.StrafeLeft]    = [GameKey.Q],
             [InputAction.StrafeRight]   = [GameKey.E],
             [InputAction.Run]           = [GameKey.LeftShift, GameKey.RightShift],
@@ -26,13 +26,13 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.SpeedUp]       = [GameKey.Z],
             [InputAction.SpeedDown]     = [GameKey.X],
 
-            // Menu / UI
-            [InputAction.MenuUp]        = [GameKey.Up],
-            [InputAction.MenuDown]      = [GameKey.Down],
-            [InputAction.MenuLeft]      = [GameKey.OemOpenBrackets, GameKey.Left],
-            [InputAction.MenuRight]     = [GameKey.OemCloseBrackets, GameKey.Right],
+            // Menu / UI (arrows reserved for limb inspector; use cluster keys if menu navigation is wired later)
+            [InputAction.MenuUp]        = [GameKey.Home],
+            [InputAction.MenuDown]      = [GameKey.End],
+            [InputAction.MenuLeft]      = [GameKey.OemOpenBrackets],
+            [InputAction.MenuRight]     = [GameKey.OemCloseBrackets],
             [InputAction.Confirm]       = [GameKey.Enter, GameKey.Space],
-            [InputAction.Cancel]        = [GameKey.Escape, GameKey.Back],
+            [InputAction.Cancel]        = [GameKey.Escape],
 
             // Gameplay
             [InputAction.ToggleInventory] = [GameKey.I],
@@ -70,13 +70,15 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.DebugCamRight] = [GameKey.K],
             [InputAction.DebugCamReset] = [GameKey.R],
 
-            // Debug limb inspection
+            // Debug limb inspection (see LimbInspectorPanel)
             [InputAction.ToggleHeadTorsoVisibility] = [GameKey.F10],
-            [InputAction.DebugArmRotationUp]        = [GameKey.PageUp],
-            [InputAction.DebugArmRotationDown]      = [GameKey.PageDown],
-            [InputAction.DebugArmPitchUp]           = [GameKey.Home],
-            [InputAction.DebugArmPitchDown]         = [GameKey.End],
-            [InputAction.DebugArmReset]             = [GameKey.Insert],
+            [InputAction.LimbInspectorPitchUp]                  = [GameKey.Up],
+            [InputAction.LimbInspectorPitchDown]                = [GameKey.Down],
+            [InputAction.LimbInspectorRotateLeft]              = [GameKey.Left],
+            [InputAction.LimbInspectorRotateRight]             = [GameKey.Right],
+            [InputAction.LimbInspectorToggleSelectedVisibility] = [GameKey.PageUp],
+            [InputAction.LimbInspectorResetSelected]            = [GameKey.Insert],
+            [InputAction.LimbInspectorResetAll]                 = [GameKey.Back],
         };
 
     public IReadOnlyDictionary<InputAction, GameKey[]> Bindings => DefaultBindings;

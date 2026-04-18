@@ -32,10 +32,10 @@ public sealed class CreatureLimbRenderer
     private List<LimbLayoutEntry>? _cachedLayout;
     private bool _initialized;
 
-    // ── Debug arm stepping state ─────────────────────────────────────────
-    private float _debugArmRotation;
-    private float _debugArmPitch;
-    private const float DebugArmStep = 5f * (MathF.PI / 180f); // 5 degrees
+    /// <summary>
+    /// When set, rotation/pitch offsets from the limb inspector are merged into the pose each draw (player only).
+    /// </summary>
+    public LimbInspectorRuntimeState? LimbInspectorState { get; set; }
 
     /// <summary>
     /// Optional joint constraints used to clamp animation rotations to
@@ -57,21 +57,6 @@ public sealed class CreatureLimbRenderer
         add => _animController.OnAnimationEvent += value;
         remove => _animController.OnAnimationEvent -= value;
     }
-
-    /// <summary>
-    /// Steps the debug arm rotation offset by one increment.
-    /// </summary>
-    public void StepDebugArmRotation(int direction) => _debugArmRotation += direction * DebugArmStep;
-
-    /// <summary>
-    /// Steps the debug arm pitch offset by one increment.
-    /// </summary>
-    public void StepDebugArmPitch(int direction) => _debugArmPitch += direction * DebugArmStep;
-
-    /// <summary>
-    /// Resets the debug arm pose offsets to zero.
-    /// </summary>
-    public void ResetDebugArmPose() { _debugArmRotation = 0f; _debugArmPitch = 0f; }
 
     /// <summary>
     /// Clears the cached layout, forcing it to be recomputed on the next draw.
@@ -196,7 +181,7 @@ public sealed class CreatureLimbRenderer
         }
 
         var pose = _animController.GetCurrentPose();
-        ApplyDebugArmOffsets(pose);
+        LimbInspectorState?.ApplyToPose(pose);
         DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes);
     }
 
@@ -375,31 +360,4 @@ public sealed class CreatureLimbRenderer
         return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
     }
 
-    private void ApplyDebugArmOffsets(AnimationPose pose)
-    {
-        if (_debugArmRotation == 0f && _debugArmPitch == 0f)
-            return;
-
-        // Snapshot keys to avoid modifying the dictionary during enumeration.
-        var upperArmKeys = new List<(BodyPartType PartType, int SideIndex)>();
-        foreach (var (key, _) in pose.AllPoses)
-        {
-            if (key.PartType == BodyPartType.UpperArm)
-                upperArmKeys.Add(key);
-        }
-
-        foreach (var key in upperArmKeys)
-        {
-            if (pose.TryGetPartPose(key.PartType, key.SideIndex, out var partPose))
-            {
-                pose.SetPartPose(
-                    key.PartType,
-                    key.SideIndex,
-                    partPose.RotationRadians + _debugArmRotation,
-                    partPose.OffsetX,
-                    partPose.OffsetY,
-                    partPose.PitchRadians + _debugArmPitch);
-            }
-        }
-    }
 }

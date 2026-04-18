@@ -50,7 +50,7 @@ public sealed class MonsterRenderer
 
     /// <summary>
     /// Set of body part types to hide completely in debug mode.
-    /// Populated by <see cref="DebugTransparencyPanel"/>.
+    /// Populated by <see cref="LimbInspectorPanel"/>.
     /// </summary>
     public HashSet<BodyPartType>? HiddenPartTypes { get; set; }
     private Texture2D? _circleTexture;

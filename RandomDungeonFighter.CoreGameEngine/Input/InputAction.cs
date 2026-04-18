@@ -62,11 +62,13 @@ public enum InputAction
     DebugCamRight,
     DebugCamReset,
 
-    // Debug limb inspection
+    // Debug limb inspection (player limb inspector panel)
     ToggleHeadTorsoVisibility,
-    DebugArmRotationUp,
-    DebugArmRotationDown,
-    DebugArmPitchUp,
-    DebugArmPitchDown,
-    DebugArmReset
+    LimbInspectorPitchUp,
+    LimbInspectorPitchDown,
+    LimbInspectorRotateLeft,
+    LimbInspectorRotateRight,
+    LimbInspectorToggleSelectedVisibility,
+    LimbInspectorResetSelected,
+    LimbInspectorResetAll
 }
