@@ -251,9 +251,19 @@ Constraints can be adjusted per creature type for different anatomical needs. Th
 
 ## 5. Remaining Open Questions
 
-All design questions have been answered (see Section 0). The following items are **deferred pending arm bug fixes:**
+All design questions have been answered (see Section 0). Phase 0 arm bug fixes are **complete**.
 
-1. **Arm bug impact assessment** - After arm bugs are fixed, review whether any fixes changed shared infrastructure in ways that affect the implementation plan. Update phases 1-9 if needed.
+### Post-Bug-Fix Review (Completed)
+
+The arm bug fixes changed shared infrastructure in ways that strengthen the plan:
+
+1. **`AppliedPose` now has `IsBackFacing`** - The arm post-process sets this when elevation is negative (arm reaching behind). This pattern generalises well: legs, torso, and head strategies can all use it. The crossfade system (Phase 6) could use `IsBackFacing` to trigger back-texture rendering instead of the current rotation flip.
+
+2. **Full elevation range `[-PI, PI]`** - Arms now support reaching behind the body. Legs and other chains should mirror this.
+
+3. **Local-only constraint clamping** - Constraints now clamp the part's own rotation before adding parent rotation. This is the correct pattern for all axes (yaw, pitch, roll) and means Phase 2 can follow the same approach.
+
+4. **No plan changes needed** - The bug fixes reinforced the existing plan rather than invalidating it. The only updates are noting the new `IsBackFacing` field in Phase 1.5 and ensuring Phase 4 mirrors the updated arm formulas.
 
 ---
 

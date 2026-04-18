@@ -43,7 +43,7 @@ Three-project solution:
 **`GraphicsEngine\Rendering\Animation\JointPoseApplier.cs`** ← main file
 - `AppliedPose` result struct:
   ```csharp
-  public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch);
+  public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false);
   ```
 - `Apply(AnimationPose, IReadOnlyList<LimbLayoutEntry>, IReadOnlyDictionary<BodyPartType, JointConstraint>?)` - main entry point
   - Sorts parts root-first by hierarchy depth

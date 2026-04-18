@@ -1,6 +1,6 @@
 # Whole-Body Foreshortening - Implementation Plan
 
-> **Status:** Draft - pending review after arm bug fixes
+> **Status:** Active - arm bug fixes complete, review done. Ready for Phase 1.
 > **Reference:** [analysis-whole-body-foreshortening.md](analysis-whole-body-foreshortening.md)
 
 ---
@@ -11,9 +11,27 @@
 
 | # | Task | Status | Notes |
 |---|---|---|---|
-| 0.1 | Fix all known arm foreshortening bugs | NOT STARTED | |
-| 0.2 | Review whether any fixes changed shared infrastructure (pose applier, renderer, layout) | NOT STARTED | |
-| 0.3 | Update this plan if shared infrastructure changed | NOT STARTED | |
+| 0.1 | Fix all known arm foreshortening bugs | COMPLETE | |
+| 0.2 | Review whether any fixes changed shared infrastructure (pose applier, renderer, layout) | COMPLETE | See findings below |
+| 0.3 | Update this plan if shared infrastructure changed | COMPLETE | Plan updated |
+
+### Phase 0 Review Findings
+
+The arm bug fixes introduced several changes that affect the implementation plan:
+
+1. **`AppliedPose` now has `IsBackFacing` field** - `AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false)`. Phase 1.5 must add `AnimYaw` and `AnimRoll` alongside this existing field rather than assuming only 3 fields.
+
+2. **Elevation range is now `[-PI, PI]`** - Full rotation supported. Negative = behind the body. `depthSign` and `isBackFacing` flag handle back-reach. The leg strategy (Phase 4) should mirror this full-range model.
+
+3. **`projScale` uses `|sin(elevation)|`** - Symmetric for negative elevation. Leg strategy should copy this.
+
+4. **`foreshortPitch` uses `|PI/2 - |elevation||`** - Symmetric formula. Leg strategy should copy this.
+
+5. **Joint constraint clamping is now LOCAL-only** - Constraints clamp the part's own rotation BEFORE adding parent rotation. This is correct for anatomical limits and does NOT need to change for yaw/pitch/roll (Phase 2 should follow the same local-only pattern).
+
+6. **Renderer handles `IsBackFacing`** - Adds PI to rotation when back-facing so textures flip. This is a useful pattern for the crossfade system (Phase 6) - `IsBackFacing` could trigger the back texture instead of or in addition to rotation flip.
+
+7. **Finger collection by parity** - Fingers are now collected by `sideIndex % 2` parity rather than exact match. Toe collection in the leg strategy (Phase 4) should use the same pattern.
 
 ---
 
@@ -27,7 +45,7 @@
 | 1.2 | Add `SetPartPose` overload or update signature to accept yaw and roll | NOT STARTED | File: `CoreGameEngine\Animation\AnimationPose.cs`. Update `SetPartPose(...)` to pass yaw/roll through. Keep backward compatible with defaults. |
 | 1.3 | Update `BlendWith` to interpolate yaw and roll | NOT STARTED | File: `CoreGameEngine\Animation\AnimationPose.cs`. Blend yaw and roll the same way rotation and pitch are blended. |
 | 1.4 | Update `JointPoseApplier.Apply(...)` to pass yaw/roll through to `AppliedPose` | NOT STARTED | File: `GraphicsEngine\Rendering\Animation\JointPoseApplier.cs`. `AppliedPose` needs yaw/roll fields. Propagate from `PartPose` through hierarchy accumulation. |
-| 1.5 | Update `AppliedPose` struct/class to include `AnimYaw` and `AnimRoll` fields | NOT STARTED | Find `AppliedPose` definition and add fields. |
+| 1.5 | Update `AppliedPose` struct/class to include `AnimYaw` and `AnimRoll` fields | NOT STARTED | Current: `AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false)`. Add `AnimYaw` and `AnimRoll` with defaults of 0. Defined in `JointPoseApplier.cs`. |
 | 1.6 | Update `CreatureLimbRenderer.Draw(...)` to read yaw/roll from applied poses (no-op for now, just plumbed through) | NOT STARTED | File: `GraphicsEngine\Rendering\CreatureLimbRenderer.cs`. Read the new fields but don't change rendering yet. |
 | 1.7 | Build and verify all existing tests pass, no visual regression | NOT STARTED | All defaults are 0, so nothing should change visually. |
 
@@ -42,7 +60,7 @@
 | 2.1 | Add `MinYawRadians`, `MaxYawRadians`, `MinPitchRadians`, `MaxPitchRadians`, `MinRollRadians`, `MaxRollRadians` to `JointConstraint` | NOT STARTED | File: `CoreGameEngine\Animation\JointConstraint.cs`. Defaults should be unconstrained (`float.MinValue` / `float.MaxValue`) for backward compat. |
 | 2.2 | Add `ClampYaw(float)`, `ClampPitch(float)`, `ClampRoll(float)` methods | NOT STARTED | Mirror existing `Clamp(float rotation)` pattern. |
 | 2.3 | Update `HumanoidDefaults` with confirmed default constraint values | NOT STARTED | Torso yaw: +/-45 deg, roll: +/-30 deg. Head yaw: +/-90 deg, roll: +/-30 deg, pitch: +/-45 deg. Convert to radians. |
-| 2.4 | Update `JointPoseApplier.Apply(...)` to clamp yaw and roll using the new constraint methods | NOT STARTED | Currently only calls `constraint.Clamp(totalRotation)`. Add yaw/roll clamping alongside. |
+| 2.4 | Update `JointPoseApplier.Apply(...)` to clamp yaw and roll using the new constraint methods | NOT STARTED | Currently clamps LOCAL rotation only via `constraint.Clamp(poseRotation)` before adding parent rotation. Follow same local-only pattern for yaw and roll clamping. |
 | 2.5 | Build and verify no regression | NOT STARTED | New constraints have permissive defaults so existing behaviour unchanged. |
 
 ---
@@ -70,12 +88,12 @@
 |---|---|---|---|
 | 4.1 | Define `LegChainTypes` constant array: `[UpperLeg, LowerLeg, Foot, Toe]` | NOT STARTED | In `LegForeshorteningStrategy`. Mirror `ArmChainTypes`. |
 | 4.2 | Compute `hipOffset` per side as the leg projection anchor (equivalent to `shoulderOffset` for arms) | NOT STARTED | Hip position comes from layout. The torso covers legs at rest, so hip offset is where the leg chain originates. |
-| 4.3 | Implement `LegForeshorteningStrategy` with chain collapse toward hip | NOT STARTED | Mirror arm logic: `projScale = sin(elevation)`, directional projection via `chainDir`, lateral toe spread via `perpDir`. |
+| 4.3 | Implement `LegForeshorteningStrategy` with chain collapse toward hip | NOT STARTED | Mirror arm logic: `projScale = |sin(elevation)|`, `foreshortPitch = |PI/2 - |elevation||`, full [-PI, PI] elevation range, `depthSign` for back-facing, `isBackFacing` flag. Directional projection via `chainDir`, lateral toe spread via `perpDir`. |
 | 4.4 | Add "torso covers legs" logic (equivalent to shoulder cap for arms) | NOT STARTED | Torso draw order should cover leg roots when legs are at rest (foreshortened down). Similar to shoulder cap at 80% height. |
 | 4.5 | Update `CreatureBodyLayout` leg rest positions to reflect "pointing down" default | NOT STARTED | File: `GraphicsEngine\Rendering\Layout\CreatureBodyLayout.cs`. Legs at rest should be positioned as fully foreshortened under the torso. |
 | 4.6 | Register `LegForeshorteningStrategy` in the humanoid body plan | NOT STARTED | Add to strategy list alongside arm strategy. |
 | 4.7 | Create test animation with leg lift/kick to verify foreshortening | NOT STARTED | Visual verification: leg extending outward should unforeshorten smoothly. |
-| 4.8 | Verify toe spread rotates perpendicular to leg chain direction | NOT STARTED | Toes should fan across foot width and rotate with leg direction changes. |
+| 4.8 | Verify toe spread rotates perpendicular to leg chain direction | NOT STARTED | Toes should fan across foot width and rotate with leg direction changes. Use parity-based collection (`sideIndex % 2`) matching the finger pattern from arm strategy. |
 
 ---
 
