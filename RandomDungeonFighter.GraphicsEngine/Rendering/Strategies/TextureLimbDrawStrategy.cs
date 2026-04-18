@@ -18,6 +18,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
 {
     private readonly DebugLimbDrawStrategy _fallback;
     private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _textureCache = new();
+    private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _backTextureCache = new();
 
     private string _currentSpeciesId = string.Empty;
 
@@ -49,11 +50,18 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         foreach (var pt in partTypes)
         {
             var key = (speciesId, pt);
-            if (_textureCache.ContainsKey(key))
-                continue;
+            if (!_textureCache.ContainsKey(key))
+            {
+                var path = $"Images/Creatures/{speciesId}/Limbs/{pt}";
+                _textureCache[key] = loadTexture(path);
+            }
 
-            var path = $"Images/Creatures/{speciesId}/Limbs/{pt}";
-            _textureCache[key] = loadTexture(path);
+            // Back variant for crossfade blending.
+            if (!_backTextureCache.ContainsKey(key))
+            {
+                var backPath = $"Images/Creatures/{speciesId}/Limbs/{pt}_Back";
+                _backTextureCache[key] = loadTexture(backPath);
+            }
         }
 
         // Organ textures.
@@ -83,7 +91,8 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     }
 
     public void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f)
     {
         var texture = ResolveTexture(entry.Part);
         if (texture == null)
@@ -92,21 +101,34 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
             return;
         }
 
-        int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
-        var tint = Color.White with { A = (byte)alpha };
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
-
         var destRect = new Rectangle(
             (int)screenPos.X, (int)screenPos.Y,
             (int)Math.Max(pixelWidth, 2f), (int)Math.Max(pixelHeight, 2f));
 
-        var origin = new Vector2(texture.Width / 2f, texture.Height / 2f);
+        float crossfade = ComputeCrossfadeAlpha(animPitch, animYaw);
+        var backTexture = crossfade > 0f ? ResolveBackTexture(entry.Part) : null;
 
-        sb.Draw(texture, destRect, null, tint, totalRotation, origin, effects, 0f);
+        // Front texture: full alpha when no crossfade, fades out during crossfade.
+        float frontAlpha = backTexture != null ? 1f - crossfade : 1f;
+        int frontA = (int)(255 * Math.Clamp(transparency * frontAlpha, 0f, 1f));
+        var frontTint = Color.White with { A = (byte)frontA };
+        var frontOrigin = new Vector2(texture.Width / 2f, texture.Height / 2f);
+        sb.Draw(texture, destRect, null, frontTint, totalRotation, frontOrigin, effects, 0f);
+
+        // Back texture: fades in during crossfade.
+        if (backTexture != null && crossfade > 0f)
+        {
+            int backA = (int)(255 * Math.Clamp(transparency * crossfade, 0f, 1f));
+            var backTint = Color.White with { A = (byte)backA };
+            var backOrigin = new Vector2(backTexture.Width / 2f, backTexture.Height / 2f);
+            sb.Draw(backTexture, destRect, null, backTint, totalRotation, backOrigin, effects, 0f);
+        }
     }
 
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f)
     {
         var texture = ResolveTexture(entry.Part);
         if (texture == null)
@@ -167,5 +189,40 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         }
 
         return null;
+    }
+
+    private Texture2D? ResolveBackTexture(BodyPartComponent part)
+    {
+        if (!string.IsNullOrEmpty(_currentSpeciesId))
+        {
+            var key = (_currentSpeciesId, part.PartType);
+            if (_backTextureCache.TryGetValue(key, out var cached))
+                return cached;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Computes the crossfade blend alpha from pitch and yaw angles.
+    /// Returns 0 when the part is front-facing, ramps to 1 as the part
+    /// rotates past the crossfade threshold.
+    ///
+    /// Crossfade range: starts at 60 degrees (1.047 rad), completes at 90 degrees (PI/2).
+    /// Uses the maximum of |pitch| and |yaw| as the blend driver.
+    /// </summary>
+    private static float ComputeCrossfadeAlpha(float animPitch, float animYaw)
+    {
+        const float FadeStartRad = 1.047f;  // ~60 degrees
+        const float FadeEndRad = MathF.PI / 2f; // 90 degrees
+        const float FadeRange = FadeEndRad - FadeStartRad;
+
+        float blendAngle = Math.Max(MathF.Abs(animPitch), MathF.Abs(animYaw));
+        if (blendAngle <= FadeStartRad)
+            return 0f;
+        if (blendAngle >= FadeEndRad)
+            return 1f;
+
+        return (blendAngle - FadeStartRad) / FadeRange;
     }
 }

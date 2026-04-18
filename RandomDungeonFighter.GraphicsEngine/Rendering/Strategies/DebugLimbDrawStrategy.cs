@@ -48,7 +48,8 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     public void SetFont(SpriteFont? font) => _font = font;
 
     public void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f)
     {
         int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
         var fill = GetPartFill(entry.Part.PartType) with { A = (byte)alpha };
@@ -126,7 +127,8 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         or BodyPartType.Hand or BodyPartType.Finger;
 
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency)
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f)
     {
         int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
         var fill = GetOrganColor(entry.Part.PartType) with { A = (byte)alpha };

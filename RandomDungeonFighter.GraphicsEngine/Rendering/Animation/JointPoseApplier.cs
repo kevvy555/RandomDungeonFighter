@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
@@ -25,7 +27,25 @@ public sealed class JointPoseApplier
     /// The result of applying a pose to a single layout entry.
     /// These values are combined with the rest offset and facing angle at draw time.
     /// </summary>
-    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false);
+    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false, float AnimYaw = 0f, float AnimRoll = 0f);
+
+    private readonly IReadOnlyList<IForeshorteningStrategy> _strategies;
+
+    /// <summary>
+    /// Creates a pose applier with the foreshortening strategies for the given body plan.
+    /// </summary>
+    public JointPoseApplier(BodyPlan bodyPlan = BodyPlan.Humanoid)
+    {
+        _strategies = ForeshorteningStrategyFactory.Create(bodyPlan);
+    }
+
+    /// <summary>
+    /// Creates a pose applier with an explicit set of foreshortening strategies.
+    /// </summary>
+    public JointPoseApplier(IReadOnlyList<IForeshorteningStrategy> strategies)
+    {
+        _strategies = strategies ?? Array.Empty<IForeshorteningStrategy>();
+    }
 
     /// <summary>
     /// Applies the given animation pose to a list of layout entries, returning
@@ -71,6 +91,8 @@ public sealed class JointPoseApplier
             float poseOffsetX = 0f;
             float poseOffsetY = 0f;
             float posePitch = 0f;
+            float poseYaw = 0f;
+            float poseRoll = 0f;
 
             if (!pose.TryGetPartPose(entry.Part.PartType, entry.SideIndex, out var partPose))
             {
@@ -82,6 +104,8 @@ public sealed class JointPoseApplier
             poseOffsetX  = partPose.OffsetX;
             poseOffsetY  = partPose.OffsetY;
             posePitch    = partPose.PitchRadians;
+            poseYaw      = partPose.YawRadians;
+            poseRoll     = partPose.RollRadians;
 
             // Find parent's accumulated transform (if any).
             // Multi-instance parts (Toe under Foot, Finger under Hand) share the same parent limb
@@ -182,161 +206,24 @@ public sealed class JointPoseApplier
                 && constraints.TryGetValue(entry.Part.PartType, out var constraint))
             {
                 poseRotation = constraint.Clamp(poseRotation);
+                poseYaw = constraint.ClampYaw(poseYaw);
+                posePitch = constraint.ClampPitch(posePitch);
+                poseRoll = constraint.ClampRoll(poseRoll);
             }
 
             // Total rotation: parent rotation cascades + clamped own rotation
             float totalRotation = parentAccumulatedRotation + poseRotation;
 
-            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians);
+            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians, AnimYaw: poseYaw, AnimRoll: poseRoll);
         }
 
-        // Post-process arm chains: unified elevation projection.
-        PostProcessArmElevation(result, entryLookup);
+        // Post-process: run all foreshortening strategies.
+        foreach (var strategy in _strategies)
+        {
+            strategy.PostProcess(result, entryLookup);
+        }
 
         return result;
-    }
-
-    // ── Arm elevation projection ─────────────────────────────────────────
-
-    /// <summary>
-    /// Arm chain part types in parent-to-child order.
-    /// </summary>
-    private static readonly BodyPartType[] ArmChainTypes =
-    [
-        BodyPartType.UpperArm,
-        BodyPartType.LowerArm,
-        BodyPartType.Hand,
-        BodyPartType.Finger
-    ];
-
-    /// <summary>
-    /// Reprojects arm chain parts using a unified elevation model.
-    /// One elevation angle per arm (UpperArm <see cref="AppliedPose.AnimPitch"/> after hierarchy)
-    /// controls position collapse toward the shoulder and visible height
-    /// (stored as <see cref="AppliedPose.AnimPitch"/> for the renderer).
-    ///
-    /// Convention (radians):
-    ///   0 — arm toward floor / collapsed; ±π/2 — horizontal in front (+) or behind (−); ±π — toward ceiling / collapsed.
-    /// Negative elevation mirrors extension (chain projects opposite the forward half-space) so debug
-    /// pitch-down and future clips can show limbs reaching through the back instead of clamping to "down."
-    /// </summary>
-    private static void PostProcessArmElevation(
-        Dictionary<(BodyPartType, int), AppliedPose> result,
-        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
-    {
-        // Collect all UpperArm side indexes.
-        var upperArmKeys = new List<(BodyPartType, int)>();
-        foreach (var key in result.Keys)
-        {
-            if (key.Item1 == BodyPartType.UpperArm)
-                upperArmKeys.Add(key);
-        }
-
-        foreach (var uaKey in upperArmKeys)
-        {
-            int sideIndex = uaKey.Item2;
-
-            if (!result.TryGetValue(uaKey, out var uaPose))
-                continue;
-            if (!entryLookup.TryGetValue(uaKey, out var uaEntry))
-                continue;
-
-            // Elevation is driven exclusively by AnimPitch.
-            // AnimRotation controls compass direction (which way the arm points in the plane)
-            // and must never affect how extended/foreshortened the arm is — those are
-            // orthogonal degrees of freedom.
-            float elevation = uaPose.AnimPitch;
-            elevation = Math.Clamp(elevation, -MathF.PI, MathF.PI);
-
-            // |sin| gives full extension at ±π/2 (horizontal front / horizontal back); 0 at 0 and ±π.
-            float projScale = MathF.Abs(MathF.Sin(elevation));
-            // foreshortPitch drives renderer height scaling via cos(pitch).
-            // Mirrors symmetrically through horizontal (|elevation| = π/2):
-            //   0 → π/2 (floor, fully collapsed), π/2 → 0 (horizontal, full height), π → π/2 (ceiling, fully collapsed).
-            // Formula: |π/2 - |elevation|| is correct for the full [−π, π] range.
-            float foreshortPitch = MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
-
-            // Forward half-space (+elevation): extend along chainDir. Behind (−elevation): opposite depth.
-            float depthSign = elevation < 0f ? -1f : 1f;
-            bool isBackFacing = elevation < 0f;
-
-            // Shoulder point: top of the UpperArm at rest (attachment to torso).
-            var shoulderOffset = uaEntry.RestOffset - new Vector2(0f, uaEntry.NormSize.Y * 0.5f);
-
-            // Direction the arm extends when raised: follows the rotation vector.
-            float rot = uaPose.AnimRotation;
-            var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
-
-            // Perpendicular to the chain direction — used to preserve lateral spread (e.g. finger positions).
-            var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
-
-            // Reproject each arm chain part for this side.
-            // Fingers use higher sideIndexes for extra fingers on the same hand (e.g. 0,2,4 = left;
-            // 1,3,5 = right), so they must be collected by side parity rather than exact sideIndex match.
-            foreach (var partType in ArmChainTypes)
-            {
-                // Build the list of keys to reproject for this chain segment.
-                // For non-finger parts there is always exactly one entry per side.
-                // For fingers, collect every entry whose sideIndex parity matches this arm's side.
-                IEnumerable<(BodyPartType, int)> partKeys;
-                if (partType == BodyPartType.Finger)
-                {
-                    int sideParity = sideIndex % 2;
-                    var fingerKeys = new List<(BodyPartType, int)>();
-                    foreach (var k in result.Keys)
-                    {
-                        if (k.Item1 == BodyPartType.Finger && k.Item2 % 2 == sideParity)
-                            fingerKeys.Add(k);
-                    }
-                    partKeys = fingerKeys;
-                }
-                else
-                {
-                    partKeys = [(partType, sideIndex)];
-                }
-
-                foreach (var partKey in partKeys)
-                {
-                    if (!result.TryGetValue(partKey, out var partPose))
-                        continue;
-                    if (!entryLookup.TryGetValue(partKey, out var partEntry))
-                        continue;
-
-                    // Along-chain distance: use only the Y component (downward along the arm at rest).
-                    // Using the full vector magnitude would inflate the distance for parts with lateral
-                    // offsets (e.g. fingers spread across the hand), causing them to scatter when
-                    // the arm rotates because each gets a different effective chain length.
-                    float yDist = partEntry.RestOffset.Y - shoulderOffset.Y;
-
-                    // Lateral offset from the upper arm centre (e.g. inboard alignment, finger spread).
-                    // Carried perpendicular to the arm direction so it rotates with the arm correctly
-                    // rather than always being applied as a flat horizontal correction.
-                    float lateralOffset = partEntry.RestOffset.X - uaEntry.RestOffset.X;
-
-                    // Projected position along the arm axis + perpendicular lateral spread.
-                    var projectedOffset = shoulderOffset
-                                          + chainDir * (yDist * projScale * depthSign)
-                                          + perpDir * lateralOffset;
-
-                    // The animation offset = projected position minus rest position
-                    // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)
-                    var newAnimOffset = projectedOffset - partEntry.RestOffset;
-
-                    result[partKey] = new AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch, isBackFacing);
-                }
-            }
-
-            // Shoulder cap: stays at rest position, inverse foreshortening.
-            // At rest (elevation=0) shoulder is fully visible (pitch=0).
-            // Capped at arccos(0.8) so the shoulder never shrinks below 80% of its height.
-            const float MaxShoulderPitch = 0.6435f; // arccos(0.8) ≈ 0.6435 rad
-            var shoulderKey = (BodyPartType.Shoulder, sideIndex);
-            if (result.TryGetValue(shoulderKey, out var shPose))
-            {
-                float shoulderPitch = MathF.Min(MathF.Abs(elevation), MaxShoulderPitch);
-                result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch, isBackFacing);
-            }
-        }
     }
 
     /// <summary>

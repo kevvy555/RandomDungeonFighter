@@ -29,6 +29,36 @@ public sealed record JointConstraint
     public float RestRotationRadians { get; init; } = 0f;
 
     /// <summary>
+    /// Minimum yaw angle in radians (left/right turn).
+    /// </summary>
+    public float MinYawRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum yaw angle in radians (left/right turn).
+    /// </summary>
+    public float MaxYawRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Minimum pitch angle in radians (forward/backward tilt).
+    /// </summary>
+    public float MinPitchRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum pitch angle in radians (forward/backward tilt).
+    /// </summary>
+    public float MaxPitchRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Minimum roll angle in radians (side-to-side tilt).
+    /// </summary>
+    public float MinRollRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum roll angle in radians (side-to-side tilt).
+    /// </summary>
+    public float MaxRollRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
     /// Clamps the given rotation value to the constraint limits.
     /// </summary>
     /// <param name="rotation">The rotation value to clamp.</param>
@@ -39,18 +69,63 @@ public sealed record JointConstraint
     }
 
     /// <summary>
+    /// Clamps the given yaw value to the constraint limits.
+    /// </summary>
+    public float ClampYaw(float yaw)
+    {
+        return Math.Clamp(yaw, MinYawRadians, MaxYawRadians);
+    }
+
+    /// <summary>
+    /// Clamps the given pitch value to the constraint limits.
+    /// </summary>
+    public float ClampPitch(float pitch)
+    {
+        return Math.Clamp(pitch, MinPitchRadians, MaxPitchRadians);
+    }
+
+    /// <summary>
+    /// Clamps the given roll value to the constraint limits.
+    /// </summary>
+    public float ClampRoll(float roll)
+    {
+        return Math.Clamp(roll, MinRollRadians, MaxRollRadians);
+    }
+
+    /// <summary>
     /// Returns the default humanoid joint constraints.
     /// These are typical ranges for human-like anatomy.
     /// </summary>
     public static IReadOnlyDictionary<BodyPartType, JointConstraint> HumanoidDefaults { get; } = new Dictionary<BodyPartType, JointConstraint>
     {
+        // Torso: Can twist and lean moderately
+        [BodyPartType.Torso] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians = MathF.PI,
+            RestRotationRadians = 0f,
+            MinYawRadians = -MathF.PI / 4f,       // -45° (twist left)
+            MaxYawRadians = MathF.PI / 4f,        // +45° (twist right)
+            MinPitchRadians = -MathF.PI / 3f,     // -60° (bend backward)
+            MaxPitchRadians = MathF.PI / 3f,      // +60° (bend forward)
+            MinRollRadians = -MathF.PI / 6f,      // -30° (lean left)
+            MaxRollRadians = MathF.PI / 6f        // +30° (lean right)
+        },
+
         // Head: Can rotate approximately ±90° (looking left/right)
         [BodyPartType.Head] = new JointConstraint
         {
             JointType = JointType.BallSocket,
             MinRotationRadians = -MathF.PI / 2f,  // -90°
             MaxRotationRadians = MathF.PI / 2f,   // +90°
-            RestRotationRadians = 0f
+            RestRotationRadians = 0f,
+            MinYawRadians = -MathF.PI / 2f,       // -90° (look left)
+            MaxYawRadians = MathF.PI / 2f,        // +90° (look right)
+            MinPitchRadians = -MathF.PI / 4f,     // -45° (nod up)
+            MaxPitchRadians = MathF.PI / 4f,      // +45° (nod down)
+            MinRollRadians = -MathF.PI / 6f,      // -30° (tilt left)
+            MaxRollRadians = MathF.PI / 6f        // +30° (tilt right)
         },
 
         // Upper arm (shoulder): Ball socket, wide range of motion
@@ -95,7 +170,9 @@ public sealed record JointConstraint
             JointType = JointType.BallSocket,
             MinRotationRadians = -1.57f,          // -90° (back)
             MaxRotationRadians = 2.0f,            // ~115° (forward)
-            RestRotationRadians = 0f
+            RestRotationRadians = 0f,
+            MinPitchRadians = -MathF.PI,          // Full range behind (kick backward)
+            MaxPitchRadians = MathF.PI,           // Full range forward (kick forward)
         },
 
         // Lower leg (knee): Hinge joint, bends backward

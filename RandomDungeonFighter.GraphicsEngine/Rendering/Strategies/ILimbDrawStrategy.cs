@@ -23,14 +23,18 @@ public interface ILimbDrawStrategy
     /// <param name="pixelHeight">Height of this part in screen pixels.</param>
     /// <param name="totalRotation">Combined rotation (facing + animation) in radians.</param>
     /// <param name="transparency">Alpha multiplier: 1.0 = fully opaque, 0.5 = semi-transparent.</param>
+    /// <param name="animPitch">Pitch angle in radians for crossfade blending (0 = front-facing).</param>
+    /// <param name="animYaw">Yaw angle in radians for crossfade blending (0 = front-facing).</param>
     void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency);
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f);
 
     /// <summary>
     /// Draws an internal organ.
     /// </summary>
     void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
-        float pixelWidth, float pixelHeight, float totalRotation, float transparency);
+        float pixelWidth, float pixelHeight, float totalRotation, float transparency,
+        float animPitch = 0f, float animYaw = 0f);
 
     /// <summary>
     /// Draws an equipment overlay on a limb.

@@ -295,11 +295,15 @@ public sealed class CreatureLimbRenderer
             var animOffset = Vector2.Zero;
             float animRotation = 0f;
             float animPitch = 0f;
+            float animYaw = 0f;
+            float animRoll = 0f;
             if (appliedPoses.TryGetValue(key, out var applied))
             {
                 animOffset = applied.AnimOffset;
                 animRotation = applied.AnimRotation;
                 animPitch = applied.AnimPitch;
+                animYaw = applied.AnimYaw;
+                animRoll = applied.AnimRoll;
             }
 
             // Final screen position.
@@ -335,11 +339,11 @@ public sealed class CreatureLimbRenderer
 
             if (entry.IsOrgan)
             {
-                strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency);
+                strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw);
             }
             else
             {
-                strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency);
+                strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw);
 
                 // Equipment overlays.
                 if (entry.Part.WornItems.Count > 0)

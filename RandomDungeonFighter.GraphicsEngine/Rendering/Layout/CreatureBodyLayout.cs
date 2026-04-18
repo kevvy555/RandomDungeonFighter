@@ -155,9 +155,9 @@ public sealed class CreatureBodyLayout
         float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.UpperLeg,
-            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH);
+            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH, normH);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.UpperLeg,
-            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH);
+            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH, normH);
 
         return 0f; // Return torso center since legs are now positioned there
     }
@@ -182,9 +182,9 @@ public sealed class CreatureBodyLayout
         float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.LowerLeg,
-            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH);
+            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH, normH);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.LowerLeg,
-            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH);
+            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH, normH);
 
         return 0f; // Return torso center since legs are now positioned there
     }
@@ -284,6 +284,7 @@ public sealed class CreatureBodyLayout
                     Part = myToes[i],
                     RestOffset = new Vector2(tx, toeCentreY),
                     NormSize = new Vector2(toeNormThk, toeNormLen),
+                    NormHeight = (float)myToes[i].Height / torsoW,
                     DrawOrder = DrawOrderToe,
                     ParentPartType = BodyPartType.Foot,
                     SideIndex = myToes[i].SideIndex,
@@ -861,7 +862,8 @@ public sealed class CreatureBodyLayout
         float centreX, float centreY,
         int drawOrder,
         BodyPartType parentType,
-        float normSizeH = -1f)
+        float normSizeH = -1f,
+        float normHeight = 0f)
     {
         for (int i = 0; i < parts.Count; i++)
         {
@@ -879,6 +881,7 @@ public sealed class CreatureBodyLayout
                 Part = part,
                 RestOffset = new Vector2(x, centreY),
                 NormSize = new Vector2(normW, renderH),
+                NormHeight = normHeight > 0f ? normHeight : (float)part.Height / torsoW,
                 DrawOrder = drawOrder,
                 ParentPartType = parentType,
                 SideIndex = part.SideIndex,
@@ -913,6 +916,7 @@ public sealed class CreatureBodyLayout
                 Part = part,
                 RestOffset = new Vector2(x, centreY),
                 NormSize = new Vector2(normW, normD), // Width x Depth for foot rendering
+                NormHeight = (float)part.Height / torsoW,
                 DrawOrder = drawOrder,
                 ParentPartType = parentType,
                 SideIndex = part.SideIndex,
