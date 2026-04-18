@@ -12,6 +12,7 @@
   <Project Path="RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" Id="054601a4-5d11-464f-9192-5b8cdaf552cc" />
   <Project Path="RandomDungeonFighter.DAL.Tests/RandomDungeonFighter.DAL.Tests.csproj" />
   <Project Path="RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
+  <Project Path="RandomDungeonFighter.GraphicsEngine.Tests/RandomDungeonFighter.GraphicsEngine.Tests.csproj" />
   <Project Path="RandomDungeonFighter.GraphicsEngine/RandomDungeonFighter.GraphicsEngine.csproj" Id="08dbe74b-d367-4c8d-8c7d-c87fa918355c" />
   <Project Path="RandomDungeonFighter.ServiceLayer.Tests/RandomDungeonFighter.ServiceLayer.Tests.csproj" />
   <Project Path="RandomDungeonFighter.ServiceLayer/RandomDungeonFighter.ServiceLayer.csproj" />
