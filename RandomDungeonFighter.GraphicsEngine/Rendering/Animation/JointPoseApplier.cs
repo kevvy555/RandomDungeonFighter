@@ -173,15 +173,19 @@ public sealed class JointPoseApplier
             // Total animation offset: parent offset cascades + pivot displacement + own offset
             var totalOffset = parentAccumulatedOffset + pivotDisplacement + new Vector2(poseOffsetX, poseOffsetY);
 
-            // Total rotation: parent rotation cascades + own rotation
-            float totalRotation = parentAccumulatedRotation + poseRotation;
-
-            // Clamp to joint constraint limits when available (GAP-01).
+            // Clamp the LOCAL rotation only (relative to parent) so constraints represent
+            // anatomical joint limits, not world-space orientation. Applying the clamp to the
+            // accumulated rotation would prevent child parts from following their parent when
+            // the parent rotates in the unconstrained direction (e.g. elbow limit of -6° would
+            // stop the lower arm rotating left as soon as the upper arm passed -6° world-space).
             if (constraints is not null
                 && constraints.TryGetValue(entry.Part.PartType, out var constraint))
             {
-                totalRotation = constraint.Clamp(totalRotation);
+                poseRotation = constraint.Clamp(poseRotation);
             }
+
+            // Total rotation: parent rotation cascades + clamped own rotation
+            float totalRotation = parentAccumulatedRotation + poseRotation;
 
             result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians);
         }
