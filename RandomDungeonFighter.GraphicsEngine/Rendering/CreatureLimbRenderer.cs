@@ -342,6 +342,12 @@ public sealed class CreatureLimbRenderer
 
             float totalRotation = facingAngle + animRotation;
 
+            // When an arm-chain part foreshortens behind the body, rotate the texture 180°
+            // so fingers/hand appear to point backwards rather than still facing forward.
+            bool isBackFacing = appliedPoses.TryGetValue(key, out var ap) && ap.IsBackFacing;
+            if (isBackFacing && !entry.IsOrgan)
+                totalRotation += MathF.PI;
+
             if (entry.IsOrgan)
             {
                 strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency);

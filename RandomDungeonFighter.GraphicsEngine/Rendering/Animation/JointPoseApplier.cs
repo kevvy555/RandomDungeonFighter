@@ -25,7 +25,7 @@ public sealed class JointPoseApplier
     /// The result of applying a pose to a single layout entry.
     /// These values are combined with the rest offset and facing angle at draw time.
     /// </summary>
-    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch);
+    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false);
 
     /// <summary>
     /// Applies the given animation pose to a list of layout entries, returning
@@ -258,6 +258,7 @@ public sealed class JointPoseApplier
 
             // Forward half-space (+elevation): extend along chainDir. Behind (−elevation): opposite depth.
             float depthSign = elevation < 0f ? -1f : 1f;
+            bool isBackFacing = elevation < 0f;
 
             // Shoulder point: top of the UpperArm at rest (attachment to torso).
             var shoulderOffset = uaEntry.RestOffset - new Vector2(0f, uaEntry.NormSize.Y * 0.5f);
@@ -266,37 +267,63 @@ public sealed class JointPoseApplier
             float rot = uaPose.AnimRotation;
             var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
 
+            // Perpendicular to the chain direction — used to preserve lateral spread (e.g. finger positions).
+            var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
+
             // Reproject each arm chain part for this side.
+            // Fingers use higher sideIndexes for extra fingers on the same hand (e.g. 0,2,4 = left;
+            // 1,3,5 = right), so they must be collected by side parity rather than exact sideIndex match.
             foreach (var partType in ArmChainTypes)
             {
-                var partKey = (partType, sideIndex);
-                if (!result.TryGetValue(partKey, out var partPose))
-                    continue;
-                if (!entryLookup.TryGetValue(partKey, out var partEntry))
-                    continue;
+                // Build the list of keys to reproject for this chain segment.
+                // For non-finger parts there is always exactly one entry per side.
+                // For fingers, collect every entry whose sideIndex parity matches this arm's side.
+                IEnumerable<(BodyPartType, int)> partKeys;
+                if (partType == BodyPartType.Finger)
+                {
+                    int sideParity = sideIndex % 2;
+                    var fingerKeys = new List<(BodyPartType, int)>();
+                    foreach (var k in result.Keys)
+                    {
+                        if (k.Item1 == BodyPartType.Finger && k.Item2 % 2 == sideParity)
+                            fingerKeys.Add(k);
+                    }
+                    partKeys = fingerKeys;
+                }
+                else
+                {
+                    partKeys = [(partType, sideIndex)];
+                }
 
-                // Along-chain distance: use only the Y component (downward along the arm at rest).
-                // Using the full vector magnitude would inflate the distance for parts with lateral
-                // offsets (e.g. fingers spread across the hand), causing them to scatter when
-                // the arm rotates because each gets a different effective chain length.
-                float yDist = partEntry.RestOffset.Y - shoulderOffset.Y;
+                foreach (var partKey in partKeys)
+                {
+                    if (!result.TryGetValue(partKey, out var partPose))
+                        continue;
+                    if (!entryLookup.TryGetValue(partKey, out var partEntry))
+                        continue;
 
-                // Lateral offset from the upper arm centre (e.g. inboard alignment, finger spread).
-                // Carried perpendicular to the arm direction so it rotates correctly with the arm
-                // rather than always being applied as a flat horizontal correction.
-                float lateralOffset = partEntry.RestOffset.X - uaEntry.RestOffset.X;
-                var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
+                    // Along-chain distance: use only the Y component (downward along the arm at rest).
+                    // Using the full vector magnitude would inflate the distance for parts with lateral
+                    // offsets (e.g. fingers spread across the hand), causing them to scatter when
+                    // the arm rotates because each gets a different effective chain length.
+                    float yDist = partEntry.RestOffset.Y - shoulderOffset.Y;
 
-                // Projected position along the arm axis + perpendicular lateral spread.
-                var projectedOffset = shoulderOffset
-                                      + chainDir * (yDist * projScale * depthSign)
-                                      + perpDir * lateralOffset;
+                    // Lateral offset from the upper arm centre (e.g. inboard alignment, finger spread).
+                    // Carried perpendicular to the arm direction so it rotates with the arm correctly
+                    // rather than always being applied as a flat horizontal correction.
+                    float lateralOffset = partEntry.RestOffset.X - uaEntry.RestOffset.X;
 
-                // The animation offset = projected position minus rest position
-                // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)
-                var newAnimOffset = projectedOffset - partEntry.RestOffset;
+                    // Projected position along the arm axis + perpendicular lateral spread.
+                    var projectedOffset = shoulderOffset
+                                          + chainDir * (yDist * projScale * depthSign)
+                                          + perpDir * lateralOffset;
 
-                result[partKey] = new AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch);
+                    // The animation offset = projected position minus rest position
+                    // (renderer adds RestOffset + AnimOffset, so AnimOffset = projected - rest)
+                    var newAnimOffset = projectedOffset - partEntry.RestOffset;
+
+                    result[partKey] = new AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch, isBackFacing);
+                }
             }
 
             // Shoulder cap: stays at rest position, inverse foreshortening.
@@ -307,7 +334,7 @@ public sealed class JointPoseApplier
             if (result.TryGetValue(shoulderKey, out var shPose))
             {
                 float shoulderPitch = MathF.Min(MathF.Abs(elevation), MaxShoulderPitch);
-                result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch);
+                result[shoulderKey] = new AppliedPose(shPose.AnimOffset, shPose.AnimRotation, shoulderPitch, isBackFacing);
             }
         }
     }
