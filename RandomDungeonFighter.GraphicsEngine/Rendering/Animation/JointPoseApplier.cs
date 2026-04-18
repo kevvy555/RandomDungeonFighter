@@ -235,10 +235,11 @@ public sealed class JointPoseApplier
             if (!entryLookup.TryGetValue(uaKey, out var uaEntry))
                 continue;
 
-            // Compute elevation: how far the arm is raised into the camera plane.
-            // |rotation| = how far the arm swings from hanging straight down.
-            // AnimPitch from the animation = explicit elevation modifier (e.g., during attacks).
-            float elevation = MathF.Abs(uaPose.AnimRotation) + uaPose.AnimPitch;
+            // Elevation is driven exclusively by AnimPitch.
+            // AnimRotation controls compass direction (which way the arm points in the plane)
+            // and must never affect how extended/foreshortened the arm is — those are
+            // orthogonal degrees of freedom.
+            float elevation = uaPose.AnimPitch;
             elevation = Math.Clamp(elevation, 0f, MathF.PI);
 
             float projScale = MathF.Sin(elevation);
