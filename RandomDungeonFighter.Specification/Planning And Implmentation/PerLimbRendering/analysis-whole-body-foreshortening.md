@@ -1,5 +1,45 @@
 # Whole-Body Foreshortening Analysis
 
+> **Revision 3** - All design questions resolved. Plan finalised pending arm bug fixes.
+
+---
+
+## 0. Design Decisions (Confirmed)
+
+| Decision | Answer |
+|---|---|
+| **Terminology** | Adopt **Yaw, Pitch, Roll** as the standard terms. All body parts *can* have all three, but initially only Head, Torso, Legs, and Whole Body will use all three. Arms follow the torso passively. |
+| **Pose data model** | `PartPose` will be extended with `YawRadians` and `RollRadians` fields (default 0, backward compatible). |
+| **Front/back textures** | New textures exist for back-of-head, back-of-torso, chest, face, and other angles. **Crossfade** is the chosen rendering approach. |
+| **Joint constraints** | Keep constraint system as-is. Constraints already exist for head (+/-90 deg) and can be adjusted per part. Full range comes from combining constrained joints (head turn + torso twist). |
+| **Leg rest position** | Legs at rest point straight down (fully foreshortened, like arms). Legs "unforeshorten" as they extend outward, mirroring how arms work from the shoulder. The torso covers the legs at rest, just as the shoulder covers the arm. |
+| **Limb group strategy** | Each limb family (arms, legs, torso, head) has its own strategy with its own logic. Strategies are configured per species. Adding a new creature type means adding/selecting different strategy groups. |
+| **Anchor shift** | Configurable per creature size/proportions. |
+| **Default pitch** | `pitch = 0` means current behaviour; existing animations unchanged. Same for yaw and roll defaults of 0. |
+| **Yaw/Roll constraints** | Confirmed starting values: Torso yaw +/-45 deg, torso roll +/-30 deg, head yaw +/-90 deg, head roll +/-30 deg, head pitch +/-45 deg. Tunable per creature. |
+| **Texture naming** | Convention-based naming in the asset pipeline (e.g., `_front`, `_back` suffixes or equivalent). |
+| **Whole-body rotation** | Whole Body is the existing global creature facing rotation. No limbs move - it is just the player turning to a new facing direction. Already implemented. Not a foreshortening concern. |
+| **Head feature repositioning** | Full curved surface projection for facial features during head yaw/pitch/roll. Will implement and evaluate visually. |
+| **Arm bug fix timing** | User will fix arm bugs first, then update this plan if anything changes. |
+
+### Bug-Fix-First Decision
+
+**User question:** Should existing arm foreshortening bugs be fixed before building other body part strategies?
+
+**Recommendation: Yes, fix arm bugs first.** Here is why:
+
+1. **Shared infrastructure** - While each limb family will have its own strategy class, they all share core infrastructure: the `JointPoseApplier` pipeline, the `AppliedPose` data flow, the renderer's pitch/yaw/roll scaling, and the crossfade draw logic. Bugs in this shared layer will affect every strategy.
+
+2. **The arm is the reference implementation** - When building leg/torso/head strategies, developers will pattern-match against the arm strategy. If the arm has known bugs, those patterns get copied into new code.
+
+3. **Strategy extraction is the first step anyway** - The first implementation task is extracting `PostProcessArmElevation` into an `IForeshorteningStrategy`. This refactor is the natural time to fix bugs in that code, before it becomes the template.
+
+4. **Some bugs may be in shared code** - If a bug is in the renderer's pitch scaling or in the pose applier's pivot accumulation, it affects all body parts regardless of strategy. Fixing it now means fixing it once.
+
+**Suggested approach:** Fix known arm bugs *during* the strategy extraction step. The arm strategy should be clean and correct before it serves as the pattern for legs, torso, and head.
+
+---
+
 ## 1. Current State Summary
 
 ### What Exists Today
@@ -140,85 +180,91 @@ Implementations:
 
 `JointPoseApplier` would hold a list of `IForeshorteningStrategy` instances and iterate them after the base pose application, replacing the current hardcoded `PostProcessArmElevation` call.
 
-### 3.3 New Pose Degrees of Freedom Needed
+### 3.3 Pose Degrees of Freedom: Yaw, Pitch, Roll (Confirmed)
 
 The current `PartPose` has four fields: `RotationRadians`, `OffsetX`, `OffsetY`, `PitchRadians`.
 
-For full-body motion, consider whether a **Yaw** component is needed:
+**Confirmed change:** Rename and extend to use standard **Yaw, Pitch, Roll** terminology. `PartPose` becomes:
 
-| DoF | Current Use | Needed For |
-|---|---|---|
-| Rotation | Compass-plane spin | Arm/leg swing direction, head turn |
-| Pitch | Elevation / foreshortening height | Arm raise, leg lift, body bend forward/backward |
-| **Yaw** (missing) | N/A | Torso twist, head turn (distinct from rotation), side lean |
+| Field | Meaning | Default | Notes |
+|---|---|---|---|
+| `YawRadians` | Left/right turn (replaces current ambiguous `RotationRadians` for head/torso) | 0 | Head turn, torso twist |
+| `PitchRadians` | Forward/backward tilt / elevation | 0 | Arm raise, leg lift, body bend forward/backward |
+| `RollRadians` | Side-to-side tilt / lean (new) | 0 | Body lean, head tilt |
+| `OffsetX` | Planar X displacement | 0 | Unchanged |
+| `OffsetY` | Planar Y displacement | 0 | Unchanged |
+| `RotationRadians` | Compass-plane spin (existing) | 0 | Arm/leg swing direction in the flat plane. Retained for limb chains. |
 
-Alternatively, "Yaw" for the torso/head could be encoded as their `RotationRadians` with the foreshortening strategy interpreting it as a twist rather than a compass spin. This avoids adding a fifth field but requires each strategy to know the semantic meaning of rotation for its body region.
+**Usage by body region:**
 
-### 3.4 Front/Back Texture Problem
+| Region | Yaw | Pitch | Roll | Rotation |
+|---|---|---|---|---|
+| Whole Body | Turn facing | Bend forward/back | Lean side | N/A (applied to all children) |
+| Torso | Twist left/right | Bend forward/back | Lean side | N/A |
+| Head | Look left/right | Nod up/down | Tilt side | N/A |
+| Arms | N/A (follow torso) | Elevation (raise/lower) | N/A | Swing direction |
+| Legs | N/A (follow torso) | Elevation (kick/step) | N/A | Swing direction |
 
-Several regions (head, torso) need to show a different visual when viewed from behind. Options:
+Arms follow the torso passively for yaw/roll - they do not have their own yaw. This keeps the arm strategy simple and unchanged.
 
-1. **Texture swap at pitch threshold** - When pitch crosses +/-90 degrees, swap to a back-facing texture. Simple but has a hard transition.
-2. **Layered front/back with opacity crossfade** - Draw both front and back textures, fading between them as pitch approaches 90 degrees. Smoother but more draw calls.
-3. **Feature hiding** - For the head, simply hide face features (eyes, nose) when pitch > 90 degrees and show a "back of head" overlay. More granular control.
+### 3.4 Front/Back Texture Crossfade (Confirmed)
 
-This is a rendering-level concern and would likely live in the draw strategies (`ILimbDrawStrategy`) rather than in the foreshortening post-process.
+**Chosen approach: Layered front/back with opacity crossfade.**
 
-### 3.5 Joint Constraints vs. Full Range of Movement
+- New textures exist for back-of-head, back-of-torso, chest, face, and additional angles.
+- Both front and back textures are drawn, with opacity blending as pitch approaches +/-90 degrees.
+- This is a rendering concern that will live in the draw layer, likely as part of each limb family's draw strategy.
+- The crossfade threshold and curve will need tuning - a suggestion is to begin fading at ~60 degrees and complete by ~90 degrees.
 
-Current `JointConstraint.HumanoidDefaults` restrict motion:
+### 3.5 Joint Constraints (Confirmed - Keep As-Is)
 
-| Part | Current Range | Full-Range Goal |
-|---|---|---|
-| Head | +/-90 deg | Needs full turn (-180 to +180) for looking behind? Or is +/-90 sufficient with torso twist providing the rest? |
-| UpperArm | +/-180 deg | Already full range |
-| LowerArm | -6 to 149 deg | Anatomically correct; full extension to full bend |
-| UpperLeg | -90 to 115 deg | May need widening for high kicks, splits |
-| LowerLeg | -135 to 6 deg | Backward bend only (correct for knees) |
-| Foot | +/-40 deg | May need more for pointed-toe poses |
+Constraints remain active and are the mechanism for controlling range of motion. Full apparent range comes from combining constrained joints:
 
-**Key question:** Should constraints be loosened for artistic freedom, or should full range of motion come from combining constrained joints (e.g., 90 deg head turn + 90 deg torso twist = 180 deg look-behind)?
+- **Look behind:** Head yaw (+/-90 deg) + torso yaw (+/-90 deg) = 180 deg total
+- **High kick:** Upper leg pitch (constrained) + lower leg pitch (constrained) = full kick height
+- **Deep bow:** Torso pitch (constrained) + head pitch (constrained) = head nearly touching ground
 
----
+Constraints can be adjusted per creature type for different anatomical needs. The existing `JointConstraint` system already supports this via the per-`BodyPartType` dictionary - new constraint entries would be needed for yaw and roll limits.
 
-## 4. Implementation Priority Recommendation
-
-| Priority | Region | Rationale |
-|---|---|---|
-| **1** | Extract strategy pattern | Refactor `PostProcessArmElevation` into `ArmForeshorteningStrategy` and establish the `IForeshorteningStrategy` pipeline. All subsequent work depends on this. |
-| **2** | Leg foreshortening | Most directly analogous to the existing arm implementation. Can be built by mirroring the arm strategy with hip anchors. |
-| **3** | Torso bend/twist | Foundational for head and shoulder behaviour. Torso pitch/twist shifts anchor points that head and arms project from. |
-| **4** | Head turn/nod | Depends on torso twist being in place (head turn compounds with torso). Most visually complex due to feature repositioning. |
-| **5** | Front/back texture system | Needed once torso and head can pitch past 90 degrees. Cross-cutting concern across draw strategies. |
-| **6** | Wing/tail foreshortening | Lower priority, simpler chain models. |
-| **7** | Non-humanoid limb strategies | Spider legs, quadruped legs, etc. Built as new strategy implementations once the pattern is proven. |
+**New constraint consideration:** Currently constraints only cover rotation. With yaw/pitch/roll, constraints need to support all three axes per body part. This means either:
+- Extending `JointConstraint` to have `MinYaw/MaxYaw`, `MinPitch/MaxPitch`, `MinRoll/MaxRoll`
+- Or having three separate constraint entries per part
 
 ---
 
-## 5. Open Questions
+## 4. Revised Implementation Priority
 
-1. **Torso twist semantics:** Should torso twist be encoded as `RotationRadians` on the Torso `PartPose`, or do we need a new `YawRadians` field? Using rotation means the foreshortening strategy must distinguish "compass facing" from "body twist" for the torso specifically.
+| Priority | Phase | Rationale |
+|---|---|---|
+| **0** | **Fix known arm foreshortening bugs** | Bugs may be in shared infrastructure (pose applier, renderer pitch scaling). Fix them before extracting the arm strategy so the extracted code is clean and correct. |
+| **1** | **Extend `PartPose` with Yaw/Roll** | Add `YawRadians` and `RollRadians` to `PartPose` with defaults of 0. All existing animations continue to work unchanged. Rename internal references to use yaw/pitch/roll terminology. |
+| **2** | **Extend `JointConstraint` for yaw/pitch/roll** | Add per-axis constraint support so each body part can have independent limits on all three rotational axes. |
+| **3** | **Extract strategy pattern** | Refactor `PostProcessArmElevation` into `ArmForeshorteningStrategy` and establish the `IForeshorteningStrategy` pipeline. Configure strategies per species/body plan. |
+| **4** | **Leg foreshortening strategy** | Mirror arm strategy with hip anchors. Legs at rest = foreshortened (pointing down). Torso covers legs like shoulder covers arm. Toe spread preserved perpendicular to leg chain direction. |
+| **5** | **Torso yaw/pitch/roll strategy** | Torso twist shifts shoulder and hip anchor points. Torso pitch bends body forward/backward. Foundational for head and arm/leg anchor positioning. |
+| **6** | **Crossfade texture system** | Build the front/back texture blending in the renderer. Needed before torso and head can visually pitch past 90 degrees. |
+| **7** | **Head yaw/pitch/roll strategy** | Head turn foreshortens width, nod shows top/back of head with crossfade, tilt leans. Sub-features (eyes, ears) reposition based on yaw. |
+| **8** | **Wing/tail strategies** | Lower priority. Wings use arm-like elevation. Tail uses chain projection. |
+| **9** | **Non-humanoid strategies** | Spider legs, quadruped legs, etc. New strategy implementations per species body plan. |
 
-2. **Head turn vs. head rotation:** Same question - is head turn (looking left/right) a rotation or a yaw? If rotation, the head foreshortening strategy interprets rotation as a turn and foreshortens width. If yaw, we need a new pose field.
+---
 
-3. **Front/back visuals:** What is the preferred approach for back-of-head and back-of-torso rendering? Texture swap, crossfade, or feature hiding? Does the texture system already support alternate views per body part?
+## 5. Remaining Open Questions
 
-4. **Constraint philosophy:** Should "full range of movement" mean relaxing joint constraints, or combining constrained joints to achieve the full range (e.g., head turn + torso twist)? The latter is more realistic but means animations must coordinate multiple parts.
+All design questions have been answered (see Section 0). The following items are **deferred pending arm bug fixes:**
 
-5. **Leg rest position:** Currently legs overlap the torso at rest (top-down view, standing). When leg foreshortening is added, should the "neutral" elevation represent legs pointing straight down (foreshortened to invisible, like arms at rest pointing down)? Or should standing be the neutral pose with foreshortening only applying when legs deviate from vertical?
-
-6. **Per-creature strategy selection:** When non-humanoid creatures are introduced (spider, dog), how is the correct set of foreshortening strategies selected? Per-species configuration? Auto-detected from body part types present? A "body plan" enum?
-
-7. **Shoulder/hip anchor shift:** When the torso twists, how far should shoulder and hip anchors shift? Is this a fixed geometric projection or should it be configurable per creature size/proportions?
-
-8. **Animation authoring impact:** Adding foreshortening to all body regions means every animation definition needs pitch values for every part. Is there a sensible default (pitch=0 = current behaviour) so existing animations continue to work unchanged?
+1. **Arm bug impact assessment** - After arm bugs are fixed, review whether any fixes changed shared infrastructure in ways that affect the implementation plan. Update phases 1-9 if needed.
 
 ---
 
 ## 6. Summary
 
-The arm foreshortening system is a solid proof-of-concept that demonstrates the core technique: chain-aware position collapse, directional projection, lateral spread preservation, and pitch-driven height scaling. The challenge is generalising this to the rest of the body while keeping the architecture extensible for future non-humanoid limb types.
+The arm foreshortening system is a solid proof-of-concept. The confirmed design decisions give a clear path forward:
 
-The biggest structural gap is that foreshortening logic is currently hardcoded for arms only. Extracting a strategy pattern is the prerequisite for all other work. After that, legs are the easiest win (direct mirror of arms), followed by torso (foundational for everything above it), then head (most complex due to feature repositioning).
+1. **Fix arm bugs first** (shared infrastructure + clean reference implementation)
+2. **Extend the data model** (yaw/roll on `PartPose`, multi-axis constraints)
+3. **Extract the strategy pattern** (one strategy per limb family, configured per species)
+4. **Build out body regions** (legs, torso, crossfade textures, then head)
+5. **Future-proof for non-humanoid types** (new strategies per body plan)
 
-The front/back texture problem and the yaw degree-of-freedom question are cross-cutting decisions that should be resolved before deep implementation begins, as they affect the pose data model, the rendering pipeline, and the texture asset pipeline.
+The key architectural insight is that each limb family operates as an independent group with its own foreshortening logic, but they all share the pose data model, the constraint system, and the renderer's crossfade/scaling infrastructure. Getting that shared infrastructure right (phases 0-2) is what makes all subsequent strategies clean and correct.
