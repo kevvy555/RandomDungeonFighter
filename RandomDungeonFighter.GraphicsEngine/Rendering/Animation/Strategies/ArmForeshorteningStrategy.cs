@@ -88,48 +88,45 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                 result[partKey] = new JointPoseApplier.AppliedPose(newOffset, partPose.AnimRotation, finalPitch, isBackFacing);
             }
 
-            // ---- Project Fingers anchored to the Hand's projected position ----
-            // Fingers orbit the projected hand centre when the wrist rotates rather than
-            // being reprojected independently from the shoulder.
+            // ---- Project Fingers anchored to the shoulder origin ----
+            // Uses the same yDist-from-shoulder approach as UpperArm/LowerArm/Hand so
+            // all parts stay connected at every elevation including fully collapsed.
             var handKey = (BodyPartType.Hand, sideIndex);
-            if (result.TryGetValue(handKey, out var handApplied) &&
-                entryLookup.TryGetValue(handKey, out var handEntry))
+            entryLookup.TryGetValue(handKey, out var handEntry);
+            result.TryGetValue(handKey, out var handApplied);
+
+            float handWorldRot = handApplied.AnimRotation;
+
+            int sideParity = sideIndex % 2;
+            var fingerKeys = new List<(BodyPartType, int)>();
+            foreach (var k in result.Keys)
             {
-                var handProjectedCentre = handEntry.RestOffset + handApplied.AnimOffset;
+                if (k.Item1 == BodyPartType.Finger && k.Item2 % 2 == sideParity)
+                    fingerKeys.Add(k);
+            }
 
-                // Delta rotation the wrist adds beyond the raw arm direction.
-                float handRotationDelta = handApplied.AnimRotation - rot;
+            foreach (var fingerKey in fingerKeys)
+            {
+                if (!result.TryGetValue(fingerKey, out var fingerPose))
+                    continue;
+                if (!entryLookup.TryGetValue(fingerKey, out var fingerEntry))
+                    continue;
 
-                int sideParity = sideIndex % 2;
-                var fingerKeys = new List<(BodyPartType, int)>();
-                foreach (var k in result.Keys)
-                {
-                    if (k.Item1 == BodyPartType.Finger && k.Item2 % 2 == sideParity)
-                        fingerKeys.Add(k);
-                }
+                float yDist = fingerEntry.RestOffset.Y - shoulderOffset.Y;
+                // Lateral spread relative to the hand centre so fingers fan across it.
+                float lateralOffset = handEntry != null
+                    ? fingerEntry.RestOffset.X - handEntry.RestOffset.X
+                    : fingerEntry.RestOffset.X - uaEntry.RestOffset.X;
 
-                foreach (var fingerKey in fingerKeys)
-                {
-                    if (!result.TryGetValue(fingerKey, out var fingerPose))
-                        continue;
-                    if (!entryLookup.TryGetValue(fingerKey, out var fingerEntry))
-                        continue;
+                var projectedPos = shoulderOffset
+                                   + chainDir * (yDist * projScale * depthSign)
+                                   + perpDir  * lateralOffset;
+                var newFingerOffset = projectedPos - fingerEntry.RestOffset;
 
-                    // Rotate the finger's rest offset relative to the hand by the wrist
-                    // delta so fingers orbit correctly when the wrist rotates.
-                    var fingerRelToHand  = fingerEntry.RestOffset - handEntry.RestOffset;
-                    var rotatedFingerRel = RotateVector(fingerRelToHand, handRotationDelta);
-                    var fingerProjected  = handProjectedCentre + rotatedFingerRel;
-                    var newFingerOffset  = fingerProjected - fingerEntry.RestOffset;
+                float finalFingerPitch = foreshortPitch + fingerPose.AnimPitch;
 
-                    // Combine arm-level foreshortening with any local finger pitch (curl).
-                    float finalFingerPitch = foreshortPitch + fingerPose.AnimPitch;
-
-                    // Fingers share the hand's world rotation — they do not rotate
-                    // independently from it.
-                    result[fingerKey] = new JointPoseApplier.AppliedPose(
-                        newFingerOffset, handApplied.AnimRotation, finalFingerPitch, isBackFacing);
-                }
+                result[fingerKey] = new JointPoseApplier.AppliedPose(
+                    newFingerOffset, handWorldRot, finalFingerPitch, isBackFacing);
             }
 
             // ---- Shoulder cap: stays at rest, inverse foreshortening ----
@@ -144,10 +141,4 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
         }
     }
 
-    private static Vector2 RotateVector(Vector2 v, float angle)
-    {
-        float cos = MathF.Cos(angle);
-        float sin = MathF.Sin(angle);
-        return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
     }
-}
