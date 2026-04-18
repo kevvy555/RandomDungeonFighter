@@ -250,7 +250,11 @@ public sealed class JointPoseApplier
 
             // |sin| gives full extension at ±π/2 (horizontal front / horizontal back); 0 at 0 and ±π.
             float projScale = MathF.Abs(MathF.Sin(elevation));
-            float foreshortPitch = MathF.PI / 2f - MathF.Min(MathF.Abs(elevation), MathF.PI / 2f);
+            // foreshortPitch drives renderer height scaling via cos(pitch).
+            // Mirrors symmetrically through horizontal (|elevation| = π/2):
+            //   0 → π/2 (floor, fully collapsed), π/2 → 0 (horizontal, full height), π → π/2 (ceiling, fully collapsed).
+            // Formula: |π/2 - |elevation|| is correct for the full [−π, π] range.
+            float foreshortPitch = MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
 
             // Forward half-space (+elevation): extend along chainDir. Behind (−elevation): opposite depth.
             float depthSign = elevation < 0f ? -1f : 1f;

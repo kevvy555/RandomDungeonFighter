@@ -259,6 +259,44 @@ public sealed class CreatureLimbRenderer
             .ThenByDescending(e => Vector2.Dot(e.RestOffset, facingDir))
             .ToList();
 
+        // Pre-pass: draw held weapon at each hand position BEFORE any limbs so that
+        // UpperArm, LowerArm, Hand, Shoulder, and Finger all render on top of the weapon.
+        if (effectiveWeaponTex != null)
+        {
+            foreach (var entry in sortedEntries)
+            {
+                if (entry.IsOrgan || entry.Part.PartType != BodyPartType.Hand)
+                    continue;
+                if (hiddenTypes != null && hiddenTypes.Contains(entry.Part.PartType))
+                    continue;
+
+                var key = (entry.Part.PartType, entry.SideIndex);
+                var animOffset = Vector2.Zero;
+                float animRotation = 0f;
+                float animPitch = 0f;
+                if (appliedPoses.TryGetValue(key, out var applied))
+                {
+                    animOffset = applied.AnimOffset;
+                    animRotation = applied.AnimRotation;
+                    animPitch = applied.AnimPitch;
+                }
+
+                var localOffset = entry.RestOffset + animOffset;
+                var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
+                var screenPos = screenCentre + rotatedOffset;
+
+                float pixelWidth = entry.NormSize.X * bodyPixelWidth;
+                float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
+                if (animPitch != 0f)
+                    pixelHeight *= Math.Max(MathF.Cos(MathF.Abs(animPitch)), 0.1f);
+
+                float totalRotation = facingAngle + animRotation;
+                strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
+                    totalRotation, effectiveWeaponTex, effectiveWeaponScale);
+            }
+        }
+
+        // Main pass: draw all limbs (they now always render above the weapon).
         foreach (var entry in sortedEntries)
         {
             // Skip parts that are hidden via the debug panel.
@@ -298,7 +336,6 @@ public sealed class CreatureLimbRenderer
 
             if (animPitch != 0f)
             {
-                // All other parts: original foreshortening.
                 float pitchScale = MathF.Cos(MathF.Abs(animPitch));
                 pixelHeight *= Math.Max(pitchScale, 0.1f);
             }
@@ -311,13 +348,6 @@ public sealed class CreatureLimbRenderer
             }
             else
             {
-                // Draw held item BEFORE the hand so it renders underneath.
-                if (entry.Part.PartType == BodyPartType.Hand && effectiveWeaponTex != null)
-                {
-                    strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                        totalRotation, effectiveWeaponTex, effectiveWeaponScale);
-                }
-
                 strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency);
 
                 // Equipment overlays.
