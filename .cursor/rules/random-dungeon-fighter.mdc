@@ -56,6 +56,8 @@ The architecture keeps **Core** portable so it can survive a future engine chang
 10. **Specification / planning docs**
     - When starting analysis on a new feature or system refinement, create a folder under `RandomDungeonFighter.Specification/` for all documents for that effort. Match the parent folder naming used by nearby work (`Planning And Implmentation/` or `Planning And Implementation/`).
 
+11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
+
 ## How the agent should work
 
 When implementing a change:
@@ -67,23 +69,8 @@ When implementing a change:
 5. Identify all impacted files and complete the change end-to-end.
 6. Avoid hacks, shortcuts, and one-off fixes that damage future portability.
 
-## Additional scoped guidance
-
-If they exist, prefer more detailed instructions in:
-
-- `.github/GraphicsEngine.instructions.md`
-- `.github/Core.instructions.md`
-- `.github/DataAccess.instructions.md`
-
-You can add further Cursor rules under `.cursor/rules/` with `globs` (for example `RandomDungeonFighter.GraphicsEngine/**/*.cs`) for file-scoped detail.
-
 ## Principles
 
 Prefer: clarity over cleverness; explicitness over hidden behavior; composition over duplication; maintainability over short-term speed; engine-independent Core logic over convenience-based coupling.
 
-## Universe architecture
 
-- The universe uses a **flat grid** model: one universal sparse 3D segment grid with uniform segment sizes.
-- Galaxies, solar systems, and celestial bodies are **named regions** (groupings) within that single grid, not nested spatial volumes.
-- Hierarchy is **metadata**, not separate grids.
-- **CelestialBody** is the generic term for any physical object in the universe hierarchy (planets, asteroids, suns, moons, stations, and so on). Hierarchy: Universe → Galaxy → Solar System → CelestialBody → (segments within its region).

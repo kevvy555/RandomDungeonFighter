@@ -59,6 +59,13 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
             var perpDir  = new Vector2(MathF.Cos(rot),  MathF.Sin(rot));
 
             // ---- Project UpperArm, LowerArm, Hand along the arm chain ----
+            // Track cumulative bottom-edge retreat caused by local pitch so that
+            // children stay connected when a parent shrinks from cos(pitch) scaling.
+            // foreshortPitch shrinkage is already balanced by projScale — only the
+            // additional localPitch component creates gaps.
+            float basePitchScale = MathF.Max(MathF.Cos(MathF.Abs(foreshortPitch)), 0.1f);
+            float cumulativeChainShift = 0f;
+
             foreach (var partType in new[] { BodyPartType.UpperArm, BodyPartType.LowerArm, BodyPartType.Hand })
             {
                 var partKey = (partType, sideIndex);
@@ -73,7 +80,6 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                 var projectedPos = shoulderOffset
                                    + chainDir * (yDist * projScale * depthSign)
                                    + perpDir  * lateralOffset;
-                var newOffset = projectedPos - partEntry.RestOffset;
 
                 // UpperArm uses arm-level foreshortPitch only.
                 // LowerArm and Hand add their own local pitch (elbow/wrist flex) on top so
@@ -81,18 +87,28 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                 float localPitch = partType == BodyPartType.UpperArm ? 0f : partPose.AnimPitch;
                 float finalPitch = foreshortPitch + localPitch;
 
-                // LowerArm and Finger should not be independently rotatable; carry the
-                // accumulated rotation from the chain (AnimRotation) unchanged so the
-                // parts track the arm direction, but clear any local rotation the
-                // hierarchy applier may have added on top.
+                // Compensate for centre-based height scaling in the renderer.
+                // The renderer shrinks drawn height by cos(finalPitch), centred on the
+                // projected position. foreshortPitch is balanced by projScale, but
+                // localPitch shrinks further without a position adjustment, opening gaps.
+                // Shift this part toward the parent by half its own extra shrinkage
+                // (anchors the parent-facing edge) plus the cumulative bottom-edge
+                // retreat from all ancestors above it in the chain.
+                float fullPitchScale = MathF.Max(MathF.Cos(MathF.Abs(finalPitch)), 0.1f);
+                float extraShrinkage = partEntry.NormSize.Y * MathF.Max(basePitchScale - fullPitchScale, 0f);
+
+                float totalShift = cumulativeChainShift + extraShrinkage * 0.5f;
+                if (totalShift > 0f)
+                    projectedPos -= chainDir * depthSign * totalShift;
+
+                cumulativeChainShift += extraShrinkage;
+
+                var newOffset = projectedPos - partEntry.RestOffset;
                 result[partKey] = new JointPoseApplier.AppliedPose(newOffset, partPose.AnimRotation, finalPitch, isBackFacing);
             }
 
             // ---- Project Fingers anchored to the shoulder origin ----
-            // Uses the same yDist-from-shoulder approach as UpperArm/LowerArm/Hand so
-            // all parts stay connected at every elevation including fully collapsed.
             var handKey = (BodyPartType.Hand, sideIndex);
-            entryLookup.TryGetValue(handKey, out var handEntry);
             result.TryGetValue(handKey, out var handApplied);
 
             float handWorldRot = handApplied.AnimRotation;
@@ -113,17 +129,27 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                     continue;
 
                 float yDist = fingerEntry.RestOffset.Y - shoulderOffset.Y;
-                // Lateral spread relative to the hand centre so fingers fan across it.
-                float lateralOffset = handEntry != null
-                    ? fingerEntry.RestOffset.X - handEntry.RestOffset.X
-                    : fingerEntry.RestOffset.X - uaEntry.RestOffset.X;
+                // Lateral offset from the UpperArm centre — same reference point as the
+                // chain parts above. This preserves each finger's rest-layout distance
+                // from the hand centre while also including the hand-to-UA offset that
+                // the perpDir projection requires for correct alignment.
+                float lateralOffset = fingerEntry.RestOffset.X - uaEntry.RestOffset.X;
 
                 var projectedPos = shoulderOffset
                                    + chainDir * (yDist * projScale * depthSign)
                                    + perpDir  * lateralOffset;
-                var newFingerOffset = projectedPos - fingerEntry.RestOffset;
 
                 float finalFingerPitch = foreshortPitch + fingerPose.AnimPitch;
+
+                // Apply the same cumulative chain shift from ancestors, plus this
+                // finger's own local-pitch self-correction if applicable.
+                float fingerFullScale = MathF.Max(MathF.Cos(MathF.Abs(finalFingerPitch)), 0.1f);
+                float fingerExtra = fingerEntry.NormSize.Y * MathF.Max(basePitchScale - fingerFullScale, 0f);
+                float fingerShift = cumulativeChainShift + fingerExtra * 0.5f;
+                if (fingerShift > 0f)
+                    projectedPos -= chainDir * depthSign * fingerShift;
+
+                var newFingerOffset = projectedPos - fingerEntry.RestOffset;
 
                 result[fingerKey] = new JointPoseApplier.AppliedPose(
                     newFingerOffset, handWorldRot, finalFingerPitch, isBackFacing);
