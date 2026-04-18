@@ -493,7 +493,11 @@ public sealed class CreatureBodyLayout
                                 NormHeight = (float)myFingers[f].Height / torsoW,
                                 DrawOrder = DrawOrderFinger,
                                 ParentPartType = BodyPartType.Hand,
-                                SideIndex = side,
+                                // Use the finger's own SideIndex so every finger gets a unique
+                                // key in the pose applier dict. Without this, all fingers on one
+                                // hand share the same key and overwrite each other, leaving only
+                                // one finger reprojected during arm elevation post-processing.
+                                SideIndex = myFingers[f].SideIndex,
                                 IsOrgan = false,
                             });
                         }
