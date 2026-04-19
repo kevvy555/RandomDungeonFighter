@@ -20,9 +20,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 ///   Head height compresses by cos(pitch). Sub-features shift vertically:
 ///   looking down reveals the top of the head, looking up shows chin/neck.
 ///
-/// Roll (tilt):
-///   Sub-feature positions rotate around the head centre. The head visual
-///   itself receives an additional rotation offset.
+/// Roll (tilt toward the shoulder):
+///   Sub-feature positions rotate around the head centre in layout space.
+///   The head sprite is not rotated in the plane; roll is consumed only by
+///   box-projection rendering (side-face reveal) via <see cref="JointPoseApplier.AppliedPose.AnimRoll"/>.
 ///
 /// IsBackFacing is set when |yaw| > pi/2 or |pitch| > pi/2 to trigger
 /// back-texture crossfade in the renderer.
@@ -75,12 +76,11 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
             bool isBackFacing = MathF.Abs(yaw) > MathHelper.PiOver2
                              || MathF.Abs(pitch) > MathHelper.PiOver2;
 
-            // Apply roll as additional visual rotation on the head.
-            float headRotation = headPose.AnimRotation + roll;
-
+            // Do not add roll to AnimRotation: roll is head tilt for box projection only,
+            // not in-plane sprite rotation (that would spin the head while tilting).
             result[headKey] = new JointPoseApplier.AppliedPose(
                 headPose.AnimOffset,
-                headRotation,
+                headPose.AnimRotation,
                 headPose.AnimPitch,
                 isBackFacing,
                 headPose.AnimYaw,
@@ -176,7 +176,7 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
                 // Sub-features inherit the head's back-facing state.
                 result[key] = new JointPoseApplier.AppliedPose(
                     newOffset,
-                    featurePose.AnimRotation + roll,
+                    featurePose.AnimRotation,
                     featurePose.AnimPitch,
                     isBackFacing,
                     featurePose.AnimYaw,
