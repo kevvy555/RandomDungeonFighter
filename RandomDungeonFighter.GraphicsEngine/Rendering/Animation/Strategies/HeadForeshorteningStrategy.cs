@@ -18,9 +18,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 ///
 /// Pitch (nod up/down):
 ///   The whole head group translates in layout space (same nod delta for head,
-///   brain, ears, etc.). Lateral features are drawn slightly toward the head
-///   centre by cos(|pitch|) so ears do not fly outward. Yaw still uses the
-///   curved horizontal projection on the head width.
+///   brain, ears, etc.). Sub-features use the applier's offset relative to the
+///   head as a baseline (not raw RestOffset deltas) so the first pitch step does
+///   not pop away from the rest pose. Ears get an extra cos(|pitch|) lateral tuck.
+///   Yaw still uses the curved horizontal projection on the head width.
 ///
 /// Roll (tilt toward the shoulder):
 ///   Sub-feature positions rotate around the head centre in layout space.
@@ -69,10 +70,6 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
             float yaw = headPose.AnimYaw;
             float pitch = headPose.AnimPitch;
             float roll = headPose.AnimRoll;
-
-            // Early out if no head orientation.
-            if (MathF.Abs(yaw) < 0.001f && MathF.Abs(pitch) < 0.001f && MathF.Abs(roll) < 0.001f)
-                continue;
 
             // ── Head itself: determine back-facing and propagate pitch/yaw ──
             bool isBackFacing = MathF.Abs(yaw) > MathHelper.PiOver2
@@ -129,26 +126,30 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
                 if (featureEntry.ParentPartType != BodyPartType.Head)
                     continue;
 
-                // Vector from head centre to this feature's rest position.
-                var relativePos = featureEntry.RestOffset - headEntry.RestOffset;
+                // Baseline offset relative to the head from the pose applier (matches rest
+                // pose and hierarchy). Using RestOffset deltas alone caused a pop the first
+                // frame pitch became non-zero.
+                var br = featurePose.AnimOffset - headPose.AnimOffset;
 
                 // Curved surface for yaw (turn); rigid nod + lateral squeeze for pitch
                 // so the head, brain, and ears move together and ears stay near the head.
                 float featureAngleH = 0f;
                 if (headHalfW > 0.001f)
-                    featureAngleH = MathF.Asin(MathHelper.Clamp(relativePos.X / headHalfW, -1f, 1f));
+                    featureAngleH = MathF.Asin(MathHelper.Clamp(br.X / headHalfW, -1f, 1f));
                 float projectedAngleH = featureAngleH + yaw;
 
                 float newX = headHalfW * MathF.Sin(projectedAngleH);
                 float depthScaleH = MathF.Max(0f, MathF.Cos(projectedAngleH));
 
                 newX *= lateralScale;
+                if (key.Item1 == BodyPartType.Ear)
+                    newX *= lateralScale;
 
-                float newY = relativePos.Y + headHalfH * sinPitch;
+                float newY = br.Y + headHalfH * sinPitch;
 
                 float featureAngleV = 0f;
                 if (headHalfH > 0.001f)
-                    featureAngleV = MathF.Asin(MathHelper.Clamp(relativePos.Y / headHalfH, -1f, 1f));
+                    featureAngleV = MathF.Asin(MathHelper.Clamp(br.Y / headHalfH, -1f, 1f));
                 float projectedAngleV = featureAngleV + pitch;
                 float depthScaleV = MathF.Max(0f, MathF.Cos(projectedAngleV));
                 float depthScale = depthScaleH * depthScaleV;
