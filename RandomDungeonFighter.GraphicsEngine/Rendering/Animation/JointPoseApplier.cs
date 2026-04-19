@@ -117,20 +117,9 @@ public sealed class JointPoseApplier
 
             if (parentType.HasValue)
             {
-                var parentKey = (parentType.Value, entry.SideIndex);
-
-                // For organs, inherit the parent's transform directly.
-                if (entry.IsOrgan)
-                {
-                    parentKey = (entry.ParentPartType, entry.SideIndex);
-                }
-
-                if (!result.TryGetValue(parentKey, out var parentPose))
-                {
-                    // Fall back to canonical side (0 = left, 1 = right) for multi-instance parents.
-                    var canonicalParentKey = (parentKey.Item1, entry.SideIndex % 2);
-                    result.TryGetValue(canonicalParentKey, out parentPose);
-                }
+                var parentKey = entry.IsOrgan
+                    ? (entry.ParentPartType, entry.SideIndex)
+                    : ResolveHierarchyParentKey(parentType.Value, entry, entryLookup);
 
                 if (result.TryGetValue(parentKey, out var resolvedParentPose))
                 {
@@ -169,9 +158,9 @@ public sealed class JointPoseApplier
             // pivot-to-rest vector by cos(parentPitch) to approximate this.
             if (parentType.HasValue)
             {
-                var parentKey = (parentType.Value, entry.SideIndex);
-                if (entry.IsOrgan)
-                    parentKey = (entry.ParentPartType, entry.SideIndex);
+                var parentKey = entry.IsOrgan
+                    ? (entry.ParentPartType, entry.SideIndex)
+                    : ResolveHierarchyParentKey(parentType.Value, entry, entryLookup);
 
                 float parentPitch = 0f;
                 if (result.TryGetValue(parentKey, out var parentPoseForPitch))
@@ -237,7 +226,7 @@ public sealed class JointPoseApplier
         var parentType = LimbHierarchyRules.GetParentType(entry.Part.PartType);
         if (parentType.HasValue)
         {
-            var parentKey = (parentType.Value, entry.SideIndex);
+            var parentKey = ResolveHierarchyParentKey(parentType.Value, entry, lookup);
             if (lookup.TryGetValue(parentKey, out var parentEntry))
                 return parentEntry.RestOffset;
 
@@ -247,6 +236,44 @@ public sealed class JointPoseApplier
                 return canonicalParentEntry.RestOffset;
         }
         return Vector2.Zero;
+    }
+
+    /// <summary>
+    /// Maps a child layout entry to the parent key used in pose/lookup dictionaries.
+    /// Paired head features (ears at SideIndex 0 and 1) attach to the same head instance,
+    /// which is usually stored as <see cref="BodyPartType.Head"/> with SideIndex 0 only.
+    /// Without this, the right ear would not inherit head rotation.
+    /// </summary>
+    private static (BodyPartType, int) ResolveHierarchyParentKey(
+        BodyPartType parentPartType,
+        LimbLayoutEntry childEntry,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+    {
+        return ResolveHierarchyParentKey(parentPartType, childEntry.SideIndex, entryLookup);
+    }
+
+    private static (BodyPartType, int) ResolveHierarchyParentKey(
+        BodyPartType parentPartType,
+        int childSideIndex,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+    {
+        var direct = (parentPartType, childSideIndex);
+        if (entryLookup.ContainsKey(direct))
+            return direct;
+
+        if (parentPartType == BodyPartType.Head)
+        {
+            if (entryLookup.ContainsKey((BodyPartType.Head, 0)))
+                return (BodyPartType.Head, 0);
+
+            foreach (var key in entryLookup.Keys)
+            {
+                if (key.Item1 == BodyPartType.Head)
+                    return key;
+            }
+        }
+
+        return (parentPartType, childSideIndex % 2);
     }
 
     /// <summary>

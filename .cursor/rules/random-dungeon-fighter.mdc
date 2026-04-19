@@ -58,6 +58,8 @@ The architecture keeps **Core** portable so it can survive a future engine chang
 
 11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
 
+12. Always write a unit test when we add new code.
+
 ## How the agent should work
 
 When implementing a change:
