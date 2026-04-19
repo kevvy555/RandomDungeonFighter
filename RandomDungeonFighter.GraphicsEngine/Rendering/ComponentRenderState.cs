@@ -57,6 +57,12 @@ public sealed class ComponentRenderState
     public bool IsCreatureDebugMode => Creatures == ComponentRenderMode.Debug;
 
     /// <summary>
+    /// Limb inspector panel and hotkeys apply whenever creatures are drawn (debug or full graphics),
+    /// independent of environment/blood/etc. modes.
+    /// </summary>
+    public bool ShowLimbInspectorPanel => Creatures != ComponentRenderMode.Invisible;
+
+    /// <summary>
     /// Advances a <see cref="ComponentRenderMode"/> one step through the cycle:
     /// FullGraphics -> Debug -> Invisible -> FullGraphics.
     /// </summary>

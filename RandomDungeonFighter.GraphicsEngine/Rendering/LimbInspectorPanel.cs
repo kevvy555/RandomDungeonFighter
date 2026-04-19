@@ -186,7 +186,7 @@ internal sealed class LimbInspectorPanel
 
     /// <summary>
     /// Updates panel visibility. Pass <c>true</c> when the panel should be shown
-    /// (e.g. in creature debug mode or full-graphics mode).
+    /// (whenever creatures are drawn: debug shapes or full graphics).
     /// </summary>
     public void UpdateVisibility(bool isVisible)
     {

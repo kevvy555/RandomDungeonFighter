@@ -761,7 +761,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
-        var showLimbPanel = _renderState.IsCreatureDebugMode || _renderState.Environment == ComponentRenderMode.FullGraphics;
+        var showLimbPanel = _renderState.ShowLimbInspectorPanel;
         _limbInspectorPanel?.UpdateVisibility(showLimbPanel);
         _limbInspectorPanel?.RefreshPyrLabels(_limbInspectorRuntime);
         if (_tileRenderer is not null)
@@ -817,12 +817,12 @@ public sealed partial class DungeonGameScene : BaseScene
 
     /// <summary>
     /// Player limb inspector: arrows adjust pitch/rotation for the selected type; PageUp toggles visibility;
-    /// Insert resets offsets for the selection; Backspace clears all offsets. Gated when inventory is open.
+    /// Insert resets offsets for the selection; Backspace clears all offsets. Gated when inventory is open
+    /// or when creatures are not drawn (invisible layer).
     /// </summary>
     private void ProcessLimbInspectorKeys(bool popupOpen)
     {
-        var showLimbPanel = _renderState.IsCreatureDebugMode || _renderState.Environment == ComponentRenderMode.FullGraphics;
-        if (popupOpen || !showLimbPanel)
+        if (popupOpen || !_renderState.ShowLimbInspectorPanel)
             return;
 
         var character = _characterService.GetCurrentCharacter();
@@ -1850,7 +1850,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
 
-        // ===== LIMB INSPECTOR PANEL (hidden, shown only in creature debug mode) =====
+        // ===== LIMB INSPECTOR PANEL (hidden until creatures are visible: debug or full graphics) =====
         _limbInspectorPanel = new Rendering.LimbInspectorPanel();
         _limbInspectorPanel.AddToStage(_hudStage!, checkBoxStyle);
 
