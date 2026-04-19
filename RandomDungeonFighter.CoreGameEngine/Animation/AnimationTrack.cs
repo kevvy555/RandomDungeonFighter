@@ -66,12 +66,12 @@ public sealed class AnimationTrack
                 PartType = PartType,
                 SideIndex = SideIndex,
                 TimeSeconds = timeSeconds,
-                RotationRadians = 0f,
+                PlaneRotationRadians = 0f,
                 OffsetX = 0f,
                 OffsetY = 0f,
-                PitchRadians = 0f,
-                YawRadians = 0f,
-                RollRadians = 0f
+                ForeshorteningPitchRadians = 0f,
+                FacingTiltRadians = 0f,
+                SideTiltRadians = 0f
             };
         }
 
@@ -105,12 +105,12 @@ public sealed class AnimationTrack
                     PartType = PartType,
                     SideIndex = SideIndex,
                     TimeSeconds = timeSeconds,
-                    RotationRadians = Lerp(k0.RotationRadians, k1.RotationRadians, t),
+                    PlaneRotationRadians = Lerp(k0.PlaneRotationRadians, k1.PlaneRotationRadians, t),
                     OffsetX = Lerp(k0.OffsetX, k1.OffsetX, t),
                     OffsetY = Lerp(k0.OffsetY, k1.OffsetY, t),
-                    PitchRadians = Lerp(k0.PitchRadians, k1.PitchRadians, t),
-                    YawRadians = Lerp(k0.YawRadians, k1.YawRadians, t),
-                    RollRadians = Lerp(k0.RollRadians, k1.RollRadians, t)
+                    ForeshorteningPitchRadians = Lerp(k0.ForeshorteningPitchRadians, k1.ForeshorteningPitchRadians, t),
+                    FacingTiltRadians = Lerp(k0.FacingTiltRadians, k1.FacingTiltRadians, t),
+                    SideTiltRadians = Lerp(k0.SideTiltRadians, k1.SideTiltRadians, t)
                 };
             }
         }

@@ -29,7 +29,7 @@ public sealed record AnimationKeyframe
     /// Rotation angle in radians for this body part at this keyframe.
     /// Positive values rotate counter-clockwise (standard math convention).
     /// </summary>
-    public required float RotationRadians { get; init; }
+    public required float PlaneRotationRadians { get; init; }
 
     /// <summary>
     /// Horizontal offset from the rest layout position (normalized units).
@@ -52,18 +52,18 @@ public sealed record AnimationKeyframe
     /// The renderer uses cos(pitch) to scale the visible height of the segment.
     /// Default: 0 (no foreshortening).
     /// </summary>
-    public float PitchRadians { get; init; } = 0f;
+    public float ForeshorteningPitchRadians { get; init; } = 0f;
 
     /// <summary>
     /// Yaw angle in radians (left/right turn). Used by head foreshortening and joint limits.
     /// Default: 0.
     /// </summary>
-    public float YawRadians { get; init; } = 0f;
+    public float FacingTiltRadians { get; init; } = 0f;
 
     /// <summary>
     /// Roll angle in radians (side tilt). Default: 0.
     /// </summary>
-    public float RollRadians { get; init; } = 0f;
+    public float SideTiltRadians { get; init; } = 0f;
 
     /// <summary>
     /// Validates that the keyframe has sensible values.

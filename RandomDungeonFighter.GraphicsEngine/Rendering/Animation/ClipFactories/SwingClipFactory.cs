@@ -118,28 +118,28 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f, OffsetY = 0f, ForeshorteningPitchRadians = 0f
         });
 
         // t=windup: arm raised up and pulled back slightly
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = windupEnd, RotationRadians = -halfArc * 0.3f, OffsetY = raiseOffset, PitchRadians = windupPitch
+            TimeSeconds = windupEnd, PlaneRotationRadians = -halfArc * 0.3f, OffsetY = raiseOffset, ForeshorteningPitchRadians = windupPitch
         });
 
         // t=strike: arm swung forward/down past rest
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = strikeEnd, RotationRadians = halfArc, OffsetY = halfArc * 0.2f, PitchRadians = strikePitch
+            TimeSeconds = strikeEnd, PlaneRotationRadians = halfArc, OffsetY = halfArc * 0.2f, ForeshorteningPitchRadians = strikePitch
         });
 
         // t=end: return toward rest with slight follow-through
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = totalDuration, RotationRadians = halfArc * 0.1f, OffsetY = 0f, PitchRadians = 0f
+            TimeSeconds = totalDuration, PlaneRotationRadians = halfArc * 0.1f, OffsetY = 0f, ForeshorteningPitchRadians = 0f
         });
 
         clip.AddTrack(track);
@@ -155,25 +155,25 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = sideIndex,
-            TimeSeconds = windupEnd, RotationRadians = 0.3f // Curl
+            TimeSeconds = windupEnd, PlaneRotationRadians = 0.3f // Curl
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = sideIndex,
-            TimeSeconds = strikeEnd, RotationRadians = -0.1f // Open
+            TimeSeconds = strikeEnd, PlaneRotationRadians = -0.1f // Open
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = sideIndex,
-            TimeSeconds = totalDuration, RotationRadians = 0f
+            TimeSeconds = totalDuration, PlaneRotationRadians = 0f
         });
 
         clip.AddTrack(track);

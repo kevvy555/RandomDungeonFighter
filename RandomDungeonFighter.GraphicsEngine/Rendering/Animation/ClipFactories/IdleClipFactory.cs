@@ -57,31 +57,31 @@ public sealed class IdleClipFactory : IAnimationClipFactory
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f, PitchRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f, ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q, RotationRadians = amplitude, PitchRadians = pitchAmplitude
+            TimeSeconds = q, PlaneRotationRadians = amplitude, ForeshorteningPitchRadians = pitchAmplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q * 2f, RotationRadians = 0f, PitchRadians = 0f
+            TimeSeconds = q * 2f, PlaneRotationRadians = 0f, ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = q * 3f, RotationRadians = -amplitude, PitchRadians = -pitchAmplitude
+            TimeSeconds = q * 3f, PlaneRotationRadians = -amplitude, ForeshorteningPitchRadians = -pitchAmplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
-            TimeSeconds = Duration, RotationRadians = 0f, PitchRadians = 0f
+            TimeSeconds = Duration, PlaneRotationRadians = 0f, ForeshorteningPitchRadians = 0f
         });
 
         clip.AddTrack(track);

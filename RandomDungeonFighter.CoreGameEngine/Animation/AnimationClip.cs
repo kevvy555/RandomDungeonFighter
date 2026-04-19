@@ -95,12 +95,12 @@ public sealed class AnimationClip
             pose.SetPartPose(
                 keyframe.PartType,
                 keyframe.SideIndex,
-                keyframe.RotationRadians,
+                keyframe.PlaneRotationRadians,
                 keyframe.OffsetX,
                 keyframe.OffsetY,
-                keyframe.PitchRadians,
-                keyframe.YawRadians,
-                keyframe.RollRadians
+                keyframe.ForeshorteningPitchRadians,
+                keyframe.FacingTiltRadians,
+                keyframe.SideTiltRadians
             );
         }
 

@@ -6,7 +6,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 
 /// <summary>
 /// Head survey: turn left 70°, return to centre, turn right 70°, return to centre.
-/// Drives <see cref="AnimationKeyframe.RotationRadians"/> on the head (same path as the limb inspector
+/// Drives <see cref="AnimationKeyframe.PlaneRotationRadians"/> on the head (same path as the limb inspector
 /// arrow keys) so the head texture and all child parts (ears, nose, brain, etc.) inherit rotation from the joint hierarchy.
 /// </summary>
 public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
@@ -50,7 +50,7 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t0,
-            RotationRadians = 0f
+            PlaneRotationRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -58,7 +58,7 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t1,
-            RotationRadians = -turnRad
+            PlaneRotationRadians = -turnRad
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -66,7 +66,7 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t2,
-            RotationRadians = 0f
+            PlaneRotationRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -74,7 +74,7 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t3,
-            RotationRadians = turnRad
+            PlaneRotationRadians = turnRad
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -82,7 +82,7 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t4,
-            RotationRadians = 0f
+            PlaneRotationRadians = 0f
         });
 
         clip.AddTrack(track);

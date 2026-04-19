@@ -13,7 +13,7 @@ public class AnimationTrackTests
 
         var result = track.Evaluate(0.5f);
 
-        Assert.That(result.RotationRadians, Is.EqualTo(0f));
+        Assert.That(result.PlaneRotationRadians, Is.EqualTo(0f));
         Assert.That(result.OffsetX, Is.EqualTo(0f));
         Assert.That(result.OffsetY, Is.EqualTo(0f));
     }
@@ -25,16 +25,16 @@ public class AnimationTrackTests
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.UpperArm, SideIndex = 0,
-            TimeSeconds = 0f, RotationRadians = 1.0f
+            TimeSeconds = 0f, PlaneRotationRadians = 1.0f
         });
 
         var before = track.Evaluate(-1f);
         var at = track.Evaluate(0f);
         var after = track.Evaluate(5f);
 
-        Assert.That(before.RotationRadians, Is.EqualTo(1.0f));
-        Assert.That(at.RotationRadians, Is.EqualTo(1.0f));
-        Assert.That(after.RotationRadians, Is.EqualTo(1.0f));
+        Assert.That(before.PlaneRotationRadians, Is.EqualTo(1.0f));
+        Assert.That(at.PlaneRotationRadians, Is.EqualTo(1.0f));
+        Assert.That(after.PlaneRotationRadians, Is.EqualTo(1.0f));
     }
 
     [Test]
@@ -44,17 +44,17 @@ public class AnimationTrackTests
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Hand, SideIndex = 1,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         });
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Hand, SideIndex = 1,
-            TimeSeconds = 1f, RotationRadians = 2f
+            TimeSeconds = 1f, PlaneRotationRadians = 2f
         });
 
         var mid = track.Evaluate(0.5f);
 
-        Assert.That(mid.RotationRadians, Is.EqualTo(1f).Within(0.001f));
+        Assert.That(mid.PlaneRotationRadians, Is.EqualTo(1f).Within(0.001f));
     }
 
     [Test]
@@ -64,17 +64,17 @@ public class AnimationTrackTests
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.LowerArm, SideIndex = 0,
-            TimeSeconds = 0.5f, RotationRadians = 1.5f
+            TimeSeconds = 0.5f, PlaneRotationRadians = 1.5f
         });
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.LowerArm, SideIndex = 0,
-            TimeSeconds = 1.0f, RotationRadians = 3.0f
+            TimeSeconds = 1.0f, PlaneRotationRadians = 3.0f
         });
 
         var result = track.Evaluate(0f);
 
-        Assert.That(result.RotationRadians, Is.EqualTo(1.5f));
+        Assert.That(result.PlaneRotationRadians, Is.EqualTo(1.5f));
     }
 
     [Test]
@@ -84,17 +84,17 @@ public class AnimationTrackTests
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.LowerArm, SideIndex = 0,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         });
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.LowerArm, SideIndex = 0,
-            TimeSeconds = 0.5f, RotationRadians = 2.0f
+            TimeSeconds = 0.5f, PlaneRotationRadians = 2.0f
         });
 
         var result = track.Evaluate(10f);
 
-        Assert.That(result.RotationRadians, Is.EqualTo(2.0f));
+        Assert.That(result.PlaneRotationRadians, Is.EqualTo(2.0f));
     }
 
     [Test]
@@ -105,7 +105,7 @@ public class AnimationTrackTests
         Assert.Throws<ArgumentException>(() => track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Hand, SideIndex = 0,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         }));
     }
 
@@ -117,17 +117,17 @@ public class AnimationTrackTests
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = 0,
-            TimeSeconds = 1f, RotationRadians = 4f
+            TimeSeconds = 1f, PlaneRotationRadians = 4f
         });
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Finger, SideIndex = 0,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         });
 
         var mid = track.Evaluate(0.25f);
 
-        Assert.That(mid.RotationRadians, Is.EqualTo(1f).Within(0.001f));
+        Assert.That(mid.PlaneRotationRadians, Is.EqualTo(1f).Within(0.001f));
     }
 }
 

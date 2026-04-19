@@ -99,35 +99,35 @@ public sealed class WalkClipFactory : IAnimationClipFactory
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = 0f,
-            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
+            PlaneRotationRadians = 0f, OffsetY = 0f, ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q,
-            RotationRadians = amplitudeRad, OffsetY = amplitudeOffset, PitchRadians = amplitudePitch
+            PlaneRotationRadians = amplitudeRad, OffsetY = amplitudeOffset, ForeshorteningPitchRadians = amplitudePitch
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q * 2f,
-            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
+            PlaneRotationRadians = 0f, OffsetY = 0f, ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = q * 3f,
-            RotationRadians = -amplitudeRad, OffsetY = -amplitudeOffset, PitchRadians = -amplitudePitch
+            PlaneRotationRadians = -amplitudeRad, OffsetY = -amplitudeOffset, ForeshorteningPitchRadians = -amplitudePitch
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = partType, SideIndex = sideIndex,
             TimeSeconds = FullCycleDuration,
-            RotationRadians = 0f, OffsetY = 0f, PitchRadians = 0f
+            PlaneRotationRadians = 0f, OffsetY = 0f, ForeshorteningPitchRadians = 0f
         });
 
         clip.AddTrack(track);
@@ -148,31 +148,31 @@ public sealed class WalkClipFactory : IAnimationClipFactory
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Wing, SideIndex = sideIndex,
-            TimeSeconds = 0f, RotationRadians = 0f
+            TimeSeconds = 0f, PlaneRotationRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Wing, SideIndex = sideIndex,
-            TimeSeconds = halfPeriod, RotationRadians = amplitude
+            TimeSeconds = halfPeriod, PlaneRotationRadians = amplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Wing, SideIndex = sideIndex,
-            TimeSeconds = halfPeriod * 2f, RotationRadians = 0f
+            TimeSeconds = halfPeriod * 2f, PlaneRotationRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Wing, SideIndex = sideIndex,
-            TimeSeconds = halfPeriod * 3f, RotationRadians = -amplitude
+            TimeSeconds = halfPeriod * 3f, PlaneRotationRadians = -amplitude
         });
 
         track.AddKeyframe(new AnimationKeyframe
         {
             PartType = BodyPartType.Wing, SideIndex = sideIndex,
-            TimeSeconds = FullCycleDuration, RotationRadians = 0f
+            TimeSeconds = FullCycleDuration, PlaneRotationRadians = 0f
         });
 
         clip.AddTrack(track);
