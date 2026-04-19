@@ -12,6 +12,11 @@
 
 #---------------------------------- Content ---------------------------------#
 
+#begin Effects/EllipseClip.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Effects/EllipseClip.fx
+
 #begin Fonts/FancyFont_0.png
 /copy:Fonts/FancyFont_0.png
 

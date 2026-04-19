@@ -122,10 +122,14 @@ public sealed record JointConstraint
             RestRotationRadians = 0f,
             MinYawRadians = -MathF.PI / 2f,       // -90° (look left)
             MaxYawRadians = MathF.PI / 2f,        // +90° (look right)
-            MinPitchRadians = -MathF.PI / 4f,     // -45° (nod up)
-            MaxPitchRadians = MathF.PI / 4f,      // +45° (nod down)
-            MinRollRadians = -MathF.PI / 6f,      // -30° (tilt left)
-            MaxRollRadians = MathF.PI / 6f        // +30° (tilt right)
+            //MinPitchRadians = -MathF.PI / 4f,     // -45° (nod up)
+            //MaxPitchRadians = MathF.PI / 4f,      // +45° (nod down)
+            MinPitchRadians = -MathF.PI / 2f,     // -90° (nod up)
+            MaxPitchRadians = MathF.PI / 2f,      // +90° (nod down)
+            MinRollRadians = -MathF.PI / 2f,      // -90° (tilt left)
+            MaxRollRadians = MathF.PI / 2f        // +90° (tilt right)
+            //MinRollRadians = -MathF.PI / 6f,      // -30° (tilt left)
+            //MaxRollRadians = MathF.PI / 6f        // +30° (tilt right)
         },
 
         // Upper arm (shoulder): Ball socket, wide range of motion

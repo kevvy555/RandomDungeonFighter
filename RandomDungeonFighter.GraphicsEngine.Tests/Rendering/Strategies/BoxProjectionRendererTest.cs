@@ -10,6 +10,7 @@ public sealed class BoxProjectionRendererTest
     private const float Tol = 1e-3f;
     private const float BaseWidth = 100f;
     private const float BaseHeight = 80f;
+    private static readonly float OF = BoxProjectionRenderer.OverlapFraction;
 
     [Test]
     public void ZeroPitchAndRoll_ReturnsFullTopFace_NoRevealedFaces()
@@ -24,14 +25,15 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void Pitch90Degrees_TopFullyClipped_FrontFaceFullSize()
+    public void Pitch90Degrees_TopClippedByOverlap_FrontFaceFullSize()
     {
         float pitch = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
+        float pitchSlide = BaseHeight * (1f - OF);
         Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(BaseHeight / 2f).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight - pitchSlide).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
         Assert.That(result.HasPitchFace, Is.True);
         Assert.That(result.PitchRevealsFront, Is.True);
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
@@ -58,22 +60,23 @@ public sealed class BoxProjectionRendererTest
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         float pitchFaceH = BaseHeight * MathF.Sin(pitch);
-        float expectedTopH = BaseHeight - pitchFaceH;
-        Assert.That(result.TopFace.Height, Is.EqualTo(expectedTopH).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchFaceH / 2f).Within(Tol));
+        float pitchSlide = pitchFaceH * (1f - OF);
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight - pitchSlide).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
         Assert.That(result.PitchFace.Height, Is.EqualTo(pitchFaceH).Within(Tol));
         Assert.That(result.PitchRevealsFront, Is.True);
     }
 
     [Test]
-    public void Roll90Degrees_TopFullyClipped_LeftSideFullSize()
+    public void Roll90Degrees_TopClippedByOverlap_LeftSideFullSize()
     {
         float roll = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Width, Is.EqualTo(0f).Within(Tol));
+        float rollSlide = BaseWidth * (1f - OF);
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth - rollSlide).Within(Tol));
         Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(BaseWidth / 2f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(rollSlide / 2f).Within(Tol));
         Assert.That(result.HasRollFace, Is.True);
         Assert.That(result.RollRevealsLeft, Is.True);
         Assert.That(result.RollFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
@@ -110,8 +113,8 @@ public sealed class BoxProjectionRendererTest
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        float pitchSlide = BaseHeight * MathF.Sin(pitch);
-        float rollSlide = BaseWidth * MathF.Sin(roll);
+        float pitchSlide = BaseHeight * MathF.Sin(pitch) * (1f - OF);
+        float rollSlide = BaseWidth * MathF.Sin(roll) * (1f - OF);
 
         Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth - rollSlide).Within(Tol));
         Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight - pitchSlide).Within(Tol));
@@ -122,23 +125,25 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void CombinedPitchAndRoll_PitchFaceWidthIsFullBaseWidth()
+    public void CombinedPitchAndRoll_PitchFaceWidthUsesRamp()
     {
         float pitch = MathF.PI / 4f;
         float roll = MathF.PI / 6f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.PitchFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        float expectedScale = BoxProjectionRenderer.ComputeFaceWidthScale(MathF.Sin(pitch));
+        Assert.That(result.PitchFace.Width, Is.EqualTo(BaseWidth * expectedScale).Within(Tol));
     }
 
     [Test]
-    public void CombinedPitchAndRoll_RollFaceHeightIsFullBaseHeight()
+    public void CombinedPitchAndRoll_RollFaceHeightUsesRamp()
     {
         float pitch = MathF.PI / 6f;
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.RollFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        float expectedScale = BoxProjectionRenderer.ComputeFaceWidthScale(MathF.Sin(roll));
+        Assert.That(result.RollFace.Height, Is.EqualTo(BaseHeight * expectedScale).Within(Tol));
     }
 
     [Test]
@@ -147,7 +152,7 @@ public sealed class BoxProjectionRendererTest
         float pitch = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        float pitchSlide = BaseHeight * MathF.Sin(pitch);
+        float pitchSlide = BaseHeight * MathF.Sin(pitch) * (1f - OF);
         Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
         Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(0f).Within(Tol));
     }
@@ -174,7 +179,7 @@ public sealed class BoxProjectionRendererTest
         float expectedFaceY = BaseHeight / 2f - pitchFaceH / 2f;
         Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(expectedFaceY).Within(Tol));
 
-        float pitchSlide = pitchFaceH;
+        float pitchSlide = pitchFaceH * (1f - OF);
         Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(-pitchSlide / 2f).Within(Tol));
     }
 
@@ -189,7 +194,7 @@ public sealed class BoxProjectionRendererTest
         Assert.That(result.RollFace.LocalOffset.X, Is.EqualTo(expectedX).Within(Tol));
         Assert.That(result.RollFace.LocalOffset.Y, Is.EqualTo(0f).Within(Tol));
 
-        float rollSlide = rollFaceW;
+        float rollSlide = rollFaceW * (1f - OF);
         Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(rollSlide / 2f).Within(Tol));
     }
 
@@ -199,9 +204,10 @@ public sealed class BoxProjectionRendererTest
         float pitch = MathF.PI;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
+        float pitchSlide = BaseHeight * (1f - OF);
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(BaseHeight / 2f).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight - pitchSlide).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
     }
 
     [Test]
@@ -267,7 +273,7 @@ public sealed class BoxProjectionRendererTest
         float pitch = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        float expectedFraction = MathF.Sin(pitch);
+        float expectedFraction = MathF.Sin(pitch) * (1f - OF);
         Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
         Assert.That(result.TopCrop.CropFromBottom, Is.True);
         Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(0f));
@@ -279,7 +285,7 @@ public sealed class BoxProjectionRendererTest
         float pitch = -MathF.PI / 6f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        float expectedFraction = MathF.Sin(MathF.Abs(pitch));
+        float expectedFraction = MathF.Sin(MathF.Abs(pitch)) * (1f - OF);
         Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
         Assert.That(result.TopCrop.CropFromBottom, Is.False);
     }
@@ -290,7 +296,7 @@ public sealed class BoxProjectionRendererTest
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
 
-        float expectedFraction = MathF.Sin(roll);
+        float expectedFraction = MathF.Sin(roll) * (1f - OF);
         Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
         Assert.That(result.TopCrop.CropFromRight, Is.True);
         Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(0f));
@@ -360,5 +366,52 @@ public sealed class BoxProjectionRendererTest
         Assert.That(rect, Is.Not.Null);
         Assert.That(rect!.Value.X, Is.EqualTo(80));
         Assert.That(rect.Value.Width, Is.EqualTo(120));
+    }
+
+    [Test]
+    public void FaceWidthScale_ZeroReveal_ReturnsMinFraction()
+    {
+        float scale = BoxProjectionRenderer.ComputeFaceWidthScale(0f);
+        Assert.That(scale, Is.EqualTo(BoxProjectionRenderer.FaceMinWidthFraction).Within(Tol));
+    }
+
+    [Test]
+    public void FaceWidthScale_AtThreshold_ReturnsOne()
+    {
+        float scale = BoxProjectionRenderer.ComputeFaceWidthScale(BoxProjectionRenderer.FaceFullWidthThreshold);
+        Assert.That(scale, Is.EqualTo(1f).Within(Tol));
+    }
+
+    [Test]
+    public void FaceWidthScale_AboveThreshold_ReturnsOne()
+    {
+        float scale = BoxProjectionRenderer.ComputeFaceWidthScale(0.5f);
+        Assert.That(scale, Is.EqualTo(1f).Within(Tol));
+    }
+
+    [Test]
+    public void FaceWidthScale_HalfThreshold_EasesIn()
+    {
+        float halfT = BoxProjectionRenderer.FaceFullWidthThreshold / 2f;
+        float scale = BoxProjectionRenderer.ComputeFaceWidthScale(halfT);
+
+        float t = 0.5f;
+        float expected = BoxProjectionRenderer.FaceMinWidthFraction
+            + (1f - BoxProjectionRenderer.FaceMinWidthFraction) * t * t;
+        Assert.That(scale, Is.EqualTo(expected).Within(Tol));
+        Assert.That(scale, Is.LessThan(1f));
+        Assert.That(scale, Is.GreaterThan(BoxProjectionRenderer.FaceMinWidthFraction));
+    }
+
+    [Test]
+    public void SmallPitch_FaceWidthIsRamped()
+    {
+        float pitch = 0.05f;
+        var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
+
+        float reveal = MathF.Sin(pitch);
+        float expectedScale = BoxProjectionRenderer.ComputeFaceWidthScale(reveal);
+        Assert.That(result.PitchFace.Width, Is.EqualTo(BaseWidth * expectedScale).Within(Tol));
+        Assert.That(result.PitchFace.Width, Is.LessThan(BaseWidth));
     }
 }

@@ -28,6 +28,19 @@ internal static class BoxProjectionRenderer
     internal const float OverlapFraction = 0.75f;
 
     /// <summary>
+    /// Minimum width scale for a newly revealed face (as a fraction of full width).
+    /// At the very start of the reveal the face is this fraction of the base dimension.
+    /// </summary>
+    internal const float FaceMinWidthFraction = 0.15f;
+
+    /// <summary>
+    /// Reveal fraction at which the face reaches full width.
+    /// Between 0 and this threshold the width ramps from <see cref="FaceMinWidthFraction"/> to 1.0
+    /// using a quadratic ease-in curve. Above this threshold the face is always full width.
+    /// </summary>
+    internal const float FaceFullWidthThreshold = 0.25f;
+
+    /// <summary>
     /// Projection data for a single face of the box.
     /// </summary>
     internal readonly record struct FaceProjection(
@@ -76,6 +89,21 @@ internal static class BoxProjectionRenderer
     private const float AngleThreshold = 0.001f;
 
     /// <summary>
+    /// Computes a width scale factor for a revealed face based on its reveal fraction.
+    /// Uses a quadratic ease-in: starts at <see cref="FaceMinWidthFraction"/> and
+    /// reaches 1.0 at <see cref="FaceFullWidthThreshold"/>.
+    /// </summary>
+    internal static float ComputeFaceWidthScale(float revealFraction)
+    {
+        if (revealFraction >= FaceFullWidthThreshold)
+            return 1f;
+
+        float t = Math.Clamp(revealFraction / FaceFullWidthThreshold, 0f, 1f);
+        float eased = t * t;
+        return FaceMinWidthFraction + (1f - FaceMinWidthFraction) * eased;
+    }
+
+    /// <summary>
     /// Computes the box projection for the given tilt angles and base dimensions.
     /// </summary>
     /// <param name="pitch">Pitch angle in radians. Positive = backward tilt (front/face revealed).
@@ -99,10 +127,12 @@ internal static class BoxProjectionRenderer
         bool hasRoll = absRoll > AngleThreshold;
 
         float pitchFaceH = hasPitch ? baseHeight * sinPitch : 0f;
-        float pitchFaceW = hasPitch ? baseWidth : 0f;
+        float pitchWidthScale = hasPitch ? ComputeFaceWidthScale(sinPitch) : 0f;
+        float pitchFaceW = hasPitch ? baseWidth * pitchWidthScale : 0f;
 
         float rollFaceW = hasRoll ? baseWidth * sinRoll : 0f;
-        float rollFaceH = hasRoll ? baseHeight : 0f;
+        float rollHeightScale = hasRoll ? ComputeFaceWidthScale(sinRoll) : 0f;
+        float rollFaceH = hasRoll ? baseHeight * rollHeightScale : 0f;
 
         // Top face slides away from the revealing face. The slide amount is
         // controlled by OverlapFraction: 0 = flush (1:1), 1 = no slide.

@@ -77,6 +77,11 @@ public sealed class CreatureLimbRenderer
     public void SetDebugFont(SpriteFont? font) => _debugStrategy.SetFont(font);
 
     /// <summary>
+    /// Sets the ellipse-clip shader for rounded top-face clipping.
+    /// </summary>
+    public void SetEllipseClipEffect(Effect effect) => _textureStrategy.SetEllipseClipEffect(effect);
+
+    /// <summary>
     /// Pre-loads species textures for texture-mode rendering.
     /// </summary>
     public void LoadSpeciesTextures(string speciesId, Func<string, Texture2D?> loadTexture)

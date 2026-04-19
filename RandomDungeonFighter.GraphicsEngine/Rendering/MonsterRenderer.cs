@@ -62,6 +62,18 @@ public sealed class MonsterRenderer
     /// <summary>When false, blood splatters are not rendered (toggle with - key).</summary>
     public bool ShowBlood { get; set; } = true;
 
+    private Effect? _ellipseClipEffect;
+
+    /// <summary>
+    /// Sets the ellipse-clip shader for rounded top-face clipping on all limb renderers.
+    /// </summary>
+    public void SetEllipseClipEffect(Effect effect)
+    {
+        _ellipseClipEffect = effect;
+        foreach (var renderer in _limbRenderers.Values)
+            renderer.SetEllipseClipEffect(effect);
+    }
+
     /// <summary>
     /// Initialises the renderer with a 1×1 white pixel texture for health bars / fallback.
     /// </summary>
@@ -133,6 +145,7 @@ public sealed class MonsterRenderer
             var limbRenderer = new CreatureLimbRenderer(_pixel);
             limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
+            if (_ellipseClipEffect is not null) limbRenderer.SetEllipseClipEffect(_ellipseClipEffect);
             _limbRenderers[speciesId] = limbRenderer;
         }
 
@@ -207,6 +220,7 @@ public sealed class MonsterRenderer
             var limbRenderer = new CreatureLimbRenderer(_pixel);
             limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
+            if (_ellipseClipEffect is not null) limbRenderer.SetEllipseClipEffect(_ellipseClipEffect);
             _limbRenderers[speciesId] = limbRenderer;
         }
 

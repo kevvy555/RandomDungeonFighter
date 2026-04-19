@@ -168,6 +168,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private Texture2D? _playerTex; // legacy fallback for remote players
     private Rendering.CharacterBodyRenderer? _bodyRenderer;
     private Rendering.CreatureLimbRenderer? _playerLimbRenderer;
+    private Effect? _ellipseClipEffect;
     private Texture2D? _grassTex;
     private Texture2D? _snowTex;
     private Texture2D? _stairsTex;
@@ -2450,12 +2451,29 @@ public sealed partial class DungeonGameScene : BaseScene
 
             _playerLimbRenderer.OnAnimationEvent += HandlePlayerAnimationEvent;
             _playerLimbRenderer.SetDebugFont(_font);
+
+            if (_ellipseClipEffect is null)
+            {
+                try
+                {
+                    _ellipseClipEffect = Core.Content.Load<Effect>("Effects/EllipseClip");
+                }
+                catch (Microsoft.Xna.Framework.Content.ContentLoadException ex)
+                {
+                    DebugLog.Log($"Failed to load EllipseClip effect: {ex.Message}", DebugLogSeverity.Warning);
+                }
+            }
+
+            if (_ellipseClipEffect is not null)
+                _playerLimbRenderer.SetEllipseClipEffect(_ellipseClipEffect);
         }
 
         // Initialise monster renderer (load species sprites)
         if (_monsterRenderer is not null && _px is not null)
         {
             _monsterRenderer.Init(_px, _definitionStore, _monsterService?.ItemStorage, _font);
+            if (_ellipseClipEffect is not null)
+                _monsterRenderer.SetEllipseClipEffect(_ellipseClipEffect);
             if (_monsterService is not null)
             {
                 foreach (var m in _monsterService.Monsters)

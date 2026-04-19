@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
+using Effect = Microsoft.Xna.Framework.Graphics.Effect;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Strategies;
 
@@ -26,11 +27,25 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     private static readonly BodyPartType[] BoxProjectedParts = [BodyPartType.Head];
 
     private string _currentSpeciesId = string.Empty;
+    private Effect? _ellipseClipEffect;
+
+    /// <summary>
+    /// Ellipse smoothing width in squared-distance units. 0 = hard clip.
+    /// Small values (0.02-0.1) give a subtle soft edge.
+    /// </summary>
+    internal const float EllipseEdgeSmoothing = 0.05f;
 
     public TextureLimbDrawStrategy(DebugLimbDrawStrategy fallback)
     {
         _fallback = fallback ?? throw new ArgumentNullException(nameof(fallback));
     }
+
+    /// <summary>
+    /// Sets the ellipse-clip shader used to round the top-face trailing edge
+    /// during box-projection draws. Call once after loading the effect from
+    /// the content pipeline: <c>Content.Load&lt;Effect&gt;("Effects/EllipseClip")</c>.
+    /// </summary>
+    public void SetEllipseClipEffect(Effect effect) => _ellipseClipEffect = effect;
 
     /// <summary>
     /// Pre-loads all limb textures for a species. Call once per species when it first appears.
@@ -165,7 +180,8 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
 
         // Top face: slides away from the revealing face and is cropped on its
-        // trailing edge so it progressively shrinks.
+        // trailing edge so it progressively shrinks. Drawn with the ellipse-clip
+        // shader when available to give the head a rounded silhouette.
         if (proj.TopFace.Width > 1f && proj.TopFace.Height > 1f)
         {
             var topScreenPos = screenPos + RotateVector(proj.TopFace.LocalOffset, totalRotation);
@@ -181,7 +197,26 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
                 ? new Vector2(topSourceRect.Value.Width / 2f, topSourceRect.Value.Height / 2f)
                 : new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
 
-            sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
+            if (_ellipseClipEffect != null)
+            {
+                var vp = sb.GraphicsDevice.Viewport;
+                var projection = Matrix.CreateOrthographicOffCenter(
+                    0, vp.Width, vp.Height, 0, 0, 1);
+                _ellipseClipEffect.Parameters["MatrixTransform"]?.SetValue(projection);
+                _ellipseClipEffect.Parameters["EllipseCenter"]?.SetValue(new Vector2(0.5f, 0.5f));
+                _ellipseClipEffect.Parameters["EllipseRadii"]?.SetValue(new Vector2(0.5f, 0.5f));
+                _ellipseClipEffect.Parameters["EdgeSmoothing"]?.SetValue(EllipseEdgeSmoothing);
+
+                sb.End();
+                sb.Begin(samplerState: SamplerState.PointClamp, effect: _ellipseClipEffect);
+                sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
+                sb.End();
+                sb.Begin(samplerState: SamplerState.PointClamp);
+            }
+            else
+            {
+                sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
+            }
         }
 
         // Pitch face (front or back). The full texture is drawn compressed into
