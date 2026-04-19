@@ -17,8 +17,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 ///   compress toward centre and eventually wrap behind.
 ///
 /// Pitch (nod up/down):
-///   Head height compresses by cos(pitch). Sub-features shift vertically:
-///   looking down reveals the top of the head, looking up shows chin/neck.
+///   The whole head group translates in layout space (same nod delta for head,
+///   brain, ears, etc.). Lateral features are drawn slightly toward the head
+///   centre by cos(|pitch|) so ears do not fly outward. Yaw still uses the
+///   curved horizontal projection on the head width.
 ///
 /// Roll (tilt toward the shoulder):
 ///   Sub-feature positions rotate around the head centre in layout space.
@@ -78,24 +80,29 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
 
             // Do not add roll to AnimRotation: roll is head tilt for box projection only,
             // not in-plane sprite rotation (that would spin the head while tilting).
+            float headHalfW = headEntry.NormSize.X * 0.5f;
+            float headHalfH = headEntry.NormSize.Y * 0.5f;
+
+            float sinYaw = MathF.Sin(yaw);
+            float sinPitch = MathF.Sin(pitch);
+            float pitchAbs = MathF.Abs(pitch);
+            float lateralScale = pitchAbs > 0.001f ? MathF.Cos(pitchAbs) : 1f;
+            float sinRoll = MathF.Sin(roll);
+            float cosRoll = MathF.Cos(roll);
+
+            // Nod / turn of the whole head in layout space (same as sub-feature at relative origin).
+            float centreX = headHalfW * sinYaw * lateralScale;
+            float centreY = headHalfH * sinPitch;
+            float centreShiftX = centreX * cosRoll - centreY * sinRoll;
+            float centreShiftY = centreX * sinRoll + centreY * cosRoll;
+
             result[headKey] = new JointPoseApplier.AppliedPose(
-                headPose.AnimOffset,
+                headPose.AnimOffset + new Vector2(centreShiftX, centreShiftY),
                 headPose.AnimRotation,
                 headPose.AnimPitch,
                 isBackFacing,
                 headPose.AnimYaw,
                 headPose.AnimRoll);
-
-            // Precompute trig for curved surface projection.
-            float sinYaw = MathF.Sin(yaw);
-            float cosYaw = MathF.Cos(yaw);
-            float sinPitch = MathF.Sin(pitch);
-            float cosPitch = MathF.Cos(pitch);
-            float sinRoll = MathF.Sin(roll);
-            float cosRoll = MathF.Cos(roll);
-
-            float headHalfW = headEntry.NormSize.X * 0.5f;
-            float headHalfH = headEntry.NormSize.Y * 0.5f;
 
             // ── Reproject sub-features ────────────────────────────────────
             foreach (var key in new List<(BodyPartType, int)>(result.Keys))
@@ -125,46 +132,30 @@ public sealed class HeadForeshorteningStrategy : IForeshorteningStrategy
                 // Vector from head centre to this feature's rest position.
                 var relativePos = featureEntry.RestOffset - headEntry.RestOffset;
 
-                // ── Curved surface projection ─────────────────────────────
-                // Model features as sitting on the surface of a sphere (the head).
-                // Their angular position on the sphere shifts by yaw/pitch.
-
-                // Horizontal: feature's angular position shifts with yaw.
-                // A feature at relativePos.X on the sphere surface has an angular
-                // offset of asin(relativePos.X / headHalfW). Adding yaw shifts it.
+                // Curved surface for yaw (turn); rigid nod + lateral squeeze for pitch
+                // so the head, brain, and ears move together and ears stay near the head.
                 float featureAngleH = 0f;
                 if (headHalfW > 0.001f)
                     featureAngleH = MathF.Asin(MathHelper.Clamp(relativePos.X / headHalfW, -1f, 1f));
                 float projectedAngleH = featureAngleH + yaw;
 
-                // New X is sphere projection of the shifted angle.
                 float newX = headHalfW * MathF.Sin(projectedAngleH);
-                // Depth scaling: features on the visible hemisphere are full size,
-                // features wrapping behind compress toward zero.
                 float depthScaleH = MathF.Max(0f, MathF.Cos(projectedAngleH));
 
-                // Vertical: same logic for pitch.
+                newX *= lateralScale;
+
+                float newY = relativePos.Y + headHalfH * sinPitch;
+
                 float featureAngleV = 0f;
                 if (headHalfH > 0.001f)
                     featureAngleV = MathF.Asin(MathHelper.Clamp(relativePos.Y / headHalfH, -1f, 1f));
                 float projectedAngleV = featureAngleV + pitch;
-
-                float newY = headHalfH * MathF.Sin(projectedAngleV);
                 float depthScaleV = MathF.Max(0f, MathF.Cos(projectedAngleV));
-
-                // Combined depth scale: both axes contribute.
                 float depthScale = depthScaleH * depthScaleV;
 
-                // ── Roll: rotate the projected position around head centre ──
-                float finalX = newX;
-                float finalY = newY;
-                if (MathF.Abs(roll) > 0.001f)
-                {
-                    finalX = newX * cosRoll - newY * sinRoll;
-                    finalY = newX * sinRoll + newY * cosRoll;
-                }
+                float finalX = newX * cosRoll - newY * sinRoll;
+                float finalY = newX * sinRoll + newY * cosRoll;
 
-                // New offset = head centre + projected relative position.
                 var newOffset = headPose.AnimOffset + new Vector2(finalX, finalY);
 
                 // Feature visibility: if depth scale is near zero the feature
