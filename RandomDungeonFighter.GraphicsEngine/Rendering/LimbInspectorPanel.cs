@@ -76,7 +76,7 @@ internal sealed class LimbInspectorPanel
         panel.Add(header).Left().SetColspan(2).SetPadBottom(2);
         panel.Row();
 
-        var hint = new Label("Sel = select | Vis = visible | Arrows = rot/pitch | Ins = row | Back = all");
+        var hint = new Label("Sel = select | Vis = visible | Arrows = rot/pitch | PgDn/RShift = roll | Ins = row | Back = all");
         hint.SetFontColor(Color.LightGray);
         panel.Add(hint).Left().SetColspan(2).SetPadBottom(4);
         panel.Row();
@@ -204,10 +204,9 @@ internal sealed class LimbInspectorPanel
 
         foreach (var (partType, label) in _pyrLabels)
         {
-            // Accumulate pitch and rotation across all side instances of this part type.
-            // Most parts have one instance; paired parts (arms, legs) show the average.
             var totalPitch = 0f;
             var totalRot = 0f;
+            var totalRoll = 0f;
             var count = 0;
 
             foreach (var kvp in state.Offsets)
@@ -215,6 +214,7 @@ internal sealed class LimbInspectorPanel
                 if (kvp.Key.PartType != partType) continue;
                 totalPitch += kvp.Value.Pitch;
                 totalRot += kvp.Value.Rot;
+                totalRoll += kvp.Value.Roll;
                 count++;
             }
 
@@ -227,9 +227,8 @@ internal sealed class LimbInspectorPanel
             {
                 var avgPitch = (totalPitch / count) * RadToDeg;
                 var avgYaw   = (totalRot   / count) * RadToDeg;
-                // Roll is not yet exposed via the runtime state (offsets only carry Rot/Pitch),
-                // so display 0 for now and expand when roll offsets are added.
-                label.SetText($"P={avgPitch:F0} Y={avgYaw:F0} R=0");
+                var avgRoll  = (totalRoll  / count) * RadToDeg;
+                label.SetText($"P={avgPitch:F0} Y={avgYaw:F0} R={avgRoll:F0}");
                 label.SetFontColor(Color.LightYellow);
             }
         }

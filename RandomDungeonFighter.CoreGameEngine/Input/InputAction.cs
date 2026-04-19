@@ -69,6 +69,8 @@ public enum InputAction
     LimbInspectorPitchDown,
     LimbInspectorRotateLeft,
     LimbInspectorRotateRight,
+    LimbInspectorRollLeft,
+    LimbInspectorRollRight,
     LimbInspectorToggleSelectedVisibility,
     LimbInspectorResetSelected,
     LimbInspectorResetAll

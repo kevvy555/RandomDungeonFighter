@@ -818,9 +818,9 @@ public sealed partial class DungeonGameScene : BaseScene
     }
 
     /// <summary>
-    /// Player limb inspector: arrows adjust pitch/rotation for the selected type; PageUp toggles visibility;
-    /// Insert resets offsets for the selection; Backspace clears all offsets. Gated when inventory is open
-    /// or when creatures are not drawn (invisible layer).
+    /// Player limb inspector: arrows adjust pitch/rotation for the selected type; PageDown/RShift adjust roll;
+    /// PageUp toggles visibility; Insert resets offsets for the selection; Backspace clears all offsets.
+    /// Gated when inventory is open or when creatures are not drawn (invisible layer).
     /// </summary>
     private void ProcessLimbInspectorKeys(bool popupOpen)
     {
@@ -843,6 +843,10 @@ public sealed partial class DungeonGameScene : BaseScene
             _limbInspectorRuntime.StepRotation(sel, parts, 1);
         if (_input.WasPressed(InputAction.LimbInspectorRotateLeft))
             _limbInspectorRuntime.StepRotation(sel, parts, -1);
+        if (_input.WasPressed(InputAction.LimbInspectorRollRight))
+            _limbInspectorRuntime.StepRoll(sel, parts, 1);
+        if (_input.WasPressed(InputAction.LimbInspectorRollLeft))
+            _limbInspectorRuntime.StepRoll(sel, parts, -1);
 
         if (_input.WasPressed(InputAction.LimbInspectorResetSelected))
             _limbInspectorRuntime.ResetSelected(sel);

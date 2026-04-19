@@ -5,8 +5,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Strategies;
 
 /// <summary>
 /// Computes the geometry for a "3D box" projection of a body part viewed from above.
-/// As the part tilts on the pitch axis (forward/backward) or roll axis (left/right),
-/// adjacent face textures are progressively revealed while the top face compresses.
+/// The top face remains static (full size, no offset). As the part tilts on the pitch
+/// axis (forward/backward) or roll axis (left/right), adjacent face textures are
+/// progressively revealed, anchored at the edge of the static top face and growing
+/// inward to overlap it.
 ///
 /// The result contains dimension, offset, and source-rect fraction data for up to
 /// three simultaneously visible faces (top, pitch face, roll face). The caller
@@ -66,46 +68,47 @@ internal static class BoxProjectionRenderer
         float absPitch = MathF.Abs(pitch);
         float absRoll = MathF.Abs(roll);
 
-        float cosPitch = MathF.Cos(absPitch);
         float sinPitch = MathF.Sin(absPitch);
-        float cosRoll = MathF.Cos(absRoll);
         float sinRoll = MathF.Sin(absRoll);
-
-        float topW = baseWidth * cosRoll;
-        float topH = baseHeight * cosPitch;
 
         bool hasPitch = absPitch > AngleThreshold;
         bool hasRoll = absRoll > AngleThreshold;
 
+        // Top face is always full size at (0, 0) -- no squash, no shift.
+        float topW = baseWidth;
+        float topH = baseHeight;
+
         float pitchFaceH = hasPitch ? baseHeight * sinPitch : 0f;
-        float pitchFaceW = hasPitch ? baseWidth * cosRoll : 0f;
+        float pitchFaceW = hasPitch ? baseWidth : 0f;
 
         float rollFaceW = hasRoll ? baseWidth * sinRoll : 0f;
-        float rollFaceH = hasRoll ? baseHeight * cosPitch : 0f;
+        float rollFaceH = hasRoll ? baseHeight : 0f;
 
-        // Offsets in local space (before totalRotation).
-        // Convention: negative Y = forward (creature facing direction).
-        // Pitch > 0 → front face at forward edge (negative Y).
-        // Roll > 0 → left side at left edge (negative X).
-        float pitchSign = pitch > 0 ? 1f : -1f;
-        float rollSign = roll > 0 ? 1f : -1f;
-
-        float topOffsetX = hasRoll ? rollSign * rollFaceW / 2f : 0f;
-        float topOffsetY = hasPitch ? pitchSign * pitchFaceH / 2f : 0f;
-
-        var topOffset = new Vector2(topOffsetX, topOffsetY);
-
+        // Pitch face: inner edge anchored at the forward/backward edge of the
+        // static top face, growing inward (overlapping the top).
+        // Pitch > 0 (backward tilt, front revealed): face at forward edge (negative Y),
+        //   center Y = -baseHeight/2 + pitchFaceH/2.
+        // Pitch < 0 (forward tilt, back revealed): face at backward edge (positive Y),
+        //   center Y = +baseHeight/2 - pitchFaceH/2.
+        float pitchSign = pitch > 0 ? -1f : 1f;
         var pitchFaceOffset = hasPitch
-            ? new Vector2(topOffsetX, -pitchSign * topH / 2f)
+            ? new Vector2(0f, pitchSign * (baseHeight / 2f - pitchFaceH / 2f))
             : Vector2.Zero;
 
+        // Roll face: inner edge anchored at the left/right edge of the static top
+        // face, growing inward (overlapping the top).
+        // Roll > 0 (left revealed): face at left edge (negative X),
+        //   center X = -baseWidth/2 + rollFaceW/2.
+        // Roll < 0 (right revealed): face at right edge (positive X),
+        //   center X = +baseWidth/2 - rollFaceW/2.
+        float rollSignVal = roll > 0 ? -1f : 1f;
         var rollFaceOffset = hasRoll
-            ? new Vector2(-rollSign * topW / 2f, topOffsetY)
+            ? new Vector2(rollSignVal * (baseWidth / 2f - rollFaceW / 2f), 0f)
             : Vector2.Zero;
 
         return new ProjectionResult
         {
-            TopFace = new FaceProjection(topW, topH, topOffset, 1f),
+            TopFace = new FaceProjection(topW, topH, Vector2.Zero, 1f),
 
             HasPitchFace = hasPitch,
             PitchRevealsFront = pitch > 0,

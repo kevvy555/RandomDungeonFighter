@@ -20,12 +20,12 @@ public static class LimbInspectorPartKinds
 /// </summary>
 public sealed class LimbInspectorRuntimeState
 {
-    private readonly Dictionary<(BodyPartType PartType, int SideIndex), (float Rot, float Pitch)> _offsets = new();
+    private readonly Dictionary<(BodyPartType PartType, int SideIndex), (float Rot, float Pitch, float Roll)> _offsets = new();
 
     /// <summary>5 degrees per key press, matching the former arm debug step.</summary>
     public const float StepRadians = (float)(5.0 * Math.PI / 180.0);
 
-    public IReadOnlyDictionary<(BodyPartType PartType, int SideIndex), (float Rot, float Pitch)> Offsets => _offsets;
+    public IReadOnlyDictionary<(BodyPartType PartType, int SideIndex), (float Rot, float Pitch, float Roll)> Offsets => _offsets;
 
     /// <summary>
     /// Adds a rotation step to every non-organ body part instance matching <paramref name="selected"/>.
@@ -42,7 +42,7 @@ public sealed class LimbInspectorRuntimeState
 
             var key = (p.PartType, p.SideIndex);
             _offsets.TryGetValue(key, out var d);
-            _offsets[key] = (d.Rot + sign * StepRadians, d.Pitch);
+            _offsets[key] = (d.Rot + sign * StepRadians, d.Pitch, d.Roll);
         }
     }
 
@@ -61,7 +61,26 @@ public sealed class LimbInspectorRuntimeState
 
             var key = (p.PartType, p.SideIndex);
             _offsets.TryGetValue(key, out var d);
-            _offsets[key] = (d.Rot, d.Pitch + sign * StepRadians);
+            _offsets[key] = (d.Rot, d.Pitch + sign * StepRadians, d.Roll);
+        }
+    }
+
+    /// <summary>
+    /// Adds a roll step to every non-organ body part instance matching <paramref name="selected"/>.
+    /// </summary>
+    public void StepRoll(BodyPartType? selected, IReadOnlyList<BodyPartComponent> parts, int sign)
+    {
+        if (selected is null || LimbInspectorPartKinds.IsOrganType(selected.Value))
+            return;
+
+        foreach (var p in parts)
+        {
+            if (p.PartType != selected || p.IsOrgan)
+                continue;
+
+            var key = (p.PartType, p.SideIndex);
+            _offsets.TryGetValue(key, out var d);
+            _offsets[key] = (d.Rot, d.Pitch, d.Roll + sign * StepRadians);
         }
     }
 
@@ -94,14 +113,15 @@ public sealed class LimbInspectorRuntimeState
         foreach (var kvp in _offsets)
         {
             var (type, side) = kvp.Key;
-            var (dr, dp) = kvp.Value;
-            if (dr == 0f && dp == 0f)
+            var (dr, dp, dRoll) = kvp.Value;
+            if (dr == 0f && dp == 0f && dRoll == 0f)
                 continue;
 
             if (!pose.TryGetPartPose(type, side, out var pp))
                 continue;
 
-            pose.SetPartPose(type, side, pp.RotationRadians + dr, pp.OffsetX, pp.OffsetY, pp.PitchRadians + dp);
+            pose.SetPartPose(type, side, pp.RotationRadians + dr, pp.OffsetX, pp.OffsetY,
+                pp.PitchRadians + dp, pp.YawRadians, pp.RollRadians + dRoll);
         }
     }
 }

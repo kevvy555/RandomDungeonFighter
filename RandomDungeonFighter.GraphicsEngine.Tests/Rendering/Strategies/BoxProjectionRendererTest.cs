@@ -24,12 +24,14 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void Pitch90Degrees_TopFaceCollapses_FrontFaceFullSize()
+    public void Pitch90Degrees_TopFaceStaysFullSize_FrontFaceFullSize()
     {
         float pitch = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
         Assert.That(result.HasPitchFace, Is.True);
         Assert.That(result.PitchRevealsFront, Is.True);
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
@@ -50,24 +52,26 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void Pitch45Degrees_TopAndFrontAreEqualSize()
+    public void Pitch45Degrees_TopStaysFullSize_FrontSizedBySine()
     {
         float pitch = MathHelper.PiOver4;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        float expected = BaseHeight * MathF.Cos(MathHelper.PiOver4);
-        Assert.That(result.TopFace.Height, Is.EqualTo(expected).Within(Tol));
-        Assert.That(result.PitchFace.Height, Is.EqualTo(expected).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        float expectedPitchH = BaseHeight * MathF.Sin(MathHelper.PiOver4);
+        Assert.That(result.PitchFace.Height, Is.EqualTo(expectedPitchH).Within(Tol));
         Assert.That(result.PitchRevealsFront, Is.True);
     }
 
     [Test]
-    public void Roll90Degrees_TopFaceCollapses_LeftSideFullSize()
+    public void Roll90Degrees_TopFaceStaysFullSize_LeftSideFullSize()
     {
         float roll = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Width, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
         Assert.That(result.HasRollFace, Is.True);
         Assert.That(result.RollRevealsLeft, Is.True);
         Assert.That(result.RollFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
@@ -98,84 +102,83 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void CombinedPitchAndRoll_TopCompressesBothAxes()
+    public void CombinedPitchAndRoll_TopStaysFullSize_BothFacesRevealed()
     {
         float pitch = MathF.PI / 6f;
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        float expectedTopW = BaseWidth * MathF.Cos(roll);
-        float expectedTopH = BaseHeight * MathF.Cos(pitch);
-
-        Assert.That(result.TopFace.Width, Is.EqualTo(expectedTopW).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(expectedTopH).Within(Tol));
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
         Assert.That(result.HasPitchFace, Is.True);
         Assert.That(result.HasRollFace, Is.True);
     }
 
     [Test]
-    public void CombinedPitchAndRoll_PitchFaceWidthCompressedByRoll()
+    public void CombinedPitchAndRoll_PitchFaceWidthIsFullBaseWidth()
     {
         float pitch = MathF.PI / 4f;
         float roll = MathF.PI / 6f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        float expectedPitchW = BaseWidth * MathF.Cos(roll);
-        Assert.That(result.PitchFace.Width, Is.EqualTo(expectedPitchW).Within(Tol));
+        Assert.That(result.PitchFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
     }
 
     [Test]
-    public void CombinedPitchAndRoll_RollFaceHeightCompressedByPitch()
+    public void CombinedPitchAndRoll_RollFaceHeightIsFullBaseHeight()
     {
         float pitch = MathF.PI / 6f;
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        float expectedRollH = BaseHeight * MathF.Cos(pitch);
-        Assert.That(result.RollFace.Height, Is.EqualTo(expectedRollH).Within(Tol));
+        Assert.That(result.RollFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
     }
 
     [Test]
-    public void TopFaceOffset_ShiftsAwayFromRevealedFaces()
+    public void TopFaceOffset_AlwaysZero()
+    {
+        float pitch = MathF.PI / 4f;
+        var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
+
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+    }
+
+    [Test]
+    public void PitchFaceOffset_InnerEdgeAnchoredAtForwardEdge()
     {
         float pitch = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         float pitchFaceH = BaseHeight * MathF.Sin(pitch);
-        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchFaceH / 2f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(0f).Within(Tol));
+        float expectedY = -BaseHeight / 2f + pitchFaceH / 2f;
+        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(expectedY).Within(Tol));
+        Assert.That(result.PitchFace.LocalOffset.X, Is.EqualTo(0f).Within(Tol));
     }
 
     [Test]
-    public void PitchFaceOffset_IsAtForwardEdgeOfTop()
-    {
-        float pitch = MathF.PI / 4f;
-        var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
-
-        float topH = BaseHeight * MathF.Cos(pitch);
-        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(-topH / 2f).Within(Tol));
-    }
-
-    [Test]
-    public void NegativePitch_FaceAppearsAtBackwardEdge()
+    public void NegativePitch_FaceInnerEdgeAnchoredAtBackwardEdge()
     {
         float pitch = -MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        float topH = BaseHeight * MathF.Cos(MathF.Abs(pitch));
-        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(topH / 2f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.Y, Is.LessThan(0f));
+        float pitchFaceH = BaseHeight * MathF.Sin(MathF.Abs(pitch));
+        float expectedY = BaseHeight / 2f - pitchFaceH / 2f;
+        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(expectedY).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
     }
 
     [Test]
-    public void RollFaceOffset_IsAtSideEdgeOfTop()
+    public void RollFaceOffset_InnerEdgeAnchoredAtSideEdge()
     {
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
 
-        float topW = BaseWidth * MathF.Cos(roll);
-        Assert.That(result.RollFace.LocalOffset.X, Is.EqualTo(-topW / 2f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset.X, Is.GreaterThan(0f));
+        float rollFaceW = BaseWidth * MathF.Sin(roll);
+        float expectedX = -BaseWidth / 2f + rollFaceW / 2f;
+        Assert.That(result.RollFace.LocalOffset.X, Is.EqualTo(expectedX).Within(Tol));
+        Assert.That(result.RollFace.LocalOffset.Y, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
     }
 
     [Test]
@@ -185,7 +188,8 @@ public sealed class BoxProjectionRendererTest
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
     }
 
     [Test]
