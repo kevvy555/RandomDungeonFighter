@@ -23,8 +23,9 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.Jump]          = [GameKey.Space],
             [InputAction.MoveZUp]       = [GameKey.T],
             [InputAction.MoveZDown]     = [GameKey.F],
-            [InputAction.SpeedUp]       = [GameKey.Z],
+            [InputAction.SpeedUp]       = [GameKey.OemPlus],
             [InputAction.SpeedDown]     = [GameKey.X],
+            [InputAction.SurveyDungeon] = [GameKey.Z],
 
             // Menu / UI (arrows reserved for limb inspector; use cluster keys if menu navigation is wired later)
             [InputAction.MenuUp]        = [GameKey.Home],

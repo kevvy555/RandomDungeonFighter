@@ -69,7 +69,9 @@ public sealed class AnimationTrack
                 RotationRadians = 0f,
                 OffsetX = 0f,
                 OffsetY = 0f,
-                PitchRadians = 0f
+                PitchRadians = 0f,
+                YawRadians = 0f,
+                RollRadians = 0f
             };
         }
 
@@ -106,7 +108,9 @@ public sealed class AnimationTrack
                     RotationRadians = Lerp(k0.RotationRadians, k1.RotationRadians, t),
                     OffsetX = Lerp(k0.OffsetX, k1.OffsetX, t),
                     OffsetY = Lerp(k0.OffsetY, k1.OffsetY, t),
-                    PitchRadians = Lerp(k0.PitchRadians, k1.PitchRadians, t)
+                    PitchRadians = Lerp(k0.PitchRadians, k1.PitchRadians, t),
+                    YawRadians = Lerp(k0.YawRadians, k1.YawRadians, t),
+                    RollRadians = Lerp(k0.RollRadians, k1.RollRadians, t)
                 };
             }
         }

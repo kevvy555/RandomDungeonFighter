@@ -21,12 +21,14 @@ public sealed class CreatureAnimationController
     private const int ClipTypeWalk = 0;
     private const int ClipTypeIdle = 1;
     private const int ClipTypeSwing = 2;
+    private const int ClipTypeSurveyDungeon = 3;
 
     // ── Core state ──────────────────────────────────────────────────────
     private readonly AnimationResolver _resolver = new();
     private readonly WalkClipFactory _walkFactory = new();
     private readonly IdleClipFactory _idleFactory = new();
     private readonly SwingClipFactory _swingFactory = new();
+    private readonly SurveyDungeonClipFactory _surveyDungeonFactory = new();
 
     /// <summary>
     /// Clip cache keyed by (clipType, contextSignature). Avoids regenerating
@@ -146,6 +148,31 @@ public sealed class CreatureAnimationController
     }
 
     /// <summary>
+    /// Plays the head survey animation (look left, centre, look right, centre). Replaces any existing action layer.
+    /// </summary>
+    public void PlaySurveyDungeon()
+    {
+        if (_context.HeadCount <= 0)
+            return;
+
+        var surveyClip = GetOrCreateClip(ClipTypeSurveyDungeon);
+        _resolver.RemoveLayer(ActionLayerId);
+
+        var actionLayer = new AnimationLayer
+        {
+            LayerId = ActionLayerId,
+            Priority = 10,
+            Clip = surveyClip,
+            Weight = 1.0f,
+            PlaybackSpeed = 1.0f,
+            BlendMode = AnimationBlendMode.Replace,
+            AffectedParts = BodyPartMask.Heads(_context.HeadCount),
+        };
+
+        _resolver.AddLayer(actionLayer);
+    }
+
+    /// <summary>
     /// Advances all animation layers and collects triggered events.
     /// Call once per frame.
     /// </summary>
@@ -189,6 +216,7 @@ public sealed class CreatureAnimationController
             ClipTypeWalk  => _walkFactory.Create(_context),
             ClipTypeIdle  => _idleFactory.Create(_context),
             ClipTypeSwing => _swingFactory.Create(_context),
+            ClipTypeSurveyDungeon => _surveyDungeonFactory.Create(_context),
             _ => throw new ArgumentOutOfRangeException(nameof(clipType))
         };
 

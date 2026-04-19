@@ -98,7 +98,9 @@ public sealed class AnimationClip
                 keyframe.RotationRadians,
                 keyframe.OffsetX,
                 keyframe.OffsetY,
-                keyframe.PitchRadians
+                keyframe.PitchRadians,
+                keyframe.YawRadians,
+                keyframe.RollRadians
             );
         }
 

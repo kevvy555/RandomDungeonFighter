@@ -139,7 +139,15 @@ public sealed class AnimationResolver
 
             if (mask.Contains(key.PartType, key.SideIndex))
             {
-                filtered.SetPartPose(key.PartType, key.SideIndex, partPose.RotationRadians, partPose.OffsetX, partPose.OffsetY, partPose.PitchRadians);
+                filtered.SetPartPose(
+                    key.PartType,
+                    key.SideIndex,
+                    partPose.RotationRadians,
+                    partPose.OffsetX,
+                    partPose.OffsetY,
+                    partPose.PitchRadians,
+                    partPose.YawRadians,
+                    partPose.RollRadians);
             }
         }
 
@@ -168,13 +176,23 @@ public sealed class AnimationResolver
                     basePart.RotationRadians + (additivePart.RotationRadians * weight),
                     basePart.OffsetX + (additivePart.OffsetX * weight),
                     basePart.OffsetY + (additivePart.OffsetY * weight),
-                    basePart.PitchRadians + (additivePart.PitchRadians * weight)
+                    basePart.PitchRadians + (additivePart.PitchRadians * weight),
+                    basePart.YawRadians + (additivePart.YawRadians * weight),
+                    basePart.RollRadians + (additivePart.RollRadians * weight)
                 );
             }
             else
             {
                 // No additive component, keep base
-                result.SetPartPose(key.PartType, key.SideIndex, basePart.RotationRadians, basePart.OffsetX, basePart.OffsetY, basePart.PitchRadians);
+                result.SetPartPose(
+                    key.PartType,
+                    key.SideIndex,
+                    basePart.RotationRadians,
+                    basePart.OffsetX,
+                    basePart.OffsetY,
+                    basePart.PitchRadians,
+                    basePart.YawRadians,
+                    basePart.RollRadians);
             }
         }
 
@@ -191,7 +209,9 @@ public sealed class AnimationResolver
                     additivePart.RotationRadians * weight,
                     additivePart.OffsetX * weight,
                     additivePart.OffsetY * weight,
-                    additivePart.PitchRadians * weight
+                    additivePart.PitchRadians * weight,
+                    additivePart.YawRadians * weight,
+                    additivePart.RollRadians * weight
                 );
             }
         }

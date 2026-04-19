@@ -79,6 +79,17 @@ public sealed class BodyPartMask
     }
 
     /// <summary>
+    /// Creates a mask that includes every head instance (side index 0 .. headCount-1).
+    /// </summary>
+    public static BodyPartMask Heads(int headCount)
+    {
+        var mask = new BodyPartMask();
+        for (int h = 0; h < headCount; h++)
+            mask.Include(BodyPartType.Head, h);
+        return mask;
+    }
+
+    /// <summary>
     /// Creates a mask for lower body parts (legs, tail).
     /// </summary>
     public static BodyPartMask LowerBody()

@@ -10,6 +10,7 @@ namespace RandomDungeonFighter.GraphicsEngine.GameInput;
 /// XNA/MonoGame implementation of <see cref="IInputActionSource"/>.
 /// Accepts a scene-specific <see cref="IKeyMap"/> so each scene can have its own bindings.
 /// All physical key translation (GameKey -> XNA Keys) is isolated here.
+/// Which logical action uses which GameKey is defined in Core key maps (for example DungeonKeyMap).
 /// </summary>
 public sealed class NezInputActionSource : IInputActionSource
 {

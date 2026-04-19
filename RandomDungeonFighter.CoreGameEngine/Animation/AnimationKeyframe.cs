@@ -55,6 +55,17 @@ public sealed record AnimationKeyframe
     public float PitchRadians { get; init; } = 0f;
 
     /// <summary>
+    /// Yaw angle in radians (left/right turn). Used by head foreshortening and joint limits.
+    /// Default: 0.
+    /// </summary>
+    public float YawRadians { get; init; } = 0f;
+
+    /// <summary>
+    /// Roll angle in radians (side tilt). Default: 0.
+    /// </summary>
+    public float RollRadians { get; init; } = 0f;
+
+    /// <summary>
     /// Validates that the keyframe has sensible values.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if TimeSeconds is negative.</exception>
