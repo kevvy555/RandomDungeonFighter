@@ -30,10 +30,10 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     private Effect? _ellipseClipEffect;
 
     /// <summary>
-    /// Ellipse smoothing width in squared-distance units. 0 = hard clip.
-    /// Small values (0.02-0.1) give a subtle soft edge.
+    /// How much the trailing-edge crop boundary curves inward at the sides (in UV units).
+    /// 0 = straight line, higher = more pronounced round-head curvature.
     /// </summary>
-    internal const float EllipseEdgeSmoothing = 0.05f;
+    internal const float CurvedCropCurvature = 0.15f;
 
     public TextureLimbDrawStrategy(DebugLimbDrawStrategy fallback)
     {
@@ -179,10 +179,48 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var tint = Color.White with { A = (byte)alpha };
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
 
-        // Top face: slides away from the revealing face and is cropped on its
-        // trailing edge so it progressively shrinks. Drawn with the ellipse-clip
-        // shader when available to give the head a rounded silhouette.
-        if (proj.TopFace.Width > 1f && proj.TopFace.Height > 1f)
+        // Top face: when the curved-crop shader is available, draw the full
+        // texture at full size and let the shader clip trailing edges with a
+        // parabolic curve (round-head silhouette). Otherwise fall back to the
+        // source-rect straight-line crop.
+        if (_ellipseClipEffect != null)
+        {
+            // Compute crop amounts in UV space (top, bottom, left, right).
+            bool flipH = effects.HasFlag(SpriteEffects.FlipHorizontally);
+            float cropTop = 0f, cropBottom = 0f, cropLeft = 0f, cropRight = 0f;
+
+            if (proj.TopCrop.HeightCropFraction > 0f)
+            {
+                if (proj.TopCrop.CropFromBottom) cropBottom = proj.TopCrop.HeightCropFraction;
+                else cropTop = proj.TopCrop.HeightCropFraction;
+            }
+
+            if (proj.TopCrop.WidthCropFraction > 0f)
+            {
+                bool uvCropRight = flipH ? !proj.TopCrop.CropFromRight : proj.TopCrop.CropFromRight;
+                if (uvCropRight) cropRight = proj.TopCrop.WidthCropFraction;
+                else cropLeft = proj.TopCrop.WidthCropFraction;
+            }
+
+            var vp = sb.GraphicsDevice.Viewport;
+            var projection = Matrix.CreateOrthographicOffCenter(0, vp.Width, vp.Height, 0, 0, 1);
+            _ellipseClipEffect.Parameters["MatrixTransform"]?.SetValue(projection);
+            _ellipseClipEffect.Parameters["CropAmounts"]?.SetValue(
+                new Vector4(cropTop, cropBottom, cropLeft, cropRight));
+            _ellipseClipEffect.Parameters["Curvature"]?.SetValue(CurvedCropCurvature);
+
+            var topDest = new Rectangle(
+                (int)screenPos.X, (int)screenPos.Y,
+                (int)Math.Max(baseWidth, 2f), (int)Math.Max(baseHeight, 2f));
+            var topOrigin = new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
+
+            sb.End();
+            sb.Begin(samplerState: SamplerState.PointClamp, effect: _ellipseClipEffect);
+            sb.Draw(topTexture, topDest, null, tint, totalRotation, topOrigin, effects, 0f);
+            sb.End();
+            sb.Begin(samplerState: SamplerState.PointClamp);
+        }
+        else if (proj.TopFace.Width > 1f && proj.TopFace.Height > 1f)
         {
             var topScreenPos = screenPos + RotateVector(proj.TopFace.LocalOffset, totalRotation);
             var topDest = new Rectangle(
@@ -197,26 +235,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
                 ? new Vector2(topSourceRect.Value.Width / 2f, topSourceRect.Value.Height / 2f)
                 : new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
 
-            if (_ellipseClipEffect != null)
-            {
-                var vp = sb.GraphicsDevice.Viewport;
-                var projection = Matrix.CreateOrthographicOffCenter(
-                    0, vp.Width, vp.Height, 0, 0, 1);
-                _ellipseClipEffect.Parameters["MatrixTransform"]?.SetValue(projection);
-                _ellipseClipEffect.Parameters["EllipseCenter"]?.SetValue(new Vector2(0.5f, 0.5f));
-                _ellipseClipEffect.Parameters["EllipseRadii"]?.SetValue(new Vector2(0.5f, 0.5f));
-                _ellipseClipEffect.Parameters["EdgeSmoothing"]?.SetValue(EllipseEdgeSmoothing);
-
-                sb.End();
-                sb.Begin(samplerState: SamplerState.PointClamp, effect: _ellipseClipEffect);
-                sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
-                sb.End();
-                sb.Begin(samplerState: SamplerState.PointClamp);
-            }
-            else
-            {
-                sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
-            }
+            sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
         }
 
         // Pitch face (front or back). The full texture is drawn compressed into

@@ -15,13 +15,13 @@ sampler2D SpriteTextureSampler = sampler_state
     Texture = <SpriteTexture>;
 };
 
-// Ellipse parameters in full-texture UV space.
-float2 EllipseCenter; // typically (0.5, 0.5)
-float2 EllipseRadii;  // typically (0.5, 0.5)
+// Fraction to crop from each edge (0 = no crop, 1 = fully cropped).
+// x = top, y = bottom, z = left, w = right.
+float4 CropAmounts;
 
-// Width of the smooth alpha falloff at the ellipse boundary
-// (in squared-distance units). 0 = hard clip.
-float EdgeSmoothing;
+// How much the crop boundary curves inward at the sides (in UV units).
+// 0 = straight line. Higher values = more curvature.
+float Curvature;
 
 struct VertexShaderOutput
 {
@@ -42,31 +42,54 @@ VertexShaderOutput SpriteVS(
     return output;
 }
 
-float4 EllipseClipPS(VertexShaderOutput input) : COLOR0
+float4 CurvedCropPS(VertexShaderOutput input) : COLOR0
 {
     float4 color = tex2D(SpriteTextureSampler, input.TexCoord) * input.Color;
 
-    float2 d = (input.TexCoord - EllipseCenter) / EllipseRadii;
-    float dist = dot(d, d); // 1.0 at the ellipse boundary
+    float u = input.TexCoord.x;
+    float v = input.TexCoord.y;
 
-    if (EdgeSmoothing > 0)
+    // Squared displacement from centre for parabolic curves.
+    // 0 at centre, 1 at edges.
+    float hDisp = 4.0 * (u - 0.5) * (u - 0.5);
+    float vDisp = 4.0 * (v - 0.5) * (v - 0.5);
+
+    // Top crop: boundary shifts downward at edges (clips more at sides).
+    if (CropAmounts.x > 0)
     {
-        color.a *= smoothstep(1.0 + EdgeSmoothing, 1.0 - EdgeSmoothing, dist);
+        float bound = CropAmounts.x + Curvature * hDisp;
+        if (v < bound) discard;
     }
-    else
+
+    // Bottom crop: boundary shifts upward at edges.
+    if (CropAmounts.y > 0)
     {
-        if (dist > 1.0)
-            discard;
+        float bound = 1.0 - CropAmounts.y - Curvature * hDisp;
+        if (v > bound) discard;
+    }
+
+    // Left crop: boundary shifts rightward at edges.
+    if (CropAmounts.z > 0)
+    {
+        float bound = CropAmounts.z + Curvature * vDisp;
+        if (u < bound) discard;
+    }
+
+    // Right crop: boundary shifts leftward at edges.
+    if (CropAmounts.w > 0)
+    {
+        float bound = 1.0 - CropAmounts.w - Curvature * vDisp;
+        if (u > bound) discard;
     }
 
     return color;
 }
 
-technique EllipseClip
+technique CurvedCrop
 {
     pass P0
     {
         VertexShader = compile VS_SHADERMODEL SpriteVS();
-        PixelShader = compile PS_SHADERMODEL EllipseClipPS();
+        PixelShader = compile PS_SHADERMODEL CurvedCropPS();
     }
 }
