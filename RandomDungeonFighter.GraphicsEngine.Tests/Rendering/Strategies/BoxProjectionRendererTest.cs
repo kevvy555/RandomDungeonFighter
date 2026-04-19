@@ -24,14 +24,14 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void Pitch90Degrees_TopFaceStaysFullSize_FrontFaceFullSize()
+    public void Pitch90Degrees_TopFullyClipped_FrontFaceFullSize()
     {
         float pitch = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(BaseHeight / 2f).Within(Tol));
         Assert.That(result.HasPitchFace, Is.True);
         Assert.That(result.PitchRevealsFront, Is.True);
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
@@ -52,26 +52,28 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void Pitch45Degrees_TopStaysFullSize_FrontSizedBySine()
+    public void Pitch45Degrees_TopSlidesAndClips_FrontSizedBySine()
     {
         float pitch = MathHelper.PiOver4;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        float expectedPitchH = BaseHeight * MathF.Sin(MathHelper.PiOver4);
-        Assert.That(result.PitchFace.Height, Is.EqualTo(expectedPitchH).Within(Tol));
+        float pitchFaceH = BaseHeight * MathF.Sin(pitch);
+        float expectedTopH = BaseHeight - pitchFaceH;
+        Assert.That(result.TopFace.Height, Is.EqualTo(expectedTopH).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchFaceH / 2f).Within(Tol));
+        Assert.That(result.PitchFace.Height, Is.EqualTo(pitchFaceH).Within(Tol));
         Assert.That(result.PitchRevealsFront, Is.True);
     }
 
     [Test]
-    public void Roll90Degrees_TopFaceStaysFullSize_LeftSideFullSize()
+    public void Roll90Degrees_TopFullyClipped_LeftSideFullSize()
     {
         float roll = MathHelper.PiOver2;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Width, Is.EqualTo(0f).Within(Tol));
         Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(BaseWidth / 2f).Within(Tol));
         Assert.That(result.HasRollFace, Is.True);
         Assert.That(result.RollRevealsLeft, Is.True);
         Assert.That(result.RollFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
@@ -102,15 +104,19 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void CombinedPitchAndRoll_TopStaysFullSize_BothFacesRevealed()
+    public void CombinedPitchAndRoll_TopSlidesOnBothAxes()
     {
         float pitch = MathF.PI / 6f;
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, roll, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        float pitchSlide = BaseHeight * MathF.Sin(pitch);
+        float rollSlide = BaseWidth * MathF.Sin(roll);
+
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth - rollSlide).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight - pitchSlide).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(rollSlide / 2f).Within(Tol));
         Assert.That(result.HasPitchFace, Is.True);
         Assert.That(result.HasRollFace, Is.True);
     }
@@ -136,12 +142,14 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void TopFaceOffset_AlwaysZero()
+    public void TopFaceOffset_SlidesByPitchAmount()
     {
         float pitch = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        float pitchSlide = BaseHeight * MathF.Sin(pitch);
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(pitchSlide / 2f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(0f).Within(Tol));
     }
 
     [Test]
@@ -157,19 +165,21 @@ public sealed class BoxProjectionRendererTest
     }
 
     [Test]
-    public void NegativePitch_FaceInnerEdgeAnchoredAtBackwardEdge()
+    public void NegativePitch_FaceAnchoredAtBackwardEdge_TopSlidesForward()
     {
         float pitch = -MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         float pitchFaceH = BaseHeight * MathF.Sin(MathF.Abs(pitch));
-        float expectedY = BaseHeight / 2f - pitchFaceH / 2f;
-        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(expectedY).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        float expectedFaceY = BaseHeight / 2f - pitchFaceH / 2f;
+        Assert.That(result.PitchFace.LocalOffset.Y, Is.EqualTo(expectedFaceY).Within(Tol));
+
+        float pitchSlide = pitchFaceH;
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(-pitchSlide / 2f).Within(Tol));
     }
 
     [Test]
-    public void RollFaceOffset_InnerEdgeAnchoredAtSideEdge()
+    public void RollFaceOffset_InnerEdgeAnchoredAtSideEdge_TopSlidesAway()
     {
         float roll = MathF.PI / 4f;
         var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
@@ -178,7 +188,9 @@ public sealed class BoxProjectionRendererTest
         float expectedX = -BaseWidth / 2f + rollFaceW / 2f;
         Assert.That(result.RollFace.LocalOffset.X, Is.EqualTo(expectedX).Within(Tol));
         Assert.That(result.RollFace.LocalOffset.Y, Is.EqualTo(0f).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+
+        float rollSlide = rollFaceW;
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(rollSlide / 2f).Within(Tol));
     }
 
     [Test]
@@ -188,8 +200,8 @@ public sealed class BoxProjectionRendererTest
         var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
 
         Assert.That(result.PitchFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
-        Assert.That(result.TopFace.LocalOffset, Is.EqualTo(Vector2.Zero));
+        Assert.That(result.TopFace.Height, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.Y, Is.EqualTo(BaseHeight / 2f).Within(Tol));
     }
 
     [Test]
@@ -247,5 +259,106 @@ public sealed class BoxProjectionRendererTest
     {
         var result = BoxProjectionRenderer.Compute(MathF.PI / 3f, MathF.PI / 5f, BaseWidth, BaseHeight);
         Assert.That(result.TopFace.RevealFraction, Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void TopCrop_PositivePitch_CropFromBottom()
+    {
+        float pitch = MathF.PI / 4f;
+        var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
+
+        float expectedFraction = MathF.Sin(pitch);
+        Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
+        Assert.That(result.TopCrop.CropFromBottom, Is.True);
+        Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void TopCrop_NegativePitch_CropFromTop()
+    {
+        float pitch = -MathF.PI / 6f;
+        var result = BoxProjectionRenderer.Compute(pitch, 0f, BaseWidth, BaseHeight);
+
+        float expectedFraction = MathF.Sin(MathF.Abs(pitch));
+        Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
+        Assert.That(result.TopCrop.CropFromBottom, Is.False);
+    }
+
+    [Test]
+    public void TopCrop_PositiveRoll_CropFromRight()
+    {
+        float roll = MathF.PI / 4f;
+        var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
+
+        float expectedFraction = MathF.Sin(roll);
+        Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
+        Assert.That(result.TopCrop.CropFromRight, Is.True);
+        Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void TopCrop_NoCrop_WhenZeroAngles()
+    {
+        var result = BoxProjectionRenderer.Compute(0f, 0f, BaseWidth, BaseHeight);
+
+        Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(0f));
+        Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_NoCrop_ReturnsNull()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0f, true, 0f, true);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, false);
+
+        Assert.That(rect, Is.Null);
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_CropBottom_KeepsTopPortion()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0.3f, CropFromBottom: true, 0f, false);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, false);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(0));
+        Assert.That(rect.Value.Y, Is.EqualTo(0));
+        Assert.That(rect.Value.Width, Is.EqualTo(200));
+        Assert.That(rect.Value.Height, Is.EqualTo(70));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_CropTop_KeepsBottomPortion()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0.3f, CropFromBottom: false, 0f, false);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, false);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(0));
+        Assert.That(rect.Value.Y, Is.EqualTo(30));
+        Assert.That(rect.Value.Width, Is.EqualTo(200));
+        Assert.That(rect.Value.Height, Is.EqualTo(70));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_CropRight_KeepsLeftPortion()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0f, true, 0.4f, CropFromRight: true);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, flipHorizontal: false);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(0));
+        Assert.That(rect.Value.Width, Is.EqualTo(120));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_FlipH_InvertsCropDirection()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0f, true, 0.4f, CropFromRight: true);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, flipHorizontal: true);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(80));
+        Assert.That(rect.Value.Width, Is.EqualTo(120));
     }
 }

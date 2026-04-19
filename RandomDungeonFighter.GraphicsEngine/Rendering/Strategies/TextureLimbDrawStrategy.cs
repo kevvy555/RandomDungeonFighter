@@ -164,15 +164,24 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var tint = Color.White with { A = (byte)alpha };
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
 
-        // Top face (always drawn).
+        // Top face: slides away from the revealing face and is cropped on its
+        // trailing edge so it progressively shrinks.
         if (proj.TopFace.Width > 1f && proj.TopFace.Height > 1f)
         {
             var topScreenPos = screenPos + RotateVector(proj.TopFace.LocalOffset, totalRotation);
             var topDest = new Rectangle(
                 (int)topScreenPos.X, (int)topScreenPos.Y,
                 (int)Math.Max(proj.TopFace.Width, 2f), (int)Math.Max(proj.TopFace.Height, 2f));
-            var topOrigin = new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
-            sb.Draw(topTexture, topDest, null, tint, totalRotation, topOrigin, effects, 0f);
+
+            bool flipH = effects.HasFlag(SpriteEffects.FlipHorizontally);
+            var topSourceRect = BoxProjectionRenderer.ComputeTopSourceRect(
+                proj.TopCrop, topTexture.Width, topTexture.Height, flipH);
+
+            var topOrigin = topSourceRect.HasValue
+                ? new Vector2(topSourceRect.Value.Width / 2f, topSourceRect.Value.Height / 2f)
+                : new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
+
+            sb.Draw(topTexture, topDest, topSourceRect, tint, totalRotation, topOrigin, effects, 0f);
         }
 
         // Pitch face (front or back). The full texture is drawn compressed into
