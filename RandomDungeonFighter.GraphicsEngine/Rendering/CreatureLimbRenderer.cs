@@ -331,7 +331,7 @@ public sealed class CreatureLimbRenderer
             float pixelWidth = entry.NormSize.X * bodyPixelWidth;
             float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
 
-            if (animPitch != 0f)
+            if (animPitch != 0f && entry.Part.PartType != BodyPartType.Head)
             {
                 float pitchScale = MathF.Cos(MathF.Abs(animPitch));
                 pixelHeight *= Math.Max(pitchScale, 0.1f);
@@ -347,11 +347,11 @@ public sealed class CreatureLimbRenderer
 
             if (entry.IsOrgan)
             {
-                strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw);
+                strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw, animRoll);
             }
             else
             {
-                strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw);
+                strategy.DrawLimb(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw, animRoll);
 
                 // Equipment overlays.
                 if (entry.Part.WornItems.Count > 0)

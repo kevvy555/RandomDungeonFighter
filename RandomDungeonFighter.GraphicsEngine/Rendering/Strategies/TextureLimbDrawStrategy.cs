@@ -19,6 +19,11 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     private readonly DebugLimbDrawStrategy _fallback;
     private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _textureCache = new();
     private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _backTextureCache = new();
+    private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _frontTextureCache = new();
+    private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _leftTextureCache = new();
+    private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _rightTextureCache = new();
+
+    private static readonly BodyPartType[] BoxProjectedParts = [BodyPartType.Head];
 
     private string _currentSpeciesId = string.Empty;
 
@@ -62,6 +67,17 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
                 var backPath = $"Images/Creatures/{speciesId}/Limbs/{pt}_Back";
                 _backTextureCache[key] = loadTexture(backPath);
             }
+
+            // Box-projection face variants (front, left, right) for parts that use 3D box projection.
+            if (Array.IndexOf(BoxProjectedParts, pt) >= 0)
+            {
+                if (!_frontTextureCache.ContainsKey(key))
+                    _frontTextureCache[key] = loadTexture($"Images/Creatures/{speciesId}/Limbs/{pt}_Front");
+                if (!_leftTextureCache.ContainsKey(key))
+                    _leftTextureCache[key] = loadTexture($"Images/Creatures/{speciesId}/Limbs/{pt}_Left");
+                if (!_rightTextureCache.ContainsKey(key))
+                    _rightTextureCache[key] = loadTexture($"Images/Creatures/{speciesId}/Limbs/{pt}_Right");
+            }
         }
 
         // Organ textures.
@@ -92,7 +108,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
 
     public void DrawLimb(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency,
-        float animPitch = 0f, float animYaw = 0f)
+        float animPitch = 0f, float animYaw = 0f, float animRoll = 0f)
     {
         var texture = ResolveTexture(entry.Part);
         if (texture == null)
@@ -101,6 +117,21 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
             return;
         }
 
+        if (Array.IndexOf(BoxProjectedParts, entry.Part.PartType) >= 0)
+        {
+            DrawBoxProjectedPart(sb, entry, texture, screenPos, pixelWidth, pixelHeight,
+                totalRotation, transparency, animPitch, animRoll);
+            return;
+        }
+
+        DrawCrossfadePart(sb, entry, texture, screenPos, pixelWidth, pixelHeight,
+            totalRotation, transparency, animPitch, animYaw);
+    }
+
+    private void DrawCrossfadePart(SpriteBatch sb, LimbLayoutEntry entry, Texture2D texture,
+        Vector2 screenPos, float pixelWidth, float pixelHeight,
+        float totalRotation, float transparency, float animPitch, float animYaw)
+    {
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
         var destRect = new Rectangle(
             (int)screenPos.X, (int)screenPos.Y,
@@ -109,14 +140,12 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         float crossfade = ComputeCrossfadeAlpha(animPitch, animYaw);
         var backTexture = crossfade > 0f ? ResolveBackTexture(entry.Part) : null;
 
-        // Front texture: full alpha when no crossfade, fades out during crossfade.
         float frontAlpha = backTexture != null ? 1f - crossfade : 1f;
         int frontA = (int)(255 * Math.Clamp(transparency * frontAlpha, 0f, 1f));
         var frontTint = Color.White with { A = (byte)frontA };
         var frontOrigin = new Vector2(texture.Width / 2f, texture.Height / 2f);
         sb.Draw(texture, destRect, null, frontTint, totalRotation, frontOrigin, effects, 0f);
 
-        // Back texture: fades in during crossfade.
         if (backTexture != null && crossfade > 0f)
         {
             int backA = (int)(255 * Math.Clamp(transparency * crossfade, 0f, 1f));
@@ -126,9 +155,82 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         }
     }
 
+    private void DrawBoxProjectedPart(SpriteBatch sb, LimbLayoutEntry entry, Texture2D topTexture,
+        Vector2 screenPos, float baseWidth, float baseHeight,
+        float totalRotation, float transparency, float pitch, float roll)
+    {
+        var proj = BoxProjectionRenderer.Compute(pitch, roll, baseWidth, baseHeight);
+        int alpha = (int)(255 * Math.Clamp(transparency, 0f, 1f));
+        var tint = Color.White with { A = (byte)alpha };
+        var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
+
+        // Top face (always drawn).
+        if (proj.TopFace.Width > 1f && proj.TopFace.Height > 1f)
+        {
+            var topScreenPos = screenPos + RotateVector(proj.TopFace.LocalOffset, totalRotation);
+            var topDest = new Rectangle(
+                (int)topScreenPos.X, (int)topScreenPos.Y,
+                (int)Math.Max(proj.TopFace.Width, 2f), (int)Math.Max(proj.TopFace.Height, 2f));
+            var topOrigin = new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
+            sb.Draw(topTexture, topDest, null, tint, totalRotation, topOrigin, effects, 0f);
+        }
+
+        // Pitch face (front or back). The full texture is drawn compressed into
+        // the thin destination strip, creating natural foreshortening. Flipped
+        // vertically so the chin (the part that lifts first) is adjacent to the
+        // top-of-head edge.
+        if (proj.HasPitchFace && proj.PitchFace.Height > 1f)
+        {
+            var pitchTexture = proj.PitchRevealsFront
+                ? ResolveFrontTexture(entry.Part)
+                : ResolveBackTexture(entry.Part);
+
+            if (pitchTexture != null)
+            {
+                var pitchScreenPos = screenPos + RotateVector(proj.PitchFace.LocalOffset, totalRotation);
+                var pitchDest = new Rectangle(
+                    (int)pitchScreenPos.X, (int)pitchScreenPos.Y,
+                    (int)Math.Max(proj.PitchFace.Width, 2f), (int)Math.Max(proj.PitchFace.Height, 2f));
+
+                var pitchOrigin = new Vector2(pitchTexture.Width / 2f, pitchTexture.Height / 2f);
+                var pitchEffects = effects | SpriteEffects.FlipVertically;
+                sb.Draw(pitchTexture, pitchDest, null, tint, totalRotation, pitchOrigin, pitchEffects, 0f);
+            }
+        }
+
+        // Roll face (left or right side). Full texture compressed horizontally
+        // into the thin destination strip for foreshortened appearance.
+        if (proj.HasRollFace && proj.RollFace.Width > 1f)
+        {
+            var rollTexture = proj.RollRevealsLeft
+                ? ResolveLeftTexture(entry.Part)
+                : ResolveRightTexture(entry.Part);
+
+            if (rollTexture != null)
+            {
+                var rollScreenPos = screenPos + RotateVector(proj.RollFace.LocalOffset, totalRotation);
+                var rollDest = new Rectangle(
+                    (int)rollScreenPos.X, (int)rollScreenPos.Y,
+                    (int)Math.Max(proj.RollFace.Width, 2f), (int)Math.Max(proj.RollFace.Height, 2f));
+
+                var rollOrigin = new Vector2(rollTexture.Width / 2f, rollTexture.Height / 2f);
+                var rollEffects = effects | SpriteEffects.FlipHorizontally;
+                sb.Draw(rollTexture, rollDest, null, tint, totalRotation, rollOrigin, rollEffects, 0f);
+            }
+        }
+    }
+
+    private static Vector2 RotateVector(Vector2 v, float angle)
+    {
+        if (v == Vector2.Zero) return Vector2.Zero;
+        float cos = MathF.Cos(angle);
+        float sin = MathF.Sin(angle);
+        return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+    }
+
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency,
-        float animPitch = 0f, float animYaw = 0f)
+        float animPitch = 0f, float animYaw = 0f, float animRoll = 0f)
     {
         var texture = ResolveTexture(entry.Part);
         if (texture == null)
@@ -197,6 +299,42 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         {
             var key = (_currentSpeciesId, part.PartType);
             if (_backTextureCache.TryGetValue(key, out var cached))
+                return cached;
+        }
+
+        return null;
+    }
+
+    private Texture2D? ResolveFrontTexture(BodyPartComponent part)
+    {
+        if (!string.IsNullOrEmpty(_currentSpeciesId))
+        {
+            var key = (_currentSpeciesId, part.PartType);
+            if (_frontTextureCache.TryGetValue(key, out var cached))
+                return cached;
+        }
+
+        return null;
+    }
+
+    private Texture2D? ResolveLeftTexture(BodyPartComponent part)
+    {
+        if (!string.IsNullOrEmpty(_currentSpeciesId))
+        {
+            var key = (_currentSpeciesId, part.PartType);
+            if (_leftTextureCache.TryGetValue(key, out var cached))
+                return cached;
+        }
+
+        return null;
+    }
+
+    private Texture2D? ResolveRightTexture(BodyPartComponent part)
+    {
+        if (!string.IsNullOrEmpty(_currentSpeciesId))
+        {
+            var key = (_currentSpeciesId, part.PartType);
+            if (_rightTextureCache.TryGetValue(key, out var cached))
                 return cached;
         }
 

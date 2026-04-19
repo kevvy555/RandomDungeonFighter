@@ -1324,6 +1324,36 @@
 /processorParam:TextureFormat=Color
 /build:Images/Creatures/Human/Limbs/Head_Back.png
 
+#begin Images/Creatures/Human/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Front.png
+
+#begin Images/Creatures/Human/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Left.png
+
+#begin Images/Creatures/Human/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Right.png
+
 #begin Images/Creatures/Human/Limbs/Torso_Back.png
 /importer:TextureImporter
 /processor:TextureProcessor
@@ -1743,6 +1773,36 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Images/Creatures/Orc/Limbs/Head_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Front.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Left.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Right.png
 
 #begin Images/Creatures/Orc/Limbs/Torso_Back.png
 /importer:TextureImporter
@@ -2183,6 +2243,36 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Images/Creatures/Orc_Spider/Limbs/Head_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Front.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Left.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Right.png
 
 #begin Images/Creatures/Orc_Spider/Limbs/Torso_Back.png
 /importer:TextureImporter
