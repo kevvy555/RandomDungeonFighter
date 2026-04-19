@@ -209,8 +209,9 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
                 new Vector4(cropTop, cropBottom, cropLeft, cropRight));
             _ellipseClipEffect.Parameters["Curvature"]?.SetValue(CurvedCropCurvature);
 
+            var topScreenPos = screenPos + RotateVector(proj.TopFace.LocalOffset, totalRotation);
             var topDest = new Rectangle(
-                (int)screenPos.X, (int)screenPos.Y,
+                (int)topScreenPos.X, (int)topScreenPos.Y,
                 (int)Math.Max(baseWidth, 2f), (int)Math.Max(baseHeight, 2f));
             var topOrigin = new Vector2(topTexture.Width / 2f, topTexture.Height / 2f);
 
