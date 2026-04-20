@@ -417,4 +417,383 @@ public sealed class ArmForeshorteningStrategyTest
         Assert.That(result[uaLeft].AnimOffset, Is.Not.EqualTo(result[uaRight].AnimOffset));
     }
 
+    [Test]
+    public void PostProcess_ElevationBelowNegativePi_ClampsToNegativePi()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, -9f),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        var clamped = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, -MathF.PI),
+        };
+        var lookup2 = new Dictionary<(BodyPartType, int), LimbLayoutEntry>(lookup);
+        Strategy.PostProcess(clamped, lookup2);
+
+        AssertVec2(clamped[uaKey].AnimOffset, result[uaKey].AnimOffset);
+        Assert.That(result[uaKey].AnimPitch, Is.EqualTo(clamped[uaKey].AnimPitch).Within(Tol));
+    }
+
+    [Test]
+    public void PostProcess_ElevationZero_CollapsedAlongChain_NotBackFacing()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var uaRest = new Vector2(0f, 1f);
+        var uaNorm = new Vector2(0.2f, 0.5f);
+        var shoulderY = uaRest.Y - uaNorm.Y * 0.5f;
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, uaRest, uaNorm),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        var pose = result[uaKey];
+        Assert.That(pose.IsBackFacing, Is.False);
+        Assert.That(pose.AnimPitch, Is.EqualTo(MathF.PI / 2f).Within(Tol));
+        var expectedOffset = new Vector2(0f, shoulderY - uaRest.Y);
+        AssertVec2(expectedOffset, pose.AnimOffset);
+    }
+
+    [Test]
+    public void PostProcess_NonZeroUpperArmRotation_ChangesProjectedOffsetsAlongChainDir()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var laKey = (BodyPartType.LowerArm, side);
+        float rot = MathF.PI / 4f;
+        float elevation = MathF.PI / 2f;
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, rot, elevation),
+            [laKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [laKey] = Entry(BodyPartType.LowerArm, side, new Vector2(0f, 1.55f), new Vector2(0.18f, 0.45f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        var resultZeroRot = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, elevation),
+            [laKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+        };
+        var lookup2 = new Dictionary<(BodyPartType, int), LimbLayoutEntry>(lookup);
+        Strategy.PostProcess(resultZeroRot, lookup2);
+
+        Assert.That(result[laKey].AnimOffset, Is.Not.EqualTo(resultZeroRot[laKey].AnimOffset));
+        Assert.That(result[uaKey].AnimOffset, Is.Not.EqualTo(resultZeroRot[uaKey].AnimOffset));
+    }
+
+    [Test]
+    public void PostProcess_LowerArmLocalPitch_ChangesFinalPitchAndOffsetVersusZeroLocalPitch()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var laKey = (BodyPartType.LowerArm, side);
+
+        var withLocal = BuildFullChain(side, lowerArmLocalPitch: 0.45f);
+        var withoutLocal = BuildFullChain(side, lowerArmLocalPitch: 0f);
+
+        Strategy.PostProcess(withLocal.Result, withLocal.Lookup);
+        Strategy.PostProcess(withoutLocal.Result, withoutLocal.Lookup);
+
+        Assert.That(withLocal.Result[laKey].AnimPitch, Is.GreaterThan(withoutLocal.Result[laKey].AnimPitch));
+        Assert.That(withLocal.Result[laKey].AnimOffset, Is.Not.EqualTo(withoutLocal.Result[laKey].AnimOffset));
+    }
+
+    [Test]
+    public void PostProcess_HandLocalPitch_ChangesHandOffsetVersusZeroLocalPitch()
+    {
+        int side = 0;
+        var handKey = (BodyPartType.Hand, side);
+
+        var withLocal = BuildFullChain(side, handLocalPitch: 0.35f);
+        var withoutLocal = BuildFullChain(side, handLocalPitch: 0f);
+
+        Strategy.PostProcess(withLocal.Result, withLocal.Lookup);
+        Strategy.PostProcess(withoutLocal.Result, withoutLocal.Lookup);
+
+        Assert.That(withLocal.Result[handKey].AnimPitch, Is.GreaterThan(withoutLocal.Result[handKey].AnimPitch));
+        Assert.That(withLocal.Result[handKey].AnimOffset, Is.Not.EqualTo(withoutLocal.Result[handKey].AnimOffset));
+    }
+
+    [Test]
+    public void PostProcess_CumulativeChainShift_HandOffsetDependsOnLowerArmLocalPitch()
+    {
+        int side = 0;
+        var handKey = (BodyPartType.Hand, side);
+
+        var laPitch = BuildFullChain(side, lowerArmLocalPitch: 0.5f, handLocalPitch: 0f);
+        var noLaPitch = BuildFullChain(side, lowerArmLocalPitch: 0f, handLocalPitch: 0f);
+
+        Strategy.PostProcess(laPitch.Result, laPitch.Lookup);
+        Strategy.PostProcess(noLaPitch.Result, noLaPitch.Lookup);
+
+        Assert.That(laPitch.Result[handKey].AnimOffset, Is.Not.EqualTo(noLaPitch.Result[handKey].AnimOffset));
+    }
+
+    [Test]
+    public void PostProcess_UpperArmOnlyHorizontal_NoExtraShrinkage_TotalShiftBranchDoesNotChangeUaOffset()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        float elevation = MathF.PI / 2f;
+        var uaRest = new Vector2(0f, 1f);
+        var uaNorm = new Vector2(0.2f, 0.5f);
+        var shoulder = uaRest - new Vector2(0f, uaNorm.Y * 0.5f);
+        float rot = 0f;
+        var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
+        float depthSign = 1f;
+        float projScale = MathF.Abs(MathF.Sin(elevation));
+        float yDist = uaRest.Y - shoulder.Y;
+        float lateral = 0f;
+        var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
+        var projected = shoulder + chainDir * (yDist * projScale * depthSign) + perpDir * lateral;
+        var expectedOffset = projected - uaRest;
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, rot, elevation),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, uaRest, uaNorm),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        AssertVec2(expectedOffset, result[uaKey].AnimOffset);
+    }
+
+    [Test]
+    public void PostProcess_FingerMissingFromLookup_IsSkipped()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var handKey = (BodyPartType.Hand, side);
+        var fKey = (BodyPartType.Finger, 0);
+
+        var fBefore = new JointPoseApplier.AppliedPose(new Vector2(0.02f, 0.03f), 0.1f, 0.05f);
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0.2f, 0f),
+            [fKey] = fBefore,
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [handKey] = Entry(BodyPartType.Hand, side, new Vector2(0f, 2f), new Vector2(0.15f, 0.2f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        Assert.That(result[fKey], Is.EqualTo(fBefore));
+    }
+
+    [Test]
+    public void PostProcess_FingerLocalPitch_ChangesFinalFingerPitchAndOffset()
+    {
+        int side = 0;
+        var fKey = (BodyPartType.Finger, 0);
+
+        var hi = BuildFullChain(side, fingerLocalPitch: 0.55f);
+        var lo = BuildFullChain(side, fingerLocalPitch: 0f);
+
+        Strategy.PostProcess(hi.Result, hi.Lookup);
+        Strategy.PostProcess(lo.Result, lo.Lookup);
+
+        Assert.That(hi.Result[fKey].AnimPitch, Is.GreaterThan(lo.Result[fKey].AnimPitch));
+        Assert.That(hi.Result[fKey].AnimOffset, Is.Not.EqualTo(lo.Result[fKey].AnimOffset));
+    }
+
+    [Test]
+    public void PostProcess_NoShoulderKey_DoesNotThrow_AndDoesNotAddShoulder()
+    {
+        int side = 0;
+        var chain = BuildFullChain(side);
+        Assert.That(chain.Result.ContainsKey((BodyPartType.Shoulder, side)), Is.False);
+
+        Assert.DoesNotThrow(() => Strategy.PostProcess(chain.Result, chain.Lookup));
+        Assert.That(chain.Result.ContainsKey((BodyPartType.Shoulder, side)), Is.False);
+    }
+
+    [Test]
+    public void PostProcess_ShoulderNegativeElevation_IsBackFacingAndCapsPitch()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var shKey = (BodyPartType.Shoulder, side);
+
+        var shBefore = new JointPoseApplier.AppliedPose(new Vector2(0.11f, 0.22f), 0.4f, 0f);
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, -1.15f),
+            [shKey] = shBefore,
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [shKey] = Entry(BodyPartType.Shoulder, side, new Vector2(0f, 0.8f), new Vector2(0.15f, 0.12f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        var sh = result[shKey];
+        Assert.That(sh.IsBackFacing, Is.True);
+        Assert.That(sh.AnimPitch, Is.EqualTo(0.6435f).Within(1e-3f));
+        AssertVec2(shBefore.AnimOffset, sh.AnimOffset);
+    }
+
+    [Test]
+    public void PostProcess_RightUpperArm_ProcessesOddFingerIndicesOnly()
+    {
+        int side = 1;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var handKey = (BodyPartType.Hand, side);
+        var fOdd = (BodyPartType.Finger, 1);
+        var fEven = (BodyPartType.Finger, 0);
+
+        var oddBefore = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0.01f);
+        var evenBefore = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0.02f);
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0.66f, 0f),
+            [fOdd] = oddBefore,
+            [fEven] = evenBefore,
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0.55f, 1f), new Vector2(0.2f, 0.5f)),
+            [handKey] = Entry(BodyPartType.Hand, side, new Vector2(0.55f, 2f), new Vector2(0.15f, 0.2f)),
+            [fOdd] = Entry(BodyPartType.Finger, 1, new Vector2(0.5f, 2.12f), new Vector2(0.04f, 0.08f)),
+            [fEven] = Entry(BodyPartType.Finger, 0, new Vector2(0.45f, 2.12f), new Vector2(0.04f, 0.08f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        Assert.That(result[fOdd].AnimRotation, Is.EqualTo(0.66f).Within(Tol));
+        Assert.That(result[fEven], Is.EqualTo(evenBefore));
+    }
+
+    [Test]
+    public void PostProcess_TwoEvenFingersSameSide_BothReceiveHandRotation()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var handKey = (BodyPartType.Hand, side);
+        var f0 = (BodyPartType.Finger, 0);
+        var f2 = (BodyPartType.Finger, 2);
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0.42f, 0f),
+            [f0] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+            [f2] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [handKey] = Entry(BodyPartType.Hand, side, new Vector2(0f, 2f), new Vector2(0.15f, 0.2f)),
+            [f0] = Entry(BodyPartType.Finger, 0, new Vector2(-0.06f, 2.14f), new Vector2(0.04f, 0.08f)),
+            [f2] = Entry(BodyPartType.Finger, 2, new Vector2(0.06f, 2.14f), new Vector2(0.04f, 0.08f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        Assert.That(result[f0].AnimRotation, Is.EqualTo(0.42f).Within(Tol));
+        Assert.That(result[f2].AnimRotation, Is.EqualTo(0.42f).Within(Tol));
+    }
+
+    [Test]
+    public void PostProcess_HandHugeLocalPitch_UsesCosineFloorInShrinkage()
+    {
+        int side = 0;
+        var uaKey = (BodyPartType.UpperArm, side);
+        var handKey = (BodyPartType.Hand, side);
+        var laKey = (BodyPartType.LowerArm, side);
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [laKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 2.8f),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [laKey] = Entry(BodyPartType.LowerArm, side, new Vector2(0f, 1.55f), new Vector2(0.18f, 0.45f)),
+            [handKey] = Entry(BodyPartType.Hand, side, new Vector2(0f, 2.1f), new Vector2(0.15f, 0.22f)),
+        };
+
+        var mild = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [laKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0f),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, 0.05f),
+        };
+        var lookup2 = new Dictionary<(BodyPartType, int), LimbLayoutEntry>(lookup);
+
+        Strategy.PostProcess(result, lookup);
+        Strategy.PostProcess(mild, lookup2);
+
+        Assert.That(result[handKey].AnimOffset, Is.Not.EqualTo(mild[handKey].AnimOffset));
+        Assert.That(result[handKey].AnimPitch, Is.GreaterThan(mild[handKey].AnimPitch));
+    }
+
+    private static (Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> Result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> Lookup) BuildFullChain(
+        int side,
+        float lowerArmLocalPitch = 0f,
+        float handLocalPitch = 0f,
+        float fingerLocalPitch = 0f)
+    {
+        var uaKey = (BodyPartType.UpperArm, side);
+        var laKey = (BodyPartType.LowerArm, side);
+        var handKey = (BodyPartType.Hand, side);
+        var fKey = (BodyPartType.Finger, side * 2);
+
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [uaKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, MathF.PI / 2f),
+            [laKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, lowerArmLocalPitch),
+            [handKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0.3f, handLocalPitch),
+            [fKey] = new JointPoseApplier.AppliedPose(Vector2.Zero, 0f, fingerLocalPitch),
+        };
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [uaKey] = Entry(BodyPartType.UpperArm, side, new Vector2(0f, 1f), new Vector2(0.2f, 0.5f)),
+            [laKey] = Entry(BodyPartType.LowerArm, side, new Vector2(0f, 1.55f), new Vector2(0.18f, 0.45f)),
+            [handKey] = Entry(BodyPartType.Hand, side, new Vector2(0f, 2f), new Vector2(0.15f, 0.2f)),
+            [fKey] = Entry(BodyPartType.Finger, side * 2, new Vector2(-0.05f, 2.12f), new Vector2(0.04f, 0.08f)),
+        };
+
+        return (result, lookup);
+    }
+
 }

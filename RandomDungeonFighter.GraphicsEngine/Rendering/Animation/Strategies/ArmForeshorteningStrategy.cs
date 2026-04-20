@@ -166,5 +166,4 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
             }
         }
     }
-
-    }
+}

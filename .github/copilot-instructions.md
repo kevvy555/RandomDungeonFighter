@@ -55,6 +55,10 @@ The architecture is intentionally designed so `Core` remains portable and can su
 
 10. Every time we start analysis on a new feature or systme refinement we should create a folder in C:\Users\Kevin\source\repos\RandomDungeonFighter2\RandomDungeonFighter.Specification\Planning And Implmentation\ this will store all the documents for that piece of work.
 
+11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
+
+12. Always write a unit test when we add new code. Always write new or modify existing unit test swhen we change existing code. 
+
 ## How Copilot Should Work
 
 When implementing a change, Copilot should:

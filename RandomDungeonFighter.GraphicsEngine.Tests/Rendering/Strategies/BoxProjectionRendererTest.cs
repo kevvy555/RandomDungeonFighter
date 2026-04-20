@@ -414,4 +414,106 @@ public sealed class BoxProjectionRendererTest
         Assert.That(result.PitchFace.Width, Is.EqualTo(BaseWidth * expectedScale).Within(Tol));
         Assert.That(result.PitchFace.Width, Is.LessThan(BaseWidth));
     }
+
+    [Test]
+    public void RollClampedToPiOver2()
+    {
+        float roll = MathF.PI;
+        var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
+
+        float rollSlide = BaseWidth * (1f - OF);
+        Assert.That(result.RollFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth - rollSlide).Within(Tol));
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(rollSlide / 2f).Within(Tol));
+    }
+
+    [Test]
+    public void AnglesBelowThreshold_NoRevealedFaces()
+    {
+        float tiny = 0.0005f;
+        var result = BoxProjectionRenderer.Compute(tiny, tiny, BaseWidth, BaseHeight);
+
+        Assert.That(result.HasPitchFace, Is.False);
+        Assert.That(result.HasRollFace, Is.False);
+        Assert.That(result.TopFace.Width, Is.EqualTo(BaseWidth).Within(Tol));
+        Assert.That(result.TopFace.Height, Is.EqualTo(BaseHeight).Within(Tol));
+    }
+
+    [Test]
+    public void NegativeRoll_RollFaceAnchoredAtOuterEdge_TopSlidesLeft()
+    {
+        float roll = -MathF.PI / 4f;
+        var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
+
+        float rollFaceW = BaseWidth * MathF.Sin(MathF.Abs(roll));
+        float expectedFaceX = BaseWidth / 2f - rollFaceW / 2f;
+        Assert.That(result.RollFace.LocalOffset.X, Is.EqualTo(expectedFaceX).Within(Tol));
+
+        float rollSlide = rollFaceW * (1f - OF);
+        Assert.That(result.TopFace.LocalOffset.X, Is.EqualTo(-rollSlide / 2f).Within(Tol));
+    }
+
+    [Test]
+    public void TopCrop_NegativeRoll_CropFromLeft()
+    {
+        float roll = -MathF.PI / 6f;
+        var result = BoxProjectionRenderer.Compute(0f, roll, BaseWidth, BaseHeight);
+
+        float expectedFraction = MathF.Sin(MathF.Abs(roll)) * (1f - OF);
+        Assert.That(result.TopCrop.WidthCropFraction, Is.EqualTo(expectedFraction).Within(Tol));
+        Assert.That(result.TopCrop.CropFromRight, Is.False);
+        Assert.That(result.TopCrop.HeightCropFraction, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_CropLeft_KeepsRightPortion()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0f, true, 0.25f, CropFromRight: false);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, flipHorizontal: false);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(50));
+        Assert.That(rect.Value.Width, Is.EqualTo(150));
+    }
+
+    [Test]
+    public void ComputeTopSourceRect_CropsBothWidthAndHeight()
+    {
+        var crop = new BoxProjectionRenderer.TopFaceCrop(0.2f, CropFromBottom: true, 0.25f, CropFromRight: true);
+        var rect = BoxProjectionRenderer.ComputeTopSourceRect(crop, 200, 100, flipHorizontal: false);
+
+        Assert.That(rect, Is.Not.Null);
+        Assert.That(rect!.Value.X, Is.EqualTo(0));
+        Assert.That(rect.Value.Y, Is.EqualTo(0));
+        Assert.That(rect.Value.Width, Is.EqualTo(150));
+        Assert.That(rect.Value.Height, Is.EqualTo(80));
+    }
+
+    [Test]
+    public void VerticalSourceRect_RevealZero_ReturnsMinimumOnePixelHeight()
+    {
+        var rect = BoxProjectionRenderer.ComputeVerticalSourceRect(200, 100, 0f);
+
+        Assert.That(rect.Height, Is.EqualTo(1));
+        Assert.That(rect.Width, Is.EqualTo(200));
+    }
+
+    [Test]
+    public void HorizontalSourceRect_RevealZero_ReturnsMinimumOnePixelWidth()
+    {
+        var rectL = BoxProjectionRenderer.ComputeHorizontalSourceRect(200, 100, 0f, fromRightEdge: false);
+        var rectR = BoxProjectionRenderer.ComputeHorizontalSourceRect(200, 100, 0f, fromRightEdge: true);
+
+        Assert.That(rectL.Width, Is.EqualTo(1));
+        Assert.That(rectL.X, Is.EqualTo(0));
+        Assert.That(rectR.Width, Is.EqualTo(1));
+        Assert.That(rectR.X, Is.EqualTo(199));
+    }
+
+    [Test]
+    public void ComputeFaceWidthScale_NegativeReveal_UsesZeroEasePoint()
+    {
+        float scale = BoxProjectionRenderer.ComputeFaceWidthScale(-0.5f);
+        Assert.That(scale, Is.EqualTo(BoxProjectionRenderer.FaceMinWidthFraction).Within(Tol));
+    }
 }
