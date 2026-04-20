@@ -102,8 +102,8 @@ public sealed class JointPoseApplierTest
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
         var result = applier.Apply(pose, layout, constraints: null);
 
-        Assert.That(result.TryGetValue((BodyPartType.Ear, 0), out var leftEar), Is.True);
-        Assert.That(result.TryGetValue((BodyPartType.Ear, 1), out var rightEar), Is.True);
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Ear, 0), out var leftEar), Is.True);
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Ear, 1), out var rightEar), Is.True);
 
         Assert.That(rightEar.AnimRotation, Is.EqualTo(leftEar.AnimRotation).Within(Tol));
         Assert.That(rightEar.AnimRotation, Is.EqualTo(headLocalRotation).Within(Tol));
@@ -118,7 +118,7 @@ public sealed class JointPoseApplierTest
 
         var result = applier.Apply(pose, null!, constraints: null);
 
-        Assert.That(result, Is.Empty);
+        Assert.That(result.Poses, Is.Empty);
     }
 
     [Test]
@@ -129,7 +129,7 @@ public sealed class JointPoseApplierTest
 
         var result = applier.Apply(pose, Array.Empty<LimbLayoutEntry>(), constraints: null);
 
-        Assert.That(result, Is.Empty);
+        Assert.That(result.Poses, Is.Empty);
     }
 
     [Test]
@@ -152,7 +152,7 @@ public sealed class JointPoseApplierTest
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
         var result = applier.Apply(pose, layout, null);
 
-        Assert.That(result.TryGetValue((BodyPartType.Torso, 0), out var applied), Is.True);
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Torso, 0), out var applied), Is.True);
         Assert.That(applied.AnimRotation, Is.EqualTo(0.75f).Within(Tol));
         Assert.That(applied.AnimOffset.X, Is.EqualTo(0.05f).Within(Tol));
         Assert.That(applied.AnimOffset.Y, Is.EqualTo(-0.03f).Within(Tol));
@@ -180,7 +180,7 @@ public sealed class JointPoseApplierTest
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
         var result = applier.Apply(pose, layout, null);
 
-        Assert.That(result[(BodyPartType.LowerArm, 0)].AnimRotation, Is.EqualTo(upperLocal + lowerLocal).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].AnimRotation, Is.EqualTo(upperLocal + lowerLocal).Within(Tol));
     }
 
     [Test]
@@ -207,11 +207,11 @@ public sealed class JointPoseApplierTest
 
         var pivotToRest = lowerRest - upperRest;
         var expectedDisplacement = Rotate(pivotToRest, upperLocal) - pivotToRest;
-        var upperOffset = result[(BodyPartType.UpperArm, 0)].AnimOffset;
+        var upperOffset = result.Poses[(BodyPartType.UpperArm, 0)].AnimOffset;
         var expectedLowerOffset = upperOffset + expectedDisplacement;
 
-        Assert.That(result[(BodyPartType.LowerArm, 0)].AnimOffset.X, Is.EqualTo(expectedLowerOffset.X).Within(Tol));
-        Assert.That(result[(BodyPartType.LowerArm, 0)].AnimOffset.Y, Is.EqualTo(expectedLowerOffset.Y).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].AnimOffset.X, Is.EqualTo(expectedLowerOffset.X).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].AnimOffset.Y, Is.EqualTo(expectedLowerOffset.Y).Within(Tol));
     }
 
     [Test]
@@ -233,7 +233,7 @@ public sealed class JointPoseApplierTest
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
         var result = applier.Apply(pose, layout, null);
 
-        Assert.That(result.TryGetValue((BodyPartType.Toe, 2), out var toeApplied), Is.True);
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Toe, 2), out var toeApplied), Is.True);
         Assert.That(toeApplied.AnimRotation, Is.EqualTo(toeLocal).Within(Tol));
     }
 
@@ -264,9 +264,9 @@ public sealed class JointPoseApplierTest
         };
 
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
-        var result = applier.Apply(pose, layout, constraints);
+        var result = applier.Apply(pose, layout, groundContactProvider: null, constraints: constraints);
 
-        Assert.That(result[(BodyPartType.LowerArm, 0)].AnimRotation, Is.EqualTo(upperLocal + 0.1f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].AnimRotation, Is.EqualTo(upperLocal + 0.1f).Within(Tol));
     }
 
     [Test]
@@ -291,11 +291,11 @@ public sealed class JointPoseApplierTest
         };
 
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
-        var result = applier.Apply(pose, layout, constraints);
+        var result = applier.Apply(pose, layout, groundContactProvider: null, constraints: constraints);
 
-        Assert.That(result[(BodyPartType.Head, 0)].AnimPitch, Is.EqualTo(1f).Within(Tol));
-        Assert.That(result[(BodyPartType.Head, 0)].AnimYaw, Is.EqualTo(0f).Within(Tol));
-        Assert.That(result[(BodyPartType.Head, 0)].AnimRoll, Is.EqualTo(0.5f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Head, 0)].AnimPitch, Is.EqualTo(1f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Head, 0)].AnimYaw, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Head, 0)].AnimRoll, Is.EqualTo(0.5f).Within(Tol));
     }
 
     [Test]
@@ -309,7 +309,7 @@ public sealed class JointPoseApplierTest
         var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
         var result = applier.Apply(pose, layout, null);
 
-        Assert.That(result[(BodyPartType.UpperArm, 0)].AnimPitch, Is.EqualTo(0.35f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].AnimPitch, Is.EqualTo(0.35f).Within(Tol));
     }
 
     [Test]

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
@@ -14,13 +16,33 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 /// Convention (radians):
 ///   0 — arm toward floor / collapsed; ±π/2 — horizontal in front (+) or behind (−); ±π — toward ceiling / collapsed.
 /// Negative elevation mirrors extension (chain projects opposite the forward half-space).
+///
+/// When <see cref="BodyOrientation"/> is Prone or Supine the arm chain is still
+/// projected from the shoulder (so a spread death pose positions arms correctly),
+/// but all height-compression pitches are zeroed so sprites render at full size.
 /// </summary>
 public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
 {
     /// <inheritdoc />
     public void PostProcess(
         Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup,
+        ForeshorteningContext context)
+    {
+        bool flatOrientation = context.Orientation != BodyOrientation.Standing;
+        ProcessArms(result, entryLookup, flatOrientation);
+    }
+
+    /// <inheritdoc />
+    public void PostProcess(
+        Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
         Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+        => ProcessArms(result, entryLookup, flatOrientation: false);
+
+    private static void ProcessArms(
+        Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup,
+        bool flatOrientation)
     {
         // Collect all UpperArm side indexes.
         var upperArmKeys = new List<(BodyPartType, int)>();
@@ -44,8 +66,9 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
 
             // |sin| gives full extension at horizontal; 0 at vertical (collapsed).
             float projScale = MathF.Abs(MathF.Sin(elevation));
-            // foreshortPitch drives renderer height scaling via cos(pitch).
-            float foreshortPitch = MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
+            // Prone/Supine: positions still follow the animation pose but
+            // all height compression is removed (sprites render at full size).
+            float foreshortPitch = flatOrientation ? 0f : MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
 
             float depthSign = elevation < 0f ? -1f : 1f;
             bool isBackFacing = elevation < 0f;
@@ -84,7 +107,7 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                 // UpperArm uses arm-level foreshortPitch only.
                 // LowerArm and Hand add their own local pitch (elbow/wrist flex) on top so
                 // inspector-driven pitch on those joints also foreshortens their sprite.
-                float localPitch = partType == BodyPartType.UpperArm ? 0f : partPose.AnimPitch;
+                float localPitch = partType == BodyPartType.UpperArm ? 0f : (flatOrientation ? 0f : partPose.AnimPitch);
                 float finalPitch = foreshortPitch + localPitch;
 
                 // Compensate for centre-based height scaling in the renderer.
@@ -139,7 +162,7 @@ public sealed class ArmForeshorteningStrategy : IForeshorteningStrategy
                                    + chainDir * (yDist * projScale * depthSign)
                                    + perpDir  * lateralOffset;
 
-                float finalFingerPitch = foreshortPitch + fingerPose.AnimPitch;
+                float finalFingerPitch = foreshortPitch + (flatOrientation ? 0f : fingerPose.AnimPitch);
 
                 // Apply the same cumulative chain shift from ancestors, plus this
                 // finger's own local-pitch self-correction if applicable.

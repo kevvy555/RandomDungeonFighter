@@ -49,22 +49,28 @@ public sealed class JointPoseApplier
 
     /// <summary>
     /// Applies the given animation pose to a list of layout entries, returning
-    /// per-entry animation offsets and rotations with hierarchical pivot accumulation.
+    /// per-entry animation offsets, rotations, and the whole-body offset computed
+    /// by the leg strategy when bilateral leg pitch shifts the creature's position.
     /// </summary>
     /// <param name="pose">The animation pose (from the animation resolver).</param>
     /// <param name="layout">The rest layout entries for the creature.</param>
-    /// <param name="constraints">Optional per-part-type joint constraints. When provided,
-    /// each part's total rotation is clamped to the constraint's min/max range.</param>
-    /// <returns>A dictionary keyed by (PartType, SideIndex) with the computed animation offset and rotation.</returns>
-    public Dictionary<(BodyPartType, int), AppliedPose> Apply(
+    /// <param name="groundContactProvider">
+    /// Optional provider for per-leg ground-contact state. When null, both legs are
+    /// assumed fully grounded (default standing behaviour).
+    /// </param>
+    /// <param name="constraints">Optional per-part-type joint constraints.</param>
+    /// <param name="orientation">Whole-body orientation (Standing, Prone, Supine).</param>
+    public PoseApplicationResult Apply(
         AnimationPose pose,
         IReadOnlyList<LimbLayoutEntry> layout,
-        IReadOnlyDictionary<BodyPartType, JointConstraint>? constraints = null)
+        IGroundContactProvider? groundContactProvider = null,
+        IReadOnlyDictionary<BodyPartType, JointConstraint>? constraints = null,
+        BodyOrientation orientation = BodyOrientation.Standing)
     {
         var result = new Dictionary<(BodyPartType, int), AppliedPose>();
 
         if (layout == null || layout.Count == 0)
-            return result;
+            return new PoseApplicationResult(result, Vector2.Zero);
 
         // Build a lookup for fast entry access by (PartType, SideIndex).
         var entryLookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>();
@@ -206,13 +212,26 @@ public sealed class JointPoseApplier
             result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians, AnimYaw: poseYaw, AnimRoll: poseRoll);
         }
 
-        // Post-process: run all foreshortening strategies.
-        foreach (var strategy in _strategies)
+        // Build ground-contact info by sampling UpperLeg elevations from the result.
+        var legElevations = new List<LegElevationSample>();
+        foreach (var kvp in result)
         {
-            strategy.PostProcess(result, entryLookup);
+            if (kvp.Key.Item1 == BodyPartType.UpperLeg)
+                legElevations.Add(new LegElevationSample(kvp.Key.Item2, kvp.Value.AnimPitch));
         }
 
-        return result;
+        var groundContact = groundContactProvider?.GetGroundContact(legElevations)
+                            ?? GroundContactInfo.FullyGrounded;
+
+        var context = new ForeshorteningContext(groundContact, orientation);
+
+        // Post-process: run all foreshortening strategies with context.
+        foreach (var strategy in _strategies)
+        {
+            strategy.PostProcess(result, entryLookup, context);
+        }
+
+        return new PoseApplicationResult(result, context.BodyOffset);
     }
 
     /// <summary>

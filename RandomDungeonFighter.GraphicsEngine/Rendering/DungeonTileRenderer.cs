@@ -1,10 +1,9 @@
-// ReSharper disable once RedundantNullableDirective
-#nullable enable
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -15,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
@@ -51,6 +51,13 @@ internal sealed class DungeonTileRenderer
     private CharacterBodyRenderer? _bodyRenderer;
     private CreatureLimbRenderer? _limbRenderer;
     private bool _playerBodyLayoutApplied;
+
+    /// <summary>
+    /// Optional receiver that is notified of the body offset computed by the leg
+    /// foreshortening strategy each frame. Allows Core game logic to mirror the
+    /// visual shift in hitboxes and interaction volumes.
+    /// </summary>
+    public IBodyOffsetReceiver? BodyOffsetReceiver { get; set; }
 
     /// <summary>
     /// Set of body part types to hide completely (debug panel).
@@ -155,6 +162,12 @@ internal sealed class DungeonTileRenderer
         _monsterRenderer = monsterRenderer;
         _bodyRenderer = bodyRenderer;
         _limbRenderer = limbRenderer;
+
+        // Wire up ground-contact provider so the leg strategy can determine
+        // whether bilateral leg pitch should shift the whole body.
+        if (_limbRenderer is not null)
+            _limbRenderer.GroundContactProvider = new SimpleGroundContactProvider(
+                () => _sessionController.IsJumping);
 
         // Apply data-driven body layout from character's body parts
         if (_bodyRenderer is not null && !_playerBodyLayoutApplied)
@@ -845,6 +858,9 @@ internal sealed class DungeonTileRenderer
 
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
                 character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes);
+
+            // Notify body-offset receiver so hitboxes can mirror the visual shift.
+            BodyOffsetReceiver?.ApplyBodyOffset(_limbRenderer.LastBodyOffset.X, _limbRenderer.LastBodyOffset.Y);
         }
         else if (_bodyRenderer is not null && _bodyRenderer.IsLoaded)
         {

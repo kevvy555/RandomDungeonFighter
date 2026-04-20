@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
@@ -23,4 +24,19 @@ public interface IForeshorteningStrategy
     void PostProcess(
         Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
         Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup);
+
+    /// <summary>
+    /// Context-aware post-process overload. Provides ground-contact state and body
+    /// orientation so strategies can apply body-offset shifts and Prone/Supine rendering.
+    /// </summary>
+    /// <remarks>
+    /// Default implementation delegates to the context-free overload so existing
+    /// strategies (Torso, Head, Arm, Wing, Tail) require no changes.
+    /// Override in <see cref="LegForeshorteningStrategy"/> (and others that need context).
+    /// </remarks>
+    void PostProcess(
+        Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup,
+        ForeshorteningContext context)
+        => PostProcess(result, entryLookup);
 }

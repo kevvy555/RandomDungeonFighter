@@ -44,6 +44,20 @@ public sealed class CreatureLimbRenderer
     /// </summary>
     public IReadOnlyDictionary<BodyPartType, JointConstraint>? JointConstraints { get; set; }
 
+    /// <summary>
+    /// Optional ground-contact provider used by the leg foreshortening strategy
+    /// to determine whether bilateral leg pitch should shift the whole body.
+    /// When null, both legs are assumed fully grounded.
+    /// </summary>
+    public IGroundContactProvider? GroundContactProvider { get; set; }
+
+    /// <summary>
+    /// The whole-body offset (normalised body units) computed during the most
+    /// recent draw call. <see cref="Vector2.Zero"/> when no shift was active.
+    /// Game logic reads this to mirror the visual body-shift in hitboxes.
+    /// </summary>
+    public Vector2 LastBodyOffset { get; private set; }
+
     // ── Held-item rendering state ────────────────────────────────────────
     private Texture2D? _heldItemTexture;
     private float _heldItemScale = 1f;
@@ -244,7 +258,14 @@ public sealed class CreatureLimbRenderer
         _textureStrategy.SetSpecies(speciesId);
 
         // Apply hierarchical pivot accumulation with optional joint constraint clamping.
-        var appliedPoses = _poseApplier.Apply(externalPose, _cachedLayout, JointConstraints);
+        var poseResult = _poseApplier.Apply(externalPose, _cachedLayout, GroundContactProvider, JointConstraints);
+        var appliedPoses = poseResult.Poses;
+        LastBodyOffset = poseResult.BodyOffset;
+
+        // Shift the screen anchor by the body offset (rotate + scale to screen space).
+        var effectiveCentre = screenCentre;
+        if (LastBodyOffset != Vector2.Zero)
+            effectiveCentre += RotateVector(LastBodyOffset * bodyPixelWidth, facingAngle);
 
         // Determine the effective held-item texture (explicit parameter overrides instance state).
         var effectiveWeaponTex = weaponTexture ?? _heldItemTexture;
@@ -281,7 +302,7 @@ public sealed class CreatureLimbRenderer
 
                 var localOffset = entry.RestOffset + animOffset;
                 var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
-                var screenPos = screenCentre + rotatedOffset;
+                var screenPos = effectiveCentre + rotatedOffset;
 
                 float pixelWidth = entry.NormSize.X * bodyPixelWidth;
                 float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
@@ -322,7 +343,7 @@ public sealed class CreatureLimbRenderer
             // Final screen position.
             var localOffset = entry.RestOffset + animOffset;
             var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
-            var screenPos = screenCentre + rotatedOffset;
+            var screenPos = effectiveCentre + rotatedOffset;
 
             // Apply 3px overlap toward the parent joint to blend limbs together.
             if (!LimbHierarchyRules.IsRootPart(entry.Part.PartType) && !entry.IsOrgan

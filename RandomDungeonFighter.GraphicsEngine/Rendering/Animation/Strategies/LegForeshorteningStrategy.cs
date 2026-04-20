@@ -1,44 +1,59 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 
 /// <summary>
-/// Reprojects leg chain parts (UpperLeg -> LowerLeg -> Foot -> Toe) using a
-/// unified elevation model identical to <see cref="ArmForeshorteningStrategy"/>.
+/// Reprojects the leg chain (UpperLeg → LowerLeg → Foot → Toe) using a unified
+/// elevation model identical to <see cref="ArmForeshorteningStrategy"/>.
 ///
-/// At rest (elevation 0) legs point straight down and are foreshortened under
-/// the torso. As pitch increases toward +/-PI/2 the chain extends outward into
-/// the horizontal plane. The torso covers leg roots via draw-order priority
-/// (no explicit hip cap needed — the torso already draws on top).
+/// One elevation angle per leg (UpperLeg AnimPitch after hierarchy) controls
+/// position collapse toward the hip and visible height.
 ///
 /// Convention (radians):
-///   0  — leg toward floor / collapsed under torso.
-///   +PI/2 — horizontal in front (kick forward).
-///   -PI/2 — horizontal behind (kick backward).
-///   +/-PI — toward ceiling / collapsed.
+///   0       — leg toward floor / collapsed under torso.
+///   +PI/2   — horizontal in front (kick forward).
+///   -PI/2   — horizontal behind (kick backward).
+///   +/-PI   — toward ceiling / collapsed.
+///
+/// Local pitch on LowerLeg and Foot (knee/ankle flex) is added on top of the
+/// elevation foreshortPitch, matching the arm chain behaviour. Cumulative
+/// chain-shift compensates for centre-based cos(pitch) height scaling so that
+/// child sprites stay connected to their parents.
+///
+/// Body offset:
+///   The offset is written to <see cref="ForeshorteningContext.BodyOffset"/> for
+///   <see cref="JointPoseApplier"/> to apply as a whole-body visual shift.
+///   Only written when both legs are planted and the creature is not airborne.
+///
+/// Prone / Supine:
+///   When <see cref="BodyOrientation"/> is not Standing, limb positions still
+///   follow the animation pose (spread limbs for a death pose project correctly),
+///   but all height-compression pitches are zeroed so every sprite renders at
+///   full size in the top-down camera plane. Body offset is suppressed.
 /// </summary>
 public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
 {
-    /// <summary>
-    /// Leg chain part types in parent-to-child order.
-    /// </summary>
-    private static readonly BodyPartType[] LegChainTypes =
-    [
-        BodyPartType.UpperLeg,
-        BodyPartType.LowerLeg,
-        BodyPartType.Foot,
-        BodyPartType.Toe
-    ];
+    // arccos(0.8) — same inverse foreshortening cap as the arm shoulder cap.
+    // Applied to the Hip body part when one is added; no-ops gracefully until then.
+    private const float MaxHipPitch = 0.6435f;
 
     /// <inheritdoc />
     public void PostProcess(
         Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
-        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup,
+        ForeshorteningContext context)
     {
+        bool flatOrientation = context.Orientation != BodyOrientation.Standing;
+
+        // Foot AnimOffsets keyed by sideIndex — used later for body-offset calculation.
+        var footAnimOffsets = new Dictionary<int, Vector2>();
+
         // Collect all UpperLeg side indexes.
         var upperLegKeys = new List<(BodyPartType, int)>();
         foreach (var key in result.Keys)
@@ -56,73 +71,151 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
             if (!entryLookup.TryGetValue(ulKey, out var ulEntry))
                 continue;
 
-            // Elevation driven by AnimPitch (same model as arms).
-            float elevation = ulPose.AnimPitch;
-            elevation = Math.Clamp(elevation, -MathF.PI, MathF.PI);
+            float rawElevation = Math.Clamp(ulPose.AnimPitch, -MathF.PI, MathF.PI);
 
-            // |sin| -> full extension at +/-PI/2; 0 at 0 and +/-PI.
-            float projScale = MathF.Abs(MathF.Sin(elevation));
-            // foreshortPitch drives renderer height scaling via cos(pitch).
-            float foreshortPitch = MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
+            // Prone/Supine: limb positions still follow the animation pose
+            // (so a death spread pose positions parts correctly), but all height
+            // compression is removed so every sprite renders at full size in the
+            // top-down camera plane.
+            float elevation      = rawElevation;
+            float projScale      = MathF.Abs(MathF.Sin(elevation));
+            float foreshortPitch = flatOrientation ? 0f : MathF.Abs(MathF.PI / 2f - MathF.Abs(elevation));
 
-            // Forward half-space (+elevation): extend along chainDir.
-            float depthSign = elevation < 0f ? -1f : 1f;
-            bool isBackFacing = elevation < 0f;
+            float depthSign    = elevation < 0f ? -1f : 1f;
+            bool  isBackFacing = elevation < 0f;
 
-            // Hip point: top of the UpperLeg at rest (attachment to torso).
             var hipOffset = ulEntry.RestOffset - new Vector2(0f, ulEntry.NormSize.Y * 0.5f);
 
-            // Direction the leg extends when raised.
-            float rot = ulPose.AnimRotation;
-            var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
+            float rot      = ulPose.AnimRotation;
+            var   chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
+            var   perpDir  = new Vector2(MathF.Cos(rot),  MathF.Sin(rot));
 
-            // Perpendicular — preserves lateral spread (toe splay).
-            var perpDir = new Vector2(MathF.Cos(rot), MathF.Sin(rot));
+            float basePitchScale       = MathF.Max(MathF.Cos(MathF.Abs(foreshortPitch)), 0.1f);
+            float cumulativeChainShift = 0f;
 
-            // Reproject each leg chain part for this side.
-            foreach (var partType in LegChainTypes)
+            foreach (var partType in new[] { BodyPartType.UpperLeg, BodyPartType.LowerLeg, BodyPartType.Foot })
             {
-                IEnumerable<(BodyPartType, int)> partKeys;
-                if (partType == BodyPartType.Toe)
+                var partKey = (partType, sideIndex);
+                if (!result.TryGetValue(partKey, out var partPose))
+                    continue;
+                if (!entryLookup.TryGetValue(partKey, out var partEntry))
+                    continue;
+
+                float yDist         = partEntry.RestOffset.Y - hipOffset.Y;
+                float lateralOffset = partEntry.RestOffset.X - ulEntry.RestOffset.X;
+
+                var projectedPos = hipOffset
+                                   + chainDir * (yDist * projScale * depthSign)
+                                   + perpDir  * lateralOffset;
+
+                // UpperLeg uses elevation foreshortPitch only.
+                // LowerLeg and Foot add their own local pitch (knee/ankle flex) on top
+                // so inspector-driven pitch on those joints foreshortens their sprite too.
+                float localPitch = partType == BodyPartType.UpperLeg ? 0f : (flatOrientation ? 0f : partPose.AnimPitch);
+                float finalPitch = foreshortPitch + localPitch;
+
+                // Compensate for centre-based height scaling in the renderer.
+                // foreshortPitch is balanced by projScale, but localPitch shrinks further
+                // without a position adjustment, opening gaps between parts.
+                float fullPitchScale = MathF.Max(MathF.Cos(MathF.Abs(finalPitch)), 0.1f);
+                float extraShrinkage = partEntry.NormSize.Y * MathF.Max(basePitchScale - fullPitchScale, 0f);
+
+                float totalShift = cumulativeChainShift + extraShrinkage * 0.5f;
+                if (totalShift > 0f)
+                    projectedPos -= chainDir * depthSign * totalShift;
+
+                cumulativeChainShift += extraShrinkage;
+
+                var newOffset = projectedPos - partEntry.RestOffset;
+                result[partKey] = new JointPoseApplier.AppliedPose(newOffset, partPose.AnimRotation, finalPitch, isBackFacing);
+
+                if (partType == BodyPartType.Foot)
+                    footAnimOffsets[sideIndex] = newOffset;
+            }
+
+            // ---- Project Toes ----
+            // Toes are projected from the hip using the same chain geometry and inherit
+            // the full cumulativeChainShift accumulated from the foot ancestors.
+            var footKey = (BodyPartType.Foot, sideIndex);
+            result.TryGetValue(footKey, out var footApplied);
+            float footWorldRot = footApplied.AnimRotation;
+
+            int sideParity = sideIndex % 2;
+            var toeKeys = new List<(BodyPartType, int)>();
+            foreach (var k in result.Keys)
+            {
+                if (k.Item1 == BodyPartType.Toe && k.Item2 % 2 == sideParity)
+                    toeKeys.Add(k);
+            }
+
+            foreach (var toeKey in toeKeys)
+            {
+                if (!result.TryGetValue(toeKey, out var toePose))
+                    continue;
+                if (!entryLookup.TryGetValue(toeKey, out var toeEntry))
+                    continue;
+
+                float yDist         = toeEntry.RestOffset.Y - hipOffset.Y;
+                float lateralOffset = toeEntry.RestOffset.X - ulEntry.RestOffset.X;
+
+                var projectedPos = hipOffset
+                                   + chainDir * (yDist * projScale * depthSign)
+                                   + perpDir  * lateralOffset;
+
+                float toePitchLocal = flatOrientation ? 0f : toePose.AnimPitch;
+                float finalToePitch = foreshortPitch + toePitchLocal;
+
+                float toeFullScale = MathF.Max(MathF.Cos(MathF.Abs(finalToePitch)), 0.1f);
+                float toeExtra     = toeEntry.NormSize.Y * MathF.Max(basePitchScale - toeFullScale, 0f);
+                float toeShift     = cumulativeChainShift + toeExtra * 0.5f;
+                if (toeShift > 0f)
+                    projectedPos -= chainDir * depthSign * toeShift;
+
+                var newToeOffset = projectedPos - toeEntry.RestOffset;
+                result[toeKey] = new JointPoseApplier.AppliedPose(
+                    newToeOffset, footWorldRot, finalToePitch, isBackFacing);
+            }
+
+            // ---- Hip cap (future-proofed — activates when Hip is added to BodyPartType) ----
+        }
+
+        // ---- Compute body offset from planted feet ----
+        // When both legs are planted and their feet both moved in the same
+        // direction, shift the entire body by the average foot displacement.
+        // This is skipped when flat (Prone/Supine) or airborne.
+        if (!flatOrientation && !context.GroundContact.IsAirborne && footAnimOffsets.Count >= 2)
+        {
+            bool allPlanted  = true;
+            var  totalOffset = Vector2.Zero;
+            int  plantedCount = 0;
+
+            foreach (var kvp in footAnimOffsets)
+            {
+                var legState = context.GroundContact.GetLegState(kvp.Key);
+                if (legState == LegPlantState.Planted)
                 {
-                    // Collect all toes matching this leg's side parity (mirrors finger logic).
-                    int sideParity = sideIndex % 2;
-                    var toeKeys = new List<(BodyPartType, int)>();
-                    foreach (var k in result.Keys)
-                    {
-                        if (k.Item1 == BodyPartType.Toe && k.Item2 % 2 == sideParity)
-                            toeKeys.Add(k);
-                    }
-                    partKeys = toeKeys;
+                    totalOffset += kvp.Value;
+                    plantedCount++;
                 }
                 else
                 {
-                    partKeys = [(partType, sideIndex)];
-                }
-
-                foreach (var partKey in partKeys)
-                {
-                    if (!result.TryGetValue(partKey, out var partPose))
-                        continue;
-                    if (!entryLookup.TryGetValue(partKey, out var partEntry))
-                        continue;
-
-                    // Along-chain distance (Y component only — same as arm logic).
-                    float yDist = partEntry.RestOffset.Y - hipOffset.Y;
-
-                    // Lateral offset from the upper leg centre.
-                    float lateralOffset = partEntry.RestOffset.X - ulEntry.RestOffset.X;
-
-                    // Projected position along the leg axis + perpendicular lateral spread.
-                    var projectedOffset = hipOffset
-                                          + chainDir * (yDist * projScale * depthSign)
-                                          + perpDir * lateralOffset;
-
-                    var newAnimOffset = projectedOffset - partEntry.RestOffset;
-
-                    result[partKey] = new JointPoseApplier.AppliedPose(newAnimOffset, partPose.AnimRotation, foreshortPitch, isBackFacing);
+                    allPlanted = false;
                 }
             }
+
+            // Only shift when ALL tracked legs are planted (both feet on ground).
+            if (allPlanted && plantedCount >= 2)
+                context.BodyOffset = totalOffset / plantedCount;
         }
+    }
+
+    /// <inheritdoc />
+    public void PostProcess(
+        Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose> result,
+        Dictionary<(BodyPartType, int), LimbLayoutEntry> entryLookup)
+    {
+        // Delegate to context-aware path with a default standing/fully-grounded context.
+        PostProcess(result, entryLookup,
+            new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing));
     }
 }
