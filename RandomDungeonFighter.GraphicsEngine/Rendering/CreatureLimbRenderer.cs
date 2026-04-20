@@ -336,7 +336,7 @@ public sealed class CreatureLimbRenderer
             float pixelWidth = entry.NormSize.X * bodyPixelWidth;
             float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
 
-            if (animPitch != 0f && entry.Part.PartType != BodyPartType.Head)
+            if (animPitch != 0f && entry.Part.PartType != BodyPartType.Head && entry.Part.PartType != BodyPartType.Torso)
             {
                 float pitchScale = MathF.Cos(MathF.Abs(animPitch));
                 pixelHeight *= Math.Max(pitchScale, 0.1f);

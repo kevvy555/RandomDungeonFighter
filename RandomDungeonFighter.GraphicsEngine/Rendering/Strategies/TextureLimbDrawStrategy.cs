@@ -24,7 +24,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _leftTextureCache = new();
     private readonly Dictionary<(string SpeciesId, BodyPartType), Texture2D?> _rightTextureCache = new();
 
-    private static readonly BodyPartType[] BoxProjectedParts = [BodyPartType.Head];
+    private static readonly BodyPartType[] BoxProjectedParts = [BodyPartType.Head, BodyPartType.Torso];
 
     private string _currentSpeciesId = string.Empty;
     private Effect? _ellipseClipEffect;
@@ -179,11 +179,11 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var tint = Color.White with { A = (byte)alpha };
         var effects = entry.IsLeftSide ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
 
-        // Top face: when the curved-crop shader is available, draw the full
-        // texture at full size and let the shader clip trailing edges with a
-        // parabolic curve (round-head silhouette). Otherwise fall back to the
-        // source-rect straight-line crop.
-        if (_ellipseClipEffect != null)
+        // Top face: when the curved-crop shader is available AND this is the
+        // head, draw the full texture at full size and let the shader clip
+        // trailing edges with a parabolic curve (round-head silhouette).
+        // The torso uses straight-line source-rect crop — it is rectangular.
+        if (_ellipseClipEffect != null && entry.Part.PartType == BodyPartType.Head)
         {
             // Compute crop amounts in UV space (top, bottom, left, right).
             bool flipH = effects.HasFlag(SpriteEffects.FlipHorizontally);
