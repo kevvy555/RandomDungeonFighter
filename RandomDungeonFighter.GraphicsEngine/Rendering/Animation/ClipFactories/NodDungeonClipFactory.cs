@@ -5,23 +5,24 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 
 /// <summary>
-/// Head survey: turn left 70°, return to centre, turn right 70°, return to centre.
-/// Drives <see cref="AnimationKeyframe.PlaneRotationRadians"/> on the head (same path as the limb inspector
-/// arrow keys) so the head texture and all child parts (ears, nose, brain, etc.) inherit rotation from the joint hierarchy.
+/// Double head nod: tilt forward twice via <see cref="AnimationKeyframe.ForeshorteningPitchRadians"/>,
+/// then return to neutral. Uses the same head pitch path as idle breathing and joint limits so the
+/// head texture and child features follow
+/// <see cref="RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies.HeadForeshorteningStrategy"/>.
 /// </summary>
-public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
+public sealed class NodDungeonClipFactory : IAnimationClipFactory
 {
-    private const float TurnDegrees = 70f;
-    private const float SegmentSeconds = 0.28f;
+    private const float NodForwardDegrees = 28f;
+    private const float SegmentSeconds = 0.22f;
 
     public AnimationClip Create(CreatureAnimationContext ctx)
     {
-        float turnRad = TurnDegrees * (MathF.PI / 180f);
+        float nodRad = NodForwardDegrees * (MathF.PI / 180f);
         float duration = SegmentSeconds * 4f;
 
         var clip = new AnimationClip
         {
-            ClipId = "survey_dungeon",
+            ClipId = "nod_dungeon",
             DurationSeconds = duration,
             IsLooping = false
         };
@@ -30,12 +31,12 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             return clip;
 
         for (int h = 0; h < ctx.HeadCount; h++)
-            AddHeadSurveyTrack(clip, h, turnRad, SegmentSeconds, duration);
+            AddHeadNodTrack(clip, h, nodRad, SegmentSeconds, duration);
 
         return clip;
     }
 
-    private static void AddHeadSurveyTrack(AnimationClip clip, int headIndex, float turnRad, float segment, float duration)
+    private static void AddHeadNodTrack(AnimationClip clip, int headIndex, float nodRad, float segment, float duration)
     {
         var track = new AnimationTrack { PartType = BodyPartType.Head, SideIndex = headIndex };
 
@@ -50,7 +51,8 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t0,
-            PlaneRotationRadians = 0f
+            PlaneRotationRadians = 0f,
+            ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -58,7 +60,8 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t1,
-            PlaneRotationRadians = -turnRad
+            PlaneRotationRadians = 0f,
+            ForeshorteningPitchRadians = nodRad
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -66,7 +69,8 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t2,
-            PlaneRotationRadians = 0f
+            PlaneRotationRadians = 0f,
+            ForeshorteningPitchRadians = 0f
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -74,7 +78,8 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t3,
-            PlaneRotationRadians = turnRad
+            PlaneRotationRadians = 0f,
+            ForeshorteningPitchRadians = nodRad
         });
 
         track.AddKeyframe(new AnimationKeyframe
@@ -82,7 +87,8 @@ public sealed class SurveyDungeonClipFactory : IAnimationClipFactory
             PartType = BodyPartType.Head,
             SideIndex = headIndex,
             TimeSeconds = t4,
-            PlaneRotationRadians = 0f
+            PlaneRotationRadians = 0f,
+            ForeshorteningPitchRadians = 0f
         });
 
         clip.AddTrack(track);

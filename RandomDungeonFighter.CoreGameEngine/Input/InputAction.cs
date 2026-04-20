@@ -32,7 +32,7 @@ public enum InputAction
     OpenMenu,
     CycleEntryNext,
     CycleEntryPrev,
-    SurveyDungeon,
+    DungeonHeadNod,
 
     // Rendering tech toggles (number row)
     ToggleContours,

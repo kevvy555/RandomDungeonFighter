@@ -139,9 +139,9 @@ public sealed class CreatureLimbRenderer
     /// <summary>
     /// Plays the head survey animation (look left and right).
     /// </summary>
-    public void PlaySurveyDungeon()
+    public void PlayDungeonHeadNod()
     {
-        _animController.PlaySurveyDungeon();
+        _animController.PlayDungeonHeadNod();
     }
 
     /// <summary>

@@ -8,15 +8,15 @@ using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Rendering.Animation.ClipFactories;
 
 [TestFixture]
-public sealed class SurveyDungeonClipFactoryTest
+public sealed class NodDungeonClipFactoryTest
 {
-    private const float SegmentSeconds = 0.28f;
-    private const float TurnRad = 70f * (MathF.PI / 180f);
+    private const float SegmentSeconds = 0.22f;
+    private const float NodRad = 28f * (MathF.PI / 180f);
 
     [Test]
     public void Create_MultiHead_AddsOneTrackPerHead()
     {
-        var factory = new SurveyDungeonClipFactory();
+        var factory = new NodDungeonClipFactory();
         var ctx = new CreatureAnimationContext
         {
             ArmCount = 2,
@@ -31,7 +31,7 @@ public sealed class SurveyDungeonClipFactoryTest
 
         var clip = factory.Create(ctx);
 
-        Assert.That(clip.ClipId, Is.EqualTo("survey_dungeon"));
+        Assert.That(clip.ClipId, Is.EqualTo("nod_dungeon"));
         Assert.That(clip.IsLooping, Is.False);
         Assert.That(clip.Tracks.Count, Is.EqualTo(3));
         var sides = clip.Tracks.Select(t => t.SideIndex).OrderBy(i => i).ToArray();
@@ -41,7 +41,7 @@ public sealed class SurveyDungeonClipFactoryTest
     [Test]
     public void Create_NoHeads_ProducesEmptyClip()
     {
-        var factory = new SurveyDungeonClipFactory();
+        var factory = new NodDungeonClipFactory();
         var ctx = new CreatureAnimationContext
         {
             ArmCount = 2,
@@ -60,9 +60,9 @@ public sealed class SurveyDungeonClipFactoryTest
     }
 
     [Test]
-    public void SamplePose_AtLeftPeak_HasNegativeRotation()
+    public void SamplePose_AtFirstNodPeak_HasForwardPitchAndNoPlaneRotation()
     {
-        var factory = new SurveyDungeonClipFactory();
+        var factory = new NodDungeonClipFactory();
         var ctx = new CreatureAnimationContext
         {
             ArmCount = 2,
@@ -79,7 +79,8 @@ public sealed class SurveyDungeonClipFactoryTest
         var pose = clip.SamplePose(SegmentSeconds);
 
         Assert.That(pose.TryGetPartPose(BodyPartType.Head, 0, out var part), Is.True);
-        Assert.That(part.RotationRadians, Is.EqualTo(-TurnRad).Within(0.0001f));
+        Assert.That(part.RotationRadians, Is.EqualTo(0f).Within(0.0001f));
+        Assert.That(part.PitchRadians, Is.EqualTo(NodRad).Within(0.0001f));
         Assert.That(part.YawRadians, Is.EqualTo(0f).Within(0.0001f));
     }
 

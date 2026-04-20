@@ -21,14 +21,14 @@ public sealed class CreatureAnimationController
     private const int ClipTypeWalk = 0;
     private const int ClipTypeIdle = 1;
     private const int ClipTypeSwing = 2;
-    private const int ClipTypeSurveyDungeon = 3;
+    private const int ClipTypeDungeonHeadNod = 3;
 
     // ── Core state ──────────────────────────────────────────────────────
     private readonly AnimationResolver _resolver = new();
     private readonly WalkClipFactory _walkFactory = new();
     private readonly IdleClipFactory _idleFactory = new();
     private readonly SwingClipFactory _swingFactory = new();
-    private readonly SurveyDungeonClipFactory _surveyDungeonFactory = new();
+    private readonly NodDungeonClipFactory _dungeonHeadNodFactory = new();
 
     /// <summary>
     /// Clip cache keyed by (clipType, contextSignature). Avoids regenerating
@@ -148,21 +148,21 @@ public sealed class CreatureAnimationController
     }
 
     /// <summary>
-    /// Plays the head survey animation (look left, centre, look right, centre). Replaces any existing action layer.
+    /// Plays the double head-nod gesture (forward twice, then neutral). Replaces any existing action layer.
     /// </summary>
-    public void PlaySurveyDungeon()
+    public void PlayDungeonHeadNod()
     {
         if (_context.HeadCount <= 0)
             return;
 
-        var surveyClip = GetOrCreateClip(ClipTypeSurveyDungeon);
+        var nodClip = GetOrCreateClip(ClipTypeDungeonHeadNod);
         _resolver.RemoveLayer(ActionLayerId);
 
         var actionLayer = new AnimationLayer
         {
             LayerId = ActionLayerId,
             Priority = 10,
-            Clip = surveyClip,
+            Clip = nodClip,
             Weight = 1.0f,
             PlaybackSpeed = 1.0f,
             BlendMode = AnimationBlendMode.Replace,
@@ -216,7 +216,7 @@ public sealed class CreatureAnimationController
             ClipTypeWalk  => _walkFactory.Create(_context),
             ClipTypeIdle  => _idleFactory.Create(_context),
             ClipTypeSwing => _swingFactory.Create(_context),
-            ClipTypeSurveyDungeon => _surveyDungeonFactory.Create(_context),
+            ClipTypeDungeonHeadNod => _dungeonHeadNodFactory.Create(_context),
             _ => throw new ArgumentOutOfRangeException(nameof(clipType))
         };
 
