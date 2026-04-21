@@ -66,12 +66,9 @@ public sealed class LegBodyOffsetTest
             lookup[footKey] = Entry(BodyPartType.Foot,     side, footRest, new Vector2(0.2f, 0.22f));
         }
 
-        // Analytic foot offset for elevation = π/2 (projScale=1, no chain shift):
-        //   hipOffset    = ulRest − (0, ulNorm.Y * 0.5) = (xSign, −0.25)
-        //   yDist        = footRest.Y − hipOffset.Y = 1.1 − (−0.25) = 1.35
-        //   projectedPos = hipOffset + chainDir(rot=0) * yDist * 1 = (xSign, −0.25) + (0,−1)*1.35 = (xSign, −1.6)
-        //   offset       = projectedPos − footRest = (0, −2.7)
-        Vector2 expectedFootOffset = new(0f, -2.7f);
+        // Elevation = π/2, projScale = 1. Foot uses complementary elevation pitch (π/2 vs thigh 0),
+        // so chain-shift compensation differs from the old all-chain-same-pitch analytic (−2.7).
+        Vector2 expectedFootOffset = new(0f, -2.601f);
 
         return (result, lookup, expectedFootOffset);
     }

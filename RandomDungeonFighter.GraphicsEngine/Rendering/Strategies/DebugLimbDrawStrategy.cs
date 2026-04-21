@@ -97,17 +97,33 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             var wPos = screenPos + new Vector2(-wSize.X * 0.5f, -hh - wSize.Y - 2);
             DrawLabel(sb, wLabel, wPos, scale, Color.White);
 
-            // H label centred on left edge (Height = vertical rendered length on screen for these chains)
-            string hLabel = $"H={p.Height:F3}";
-            var hSize = _font.MeasureString(hLabel) * scale;
-            var hPos = screenPos + new Vector2(-hw - hSize.X - 4, -hSize.Y * 0.5f);
-            DrawLabel(sb, hLabel, hPos, scale, Color.White);
+            if (p.PartType is BodyPartType.Foot or BodyPartType.Toe)
+            {
+                // Footprint: drawn height follows Depth (heel-to-toe); Height is ankle rise (small).
+                string dEdgeLabel = $"D={p.Depth:F3}";
+                var dEdgeSize = _font.MeasureString(dEdgeLabel) * scale;
+                var dEdgePos = screenPos + new Vector2(-hw - dEdgeSize.X - 4, -dEdgeSize.Y * 0.5f);
+                DrawLabel(sb, dEdgeLabel, dEdgePos, scale, Color.White);
 
-            // D label inside the part (Depth = cross-section / sole depth; not always the drawn height)
-            string dLabel = $"D={p.Depth:F3}";
-            var dSize = _font.MeasureString(dLabel) * scale;
-            var dPos = screenPos + new Vector2(-dSize.X * 0.5f, -dSize.Y * 0.5f);
-            DrawLabel(sb, dLabel, dPos, scale, Color.Yellow);
+                string hCentreLabel = $"H={p.Height:F3}";
+                var hCentreSize = _font.MeasureString(hCentreLabel) * scale;
+                var hCentrePos = screenPos + new Vector2(-hCentreSize.X * 0.5f, -hCentreSize.Y * 0.5f);
+                DrawLabel(sb, hCentreLabel, hCentrePos, scale, Color.Yellow);
+            }
+            else
+            {
+                // H label centred on left edge (Height = vertical rendered length for arm / upper+lower leg)
+                string hLabel = $"H={p.Height:F3}";
+                var hSize = _font.MeasureString(hLabel) * scale;
+                var hPos = screenPos + new Vector2(-hw - hSize.X - 4, -hSize.Y * 0.5f);
+                DrawLabel(sb, hLabel, hPos, scale, Color.White);
+
+                // D label inside the part (Depth = cross-section for limbs)
+                string dLabel = $"D={p.Depth:F3}";
+                var dSize = _font.MeasureString(dLabel) * scale;
+                var dPos = screenPos + new Vector2(-dSize.X * 0.5f, -dSize.Y * 0.5f);
+                DrawLabel(sb, dLabel, dPos, scale, Color.Yellow);
+            }
         }
     }
 

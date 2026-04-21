@@ -435,7 +435,7 @@ public static class InitialSpeciesData
                 MinCount: 2, MaxCount: 2,
                 MinWidth: 0.10, MaxWidth: 0.12,
                 MinHeight: 0.04, MaxHeight: 0.04,
-                MinDepth: 0.40, MaxDepth: 0.40,
+                MinDepth: 0.25, MaxDepth: 0.25,
                 MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone),
 
             new(BodyPartType.Toe,

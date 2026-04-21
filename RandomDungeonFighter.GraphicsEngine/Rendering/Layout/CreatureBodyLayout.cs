@@ -21,8 +21,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 ///   Most parts:
 ///     NormSize.X = part.Width  / torsoW  (horizontal span on screen)
 ///     NormSize.Y = part.Height / torsoW  (vertical span on screen)
-///   Feet (standing top-down): NormSize uses Width × Height (foot length); Depth is stored in
-///     <see cref="LimbLayoutEntry.NormHeight"/> for toe placement relative to the sole.
+///   Feet (standing top-down): <see cref="LimbLayoutEntry.NormSize"/> is Width × Depth (heel-to-toe
+///     along screen +Y toward the toes). <see cref="LimbLayoutEntry.NormHeight"/> stores Height
+///     (floor to ankle) for reference.
 /// </summary>
 public sealed class CreatureBodyLayout
 {
@@ -203,8 +204,8 @@ public sealed class CreatureBodyLayout
         var left  = feet.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = feet.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Foot length (Height) for vertical span toward the toes; matches NormSize.Y on foot entries.
-        float normH = feet[0].Height > 0 ? (float)feet[0].Height / torsoW : 0.2f;
+        // Heel-to-toe (Depth) for vertical span toward the toes; matches NormSize.Y on foot entries.
+        float normH = feet[0].Depth > 0 ? (float)feet[0].Depth / torsoW : 0.2f;
 
         // Position feet to overlap with torso - feet center should be near torso center
         // So the front of feet stick out from the front of torso
@@ -261,8 +262,8 @@ public sealed class CreatureBodyLayout
             var myToes = sideToes.Skip(fi * toesPerFoot).Take(toesPerFoot).ToList();
             if (myToes.Count == 0) continue;
 
-            float footNormW   = (float)foot.Width / torsoW;
-            float footNormLen = (float)foot.Height / torsoW;
+            float footNormW     = (float)foot.Width / torsoW;
+            float footNormDepth = (float)foot.Depth / torsoW;
             float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
             float footCentreX = xSign * LegXSpread;
             float footCentreY = 0f;
@@ -270,7 +271,7 @@ public sealed class CreatureBodyLayout
             float toeNormLen = (float)myToes[0].Height / torsoW;
             float toeNormThk = (float)myToes[0].Width  / torsoW * 0.8f;
 
-            float footBackY  = footCentreY - footNormLen * 0.5f;
+            float footBackY  = footCentreY - footNormDepth * 0.5f;
             float toeCentreY = footBackY - toeNormLen * 0.5f;
 
             float footLeftX  = footCentreX - footNormW * 0.5f;
@@ -906,10 +907,10 @@ public sealed class CreatureBodyLayout
             var part = parts[i];
             if (severedSet.Contains((partType, part.SideIndex))) continue;
 
-            // Standing silhouette: width × foot length (Height). Depth is kept for sole / toe geometry.
-            float normW   = (float)part.Width / torsoW;
-            float normLen = (float)part.Height / torsoW;
-            float normD   = (float)part.Depth / torsoW;
+            // Top-down footprint: Width × Depth (heel-to-toe). Height = ankle rise (stored only).
+            float normW = (float)part.Width / torsoW;
+            float normD = (float)part.Depth / torsoW;
+            float normH = (float)part.Height / torsoW;
 
             float x = centreX + (centreX < 0 ? -1f : 1f) * i * normW * 1.1f;
 
@@ -917,8 +918,8 @@ public sealed class CreatureBodyLayout
             {
                 Part = part,
                 RestOffset = new Vector2(x, centreY),
-                NormSize = new Vector2(normW, normLen),
-                NormHeight = normD,
+                NormSize = new Vector2(normW, normD),
+                NormHeight = normH,
                 DrawOrder = drawOrder,
                 ParentPartType = parentType,
                 SideIndex = part.SideIndex,

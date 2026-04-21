@@ -226,9 +226,11 @@ public sealed class LegForeshorteningStrategyTest
     [Test]
     public void PostProcess_FootLocalPitch_ChangesFinalPitchAndOffset()
     {
-        float localPitch = 0.3f;
-        var (resultWith, lookupWith) = BuildFullChain(footLocalPitch: localPitch);
-        var (resultWithout, lookupWithout) = BuildFullChain(footLocalPitch: 0f);
+        // Use mid elevation so cos(pitch) stays off the renderer floor and ankle flex moves the foot.
+        float elevation = MathF.PI / 4f;
+        float localPitch = 0.5f;
+        var (resultWith, lookupWith) = BuildFullChain(upperLegElevation: elevation, footLocalPitch: localPitch);
+        var (resultWithout, lookupWithout) = BuildFullChain(upperLegElevation: elevation, footLocalPitch: 0f);
 
         Strategy.PostProcess(resultWith, lookupWith);
         Strategy.PostProcess(resultWithout, lookupWithout);
@@ -324,6 +326,24 @@ public sealed class LegForeshorteningStrategyTest
     /// Humanoid layout stacks thigh, shin, and foot at the same RestOffset.Y; projection must
     /// still advance each link along the chain when the leg extends (e.g. kick forward).
     /// </summary>
+    [Test]
+    public void PostProcess_FootPitch_ComplementsThigh_AtVerticalLeg_FullSole()
+    {
+        var (result, lookup) = BuildFullChain(upperLegElevation: 0f);
+        Strategy.PostProcess(result, lookup);
+        var footKey = (BodyPartType.Foot, 0);
+        Assert.That(result[footKey].AnimPitch, Is.EqualTo(0f).Within(Tol));
+    }
+
+    [Test]
+    public void PostProcess_FootPitch_ComplementsThigh_AtHorizontalLeg_EdgeOnFoot()
+    {
+        var (result, lookup) = BuildFullChain(upperLegElevation: MathF.PI / 2f);
+        Strategy.PostProcess(result, lookup);
+        var footKey = (BodyPartType.Foot, 0);
+        Assert.That(result[footKey].AnimPitch, Is.EqualTo(MathF.PI / 2f).Within(Tol));
+    }
+
     [Test]
     public void PostProcess_OverlappedRestY_ChainPartsSeparateAlongKickDirection()
     {

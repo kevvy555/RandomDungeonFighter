@@ -15,16 +15,19 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 /// One elevation angle per leg (UpperLeg AnimPitch after hierarchy) controls
 /// position collapse toward the hip and visible height.
 ///
-/// Convention (radians):
+/// Convention (radians, UpperLeg elevation):
 ///   0       — leg toward floor / collapsed under torso.
 ///   +PI/2   — horizontal in front (kick forward).
 ///   -PI/2   — horizontal behind (kick backward).
 ///   +/-PI   — toward ceiling / collapsed.
+/// Foot / toe sprite pitch uses the complement of the thigh foreshort pitch so the sole
+/// reads full at elevation 0 and thins toward a vertical slice as the thigh reaches horizontal.
 ///
 /// Local pitch on LowerLeg and Foot (knee/ankle flex) is added on top of the
-/// elevation foreshortPitch, matching the arm chain behaviour. Cumulative
-/// chain-shift compensates for centre-based cos(pitch) height scaling so that
-/// child sprites stay connected to their parents.
+/// elevation foreshortPitch for thigh/shin. Foot and toe use the complementary
+/// elevation pitch (full sole when the leg hangs, thin when the leg is horizontal)
+/// plus local ankle/toe flex. Cumulative chain-shift compensates for centre-based
+/// cos(pitch) height scaling so that child sprites stay connected to their parents.
 ///
 /// Body offset:
 ///   The offset is written to <see cref="ForeshorteningContext.BodyOffset"/> for
@@ -113,10 +116,14 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
                                    + perpDir  * lateralOffset;
 
                 // UpperLeg uses elevation foreshortPitch only.
-                // LowerLeg and Foot add their own local pitch (knee/ankle flex) on top
-                // so inspector-driven pitch on those joints foreshortens their sprite too.
+                // LowerLeg adds local knee pitch to foreshortPitch (same convention as arms).
+                // Foot uses complementary elevation pitch so the sole is full when the leg
+                // hangs and thins when the thigh swings horizontal; local pitch is ankle flex.
                 float localPitch = partType == BodyPartType.UpperLeg ? 0f : (flatOrientation ? 0f : partPose.AnimPitch);
-                float finalPitch = foreshortPitch + localPitch;
+                float elevationPitch = partType == BodyPartType.Foot
+                    ? LegChainLayoutProjection.FootToeElevationPitch(foreshortPitch, flatOrientation)
+                    : foreshortPitch;
+                float finalPitch = elevationPitch + localPitch;
 
                 // Compensate for centre-based height scaling in the renderer.
                 // foreshortPitch is balanced by projScale, but localPitch shrinks further
@@ -167,7 +174,8 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
                                    + perpDir  * lateralOffset;
 
                 float toePitchLocal = flatOrientation ? 0f : toePose.AnimPitch;
-                float finalToePitch = foreshortPitch + toePitchLocal;
+                float finalToePitch = LegChainLayoutProjection.FootToeElevationPitch(foreshortPitch, flatOrientation)
+                                      + toePitchLocal;
 
                 float toeFullScale = MathF.Max(MathF.Cos(MathF.Abs(finalToePitch)), 0.1f);
                 float toeExtra     = toeEntry.NormSize.Y * MathF.Max(basePitchScale - toeFullScale, 0f);

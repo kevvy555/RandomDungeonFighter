@@ -113,8 +113,16 @@ public sealed class QuadrupedLegForeshorteningStrategy : IForeshorteningStrategy
 
                     var newAnimOffset = projectedOffset - partEntry.RestOffset;
 
+                    float appliedPitch = partKey.Item1 switch
+                    {
+                        BodyPartType.Foot or BodyPartType.Toe =>
+                            LegChainLayoutProjection.FootToeElevationPitch(foreshortPitch, flatOrientation: false)
+                            + partPose.AnimPitch,
+                        _ => foreshortPitch,
+                    };
+
                     result[partKey] = new JointPoseApplier.AppliedPose(
-                        newAnimOffset, partPose.AnimRotation, foreshortPitch, isBackFacing);
+                        newAnimOffset, partPose.AnimRotation, appliedPitch, isBackFacing);
                 }
             }
         }

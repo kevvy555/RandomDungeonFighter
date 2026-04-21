@@ -58,4 +58,15 @@ internal static class LegChainLayoutProjection
             _ => layoutScalar,
         };
     }
+
+    /// <summary>
+    /// Thigh and shin foreshorten like arms (edge-on when the leg hangs toward the floor).
+    /// The foot on the ground is the opposite: full footprint when the leg is vertical,
+    /// edge-on (thin) when the thigh reaches horizontal — sole points into the camera.
+    /// </summary>
+    internal static float FootToeElevationPitch(float thighForeshortPitch, bool flatOrientation)
+    {
+        if (flatOrientation) return 0f;
+        return MathF.PI / 2f - thighForeshortPitch;
+    }
 }
