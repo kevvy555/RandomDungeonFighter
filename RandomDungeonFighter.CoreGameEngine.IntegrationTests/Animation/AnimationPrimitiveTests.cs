@@ -395,6 +395,20 @@ public class BodyPartMaskTests
     }
 
     [Test]
+    public void LegChain_IncludesOneSideLegFootToeOnly()
+    {
+        var mask = BodyPartMask.LegChain(1);
+
+        Assert.That(mask.Contains(BodyPartType.UpperLeg, 1), Is.True);
+        Assert.That(mask.Contains(BodyPartType.LowerLeg, 1), Is.True);
+        Assert.That(mask.Contains(BodyPartType.Foot, 1), Is.True);
+        Assert.That(mask.Contains(BodyPartType.Toe, 1), Is.True);
+
+        Assert.That(mask.Contains(BodyPartType.UpperLeg, 0), Is.False);
+        Assert.That(mask.Contains(BodyPartType.Tail, 0), Is.False);
+    }
+
+    [Test]
     public void AllParts_IsUnionOfUpperAndLower()
     {
         var all = BodyPartMask.AllParts();

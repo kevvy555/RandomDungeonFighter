@@ -33,6 +33,8 @@ public enum InputAction
     CycleEntryNext,
     CycleEntryPrev,
     DungeonHeadNod,
+    LegKickLeft,
+    LegKickRight,
 
     // Rendering tech toggles (number row)
     ToggleContours,

@@ -718,6 +718,10 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.SpeedDown)) _sessionController.SpeedTilesPerSecond = Math.Max(2f, _sessionController.SpeedTilesPerSecond - 2f);
         if (!popupOpen && _input.WasPressed(InputAction.DungeonHeadNod))
             _playerLimbRenderer?.PlayDungeonHeadNod();
+        if (!popupOpen && _input.WasPressed(InputAction.LegKickLeft))
+            _playerLimbRenderer?.PlayLeftLegKick();
+        if (!popupOpen && _input.WasPressed(InputAction.LegKickRight))
+            _playerLimbRenderer?.PlayRightLegKick();
         if (_input.WasPressed(InputAction.ToggleContours)) _renderState.ShowContours = !_renderState.ShowContours;
         if (_input.WasPressed(InputAction.ToggleContourMask)) _renderState.ShowContourMask = !_renderState.ShowContourMask;
         if (_input.WasPressed(InputAction.ToggleDistanceField)) _renderState.ShowDistanceField = !_renderState.ShowDistanceField;

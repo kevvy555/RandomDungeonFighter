@@ -18,7 +18,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 ///
 /// Animation is driven by <see cref="CreatureAnimationController"/> (layer-based clip
 /// playback) and <see cref="JointPoseApplier"/> (hierarchical pivot accumulation).
-/// Walk, idle, and combat swing animations are generated procedurally by clip factories
+/// Walk, idle, combat swings, and additive leg kicks are generated procedurally by clip factories
 /// and blended through the animation resolver.
 /// </summary>
 public sealed class CreatureLimbRenderer
@@ -157,6 +157,16 @@ public sealed class CreatureLimbRenderer
     {
         _animController.PlayDungeonHeadNod();
     }
+
+    /// <summary>
+    /// Triggers an additive right-leg kick (number row 4). Blends onto walk or idle.
+    /// </summary>
+    public void PlayRightLegKick() => _animController.PlayRightLegKick();
+
+    /// <summary>
+    /// Triggers an additive left-leg kick (number row 3).
+    /// </summary>
+    public void PlayLeftLegKick() => _animController.PlayLeftLegKick();
 
     /// <summary>
     /// Advances the animation system.

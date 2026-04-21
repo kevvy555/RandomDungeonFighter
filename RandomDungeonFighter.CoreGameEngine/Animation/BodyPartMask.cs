@@ -125,6 +125,21 @@ public sealed class BodyPartMask
     }
 
     /// <summary>
+    /// Creates a mask for one leg chain: upper leg, lower leg, foot, and toe for the given side index
+    /// (0 = left, 1 = right on a biped), matching canonical animation tracks for that limb.
+    /// </summary>
+    /// <param name="legSideIndex">Leg side index.</param>
+    public static BodyPartMask LegChain(int legSideIndex)
+    {
+        var mask = new BodyPartMask();
+        mask.Include(BodyPartType.UpperLeg, legSideIndex);
+        mask.Include(BodyPartType.LowerLeg, legSideIndex);
+        mask.Include(BodyPartType.Foot, legSideIndex);
+        mask.Include(BodyPartType.Toe, legSideIndex);
+        return mask;
+    }
+
+    /// <summary>
     /// Creates a mask for the right arm only.
     /// </summary>
     public static BodyPartMask RightArm()

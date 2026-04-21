@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 
 /// <summary>
 /// Per-creature animation state manager. Owns the layer stack, resolver, and clip factories.
-/// Manages walk/idle/swing transitions and fires animation events.
+/// Manages walk/idle/swing/leg-kick transitions and fires animation events.
 /// Caches generated clips per context signature to avoid GC pressure from repeated allocation.
 /// </summary>
 public sealed class CreatureAnimationController
@@ -16,12 +16,15 @@ public sealed class CreatureAnimationController
     // ── Layer IDs ────────────────────────────────────────────────────────
     private const string BaseLayerId = "base";
     private const string ActionLayerId = "action";
+    private const string LegKickLayerId = "legKick";
 
     // ── Clip type identifiers for caching ───────────────────────────────
     private const int ClipTypeWalk = 0;
     private const int ClipTypeIdle = 1;
     private const int ClipTypeSwing = 2;
     private const int ClipTypeDungeonHeadNod = 3;
+    private const int ClipTypeLegKickRight = 4;
+    private const int ClipTypeLegKickLeft = 5;
 
     // ── Core state ──────────────────────────────────────────────────────
     private readonly AnimationResolver _resolver = new();
@@ -29,6 +32,7 @@ public sealed class CreatureAnimationController
     private readonly IdleClipFactory _idleFactory = new();
     private readonly SwingClipFactory _swingFactory = new();
     private readonly NodDungeonClipFactory _dungeonHeadNodFactory = new();
+    private readonly LegKickClipFactory _legKickFactory = new();
 
     /// <summary>
     /// Clip cache keyed by (clipType, contextSignature). Avoids regenerating
@@ -173,6 +177,48 @@ public sealed class CreatureAnimationController
     }
 
     /// <summary>
+    /// Plays an additive forward kick on the right leg (side index 1 on a biped). Blends on top of
+    /// the current lower-body pose so walk or idle continues underneath.
+    /// </summary>
+    public void PlayRightLegKick()
+    {
+        PlayLegKickForSide(1);
+    }
+
+    /// <summary>
+    /// Plays an additive forward kick on the left leg (side index 0 on a biped).
+    /// </summary>
+    public void PlayLeftLegKick()
+    {
+        PlayLegKickForSide(0);
+    }
+
+    private void PlayLegKickForSide(int legSideIndex)
+    {
+        if (_context.LegCount <= legSideIndex)
+            return;
+
+        int clipType = legSideIndex == 1 ? ClipTypeLegKickRight : ClipTypeLegKickLeft;
+        var kickClip = GetOrCreateClip(clipType);
+
+        _resolver.RemoveLayer(LegKickLayerId);
+
+        var legMask = BodyPartMask.LegChain(legSideIndex);
+        var legKickLayer = new AnimationLayer
+        {
+            LayerId = LegKickLayerId,
+            Priority = 5,
+            Clip = kickClip,
+            Weight = 1.0f,
+            PlaybackSpeed = 1.0f,
+            BlendMode = AnimationBlendMode.Additive,
+            AffectedParts = legMask,
+        };
+
+        _resolver.AddLayer(legKickLayer);
+    }
+
+    /// <summary>
     /// Advances all animation layers and collects triggered events.
     /// Call once per frame.
     /// </summary>
@@ -192,6 +238,9 @@ public sealed class CreatureAnimationController
         {
             _resolver.RemoveLayer(ActionLayerId);
         }
+
+        if (_resolver.TryGetLayer(LegKickLayerId, out var legKickLayer) && legKickLayer!.IsFinished)
+            _resolver.RemoveLayer(LegKickLayerId);
     }
 
     /// <summary>
@@ -217,6 +266,8 @@ public sealed class CreatureAnimationController
             ClipTypeIdle  => _idleFactory.Create(_context),
             ClipTypeSwing => _swingFactory.Create(_context),
             ClipTypeDungeonHeadNod => _dungeonHeadNodFactory.Create(_context),
+            ClipTypeLegKickRight => _legKickFactory.Create(_context, 1),
+            ClipTypeLegKickLeft  => _legKickFactory.Create(_context, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(clipType))
         };
 
