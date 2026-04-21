@@ -33,7 +33,8 @@ public sealed class GroundContactInfo
 
     /// <summary>
     /// True when all legs are <see cref="LegPlantState.Planted"/>.
-    /// Whole-body position shift is active when this is true and both legs pitch together.
+    /// Used with rendering context to decide leg-contact behaviour; optional whole-body
+    /// foot averaging is controlled separately in GraphicsEngine.
     /// </summary>
     public bool IsFullyGrounded =>
         LeftLegState == LegPlantState.Planted && RightLegState == LegPlantState.Planted;

@@ -79,7 +79,8 @@ public sealed class LegBodyOffsetTest
     public void BothLegsPlanted_SameDisplacement_BodyOffsetEqualsFootOffset()
     {
         var (result, lookup, expectedFootOffset) = BuildTwoLegScene();
-        var context = new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing);
+        var context = new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing,
+            applyLegPlantBodyShift: true);
 
         Strategy.PostProcess(result, lookup, context);
 
@@ -92,7 +93,8 @@ public sealed class LegBodyOffsetTest
     {
         // Both feet at same pose → average = the common foot offset.
         var (result, lookup, expectedFootOffset) = BuildTwoLegScene();
-        var context = new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing);
+        var context = new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing,
+            applyLegPlantBodyShift: true);
 
         Strategy.PostProcess(result, lookup, context);
 
@@ -101,6 +103,17 @@ public sealed class LegBodyOffsetTest
             (a, b) => MathF.Abs(a.X - b.X) < Tol && MathF.Abs(a.Y - b.Y) < Tol
                 ? 0
                 : 1));
+    }
+
+    [Test]
+    public void BothLegsPlanted_BodyShiftDisabled_DefaultContext_LeavesBodyOffsetZero()
+    {
+        var (result, lookup, _) = BuildTwoLegScene();
+        var context = new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing);
+
+        Strategy.PostProcess(result, lookup, context);
+
+        Assert.That(context.BodyOffset, Is.EqualTo(Vector2.Zero));
     }
 
     // ── No-offset conditions ─────────────────────────────────────────────────

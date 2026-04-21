@@ -26,6 +26,13 @@ public sealed class ForeshorteningContext
     public BodyOrientation Orientation { get; }
 
     /// <summary>
+    /// When true, <see cref="Strategies.LegForeshorteningStrategy"/> may write
+    /// <see cref="BodyOffset"/> from bilateral planted-foot displacement.
+    /// Default is false so the torso anchor stays fixed during normal play and limb inspection.
+    /// </summary>
+    public bool ApplyLegPlantBodyShift { get; }
+
+    /// <summary>
     /// Body-space offset (normalised units, torso width = 1.0) accumulated by the
     /// leg strategy when bilateral leg pitch shifts the creature's position.
     /// Initially <see cref="Vector2.Zero"/>; written by <see cref="Strategies.LegForeshorteningStrategy"/>.
@@ -35,10 +42,12 @@ public sealed class ForeshorteningContext
 
     public ForeshorteningContext(
         GroundContactInfo groundContact,
-        BodyOrientation orientation = BodyOrientation.Standing)
+        BodyOrientation orientation = BodyOrientation.Standing,
+        bool applyLegPlantBodyShift = false)
     {
         GroundContact = groundContact;
         Orientation = orientation;
+        ApplyLegPlantBodyShift = applyLegPlantBodyShift;
         BodyOffset = Vector2.Zero;
     }
 }

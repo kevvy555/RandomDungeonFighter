@@ -60,12 +60,17 @@ public sealed class JointPoseApplier
     /// </param>
     /// <param name="constraints">Optional per-part-type joint constraints.</param>
     /// <param name="orientation">Whole-body orientation (Standing, Prone, Supine).</param>
+    /// <param name="applyLegPlantBodyShift">
+    /// When true, leg foreshortening may shift the whole-body draw anchor from planted feet.
+    /// Leave false for a fixed torso during leg pitch (default gameplay and limb inspector).
+    /// </param>
     public PoseApplicationResult Apply(
         AnimationPose pose,
         IReadOnlyList<LimbLayoutEntry> layout,
         IGroundContactProvider? groundContactProvider = null,
         IReadOnlyDictionary<BodyPartType, JointConstraint>? constraints = null,
-        BodyOrientation orientation = BodyOrientation.Standing)
+        BodyOrientation orientation = BodyOrientation.Standing,
+        bool applyLegPlantBodyShift = false)
     {
         var result = new Dictionary<(BodyPartType, int), AppliedPose>();
 
@@ -223,7 +228,7 @@ public sealed class JointPoseApplier
         var groundContact = groundContactProvider?.GetGroundContact(legElevations)
                             ?? GroundContactInfo.FullyGrounded;
 
-        var context = new ForeshorteningContext(groundContact, orientation);
+        var context = new ForeshorteningContext(groundContact, orientation, applyLegPlantBodyShift);
 
         // Post-process: run all foreshortening strategies with context.
         foreach (var strategy in _strategies)

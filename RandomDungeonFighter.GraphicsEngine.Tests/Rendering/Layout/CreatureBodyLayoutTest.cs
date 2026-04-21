@@ -46,5 +46,25 @@ public sealed class CreatureBodyLayoutTest
             "Lower leg visible length must use Height, not Depth.");
         // Foot remains footprint: NormSize.Y = Depth (heel–toe), not Height.
         Assert.That(ft0!.NormSize.Y, Is.EqualTo(28f / torsoW).Within(1e-4f));
+
+        float torsoBottom = 40f / torsoW * 0.5f;
+        float ulLen = 50f / torsoW;
+        float llLen = 45f / torsoW;
+        float footD = 28f / torsoW;
+        float toeLen = 12f / torsoW;
+        float kneeY = torsoBottom + ulLen;
+        float ankleY = kneeY + llLen;
+        float footCentreY = ankleY + footD * 0.5f;
+        float toeY = ankleY + footD + toeLen * 0.5f;
+
+        var toe0 = layout.Find(e => e.Part.PartType == BodyPartType.Toe && e.SideIndex == 0);
+        Assert.That(toe0, Is.Not.Null);
+        Assert.That(ul0.RestOffset.Y, Is.EqualTo(torsoBottom + ulLen * 0.5f).Within(1e-3f));
+        Assert.That(ll0.RestOffset.Y, Is.EqualTo(kneeY + llLen * 0.5f).Within(1e-3f));
+        Assert.That(ft0.RestOffset.Y, Is.EqualTo(footCentreY).Within(1e-3f));
+        Assert.That(toe0!.RestOffset.Y, Is.EqualTo(toeY).Within(1e-3f));
+        Assert.That(toe0.RestOffset.Y, Is.GreaterThan(ft0.RestOffset.Y));
+        Assert.That(ft0.RestOffset.Y, Is.GreaterThan(ll0.RestOffset.Y));
+        Assert.That(ll0.RestOffset.Y, Is.GreaterThan(ul0.RestOffset.Y));
     }
 }

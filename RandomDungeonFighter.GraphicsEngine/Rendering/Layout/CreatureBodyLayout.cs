@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 ///   Torso at Y=0 (centre of figure).
 ///   Head overlaps torso centre (negative Y = forward on screen).
 ///   Arms hang DOWNWARD alongside the torso from the shoulder line (+Y = toward feet).
-///   Legs overlap torso centre (front-facing top-down perspective).
+///   Legs chain +Y from the torso bottom (hip line) toward the feet, toes beyond the sole.
 ///
 /// Dimension rules (front-facing view — Width is left-right, Height is top-to-bottom):
 ///   Most parts:
@@ -93,8 +93,8 @@ public sealed class CreatureBodyLayout
         // ── Head sub-parts (ears, nose, antenna, mandible) ────────────────
         LayoutHeadSubParts(byType, parts, torsoW, headCentreY, result, severedSet);
 
-        // ── Legs — start at torso centre so torso overlaps their top half ────
-        LayoutLegsDownward(byType, torsoW, torsoCentreY, result, severedSet);
+        // ── Legs — chain +Y from torso bottom (hip line) toward feet ─────────
+        LayoutLegsDownward(byType, torsoW, torsoBottomY, result, severedSet);
 
         // ── Arms — hang DOWNWARD alongside the torso from shoulders ───────
         LayoutArmsDownward(byType, torsoW, torsoTopY, torsoNormH, result, severedSet);
@@ -131,11 +131,11 @@ public sealed class CreatureBodyLayout
         // Lower leg top edge aligns with upper leg bottom edge, extends DOWN.
         float lowerLegBottomY = LayoutLowerLegs(byType, torsoW, upperLegBottomY, result, severedSet);
 
-        // Foot top edge aligns with lower leg bottom edge, extends DOWN.
-        float footBottomY = LayoutFeet(byType, torsoW, lowerLegBottomY, result, severedSet);
+        // Foot heel on ankle line; sole extends +Y toward toes.
+        LayoutFeet(byType, torsoW, lowerLegBottomY, result, severedSet);
 
-        // Toes spread across foot width, extending DOWN from foot bottom.
-        LayoutToes(byType, torsoW, result, severedSet, footBottomY);
+        // Toes beyond the forward (+Y) sole edge.
+        LayoutToes(byType, torsoW, result, severedSet);
     }
 
     private float LayoutUpperLegs(
@@ -150,16 +150,16 @@ public sealed class CreatureBodyLayout
         var left  = upperLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = upperLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Same convention as arms: Height / torso width is the visible segment length (NormSize.Y).
-        // Depth is the limb's front-to-back thickness in the slot data, not the long-axis draw size.
-        float centreY = 0f; // Same as torso center Y
+        // Same convention as arms: Height / torso width is NormSize.Y (segment length along +Y).
+        float normH = upperLegs[0].Height > 0 ? (float)upperLegs[0].Height / torsoW : 0.5f;
+        float centreY = attachTopY + normH * 0.5f;
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.UpperLeg,
             -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH: -1f, normHeight: 0f);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.UpperLeg,
             +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH: -1f, normHeight: 0f);
 
-        return 0f; // Return torso center since legs are now positioned there
+        return attachTopY + normH;
     }
 
     private float LayoutLowerLegs(
@@ -174,49 +174,43 @@ public sealed class CreatureBodyLayout
         var left  = lowerLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = lowerLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        float centreY = 0f; // Same as torso center Y
+        float normH = lowerLegs[0].Height > 0 ? (float)lowerLegs[0].Height / torsoW : 0.5f;
+        float centreY = attachTopY + normH * 0.5f;
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.LowerLeg,
             -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH: -1f, normHeight: 0f);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.LowerLeg,
             +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH: -1f, normHeight: 0f);
 
-        return 0f; // Return torso center since legs are now positioned there
+        return attachTopY + normH;
     }
 
-    private float LayoutFeet(
+    private void LayoutFeet(
         Dictionary<BodyPartType, List<BodyPartComponent>> byType,
-        float torsoW, float attachTopY,
+        float torsoW, float ankleY,
         List<LimbLayoutEntry> result,
         HashSet<(BodyPartType, int)> severedSet)
     {
         if (!byType.TryGetValue(BodyPartType.Foot, out var feet) || feet.Count == 0)
-            return attachTopY;
+            return;
 
         var left  = feet.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = feet.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Heel-to-toe (Depth) for vertical span toward the toes; matches NormSize.Y on foot entries.
-        float normH = feet[0].Depth > 0 ? (float)feet[0].Depth / torsoW : 0.2f;
-
-        // Position feet to overlap with torso - feet center should be near torso center
-        // So the front of feet stick out from the front of torso
-        float centreY = 0f; // Same as torso center Y
+        float footDepth = feet[0].Depth > 0 ? (float)feet[0].Depth / torsoW : 0.2f;
+        float footCentreY = ankleY + footDepth * 0.5f;
 
         PlaceFootColumn(left,  torsoW, result, severedSet, BodyPartType.Foot,
-            -LegXSpread, centreY, DrawOrderFoot, BodyPartType.LowerLeg);
+            -LegXSpread, footCentreY, DrawOrderFoot, BodyPartType.LowerLeg);
         PlaceFootColumn(right, torsoW, result, severedSet, BodyPartType.Foot,
-            +LegXSpread, centreY, DrawOrderFoot, BodyPartType.LowerLeg);
-
-        return centreY + normH * 0.5f;
+            +LegXSpread, footCentreY, DrawOrderFoot, BodyPartType.LowerLeg);
     }
 
     private void LayoutToes(
         Dictionary<BodyPartType, List<BodyPartComponent>> byType,
         float torsoW,
         List<LimbLayoutEntry> result,
-        HashSet<(BodyPartType, int)> severedSet,
-        float footBottomY)
+        HashSet<(BodyPartType, int)> severedSet)
     {
         if (!byType.TryGetValue(BodyPartType.Toe, out var toes) || toes.Count == 0)
             return;
@@ -232,6 +226,17 @@ public sealed class CreatureBodyLayout
 
         LayoutToesForSide(leftFeet,  leftToes,  torsoW, result, severedSet);
         LayoutToesForSide(rightFeet, rightToes, torsoW, result, severedSet);
+    }
+
+    private static float FindFootLayoutCentreY(List<LimbLayoutEntry> layout, int footSideIndex)
+    {
+        foreach (var e in layout)
+        {
+            if (e.Part.PartType == BodyPartType.Foot && e.SideIndex == footSideIndex)
+                return e.RestOffset.Y;
+        }
+
+        return 0f;
     }
 
     private void LayoutToesForSide(
@@ -258,13 +263,13 @@ public sealed class CreatureBodyLayout
             float footNormDepth = (float)foot.Depth / torsoW;
             float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
             float footCentreX = xSign * LegXSpread;
-            float footCentreY = 0f;
+            float footCentreY = FindFootLayoutCentreY(result, foot.SideIndex);
 
             float toeNormLen = (float)myToes[0].Height / torsoW;
             float toeNormThk = (float)myToes[0].Width  / torsoW * 0.8f;
 
-            float footBackY  = footCentreY - footNormDepth * 0.5f;
-            float toeCentreY = footBackY - toeNormLen * 0.5f;
+            float footFrontY = footCentreY + footNormDepth * 0.5f;
+            float toeCentreY = footFrontY + toeNormLen * 0.5f;
 
             float footLeftX  = footCentreX - footNormW * 0.5f;
             float totalToeW  = toeNormThk * myToes.Count;

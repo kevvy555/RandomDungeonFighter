@@ -29,10 +29,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
 /// plus local ankle/toe flex. Cumulative chain-shift compensates for centre-based
 /// cos(pitch) height scaling so that child sprites stay connected to their parents.
 ///
-/// Body offset:
-///   The offset is written to <see cref="ForeshorteningContext.BodyOffset"/> for
-///   <see cref="JointPoseApplier"/> to apply as a whole-body visual shift.
-///   Only written when both legs are planted and the creature is not airborne.
+/// Body offset (opt-in):
+///   When <see cref="ForeshorteningContext.ApplyLegPlantBodyShift"/> is true, the offset may be
+///   written to <see cref="ForeshorteningContext.BodyOffset"/> for <see cref="JointPoseApplier"/>
+///   as a whole-body visual shift. Default is false so the torso stays fixed while pitching legs.
 ///
 /// Prone / Supine:
 ///   When <see cref="BodyOrientation"/> is not Standing, limb positions still
@@ -191,11 +191,15 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
             // ---- Hip cap (future-proofed — activates when Hip is added to BodyPartType) ----
         }
 
-        // ---- Compute body offset from planted feet ----
+        // ---- Optional whole-body shift from planted feet (opt-in) ----
         // When both legs are planted and their feet both moved in the same
         // direction, shift the entire body by the average foot displacement.
-        // This is skipped when flat (Prone/Supine) or airborne.
-        if (!flatOrientation && !context.GroundContact.IsAirborne && footAnimOffsets.Count >= 2)
+        // Off by default: symmetric inspector leg pitch would otherwise drag the torso.
+        // Skipped when flat (Prone/Supine) or airborne.
+        if (context.ApplyLegPlantBodyShift
+            && !flatOrientation
+            && !context.GroundContact.IsAirborne
+            && footAnimOffsets.Count >= 2)
         {
             bool allPlanted  = true;
             var  totalOffset = Vector2.Zero;
@@ -228,6 +232,7 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
     {
         // Delegate to context-aware path with a default standing/fully-grounded context.
         PostProcess(result, entryLookup,
-            new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing));
+            new ForeshorteningContext(GroundContactInfo.FullyGrounded, BodyOrientation.Standing,
+                applyLegPlantBodyShift: false));
     }
 }
