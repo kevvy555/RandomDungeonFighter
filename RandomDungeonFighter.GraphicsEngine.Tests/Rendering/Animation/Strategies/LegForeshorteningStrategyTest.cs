@@ -319,4 +319,43 @@ public sealed class LegForeshorteningStrategyTest
         var (result, lookup) = BuildFullChain(upperLegElevation: 9f);  // Way beyond π
         Assert.DoesNotThrow(() => Strategy.PostProcess(result, lookup));
     }
+
+    /// <summary>
+    /// Humanoid layout stacks thigh, shin, and foot at the same RestOffset.Y; projection must
+    /// still advance each link along the chain when the leg extends (e.g. kick forward).
+    /// </summary>
+    [Test]
+    public void PostProcess_OverlappedRestY_ChainPartsSeparateAlongKickDirection()
+    {
+        int side = 0;
+        var ulKey   = (BodyPartType.UpperLeg, side);
+        var llKey   = (BodyPartType.LowerLeg, side);
+        var footKey = (BodyPartType.Foot, side);
+
+        float elevation = MathF.PI / 2f;
+        var result = new Dictionary<(BodyPartType, int), JointPoseApplier.AppliedPose>
+        {
+            [ulKey]   = new(Vector2.Zero, 0f, elevation),
+            [llKey]   = new(Vector2.Zero, 0f, 0f),
+            [footKey] = new(Vector2.Zero, 0f, 0f),
+        };
+
+        // All three share Y = 0 (overlapped column) but have distinct segment lengths.
+        var lookup = new Dictionary<(BodyPartType, int), LimbLayoutEntry>
+        {
+            [ulKey]   = Entry(BodyPartType.UpperLeg, side, new Vector2(0f, 0f), new Vector2(0.2f, 0.5f)),
+            [llKey]   = Entry(BodyPartType.LowerLeg, side, new Vector2(0f, 0f), new Vector2(0.18f, 0.45f)),
+            [footKey] = Entry(BodyPartType.Foot,     side, new Vector2(0f, 0f), new Vector2(0.2f, 0.2f)),
+        };
+
+        Strategy.PostProcess(result, lookup);
+
+        // chainDir at rot 0 is (0, -1): larger chain depth => more negative AnimOffset.Y.
+        float ulY = result[ulKey].AnimOffset.Y;
+        float llY = result[llKey].AnimOffset.Y;
+        float ftY = result[footKey].AnimOffset.Y;
+
+        Assert.That(llY, Is.LessThan(ulY));
+        Assert.That(ftY, Is.LessThan(llY));
+    }
 }

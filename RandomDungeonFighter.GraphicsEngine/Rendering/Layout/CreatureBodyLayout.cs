@@ -18,9 +18,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 ///   Legs overlap torso centre (front-facing top-down perspective).
 ///
 /// Dimension rules (front-facing view — Width is left-right, Height is top-to-bottom):
-///   ALL parts:
+///   Most parts:
 ///     NormSize.X = part.Width  / torsoW  (horizontal span on screen)
 ///     NormSize.Y = part.Height / torsoW  (vertical span on screen)
+///   Feet (standing top-down): NormSize uses Width × Height (foot length); Depth is stored in
+///     <see cref="LimbLayoutEntry.NormHeight"/> for toe placement relative to the sole.
 /// </summary>
 public sealed class CreatureBodyLayout
 {
@@ -201,14 +203,13 @@ public sealed class CreatureBodyLayout
         var left  = feet.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = feet.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Use Depth for foot rendered height — Foot.Height is a tiny ankle stub, Depth is the real foot length.
-        float normH = feet[0].Depth > 0 ? (float)feet[0].Depth / torsoW : 0.2f;
+        // Foot length (Height) for vertical span toward the toes; matches NormSize.Y on foot entries.
+        float normH = feet[0].Height > 0 ? (float)feet[0].Height / torsoW : 0.2f;
 
         // Position feet to overlap with torso - feet center should be near torso center
         // So the front of feet stick out from the front of torso
         float centreY = 0f; // Same as torso center Y
 
-        // For feet, use Width and Depth for rendering dimensions
         PlaceFootColumn(left,  torsoW, result, severedSet, BodyPartType.Foot,
             -LegXSpread, centreY, DrawOrderFoot, BodyPartType.LowerLeg);
         PlaceFootColumn(right, torsoW, result, severedSet, BodyPartType.Foot,
@@ -260,8 +261,8 @@ public sealed class CreatureBodyLayout
             var myToes = sideToes.Skip(fi * toesPerFoot).Take(toesPerFoot).ToList();
             if (myToes.Count == 0) continue;
 
-            float footNormW = (float)foot.Width / torsoW;
-            float footNormD = (float)foot.Depth / torsoW;
+            float footNormW   = (float)foot.Width / torsoW;
+            float footNormLen = (float)foot.Height / torsoW;
             float xSign = foot.SideIndex % 2 == 0 ? -1f : 1f;
             float footCentreX = xSign * LegXSpread;
             float footCentreY = 0f;
@@ -269,7 +270,7 @@ public sealed class CreatureBodyLayout
             float toeNormLen = (float)myToes[0].Height / torsoW;
             float toeNormThk = (float)myToes[0].Width  / torsoW * 0.8f;
 
-            float footBackY  = footCentreY - footNormD * 0.5f;
+            float footBackY  = footCentreY - footNormLen * 0.5f;
             float toeCentreY = footBackY - toeNormLen * 0.5f;
 
             float footLeftX  = footCentreX - footNormW * 0.5f;
@@ -905,9 +906,10 @@ public sealed class CreatureBodyLayout
             var part = parts[i];
             if (severedSet.Contains((partType, part.SideIndex))) continue;
 
-            // For feet, use Width for horizontal span and Depth for vertical span
-            float normW = (float)part.Width / torsoW;
-            float normD = (float)part.Depth / torsoW;
+            // Standing silhouette: width × foot length (Height). Depth is kept for sole / toe geometry.
+            float normW   = (float)part.Width / torsoW;
+            float normLen = (float)part.Height / torsoW;
+            float normD   = (float)part.Depth / torsoW;
 
             float x = centreX + (centreX < 0 ? -1f : 1f) * i * normW * 1.1f;
 
@@ -915,8 +917,8 @@ public sealed class CreatureBodyLayout
             {
                 Part = part,
                 RestOffset = new Vector2(x, centreY),
-                NormSize = new Vector2(normW, normD), // Width x Depth for foot rendering
-                NormHeight = (float)part.Height / torsoW,
+                NormSize = new Vector2(normW, normLen),
+                NormHeight = normD,
                 DrawOrder = drawOrder,
                 ParentPartType = parentType,
                 SideIndex = part.SideIndex,

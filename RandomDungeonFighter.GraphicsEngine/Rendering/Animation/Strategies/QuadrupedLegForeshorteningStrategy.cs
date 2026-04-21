@@ -69,6 +69,9 @@ public sealed class QuadrupedLegForeshorteningStrategy : IForeshorteningStrategy
             // Hip point: top of the UpperLeg at rest.
             var hipOffset = ulEntry.RestOffset - new Vector2(0f, ulEntry.NormSize.Y * 0.5f);
 
+            entryLookup.TryGetValue((BodyPartType.LowerLeg, sideIndex), out var llLayoutEntry);
+            entryLookup.TryGetValue((BodyPartType.Foot, sideIndex), out var footLayoutEntry);
+
             // Chain direction follows the leg's rotation.
             float rot = ulPose.AnimRotation;
             var chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
@@ -100,7 +103,8 @@ public sealed class QuadrupedLegForeshorteningStrategy : IForeshorteningStrategy
                     if (!entryLookup.TryGetValue(partKey, out var partEntry))
                         continue;
 
-                    float yDist = partEntry.RestOffset.Y - hipOffset.Y;
+                    float yDist = LegChainLayoutProjection.ChainScalarFromHipTopY(
+                        partKey.Item1, ulEntry, llLayoutEntry, footLayoutEntry, partEntry, hipOffset);
                     float lateralOffset = partEntry.RestOffset.X - ulEntry.RestOffset.X;
 
                     var projectedOffset = hipOffset

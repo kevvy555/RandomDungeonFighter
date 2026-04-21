@@ -86,6 +86,9 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
 
             var hipOffset = ulEntry.RestOffset - new Vector2(0f, ulEntry.NormSize.Y * 0.5f);
 
+            entryLookup.TryGetValue((BodyPartType.LowerLeg, sideIndex), out var llLayoutEntry);
+            entryLookup.TryGetValue((BodyPartType.Foot, sideIndex), out var footLayoutEntry);
+
             float rot      = ulPose.AnimRotation;
             var   chainDir = new Vector2(MathF.Sin(rot), -MathF.Cos(rot));
             var   perpDir  = new Vector2(MathF.Cos(rot),  MathF.Sin(rot));
@@ -101,7 +104,8 @@ public sealed class LegForeshorteningStrategy : IForeshorteningStrategy
                 if (!entryLookup.TryGetValue(partKey, out var partEntry))
                     continue;
 
-                float yDist         = partEntry.RestOffset.Y - hipOffset.Y;
+                float yDist = LegChainLayoutProjection.ChainScalarFromHipTopY(
+                    partType, ulEntry, llLayoutEntry, footLayoutEntry, partEntry, hipOffset);
                 float lateralOffset = partEntry.RestOffset.X - ulEntry.RestOffset.X;
 
                 var projectedPos = hipOffset

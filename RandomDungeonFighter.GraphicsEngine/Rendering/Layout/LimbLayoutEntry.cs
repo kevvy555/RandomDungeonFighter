@@ -23,7 +23,8 @@ public sealed class LimbLayoutEntry
     /// Normalised limb length (part.Height / torsoW) for arm-chain parts.
     /// Used to lerp the visible Y dimension from the cross-section (NormSize.Y = Depth)
     /// at rest to the full length (NormHeight = Height) when extended.
-    /// Zero for non-arm parts (unused).
+    /// Feet store sole depth here (Width × Height in <see cref="NormSize"/>).
+    /// Zero when unused.
     /// </summary>
     public float NormHeight { get; set; }
 

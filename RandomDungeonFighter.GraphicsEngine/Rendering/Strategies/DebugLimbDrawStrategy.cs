@@ -27,6 +27,12 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     private static readonly Color FingerFill = new(255, 255, 100);
     private static readonly Color ShoulderFill = new(255, 160, 60);
 
+    // ── Leg-chain debug colours ─────────────────────────────────────
+    private static readonly Color UpperLegFill = new(200, 140, 255);
+    private static readonly Color LowerLegFill = new(140, 220, 200);
+    private static readonly Color FootFill = new(210, 170, 120);
+    private static readonly Color ToeFill = new(255, 190, 150);
+
     // ── Equipment colours ────────────────────────────────────────────
     private static readonly Color EquipmentFill = new(160, 160, 160, 180);
     private static readonly Color EquipmentOutline = new(80, 80, 80);
@@ -77,8 +83,8 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             DrawLabel(sb, name, namePos, nameScale, Color.Cyan);
         }
 
-        // Draw dimension labels on arm-chain parts — one per edge.
-        if (_font != null && IsArmChain(entry.Part.PartType))
+        // Draw dimension labels on arm- and leg-chain parts — one per edge.
+        if (_font != null && ShowsPartDimensionLabels(entry.Part.PartType))
         {
             var p = entry.Part;
             float hw = pixelWidth * 0.5f;
@@ -91,13 +97,13 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             var wPos = screenPos + new Vector2(-wSize.X * 0.5f, -hh - wSize.Y - 2);
             DrawLabel(sb, wLabel, wPos, scale, Color.White);
 
-            // H label centred on left edge (Height = vertical rendered length for arm chain)
+            // H label centred on left edge (Height = vertical rendered length on screen for these chains)
             string hLabel = $"H={p.Height:F3}";
             var hSize = _font.MeasureString(hLabel) * scale;
             var hPos = screenPos + new Vector2(-hw - hSize.X - 4, -hSize.Y * 0.5f);
             DrawLabel(sb, hLabel, hPos, scale, Color.White);
 
-            // D label inside the part (Depth = cross-section, not rendered for arm chain)
+            // D label inside the part (Depth = cross-section / sole depth; not always the drawn height)
             string dLabel = $"D={p.Depth:F3}";
             var dSize = _font.MeasureString(dLabel) * scale;
             var dPos = screenPos + new Vector2(-dSize.X * 0.5f, -dSize.Y * 0.5f);
@@ -119,12 +125,22 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         BodyPartType.LowerArm => LowerArmFill,
         BodyPartType.Hand => HandFill,
         BodyPartType.Finger => FingerFill,
+        BodyPartType.UpperLeg => UpperLegFill,
+        BodyPartType.LowerLeg => LowerLegFill,
+        BodyPartType.Foot => FootFill,
+        BodyPartType.Toe => ToeFill,
         _ => FillColor,
     };
 
     private static bool IsArmChain(BodyPartType partType) => partType
         is BodyPartType.Shoulder or BodyPartType.UpperArm or BodyPartType.LowerArm
         or BodyPartType.Hand or BodyPartType.Finger;
+
+    private static bool IsLegChain(BodyPartType partType) => partType
+        is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe;
+
+    private static bool ShowsPartDimensionLabels(BodyPartType partType) =>
+        IsArmChain(partType) || IsLegChain(partType);
 
     public void DrawOrgan(SpriteBatch sb, LimbLayoutEntry entry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation, float transparency,

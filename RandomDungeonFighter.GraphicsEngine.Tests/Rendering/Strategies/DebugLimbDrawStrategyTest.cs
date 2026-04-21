@@ -130,6 +130,28 @@ public sealed class DebugLimbDrawStrategyTest
     }
 
     [Test]
+    public void DrawLimb_LegChain_UpperLowerFoot_DoesNotThrow()
+    {
+        var strategy = new DebugLimbDrawStrategy(_pixel!);
+        _spriteBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        try
+        {
+            foreach (var partType in new[]
+                     {
+                         BodyPartType.UpperLeg, BodyPartType.LowerLeg, BodyPartType.Foot,
+                     })
+            {
+                var entry = Entry(partType, 0);
+                strategy.DrawLimb(_spriteBatch, entry, new Vector2(32f, 32f), 24f, 72f, 0f, 1f);
+            }
+        }
+        finally
+        {
+            _spriteBatch.End();
+        }
+    }
+
+    [Test]
     public void DrawOrgan_Brain_DoesNotThrow()
     {
         var strategy = new DebugLimbDrawStrategy(_pixel!);
