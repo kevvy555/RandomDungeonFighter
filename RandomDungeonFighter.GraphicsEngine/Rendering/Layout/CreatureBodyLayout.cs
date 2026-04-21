@@ -150,17 +150,14 @@ public sealed class CreatureBodyLayout
         var left  = upperLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = upperLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Height drives position spacing; Depth drives rendered size (Width x Depth = square cross-section).
-        float normH     = upperLegs[0].Height > 0 ? (float)upperLegs[0].Height / torsoW : 0.5f;
-        float normSizeH = upperLegs[0].Depth  > 0 ? (float)upperLegs[0].Depth  / torsoW : normH;
-
-        // Position upper legs to overlap with torso - center at torso center
+        // Same convention as arms: Height / torso width is the visible segment length (NormSize.Y).
+        // Depth is the limb's front-to-back thickness in the slot data, not the long-axis draw size.
         float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.UpperLeg,
-            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH, normH);
+            -LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH: -1f, normHeight: 0f);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.UpperLeg,
-            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH, normH);
+            +LegXSpread, centreY, DrawOrderUpperLeg, BodyPartType.Torso, normSizeH: -1f, normHeight: 0f);
 
         return 0f; // Return torso center since legs are now positioned there
     }
@@ -177,17 +174,12 @@ public sealed class CreatureBodyLayout
         var left  = lowerLegs.Where(p => p.SideIndex % 2 == 0).OrderBy(p => p.SideIndex).ToList();
         var right = lowerLegs.Where(p => p.SideIndex % 2 != 0).OrderBy(p => p.SideIndex).ToList();
 
-        // Height drives position spacing; Depth drives rendered size (Width x Depth = square cross-section).
-        float normH     = lowerLegs[0].Height > 0 ? (float)lowerLegs[0].Height / torsoW : 0.5f;
-        float normSizeH = lowerLegs[0].Depth  > 0 ? (float)lowerLegs[0].Depth  / torsoW : normH;
-
-        // Position lower legs to overlap with torso - center at torso center
         float centreY = 0f; // Same as torso center Y
 
         PlaceLimbColumn(left,  torsoW, result, severedSet, BodyPartType.LowerLeg,
-            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH, normH);
+            -LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH: -1f, normHeight: 0f);
         PlaceLimbColumn(right, torsoW, result, severedSet, BodyPartType.LowerLeg,
-            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH, normH);
+            +LegXSpread, centreY, DrawOrderLowerLeg, BodyPartType.UpperLeg, normSizeH: -1f, normHeight: 0f);
 
         return 0f; // Return torso center since legs are now positioned there
     }

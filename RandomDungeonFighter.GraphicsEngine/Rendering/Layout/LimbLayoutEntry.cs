@@ -20,11 +20,8 @@ public sealed class LimbLayoutEntry
     public Vector2 NormSize { get; set; }
 
     /// <summary>
-    /// Normalised limb length (part.Height / torsoW) for arm-chain parts.
-    /// Used to lerp the visible Y dimension from the cross-section (NormSize.Y = Depth)
-    /// at rest to the full length (NormHeight = Height) when extended.
-    /// Feet: ankle rise (Height / torsoW) while <see cref="NormSize"/> holds Width × Depth footprint.
-    /// Zero when unused.
+    /// Normalised part <c>Height</c> / torso width. For most limbs <see cref="NormSize"/>.Y matches this
+    /// at layout time; feet use <see cref="NormSize"/> Width × Depth with this field as ankle rise.
     /// </summary>
     public float NormHeight { get; set; }
 
