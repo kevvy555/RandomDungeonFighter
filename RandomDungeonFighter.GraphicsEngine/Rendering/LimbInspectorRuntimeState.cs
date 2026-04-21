@@ -117,8 +117,10 @@ public sealed class LimbInspectorRuntimeState
             if (dr == 0f && dp == 0f && dRoll == 0f)
                 continue;
 
-            if (!pose.TryGetPartPose(type, side, out var pp))
-                continue;
+            // Use default (all-zeros) when the animation has no entry for this part.
+            // This allows the inspector to pitch/rotate parts that the current clip doesn't animate
+            // (e.g. pitching UpperLeg while the idle pose has no leg tracks).
+            pose.TryGetPartPose(type, side, out var pp);
 
             pose.SetPartPose(type, side, pp.RotationRadians + dr, pp.OffsetX, pp.OffsetY,
                 pp.PitchRadians + dp, pp.YawRadians, pp.RollRadians + dRoll);
