@@ -171,8 +171,13 @@ public sealed class CreatureLimbRenderer
     /// <summary>
     /// Advances the animation system.
     /// </summary>
-    public void Update(float deltaTime, bool isMoving)
+    /// <param name="deltaTime">Frame delta in seconds.</param>
+    /// <param name="isMoving">Whether the creature is currently moving.</param>
+    /// <param name="movementSpeed">Current movement speed in tiles/sec (0 when stationary).
+    /// Scales walk animation playback relative to <see cref="CreatureAnimationController.ReferenceSpeedTilesPerSecond"/>.</param>
+    public void Update(float deltaTime, bool isMoving, float movementSpeed = 0f)
     {
+        _animController.SetMovementSpeed(movementSpeed);
         _animController.SetMoving(isMoving);
         _animController.Update(deltaTime);
     }

@@ -17,7 +17,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// and add it to the player's inventory.
 /// <see cref="VoxelBroken"/> indicates whether the voxel was fully destroyed this hit.
 /// <see cref="RemainingHp"/> is the HP left on the voxel (0 when broken).
-/// <see cref="RemovedVolume"/> is the volume (m≥) removed this hit, used to size the resource chunk.
+/// <see cref="RemovedVolume"/> is the volume (mù) removed this hit, used to size the resource chunk.
 /// </summary>
 public readonly record struct MineVoxelResult(
     bool Success,
@@ -85,7 +85,7 @@ public sealed class GameSessionController
     private readonly System.Collections.Generic.Dictionary<(long, long, long), (double Current, double Max)> _voxelHp = new();
 
     /// <summary>
-    /// Returns the remaining HP fraction (0.0ñ1.0) for the voxel at the given absolute
+    /// Returns the remaining HP fraction (0.0ù1.0) for the voxel at the given absolute
     /// coordinates. Returns 1.0 if the voxel has never been hit or is not tracked.
     /// </summary>
     public double GetVoxelHpFraction(long absX, long absY, long absZ)
@@ -108,6 +108,13 @@ public sealed class GameSessionController
     public bool IsPlaying { get; set; } = true;
     public float SpeedTilesPerSecond { get; set; } = 6f; // base walking speed (halved from 12)
 
+    /// <summary>
+    /// The effective movement speed this frame after all multipliers (run, exhaustion,
+    /// blood loss, injury, collision). Zero when not moving. Consumed by the animation
+    /// pipeline to scale walk/run playback rate.
+    /// </summary>
+    public float EffectiveSpeedTilesPerSecond { get; private set; }
+
     /// <summary>Facing angle in radians. 0 = up (negative Y on screen), increases clockwise.</summary>
     public float FacingAngle { get; set; }
 
@@ -115,11 +122,11 @@ public sealed class GameSessionController
     public float TurnSpeed { get; set; } = 4f;
 
     // ?? Sprint / Stamina / Jump ??
-    private const float RunSpeedMultiplier = 1.3f;      // +30% when sprinting
+    private const float RunSpeedMultiplier = 3f;        // 3x walk speed when sprinting
     private const float ExhaustedSpeedMultiplier = 0.5f; // half speed when stamina is 0
     private const float WalkStaminaDrain = 6f;           // stamina/sec while walking (exceeds regen)
     private const float RunStaminaDrain = 20f;           // 20/sec while sprinting
-    private const float JumpSpeedMultiplier = 6f;        // 6◊ walk speed during leap
+    private const float JumpSpeedMultiplier = 6f;        // 6ù walk speed during leap
     private const float JumpBaseDuration = 0.35f;        // seconds for a base-strength jump
     private const float JumpBaseDistance = 2f;            // tiles for a base-strength jump (Strength=10)
     private const float JumpStrengthScale = 0.1f;        // extra tiles per Strength point above 10
@@ -356,6 +363,7 @@ public sealed class GameSessionController
         // Free-flight space mode
         if (_spaceMode)
         {
+            EffectiveSpeedTilesPerSecond = 0f;
             UpdateFacing(input, deltaSeconds);
             UpdateSpaceMovement(input, deltaSeconds);
 
@@ -387,6 +395,7 @@ public sealed class GameSessionController
                 JumpProgress = Math.Clamp(_jumpTimer / _jumpDuration, 0f, 1f);
 
                 var jumpSpeed = SpeedTilesPerSecond * JumpSpeedMultiplier;
+                EffectiveSpeedTilesPerSecond = jumpSpeed;
                 UpdateSurfaceMovement(_jumpSurfaceInput, deltaSeconds, jumpSpeed);
                 DrainStaminaForMovement(deltaSeconds, JumpSpeedMultiplier);
 
@@ -416,10 +425,12 @@ public sealed class GameSessionController
                     _jumpDuration = totalDistance / (SpeedTilesPerSecond * JumpSpeedMultiplier);
 
                     _jumpSurfaceInput = input;
+                    EffectiveSpeedTilesPerSecond = SpeedTilesPerSecond * JumpSpeedMultiplier;
                 }
                 else
                 {
                     var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier() * GetPlayerInjurySpeedMultiplier();
+                    EffectiveSpeedTilesPerSecond = isMoving ? effectiveSpeed : 0f;
                     UpdateSurfaceMovement(input, deltaSeconds, effectiveSpeed);
 
                     if (isMoving)
@@ -448,7 +459,9 @@ public sealed class GameSessionController
             JumpProgress = Math.Clamp(_jumpTimer / _jumpDuration, 0f, 1f);
 
             // Move along the locked jump direction at jump speed
-            var jumpStep = SpeedTilesPerSecond * JumpSpeedMultiplier * deltaSeconds;
+            var jumpSpeed = SpeedTilesPerSecond * JumpSpeedMultiplier;
+            EffectiveSpeedTilesPerSecond = jumpSpeed;
+            var jumpStep = jumpSpeed * deltaSeconds;
             World.MoveWithSlide(_jumpDirX * jumpStep, _jumpDirY * jumpStep);
 
             // Drain stamina at jump-equivalent rate
@@ -478,6 +491,8 @@ public sealed class GameSessionController
             if (World is not null)
                 effectiveSpeed *= World.LastCollisionSpeedMultiplier;
 
+            EffectiveSpeedTilesPerSecond = isMoving ? effectiveSpeed : 0f;
+
             // ?? Initiate jump ??
             if (input.Jump && isMoving && !IsExhausted)
             {
@@ -506,6 +521,8 @@ public sealed class GameSessionController
 
                 var jumpLen = MathF.Sqrt(_jumpDirX * _jumpDirX + _jumpDirY * _jumpDirY);
                 if (jumpLen > 0f) { _jumpDirX /= jumpLen; _jumpDirY /= jumpLen; }
+
+                EffectiveSpeedTilesPerSecond = SpeedTilesPerSecond * JumpSpeedMultiplier;
             }
             else
             {
@@ -540,7 +557,7 @@ public sealed class GameSessionController
         }
 
         // When underground, check if the player is walking into the void (outside
-        // the sphere boundary). Transition back to the planet surface ó this is
+        // the sphere boundary). Transition back to the planet surface ù this is
         // the "walking out the side" exit, complementing the R-key "going up" exit.
         if (_undergroundMode && Spatial is not null && TryVoidBoundaryExit(input))
         {
@@ -627,7 +644,7 @@ public sealed class GameSessionController
         // Ensure the target segment is generated and active.
         // This handles Stub (first visit) and Suspended (returning to a prior segment).
         Spatial.ActivateSegment(newSegment);
-        Spatial.PreloadNeighbours(newSegment); // ensure the 5◊5 ring exists before we read it
+        Spatial.PreloadNeighbours(newSegment); // ensure the 5ù5 ring exists before we read it
 
         var segment = Spatial.GetOrCreateSegment(newSegment);
         if (segment.Content is not SegmentContent newContent)
@@ -644,7 +661,7 @@ public sealed class GameSessionController
         // swapping World. This eliminates the one-frame raw-content flash and ensures
         // neighbour maps already have correct data the moment the renderer reads them.
         // FindSphereShape uses World.Player.Position.Segment (still the old segment),
-        // which is fine ó both segments share the same celestial-body sphere.
+        // which is fine ù both segments share the same celestial-body sphere.
         if (!double.IsNaN(_zSliceZ))
         {
             var sphere = FindSphereShape();
@@ -675,7 +692,7 @@ public sealed class GameSessionController
 
         // Post-swap ApplyZSlice: rebuilds the distance field on the new World and
         // re-registers all neighbour maps for collision. The Z-slice data itself is
-        // already written (pre-swap above), so this is cheap ó no visual change.
+        // already written (pre-swap above), so this is cheap ù no visual change.
         if (!double.IsNaN(_zSliceZ))
             ApplyZSlice();
 
@@ -683,7 +700,7 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Writes Z-slice data into <paramref name="centerSeg"/> and its full 5◊5 ring
+    /// Writes Z-slice data into <paramref name="centerSeg"/> and its full 5ù5 ring
     /// without touching <see cref="World"/> or rebuilding the distance field.
     /// Used as a pre-swap step so maps are valid before the renderer reads them.
     /// </summary>
@@ -974,7 +991,7 @@ public sealed class GameSessionController
         for (var nx = -2; nx <= 2; nx++)
         for (var ny = -2; ny <= 2; ny++)
         {
-            // Skip the inner 3◊3 block already handled above (|dx|<=1 && |dy|<=1)
+            // Skip the inner 3ù3 block already handled above (|dx|<=1 && |dy|<=1)
             if (nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1)
                 continue;
 
@@ -1331,7 +1348,7 @@ public sealed class GameSessionController
 
         if (digState.DugCount == 0)
         {
-            DebugLog.Log("[DIG] No dug tiles on surface ó dig first with left click", DebugLogSeverity.Warning);
+            DebugLog.Log("[DIG] No dug tiles on surface ù dig first with left click", DebugLogSeverity.Warning);
             return false;
         }
 
@@ -1347,7 +1364,7 @@ public sealed class GameSessionController
 
         if (!HasDugTileNearEntry(digState, absXCenter, absYCenter, absZ))
         {
-            DebugLog.Log("[DIG] No dug tile at entry point ó move closer to a dug area", DebugLogSeverity.Warning);
+            DebugLog.Log("[DIG] No dug tile at entry point ù move closer to a dug area", DebugLogSeverity.Warning);
             return false;
         }
 
@@ -1370,7 +1387,7 @@ public sealed class GameSessionController
             new LocalPosition(spawnTileX + 0.5f, spawnTileY + 0.5f, 0f));
 
         // ApplyZSlice sets the current map AND all neighbour maps correctly.
-        // LoadNeighborMaps must NOT be called after it ó doing so would overwrite
+        // LoadNeighborMaps must NOT be called after it ù doing so would overwrite
         // the correctly Z-sliced neighbour maps with raw (un-sliced) content.
         ApplyZSlice();
         return true;
@@ -1472,7 +1489,7 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Returns true if at least one dug tile exists in the 3◊3 neighbourhood around
+    /// Returns true if at least one dug tile exists in the 3ù3 neighbourhood around
     /// (absXCenter, absYCenter) at the given absolute Z.
     /// </summary>
     private static bool HasDugTileNearEntry(CelestialBodyState digState, long absXCenter, long absYCenter, long absZ)
@@ -1656,7 +1673,7 @@ public sealed class GameSessionController
         // Derive (?, ?) directly from the player's underground 3D position relative
         // to the sphere centre.  Underground movement is Cartesian (flat XY at a fixed Z),
         // so the radial direction from the sphere centre to the player's current world
-        // position always gives the geometrically correct surface point ó regardless of
+        // position always gives the geometrically correct surface point ù regardless of
         // how far the player tunnelled from the original entry point.
         var seg = World.Player.Position.Segment;
         var worldX = seg.SegX + World.Player.X * tileUnit;
@@ -1670,7 +1687,7 @@ public sealed class GameSessionController
 
         if (r < 1e-10)
         {
-            // At sphere centre ó return to entry position
+            // At sphere centre ù return to entry position
             _sphereTheta = _digEntryTheta;
             _spherePhi = _digEntryPhi;
             _unwrappedPhi = _digEntryUnwrappedPhi;
@@ -1764,14 +1781,14 @@ public sealed class GameSessionController
 
         // Use actual sphere geometry instead of the density map to decide whether
         // the probe tile is outside the sphere. The density map is only valid for
-        // the current segment ó neighbor segments may not be loaded yet and would
+        // the current segment ù neighbor segments may not be loaded yet and would
         // read as void, causing a false exit on segment boundaries.
         var seg = World.Player.Position.Segment;
         if (!IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ))
         {
             // Do NOT exit if the player is heading toward a dug dungeon tile.
             // Only suppress the exit when the probe tile (the tile ahead in the
-            // movement direction) is itself dug ó this keeps the player inside
+            // movement direction) is itself dug ù this keeps the player inside
             // corridors that extend close to the sphere edge while still allowing
             // an exit when walking toward the void through a dungeon entrance.
             var size = Session.Config.SegmentSizeTiles;
@@ -1795,7 +1812,7 @@ public sealed class GameSessionController
     /// <summary>
     /// When the player is standing on a stair tile and moves toward the adjacent tread,
     /// transitions exactly one Z level in the direction the stair descends or ascends.
-    /// Uses a multi-distance probe sweep so that even thin (1ñ2 tile wide) staircases
+    /// Uses a multi-distance probe sweep so that even thin (1ù2 tile wide) staircases
     /// trigger reliably without the probe overshooting past the stair column.
     /// After transitioning the player is snapped to the hit tile's centre so they
     /// start on the first walkable tile of the new tread.
@@ -1844,7 +1861,7 @@ public sealed class GameSessionController
 
         if (door is null || door.IsLocked || !door.IsAlive)
         {
-            // Player moved away from door ó if we were pushing, let it close gently
+            // Player moved away from door ù if we were pushing, let it close gently
             if (_pushingDoorId.HasValue)
             {
                 var prevDoor = digState.Doors.GetDoor(_pushingDoorId.Value);
@@ -1872,7 +1889,7 @@ public sealed class GameSessionController
         // Check if the player can push from this side (one-way vs two-way).
         if (!DoorSwingCalculator.CanPushFrom(door, absXf, absYf, out var effectiveSwing))
         {
-            // Player moved to wrong side ó let door close gently
+            // Player moved to wrong side ù let door close gently
             if (_pushingDoorId == door.DoorId && door.State == DoorState.Opening
                 && door.CurrentAngleDegrees > 0.5f)
             {
@@ -1935,17 +1952,17 @@ public sealed class GameSessionController
         // transition to gentle closing instead of fighting the push.
         if (targetAngle >= door.CurrentAngleDegrees - 1f)
         {
-            // Player is actively pushing or holding position ó drive the angle
+            // Player is actively pushing or holding position ù drive the angle
             if (door.State == DoorState.Closing)
             {
-                // Override closing animation ó player is pushing again
+                // Override closing animation ù player is pushing again
                 door.State = DoorState.Opening;
             }
             digState.Doors.SetDoorAngle(door.DoorId, targetAngle);
         }
         else
         {
-            // Player has retreated ó let the door close gently via animation
+            // Player has retreated ù let the door close gently via animation
             if (door.State == DoorState.Opening && door.CurrentAngleDegrees > 0.5f)
             {
                 digState.Doors.CloseDoor(door.DoorId);
@@ -2278,7 +2295,7 @@ public sealed class GameSessionController
         if (World.Map.Sample(screenTileX, screenTileY) > 0)
             return default;
 
-        // Compute grid-aligned sphere direction ó uses the same integer grid
+        // Compute grid-aligned sphere direction ù uses the same integer grid
         // as the terrain tile hash so dig and overlay are perfectly synchronised.
         var angStep = tileUnit / R;
         var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
@@ -2729,7 +2746,7 @@ public sealed class GameSessionController
                 if (distSq < 1e-6) continue;
 
                 var dist = Math.Sqrt(distSq);
-                // Force proportional to sphere volume (R≤) / distance≤
+                // Force proportional to sphere volume (Rù) / distanceù
                 var force = GravityStrength * (sphere.Radius * sphere.Radius) / distSq;
 
                 _spaceVX += (gx / dist) * force * deltaSeconds;
@@ -2924,7 +2941,7 @@ public sealed class GameSessionController
         if (tLen < 1e-10) return;
         tx /= tLen; ty /= tLen; tz /= tLen;
 
-        // Great-circle step: n' = n∑cos(?) + t∑sin(?)
+        // Great-circle step: n' = nùcos(?) + tùsin(?)
         var cosD = Math.Cos(delta);
         var sinD = Math.Sin(delta);
         var newNx = nx * cosD + tx * sinD;
@@ -2941,7 +2958,7 @@ public sealed class GameSessionController
         if (newPhi < 0) newPhi += 2 * Math.PI;
 
         // Unwrap phi/theta to avoid Atan2 branch-cut jumps (0?2?) in the
-        // integer grid.  A branch-cut crossing produces a delta near ±2?;
+        // integer grid.  A branch-cut crossing produces a delta near ù2?;
         // wrapping the delta keeps the cumulative value continuous.
         var deltaPhi = newPhi - _spherePhi;
         if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
@@ -3005,7 +3022,7 @@ public sealed class GameSessionController
 
         // Integer grid for stable tile-type hashing.
         // angStep = angular distance per tile at projection centre.
-        // Use _unwrappedPhi/_unwrappedTheta so the grid changes by ±1 per
+        // Use _unwrappedPhi/_unwrappedTheta so the grid changes by ù1 per
         // tile instead of jumping by thousands at the Atan2 branch cut (0/2?).
         var angStep = tileSize / R;
         var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
@@ -3076,7 +3093,7 @@ public sealed class GameSessionController
 
             map.At(x, y) = -1f;
 
-            // Tile type from integer grid ó perfectly stable, shifts by 1 tile per grid step
+            // Tile type from integer grid ù perfectly stable, shifts by 1 tile per grid step
             var gridPhi = playerGridPhi + (x - centerInt);
             var gridTheta = playerGridTheta + (y - centerInt);
             _surfaceTileTypes[y, x] = HashTileGrid(gridPhi, gridTheta);
@@ -3093,7 +3110,7 @@ public sealed class GameSessionController
             if (dist < 1e-10)
             {
                 sx = pnx; sy = pny; sz = pnz;
-                // Tile is at the player's position ó use player's own sphere coordinate
+                // Tile is at the player's position ù use player's own sphere coordinate
                 _surfaceTileLat![y, x] = (float)(90.0 - _sphereTheta * (180.0 / Math.PI));
                 _surfaceTileLon![y, x] = (float)(_spherePhi * (180.0 / Math.PI));
             }
@@ -3125,7 +3142,7 @@ public sealed class GameSessionController
                 _surfaceTileLon![y, x] = (float)(phiTile * (180.0 / Math.PI));
             }
 
-            // Grid-aligned surface dig check ó uses the same integer grid
+            // Grid-aligned surface dig check ù uses the same integer grid
             // coordinates as TryDigSurfaceTile so the overlay is perfectly locked
             // to terrain tiles, even at the poles where many grid-phi values would
             // otherwise collapse to the same Cartesian voxel.
@@ -3590,9 +3607,9 @@ public sealed class GameSessionController
             : 0.0;
         double encumbranceMultiplier;
         if (speedMultiplier >= RunSpeedMultiplier)
-            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0); // running: up to 4◊ at full load
+            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0); // running: up to 4ù at full load
         else
-            encumbranceMultiplier = 1.0 + encumbranceRatio; // walking: up to 2◊ at full load
+            encumbranceMultiplier = 1.0 + encumbranceRatio; // walking: up to 2ù at full load
 
         var drain = drainRate * deltaSeconds * encumbranceMultiplier;
         character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
@@ -3612,7 +3629,7 @@ public sealed class GameSessionController
         var encumbranceRatio = character.MaxCarryMass > 0
             ? character.CurrentCarryMass / character.MaxCarryMass
             : 0.0;
-        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5); // up to 1.5◊ at full load
+        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5); // up to 1.5ù at full load
 
         var drain = MiningStaminaDrain * deltaSeconds * encumbranceMultiplier;
         character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);

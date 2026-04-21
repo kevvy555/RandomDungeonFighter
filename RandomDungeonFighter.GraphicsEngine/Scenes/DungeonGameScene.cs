@@ -681,7 +681,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // Update character body walk animation
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
-        _playerLimbRenderer?.Update(Time.DeltaTime, isMoving);
+        _playerLimbRenderer?.Update(Time.DeltaTime, isMoving, _sessionController.EffectiveSpeedTilesPerSecond);
 
         // Detect weapon changes (equip/unequip/pickup/break) and recalculate grip
         {

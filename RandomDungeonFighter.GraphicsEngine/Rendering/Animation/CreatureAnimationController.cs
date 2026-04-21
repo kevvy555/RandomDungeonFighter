@@ -26,6 +26,15 @@ public sealed class CreatureAnimationController
     private const int ClipTypeLegKickRight = 4;
     private const int ClipTypeLegKickLeft = 5;
 
+    /// <summary>
+    /// The walk speed (tiles/sec) that the walk clip's keyframe timing was authored for.
+    /// Animation playback scales proportionally: double the speed = double the playback rate.
+    /// </summary>
+    public const float ReferenceSpeedTilesPerSecond = 6f;
+
+    private const float MinPlaybackRatio = 0.3f;
+    private const float MaxPlaybackRatio = 5f;
+
     // ── Core state ──────────────────────────────────────────────────────
     private readonly AnimationResolver _resolver = new();
     private readonly WalkClipFactory _walkFactory = new();
@@ -44,6 +53,7 @@ public sealed class CreatureAnimationController
     private int _contextSignature;
     private bool _isMoving;
     private bool _baseLayerIsWalk;
+    private float _walkPlaybackRatio = 1f;
 
     /// <summary>
     /// Raised whenever an animation event fires (e.g., "impact", "footstep").
@@ -113,6 +123,26 @@ public sealed class CreatureAnimationController
 
         _isMoving = isMoving;
         EnsureBaseLayer();
+    }
+
+    /// <summary>
+    /// Sets the creature's current movement speed in tiles/sec. The walk animation
+    /// playback rate scales proportionally relative to <see cref="ReferenceSpeedTilesPerSecond"/>.
+    /// Pass 0 when not moving (playback ratio stays at its last non-zero value so the
+    /// walk-to-idle transition doesn't snap).
+    /// </summary>
+    public void SetMovementSpeed(float tilesPerSecond)
+    {
+        if (tilesPerSecond <= 0f)
+            return;
+
+        _walkPlaybackRatio = Math.Clamp(
+            tilesPerSecond / ReferenceSpeedTilesPerSecond,
+            MinPlaybackRatio,
+            MaxPlaybackRatio);
+
+        if (_baseLayerIsWalk && _resolver.TryGetLayer(BaseLayerId, out var layer))
+            layer!.PlaybackSpeed = _walkPlaybackRatio;
     }
 
     /// <summary>
@@ -296,7 +326,7 @@ public sealed class CreatureAnimationController
             Priority = 0, // Lowest priority
             Clip = baseClip,
             Weight = 1.0f,
-            PlaybackSpeed = 1.0f,
+            PlaybackSpeed = needsWalk ? _walkPlaybackRatio : 1.0f,
             BlendMode = AnimationBlendMode.Replace,
             AffectedParts = null, // Affects all parts
         };

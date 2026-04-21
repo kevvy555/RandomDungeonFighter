@@ -273,6 +273,8 @@ public sealed class MonsterRenderer
                 && m.CurrentPath is not null
                 && m.PathIndex < m.CurrentPath.Length;
 
+            var monsterSpeed = isMoving ? m.SpeedTilesPerSecond * (float)m.BloodSpeedMultiplier : 0f;
+            controller.SetMovementSpeed(monsterSpeed);
             controller.SetMoving(isMoving);
 
             // Detect swing transitions.
