@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 ///   Torso at Y=0 (centre of figure).
 ///   Head overlaps torso centre (negative Y = forward on screen).
 ///   Arms hang DOWNWARD alongside the torso from the shoulder line (+Y = toward feet).
-///   Legs chain +Y from the torso bottom (hip line) toward the feet, toes beyond the sole.
+///   Legs chain +Y from the torso centre (hip line through mid-depth) toward the feet, toes beyond the sole.
 ///
 /// Dimension rules (front-facing view — Width is left-right, Height is top-to-bottom):
 ///   Most parts:
@@ -93,8 +93,8 @@ public sealed class CreatureBodyLayout
         // ── Head sub-parts (ears, nose, antenna, mandible) ────────────────
         LayoutHeadSubParts(byType, parts, torsoW, headCentreY, result, severedSet);
 
-        // ── Legs — chain +Y from torso bottom (hip line) toward feet ─────────
-        LayoutLegsDownward(byType, torsoW, torsoBottomY, result, severedSet);
+        // ── Legs — chain +Y from torso centre (hip line through mid-depth) toward feet ──
+        LayoutLegsDownward(byType, torsoW, torsoCentreY, result, severedSet);
 
         // ── Arms — hang DOWNWARD alongside the torso from shoulders ───────
         LayoutArmsDownward(byType, torsoW, torsoTopY, torsoNormH, result, severedSet);
@@ -116,17 +116,17 @@ public sealed class CreatureBodyLayout
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Legs — chain downward from torso bottom
+    // Legs — chain downward from torso centre (mid-depth hip line)
     // ═══════════════════════════════════════════════════════════════════════
 
     private void LayoutLegsDownward(
         Dictionary<BodyPartType, List<BodyPartComponent>> byType,
-        float torsoW, float torsoBottomY,
+        float torsoW, float hipLineY,
         List<LimbLayoutEntry> result,
         HashSet<(BodyPartType, int)> severedSet)
     {
-        // Upper leg top edge aligns with torso bottom edge, extends DOWN.
-        float upperLegBottomY = LayoutUpperLegs(byType, torsoW, torsoBottomY, result, severedSet);
+        // Upper leg top edge aligns with the torso centre (same Y as torso RestOffset).
+        float upperLegBottomY = LayoutUpperLegs(byType, torsoW, hipLineY, result, severedSet);
 
         // Lower leg top edge aligns with upper leg bottom edge, extends DOWN.
         float lowerLegBottomY = LayoutLowerLegs(byType, torsoW, upperLegBottomY, result, severedSet);
