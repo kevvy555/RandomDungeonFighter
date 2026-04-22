@@ -265,6 +265,8 @@ public sealed class GameSessionController
     public void SetCollisionRadius(float radiusTiles)
     {
         World.Player.CollisionRadius = radiusTiles;
+        World.Player.CollisionHalfWidth = radiusTiles;
+        World.Player.CollisionHalfDepth = radiusTiles;
     }
 
     /// <summary>

@@ -13,6 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
 
@@ -194,8 +195,7 @@ public sealed class ArenaCharacterFactory
             if (config.MonsterSpeciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
                 monster.Blood.BloodColorPacked = 0x00FF00FF;
 
-            // Collision radius from body
-            monster.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
+            TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, bodyParts, spawnProfile.CollisionRadius);
 
             monster.ResolveSurfaceHardness(_defs);
 
@@ -382,14 +382,4 @@ public sealed class ArenaCharacterFactory
             : 1000.0;
     }
 
-    private static float ComputeCollisionRadiusFromBody(List<BodyPartComponent> bodyParts, float fallback)
-    {
-        double maxTorsoWidth = 0.0;
-        foreach (var part in bodyParts)
-        {
-            if (part.PartType == BodyPartType.Torso && part.Width > maxTorsoWidth)
-                maxTorsoWidth = part.Width;
-        }
-        return maxTorsoWidth > 0.0 ? (float)(maxTorsoWidth / 2.0) : fallback;
-    }
 }

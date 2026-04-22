@@ -60,7 +60,14 @@ public abstract class WorldEntity : GameEntity
         set => base.Depth = value;
     }
 
+    /// <summary>Conservative circle radius in tile space for world probes (walkability, door panels). Set to <c>max(CollisionHalfWidth, CollisionHalfDepth)</c> when using torso AABBs.</summary>
     public float CollisionRadius { get; set; }
+
+    /// <summary>Half-width of the torso AABB in tile space. Zero means unset (fall back to <see cref="CollisionRadius"/> as a circle proxy).</summary>
+    public float CollisionHalfWidth { get; set; }
+
+    /// <summary>Half-depth of the torso AABB in tile space. Zero means unset (fall back to <see cref="CollisionRadius"/> as a circle proxy).</summary>
+    public float CollisionHalfDepth { get; set; }
 
     public bool IsVisible { get; set; } = true;
 }

@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
@@ -390,16 +391,20 @@ public sealed partial class DungeonGameScene
         // Wire entity collision callback
         var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
         _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
-            playerStrength, depthLevel, 0f, 0f);
+            playerStrength, depthLevel, 0f, 0f,
+            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player),
+            getPlayerAngleRad: () => _sessionController.FacingAngle,
+            playerDungeonIndex: 0);
 
         // Tick monster AI using the arena geometry
         var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
+        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player);
         var attackers = _monsterService.Update(
             (float)playerAbsX, (float)playerAbsY, depthLevel,
             deltaTime,
             _arenaGeometry,
             absZ,
-            playerRadius: 0.35f, playerStrength: playerStrength,
+            playerHw, playerHd, _sessionController.FacingAngle, playerStrength: playerStrength,
             playerDexterity: playerDex);
 
         // Apply attack damage to player via shared logic; intercept death for arena overlay

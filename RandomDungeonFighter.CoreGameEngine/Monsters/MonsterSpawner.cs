@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
@@ -290,8 +291,7 @@ public sealed class MonsterSpawner
         if (speciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
             monster.Blood.BloodColorPacked = 0x00FF00FF;
 
-        // Derive collision radius from the widest body part (torso)
-        monster.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
+        TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, bodyParts, spawnProfile.CollisionRadius);
 
         // Override display name with a unique 1-part orc name
         var uniqueName = OrcNameGenerator.GenerateMonsterName(_rng, _usedMonsterNames);
@@ -373,7 +373,7 @@ public sealed class MonsterSpawner
         // Boss orcs bleed green
         boss.Blood.BloodColorPacked = 0x00FF00FF;
 
-        boss.CollisionRadius = ComputeCollisionRadiusFromBody(bodyParts, spawnProfile.CollisionRadius);
+        TorsoCollisionBounds.ApplyToEntityFromBodyParts(boss, bodyParts, spawnProfile.CollisionRadius);
 
         boss.DungeonIndex = bossRoom.DungeonIndex;
         boss.ResolveSurfaceHardness(_defs);
@@ -381,23 +381,6 @@ public sealed class MonsterSpawner
         _armourGen?.GenerateAndEquip(boss, speciesDef);
 
         return boss;
-    }
-
-    /// <summary>
-    /// Computes a collision radius from generated body parts by finding the widest torso
-    /// and using half its width. Falls back to the species profile value if no torso exists.
-    /// </summary>
-    private static float ComputeCollisionRadiusFromBody(
-        List<BodyPartComponent> bodyParts, float fallback)
-    {
-        double maxTorsoWidth = 0.0;
-        foreach (var part in bodyParts)
-        {
-            if (part.PartType == BodyPartType.Torso && part.Width > maxTorsoWidth)
-                maxTorsoWidth = part.Width;
-        }
-
-        return maxTorsoWidth > 0.0 ? (float)(maxTorsoWidth / 2.0) : fallback;
     }
 
     /// <summary>Computes placement cost for budget tracking.</summary>

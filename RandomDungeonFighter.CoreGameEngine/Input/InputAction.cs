@@ -55,6 +55,7 @@ public enum InputAction
     CycleCombatDebug,
     ToggleTileCoords,
     ToggleDebugPanel,
+    ToggleCollisionDiagnostics,
 
     // Underground debug camera
     DebugZUp,

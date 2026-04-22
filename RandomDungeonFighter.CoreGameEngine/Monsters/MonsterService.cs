@@ -189,7 +189,7 @@ public sealed class MonsterService
         float playerX, float playerY, int playerDepthLevel,
         float deltaTime,
         VoxelGeometryState geometry, long absZ,
-        float playerRadius = 0.35f, double playerStrength = 10.0,
+        float playerHalfW, float playerHalfD, float playerAngleRad, double playerStrength = 10.0,
         double playerDexterity = 10.0,
         DoorManager? doors = null,
         CelestialBodyState? digState = null,
@@ -261,7 +261,7 @@ public sealed class MonsterService
 
         // ── Phase 2b: Per-frame monster→player overlap resolution ──
         CollisionService.ResolveMonsterPlayerOverlap(
-            _monsters, playerX, playerY, playerRadius, playerStrength, playerDepthLevel);
+            _monsters, playerX, playerY, playerHalfW, playerHalfD, playerAngleRad, playerDepthLevel, playerDungeonIndex);
 
         // Per-frame monster ↔ door panel collision
         if (doors is not null)
@@ -302,8 +302,8 @@ public sealed class MonsterService
             }
 
             // ── Entity collision resolution (after AI decisions settle positions) ──
-            CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel);
-            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _deadMonsters, playerDepthLevel, GetCorpseStackHeight);
+            CollisionService.ResolveMonsterMonsterCollisions(_monsters, playerDepthLevel, playerDungeonIndex);
+            CollisionService.ResolveMonsterCorpseCollisions(_monsters, _deadMonsters, playerDepthLevel, GetCorpseStackHeight, playerDungeonIndex);
 
             // Monster ↔ door panel collision (circle-vs-line-segment, same as player)
             if (doors is not null)
@@ -712,7 +712,10 @@ public sealed class MonsterService
     public EntityCollisionResolver CreatePlayerCollisionResolver(
         double playerStrength, int playerDepthLevel,
         float segOffsetX, float segOffsetY,
-        IReadOnlyCollection<DoorInstance>? doors = null, long absZ = 0)
+        IReadOnlyCollection<DoorInstance>? doors = null, long absZ = 0,
+        Func<(float halfW, float halfD)>? getPlayerTileHalfExtents = null,
+        Func<float>? getPlayerAngleRad = null,
+        int playerDungeonIndex = -1)
     {
         return (newX, newY, prevX, prevY, collisionRadius) =>
         {
@@ -722,12 +725,16 @@ public sealed class MonsterService
             var absPrevX = prevX + segOffsetX;
             var absPrevY = prevY + segOffsetY;
 
+            var (phw, phd) = getPlayerTileHalfExtents?.Invoke()
+                ?? (collisionRadius, collisionRadius);
+            var pAng = getPlayerAngleRad?.Invoke() ?? 0f;
+
             // Player ↔ monster (strength-based push)
             CollisionService.ResolvePlayerMonsterCollisions(
-                ref absNewX, ref absNewY, collisionRadius, playerStrength,
-                _monsters, playerDepthLevel);
+                ref absNewX, ref absNewY, phw, phd, pAng, playerStrength,
+                _monsters, playerDepthLevel, playerDungeonIndex);
 
-            // Player ↔ door panel (line-segment push-out)
+            // Player ↔ door panel (line-segment push-out) — conservative circle via collisionRadius
             if (doors is not null)
             {
                 CollisionService.ResolvePlayerDoorPanelCollisions(
@@ -736,9 +743,9 @@ public sealed class MonsterService
 
             // Player ↔ corpse (speed bump / blocking)
             var corpseResult = CollisionService.ResolvePlayerCorpseCollisions(
-                absNewX, absNewY, absPrevX, absPrevY, collisionRadius,
+                absNewX, absNewY, absPrevX, absPrevY, phw, phd, pAng,
                 _deadMonsters, playerDepthLevel,
-                GetCorpseStackHeight);
+                GetCorpseStackHeight, playerDungeonIndex);
 
             // Convert result back to local tile coords
             return new PlayerCollisionResult

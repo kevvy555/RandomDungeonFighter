@@ -54,7 +54,7 @@ internal sealed class DebugOverlayRenderer
     //  Collision circles
     // -----------------------------------------------------------------------
 
-    public void DrawCollisionDebug(SpriteBatch sb, Vector2 origin, bool showCollisionDebug)
+    public void DrawCollisionDebug(SpriteBatch sb, Vector2 origin, bool showCollisionDebug, bool showCollisionDiagnostics = false)
     {
         if (!showCollisionDebug) return;
 
@@ -68,39 +68,44 @@ internal sealed class DebugOverlayRenderer
 
         sb.Begin(samplerState: SamplerState.PointClamp);
 
-        // Player circle (green)
+        // Player torso collision (green) — same half-extents as simulation
         var playerScreenX = origin.X + world.Player.X * tileSize;
         var playerScreenY = origin.Y + world.Player.Y * tileSize;
-        var playerRadiusPx = world.Player.CollisionRadius * tileSize;
-        sb.DrawCircle(new Vector2(playerScreenX, playerScreenY), playerRadiusPx,
-            new Color(0, 255, 0, 120), thickness: 2f, resolution: 24);
+        var (pHw, pHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(world.Player);
+        DrawTorsoCollisionOutline(sb, new Vector2(playerScreenX, playerScreenY), pHw * tileSize, pHd * tileSize,
+            _sessionController.FacingAngle,
+            new Color(0, 255, 0, 140), thickness: 2f);
 
-        // Monsters & corpses
-        if (_monsterService is not null && _sessionController.IsUndergroundMode)
+        // Monsters and corpses — same depth/dungeon filter as DungeonTileRenderer.DrawMonsters
+        if (_monsterService is not null
+            && TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex))
         {
-            var layout = digState?.DungeonLayout;
-            if (layout is not null)
+            foreach (var corpse in _monsterService.DeadMonsters)
             {
-                var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-                var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
+                if (corpse.DepthLevel != depthLevel || corpse.DungeonIndex != renderDungeonIndex
+                    || !corpse.IsActive)
+                    continue;
+                var (chw, chd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(corpse);
+                var cx = origin.X + (corpse.X - segOffsetX) * tileSize;
+                var cy = origin.Y + (corpse.Y - segOffsetY) * tileSize;
+                var cAng = corpse.DeathState is not null
+                    ? corpse.DeathState.FacingAngleAtDeath
+                    : corpse.FacingAngle;
+                DrawTorsoCollisionOutline(sb, new Vector2(cx, cy), chw * tileSize, chd * tileSize, cAng,
+                    new Color(180, 180, 180, 100), thickness: 2f);
+            }
 
-                foreach (var corpse in _monsterService.DeadMonsters)
-                {
-                    if (corpse.DepthLevel != depthLevel || !corpse.IsActive) continue;
-                    var cx = origin.X + (corpse.X - segOffsetX) * tileSize;
-                    var cy = origin.Y + (corpse.Y - segOffsetY) * tileSize;
-                    sb.DrawCircle(new Vector2(cx, cy), corpse.CollisionRadius * tileSize,
-                        new Color(180, 180, 180, 100), thickness: 2f, resolution: 20);
-                }
-
-                foreach (var monster in _monsterService.Monsters)
-                {
-                    if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel) continue;
-                    var mx = origin.X + (monster.X - segOffsetX) * tileSize;
-                    var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
-                    sb.DrawCircle(new Vector2(mx, my), monster.CollisionRadius * tileSize,
-                        new Color(255, 40, 40, 120), thickness: 2f, resolution: 24);
-                }
+            foreach (var monster in _monsterService.Monsters)
+            {
+                if (monster.State != MonsterState.Alive
+                    || monster.DepthLevel != depthLevel
+                    || monster.DungeonIndex != renderDungeonIndex)
+                    continue;
+                var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(monster);
+                var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+                var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
+                DrawTorsoCollisionOutline(sb, new Vector2(mx, my), mhw * tileSize, mhd * tileSize, monster.FacingAngle,
+                    new Color(255, 40, 40, 120), thickness: 2f);
             }
         }
 
@@ -131,7 +136,314 @@ internal sealed class DebugOverlayRenderer
             }
         }
 
+        if (showCollisionDiagnostics)
+            DrawCollisionDiagnosticsContent(sb, origin, tileSize, world, digState, segSize, segOffsetX, segOffsetY);
+
         sb.End();
+    }
+
+    /// <summary>
+    /// Extra collision readouts: absolute positions, circle vs OBB, intersect/MTV, AABB, wrong-dungeon outlines.
+    /// Called between <c>Begin</c>/<c>End</c> of <see cref="DrawCollisionDebug"/> when enabled.
+    /// </summary>
+    private void DrawCollisionDiagnosticsContent(
+        SpriteBatch sb, Vector2 origin, float tileSize, SegmentWorld world,
+        CelestialBodyState? digState, int segSize, long segOffsetX, long segOffsetY)
+    {
+        var seg = world.Player.Position.Segment;
+        var playerAbsX = seg.SegX * segSize + world.Player.X;
+        var playerAbsY = seg.SegY * segSize + world.Player.Y;
+
+        var playerScreenX = origin.X + world.Player.X * tileSize;
+        var playerScreenY = origin.Y + world.Player.Y * tileSize;
+        var playerScreen = new Vector2(playerScreenX, playerScreenY);
+        var (pHw, pHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(world.Player);
+        var playerAng = _sessionController.FacingAngle;
+
+        const float collisionDiagTextScale = 0.55f;
+        const int maxArrowPx = 80;
+        const float wrongDungeonRadiusTiles = 20f;
+        const int maxTextMonsters = 16;
+        // Match text list: spokes + AABB + MTV for every mob on the floor is noisy and implies false “linking”.
+        var maxCollisionDiagMonsters = maxTextMonsters;
+
+        var dungeonLabel = "—";
+        var haveDepthDungeon = TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex);
+        if (haveDepthDungeon)
+            dungeonLabel = $"{renderDungeonIndex}";
+
+        var lineList = new List<string>
+        {
+            $"P abs({playerAbsX:0.00},{playerAbsY:0.00}) hw={pHw:0.00} hd={pHd:0.00} " +
+            $"ang={playerAng * 180f / MathF.PI:0.0}° r={world.Player.CollisionRadius:0.00} D={dungeonLabel}"
+        };
+
+        var colCyan = new Color(0, 220, 255, 130);
+        sb.DrawCircle(playerScreen, world.Player.CollisionRadius * tileSize, colCyan, thickness: 2f, resolution: 24);
+        DrawObbAxisAlignedBoundsDashed(sb, playerScreen, pHw * tileSize, pHd * tileSize, playerAng,
+            new Color(255, 255, 0, 200), thickness: 1.25f);
+
+        if (_monsterService is not null && haveDepthDungeon)
+        {
+            var filtered = new List<(MonsterInstance m, float distSq)>();
+            foreach (var monster in _monsterService.Monsters)
+            {
+                if (monster.State != MonsterState.Alive
+                    || monster.DepthLevel != depthLevel
+                    || monster.DungeonIndex != renderDungeonIndex)
+                    continue;
+                var dx = monster.X - (float)playerAbsX;
+                var dy = monster.Y - (float)playerAbsY;
+                filtered.Add((monster, dx * dx + dy * dy));
+            }
+
+            filtered.Sort((a, b) => a.distSq.CompareTo(b.distSq));
+
+            var spokeCount = System.Math.Min(maxCollisionDiagMonsters, filtered.Count);
+            for (var si = 0; si < spokeCount; si++)
+            {
+                var monster = filtered[si].m;
+                var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(monster);
+                var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+                var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
+                var monsterScreen = new Vector2(mx, my);
+
+                var intersects = ObbCollision2D.Intersects(
+                    (float)playerAbsX, (float)playerAbsY, pHw, pHd, playerAng,
+                    monster.X, monster.Y, mhw, mhd, monster.FacingAngle);
+
+                var lineColor = intersects
+                    ? new Color(255, 60, 60, 200)
+                    : new Color(160, 160, 160, 140);
+                SpriteBatchExt.DrawLine(sb, playerScreen, monsterScreen, lineColor, thickness: 1.5f);
+
+                DrawObbAxisAlignedBoundsDashed(sb, monsterScreen, mhw * tileSize, mhd * tileSize, monster.FacingAngle,
+                    new Color(255, 255, 0, 200), thickness: 1.25f);
+
+                if (intersects
+                    && ObbCollision2D.TryGetMtvToSeparateB(
+                        (float)playerAbsX, (float)playerAbsY, pHw, pHd, playerAng,
+                        monster.X, monster.Y, mhw, mhd, monster.FacingAngle,
+                        out var mtvX, out var mtvY))
+                {
+                    var mtvLenTile = MathF.Sqrt(mtvX * mtvX + mtvY * mtvY);
+                    if (mtvLenTile > 1e-5f)
+                    {
+                        var mtvPx = new Vector2(mtvX * tileSize, mtvY * tileSize);
+                        var len = mtvPx.Length();
+                        if (len > maxArrowPx)
+                            mtvPx *= maxArrowPx / len;
+                        var end = monsterScreen + mtvPx;
+                        SpriteBatchExt.DrawLine(sb, monsterScreen, end, new Color(255, 160, 0, 255), thickness: 2.5f);
+                    }
+                }
+            }
+
+            for (var i = 0; i < System.Math.Min(maxTextMonsters, filtered.Count); i++)
+            {
+                var (monster, distSq) = filtered[i];
+                var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(monster);
+                var intersects = ObbCollision2D.Intersects(
+                    (float)playerAbsX, (float)playerAbsY, pHw, pHd, playerAng,
+                    monster.X, monster.Y, mhw, mhd, monster.FacingAngle);
+                var tag = intersects ? "I" : "-";
+                float mtvLen = 0f;
+                if (intersects
+                    && ObbCollision2D.TryGetMtvToSeparateB(
+                        (float)playerAbsX, (float)playerAbsY, pHw, pHd, playerAng,
+                        monster.X, monster.Y, mhw, mhd, monster.FacingAngle,
+                        out var mvx, out var mvy))
+                {
+                    mtvLen = MathF.Sqrt(mvx * mvx + mvy * mvy);
+                }
+
+                var idShort = monster.Id.Value.ToString("N");
+                if (idShort.Length > 6) idShort = idShort[..6];
+                lineList.Add(
+                    $"{i + 1}. {monster.SpeciesId} {idShort} d={MathF.Sqrt(distSq):0.00} {tag} |mtv|={mtvLen:0.00}");
+            }
+
+            if (digState?.DungeonLayout is not null)
+            {
+                var r2 = wrongDungeonRadiusTiles * wrongDungeonRadiusTiles;
+                foreach (var monster in _monsterService.Monsters)
+                {
+                    if (monster.State != MonsterState.Alive
+                        || monster.DepthLevel != depthLevel
+                        || monster.DungeonIndex == renderDungeonIndex)
+                        continue;
+                    var dx = monster.X - (float)playerAbsX;
+                    var dy = monster.Y - (float)playerAbsY;
+                    if (dx * dx + dy * dy > r2) continue;
+
+                    var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(monster);
+                    var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+                    var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
+                    var center = new Vector2(mx, my);
+                    DrawTorsoCollisionOutline(sb, center, mhw * tileSize, mhd * tileSize, monster.FacingAngle,
+                        new Color(255, 0, 255, 60), thickness: 1.5f);
+                    if (_font is not null)
+                    {
+                        var label = $"D{monster.DungeonIndex}";
+                        var scale = 0.45f;
+                        var size = _font.MeasureString(label) * scale;
+                        sb.DrawString(_font, label, center + new Vector2(-size.X * 0.5f, -mhd * tileSize - size.Y - 2f),
+                            new Color(255, 100, 255, 200), 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                    }
+                }
+            }
+        }
+
+        if (_font is not null)
+        {
+            const float margin = 8f;
+            var y = margin;
+            foreach (var line in lineList)
+            {
+                sb.DrawString(_font, line, new Vector2(margin, y), Color.White, 0f, Vector2.Zero, collisionDiagTextScale,
+                    SpriteEffects.None, 0f);
+                y += _font.LineSpacing * collisionDiagTextScale;
+            }
+        }
+    }
+
+    private static void DrawDashedLineHorizontal(SpriteBatch sb, float x0, float x1, float y, Color color, float thickness)
+    {
+        if (x0 > x1) (x0, x1) = (x1, x0);
+        const float dash = 5f;
+        const float gap = 3f;
+        var x = x0;
+        while (x < x1 - 0.5f)
+        {
+            var xe = System.MathF.Min(x + dash, x1);
+            SpriteBatchExt.DrawLine(sb, new Vector2(x, y), new Vector2(xe, y), color, thickness);
+            x = xe + gap;
+        }
+    }
+
+    private static void DrawDashedLineVertical(SpriteBatch sb, float x, float y0, float y1, Color color, float thickness)
+    {
+        if (y0 > y1) (y0, y1) = (y1, y0);
+        const float dash = 5f;
+        const float gap = 3f;
+        var y = y0;
+        while (y < y1 - 0.5f)
+        {
+            var ye = System.MathF.Min(y + dash, y1);
+            SpriteBatchExt.DrawLine(sb, new Vector2(x, y), new Vector2(x, ye), color, thickness);
+            y = ye + gap;
+        }
+    }
+
+    private static void DrawObbAxisAlignedBoundsDashed(
+        SpriteBatch sb, Vector2 centerPx, float halfWPx, float halfDPx, float bodyAngleRad,
+        Color color, float thickness)
+    {
+        if (halfWPx < 0.5f || halfDPx < 0.5f) return;
+        var c = MathF.Cos(bodyAngleRad);
+        var s = MathF.Sin(bodyAngleRad);
+        Vector2 Rw(float lx, float ly) => new(
+            centerPx.X + c * lx - s * ly,
+            centerPx.Y + s * lx + c * ly);
+
+        var p0 = Rw(-halfWPx, -halfDPx);
+        var p1 = Rw(halfWPx, -halfDPx);
+        var p2 = Rw(halfWPx, halfDPx);
+        var p3 = Rw(-halfWPx, halfDPx);
+        var minX = System.MathF.Min(System.MathF.Min(p0.X, p1.X), System.MathF.Min(p2.X, p3.X));
+        var maxX = System.MathF.Max(System.MathF.Max(p0.X, p1.X), System.MathF.Max(p2.X, p3.X));
+        var minY = System.MathF.Min(System.MathF.Min(p0.Y, p1.Y), System.MathF.Min(p2.Y, p3.Y));
+        var maxY = System.MathF.Max(System.MathF.Max(p0.Y, p1.Y), System.MathF.Max(p2.Y, p3.Y));
+
+        DrawDashedLineHorizontal(sb, minX, maxX, minY, color, thickness);
+        DrawDashedLineHorizontal(sb, minX, maxX, maxY, color, thickness);
+        DrawDashedLineVertical(sb, minX, minY, maxY, color, thickness);
+        DrawDashedLineVertical(sb, maxX, minY, maxY, color, thickness);
+    }
+
+    /// <summary>
+    /// Same depth and dungeon index rules as <see cref="DungeonTileRenderer.DrawMonsters"/>.
+    /// </summary>
+    private bool TryGetMonsterRenderDepthAndDungeon(
+        CelestialBodyState? digState, int segSize,
+        out int depthLevel, out int renderDungeonIndex)
+    {
+        depthLevel = 0;
+        renderDungeonIndex = 0;
+        if (digState?.DungeonLayout is not null)
+        {
+            var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+            var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
+            if (levelInfo is null)
+            {
+                return false;
+            }
+
+            depthLevel = levelInfo.Value.Index;
+            renderDungeonIndex = levelInfo.Value.DungeonIndex;
+            return true;
+        }
+
+        if (!_sessionController.IsUndergroundMode)
+        {
+            depthLevel = 0;
+            renderDungeonIndex = 0;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Rounded rectangle matching torso OBB half sizes in screen pixels (same basis as
+    /// <see cref="ObbCollision2D"/>: +X = width, +Y = depth, then body rotation), with a small fillet.
+    /// </summary>
+    private static void DrawTorsoCollisionOutline(
+        SpriteBatch sb, Vector2 centerPx, float halfWPx, float halfDPx, float bodyAngleRad,
+        Color color, float thickness)
+    {
+        if (halfWPx < 0.5f || halfDPx < 0.5f) return;
+        var r = MathF.Min(halfWPx, halfDPx) * 0.1f;
+        r = System.Math.Clamp(r, 1f, MathF.Min(halfWPx, halfDPx) * 0.45f);
+        var c = MathF.Cos(bodyAngleRad);
+        var s = MathF.Sin(bodyAngleRad);
+
+        // Local offset (torso +X, +Y in layout space) to screen, matching ObbCollision2D basis.
+        Vector2 Rw(float lx, float ly) => new(
+            centerPx.X + c * lx - s * ly,
+            centerPx.Y + s * lx + c * ly);
+
+        void Line(Vector2 a, Vector2 b) => SpriteBatchExt.DrawLine(sb, a, b, color, thickness);
+
+        // Straights (between arc tangents)
+        Line(Rw(-halfWPx + r, -halfDPx), Rw(halfWPx - r, -halfDPx));
+        Line(Rw(-halfWPx + r, halfDPx), Rw(halfWPx - r, halfDPx));
+        Line(Rw(-halfWPx, -halfDPx + r), Rw(-halfWPx, halfDPx - r));
+        Line(Rw(halfWPx, -halfDPx + r), Rw(halfWPx, halfDPx - r));
+
+        void Arc(Vector2 cornerCenterLocal, float a0, float a1, int segs)
+        {
+            if (segs < 1) return;
+            var span = a1 - a0;
+            for (var i = 0; i < segs; i++)
+            {
+                var t0 = a0 + span * (i / (float)segs);
+                var t1 = a0 + span * ((i + 1) / (float)segs);
+                var o0x = MathF.Cos(t0) * r;
+                var o0y = MathF.Sin(t0) * r;
+                var o1x = MathF.Cos(t1) * r;
+                var o1y = MathF.Sin(t1) * r;
+                Line(
+                    Rw(cornerCenterLocal.X + o0x, cornerCenterLocal.Y + o0y),
+                    Rw(cornerCenterLocal.X + o1x, cornerCenterLocal.Y + o1y));
+            }
+        }
+
+        // Quarter arcs in local space around each corner, then Rw()
+        Arc(new Vector2(-halfWPx + r, -halfDPx + r), MathF.PI, MathF.PI * 1.5f, 4);
+        Arc(new Vector2(halfWPx - r, -halfDPx + r), MathF.PI * 1.5f, MathF.PI * 2f, 4);
+        Arc(new Vector2(halfWPx - r, halfDPx - r), 0f, MathF.PI * 0.5f, 4);
+        Arc(new Vector2(-halfWPx + r, halfDPx - r), MathF.PI * 0.5f, MathF.PI, 4);
     }
 
     // -----------------------------------------------------------------------

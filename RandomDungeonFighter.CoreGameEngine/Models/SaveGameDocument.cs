@@ -287,6 +287,12 @@ public sealed class MonsterInstanceDto
     public int LootCount { get; set; } = 1;
     public float CollisionRadius { get; set; } = 0.4f;
 
+    /// <summary>Torso AABB half-width in tile space. Zero = derive from body on load.</summary>
+    public float CollisionHalfWidth { get; set; }
+
+    /// <summary>Torso AABB half-depth in tile space. Zero = derive from body on load.</summary>
+    public float CollisionHalfDepth { get; set; }
+
     // Hand slots
     public HandSlotDto[] HandSlots { get; set; } = Array.Empty<HandSlotDto>();
 

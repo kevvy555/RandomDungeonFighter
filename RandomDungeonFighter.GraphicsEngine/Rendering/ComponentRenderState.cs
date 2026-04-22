@@ -37,6 +37,7 @@ public sealed class ComponentRenderState
 
     public bool ShowTileCoords  { get; set; } = false;
     public bool ShowDebugPanel  { get; set; } = false;
+    public bool ShowCollisionDiagnostics { get; set; } = false;
 
     // --- Rendering tech toggles (number row) ---
 

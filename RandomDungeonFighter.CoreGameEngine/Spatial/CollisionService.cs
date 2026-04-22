@@ -27,14 +27,20 @@ public readonly struct PlayerCollisionResult
 }
 
 /// <summary>
-/// Circle-vs-circle collision resolver for all entity pairs in the dungeon.
-/// Handles player↔monster (strength-based push), monster↔monster, player↔corpse
-/// (speed bump / blocking), and monster↔corpse interactions.
+/// Torso <b>oriented</b> box (OBB) in tile space for entity–entity (matches creature limb
+/// layout + <see cref="ObbCollision2D"/>); conservative circle
+/// <see cref="WorldEntity.CollisionRadius"/> is still used for world/door line probes.
 /// </summary>
 public static class CollisionService
 {
-    /// <summary>Collision radius for corpses (tiles).</summary>
-    private const float CorpseCollisionRadius = 0.35f;
+    private static float GetCorpseTorsoAngle(MonsterInstance c) =>
+        c.DeathState is not null
+            ? c.DeathState.FacingAngleAtDeath
+            : c.FacingAngle;
+
+    /// <summary>When <paramref name="playerDungeonIndex"/> is &gt;= 0, only entities in that instanced dungeon match the player (mirrors draw filtering by depth + dungeon id).</summary>
+    private static bool IsSameInstancedDungeon(int entityDungeonIndex, int playerDungeonIndex) =>
+        playerDungeonIndex < 0 || entityDungeonIndex == playerDungeonIndex;
 
     /// <summary>Speed reduction when the player walks over a single corpse (speed bump).</summary>
     private const float CorpseSpeedBump = 0.4f;
@@ -48,48 +54,46 @@ public static class CollisionService
     /// </summary>
     /// <param name="playerX">Player X position (will be adjusted).</param>
     /// <param name="playerY">Player Y position (will be adjusted).</param>
-    /// <param name="playerRadius">Player collision radius.</param>
+    /// <param name="playerHalfW">Player torso OBB half-width in tile space.</param>
+    /// <param name="playerHalfD">Player torso OBB half-depth in tile space.</param>
+    /// <param name="playerAngleRad">Player facing (radians), same as limb renderer / <c>FacingAngle</c>.</param>
     /// <param name="playerStrength">Player's Strength stat.</param>
     /// <param name="monsters">Active monsters list.</param>
     /// <param name="playerDepthLevel">Current depth level.</param>
+    /// <param name="playerDungeonIndex">Instanced dungeon the player is in; when &lt; 0, do not filter by dungeon (surface / no layout).</param>
     public static void ResolvePlayerMonsterCollisions(
         ref float playerX, ref float playerY,
-        float playerRadius, double playerStrength,
-        IReadOnlyList<MonsterInstance> monsters, int playerDepthLevel)
+        float playerHalfW, float playerHalfD, float playerAngleRad, double playerStrength,
+        IReadOnlyList<MonsterInstance> monsters, int playerDepthLevel, int playerDungeonIndex = -1)
     {
-        for (var i = 0; i < monsters.Count; i++)
+        // One pass over the list = Gauss–Seidel: fixing mob j moves the player, so the pair (player, k)
+        // is resolved with a *stale* relative geometry until the next time k is visited. In a tight crowd
+        // that order-dependent chain reads as jitter or “spokes”. Repeating a few full sweeps (same idea as
+        // ResolveMonsterPlayerOverlap’s inner iterations) damps the oscillation and clears residual overlap.
+        const int maxIterations = 3;
+        for (var iter = 0; iter < maxIterations; iter++)
         {
-            var m = monsters[i];
-            if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel)
-                continue;
+            for (var i = 0; i < monsters.Count; i++)
+            {
+                var m = monsters[i];
+                if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel
+                    || !IsSameInstancedDungeon(m.DungeonIndex, playerDungeonIndex))
+                    continue;
 
-            var dx = playerX - m.X;
-            var dy = playerY - m.Y;
-            var distSq = dx * dx + dy * dy;
-            var minDist = playerRadius + m.CollisionRadius;
-
-            if (distSq >= minDist * minDist || distSq < 0.0001f)
-                continue;
-
-            var dist = MathF.Sqrt(distSq);
-            var overlap = minDist - dist;
-            var nx = dx / dist;
-            var ny = dy / dist;
-
-            // Strength ratio determines who gets pushed more.
-            // ratio > 0.5 = player is stronger (pushes through monster), < 0.5 = monster pushes player.
-            var totalStrength = playerStrength + m.Strength;
-            var playerRatio = (float)(playerStrength / Math.Max(totalStrength, 1.0));
-
-            // Player push: player gets pushed (1 - ratio) of the overlap,
-            // monster gets pushed ratio of the overlap
-            var playerPush = overlap * (1f - playerRatio);
-            var monsterPush = overlap * playerRatio;
-
-            playerX += nx * playerPush;
-            playerY += ny * playerPush;
-            m.X -= nx * monsterPush;
-            m.Y -= ny * monsterPush;
+                var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(m);
+                var totalStrength = playerStrength + m.Strength;
+                var playerRatio = (float)(playerStrength / Math.Max(totalStrength, 1.0));
+                // Player is A, monster is B: split MTV per strength (same intent as the legacy push).
+                var moveShareA = 1f - playerRatio;
+                var mx = m.X;
+                var my = m.Y;
+                ObbCollision2D.ResolveInterpenetrationMtv(
+                    ref playerX, ref playerY, playerHalfW, playerHalfD, playerAngleRad,
+                    ref mx, ref my, mhw, mhd, m.FacingAngle,
+                    moveShareA);
+                m.X = mx;
+                m.Y = my;
+            }
         }
     }
 
@@ -101,19 +105,11 @@ public static class CollisionService
     /// <returns>Collision result with speed/scale multipliers and block status.</returns>
     public static PlayerCollisionResult ResolvePlayerCorpseCollisions(
         float playerX, float playerY, float prevPlayerX, float prevPlayerY,
-        float playerRadius,
+        float playerHalfW, float playerHalfD, float playerAngleRad,
         IReadOnlyList<MonsterInstance> deadMonsters, int playerDepthLevel,
-        Func<int, int, int, int> getCorpseStackHeight)
+        Func<int, int, int, int> getCorpseStackHeight,
+        int playerDungeonIndex = -1)
     {
-        var result = new PlayerCollisionResult
-        {
-            X = playerX,
-            Y = playerY,
-            SpeedMultiplier = 1f,
-            ScaleMultiplier = 1f,
-            Blocked = false
-        };
-
         var adjustedX = playerX;
         var adjustedY = playerY;
         var onCorpse = false;
@@ -136,40 +132,39 @@ public static class CollisionService
             };
         }
 
-        // Check circle-vs-circle with individual dead monsters for single corpse speed bump
         for (var i = 0; i < deadMonsters.Count; i++)
         {
             var c = deadMonsters[i];
-            if (!c.IsActive || c.DepthLevel != playerDepthLevel)
+            if (!c.IsActive || c.DepthLevel != playerDepthLevel
+                || !IsSameInstancedDungeon(c.DungeonIndex, playerDungeonIndex))
                 continue;
 
-            var dx = adjustedX - c.X;
-            var dy = adjustedY - c.Y;
-            var distSq = dx * dx + dy * dy;
-            var minDist = playerRadius + CorpseCollisionRadius;
+            var (chw, chd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(c);
+            var cAng = GetCorpseTorsoAngle(c);
 
-            if (distSq < minDist * minDist)
+            if (!ObbCollision2D.Intersects(
+                    adjustedX, adjustedY, playerHalfW, playerHalfD, playerAngleRad,
+                    c.X, c.Y, chw, chd, cAng))
+                continue;
+
+            var cTileX = (int)MathF.Round(c.X);
+            var cTileY = (int)MathF.Round(c.Y);
+            var cStack = getCorpseStackHeight(cTileX, cTileY, playerDepthLevel);
+
+            if (cStack >= 2)
             {
-                var cTileX = (int)MathF.Round(c.X);
-                var cTileY = (int)MathF.Round(c.Y);
-                var cStack = getCorpseStackHeight(cTileX, cTileY, playerDepthLevel);
-
-                if (cStack >= 2)
+                if (ObbCollision2D.TryGetMtvToSeparateB(
+                        c.X, c.Y, chw, chd, cAng,
+                        adjustedX, adjustedY, playerHalfW, playerHalfD, playerAngleRad,
+                        out var mpx, out var mpy))
                 {
-                    // Block: push player out of this corpse stack
-                    if (distSq > 0.0001f)
-                    {
-                        var dist = MathF.Sqrt(distSq);
-                        var overlap = minDist - dist;
-                        adjustedX += dx / dist * overlap;
-                        adjustedY += dy / dist * overlap;
-                    }
+                    adjustedX += mpx;
+                    adjustedY += mpy;
                 }
-                else
-                {
-                    // Single corpse: speed bump — don't block, but slow and scale up
-                    onCorpse = true;
-                }
+            }
+            else
+            {
+                onCorpse = true;
             }
         }
 
@@ -187,39 +182,37 @@ public static class CollisionService
     /// Resolves monster-vs-monster collisions. Equal push separation.
     /// </summary>
     public static void ResolveMonsterMonsterCollisions(
-        IReadOnlyList<MonsterInstance> monsters, int depthLevel)
+        IReadOnlyList<MonsterInstance> monsters, int depthLevel, int playerDungeonIndex = -1)
     {
         for (var i = 0; i < monsters.Count; i++)
         {
             var a = monsters[i];
-            if (a.State != MonsterState.Alive || a.DepthLevel != depthLevel)
+            if (a.State != MonsterState.Alive || a.DepthLevel != depthLevel
+                || !IsSameInstancedDungeon(a.DungeonIndex, playerDungeonIndex))
                 continue;
 
             for (var j = i + 1; j < monsters.Count; j++)
             {
                 var b = monsters[j];
-                if (b.State != MonsterState.Alive || b.DepthLevel != depthLevel)
+                if (b.State != MonsterState.Alive || b.DepthLevel != depthLevel
+                    || !IsSameInstancedDungeon(b.DungeonIndex, playerDungeonIndex)
+                    || a.DungeonIndex != b.DungeonIndex)
                     continue;
 
-                var dx = a.X - b.X;
-                var dy = a.Y - b.Y;
-                var distSq = dx * dx + dy * dy;
-                var minDist = a.CollisionRadius + b.CollisionRadius;
-
-                if (distSq >= minDist * minDist || distSq < 0.0001f)
-                    continue;
-
-                var dist = MathF.Sqrt(distSq);
-                var overlap = minDist - dist;
-                var nx = dx / dist;
-                var ny = dy / dist;
-
-                // Equal push
-                var halfOverlap = overlap * 0.5f;
-                a.X += nx * halfOverlap;
-                a.Y += ny * halfOverlap;
-                b.X -= nx * halfOverlap;
-                b.Y -= ny * halfOverlap;
+                var (ahw, ahd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(a);
+                var (bhw, bhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(b);
+                var ax = a.X;
+                var ay = a.Y;
+                var bx = b.X;
+                var by = b.Y;
+                ObbCollision2D.ResolveInterpenetrationMtv(
+                    ref ax, ref ay, ahw, ahd, a.FacingAngle,
+                    ref bx, ref by, bhw, bhd, b.FacingAngle,
+                    0.5f);
+                a.X = ax;
+                a.Y = ay;
+                b.X = bx;
+                b.Y = by;
             }
         }
     }
@@ -231,26 +224,21 @@ public static class CollisionService
     public static void ResolveMonsterCorpseCollisions(
         IReadOnlyList<MonsterInstance> monsters,
         IReadOnlyList<MonsterInstance> deadMonsters, int depthLevel,
-        Func<int, int, int, int>? getCorpseStackHeight = null)
+        Func<int, int, int, int>? getCorpseStackHeight = null,
+        int playerDungeonIndex = -1)
     {
         for (var i = 0; i < monsters.Count; i++)
         {
             var m = monsters[i];
-            if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel)
+            if (m.State != MonsterState.Alive || m.DepthLevel != depthLevel
+                || !IsSameInstancedDungeon(m.DungeonIndex, playerDungeonIndex))
                 continue;
 
             for (var j = 0; j < deadMonsters.Count; j++)
             {
                 var c = deadMonsters[j];
-                if (!c.IsActive || c.DepthLevel != depthLevel)
-                    continue;
-
-                var dx = m.X - c.X;
-                var dy = m.Y - c.Y;
-                var distSq = dx * dx + dy * dy;
-                var minDist = m.CollisionRadius + CorpseCollisionRadius;
-
-                if (distSq >= minDist * minDist || distSq < 0.0001f)
+                if (!c.IsActive || c.DepthLevel != depthLevel
+                    || c.DungeonIndex != m.DungeonIndex)
                     continue;
 
                 // Same logic as player: single corpse = allow passage, 2+ stack = block
@@ -262,55 +250,66 @@ public static class CollisionService
                 if (stackHeight < 2)
                     continue; // Single corpse: allow passage (walk over)
 
-                var dist = MathF.Sqrt(distSq);
-                var overlap = minDist - dist;
-                var nx = dx / dist;
-                var ny = dy / dist;
+                var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(m);
+                var (chw, chd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(c);
+                var cAng = GetCorpseTorsoAngle(c);
+                if (!ObbCollision2D.Intersects(
+                        m.X, m.Y, mhw, mhd, m.FacingAngle,
+                        c.X, c.Y, chw, chd, cAng))
+                    continue;
 
-                // Push monster away from stacked corpse (corpse is immovable)
-                m.X += nx * overlap;
-                m.Y += ny * overlap;
+                if (ObbCollision2D.TryGetMtvToSeparateB(
+                        c.X, c.Y, chw, chd, cAng,
+                        m.X, m.Y, mhw, mhd, m.FacingAngle,
+                        out var mvx, out var mvy))
+                {
+                    m.X += mvx;
+                    m.Y += mvy;
+                }
             }
         }
     }
 
     /// <summary>
-    /// Resolves monster-vs-player collisions by pushing monsters away from the player.
-    /// Called every frame after monster movement to prevent monsters overlapping the player.
-    /// Uses the same strength-based ratio as <see cref="ResolvePlayerMonsterCollisions"/>
-    /// but only adjusts the monster position (the player is not moved here).
+    /// After monster AI movement, clears torso overlap by moving the <b>monster</b> only (player fixed).
+    /// Uses the <b>full</b> MTV so overlap actually ends; strength-based splitting when
+    /// <b>both</b> the player and monster can move is handled in
+    /// <see cref="ResolvePlayerMonsterCollisions"/>. Scaling the MTV by strength here
+    /// left the bodies intersecting every frame, which produced multi-frame “slides”
+    /// and looked like a distant invisible shove. Optional extra iterations handle the
+    /// per-step MTV clamp in <see cref="ObbCollision2D.TryGetMtvToSeparateB"/>.
     /// </summary>
     public static void ResolveMonsterPlayerOverlap(
         IReadOnlyList<MonsterInstance> monsters,
-        float playerX, float playerY, float playerRadius, double playerStrength,
-        int playerDepthLevel)
+        float playerX, float playerY, float playerHalfW, float playerHalfD, float playerAngleRad,
+        int playerDepthLevel,
+        int playerDungeonIndex = -1)
     {
         for (var i = 0; i < monsters.Count; i++)
         {
             var m = monsters[i];
-            if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel)
+            if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel
+                || !IsSameInstancedDungeon(m.DungeonIndex, playerDungeonIndex))
                 continue;
 
-            var dx = m.X - playerX;
-            var dy = m.Y - playerY;
-            var distSq = dx * dx + dy * dy;
-            var minDist = playerRadius + m.CollisionRadius;
-
-            if (distSq >= minDist * minDist || distSq < 0.0001f)
-                continue;
-
-            var dist = MathF.Sqrt(distSq);
-            var overlap = minDist - dist;
-            var nx = dx / dist;
-            var ny = dy / dist;
-
-            // Push the monster by its share of the overlap (mirroring the player push logic)
-            var totalStrength = playerStrength + m.Strength;
-            var playerRatio = (float)(playerStrength / Math.Max(totalStrength, 1.0));
-            var monsterPush = overlap * playerRatio;
-
-            m.X += nx * monsterPush;
-            m.Y += ny * monsterPush;
+            var (mhw, mhd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(m);
+            for (var iter = 0; iter < 3; iter++)
+            {
+                if (!ObbCollision2D.Intersects(
+                        playerX, playerY, playerHalfW, playerHalfD, playerAngleRad,
+                        m.X, m.Y, mhw, mhd, m.FacingAngle))
+                    break;
+                if (!ObbCollision2D.TryGetMtvToSeparateB(
+                        playerX, playerY, playerHalfW, playerHalfD, playerAngleRad,
+                        m.X, m.Y, mhw, mhd, m.FacingAngle,
+                        out var mvx, out var mvy))
+                    break;
+                var mx = m.X;
+                var my = m.Y;
+                ObbCollision2D.ApplyMtvToBOnly(ref mx, ref my, mvx, mvy, 1f);
+                m.X = mx;
+                m.Y = my;
+            }
         }
     }
 

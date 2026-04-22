@@ -432,7 +432,6 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _sessionController = new GameSessionController(session, _multiplayer, _characterService,
             _injuryEffectService, _injuryDefService);
-        _sessionController.SetCollisionRadius(PlayerCollisionRadiusTiles);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
@@ -447,7 +446,23 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _world = _sessionController.World;
 
+        SyncPlayerCollisionFromCharacter();
+
         SubscribeSpatialEvents();
+    }
+
+    /// <summary>
+    /// Sets <see cref="WorldEntity.CollisionHalfWidth"/> / <see cref="WorldEntity.CollisionHalfDepth"/>
+    /// from the current character torso; falls back to <see cref="PlayerCollisionRadiusTiles"/>.
+    /// </summary>
+    private void SyncPlayerCollisionFromCharacter()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is { BodyParts.Count: > 0 })
+            TorsoCollisionBounds.ApplyToEntityFromBodyParts(
+                _world.Player, character.BodyParts, PlayerCollisionRadiusTiles, _creatureSpriteScale);
+        else
+            _sessionController.SetCollisionRadius(PlayerCollisionRadiusTiles);
     }
 
     public override void Initialize()
@@ -509,6 +524,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         SetupHud();
         ArenaOnStart();
+        SyncPlayerCollisionFromCharacter();
     }
 
     public override void Update()
@@ -708,6 +724,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Re-sync world reference after potential segment swap
         _world = _sessionController.World;
+        _world.Player.Rotation = _sessionController.FacingAngle;
         var newSegment = _world.Player.Position.Segment;
 
         // When a segment swap wraps the player coordinates, offset the camera by the
@@ -810,6 +827,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _renderState.CombatDebug = ComponentRenderState.Cycle(_renderState.CombatDebug);
         if (_input.WasPressed(InputAction.ToggleTileCoords))
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
+        if (_input.WasPressed(InputAction.ToggleCollisionDiagnostics))
+            _renderState.ShowCollisionDiagnostics = !_renderState.ShowCollisionDiagnostics;
 
         // Debug limb inspection: toggle head + torso visibility (same hidden set as limb inspector panel)
         if (_input.WasPressed(InputAction.ToggleHeadTorsoVisibility) && _limbInspectorPanel is not null)
@@ -1340,7 +1359,8 @@ public sealed partial class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible);
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible,
+            _renderState.Collision != ComponentRenderMode.Invisible && _renderState.ShowCollisionDiagnostics);
         _debugOverlay?.DrawLosDebug(sb, origin, _renderState.Los != ComponentRenderMode.Invisible);
         _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
     }
@@ -1549,7 +1569,8 @@ public sealed partial class DungeonGameScene : BaseScene
             sb.End();
         }
 
-        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible);
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _renderState.Collision != ComponentRenderMode.Invisible,
+            _renderState.Collision != ComponentRenderMode.Invisible && _renderState.ShowCollisionDiagnostics);
         _debugOverlay?.DrawLosDebug(sb, origin, _renderState.Los != ComponentRenderMode.Invisible);
         _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
 
@@ -1895,6 +1916,7 @@ public sealed partial class DungeonGameScene : BaseScene
         AddStatusInfo(_debugStatusPanel, "F (surface) - Enter hole");
         AddStatusInfo(_debugStatusPanel, "R (underground) - Exit");
         AddStatusInfo(_debugStatusPanel, "F10 - Toggle graphics");
+        AddStatusInfo(_debugStatusPanel, "F11 - Collision diag (needs F6 collision on)");
         AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
         AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
 
@@ -3234,7 +3256,10 @@ public sealed partial class DungeonGameScene : BaseScene
         var doorInstances = digState?.Doors.AllDoors;
         _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
             playerStrength, depthLevel, segOffsetX, segOffsetY,
-            doorInstances, playerAbsZ);
+            doorInstances, playerAbsZ,
+            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player),
+            getPlayerAngleRad: () => _sessionController.FacingAngle,
+            playerDungeonIndex: currentDungeonIndex);
 
         // Spawn monsters for this depth level if we haven't already
         if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel || currentDungeonIndex != _lastSpawnedDungeonIndex)
@@ -3313,12 +3338,13 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Tick monster AI
         var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
+        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player);
         var attackers = _monsterService.Update(
             (float)playerAbsX, (float)playerAbsY, depthLevel,
             deltaTime,
             digState.Geometry,
             playerAbsZ,
-            playerRadius: 0.35f, playerStrength: playerStrength,
+            playerHw, playerHd, _sessionController.FacingAngle, playerStrength: playerStrength,
             playerDexterity: playerDex,
             doors: digState.Doors,
             digState: digState,

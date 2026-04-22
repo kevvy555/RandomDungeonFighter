@@ -578,6 +578,8 @@ public static class SaveGameSerializer
             LootMaterialId = m.LootMaterialId,
             LootCount = m.LootCount,
             CollisionRadius = m.CollisionRadius,
+            CollisionHalfWidth = m.CollisionHalfWidth,
+            CollisionHalfDepth = m.CollisionHalfDepth,
         };
 
         // Serialize hand slots
@@ -714,6 +716,8 @@ public static class SaveGameSerializer
             LootMaterialId = dto.LootMaterialId,
             LootCount = dto.LootCount,
             CollisionRadius = dto.CollisionRadius,
+            CollisionHalfWidth = dto.CollisionHalfWidth,
+            CollisionHalfDepth = dto.CollisionHalfDepth,
         };
 
         // Restore hand slots
@@ -809,6 +813,9 @@ public static class SaveGameSerializer
                     monster.Blood.Type = (BloodType)dto.Blood.Type;
                     monster.Blood.BloodColorPacked = dto.Blood.BloodColorPacked;
                 }
+
+                if (monster.CollisionHalfWidth <= 0f || monster.CollisionHalfDepth <= 0f)
+                    TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, monster.BodyParts, monster.CollisionRadius);
             }
 
             // Restore death state
