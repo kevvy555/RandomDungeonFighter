@@ -113,4 +113,94 @@ public sealed class CreatureAnimationControllerTest
         Assert.That(t1.RotationRadians, Is.EqualTo(t2.RotationRadians).Within(1e-6f),
             "Idle playback should not be affected by movement speed.");
     }
+
+    // ── Stride-synced walk properties ────────────────────────────────────
+
+    [Test]
+    public void WalkCyclePhase_Walking_ReturnsBetweenZeroAndOne()
+    {
+        var ctrl = CreateWalkingController(CreatureAnimationController.ReferenceSpeedTilesPerSecond);
+
+        for (int i = 0; i < 20; i++)
+        {
+            ctrl.Update(0.07f);
+            var phase = ctrl.WalkCyclePhase;
+            Assert.That(phase, Is.GreaterThanOrEqualTo(0f).And.LessThan(1f),
+                $"Phase should be in [0,1) at step {i}");
+        }
+    }
+
+    [Test]
+    public void WalkCyclePhase_Idle_ReturnsZero()
+    {
+        var ctrl = new CreatureAnimationController();
+        ctrl.SetMoving(false);
+        ctrl.Update(0.5f);
+
+        Assert.That(ctrl.WalkCyclePhase, Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void StrideSpeedMultiplier_Walking_OscillatesAroundOne()
+    {
+        var ctrl = CreateWalkingController(CreatureAnimationController.ReferenceSpeedTilesPerSecond);
+
+        float min = float.MaxValue;
+        float max = float.MinValue;
+
+        for (int i = 0; i < 100; i++)
+        {
+            ctrl.Update(0.01f);
+            var m = ctrl.StrideSpeedMultiplier;
+            if (m < min) min = m;
+            if (m > max) max = m;
+        }
+
+        Assert.That(min, Is.LessThan(1f), "Stride multiplier should dip below 1.0");
+        Assert.That(max, Is.GreaterThan(1f), "Stride multiplier should rise above 1.0");
+        Assert.That(min, Is.GreaterThan(0.8f), "Stride multiplier should not drop too low");
+        Assert.That(max, Is.LessThan(1.2f), "Stride multiplier should not rise too high");
+    }
+
+    [Test]
+    public void StrideSpeedMultiplier_Idle_ReturnsOne()
+    {
+        var ctrl = new CreatureAnimationController();
+        ctrl.SetMoving(false);
+        ctrl.Update(0.5f);
+
+        Assert.That(ctrl.StrideSpeedMultiplier, Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void WalkBobScale_Walking_OscillatesAroundOne()
+    {
+        var ctrl = CreateWalkingController(CreatureAnimationController.ReferenceSpeedTilesPerSecond);
+
+        float min = float.MaxValue;
+        float max = float.MinValue;
+
+        for (int i = 0; i < 100; i++)
+        {
+            ctrl.Update(0.01f);
+            var s = ctrl.WalkBobScale;
+            if (s < min) min = s;
+            if (s > max) max = s;
+        }
+
+        Assert.That(min, Is.LessThan(1f), "Bob scale should dip below 1.0");
+        Assert.That(max, Is.GreaterThan(1f), "Bob scale should rise above 1.0");
+        Assert.That(min, Is.GreaterThan(0.97f), "Bob scale should be subtle");
+        Assert.That(max, Is.LessThan(1.03f), "Bob scale should be subtle");
+    }
+
+    [Test]
+    public void WalkBobScale_Idle_ReturnsOne()
+    {
+        var ctrl = new CreatureAnimationController();
+        ctrl.SetMoving(false);
+        ctrl.Update(0.5f);
+
+        Assert.That(ctrl.WalkBobScale, Is.EqualTo(1f));
+    }
 }

@@ -115,6 +115,12 @@ public sealed class GameSessionController
     /// </summary>
     public float EffectiveSpeedTilesPerSecond { get; private set; }
 
+    /// <summary>
+    /// Per-frame stride speed multiplier set by the animation system.
+    /// Oscillates around 1.0 within each walk step to sync body displacement with leg phase.
+    /// </summary>
+    public float StrideSpeedMultiplier { get; set; } = 1f;
+
     /// <summary>Facing angle in radians. 0 = up (negative Y on screen), increases clockwise.</summary>
     public float FacingAngle { get; set; }
 
@@ -430,8 +436,9 @@ public sealed class GameSessionController
                 else
                 {
                     var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier() * GetPlayerInjurySpeedMultiplier();
-                    EffectiveSpeedTilesPerSecond = isMoving ? effectiveSpeed : 0f;
-                    UpdateSurfaceMovement(input, deltaSeconds, effectiveSpeed);
+                    var stridedSpeed = effectiveSpeed * StrideSpeedMultiplier;
+                    EffectiveSpeedTilesPerSecond = isMoving ? stridedSpeed : 0f;
+                    UpdateSurfaceMovement(input, deltaSeconds, stridedSpeed);
 
                     if (isMoving)
                         DrainStaminaForMovement(deltaSeconds, IsRunning ? RunSpeedMultiplier : 1f);
@@ -491,7 +498,8 @@ public sealed class GameSessionController
             if (World is not null)
                 effectiveSpeed *= World.LastCollisionSpeedMultiplier;
 
-            EffectiveSpeedTilesPerSecond = isMoving ? effectiveSpeed : 0f;
+            var stridedSpeed = effectiveSpeed * StrideSpeedMultiplier;
+            EffectiveSpeedTilesPerSecond = isMoving ? stridedSpeed : 0f;
 
             // ?? Initiate jump ??
             if (input.Jump && isMoving && !IsExhausted)
@@ -528,7 +536,7 @@ public sealed class GameSessionController
             {
                 // Normal movement
                 var prevSegment = World.Player.Position.Segment;
-                CharacterMovement.Step(World, input, FacingAngle, effectiveSpeed, deltaSeconds);
+                CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds);
 
                 // Door push-to-open: check if player is walking into a closed door
                 UpdateDoorPush(input, deltaSeconds);

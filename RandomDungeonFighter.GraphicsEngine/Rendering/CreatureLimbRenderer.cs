@@ -58,6 +58,16 @@ public sealed class CreatureLimbRenderer
     /// </summary>
     public Vector2 LastBodyOffset { get; private set; }
 
+    /// <summary>
+    /// Per-frame stride speed multiplier from the walk animation cycle.
+    /// </summary>
+    public float StrideSpeedMultiplier => _animController.StrideSpeedMultiplier;
+
+    /// <summary>
+    /// Per-frame body scale multiplier simulating vertical walk bob.
+    /// </summary>
+    public float WalkBobScale => _animController.WalkBobScale;
+
     // ── Held-item rendering state ────────────────────────────────────────
     private Texture2D? _heldItemTexture;
     private float _heldItemScale = 1f;

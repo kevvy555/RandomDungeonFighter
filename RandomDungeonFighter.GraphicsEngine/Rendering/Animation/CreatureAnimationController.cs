@@ -30,10 +30,53 @@ public sealed class CreatureAnimationController
     /// The walk speed (tiles/sec) that the walk clip's keyframe timing was authored for.
     /// Animation playback scales proportionally: double the speed = double the playback rate.
     /// </summary>
-    public const float ReferenceSpeedTilesPerSecond = 6f;
+    private const float DefaultReferenceSpeedTilesPerSecond = 9f;
 
     private const float MinPlaybackRatio = 0.3f;
     private const float MaxPlaybackRatio = 5f;
+
+    /// <summary>
+    /// Fractional speed modulation per step: the body speeds up and slows down
+    /// within each stride by +/- this fraction of the base speed.
+    /// </summary>
+    private const float DefaultStrideAmplitude = 0.12f;
+
+    /// <summary>
+    /// Fractional scale oscillation per step simulating vertical body bob.
+    /// </summary>
+    private const float DefaultBobAmplitude = 0.018f;
+
+    private static float _referenceSpeedTilesPerSecond = DefaultReferenceSpeedTilesPerSecond;
+    private static float _strideAmplitude = DefaultStrideAmplitude;
+    private static float _bobAmplitude = DefaultBobAmplitude;
+
+    /// <summary>
+    /// The walk speed (tiles/sec) that the walk clip keyframe timing is authored for.
+    /// Adjustable at runtime for walk sync tuning.
+    /// </summary>
+    public static float ReferenceSpeedTilesPerSecond
+    {
+        get => _referenceSpeedTilesPerSecond;
+        set => _referenceSpeedTilesPerSecond = Math.Clamp(value, 1f, 20f);
+    }
+
+    /// <summary>
+    /// Fractional stride speed modulation amplitude. Adjustable at runtime.
+    /// </summary>
+    public static float StrideAmplitude
+    {
+        get => _strideAmplitude;
+        set => _strideAmplitude = Math.Clamp(value, 0f, 1f);
+    }
+
+    /// <summary>
+    /// Fractional walk bob scale modulation amplitude. Adjustable at runtime.
+    /// </summary>
+    public static float BobAmplitude
+    {
+        get => _bobAmplitude;
+        set => _bobAmplitude = Math.Clamp(value, 0f, 1f);
+    }
 
     // ── Core state ──────────────────────────────────────────────────────
     private readonly AnimationResolver _resolver = new();
@@ -59,6 +102,48 @@ public sealed class CreatureAnimationController
     /// Raised whenever an animation event fires (e.g., "impact", "footstep").
     /// </summary>
     public event Action<AnimationEvent>? OnAnimationEvent;
+
+    /// <summary>
+    /// Normalised walk cycle phase in [0, 1). Returns 0 when not walking.
+    /// </summary>
+    public float WalkCyclePhase
+    {
+        get
+        {
+            if (!_baseLayerIsWalk || !_resolver.TryGetLayer(BaseLayerId, out var layer))
+                return 0f;
+            return layer!.CurrentTime / layer.Clip.DurationSeconds;
+        }
+    }
+
+    /// <summary>
+    /// Per-frame speed multiplier derived from the walk cycle phase.
+    /// Oscillates around 1.0 (two peaks per cycle, one per step).
+    /// Returns 1.0 when not walking.
+    /// </summary>
+    public float StrideSpeedMultiplier
+    {
+        get
+        {
+            if (!_baseLayerIsWalk)
+                return 1f;
+            return 1f - StrideAmplitude * MathF.Cos(4f * MathF.PI * WalkCyclePhase);
+        }
+    }
+
+    /// <summary>
+    /// Per-frame body scale multiplier simulating vertical bob.
+    /// Highest at mid-stance, lowest at heel-strike. Returns 1.0 when not walking.
+    /// </summary>
+    public float WalkBobScale
+    {
+        get
+        {
+            if (!_baseLayerIsWalk)
+                return 1f;
+            return 1f - BobAmplitude * MathF.Cos(4f * MathF.PI * WalkCyclePhase);
+        }
+    }
 
     /// <summary>
     /// Creates a controller with default clip factories.

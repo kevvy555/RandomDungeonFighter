@@ -676,6 +676,8 @@ public sealed partial class DungeonGameScene : BaseScene
 
         var prevSegment = _world.Player.Position.Segment;
 
+        _sessionController.StrideSpeedMultiplier =
+            _playerLimbRenderer?.StrideSpeedMultiplier ?? 1f;
         _sessionController.Update(input, Time.DeltaTime);
 
         // Update character body walk animation
@@ -1586,6 +1588,54 @@ public sealed partial class DungeonGameScene : BaseScene
         topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
         topLeft.Row();
         topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, F10 gfx toggle, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        topLeft.Row().SetPadTop(8);
+
+        var walkTuningPanel = new Table();
+        walkTuningPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 140)));
+        walkTuningPanel.Pad(8);
+        walkTuningPanel.Defaults().Left();
+        walkTuningPanel.Add(new Label("Walk Tuning", _fontSmallStyle).SetFontColor(Color.Gold)).Left();
+        walkTuningPanel.Row().SetPadTop(4);
+
+        var sliderStyle = skin.Get<SliderStyle>();
+
+        AddWalkTuningSliderRow(
+            walkTuningPanel,
+            sliderStyle,
+            "RefSpeed",
+            1f,
+            20f,
+            0.1f,
+            Rendering.Animation.CreatureAnimationController.ReferenceSpeedTilesPerSecond,
+            v => v.ToString("0.0"),
+            value => Rendering.Animation.CreatureAnimationController.ReferenceSpeedTilesPerSecond = value,
+            _ => { });
+
+        AddWalkTuningSliderRow(
+            walkTuningPanel,
+            sliderStyle,
+            "StrideAmp",
+            0f,
+            1f,
+            0.01f,
+            Rendering.Animation.CreatureAnimationController.StrideAmplitude,
+            v => v.ToString("0.00"),
+            value => Rendering.Animation.CreatureAnimationController.StrideAmplitude = value,
+            _ => { });
+
+        AddWalkTuningSliderRow(
+            walkTuningPanel,
+            sliderStyle,
+            "BobAmp",
+            0f,
+            1f,
+            0.01f,
+            Rendering.Animation.CreatureAnimationController.BobAmplitude,
+            v => v.ToString("0.00"),
+            value => Rendering.Animation.CreatureAnimationController.BobAmplitude = value,
+            _ => { });
+
+        topLeft.Add(walkTuningPanel).Left().SetMinWidth(300);
 
         // ===== TOP-CENTRE: Dungeon Info Panel (Phase 11) =====
         var session = _sessionController.Session;
@@ -2031,6 +2081,45 @@ public sealed partial class DungeonGameScene : BaseScene
         table.Row().SetPadTop(8);
         table.Add(CreateFancyLabel(text)).Left();
         table.Row().SetPadTop(2);
+    }
+
+    private void AddWalkTuningSliderRow(
+        Table parent,
+        SliderStyle sliderStyle,
+        string labelText,
+        float min,
+        float max,
+        float step,
+        float initialValue,
+        Func<float, string> formatter,
+        Action<float> onChanged,
+        Action<Label> captureValueLabel)
+    {
+        var row = new Table();
+        row.Defaults().Left();
+
+        row.Add(new Label(labelText, _fontSmallStyle).SetFontColor(Color.LightGray))
+            .Width(80)
+            .Left()
+            .SetPadRight(6);
+
+        var slider = new Slider(min, max, step, false, sliderStyle);
+        slider.SetValue(initialValue);
+        row.Add(slider).Width(180).Left().SetPadRight(6);
+
+        var valueLabel = new Label(formatter(initialValue), _fontSmallStyle);
+        valueLabel.SetFontColor(Color.Yellow);
+        row.Add(valueLabel).Width(45).Left();
+        captureValueLabel(valueLabel);
+
+        slider.OnChanged += value =>
+        {
+            onChanged(value);
+            valueLabel.SetText(formatter(value));
+        };
+
+        parent.Add(row).Left();
+        parent.Row().SetPadTop(2);
     }
 
     private static void UpdateToggleLabel(Label? label, bool enabled)
