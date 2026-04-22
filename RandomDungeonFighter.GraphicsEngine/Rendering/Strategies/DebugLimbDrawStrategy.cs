@@ -180,14 +180,17 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
 
     public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
-        Texture2D? weaponTexture, float weaponScale)
+        Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth)
     {
         // In debug mode, draw held items as a bright cyan rectangle extending forward from the hand.
         // If a real texture is provided, use it; otherwise draw a placeholder shape.
         if (weaponTexture != null)
         {
-            int drawW = (int)Math.Max(weaponTexture.Width * weaponScale, 2f);
-            int drawH = (int)Math.Max(weaponTexture.Height * weaponScale, 2f);
+            var targetMax = bodyPixelWidth * weaponScale;
+            var texMax = (float)Math.Max(weaponTexture.Width, weaponTexture.Height);
+            var uniform = targetMax / Math.Max(texMax, 1f);
+            int drawW = (int)Math.Max(weaponTexture.Width * uniform, 2f);
+            int drawH = (int)Math.Max(weaponTexture.Height * uniform, 2f);
 
             var origin = new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f);
             var destRect = new Rectangle((int)screenPos.X, (int)screenPos.Y, drawW, drawH);

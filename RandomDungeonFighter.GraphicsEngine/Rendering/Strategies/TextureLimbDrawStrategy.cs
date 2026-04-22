@@ -325,15 +325,18 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
 
     public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
-        Texture2D? weaponTexture, float weaponScale)
+        Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth)
     {
         if (weaponTexture == null)
             return;
 
-        // Position the weapon extending forward from the hand.
-        // Scale the texture relative to the hand size.
-        int drawW = (int)Math.Max(weaponTexture.Width * weaponScale, 2f);
-        int drawH = (int)Math.Max(weaponTexture.Height * weaponScale, 2f);
+        // Match CharacterBodyRenderer: weapon fits within bodyPixelWidth * weaponScale
+        // (render target is 128^2; scale uniformly so the larger tex dimension hits the target).
+        var targetMax = bodyPixelWidth * weaponScale;
+        var texMax = (float)Math.Max(weaponTexture.Width, weaponTexture.Height);
+        var uniform = targetMax / Math.Max(texMax, 1f);
+        int drawW = (int)Math.Max(weaponTexture.Width * uniform, 2f);
+        int drawH = (int)Math.Max(weaponTexture.Height * uniform, 2f);
 
         var origin = new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f); // Pivot near handle
         var destRect = new Rectangle((int)screenPos.X, (int)screenPos.Y, drawW, drawH);

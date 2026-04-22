@@ -67,7 +67,8 @@ internal sealed class DungeonTileRenderer
     // ── Per-frame flags ──────────────────────────────────────────────────────
     private readonly Func<float> _getTileSize;
     private readonly Func<bool> _getUseGameGraphics;
-    private readonly Func<float> _getPlayerSizeMultiplier;
+    /// <summary>Master visual scale for all creatures (player + monsters); not used for physics.</summary>
+    private readonly Func<float> _getCreatureSpriteScale;
     private readonly Func<bool> _getShowBlood;
     private readonly Func<bool> _getShowCombatDebug;
     private readonly Func<bool> _getShowFloor;
@@ -111,7 +112,7 @@ internal sealed class DungeonTileRenderer
         Func<string, Texture2D?> tryLoadTexture,
         Func<float> getTileSize,
         Func<bool> getUseGameGraphics,
-        Func<float> getPlayerSizeMultiplier,
+        Func<float> getCreatureSpriteScale,
         Func<bool> getShowBlood,
         Func<bool> getShowCombatDebug,
         Func<bool> getShowFloor,
@@ -133,7 +134,7 @@ internal sealed class DungeonTileRenderer
         _tryLoadTexture = tryLoadTexture;
         _getTileSize = getTileSize;
         _getUseGameGraphics = getUseGameGraphics;
-        _getPlayerSizeMultiplier = getPlayerSizeMultiplier;
+        _getCreatureSpriteScale = getCreatureSpriteScale;
         _getShowBlood = getShowBlood;
         _getShowCombatDebug = getShowCombatDebug;
         _getShowFloor = getShowFloor;
@@ -826,7 +827,7 @@ internal sealed class DungeonTileRenderer
     public void DrawPlayerSprite(SpriteBatch sb, Vector2 origin)
     {
         var tileSize = _getTileSize();
-        var playerSizeMultiplier = _getPlayerSizeMultiplier();
+        var creatureScale = _getCreatureSpriteScale();
         var px = origin.X + (_getWorld().Player.X * tileSize);
         var py = origin.Y + (_getWorld().Player.Y * tileSize);
 
@@ -835,7 +836,8 @@ internal sealed class DungeonTileRenderer
         _smoothCorpseScale += (targetScale - _smoothCorpseScale) * System.Math.Clamp(lerpSpeed, 0f, 1f);
 
         var walkBob = _limbRenderer?.WalkBobScale ?? 1f;
-        var bodySize = tileSize * playerSizeMultiplier * _smoothCorpseScale * walkBob * 5f; // TEMP: large size for debug dimension inspection
+        var bodySize = CreatureSpriteSizing.PlayerLimbBodyPixelSize(
+            tileSize, creatureScale, _smoothCorpseScale, walkBob);
         var centre = new Vector2(px, py);
 
         float swingRot = 0f;
@@ -936,30 +938,7 @@ internal sealed class DungeonTileRenderer
 
         if (_weaponScaleLockedId != weaponId.Value)
         {
-            float minX = float.MaxValue, minY = float.MaxValue;
-            float maxX = float.MinValue, maxY = float.MinValue;
-            foreach (var (_, part) in weapon.Parts)
-            {
-                if (!_definitionStore.TryGetPart(part.DefinitionId, out var pDef))
-                    continue;
-                var cx = (float)part.Transform.X;
-                var cy = (float)part.Transform.Y;
-                var pw = (float)(pDef.DefaultWidth * part.Transform.ScaleX);
-                var ph = (float)(pDef.DefaultHeight * part.Transform.ScaleY);
-                var radius = MathF.Sqrt(pw * pw + ph * ph) / 2f;
-                minX = MathF.Min(minX, cx - radius);
-                minY = MathF.Min(minY, cy - radius);
-                maxX = MathF.Max(maxX, cx + radius);
-                maxY = MathF.Max(maxY, cy + radius);
-            }
-
-            if (minX < maxX && minY < maxY)
-            {
-                var boundsMax = MathF.Max(maxX - minX, maxY - minY);
-                const float ReferenceWeaponSize = 100f;
-                _weaponDisplayScale = System.Math.Clamp(boundsMax / ReferenceWeaponSize, 0.3f, 0.7f) * 5f;
-            }
-
+            _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(_definitionStore, weapon);
             _weaponScaleLockedId = weaponId.Value;
         }
 
@@ -985,17 +964,18 @@ internal sealed class DungeonTileRenderer
     public void DrawRemotePlayers(SpriteBatch sb, Vector2 origin)
     {
         var tileSize = _getTileSize();
-        var playerSizeMultiplier = _getPlayerSizeMultiplier();
+        var bodyPx = CreatureSpriteSizing.BaseBodyPixelSize(tileSize, _getCreatureSpriteScale());
+        var half = bodyPx * 0.5f;
         foreach (var player in _multiplayer.RemotePlayerStates)
         {
             if (player.PlayerId == _multiplayer.LocalPlayerId)
                 continue;
 
             var remoteRect = new Rectangle(
-                (int)(origin.X + (player.X * tileSize) - (tileSize * playerSizeMultiplier * 0.5f)),
-                (int)(origin.Y + (player.Y * tileSize) - (tileSize * playerSizeMultiplier * 0.5f)),
-                (int)(tileSize * playerSizeMultiplier),
-                (int)(tileSize * playerSizeMultiplier));
+                (int)(origin.X + (player.X * tileSize) - half),
+                (int)(origin.Y + (player.Y * tileSize) - half),
+                (int)bodyPx,
+                (int)bodyPx);
 
             if (_playerTex is not null)
                 sb.Draw(_playerTex, remoteRect, Color.LightBlue);
@@ -1016,11 +996,10 @@ internal sealed class DungeonTileRenderer
         var showBlood = _getShowBlood();
         var showCombatDebug = _getShowCombatDebug();
         var tileSize = _getTileSize();
-        var playerSizeMultiplier = _getPlayerSizeMultiplier();
 
         _monsterRenderer.ShowBlood = showBlood;
 
-        var bodySize = tileSize * playerSizeMultiplier;
+        var bodySize = CreatureSpriteSizing.BaseBodyPixelSize(tileSize, _getCreatureSpriteScale());
         var seg = _getWorld().Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
 

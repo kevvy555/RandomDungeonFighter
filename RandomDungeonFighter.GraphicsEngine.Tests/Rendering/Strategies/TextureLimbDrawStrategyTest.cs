@@ -136,8 +136,8 @@ public sealed class TextureLimbDrawStrategyTest
             return null;
         });
 
-        // 18 external parts x (limb + back), plus Head x (front, left, right), plus 6 organ paths.
-        const int expectedFirstLoadCalls = 18 * 2 + 3 + 6;
+        // 18 external parts x (limb + back), plus 6 head face paths, plus 6 organ paths.
+        const int expectedFirstLoadCalls = 18 * 2 + 6 + 6;
         Assert.That(paths.Count, Is.EqualTo(expectedFirstLoadCalls));
     }
 
@@ -294,7 +294,7 @@ public sealed class TextureLimbDrawStrategyTest
         _spriteBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         try
         {
-            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(60f, 60f), 20f, 20f, 0f, null, 1f);
+            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(60f, 60f), 20f, 20f, 0f, null, 1f, 80f);
         }
         finally
         {
@@ -310,7 +310,7 @@ public sealed class TextureLimbDrawStrategyTest
         _spriteBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         try
         {
-            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(60f, 60f), 20f, 20f, 0.2f, _weapon, 2f);
+            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(60f, 60f), 20f, 20f, 0.2f, _weapon, 0.5f, 80f);
         }
         finally
         {

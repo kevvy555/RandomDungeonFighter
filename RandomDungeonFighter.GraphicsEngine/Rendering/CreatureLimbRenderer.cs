@@ -135,6 +135,7 @@ public sealed class CreatureLimbRenderer
 
     /// <summary>
     /// Sets the held-item (weapon) texture and scale for rendering at the hand position.
+    /// <paramref name="scale"/> is relative to torso width (same as <see cref="DrawWithPose"/> weapon scale), not raw texture pixels.
     /// Pass null to clear the held item.
     /// </summary>
     public void SetHeldItemTexture(Texture2D? texture, float scale = 1f)
@@ -252,7 +253,7 @@ public sealed class CreatureLimbRenderer
     /// <param name="isDebugMode">When true, use debug (coloured shape) rendering instead of textures.</param>
     /// <param name="hiddenTypes">Set of body part types to skip drawing entirely (debug panel). Null = draw all.</param>
     /// <param name="weaponTexture">Optional held-item texture to render at hand positions.</param>
-    /// <param name="weaponScale">Scale multiplier for the held-item texture.</param>
+    /// <param name="weaponScale">Relative to torso width (see <c>ILimbDrawStrategy.DrawHeldItem</c>), not texture pixels.</param>
     public void DrawWithPose(
         SpriteBatch sb,
         Vector2 screenCentre,
@@ -336,7 +337,7 @@ public sealed class CreatureLimbRenderer
 
                 float totalRotation = facingAngle + animRotation;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                    totalRotation, effectiveWeaponTex, effectiveWeaponScale);
+                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth);
             }
         }
 

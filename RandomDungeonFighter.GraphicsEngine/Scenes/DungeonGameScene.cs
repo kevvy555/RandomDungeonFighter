@@ -188,7 +188,11 @@ public sealed partial class DungeonGameScene : BaseScene
     private const float MaxTileSize = 200f;
     private const float ZoomStep = 4f;
     private const float CameraSmoothing = 8f;
-    private float _playerSizeMultiplier = 1;
+    /// <summary>Master visual scale for creature sprites (limbs, monsters); not used for collision.</summary>
+    private float _creatureSpriteScale = 1f;
+
+    /// <summary>Player collision radius in tile units, independent of <see cref="_creatureSpriteScale"/>.</summary>
+    private const float PlayerCollisionRadiusTiles = 0.1f;
 
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
@@ -428,7 +432,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _sessionController = new GameSessionController(session, _multiplayer, _characterService,
             _injuryEffectService, _injuryDefService);
-        _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
+        _sessionController.SetCollisionRadius(PlayerCollisionRadiusTiles);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
@@ -2631,7 +2635,7 @@ public sealed partial class DungeonGameScene : BaseScene
             tryLoadTexture: TryLoadTexture,
             getTileSize: () => _tileSize,
             getUseGameGraphics: () => _renderState.Environment == ComponentRenderMode.FullGraphics,
-            getPlayerSizeMultiplier: () => _playerSizeMultiplier,
+            getCreatureSpriteScale: () => _creatureSpriteScale,
             getShowBlood: () => _renderState.Blood != ComponentRenderMode.Invisible,
             getShowCombatDebug: () => _renderState.CombatDebug != ComponentRenderMode.Invisible,
             getShowFloor: () => _renderState.ShowFloor,

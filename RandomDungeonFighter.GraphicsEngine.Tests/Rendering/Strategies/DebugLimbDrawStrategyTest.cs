@@ -198,7 +198,7 @@ public sealed class DebugLimbDrawStrategyTest
         _spriteBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         try
         {
-            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(32f, 32f), 20f, 20f, 0.3f, _weapon, 1.2f);
+            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(32f, 32f), 20f, 20f, 0.3f, _weapon, 0.5f, 64f);
         }
         finally
         {
@@ -214,7 +214,7 @@ public sealed class DebugLimbDrawStrategyTest
         _spriteBatch!.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         try
         {
-            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(32f, 32f), 20f, 24f, 0f, null, 1f);
+            strategy.DrawHeldItem(_spriteBatch, hand, new Vector2(32f, 32f), 20f, 24f, 0f, null, 1f, 64f);
         }
         finally
         {

@@ -54,8 +54,9 @@ public interface ILimbDrawStrategy
     /// <param name="pixelHeight">Height of the hand in screen pixels.</param>
     /// <param name="totalRotation">Combined rotation (facing + animation) in radians.</param>
     /// <param name="weaponTexture">The weapon's rendered texture. Null skips drawing.</param>
-    /// <param name="weaponScale">Scale multiplier for the weapon texture.</param>
+    /// <param name="weaponScale">Relative to torso: drawn max extent <c>bodyPixelWidth * weaponScale</c> (legacy body renderer contract).</param>
+    /// <param name="bodyPixelWidth">Torso width in pixels (<see cref="CreatureLimbRenderer"/> body scale).</param>
     void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
-        Texture2D? weaponTexture, float weaponScale);
+        Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth);
 }

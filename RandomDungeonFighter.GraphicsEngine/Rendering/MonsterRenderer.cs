@@ -294,6 +294,15 @@ public sealed class MonsterRenderer
         }
     }
 
+    private float GetWeaponLimbScaleForMonster(MonsterInstance monster)
+    {
+        if (_definitionStore is null || _itemStorage is null
+            || monster.MainHandItemId is not { } id)
+            return 1f;
+        var w = _itemStorage.GetItem(id);
+        return w is null ? 1f : HeldItemLimbDisplayScale.Compute(_definitionStore, w);
+    }
+
     /// <summary>
     /// Computes a grip assessment for a monster based on its equipped weapon.
     /// Returns <see langword="null"/> when the monster has no weapon or no usable hands.
@@ -349,12 +358,13 @@ public sealed class MonsterRenderer
                 pose = new AnimationPose(); // rest pose
             }
 
-            // Resolve weapon texture for held-item rendering.
+            // Resolve weapon texture for held-item rendering (scale matches player limb path).
             var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
+            var weaponScale = GetWeaponLimbScaleForMonster(monster);
 
             limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
                 monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
-                weaponTex, 0.6f);
+                weaponTex, weaponScale);
         }
         else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {
@@ -365,8 +375,9 @@ public sealed class MonsterRenderer
 
             // Resolve weapon texture from the Parts system
             var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
+            var weaponScale = GetWeaponLimbScaleForMonster(monster);
             renderer.Draw(sb, screenPos, bodySize, monster.FacingAngle,
-                weaponTex: weaponTex, weaponScale: 0.6f, swingRotation: swingRot,
+                weaponTex: weaponTex, weaponScale: weaponScale, swingRotation: swingRot,
                 fallbackPixel: _pixel);
         }
         else if (_pixel is not null)
