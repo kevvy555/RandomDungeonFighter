@@ -1,5 +1,7 @@
 <Solution>
-  <Project Path="Nez-master/Nez.Portable/Nez.csproj" />
+  <Project Path="Nez-master/Nez.Portable/Nez.csproj">
+    <Build Solution="Debug|*" Project="false" />
+  </Project>
   <Project Path="RandomDungeonFighter.Automation.Tests/RandomDungeonFighter.Automation.Tests.csproj" Id="1887604d-a78f-4f64-8fa8-599fd215702c" />
   <Project Path="RandomDungeonFighter.Automation/RandomDungeonFighter.Automation.csproj" Id="db3750ec-dcee-4208-8a14-7fa842a6e790" />
   <Project Path="RandomDungeonFighter.Common.Tests/RandomDungeonFighter.Common.Tests.csproj" Id="b046661a-0c3f-4a6e-af53-3af3b47b43f0" />
@@ -7,7 +9,9 @@
   <Project Path="RandomDungeonFighter.Core/RandomDungeonFighter.Core.csproj" Id="054601a4-5d11-464f-9192-5b8cdaf552cc" />
   <Project Path="RandomDungeonFighter.DAL.Tests/RandomDungeonFighter.DAL.Tests.csproj" />
   <Project Path="RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
-  <Project Path="RandomDungeonFighter.Desktop/RandomDungeonFighter.Desktop.csproj" Id="600e5027-bb10-492b-b9ed-835b6c37c47e" />
+  <Project Path="RandomDungeonFighter.Desktop/RandomDungeonFighter.Desktop.csproj" Id="600e5027-bb10-492b-b9ed-835b6c37c47e">
+    <Build Solution="Debug|*" Project="false" />
+  </Project>
   <Project Path="RandomDungeonFighter.ServiceLayer.Tests/RandomDungeonFighter.ServiceLayer.Tests.csproj" />
   <Project Path="RandomDungeonFighter.ServiceLayer/RandomDungeonFighter.ServiceLayer.csproj" />
 </Solution>
