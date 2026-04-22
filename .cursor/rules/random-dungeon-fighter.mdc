@@ -1,0 +1,78 @@
+---
+description: Random Dungeon Fighter — solution architecture, boundaries, coding standards, universe model, and agent workflow
+alwaysApply: true
+---
+
+# Random Dungeon Fighter — project rules
+
+## Purpose
+
+This repository uses a three-project architecture:
+
+- **GraphicsEngine** (`RandomDungeonFighter.GraphicsEngine`) — rendering, visual presentation, input-to-presentation wiring, MonoGame/Nez integration
+- **Core** (`RandomDungeonFighter.CoreGameEngine`) — gameplay logic, domain rules, state transitions, UI screen flow logic, engine-agnostic orchestration
+- **DataAccess** (`RandomDungeonFighter.DAL`) — persistence, repositories, loading, saving, definitions, configuration-backed data
+
+The architecture keeps **Core** portable so it can survive a future engine change, including a possible move to a 3D engine.
+
+## Global rules
+
+1. **Protect project boundaries**
+   - `GraphicsEngine` must not contain gameplay/domain rules.
+   - `Core` must not depend on MonoGame, Nez, or rendering-specific implementation details.
+   - `DataAccess` must not contain gameplay or rendering logic.
+
+2. **Keep Core engine-agnostic**
+   - Do not use MonoGame or Nez types in `Core`.
+   - Use Core-defined models, commands, interfaces, state objects, and domain abstractions.
+
+3. **Prefer Nez inside GraphicsEngine**
+   - In `GraphicsEngine`, use Nez patterns and features where they are a good fit.
+   - Drop to raw MonoGame only when there is a clear reason.
+
+4. **Follow SOLID and DRY**
+   - Small focused classes and methods; one clear responsibility per class.
+   - Avoid duplication; prefer composition and interfaces over brittle condition-heavy code.
+
+5. **Write production-ready code**
+   - No pseudo-code, placeholders, TODO-only implementations, or half-finished flows unless explicitly requested.
+   - Complete related interfaces, registrations, mappings, validation, and wiring.
+
+6. **Keep code readable and testable**
+   - Intention-revealing names; guard clauses over deep nesting; inject dependencies.
+   - Avoid hidden global state and static mutable state.
+
+7. **Handle errors and edge cases explicitly**
+   - Validate inputs and assumptions at the correct boundary; do not swallow exceptions.
+   - Consider nullability, invalid ranges, lifecycle timing, missing assets, and persistence failures.
+
+8. **Follow existing project conventions**
+   - Match naming, folder layout, DI style, async patterns, logging, and coding conventions already in the repo.
+   - Reuse established patterns before introducing new ones.
+
+9. **UI text**
+   - Never use non-ASCII characters when outputting text on a user interface.
+
+10. **Specification / planning docs**
+    - When starting analysis on a new feature or system refinement, create a folder under `RandomDungeonFighter.Specification/` for all documents for that effort. Match the parent folder naming used by nearby work (`Planning And Implmentation/` or `Planning And Implementation/`).
+
+11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
+
+12. Always write a unit test when we add new code. Always write new or modify existing unit test swhen we change existing code. 
+
+## How the agent should work
+
+When implementing a change:
+
+1. Identify which project the change belongs to.
+2. Preserve separation between rendering, game logic, and persistence.
+3. Keep `Core` independent from MonoGame and Nez.
+4. Prefer Nez-based solutions inside `GraphicsEngine` where appropriate.
+5. Identify all impacted files and complete the change end-to-end.
+6. Avoid hacks, shortcuts, and one-off fixes that damage future portability.
+
+## Principles
+
+Prefer: clarity over cleverness; explicitness over hidden behavior; composition over duplication; maintainability over short-term speed; engine-independent Core logic over convenience-based coupling.
+
+

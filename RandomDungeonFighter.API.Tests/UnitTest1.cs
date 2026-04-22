@@ -1,4 +1,4 @@
-﻿namespace RandomDungeonFighter.API.Tests
+namespace RandomDungeonFighter.API.Tests
 {
     public class Tests
     {

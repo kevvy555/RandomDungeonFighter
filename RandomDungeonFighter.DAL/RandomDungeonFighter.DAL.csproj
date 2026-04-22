@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
+    <ProjectReference Include="..\RandomDungeonFighter.CoreGameEngine\RandomDungeonFighter.CoreGameEngine.csproj" />
   </ItemGroup>
 
 </Project>

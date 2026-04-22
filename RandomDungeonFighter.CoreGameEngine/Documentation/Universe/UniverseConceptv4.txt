@@ -1,0 +1,375 @@
+================================================================================
+UNIVERSE ARCHITECTURE — REQUIREMENTS SPECIFICATION v4
+================================================================================
+
+
+1. OBJECTIVE
+--------------------------------------------------------------------------------
+
+Redesign the current game architecture to ensure it is future-proof and
+extensible, enabling reuse of the core spatial system across future games
+and supporting large-scale world expansion.
+
+The architecture must:
+  - Enable expansion beyond a single dungeon.
+  - Support multiple celestial bodies (planets, moons, asteroids, etc.).
+  - Support universe-scale traversal.
+  - Avoid structural limitations that restrict future growth.
+  - Focus on architectural capability rather than immediate feature delivery.
+
+For the immediate phase, the dungeon game will remain limited to a single
+celestial body. All architectural decisions must support future expansion
+without rework.
+
+
+2. CURRENT STATE
+--------------------------------------------------------------------------------
+
+  - The game consists of a single dungeon instance.
+  - The dungeon is mapped using X, Y coordinates with a Z-axis layer system.
+  - All gameplay is confined to this single dungeon instance.
+  - Key types: DungeonSession, DungeonWorld, DungeonDensityMap, DungeonMap,
+    DungeonTileLayer, CharacterEntity, GameSessionController.
+  - Generation is seed-based via DungeonDensityGenerator.
+  - The graphics layer (GraphicsEngine) directly references DungeonWorld and
+    DungeonSession for rendering.
+  - MultiplayerManager syncs player positions via TCP, currently scoped to a
+    single dungeon.
+  - WorldObjectBase carries X, Y, Z plus presentation properties.
+  - CharacterEntity carries only X, Y with no segment awareness.
+
+
+3. SPATIAL MODEL (Core Principle)
+--------------------------------------------------------------------------------
+
+The universe is a single sparse 3D grid of uniformly-sized segments.
+
+3.1  There is ONE segment grid for the entire universe. There are no nested
+     or per-level grids.
+3.2  A segment is the atomic spatial unit. Every location in the universe
+     is addressable as a segment coordinate plus a local position within
+     that segment.
+3.3  The grid is sparse. Only segments that have been explored, generated,
+     or are adjacent to active segments need to exist in memory.
+3.4  Segment coordinates use long integers to provide an effectively
+     unlimited address space.
+
+
+4. REGION SYSTEM (Universal Grouping Model)
+--------------------------------------------------------------------------------
+
+Regions are the universal mechanism for grouping segments at any scale.
+The spatial engine treats all regions identically regardless of scale.
+
+4.1  A region is a named, typed, bounded group of segment coordinates.
+4.2  Regions are arbitrarily nestable. A region may contain child regions
+     to any depth. There is no fixed hierarchy depth.
+4.3  A segment may belong to multiple regions simultaneously, resolved as
+     a stack from most specific (innermost) to least specific (outermost).
+     Example: a segment may be in (Dungeon, Kingdom, CelestialBody,
+     SolarSystem, Galaxy) all at once.
+4.4  Each region has:
+       - A unique identity.
+       - A type classification (see Section 5).
+       - A bounding definition (the set of segment coordinates it claims).
+       - A derived seed for procedural generation.
+       - A parent region reference (null for the top-level universe).
+       - Metadata (name, properties, etc.).
+4.5  The spatial engine is region-type-agnostic. It manages regions as a
+     general-purpose structure. Gameplay meaning is assigned by content
+     providers and event subscribers, not by the engine.
+4.6  Segments outside all child regions but inside a parent region belong
+     to the parent region's unclassified space (e.g. interplanetary
+     space within a solar system, wilderness within a kingdom).
+
+
+5. REGION TYPES
+--------------------------------------------------------------------------------
+
+Region types classify what a region represents. They are extensible and
+not hardcoded into the spatial engine.
+
+5.1  Predefined cosmic region types:
+       - Galaxy
+       - SolarSystem
+       - CelestialBody (with sub-classification: Planet, Moon, Asteroid,
+         Star, Station, etc.)
+
+5.2  Predefined terrain region types:
+       - Kingdom, Territory, or equivalent political/geographic groupings.
+       - Dungeon, Forest, Beach, City, Sea, Mountain, Cave, etc.
+
+5.3  Region types must be extensible. Future games may define new types
+     without modifying the spatial engine.
+
+5.4  The region type determines:
+       - Which content provider generates segments within the region.
+       - Which gameplay rules apply.
+       - Which visual presentation is used.
+
+5.5  The spatial engine does not interpret region types. It stores and
+     resolves them. Interpretation is the responsibility of content
+     providers and gameplay layers.
+
+
+6. SEGMENT ARCHITECTURE
+--------------------------------------------------------------------------------
+
+6.1  All segments in the universe are the same dimensions (uniform size).
+6.2  Segment size is configurable within the core engine but fixed at
+     runtime. There will be one optimal value determined through tuning.
+6.3  Segments must exist in one of the following states:
+       Stub       - Metadata and seed only. No terrain in memory.
+       Generated  - Terrain and tile data exist in memory.
+       Active     - Currently simulated and rendered.
+       Suspended  - In memory but not simulated. May be evicted.
+6.4  State transitions must be managed by a central Spatial Manager.
+6.5  Segment content generation must be delegated through a provider
+     interface (ISegmentContentProvider). The provider is selected based
+     on the most specific region the segment coordinate falls within.
+6.6  The system must support a configurable maximum number of generated
+     segments in memory. When exceeded, the least-recently-accessed
+     suspended segments shall be serialised to storage (if modified)
+     and evicted.
+
+
+7. COORDINATE SYSTEM
+--------------------------------------------------------------------------------
+
+7.1  A universal coordinate must consist of:
+       Segment Address  - (long SegX, long SegY, long SegZ)
+       Local Position   - (float X, float Y, float Z) within the segment
+7.2  This is the ONLY coordinate system. There are no per-region or
+     per-level coordinates.
+7.3  All spatial queries must be expressible in these terms.
+7.4  Entities must carry a full SpatialCoordinate so their position is
+     unambiguous anywhere in the universe.
+7.5  The region stack an entity belongs to is resolved by checking which
+     bounding regions contain its segment address. This is a metadata
+     lookup, not a coordinate transformation.
+
+
+8. SEGMENT TRANSITIONS
+--------------------------------------------------------------------------------
+
+8.1  When a player moves beyond the bounds of the current segment, the
+     adjacent segment becomes the active segment.
+8.2  Transitions must be seamless. The player must not perceive a boundary
+     between segments. Adjacent segments must share compatible border
+     geometry (stitched edges).
+8.3  The Spatial Manager must resolve the target segment and translate the
+     entity's local position into the new segment's local coordinate
+     space.
+8.4  Neighbour resolution must be O(1) — trivial arithmetic on the
+     segment address (add/subtract 1 on the relevant axis).
+8.5  Vertical transitions (Z-axis) follow the same tile-by-tile movement
+     model as horizontal transitions. Whether walking or flying, the
+     player moves through segments one tile at a time in all three axes.
+
+
+9. REGION BOUNDARY CROSSINGS
+--------------------------------------------------------------------------------
+
+9.1  When a player's segment address moves from one region to another,
+     the Spatial Manager must emit a boundary crossing event.
+9.2  Boundary crossing events work identically at every scale. Walking
+     from a Dungeon region into a Forest region fires the same event
+     type as flying from a CelestialBody region into SolarSystem space.
+     The spatial engine makes no distinction.
+9.3  Gameplay and rendering layers subscribe to boundary crossing events
+     to change:
+       - Content provider (dungeon tiles vs forest terrain vs starfield).
+       - Movement mode (walking vs flying).
+       - Visual presentation.
+       - Physics rules or speed settings.
+       - Audio, ambient effects, etc.
+9.4  The system must resolve region membership from most specific to
+     least specific. When a segment is in multiple nested regions, the
+     innermost region takes priority for content provider selection.
+9.5  A single segment transition may produce multiple boundary crossing
+     events if the player crosses several region boundaries at once
+     (e.g. leaving a Dungeon, a Kingdom, and a CelestialBody in one
+     step at a corner boundary).
+
+
+10. SEED DETERMINISM
+--------------------------------------------------------------------------------
+
+10.1 The entire universe must be reproducible from a single master seed.
+10.2 Child seeds must be derived hierarchically through the region tree:
+       Master Seed -> Region Seed -> Child Region Seed -> Segment Seed
+10.3 Any segment must be independently reproducible given its segment
+     address and the master seed, without generating sibling segments.
+10.4 The universe must be shareable by exchanging only the master seed.
+
+
+11. CONTINUITY OF EXPERIENCE
+--------------------------------------------------------------------------------
+
+11.1 All traversal between segments and across region boundaries must
+     preserve a continuous gameplay experience.
+11.2 No immersion-breaking hard scene swaps.
+11.3 No non-diegetic transitions unless intentionally designed.
+11.4 Spatial movement must feel coherent and uninterrupted.
+11.5 The player always moves segment-to-segment. Region changes are
+     perceived through content and presentation changes, not spatial
+     engine transitions.
+
+
+12. CONTENT DENSITY VARIABILITY
+--------------------------------------------------------------------------------
+
+12.1 Different regions must support significantly different content
+     densities while remaining structurally compatible.
+12.2 Examples:
+       - Dense dungeon environments within a Dungeon region.
+       - Lush terrain within a Forest region.
+       - Urban structures within a City region.
+       - Sparse deep-space segments in interstellar regions.
+       - Asteroid fields with moderate density.
+12.3 All segments have the same structural dimensions. Density variation
+     is achieved through the content provider, not segment structure.
+12.4 Transit-only segments (e.g. deep space fly-through) may generate
+     trivially lightweight content or remain as Stubs until the player
+     stops within them.
+
+
+13. PERSISTENT MODIFICATION
+--------------------------------------------------------------------------------
+
+13.1 When a player modifies a segment (e.g. destroys a wall), that change
+     must persist permanently. Returning to the segment must reflect all
+     prior modifications.
+13.2 Modified segments must be serialisable and restorable from storage.
+13.3 Unmodified segments must be regenerable from their derived seed alone
+     (no storage required).
+13.4 The persistence layer must support differential storage: only modified
+     segments are saved; unmodified segments are regenerated on demand.
+13.5 The architecture must allow persistent modification at any level
+     (segment content, region metadata, region boundaries, etc.).
+
+
+14. GENRE-AGNOSTIC SPATIAL MODEL
+--------------------------------------------------------------------------------
+
+14.1 The spatial architecture (flat grid, segments, region system) must
+     not be tightly coupled to dungeon-specific mechanics.
+14.2 The spatial model must be reusable across future games.
+14.3 Dungeon generation, tile types, and combat mechanics must be
+     implementable as content providers and gameplay layers on top of
+     the spatial model.
+14.4 WorldObjectBase and CharacterEntity may be redesigned as needed to
+     align with the universal spatial model. No legacy constraints apply.
+
+
+15. SPATIAL MANAGER EVENTS
+--------------------------------------------------------------------------------
+
+15.1 The Spatial Manager must emit events for:
+       - Segment state changes (Stub -> Generated -> Active -> Suspended).
+       - Entity entering or leaving a segment.
+       - Region boundary crossings at any scale (entering/leaving any
+         region type: Dungeon, Forest, Kingdom, CelestialBody,
+         SolarSystem, Galaxy, etc.).
+15.2 The graphics engine must subscribe to these events rather than
+     polling.
+15.3 This ensures the separation of concerns mandated by the project
+     guidelines (graphics rendering stays in the GraphicsEngine project).
+
+
+16. MULTIPLAYER
+--------------------------------------------------------------------------------
+
+16.1 Multiple players must be able to occupy different segments
+     simultaneously within the same universe.
+16.2 The MultiplayerManager must become segment-aware: player position
+     updates must include the player's current SpatialCoordinate
+     (segment address + local position).
+16.3 Segment state management must remain authoritative on the host.
+     Clients receive segment data relevant to their current position.
+16.4 Full multiplayer segment synchronisation is not required in the
+     immediate phase, but the data model must not prevent it.
+
+
+17. SEGMENT LIFECYCLE MANAGEMENT
+--------------------------------------------------------------------------------
+
+17.1 The Spatial Manager must manage segment lifecycle transitions:
+       Stub -> Generated    : When a player approaches or enters.
+       Generated -> Active  : When the segment becomes the player's
+                              current segment.
+       Active -> Suspended  : When the player leaves but it remains
+                              in memory.
+       Suspended -> Stub    : When the memory budget is exceeded and
+                              the segment is evicted (serialised if
+                              modified).
+17.2 Pre-loading of adjacent segments should occur to support seamless
+     transitions (generating neighbours while the player is still in
+     the current segment).
+
+
+18. SEGMENT EDGE STITCHING
+--------------------------------------------------------------------------------
+
+18.1 Adjacent segments must produce compatible border geometry so that
+     terrain aligns seamlessly at shared edges.
+18.2 The content provider must accept boundary constraints from
+     neighbouring segments when generating terrain near edges.
+18.3 The specific stitching algorithm is implementation-defined but the
+     provider interface must support passing border data.
+
+
+19. TRAVEL SPEED
+--------------------------------------------------------------------------------
+
+19.1 The movement system must support variable speed depending on context
+     (walking on a planet surface, flying a ship through space, etc.).
+19.2 At high speeds, the player may traverse many segments per tick. The
+     spatial engine must handle multi-segment movement without requiring
+     every intermediate segment to be fully generated.
+19.3 Speed changes are driven by gameplay mechanics (e.g. entering a ship)
+     and triggered via region boundary events or player actions, not by
+     the spatial engine itself.
+
+
+20. SUB-SEGMENT SPATIAL AWARENESS (Zones)
+--------------------------------------------------------------------------------
+
+20.1 The architecture must not prevent content providers from defining
+     named, typed, bounded areas within a segment (e.g. rooms, corridors,
+     chambers, clearings, market squares).
+20.2 This capability is a content-layer concern, not a spatial engine
+     concern. Zones exist within an ISegmentContent implementation,
+     not within the Spatial Manager or region system.
+20.3 Zones should follow the same conceptual pattern as regions:
+       - Named and typed (Room, Corridor, Chamber, etc.).
+       - Bounded (defined by tile coordinates within the segment).
+       - Nestable (a wing of rooms within a larger hall).
+       - Event-capable (crossing a zone boundary emits an event that
+         gameplay layers can subscribe to).
+20.4 Zone boundaries operate on tile coordinates within a segment, not
+     on segment coordinates within the universe. The spatial engine has
+     no knowledge of zones.
+20.5 Zone data is produced by content providers. For example, the dungeon
+     generator already creates rooms and corridors; preserving that data
+     as zone definitions is a content-provider enhancement.
+20.6 Zone implementation is not required in the immediate phase. This
+     section reserves the design space to ensure no architectural
+     decisions prevent future implementation.
+
+
+21. IMMEDIATE SCOPE LIMITATION
+--------------------------------------------------------------------------------
+
+21.1 For the current development phase:
+       - The universe contains one galaxy region, one solar system region,
+         one celestial body region (the dungeon planet).
+       - The celestial body contains one terrain region of type Dungeon.
+       - The dungeon region contains one active segment (the current
+         dungeon).
+       - All space outside the celestial body region is not yet populated.
+21.2 The implementation must operate within the scalable architecture.
+21.3 No structural decisions may prevent later activation of multi-region,
+     multi-body, or universe-scale features.
+21.4 Existing DungeonSession and GameSessionController must be adapted to
+     operate through the new spatial abstractions, not bypassing them.

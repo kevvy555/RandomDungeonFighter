@@ -1,0 +1,827 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Nez;
+using RandomDungeonFighter.CoreGameEngine.Commands;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Facade;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.DAL.Storage;
+using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
+using RandomDungeonFighter.GraphicsEngine.Services;
+
+namespace RandomDungeonFighter.GraphicsEngine
+{
+    public class Game1 : Core
+    {
+        // Services
+        private StubPartDefinitionService _partService;
+        private TemplateStorageService _templateStorage;
+        private IDefinitionStore _definitionStore;
+        
+        // Core item assembly services
+        private IItemAssemblyService _assemblyService;
+        private IAssemblyQueryService _queryService;
+        private IValidationService _validationService;
+        private IMaterialAggregationService _materialAggregationService;
+        private IDerivedStatsService _derivedStatsService;
+        private IPartFabricationService _fabricationService;
+        private IAssemblyAnalysisService _analysisService;
+        private SnapBuilderFacade _snapFacade;
+        
+        // Processing service
+        private IStage1ProcessingService _processingService;
+
+        // Character services
+        private DesktopStorageClient _desktopStorage;
+        private ICharacterStore _characterStore;
+        private CharacterService _characterService;
+
+        // Species definitions (shared across character creation and dungeon)
+        private SpeciesDefinitionStore _speciesStore;
+
+        // Save system
+        private GameSaveService _saveService;
+        private GameDefinitionsStorage _definitionsStorage;
+        private GameDefinitionsDocument _definitionsDocument;
+
+        // Audio settings (cached for quick access; persisted via DesktopStorageClient)
+        private GameSettings _gameSettings = new();
+
+        // Multiplayer
+        private MultiplayerManager _multiplayer;
+
+        // Fullscreen toggle state
+        private bool _isFullscreenBorderless;
+        private int _windowedWidth = 2560;
+        private int _windowedHeight = 1440;
+        private KeyboardState _previousKeyboardState;
+
+        public Game1() : base(
+            width: 2560,
+            height: 1440,
+            isFullScreen: false,
+            windowTitle: "Random Dungeon Fighter",
+            contentDirectory: "Content"
+        )
+        {
+        }
+
+        protected override void Initialize()
+        {
+            base.Initialize();
+
+            // Disable Nez's built-in "Escape quits the game" so we can use Esc for our own pause/save screen
+            ExitOnEscapeKeypress = false;
+
+            // Set point filtering to prevent texture bleeding in sprite atlas
+            GraphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
+
+            // Initialize services
+            System.Diagnostics.Debug.WriteLine("Game1.Initialize(): Starting service initialization...");
+            try
+            {
+                _partService = new StubPartDefinitionService();
+                _templateStorage = new TemplateStorageService();
+
+                // Load game definitions from JSON (seed on first run, or re-seed if stale)
+                _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
+                _definitionsDocument = _definitionsStorage.Load();
+                var seedDoc = GameDataSeeder.CreateSeedDocument();
+                if (_definitionsDocument.Materials.Count == 0
+                    || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0)
+                    || _definitionsDocument.Recipes.Count < seedDoc.Recipes.Count
+                    || _definitionsDocument.Materials.Count < seedDoc.Materials.Count
+                    || !_definitionsDocument.Materials.Exists(m => m.Category == MaterialCategory.RefinedMetal))
+                {
+                    _definitionsDocument = seedDoc;
+                    _definitionsStorage.Save(_definitionsDocument);
+                }
+                _definitionStore = new GameDefinitionStore(_definitionsDocument, _partService);
+
+                // Seed species definitions (shared for character creation and dungeon scenes)
+                _speciesStore = new SpeciesDefinitionStore();
+                InitialSpeciesData.SeedAll(_speciesStore);
+
+                // Initialize Core services
+                _assemblyService = new ItemAssemblyService();
+                _queryService = new AssemblyQueryService();
+                _validationService = new ValidationService();
+                _materialAggregationService = new MaterialAggregationService();
+                _derivedStatsService = new DerivedStatsService(_materialAggregationService);
+                _snapFacade = new SnapBuilderFacade(_queryService, _assemblyService, _validationService, _derivedStatsService);
+                _fabricationService = new PartFabricationService(_validationService);
+                _analysisService = new AssemblyAnalysisService(_materialAggregationService);
+                
+                // Initialize processing service
+                _processingService = new Stage1ProcessingService();
+
+                // Initialize character services (includes item storage)
+                _desktopStorage = new DesktopStorageClient();
+                _characterStore = new LocalCharacterStore(_desktopStorage);
+                var itemStore = new LocalItemStore(_desktopStorage);
+                var itemStorage = new ItemStorageService(itemStore);
+                _characterService = new CharacterService(_characterStore, itemStorage);
+                _multiplayer = new MultiplayerManager();
+                _saveService = new GameSaveService(
+                    _characterService,
+                    _definitionsStorage,
+                    _definitionsDocument,
+                    saveSaveGame: (doc, ct) => _desktopStorage.SaveSaveGameAsync(doc, ct),
+                    saveSessionDocument: (doc, ct) => _desktopStorage.SaveSessionSaveAsync(doc, ct),
+                    saveWorldDocument: (doc, ct) => _desktopStorage.SaveWorldSaveAsync(doc, ct));
+
+                // Load persisted items
+                _ = itemStorage.LoadAsync();
+
+                // Restore the persisted current-character selection
+                _ = _characterService.RestoreCurrentCharacterAsync();
+
+                // Load persisted game settings (audio volumes, etc.)
+                _ = LoadGameSettingsAsync();
+
+                System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Game1.Initialize(): FAILED to initialize services!");
+                System.Diagnostics.Debug.WriteLine($"Exception: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Stack trace: {ex.StackTrace}");
+            }
+
+            Window.AllowUserResizing = true;
+            IsMouseVisible = true;
+            GoToMainMenu();
+        }
+
+        private void GoToMainMenu()
+        {
+            var hasSaveGame = _desktopStorage.SplitSaveGameExists() || _desktopStorage.SaveGameExists();
+            Scene = new MainMenuScene(
+                hasSaveGame: hasSaveGame,
+                continueGame: OnContinueGame,
+                startSinglePlayer: OnStartSinglePlayer,
+                startMultiplayer: OnStartMultiplayer,
+                createSelectCharacter: OnCreateSelectCharacter,
+                openSettings: OnOpenSettings,
+                openControlTesting: OnOpenControlTesting,
+                quit: Exit,
+                openArena: GoToArenaSetup
+            );
+        }
+
+        private void GoToArenaSetup()
+        {
+            Scene = new ArenaSetupScene(
+                onFight: config => GoToArenaFight(config),
+                onCancel: GoToMainMenu,
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService);
+        }
+
+        private void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)
+        {
+            var scene = DungeonGameScene.CreateForArena(
+                config,
+                _characterService,
+                _definitionStore,
+                _derivedStatsService,
+                _gameSettings,
+                onReturnToSetup: GoToArenaSetup,
+                onBackToMenu: GoToMainMenu);
+
+            Scene = scene;
+        }
+
+        protected override void Update(GameTime gameTime)
+        {
+            base.Update(gameTime);
+
+            var currentKeyboard = Keyboard.GetState();
+
+            if (currentKeyboard.IsKeyDown(Keys.F11) && !_previousKeyboardState.IsKeyDown(Keys.F11))
+            {
+                ToggleBorderlessFullscreen();
+            }
+
+            _previousKeyboardState = currentKeyboard;
+        }
+
+        private void ToggleBorderlessFullscreen()
+        {
+            SetBorderlessFullscreen(!_isFullscreenBorderless);
+        }
+
+        private void SetBorderlessFullscreen(bool fullscreen)
+        {
+            if (_isFullscreenBorderless == fullscreen) return;
+            _isFullscreenBorderless = fullscreen;
+
+            try
+            {
+                if (fullscreen)
+                {
+                    _windowedWidth = Screen.Width;
+                    _windowedHeight = Screen.Height;
+
+                    var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                    Screen.SetSize(displayMode.Width, displayMode.Height);
+                    Window.IsBorderless = true;
+                    Window.Position = Point.Zero;
+                }
+                else
+                {
+                    Window.IsBorderless = false;
+                    Screen.SetSize(_windowedWidth, _windowedHeight);
+
+                    var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                    Window.Position = new Point(
+                        (displayMode.Width - _windowedWidth) / 2,
+                        (displayMode.Height - _windowedHeight) / 2);
+                }
+            }
+            catch (Exception ex)
+            {
+                _isFullscreenBorderless = !fullscreen;
+                System.Diagnostics.Debug.WriteLine($"SetBorderlessFullscreen failed: {ex.Message}");
+            }
+        }
+
+        // ── Game settings persistence ───────────────────────────────────
+
+        private async Task LoadGameSettingsAsync()
+        {
+            try
+            {
+                _gameSettings = await _desktopStorage.LoadSettingsAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load settings: {ex.Message}");
+                _gameSettings = new GameSettings();
+            }
+        }
+
+        private async void SaveGameSettingsAsync()
+        {
+            try
+            {
+                await _desktopStorage.SaveSettingsAsync(_gameSettings).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to save settings: {ex.Message}");
+            }
+        }
+
+        private void SetWindowedResolution(int width, int height)
+        {
+            _windowedWidth = width;
+            _windowedHeight = height;
+
+            if (_isFullscreenBorderless) return;
+
+            try
+            {
+                Screen.SetSize(width, height);
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                Window.Position = new Point(
+                    (displayMode.Width - width) / 2,
+                    (displayMode.Height - height) / 2);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SetWindowedResolution failed: {ex.Message}");
+            }
+        }
+
+        private async void OnContinueGame()
+        {
+            System.Diagnostics.Debug.WriteLine("Continue clicked - loading save game...");
+            try
+            {
+                GameSession session;
+                EntityId characterId;
+
+                if (_desktopStorage.SplitSaveGameExists())
+                {
+                    // Preferred: split-file load
+                    var sessionDoc = await _desktopStorage.LoadSessionSaveAsync();
+                    var worldDoc = await _desktopStorage.LoadWorldSaveAsync();
+                    if (sessionDoc is null || worldDoc is null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("Split save files missing or corrupt.");
+                        return;
+                    }
+
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc);
+                    GameSessionStore.Current = session;
+                    characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
+
+                    _saveService.RestoreGameTime(sessionDoc);
+                }
+                else
+                {
+                    // Legacy: single-file load
+                    var saveDoc = await _desktopStorage.LoadSaveGameAsync();
+                    if (saveDoc is null)
+                    {
+                        System.Diagnostics.Debug.WriteLine("No save game found.");
+                        return;
+                    }
+
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc);
+                    GameSessionStore.Current = session;
+                    characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
+
+                    _saveService.RestoreGameTime(saveDoc);
+                }
+
+                // Ensure items are loaded and character is resolved
+                await _characterService.ItemStorage.LoadAsync();
+                var all = await _characterService.GetAllAsync();
+                var character = all.FirstOrDefault(c => c.Id == characterId);
+                if (character != null)
+                    _characterService.SetCurrentCharacter(character);
+
+                Scene = new DungeonGameScene(
+                    characterService: _characterService,
+                    multiplayer: _multiplayer,
+                    backToDungeonGen: GoToMainMenu,
+                    definitionStore: _definitionStore,
+                    derivedStatsService: _derivedStatsService,
+                    onOpenCrafting: () => GoToCraftingFromGame(characterId),
+                    onOpenSaveGame: () => GoToSaveGameScene(characterId),
+                    audioSettings: _gameSettings);
+
+                System.Diagnostics.Debug.WriteLine("Save game loaded successfully!");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to load save game: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Stack: {ex.StackTrace}");
+            }
+        }
+
+        private void OnStartSinglePlayer()
+        {
+            System.Diagnostics.Debug.WriteLine("Single Player clicked - opening dungeon generation");
+
+            var currentCharacter = _characterService.GetCurrentCharacter();
+            var characterId = currentCharacter?.Id ?? CoreGameEngine.Items.Common.EntityId.New();
+
+            GoToDungeonGeneration(characterId);
+        }
+
+        private void OnStartMultiplayer()
+        {
+            System.Diagnostics.Debug.WriteLine("Multiplayer clicked - opening lobby");
+
+            Scene = new MultiplayerLobbyScene(
+                characterStore: _characterStore,
+                multiplayer: _multiplayer,
+                startDungeonGeneration: GoToDungeonGeneration,
+                onCancel: GoToMainMenu);
+        }
+
+        private void GoToDungeonGeneration(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            Scene = new DungeonGenerationScene(
+                characterId: characterId,
+                onComplete: () => GoToDungeonGame(characterId),
+                onCancel: GoToMainMenu,
+                onExplore3D: LaunchStride3D);
+        }
+
+        private async void GoToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            // Ensure items are fully loaded before entering the dungeon so that
+            // Equipment.GetSlot(MainHand) can resolve to an actual ItemInstance.
+            await _characterService.ItemStorage.LoadAsync();
+
+            // Always reload the character from the persistent store so that any equipment
+            // changes made in the character screen are reflected in the dungeon session.
+            // (The in-memory _currentCharacter may be stale if equip happened after last load.)
+            var all = await _characterService.GetAllAsync();
+            var character = all.FirstOrDefault(c => c.Id == characterId);
+            if (character != null)
+            {
+                _characterService.SetCurrentCharacter(character);
+                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId}), MainHand={character.MainHandItemId}");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Character {characterId} not found in store – proceeding without setting current.");
+            }
+
+            Scene = new DungeonGameScene(
+                characterService: _characterService,
+                multiplayer: _multiplayer,
+                backToDungeonGen: GoToMainMenu,
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService,
+                onOpenCrafting: () => GoToCraftingFromGame(characterId),
+                onOpenSaveGame: () => GoToSaveGameScene(characterId),
+                audioSettings: _gameSettings);
+        }
+
+        private void LaunchStride3D(SessionConfig config)
+        {
+            try
+            {
+                var exePath = FindStrideExe();
+                if (exePath == null)
+                {
+                    var searchRoot = FindSolutionRoot(AppContext.BaseDirectory) ?? AppContext.BaseDirectory;
+                    System.Console.Error.WriteLine($"[Explore 3D] Stride exe not found. Searched under: {searchRoot}");
+                    System.Console.Error.WriteLine($"[Explore 3D] Expected: ThirdPersonPlatformer\\ThirdPersonPlatformer.Windows\\bin\\Debug\\net10.0-windows\\ThirdPersonPlatformer.Windows.exe");
+                    Nez.Debug.Error("Explore 3D: Stride exe not found — build ThirdPersonPlatformer.Windows first (see console for details).");
+                    return;
+                }
+
+                System.Console.WriteLine($"[Explore 3D] Launching: {exePath}");
+
+                var tempFile = Path.Combine(Path.GetTempPath(), $"rdf_stride_{Environment.TickCount}.json");
+                File.WriteAllText(tempFile, SessionConfigSerializer.ToJson(config));
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exePath)
+                {
+                    Arguments = $"--config \"{tempFile}\"",
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(exePath)!
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Console.Error.WriteLine($"[Explore 3D] Launch failed: {ex}");
+                Nez.Debug.Error($"Explore 3D launch failed: {ex.Message}");
+            }
+        }
+
+        private static string? FindStrideExe()
+        {
+            return "C:\\Users\\Kevin\\source\\repos\\RandomDungeonFighter2\\ThirdPersonPlatformer\\Bin\\Windows\\Debug\\win-x64\\ThirdPersonPlatformer.Windows.exe";
+
+            //var root = FindSolutionRoot(AppContext.BaseDirectory);
+            //if (root == null) return null;
+
+            //foreach (var cfg in new[] { "Debug", "Release" })
+            //{
+            //    foreach (var rid in new[] { "win-x64", "win-x86", "win" })
+            //    {
+            //        // Stride Game Studio output path
+            //        var stridePath = Path.Combine(root,
+            //            "ThirdPersonPlatformer", "Bin", "Windows", cfg, rid,
+            //            "ThirdPersonPlatformer.Windows.exe");
+            //        if (File.Exists(stridePath)) return stridePath;
+
+            //        // Standard .NET output path (fallback)
+            //        var dotnetPath = Path.Combine(root,
+            //            "ThirdPersonPlatformer", "ThirdPersonPlatformer.Windows",
+            //            "bin", cfg, "net10.0-windows",
+            //            "ThirdPersonPlatformer.Windows.exe");
+            //        if (File.Exists(dotnetPath)) return dotnetPath;
+            //    }
+            //}
+            //return null;
+        }
+
+        private static string? FindSolutionRoot(string startDir)
+        {
+            var dir = new DirectoryInfo(startDir);
+            while (dir != null)
+            {
+                if (dir.GetFiles("*.sln").Length > 0) return dir.FullName;
+                dir = dir.Parent;
+            }
+            return null;
+        }
+
+        private void OnCreateSelectCharacter()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Character Creation & Selection");
+            Scene = new CharacterCreationAndSelection(
+                characterStore: _characterStore,
+                characterService: _characterService,
+                definitionStore: _definitionStore,
+                speciesStore: _speciesStore,
+                onBack: GoToMainMenu
+            );
+        }
+
+        private async Task<bool> OnSaveGame()
+        {
+            System.Diagnostics.Debug.WriteLine("Save Game clicked");
+            var session = GameSessionStore.Current;
+            var result = await _saveService.SaveAllAsync(session);
+            if (result.Success)
+                System.Diagnostics.Debug.WriteLine("Game saved successfully!");
+            else
+                System.Diagnostics.Debug.WriteLine($"Save completed with errors: {string.Join("; ", result.Errors)}");
+            return result.Success;
+        }
+
+        private void GoToSaveGameScene(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            Scene = new SaveGameScene(
+                onSave: OnSaveGame,
+                onBack: () => GoToDungeonGame(characterId));
+        }
+
+        private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Crafting Hub from gameplay");
+            // All sub-scene "Back" buttons must return to this hub (which itself goes back to the dungeon),
+            // not the main-menu-targeted GoToCraftingHub().
+            void BackToThisHub() => GoToCraftingFromGame(characterId);
+
+            Scene = new CraftingHubScene(
+                onCreateNewItem: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Create New Item clicked (from game)");
+                    Scene = new AssemblyCanvasScene(
+                        partService: _partService,
+                        definitionStore: _definitionStore,
+                        assemblyService: _assemblyService,
+                        queryService: _queryService,
+                        snapFacade: _snapFacade,
+                        validationService: _validationService,
+                        fabricationService: _fabricationService,
+                        analysisService: _analysisService,
+                        initialPart: null,
+                        character: _characterService.GetCurrentCharacter(),
+                        onItemComplete: OnItemComplete,
+                        onBack: BackToThisHub);
+                },
+                onBrowseTemplates: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Browse Templates clicked (from game)");
+                    Scene = new TemplateBrowserScene(
+                        templateStorage: _templateStorage,
+                        onTemplateSelected: t => { System.Diagnostics.Debug.WriteLine($"Template selected: {t.Name}"); BackToThisHub(); },
+                        onBack: BackToThisHub);
+                },
+                onManageMaterials: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Manage Materials clicked (from game)");
+                    var scrapList = GameSessionStore.Current?.SphereDigStates.Values
+                        .SelectMany(s => s.PlacedObjects)
+                        .Where(p => p.IsScrap && p.IsActive)
+                        .ToList();
+                    Scene = new ProcessingScene(
+                        onBack: BackToThisHub,
+                        defs: _definitionStore,
+                        processingService: _processingService,
+                        character: _characterService.GetCurrentCharacter(),
+                        characterService: _characterService,
+                        scrapObjects: scrapList,
+                        onScrapConsumed: _ => { });
+                },
+                onBuildParts: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Build Parts clicked (from game)");
+                    Scene = new PartAuthoringScene(_partService, BackToThisHub);
+                },
+                onForge: () =>
+                {
+                    System.Diagnostics.Debug.WriteLine("Forge clicked (from game)");
+                    Scene = new ForgeScene(onBack: BackToThisHub);
+                },
+                onBack: () => GoToDungeonGame(characterId));
+        }
+
+        private void OnOpenSettings()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Settings");
+            GoToSettings();
+        }
+
+        private void OnOpenControlTesting()
+        {
+            System.Diagnostics.Debug.WriteLine("Opening Control Testing");
+            GoToControlTesting();
+        }
+
+        private void GoToSettings()
+        {
+            Scene = new SettingsScene(
+                onBack: GoToMainMenu,
+                onResolutionChanged: SetWindowedResolution,
+                onFullscreenChanged: SetBorderlessFullscreen,
+                onMasterVolumeChanged: v => { _gameSettings.MasterVolume = v; SaveGameSettingsAsync(); },
+                onMusicVolumeChanged: v => { _gameSettings.MusicVolume = v; SaveGameSettingsAsync(); },
+                onEffectsVolumeChanged: v => { _gameSettings.EffectsVolume = v; SaveGameSettingsAsync(); },
+                onMuteChanged: m => { _gameSettings.AudioMuted = m; SaveGameSettingsAsync(); },
+                currentWidth: _windowedWidth,
+                currentHeight: _windowedHeight,
+                currentFullscreen: _isFullscreenBorderless,
+                currentMasterVolume: _gameSettings.MasterVolume,
+                currentMusicVolume: _gameSettings.MusicVolume,
+                currentEffectsVolume: _gameSettings.EffectsVolume,
+                currentMuted: _gameSettings.AudioMuted
+            );
+        }
+
+        private void GoToButtonTesting()
+        {
+            Scene = new ButtonTestingScene(
+                onBack: GoToControlTesting
+            );
+        }
+
+        private void GoToSelectBoxTesting()
+        {
+            Scene = new SelectBoxTestingScene(
+                onBack: GoToControlTesting
+            );
+        }
+
+        private void GoToControlTesting()
+        {
+            Scene = new ControlTestingScene(
+                onBack: GoToMainMenu,
+                onButtonTesting: GoToButtonTesting,
+                onSelectBoxTesting: GoToSelectBoxTesting
+            );
+        }
+
+        private void GoToCraftingHub()
+        {
+            Scene = new CraftingHubScene(
+                onCreateNewItem: OnCreateNewItem,
+                onBrowseTemplates: OnBrowseTemplates,
+                onManageMaterials: OnManageMaterials,
+                onBuildParts: OnBuildParts,
+                onForge: OnForge,
+                onBack: GoToMainMenu
+            );
+        }
+
+        private void OnCreateNewItem()
+        {
+            System.Diagnostics.Debug.WriteLine("Create New Item clicked - navigating to Assembly Canvas");
+            GoToAssemblyCanvas(null);
+        }
+
+        private void GoToPartLibrary()
+        {
+            Scene = new PartLibraryScene(
+                partService: _partService,
+                onPartSelected: OnPartSelected,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private void OnPartSelected(PartAuthoringDefinition part)
+        {
+            System.Diagnostics.Debug.WriteLine($"Game1.OnPartSelected called");
+            System.Diagnostics.Debug.WriteLine($"  Part is null: {part == null}");
+            if (part != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"  Part: {part.DisplayName} ({part.Category})");
+            }
+            
+            GoToAssemblyCanvas(part);
+        }
+
+        private void GoToAssemblyCanvas(PartAuthoringDefinition initialPart)
+        {
+            System.Diagnostics.Debug.WriteLine($"Game1.GoToAssemblyCanvas called");
+            System.Diagnostics.Debug.WriteLine($"  initialPart is null: {initialPart == null}");
+            if (initialPart != null)
+            {
+                System.Diagnostics.Debug.WriteLine($"  initialPart: {initialPart.DisplayName}");
+            }
+            
+            Scene = new AssemblyCanvasScene(
+                partService: _partService,
+                definitionStore: _definitionStore,
+                assemblyService: _assemblyService,
+                queryService: _queryService,
+                snapFacade: _snapFacade,
+                validationService: _validationService,
+                fabricationService: _fabricationService,
+                analysisService: _analysisService,
+                initialPart: initialPart,
+                character: _characterService.GetCurrentCharacter(),
+                onItemComplete: OnItemComplete,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private async void OnItemComplete(ItemInstance item)
+        {
+            System.Diagnostics.Debug.WriteLine($"Item completed: {item.ItemId}");
+
+            var currentChar = _characterService.GetCurrentCharacter();
+            if (currentChar != null)
+            {
+                var result = _characterService.Dispatcher.Dispatch<StoreItemCommandResult>(
+                    new StoreItemCommand(currentChar.Id, item));
+
+                if (result.Success)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Item {item.ItemId} added to {currentChar.Name}'s inventory");
+                    await _characterService.SaveCurrentCharacterAsync();
+                }
+                else
+                    System.Diagnostics.Debug.WriteLine($"Store failed: {result.Error}");
+            }
+            else
+            {
+                _characterService.ItemStorage.StoreItem(item);
+                System.Diagnostics.Debug.WriteLine("No current character set - item stored but not assigned");
+            }
+
+            GoToCraftingHub();
+        }
+
+        private void OnBrowseTemplates()
+        {
+            System.Diagnostics.Debug.WriteLine("Browse Templates clicked - navigating to Template Browser");
+            GoToTemplateBrowser();
+        }
+
+        private void GoToTemplateBrowser()
+        {
+            Scene = new TemplateBrowserScene(
+                templateStorage: _templateStorage,
+                onTemplateSelected: OnTemplateSelected,
+                onBack: GoToCraftingHub
+            );
+        }
+
+        private void OnTemplateSelected(ItemTemplate template)
+        {
+            System.Diagnostics.Debug.WriteLine($"Template selected: {template.Name}");
+            GoToCraftingHub();
+        }
+
+        private void OnManageMaterials()
+        {
+            System.Diagnostics.Debug.WriteLine("Manage Materials clicked - navigating to Processing");
+            GoToProcessing();
+        }
+
+        private void OnBuildParts()
+        {
+            System.Diagnostics.Debug.WriteLine("Build Parts clicked");
+            
+            if (_partService == null)
+            {
+                System.Diagnostics.Debug.WriteLine("ERROR: _partService is null!");
+                return;
+            }
+            
+            Scene = new PartAuthoringScene(_partService, GoToCraftingHub);
+        }
+
+        private void OnForge()
+        {
+            System.Diagnostics.Debug.WriteLine("Forge clicked - navigating to Forge");
+            GoToForge();
+        }
+
+        private void GoToForge()
+        {
+            Scene = new ForgeScene(onBack: GoToCraftingHub);
+        }
+        
+        private void GoToProcessing()
+        {
+            Scene = new ProcessingScene(
+                onBack: GoToCraftingHub,
+                defs: _definitionStore,
+                processingService: _processingService,
+                character: _characterService.GetCurrentCharacter(),
+                characterService: _characterService
+            );
+        }
+    }
+}

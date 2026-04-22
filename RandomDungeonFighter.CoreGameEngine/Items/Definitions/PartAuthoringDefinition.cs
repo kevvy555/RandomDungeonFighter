@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+
+namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
+{
+    public sealed record PartAuthoringDefinition(
+        DefinitionId Id,
+        string DisplayName,
+        PartCategory Category,
+        double DefaultWidth,
+        double DefaultHeight,
+        double DefaultDepth,
+        IReadOnlyList<AnchorAuthoringDef> Anchors,
+        SpriteRef? DefaultSprite,
+        IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
+        WeaponType CombatDamageType = WeaponType.Blunt,
+        double ContactWeight = 0.2,
+        double Thickness = 0.0)
+    {
+        public PartDef ToPartDef()
+        {
+            var anchors = Anchors.Select(a => new AnchorDef(
+                AnchorSlotId: a.AnchorSlotId,
+                Kind: a.Kind,
+                AllowsMultipleChildren: a.AllowsMultipleChildren,
+                MaxChildren: a.MaxChildren,
+                Visual: new AnchorVisualDef(
+                    LocalX: (a.NormalizedX - 0.5) * DefaultWidth,
+                    LocalY: (a.NormalizedY - 0.5) * DefaultHeight,
+                    SnapRotationDeg: a.SnapRotationDeg,
+                    SnapRadiusLocal: a.SnapRadiusLocal,
+                    Label: a.Label,
+                    ChildLocalSnapX: a.ChildLocalSnapX,
+                    ChildLocalSnapY: a.ChildLocalSnapY)))
+                .ToList();
+
+            return new PartDef(
+                Id: Id,
+                DisplayName: DisplayName,
+                Category: Category,
+                DefaultWidth: DefaultWidth,
+                DefaultHeight: DefaultHeight,
+                DefaultDepth: DefaultDepth,
+                Anchors: anchors,
+                Effects: Array.Empty<EffectBinding>(),
+                DefaultSprite: DefaultSprite,
+                AllowedMaterialCategories: AllowedMaterialCategories,
+                CombatDamageType: CombatDamageType,
+                ContactWeight: ContactWeight,
+                Thickness: Thickness);
+        }
+
+        public override string ToString() => DisplayName;
+    }
+
+    public sealed record AnchorAuthoringDef(
+        string AnchorSlotId,
+        AnchorKind Kind,
+        double NormalizedX,
+        double NormalizedY,
+        bool AllowsMultipleChildren,
+        int MaxChildren,
+        double SnapRotationDeg = 0.0,
+        double SnapRadiusLocal = 20.0,
+        string? Label = null,
+        double? ChildLocalSnapX = null,
+        double? ChildLocalSnapY = null);
+}

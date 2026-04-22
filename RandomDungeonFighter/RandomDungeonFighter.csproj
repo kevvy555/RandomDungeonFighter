@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RandomDungeonFighter.Core\RandomDungeonFighter.Core.csproj" />
+    <ProjectReference Include="..\RandomDungeonFighter.CoreGameEngine\RandomDungeonFighter.CoreGameEngine.csproj" />
     <ProjectReference Include="..\RandomDungeonFighter.DAL\RandomDungeonFighter.DAL.csproj" />
   </ItemGroup>
 

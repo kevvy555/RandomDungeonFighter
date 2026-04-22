@@ -8,6 +8,7 @@ namespace Nez.BitmapFonts
 {
 	public partial class BitmapFont
 	{
+		bool _missingTextureLogged;
 		Matrix2D _transformationMatrix = Matrix2D.Identity;
 
 		public void DrawInto(Batcher batcher, string text, Vector2 position, Color color,
@@ -109,6 +110,16 @@ namespace Nez.BitmapFonts
 					currentChar.Bounds.Height * scale.Y
 				);
 
+				if (Textures == null || currentChar.TexturePage < 0 || currentChar.TexturePage >= Textures.Length)
+				{
+					if (!_missingTextureLogged)
+					{
+						_missingTextureLogged = true;
+						Debug.Warn("BitmapFont.DrawInto skipped because font textures are missing or texture page is invalid.");
+					}
+					return;
+				}
+
 				batcher.Draw(Textures[currentChar.TexturePage], destRect, currentChar.Bounds, color, rotation,
 					Vector2.Zero, effect, depth);
 				previousCharacter = c;
@@ -118,8 +129,7 @@ namespace Nez.BitmapFonts
 		/// <summary>
 		/// Submit a text string of sprites for drawing in the current batch.
 		/// This method variant offers the ability to draw multicolored text by providing a colorMap.
-		/// The colorMap is a dictionary where the key represents the zero-based index at which the text should
-		/// start being displayed in a different color, and the value is the corresponding color.
+		/// The colorMap is a dictionary where the key represents the zero-based index at which the text should start being displayed in a different color, and the value is the corresponding color.
 		///  
 		/// </summary>
 		/// <param name="batcher">Batcher.</param>

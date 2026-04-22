@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Planning And Implementation\KeybindReference\" />
+    <Folder Include="Planning And Implmentation\Diagrams\Archive\" />
+    <Folder Include="Planning And Implmentation\GapAnalysis\Archive\" />
+    <Folder Include="Planning And Implmentation\Reqiirements\Archive\" />
+  </ItemGroup>
+
+</Project>

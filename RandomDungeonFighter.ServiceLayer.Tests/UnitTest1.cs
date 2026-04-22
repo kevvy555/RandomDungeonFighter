@@ -1,4 +1,4 @@
-﻿namespace RandomDungeonFighter.ServiceLayer.Tests;
+namespace RandomDungeonFighter.ServiceLayer.Tests;
 
 public class Tests
 {

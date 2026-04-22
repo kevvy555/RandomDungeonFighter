@@ -1,0 +1,2739 @@
+#----------------------------- Global Properties ----------------------------#
+
+/outputDir:bin/$(Platform)
+/intermediateDir:obj/$(Platform)
+/platform:Windows
+/config:
+/profile:Reach
+/compress:False
+
+#-------------------------------- References --------------------------------#
+
+
+#---------------------------------- Content ---------------------------------#
+
+#begin Effects/EllipseClip.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Effects/EllipseClip.fx
+
+#begin Fonts/FancyFont_0.png
+/copy:Fonts/FancyFont_0.png
+
+#begin Fonts/FancyFont.fnt
+/copy:Fonts/FancyFont.fnt
+
+#begin Fonts/CormorantBold_36.fnt
+/copy:Fonts/CormorantBold_36.fnt
+
+#begin Fonts/CormorantBold_36_0.png
+/copy:Fonts/CormorantBold_36_0.png
+
+#begin Fonts/CormorantBold_48.fnt
+/copy:Fonts/CormorantBold_48.fnt
+
+#begin Fonts/CormorantBold_48_0.png
+/copy:Fonts/CormorantBold_48_0.png
+
+#begin Fonts/CormorantBold_72.fnt
+/copy:Fonts/CormorantBold_72.fnt
+
+#begin Fonts/CormorantBold_72_0.png
+/copy:Fonts/CormorantBold_72_0.png
+
+#begin Fonts/CormorantRegular_22.fnt
+/copy:Fonts/CormorantRegular_22.fnt
+
+#begin Fonts/CormorantRegular_22_0.png
+/copy:Fonts/CormorantRegular_22_0.png
+
+#begin Fonts/CormorantRegular_28.fnt
+/copy:Fonts/CormorantRegular_28.fnt
+
+#begin Fonts/CormorantRegular_28_0.png
+/copy:Fonts/CormorantRegular_28_0.png
+
+#begin Images/Items/Parts/Augment/BlueGem.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/BlueGem.png
+
+#begin Images/Items/Parts/Augment/GreenGem.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/GreenGem.png
+
+#begin Images/Items/Parts/Augment/PinkGem.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/PinkGem.png
+
+#begin Images/Items/Parts/Augment/RedGem.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/RedGem.png
+
+#begin Images/Items/Parts/Augment/Rune1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune1.png
+
+#begin Images/Items/Parts/Augment/Rune2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune2.png
+
+#begin Images/Items/Parts/Augment/Rune3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune3.png
+
+#begin Images/Items/Parts/Augment/Rune4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune4.png
+
+#begin Images/Items/Parts/Augment/Rune5.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune5.png
+
+#begin Images/Items/Parts/Augment/Rune6.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune6.png
+
+#begin Images/Items/Parts/Augment/Rune7.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune7.png
+
+#begin Images/Items/Parts/Augment/Rune8.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune8.png
+
+#begin Images/Items/Parts/Augment/Rune9.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune9.png
+
+#begin Images/Items/Parts/Augment/Rune10.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune10.png
+
+#begin Images/Items/Parts/Augment/Rune11.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune11.png
+
+#begin Images/Items/Parts/Augment/Rune12.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune12.png
+
+#begin Images/Items/Parts/Augment/Rune13.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Augment/Rune13.png
+
+#begin Images/Items/Parts/Finishing/AxeHead.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/AxeHead.png
+
+#begin Images/Items/Parts/Finishing/AxeHead2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/AxeHead2.png
+
+#begin Images/Items/Parts/Finishing/AxeHead3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/AxeHead3.png
+
+#begin Images/Items/Parts/Finishing/Spearhead1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/Spearhead1.png
+
+#begin Images/Items/Parts/Finishing/Spearhead2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/Spearhead2.png
+
+#begin Images/Items/Parts/Finishing/Spearhead3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/Spearhead3.png
+
+#begin Images/Items/Parts/Finishing/Spearhead4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/Spearhead4.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade1.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade2.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade3.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade4.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade5.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade5.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade6.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade6.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade7.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade7.png
+
+#begin Images/Items/Parts/Finishing/SwordBlade8.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Finishing/SwordBlade8.png
+
+#begin Images/Items/Parts/Structural/OakWood.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/OakWood.png
+
+#begin Images/Items/Parts/Structural/AshWood.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/AshWood.png
+
+#begin Images/Items/Parts/Structural/Yew.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Yew.png
+
+#begin Images/Items/Parts/Structural/Ebony.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Ebony.png
+
+#begin Images/Items/Parts/Structural/Bone.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Bone.png
+
+#begin Images/Items/Parts/Structural/Leather.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Leather.png
+
+#begin Images/Items/Parts/Structural/Steel.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Steel.png
+
+#begin Images/Items/Parts/Structural/Iron.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Iron.png
+
+#begin Images/Items/Parts/Structural/Bronze.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Bronze.png
+
+#begin Images/Items/Parts/Structural/Copper.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Copper.png
+
+#begin Images/Items/Parts/Structural/Silver.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Silver.png
+
+#begin Images/Items/Parts/Structural/Tin.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Tin.png
+
+#begin Images/Items/Parts/Structural/Gold1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Gold1.png
+
+#begin Images/Items/Parts/Structural/Gold2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Gold2.png
+
+#begin Images/Items/Parts/Structural/Gold3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Gold3.png
+
+#begin Images/Items/Parts/Structural/Gold4.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Gold4.png
+
+#begin Images/Items/Parts/Structural/Mithril.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Mithril.png
+
+#begin Images/Items/Parts/Structural/Platinum.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Platinum.png
+
+#begin Images/Items/Parts/Structural/Orichalcum.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Orichalcum.png
+
+#begin Images/Items/Parts/Structural/Blacksteel.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/Items/Parts/Structural/Blacksteel.png
+
+#begin Images/UI/Forge.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Forge.png
+
+#begin Images/UI/ProcessingBackground.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/ProcessingBackground.png
+
+#begin Images/UI/EssenceWithoutBackground.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/EssenceWithoutBackground.png
+
+#begin Images/UI/ForgeAtlas.png
+/copy:Images/UI/ForgeAtlas.png
+
+#begin Images/UI/ForgeAtlas.atlas
+/copy:Images/UI/ForgeAtlas.atlas
+
+#begin Images/UI/MaterialAtlas.png
+/copy:Images/UI/MaterialAtlas.png
+
+#begin Images/UI/MaterialAtlas.atlas
+/copy:Images/UI/MaterialAtlas.atlas
+
+#begin Images/UI/Backgrounds/CharacterCreation.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Backgrounds/CharacterCreation.png
+
+
+#begin Images/UI/Backgrounds/TemplateBrowser.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyColor=255,0,255,255
+/processorParam:ColorKeyEnabled=True
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Backgrounds/TemplateBrowser.png
+
+#begin Fonts/DefaultFont.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/build:Fonts/DefaultFont.spritefont
+
+#begin Images/Tiles/Rock.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Rock.png
+
+#begin Images/Tiles/Grass.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Grass.png
+
+#begin Images/Tiles/tile_snow.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/tile_snow.png
+
+#begin Images/Tiles/Tiles.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Tiles.png
+
+#begin Images/Tiles/Wall.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Wall.png
+
+#begin Images/Tiles/BrokenRock.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/BrokenRock.png
+
+#begin Images/Tiles/DoorTop.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/DoorTop.png
+
+#begin Images/Tiles/DoorTopRight.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/DoorTopRight.png
+
+#begin Images/Tiles/Stairs.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/Stairs.png
+
+#begin Images/Tiles/StairsEntrance.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Tiles/StairsEntrance.png
+
+#begin Images/Characters/HeadAndShoulders.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/HeadAndShoulders.png
+
+#begin Images/Characters/FrontLeftArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/FrontLeftArm.png
+
+#begin Images/Characters/FrontRightArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/FrontRightArm.png
+
+#begin Images/Characters/FrontLeftFoot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/FrontLeftFoot.png
+
+#begin Images/Characters/FrontRightFoot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/FrontRightFoot.png
+
+#begin Images/Characters/RearLeftFoot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/RearLeftFoot.png
+
+#begin Images/Characters/RearRightFoot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/RearRightFoot.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_01.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_01.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_02.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_02.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_03.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_03.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_04.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_04.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_05.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_05.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_06.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_06.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_07.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_07.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_08.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_08.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_09.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_09.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_10.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_10.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_11.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_11.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_12.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_12.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_13.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_13.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_14.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_14.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_15.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_15.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_16.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_16.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_17.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_17.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_18.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_18.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_19.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_19.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_20.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet1/StoneTile_AdvancedVariant_20.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_001.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_001.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_002.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_002.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_003.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_003.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_004.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_004.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_005.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_005.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_006.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_006.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_007.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_007.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_008.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_008.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_009.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_009.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_010.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_010.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_011.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_011.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_012.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_012.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_013.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_013.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_014.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_014.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_015.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_015.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_016.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_016.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_017.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_017.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_018.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_018.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_019.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_019.png
+
+#begin Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_020.png
+/build:Images/Dungeon/CorridoorTiles/CorridoorTileSet2/Marble_SlightVariant_020.png
+
+#begin Images/Dungeon/RoomTiles/IceTile.png
+/build:Images/Dungeon/RoomTiles/IceTile.png
+
+#begin Images/Dungeon/RoomTiles/MarbleTile.png
+/build:Images/Dungeon/RoomTiles/MarbleTile.png
+
+#begin Images/Dungeon/RoomTiles/WoodTile.png
+/build:Images/Dungeon/RoomTiles/WoodTile.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_arcane.png
+/build:Images/Dungeon/RoomTiles/tile_floor_arcane.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_brick.png
+/build:Images/Dungeon/RoomTiles/tile_floor_brick.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_dark.png
+/build:Images/Dungeon/RoomTiles/tile_floor_dark.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_stone.png
+/build:Images/Dungeon/RoomTiles/tile_floor_stone.png
+
+#begin Images/Dungeon/RoomTiles/tile_floor_tile.png
+/build:Images/Dungeon/RoomTiles/tile_floor_tile.png
+
+#begin Images/Dungeon/Stairs/Stairs.png
+/build:Images/Dungeon/Stairs/Stairs.png
+
+#begin Images/Dungeon/WorldMaterials/tile_basalt.png
+/build:Images/Dungeon/WorldMaterials/tile_basalt.png
+
+#begin Images/Dungeon/WorldMaterials/tile_clay.png
+/build:Images/Dungeon/WorldMaterials/tile_clay.png
+
+#begin Images/Dungeon/WorldMaterials/tile_dirt.png
+/build:Images/Dungeon/WorldMaterials/tile_dirt.png
+
+#begin Images/Dungeon/WorldMaterials/tile_granite.png
+/build:Images/Dungeon/WorldMaterials/tile_granite.png
+
+#begin Images/Dungeon/WorldMaterials/tile_gravel.png
+/build:Images/Dungeon/WorldMaterials/tile_gravel.png
+
+#begin Images/Dungeon/WorldMaterials/tile_limestone.png
+/build:Images/Dungeon/WorldMaterials/tile_limestone.png
+
+#begin Images/Dungeon/WorldMaterials/tile_obsidian.png
+/build:Images/Dungeon/WorldMaterials/tile_obsidian.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_coal.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_coal.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_copper.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_copper.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_gold.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_gold.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_iron.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_iron.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_obsidian.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_obsidian.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sand.png
+/build:Images/Dungeon/WorldMaterials/tile_sand.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sandstone.png
+/build:Images/Dungeon/WorldMaterials/tile_sandstone.png
+
+#begin Images/Dungeon/Items/Keys/Key1.png
+/build:Images/Dungeon/Items/Keys/Key1.png
+
+#begin Images/Dungeon/Items/Keys/Key2.png
+/build:Images/Dungeon/Items/Keys/Key2.png
+
+#begin Images/Dungeon/Items/Keys/Key3.png
+/build:Images/Dungeon/Items/Keys/Key3.png
+
+#begin Images/Dungeon/Items/Keys/Key4.png
+/build:Images/Dungeon/Items/Keys/Key4.png
+
+#begin Images/Dungeon/Items/Keys/Key5.png
+/build:Images/Dungeon/Items/Keys/Key5.png
+
+#begin Images/Characters/DeadHuman.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Characters/DeadHuman.png
+
+#begin Images/Creatures/Human/Limbs/Ear.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Ear.png
+
+#begin Images/Creatures/Human/Limbs/Eye.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Eye.png
+
+#begin Images/Creatures/Human/Limbs/Finger.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Finger.png
+
+#begin Images/Creatures/Human/Limbs/Foot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Foot.png
+
+#begin Images/Creatures/Human/Limbs/Hand.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Hand.png
+
+#begin Images/Creatures/Human/Limbs/Head.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head.png
+
+#begin Images/Creatures/Human/Limbs/LowerArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/LowerArm.png
+
+#begin Images/Creatures/Human/Limbs/LowerLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/LowerLeg.png
+
+#begin Images/Creatures/Human/Limbs/Nose.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Nose.png
+
+#begin Images/Creatures/Human/Limbs/Toe.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Toe.png
+
+#begin Images/Creatures/Human/Limbs/Torso.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Torso.png
+
+#begin Images/Creatures/Human/Limbs/UpperArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/UpperArm.png
+
+#begin Images/Creatures/Human/Limbs/UpperLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/UpperLeg.png
+
+#begin Images/Creatures/Human/Limbs/Shoulder.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Shoulder.png
+
+#begin Images/Creatures/Human/Limbs/Antenna.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Antenna.png
+
+#begin Images/Creatures/Human/Limbs/Mandible.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Mandible.png
+
+#begin Images/Creatures/Human/Limbs/Tail.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Tail.png
+
+#begin Images/Creatures/Human/Limbs/Wing.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Wing.png
+
+#begin Images/Creatures/Human/Limbs/Head_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Back.png
+
+#begin Images/Creatures/Human/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Front.png
+
+#begin Images/Creatures/Human/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Left.png
+
+#begin Images/Creatures/Human/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Head_Right.png
+
+#begin Images/Creatures/Human/Limbs/Torso_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Torso_Back.png
+
+#begin Images/Creatures/Human/Limbs/Torso_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Torso_Front.png
+
+#begin Images/Creatures/Human/Limbs/Torso_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Torso_Left.png
+
+#begin Images/Creatures/Human/Limbs/Torso_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Torso_Right.png
+
+#begin Images/Creatures/Human/Limbs/Shoulder_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Shoulder_Back.png
+
+#begin Images/Creatures/Human/Limbs/UpperArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/UpperArm_Back.png
+
+#begin Images/Creatures/Human/Limbs/LowerArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/LowerArm_Back.png
+
+#begin Images/Creatures/Human/Limbs/Hand_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Hand_Back.png
+
+#begin Images/Creatures/Human/Limbs/Finger_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Finger_Back.png
+
+#begin Images/Creatures/Human/Limbs/UpperLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/UpperLeg_Back.png
+
+#begin Images/Creatures/Human/Limbs/LowerLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/LowerLeg_Back.png
+
+#begin Images/Creatures/Human/Limbs/Foot_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Foot_Back.png
+
+#begin Images/Creatures/Human/Limbs/Toe_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Toe_Back.png
+
+#begin Images/Creatures/Human/Limbs/Ear_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Ear_Back.png
+
+#begin Images/Creatures/Human/Limbs/Eye_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Eye_Back.png
+
+#begin Images/Creatures/Human/Limbs/Nose_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Nose_Back.png
+
+#begin Images/Creatures/Human/Limbs/Tail_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Tail_Back.png
+
+#begin Images/Creatures/Human/Limbs/Wing_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Wing_Back.png
+
+#begin Images/Creatures/Human/Limbs/Antenna_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Antenna_Back.png
+
+#begin Images/Creatures/Human/Limbs/Mandible_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Limbs/Mandible_Back.png
+
+#begin Images/Creatures/Human/Organs/Brain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Brain.png
+
+#begin Images/Creatures/Human/Organs/Heart.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Heart.png
+
+#begin Images/Creatures/Human/Organs/Kidney.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Kidney.png
+
+#begin Images/Creatures/Human/Organs/Liver.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Liver.png
+
+#begin Images/Creatures/Human/Organs/Lung.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Lung.png
+
+#begin Images/Creatures/Human/Organs/Stomach.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Human/Organs/Stomach.png
+
+#begin Images/Creatures/Orc/Limbs/Ear.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Ear.png
+
+#begin Images/Creatures/Orc/Limbs/Eye.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Eye.png
+
+#begin Images/Creatures/Orc/Limbs/Finger.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Finger.png
+
+#begin Images/Creatures/Orc/Limbs/Foot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Foot.png
+
+#begin Images/Creatures/Orc/Limbs/Hand.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Hand.png
+
+#begin Images/Creatures/Orc/Limbs/Head.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head.png
+
+#begin Images/Creatures/Orc/Limbs/Shoulder.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Shoulder.png
+
+#begin Images/Creatures/Orc/Limbs/LowerArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/LowerArm.png
+
+#begin Images/Creatures/Orc/Limbs/LowerLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/LowerLeg.png
+
+#begin Images/Creatures/Orc/Limbs/Nose.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Nose.png
+
+#begin Images/Creatures/Orc/Limbs/Toe.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Toe.png
+
+#begin Images/Creatures/Orc/Limbs/Torso.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Torso.png
+
+#begin Images/Creatures/Orc/Limbs/UpperArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/UpperArm.png
+
+#begin Images/Creatures/Orc/Limbs/UpperLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/UpperLeg.png
+
+#begin Images/Creatures/Orc/Limbs/Antenna.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Antenna.png
+
+#begin Images/Creatures/Orc/Limbs/Mandible.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Mandible.png
+
+#begin Images/Creatures/Orc/Limbs/Tail.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Tail.png
+
+#begin Images/Creatures/Orc/Limbs/Wing.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Wing.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Front.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Left.png
+
+#begin Images/Creatures/Orc/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Head_Right.png
+
+#begin Images/Creatures/Orc/Limbs/Torso_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Torso_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Torso_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Torso_Front.png
+
+#begin Images/Creatures/Orc/Limbs/Torso_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Torso_Left.png
+
+#begin Images/Creatures/Orc/Limbs/Torso_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Torso_Right.png
+
+#begin Images/Creatures/Orc/Limbs/Shoulder_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Shoulder_Back.png
+
+#begin Images/Creatures/Orc/Limbs/UpperArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/UpperArm_Back.png
+
+#begin Images/Creatures/Orc/Limbs/LowerArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/LowerArm_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Hand_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Hand_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Finger_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Finger_Back.png
+
+#begin Images/Creatures/Orc/Limbs/UpperLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/UpperLeg_Back.png
+
+#begin Images/Creatures/Orc/Limbs/LowerLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/LowerLeg_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Foot_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Foot_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Toe_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Toe_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Ear_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Ear_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Eye_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Eye_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Nose_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Nose_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Tail_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Tail_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Wing_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Wing_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Antenna_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Antenna_Back.png
+
+#begin Images/Creatures/Orc/Limbs/Mandible_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Limbs/Mandible_Back.png
+
+#begin Images/Creatures/Orc/Organs/Brain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Brain.png
+
+#begin Images/Creatures/Orc/Organs/Heart.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Heart.png
+
+#begin Images/Creatures/Orc/Organs/Kidney.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Kidney.png
+
+#begin Images/Creatures/Orc/Organs/Liver.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Liver.png
+
+#begin Images/Creatures/Orc/Organs/Lung.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Lung.png
+
+#begin Images/Creatures/Orc/Organs/Stomach.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc/Organs/Stomach.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Mandible.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Mandible.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Antenna.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Antenna.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Ear.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Ear.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Eye.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Eye.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Finger.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Finger.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Foot.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Foot.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Hand.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Hand.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/LowerArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/LowerArm.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/LowerLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/LowerLeg.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Nose.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Nose.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/OrcTorso.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/OrcTorso.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Shoulder.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Shoulder.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/SideOfOrcHead.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/SideOfOrcHead.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Tail.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Tail.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Toe.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Toe.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Torso.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Torso.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/UpperArm.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/UpperArm.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/UpperLeg.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/UpperLeg.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Wing.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Wing.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Front.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Front.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Left.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Left.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Head_Right.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Head_Right.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Torso_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Torso_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Shoulder_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Shoulder_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/UpperArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/UpperArm_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/LowerArm_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/LowerArm_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Hand_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Hand_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Finger_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Finger_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/UpperLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/UpperLeg_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/LowerLeg_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/LowerLeg_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Foot_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Foot_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Toe_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Toe_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Ear_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Ear_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Eye_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Eye_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Nose_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Nose_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Tail_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Tail_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Wing_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Wing_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Antenna_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Antenna_Back.png
+
+#begin Images/Creatures/Orc_Spider/Limbs/Mandible_Back.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Limbs/Mandible_Back.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Brain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Brain.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Heart.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Heart.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Kidney.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Kidney.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Liver.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Liver.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Lung.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Lung.png
+
+#begin Images/Creatures/Orc_Spider/Organs/Stomach.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Creatures/Orc_Spider/Organs/Stomach.png
+
+#begin Sounds/05_door_open_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/05_door_open_1.wav
+
+#begin Sounds/05_door_open_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/05_door_open_2.wav
+
+#begin Sounds/06_door_close_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/06_door_close_1.wav
+
+#begin Sounds/06_door_close_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/06_door_close_2.wav
+
+#begin Sounds/07_human_atk_sword_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_1.wav
+
+#begin Sounds/07_human_atk_sword_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_2.wav
+
+#begin Sounds/07_human_atk_sword_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/07_human_atk_sword_3.wav
+
+#begin Sounds/11_human_damage_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_1.wav
+
+#begin Sounds/11_human_damage_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_2.wav
+
+#begin Sounds/11_human_damage_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/11_human_damage_3.wav
+
+#begin Sounds/16_human_walk_stone_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_1.wav
+
+#begin Sounds/16_human_walk_stone_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_2.wav
+
+#begin Sounds/16_human_walk_stone_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/16_human_walk_stone_3.wav
+
+#begin Sounds/17_orc_atk_sword_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_1.wav
+
+#begin Sounds/17_orc_atk_sword_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_2.wav
+
+#begin Sounds/17_orc_atk_sword_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/17_orc_atk_sword_3.wav
+
+#begin Sounds/21_orc_damage_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_1.wav
+
+#begin Sounds/21_orc_damage_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_2.wav
+
+#begin Sounds/21_orc_damage_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/21_orc_damage_3.wav
+
+#begin Sounds/25_orc_walk_stone_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_1.wav
+
+#begin Sounds/25_orc_walk_stone_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_2.wav
+
+#begin Sounds/25_orc_walk_stone_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/25_orc_walk_stone_3.wav
+
+#begin Sounds/26_sword_hit_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_1.wav
+
+#begin Sounds/26_sword_hit_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_2.wav
+
+#begin Sounds/26_sword_hit_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/26_sword_hit_3.wav
+
+#begin Sounds/27_sword_miss_1.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_1.wav
+
+#begin Sounds/27_sword_miss_2.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_2.wav
+
+#begin Sounds/27_sword_miss_3.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/processorParam:Quality=Best
+/build:Sounds/27_sword_miss_3.wav
+

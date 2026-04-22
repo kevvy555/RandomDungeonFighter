@@ -1,0 +1,174 @@
+{
+  "id": "jw25fntbsob-mm1mi50t",
+  "title": "SelectBox",
+  "body": "A reusable dropdown/select control for MonoGame + Nez UI. Extends SelectBox<T> and applies atlas-based nine-slice styling via Skin. Designed for consistent theming, optional arrow rendering, safe scaling, and clean integration into a centralized UI theme system.",
+  "children": [
+    {
+      "id": "rvymo3jg0a-mm1mi50t",
+      "title": "Purpose",
+      "body": "Provide a consistent, themeable dropdown control reusable across all game screens (Forge, Inventory, Crafting, Settings, etc.).\nPrimary goals: visual consistency, Skin-driven styling, atlas-friendly rendering, optional icon support, minimum-size safety, and scalable theming.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "6jwa5w2xkz-mm1mi50t",
+      "title": "Core Features",
+      "body": "",
+      "children": [
+        {
+          "id": "102xyqbta3gg-mm1mi50t",
+          "title": "Base Inheritance",
+          "body": "- Inherits from SelectBox<T>.\n- Extends visuals only.\n- Does not override base input handling or selection logic.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        },
+        {
+          "id": "k7yf47hgb9-mm1mi50t",
+          "title": "Atlas Styling",
+          "body": "- Closed state background: NinePatchDrawable from atlas region.\n- Hover background: optional alternate atlas region.\n- Open list background: NinePatchDrawable.\n- Selection highlight: NinePatchDrawable.\n- No hardcoded textures or colors.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        },
+        {
+          "id": "215ltv7qtgph-mm1mi50t",
+          "title": "Optional Arrow Icon",
+          "body": "- Optional arrow sprite sourced from atlas region.\n- Rendered after base control draw.\n- Right aligned, vertically centered.\n- Requires reserved right padding to prevent text overlap.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        },
+        {
+          "id": "rqb1w7jqgq-mm1mi50t",
+          "title": "Scrollable List",
+          "body": "- Open list width matches control width.\n- Configurable maximum list height.\n- ScrollPane automatically enabled when content exceeds max height.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        }
+      ],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "0l987ajsq4g-mm1mi50t",
+      "title": "Sizing Behavior",
+      "body": "- Preferred size derived from text + padding.\n- Recommended height: 44–52px.\n- Horizontal padding: 12–16px.\n- Enforce minimum size for nine-slice safety.\n- Supports GrowX / GrowY within Nez Tables.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "ue16vej9hil-mm1mi50t",
+      "title": "Skin & Style Requirements",
+      "body": "",
+      "children": [
+        {
+          "id": "5e96pyqbi9h-mm1mi50t",
+          "title": "SelectBoxStyle Requirements",
+          "body": "- Background (NinePatch).\n- BackgroundOver (optional).\n- Font.\n- FontColor.\n- ListStyle.\n- ScrollStyle.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        },
+        {
+          "id": "y7pd5hwikij-mm1mi50t",
+          "title": "ListBoxStyle Requirements",
+          "body": "- Background (NinePatch).\n- Selection (NinePatch).\n- Font.\n- FontColor.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        },
+        {
+          "id": "x4tk3tc27p-mm1mi50t",
+          "title": "Style Naming",
+          "body": "- Styles referenced by name (e.g., \"dropdown\").\n- Variants allowed (e.g., \"dropdown-magic\", \"dropdown-compact\").\n- Overrides performed via style cloning, not inline modification.",
+          "children": [],
+          "collapsed": false,
+          "completed": false,
+          "lastEdited": "2026-02-25T05:58:05.549Z"
+        }
+      ],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "mz97npgh1kb-mm1mi50t",
+      "title": "Behaviour Requirements",
+      "body": "- Hover state supported.\n- Disabled state supported.\n- Focus state supported (keyboard/controller).\n- Keyboard navigation supported.\n- OnChanged event exposed.\n- No custom input overrides.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "04cd07jaxkdk-mm1mi50t",
+      "title": "Internal Structure",
+      "body": "Recommended structure:\n- AtlasSelectBox<T> (extends SelectBox<T>)\n  - Background (NinePatch via style)\n  - Label (text)\n  - Optional Arrow Sprite\n  - Popup List (ListBox<T>)\n  - ScrollPane (if required)",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "y16rz4apmce-mm1mi50t",
+      "title": "Theming & Consistency",
+      "body": "- All visuals sourced from centralized Skin.\n- No hardcoded fonts, margins, slice values, or colors.\n- Integrates with UiTheme for fonts, paddings, and color tokens.\n- Theme swapping achieved by swapping atlas region names in Skin.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "ml0avrfeqnb-mm1mi50t",
+      "title": "Accessibility & UX",
+      "body": "- Clear hover and focus indicators.\n- Scales correctly under virtual resolution.\n- Maintains readable contrast against varied backgrounds.\n- Optional reduced-motion compatibility (no animated open effects).",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "s47o7jaslxc-mm1mi50t",
+      "title": "Performance Requirements",
+      "body": "- Cache atlas regions and NinePatchDrawables during construction.\n- No per-frame allocations.\n- No dynamic atlas lookups after initialization.\n- No Skin.CreateDefaultSkin inside control.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "0e868223e1v6-mm1mi50t",
+      "title": "Example Use Cases",
+      "body": "- Process Type selector (Refine / Purify / Infuse).\n- Material filter dropdown.\n- Quality tier selector.\n- Settings category dropdown.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    },
+    {
+      "id": "kk0x297m9y-mm1mi50t",
+      "title": "MVP Scope (Build First)",
+      "body": "Minimum viable AtlasSelectBox should include:\n- Styled SelectBox using Skin.\n- NinePatch background.\n- Scrollable list.\n- Optional arrow icon.\n- Min-size safety.\nDefer animated open/close effects or advanced variants until later.",
+      "children": [],
+      "collapsed": false,
+      "completed": false,
+      "lastEdited": "2026-02-25T05:58:05.549Z"
+    }
+  ],
+  "collapsed": false,
+  "completed": false,
+  "lastEdited": "2026-02-25T18:37:50.764Z"
+}

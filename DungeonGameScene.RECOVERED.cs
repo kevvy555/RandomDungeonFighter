@@ -1,0 +1,3694 @@
+﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Nez;
+using Nez.Sprites;
+using Nez.UI;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Debugging;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Events;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.GraphicsEngine.GameInput;
+using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Contour;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
+using RandomDungeonFighter.CoreGameEngine.Sound;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Dungeon;
+
+namespace RandomDungeonFighter.GraphicsEngine.Scenes;
+
+/// <summary>
+/// Custom Nez Renderer that delegates drawing to DungeonGameScene.
+/// </summary>
+internal sealed class DungeonRenderer : Renderer
+{
+    private readonly DungeonGameScene _scene;
+    private SpriteBatch? _spriteBatch;
+
+    public DungeonRenderer(DungeonGameScene scene) : base(0)
+    {
+        _scene = scene;
+    }
+
+    public override void OnAddedToScene(Scene scene)
+    {
+        base.OnAddedToScene(scene);
+        _spriteBatch ??= new SpriteBatch(Core.GraphicsDevice);
+    }
+
+    public override void Render(Scene scene)
+    {
+        if (_spriteBatch is null)
+            return;
+
+        Core.GraphicsDevice.Clear(_scene.ClearColor);
+        _scene.RenderDungeon(_spriteBatch);
+    }
+
+    public override void Unload()
+    {
+        _spriteBatch?.Dispose();
+        base.Unload();
+    }
+}
+
+/// <summary>
+/// A part that has broken off a weapon and landed on the dungeon floor.
+/// Rendered at its world tile position; right-click to pick up.
+/// </summary>
+internal sealed class DroppedPart
+{
+    public ItemPartComponent Part;
+    public float WorldX;
+    public float WorldY;
+    public Texture2D? Texture;
+    public int DepthLevel;
+    public int DungeonIndex;
+    public bool IsActive = true;
+}
+
+/// <summary>
+/// A severed body part that has landed on the dungeon floor after flying off a monster.
+/// Rendered at its world tile position; right-click to pick up.
+/// </summary>
+public sealed class DroppedLimb
+{
+    public BodyPartType PartType;
+    public double Mass;
+    public float WorldX;
+    public float WorldY;
+    public int DepthLevel;
+    public int DungeonIndex;
+    public Texture2D? Texture;
+    /// <summary>Draw size in pixels (based on body part mass via log scale).</summary>
+    public float DrawSize;
+}
+
+public sealed partial class DungeonGameScene : BaseScene
+{
+    private readonly Action _backToDungeonGen;
+    private readonly Action? _onOpenCrafting;
+    private readonly Action? _onOpenSaveGame;
+    private readonly MultiplayerManager _multiplayer;
+    private readonly CharacterService _characterService;
+    private readonly MaterialColorLookup? _materialColors;
+    private readonly MiningYieldService? _miningYield;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly IDerivedStatsService? _derivedStatsService;
+    private readonly MiningDamageService? _combatDamage;
+    private readonly IMiningSwingOrchestrator? _combatOrchestrator;
+    private readonly NezInputActionSource _input = new();
+
+    // ?? Sound system ??
+    private SoundService? _soundService;
+    private readonly GameSettings? _audioSettings;
+
+    // ?? Monster system ??
+    private MonsterService? _monsterService;
+    private MonsterRenderer? _monsterRenderer;
+    private bool _monstersSpawnedForLevel;
+    private int _lastSpawnedDepthLevel = -1;
+    private int _lastSpawnedDungeonIndex = -1;
+    private readonly BleedService _playerBleedService = new();
+    private readonly GripAssessmentService _gripAssessmentService = new();
+
+    // ?? Combat pipeline services ??
+    private CombatService? _combatService;
+    private GameTimeService? _gameTimeService;
+    private DeathTimerService? _deathTimerService;
+    private CorpseDecayService? _corpseDec;
+    private ScrapCleanupService? _scrapCleanupService;
+    private long _lastScrapCleanupGameDay = -1;
+    private InjuryEffectService? _injuryEffectService;
+    private IInjuryEffectDefinitionService? _injuryDefService;
+
+    /// <summary>Accumulates time between player bleeding trail drips.</summary>
+    private float _playerBleedTrailAccumulator;
+
+    private readonly GameSessionController _sessionController;
+    private SegmentWorld _world;
+
+    private SpriteFont? _font;
+    private Texture2D? _px;
+    private Texture2D? _floorTex;
+    private Texture2D? _wallTex;
+    private Texture2D?[] _brokenRockStages = new Texture2D?[4];
+    private Texture2D? _doorTex;
+    private Texture2D? _doorOpenTex;
+    private Texture2D? _playerTex; // legacy fallback for remote players
+    private Rendering.CharacterBodyRenderer? _bodyRenderer;
+    private Rendering.CreatureLimbRenderer? _playerLimbRenderer;
+    private Texture2D? _grassTex;
+    private Texture2D? _snowTex;
+    private Texture2D? _stairsTex;
+    private Texture2D? _stairsEntranceTex;
+
+    private Texture2D?[] _tileVariants = new Texture2D?[6];
+    private bool _tileVariantsLoadAttempted;
+
+    private ContourRenderer? _contour;
+
+    // ?? Render toggles ??????????????????????????????????????????????????????
+    private bool _useGameGraphics = true;
+    private DungeonTileTextureManager? _dungeonTextures;
+
+    private bool _useContours = false;
+    private bool _useContourMask = false;
+    private bool _showDistanceField = false;
+    private bool _showFloor = true;
+    private bool _showInteriorWalls = false;
+    private bool _showExteriorWalls = true;
+    private bool _showPlayer = true;
+    private float _tileSize = 72f;
+    private const float MinTileSize = 1.2f;
+    private const float MaxTileSize = 200f;
+    private const float ZoomStep = 4f;
+    private const float CameraSmoothing = 8f;
+    private float _playerSizeMultiplier = 1;
+
+    private Vector2 _cameraPx;
+    private bool _wasSurfaceOrSpace;
+
+    // Debug inspection camera (Y/G = Z layer, U/J/N/K = free pan, R = reset)
+    private int _debugZOffset;
+    private Vector2 _debugCameraOffsetTiles;
+    private DensityMap? _debugMap;
+    private bool _debugMapDirty;
+    private const float DebugCameraSpeed = 15f;
+
+    private int _prevScrollValue;
+    private MouseState _prevMouse;
+    private KeyboardState _prevKeyboard;
+
+    // ?? Debug overlay flags ?????????????????????????????????????????????????
+    private bool _showDebugWindow;
+    private bool _showDebugInfo = true;
+    private bool _showDebugWarnings = true;
+    private bool _showDebugErrors = true;
+    private int _debugViewLayer = -1;
+    private bool _showCellDebug = true;
+    private bool _showTileCoords;
+    private bool _showCombatDebug;
+    private bool _showBlood = true;
+    private bool _showCorpses = true;
+    private bool _showCollisionDebug;
+    private bool _showLosDebug;
+
+    private const int HudRenderLayer = 999;
+    private Stage? _hudStage;
+    private SpriteAtlas? _forgeAtlas;
+    private LabelStyle _fontSmallStyle;
+    private LabelStyle _fontMedStyle;
+
+    private AtlasTextButton? _backButton;
+    private Label? _mapInfoValue;
+    private Label? _contoursValue;
+    private Label? _maskValue;
+    private Label? _distFieldValue;
+    private Label? _floorValue;
+    private Label? _intWallsValue;
+    private Label? _extWallsValue;
+    private Label? _playerValue;
+    private Label? _debugLayerValue;
+    private Label? _zSliceValue;
+    private Label? _segmentValue;
+    private Label? _nearestBodyValue;
+
+    private Table? _debugWindowRoot;
+    private Table? _statusPanelTable;
+    private Label? _debugLayerInfoLabel;
+    private CheckBox? _debugInfoCheck;
+    private CheckBox? _debugWarnCheck;
+    private CheckBox? _debugErrorCheck;
+    private CheckBox? _debugCellCheck;
+    private readonly Label?[] _debugLogLabels = new Label?[50];
+    private Rendering.DebugTransparencyPanel? _debugTransparencyPanel;
+
+    private (int X, int Y)? _hoverTile;
+    private bool _contentLoaded;
+
+    private InventoryPopupPanel? _inventoryPopup;
+
+    // ── Mining / swing handler ──
+    private MiningSwingHandler? _miningHandler;
+    private DoorInteractionHandler? _doorHandler;
+    private ItemPickupHandler? _pickupHandler;
+    private Rendering.DungeonTileRenderer? _tileRenderer;
+    private readonly SwingAnimState _swingAnim = new();
+    private readonly List<DroppedPart> _droppedParts = new();
+    private readonly List<DroppedLimb> _droppedLimbs = new();
+
+    // ── Grip change detection ──
+    private EntityId? _lastKnownWeaponId;
+
+    // ?? Footstep tracking ??
+    private float _playerFootstepAccum;
+    private const float FootstepDistanceThreshold = 0.55f;
+    private readonly FloatingTextManager _floatingTextMgr = new();
+    private readonly SeveredLimbManager _severedLimbMgr = new();
+    private SpaceRenderer? _spaceRenderer;
+    private DebugOverlayRenderer? _debugOverlay;
+    private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures = new();
+    private FancyLabel? _modeValue;
+    private FancyLabel? _digCountValue;
+
+    // ── Dungeon objective HUD (Phase 11) ──
+    private Label? _dungeonNameLabel;
+    private Label? _dungeonThemeLabel;
+    private Label? _dungeonDifficultyLabel;
+    private Label? _dungeonObjectiveLabel;
+    private Label? _dungeonStatusLabel;
+    private Table? _dungeonInfoPanel;
+    private int _activeDungeonIndex = -1;
+    /// <summary>Dungeon index shown in the info panel while on the surface. -1 = hidden.</summary>
+    private int _surfaceInfoDungeonIndex = -1;
+    /// <summary>Enter button on the dungeon info panel (surface mode only).</summary>
+    private TextButton? _dungeonEnterButton;
+    /// <summary>All dungeon indices the player has entered this session, in order of first entry.</summary>
+    private readonly List<int> _enteredDungeonIndices = new();
+    /// <summary>Objectives panel shown while underground (all entered dungeons).</summary>
+    private Table? _objectivesPanel;
+    /// <summary>Per-row label pairs (Name, StatusDetail) for each entered dungeon's objective.</summary>
+    private readonly List<(Label Name, Label Detail)> _objectiveRows = new();
+
+    // ── Leave Dungeon popup (underground entrance) ──
+    /// <summary>Popup shown when standing on a dungeon entrance tile underground.</summary>
+    private Table? _leaveDungeonPopup;
+
+    // ── Dungeon browser panel (surface mode, left side) ──
+    private Table? _dungeonBrowserContainer;
+    private Table? _dungeonBrowserContent;
+    private TextButtonStyle? _browserButtonStyle;
+    private readonly List<(TextButton Button, int DungeonIndex)> _dungeonBrowserButtons = new();
+    private int _lastBrowserDungeonCount = -1;
+
+    // ── Completion overlay (Phase 12) ──
+    private float _completionOverlayTimer = -1f;
+    private const float CompletionOverlayDuration = 5f;
+    private const float CompletionFadeStart = 2f;
+
+    // Resource bars (top-right, always visible)
+    private StatusBar? _staminaBar;
+    private StatusBar? _bloodBar;
+    private StatusBar? _lifeforceBar;
+    private StatusBar? _encumbranceBar;
+    private StatusBar? _essenceBar;
+    private StatusBar? _weaponOverallBar;
+    private FancyLabel? _weaponNameLabel;
+    private Table? _weaponPartsContainer;
+    private readonly List<(StatusBar Bar, FancyLabel Label, EntityId PartId)> _weaponPartBars = new();
+
+    // Debug status panel (hidden by default, toggled with F12)
+    private Table? _debugStatusPanel;
+
+    // Character attributes labels
+    private FancyLabel? _attrStrength;
+    private FancyLabel? _attrDexterity;
+    private FancyLabel? _attrIntelligence;
+    private FancyLabel? _attrCraftingSkill;
+    private FancyLabel? _attrSpeed;
+    private FancyLabel? _attrToughness;
+    private FancyLabel? _attrHealth;
+
+    /// <summary>
+    /// Returns the appropriate SamplerState for world tile rendering.
+    /// LinearClamp produces smooth filtering for high-res textures downscaled to tile size;
+    /// PointClamp is used for the debug colour view where sharp pixel edges are desired.
+    /// </summary>
+    private SamplerState TileSamplerState => _useGameGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
+
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null)
+    {
+        _characterService = characterService;
+        _backToDungeonGen = backToDungeonGen;
+        _multiplayer = multiplayer;
+        _definitionStore = definitionStore;
+        _derivedStatsService = derivedStatsService;
+        _onOpenCrafting = onOpenCrafting;
+        _onOpenSaveGame = onOpenSaveGame;
+        _audioSettings = audioSettings;
+        _materialColors = definitionStore is not null ? new MaterialColorLookup(definitionStore) : null;
+        _miningYield = definitionStore is not null ? new MiningYieldService(definitionStore) : null;
+        _combatDamage = definitionStore is not null && derivedStatsService is not null
+            ? new MiningDamageService(definitionStore, derivedStatsService)
+            : null;
+        _combatOrchestrator = definitionStore is not null && derivedStatsService is not null
+            ? ItemSystemFacadeFactory.CreateMiningOrchestrator(definitionStore, derivedStatsService)
+            : null;
+
+        // Monster system
+        if (definitionStore is not null)
+        {
+            // Seed species definitions so monsters spawn with body parts,
+            // combat profiles, and blood/wound systems active.
+            var speciesStore = new SpeciesDefinitionStore();
+            InitialSpeciesData.SeedAll(speciesStore);
+
+            // Combat pipeline services (dependency order)
+            var equipService = new EquipService();
+            var speciesDataPath = Path.Combine(AppContext.BaseDirectory, "Data", "species");
+            var speciesDefService = new SpeciesDefinitionService(speciesStore, speciesDataPath);
+            _deathTimerService = new DeathTimerService();
+            var deathTimerService = _deathTimerService;
+            var hitLocationService = new HitLocationService();
+            var woundService = new WoundService();
+            var injuryEffectService = new InjuryEffectService();
+            _injuryEffectService = injuryEffectService;
+            var injuryEffectsPath = Path.Combine(AppContext.BaseDirectory, "Data", "InjuryEffects");
+            IInjuryEffectDefinitionService injuryDefService = new InjuryEffectDefinitionService(injuryEffectsPath);
+            _injuryDefService = injuryDefService;
+            var criticalInjuryService = new CriticalInjuryService(deathTimerService);
+            var damageReportPool = new DamageReportPool();
+            var damagePipelineService = new DamagePipelineService(
+                hitLocationService, woundService, injuryEffectService,
+                injuryDefService, criticalInjuryService, speciesDefService, damageReportPool,
+                _characterService.ItemStorage);
+            var severanceService = new SeveranceService(equipService);
+            var combatOutcomeProcessor = new CombatOutcomeProcessor(severanceService, equipService);
+            _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
+
+            // Wire the pipeline into all CreatureEntity instances
+            CreatureEntity.SetPipelineService(damagePipelineService);
+
+            // Game time service
+            _gameTimeService = new GameTimeService(new GameTimeSettings());
+
+            // Corpse decay service (advances decay stages on dead creatures)
+            if (_audioSettings is not null)
+                _corpseDec = new CorpseDecayService(_gameTimeService, _audioSettings);
+
+            if (_audioSettings is not null)
+                _scrapCleanupService = new ScrapCleanupService(_gameTimeService, _audioSettings);
+
+            // Build an attack builder so monsters use their actual weapon type (not hardcoded Blunt).
+            // Requires DerivedStatsService — gracefully degrades to null (Blunt fallback) if unavailable.
+            var attackBuilder = _derivedStatsService is not null
+                ? new CombatAttackBuilder(new CombatContactPartSelector(), _derivedStatsService)
+                : null;
+
+            _monsterService = new MonsterService(
+                speciesStore, definitionStore, Environment.TickCount,
+                _characterService.ItemStorage, equipService,
+                maxMonstersPerRoom: GameSessionStore.Current?.Config.MaxMonstersPerRoom ?? 20,
+                maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
+                baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
+                maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0,
+                combatService: _combatService,
+                attackBuilder: attackBuilder);
+            _monsterRenderer = new MonsterRenderer();
+            _monsterRenderer.OnMonsterAnimationEvent += HandleMonsterAnimationEvent;
+        }
+
+        var session = GameSessionStore.Current
+                   ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
+
+        // Register dungeon scenarios with the monster service for boss death detection
+        if (_monsterService is not null && session.DungeonScenarios.Count > 0)
+        {
+            _monsterService.RegisterScenarios(session.DungeonScenarios.Values);
+            _monsterService.DungeonObjectiveCompleted += OnDungeonObjectiveCompleted;
+        }
+
+        _sessionController = new GameSessionController(session, _multiplayer, _characterService,
+            _injuryEffectService, _injuryDefService);
+        _sessionController.SetCollisionRadius(_playerSizeMultiplier * 0.5f);
+
+        // Restore mode/position state from a previous scene transition (save, crafting, etc.)
+        if (session.LastControllerSnapshot is { } snapshot)
+        {
+            _sessionController.RestoreSnapshot(snapshot);
+            session.LastControllerSnapshot = null;
+        }
+
+        // Wire severed-limb PlacedObject storage into the current celestial body state
+        if (_monsterService is not null && _sessionController.CurrentDigState is { } digState)
+            _monsterService.PlacedObjectSink = digState.PlacedObjects;
+
+        _world = _sessionController.World;
+
+        SubscribeSpatialEvents();
+    }
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        ClearColor = Color.Black;
+        AddRenderer(new DungeonRenderer(this));
+        AddRenderer(new ScreenSpaceRenderer(1, HudRenderLayer));
+    }
+
+    public override void OnStart()
+    {
+        base.OnStart();
+        InitializeMenuScene();
+
+        // Initialise sound system
+        try
+        {
+            _soundService = new SoundService();
+            _soundService.LoadContent();
+
+            // Apply persisted audio settings
+            if (_audioSettings is not null)
+            {
+                _soundService.SetMasterVolume(_audioSettings.MasterVolume);
+                _soundService.SetEffectsVolume(_audioSettings.EffectsVolume);
+                _soundService.SetMuted(_audioSettings.AudioMuted);
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Log($"[SOUND] Init failed: {ex.Message}", DebugLogSeverity.Warning);
+            _soundService = null;
+        }
+
+        try
+        {
+            _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
+        }
+        catch (Exception ex)
+        {
+            Nez.Debug.Error($"Failed to load ForgeAtlas: {ex.Message}");
+        }
+
+        try
+        {
+            var font22 = Content.LoadBitmapFont("Content/Fonts/CormorantRegular_22.fnt");
+            var font28 = Content.LoadBitmapFont("Content/Fonts/CormorantRegular_28.fnt");
+            _fontSmallStyle = font22 != null ? new LabelStyle { Font = font22 } : new LabelStyle();
+            _fontMedStyle = font28 != null ? new LabelStyle { Font = font28 } : new LabelStyle();
+        }
+        catch (Exception ex)
+        {
+            Nez.Debug.Error($"Error loading fonts: {ex.Message}");
+            _fontSmallStyle = new LabelStyle();
+            _fontMedStyle = new LabelStyle();
+        }
+
+        SetupHud();
+        ArenaOnStart();
+    }
+
+    public override void Update()
+    {
+        base.Update();
+
+        // Arena fight-end check (before any game logic)
+        if (IsArenaMode && _arenaOverlayVisible)
+            return; // Freeze gameplay when overlay is shown
+
+        ArenaCheckFightEnd();
+
+        // Advance game clock before any game logic
+        _gameTimeService?.Update(Time.DeltaTime);
+
+        // Track the current world reference (may change after segment swap)
+        _world = _sessionController.World;
+
+        var mouse = Mouse.GetState();
+        var keyboard = Keyboard.GetState();
+
+        _input.Update();
+
+        if (keyboard.IsKeyDown(Keys.F12) && _prevKeyboard.IsKeyUp(Keys.F12))
+        {
+            _showDebugWindow = !_showDebugWindow;
+            if (!_showDebugWindow)
+                _debugViewLayer = -1;
+            _debugWindowRoot?.SetVisible(_showDebugWindow);
+            if (_debugStatusPanel is not null)
+            {
+                _debugStatusPanel.SetVisible(_showDebugWindow);
+                // Collapse layout space when hidden so the status panel background
+                // doesn't extend over the invisible debug rows.
+                if (_showDebugWindow)
+                {
+                    if (_debugStatusPanel.GetParent() is null)
+                        _statusPanelTable?.Add(_debugStatusPanel).Left();
+                }
+                else
+                {
+                    _debugStatusPanel.Remove();
+                }
+            }
+        }
+
+        ProcessKeyboardToggles(keyboard);
+        ProcessInventoryAndMenuKeys(keyboard);
+
+        // Block all game interaction (scrolling, hover, movement, digging) while popup is open
+        var popupOpen = _inventoryPopup?.IsVisible ?? false;
+
+        var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
+        ProcessCameraAndZoom(keyboard, mouse, scrollDelta, popupOpen);
+
+        if (!popupOpen)
+            UpdateHoverTile(mouse);
+        else
+            _hoverTile = null;
+
+        // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
+        if (_miningHandler is not null) _miningHandler.NoWeaponMessageCooldown -= Time.DeltaTime;
+
+        // Update weapon swing animation
+        _swingAnim.Tick(Time.DeltaTime);
+        var doorClickedThisFrame = false;
+        if (!popupOpen && _sessionController.IsUndergroundMode)
+        {
+            // Door click interaction: single right-click on a door panel opens/closes it.
+            // Uses sub-tile mouse world position for precise panel hit-testing.
+            if (mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released)
+            {
+                var clickedUiDoor = IsMouseOverHud();
+                // Compute sub-tile world position from mouse screen position
+                var doorWorldX = (mouse.X + _cameraPx.X) / _tileSize;
+                var doorWorldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+                if (!clickedUiDoor && (_doorHandler?.TryClickDoor(doorWorldX, doorWorldY) ?? false))
+                {
+                    // Door was interacted with — skip dig/attack and pickup on this click
+                    if (_miningHandler is not null) _miningHandler.DigCooldown = 0.25f;
+                    doorClickedThisFrame = true;
+                }
+            }
+
+            _miningHandler?.ProcessDigSwing(mouse, underground: true, _hoverTile);
+        }
+        else if (!popupOpen && _sessionController.IsSurfaceMode)
+        {
+            // Left-click on a surface dungeon entry tile shows the dungeon info panel
+            if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released
+                && !IsMouseOverHud() && _hoverTile is { } surfTile)
+            {
+                var entryOverlay = _sessionController.SurfaceEntryOverlay;
+                if (entryOverlay is not null
+                    && surfTile.Y >= 0 && surfTile.Y < entryOverlay.GetLength(0)
+                    && surfTile.X >= 0 && surfTile.X < entryOverlay.GetLength(1)
+                    && entryOverlay[surfTile.Y, surfTile.X])
+                {
+                    _surfaceInfoDungeonIndex = _sessionController.ResolveSurfaceEntryDungeonIndex(surfTile.X, surfTile.Y);
+                }
+                else
+                {
+                    _surfaceInfoDungeonIndex = -1;
+                }
+            }
+
+            _miningHandler?.ProcessDigSwing(mouse, underground: false, _hoverTile);
+        }
+        else if (!popupOpen && mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
+        {
+            if (!IsMouseOverHud())
+            {
+                var damage = (_characterService.GetCurrentCharacter()?.BaseDamage ?? 10f)
+                    * _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
+
+                _soundService?.Play(GameSoundId.PlayerSwing);
+
+                if (_hoverTile is { } target)
+                    _sessionController.TryAttackAt(target.X, target.Y, damage);
+                else
+                    _sessionController.TryAttack(damage);
+
+                if (!TryPlayerAttackMonster(damage) && !TryPlayerAttackCorpse(damage))
+                    _soundService?.Play(GameSoundId.WeaponMiss);
+
+                _swingAnim.Activate();
+                _playerLimbRenderer?.PlaySwing();
+            }
+        }
+
+        // Right-click: pick up dropped parts, weapons, limbs, or loot keys from corpses
+        // Skip if a door was already interacted with on this frame
+        if (!popupOpen && !doorClickedThisFrame && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
+            && (_droppedParts.Count > 0 || _droppedLimbs.Count > 0 || (_monsterService is not null
+                && (_monsterService.DroppedItems.Count > 0 || _monsterService.DeadMonsters.Count > 0))
+                || (_sessionController.CurrentDigState?.ResourceChunks.Count > 0)
+                || (_sessionController.CurrentDigState?.PlacedObjects.Count > 0)))
+        {
+            if (!IsMouseOverHud())
+            {
+                // Convert screen mouse position to world tile coordinates
+                var worldX = (mouse.X + _cameraPx.X) / _tileSize;
+                var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+                var clickPos = new Vector2(worldX, worldY);
+                if (!(_pickupHandler?.TryLootCorpse(clickPos) ?? false))
+                    if (!(_pickupHandler?.TryPickupDroppedPart(clickPos) ?? false))
+                        if (!(_pickupHandler?.TryPickupDroppedLimb(clickPos) ?? false))
+                            if (!(_pickupHandler?.TryPickupDroppedWeapon(clickPos) ?? false))
+                                if (!(_pickupHandler?.TryPickupFloorChunk(clickPos) ?? false))
+                                    _pickupHandler?.TryPickupPlacedObject(clickPos);
+            }
+        }
+
+        var input = popupOpen
+            ? new InputState(false, false, false, false)
+            : new InputState(
+                Up: _input.IsPressed(InputAction.MoveUp),
+                Down: _input.IsPressed(InputAction.MoveDown),
+                Left: _input.IsPressed(InputAction.MoveLeft),
+                Right: _input.IsPressed(InputAction.MoveRight),
+                TurnLeft: _input.IsPressed(InputAction.TurnLeft),
+                TurnRight: _input.IsPressed(InputAction.TurnRight),
+                StrafeLeft: _input.IsPressed(InputAction.StrafeLeft),
+                StrafeRight: _input.IsPressed(InputAction.StrafeRight),
+                Run: _input.IsPressed(InputAction.Run),
+                Jump: _input.IsPressed(InputAction.Jump));
+
+        var prevSegment = _world.Player.Position.Segment;
+
+        _sessionController.Update(input, Time.DeltaTime);
+
+        // Update character body walk animation
+        var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
+        _bodyRenderer?.Update(Time.DeltaTime, isMoving);
+        _playerLimbRenderer?.Update(Time.DeltaTime, isMoving);
+
+        // Detect weapon changes (equip/unequip/pickup/break) and recalculate grip
+        {
+            var currentWeaponId = _characterService.GetCurrentCharacter()?.MainHandItemId;
+            if (currentWeaponId != _lastKnownWeaponId)
+            {
+                _lastKnownWeaponId = currentWeaponId;
+                RecalculatePlayerGrip();
+            }
+        }
+
+        // Dismiss surface dungeon info panel when the player starts moving
+        if (isMoving && _sessionController.IsSurfaceMode)
+            _surfaceInfoDungeonIndex = -1;
+
+        // ?? Sound system per-frame update ?????????????????????????????
+        ProcessSoundUpdate(isMoving);
+
+        // Re-sync world reference after potential segment swap
+        _world = _sessionController.World;
+        var newSegment = _world.Player.Position.Segment;
+
+        // When a segment swap wraps the player coordinates, offset the camera by the
+        // same amount so the view stays visually continuous instead of jumping.
+        // In surface mode the player never moves from centre, so no offset is needed.
+        if (prevSegment != newSegment && !_sessionController.IsSurfaceMode && !_sessionController.IsSpaceMode)
+        {
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            _cameraPx.X -= (float)(newSegment.SegX - prevSegment.SegX) * segSize * _tileSize;
+            _cameraPx.Y -= (float)(newSegment.SegY - prevSegment.SegY) * segSize * _tileSize;
+        }
+
+        if (_input.WasPressed(InputAction.SpeedUp)) _sessionController.SpeedTilesPerSecond = Math.Min(40f, _sessionController.SpeedTilesPerSecond + 2f);
+        if (_input.WasPressed(InputAction.SpeedDown)) _sessionController.SpeedTilesPerSecond = Math.Max(2f, _sessionController.SpeedTilesPerSecond - 2f);
+        if (_input.WasPressed(InputAction.ToggleContours)) _useContours = !_useContours;
+        if (_input.WasPressed(InputAction.ToggleMask)) _useContourMask = !_useContourMask;
+        if (_input.WasPressed(InputAction.ToggleDistanceField)) _showDistanceField = !_showDistanceField;
+        if (_input.WasPressed(InputAction.ToggleFloor)) _showFloor = !_showFloor;
+        if (_input.WasPressed(InputAction.ToggleInteriorWalls)) _showInteriorWalls = !_showInteriorWalls;
+        if (_input.WasPressed(InputAction.ToggleExteriorWalls)) _showExteriorWalls = !_showExteriorWalls;
+        if (_input.WasPressed(InputAction.TogglePlayer)) _showPlayer = !_showPlayer;
+        if (_input.WasPressed(InputAction.LevelUp)) _sessionController.TryChangePlayerLayer(-1);
+        if (_input.WasPressed(InputAction.LevelDown)) _sessionController.TryChangePlayerLayer(1);
+
+        ProcessMovementInput(keyboard);
+
+        // Regenerate stamina between swings (paused during swing cooldown)
+        ProcessStaminaRegen();
+
+        // Update monster system (underground or arena)
+        if ((_sessionController.IsUndergroundMode || IsArenaMode) && _monsterService is not null)
+        {
+            UpdateMonsters(Time.DeltaTime);
+        }
+
+        // Tick death timers on all living monsters (vital organ failure countdowns)
+        if (_deathTimerService is not null && _monsterService is not null && _gameTimeService is not null)
+        {
+            var deltaGameSec = _gameTimeService.DeltaGameTime;
+            foreach (var m in _monsterService.Monsters)
+            {
+                if (m.DeathState is not null && !m.DeathState.IsDead)
+                    _deathTimerService.Tick(m, deltaGameSec);
+            }
+        }
+
+        // Advance corpse decay stages on dead creatures
+        _corpseDec?.Update(_monsterService?.DeadMonsters ?? (IEnumerable<CreatureEntity>)Array.Empty<CreatureEntity>());
+
+        // Run scrap cleanup once per game-day
+        if (_scrapCleanupService is not null && _gameTimeService is not null
+            && _sessionController.CurrentDigState is { } scrapDigState)
+        {
+            var currentGameDay = (long)(_gameTimeService.TotalGameSeconds / 86400.0);
+            if (currentGameDay > _lastScrapCleanupGameDay)
+            {
+                _lastScrapCleanupGameDay = currentGameDay;
+                _scrapCleanupService.Cleanup(scrapDigState.PlacedObjects);
+            }
+        }
+
+        UpdateHudLabels();
+        UpdateFloatingTexts();
+        _debugTransparencyPanel?.UpdateVisibility();
+        _severedLimbMgr.Update(Time.DeltaTime);
+
+        if (_completionOverlayTimer > 0f)
+            _completionOverlayTimer -= Time.DeltaTime;
+
+        _prevScrollValue = mouse.ScrollWheelValue;
+        _prevMouse = mouse;
+        _prevKeyboard = keyboard;
+    }
+
+    private void ProcessKeyboardToggles(KeyboardState keyboard)
+    {
+        if (keyboard.IsKeyDown(Keys.F10) && _prevKeyboard.IsKeyUp(Keys.F10))
+            _useGameGraphics = !_useGameGraphics;
+        if (keyboard.IsKeyDown(Keys.F8) && _prevKeyboard.IsKeyUp(Keys.F8))
+        {
+            // F8: Toggle between full graphics mode and full debug mode
+            var isCurrentlyDebugMode = !_useGameGraphics || RenderModeState.IsDebugMode;
+            if (isCurrentlyDebugMode)
+            {
+                // Switch to graphics mode
+                _useGameGraphics = true;
+                RenderModeState.IsDebugMode = false;
+                _showTileCoords = false;
+                _showCombatDebug = false;
+                _showCollisionDebug = false;
+                _showLosDebug = false;
+            }
+            else
+            {
+                // Switch to debug mode
+                _useGameGraphics = false;
+                RenderModeState.IsDebugMode = true;
+                _showTileCoords = true;
+                _showCombatDebug = true;
+            }
+        }
+        if (keyboard.IsKeyDown(Keys.F9) && _prevKeyboard.IsKeyUp(Keys.F9))
+            _showTileCoords = !_showTileCoords;
+        if (keyboard.IsKeyDown(Keys.OemPlus) && _prevKeyboard.IsKeyUp(Keys.OemPlus))
+            _showCombatDebug = !_showCombatDebug;
+        if (keyboard.IsKeyDown(Keys.OemMinus) && _prevKeyboard.IsKeyUp(Keys.OemMinus))
+            _showBlood = !_showBlood;
+        if (keyboard.IsKeyDown(Keys.D0) && _prevKeyboard.IsKeyUp(Keys.D0))
+            _showCollisionDebug = !_showCollisionDebug;
+        if (keyboard.IsKeyDown(Keys.D9) && _prevKeyboard.IsKeyUp(Keys.D9))
+            _showLosDebug = !_showLosDebug;
+        if (keyboard.IsKeyDown(Keys.D7) && _prevKeyboard.IsKeyUp(Keys.D7))
+            _showCorpses = !_showCorpses;
+    }
+
+    private void ProcessInventoryAndMenuKeys(KeyboardState keyboard)
+    {
+        if (keyboard.IsKeyDown(Keys.I) && _prevKeyboard.IsKeyUp(Keys.I))
+            _inventoryPopup?.Toggle();
+
+        if (keyboard.IsKeyDown(Keys.O) && _prevKeyboard.IsKeyUp(Keys.O))
+        {
+            var digState = _sessionController.CurrentDigState;
+            if (_monsterService is not null && digState is not null)
+                _monsterService.PersistToDigState(digState);
+            _sessionController.SaveSnapshot();
+            _onOpenCrafting?.Invoke();
+        }
+
+        if (keyboard.IsKeyDown(Keys.Escape) && _prevKeyboard.IsKeyUp(Keys.Escape))
+        {
+            var digState = _sessionController.CurrentDigState;
+            if (_monsterService is not null && digState is not null)
+                _monsterService.PersistToDigState(digState);
+            _sessionController.SaveSnapshot();
+            _onOpenSaveGame?.Invoke();
+        }
+    }
+
+    private void ProcessCameraAndZoom(KeyboardState keyboard, MouseState mouse, int scrollDelta, bool popupOpen)
+    {
+        if (!popupOpen && scrollDelta != 0)
+            _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
+    }
+
+    private void ProcessSoundUpdate(bool isMoving)
+    {
+        if (_soundService is null) return;
+
+        _soundService.Update(Time.DeltaTime);
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var listenX = (float)(seg.SegX * segSize + _world.Player.X);
+        var listenY = (float)(seg.SegY * segSize + _world.Player.Y);
+        _soundService.SetListenerPosition(listenX, listenY);
+
+        if (isMoving && _sessionController.IsUndergroundMode)
+        {
+            _playerFootstepAccum += _sessionController.SpeedTilesPerSecond * Time.DeltaTime;
+            if (_playerFootstepAccum >= FootstepDistanceThreshold)
+            {
+                _playerFootstepAccum -= FootstepDistanceThreshold;
+                _soundService.Play(GameSoundId.PlayerFootstep);
+            }
+        }
+        else
+        {
+            _playerFootstepAccum = 0f;
+        }
+    }
+
+    private void ProcessMovementInput(KeyboardState keyboard)
+    {
+        if (_sessionController.IsSpaceMode)
+        {
+            if (_input.IsPressed(InputAction.MoveZUp))
+                _sessionController.AdjustSpaceZ(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+            if (_input.IsPressed(InputAction.MoveZDown))
+                _sessionController.AdjustSpaceZ(-_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+        }
+        else if (_sessionController.IsSurfaceMode)
+        {
+            if (_input.IsPressed(InputAction.MoveZUp))
+                _sessionController.AdjustAltitude(_sessionController.SpeedTilesPerSecond * Time.DeltaTime);
+            if (_input.WasPressed(InputAction.MoveZDown))
+            {
+                _sessionController.EnterUnderground();
+                _surfaceInfoDungeonIndex = -1;
+            }
+            if (_input.WasPressed(InputAction.CycleEntryNext))
+            {
+                _sessionController.CycleSurfaceEntry(1);
+                _world = _sessionController.World;
+                _surfaceInfoDungeonIndex = -1;
+            }
+            if (_input.WasPressed(InputAction.CycleEntryPrev))
+            {
+                _sessionController.CycleSurfaceEntry(-1);
+                _world = _sessionController.World;
+                _surfaceInfoDungeonIndex = -1;
+            }
+        }
+        else if (_sessionController.IsUndergroundMode)
+        {
+            var yPressed = keyboard.IsKeyDown(Keys.Y) && _prevKeyboard.IsKeyUp(Keys.Y);
+            var gPressed = keyboard.IsKeyDown(Keys.G) && _prevKeyboard.IsKeyUp(Keys.G);
+            var rPressed = keyboard.IsKeyDown(Keys.R) && _prevKeyboard.IsKeyUp(Keys.R);
+            if (yPressed) { _debugZOffset++; _debugMapDirty = true; }
+            if (gPressed) { _debugZOffset--; _debugMapDirty = true; }
+            if (keyboard.IsKeyDown(Keys.U)) _debugCameraOffsetTiles.Y -= DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.J)) _debugCameraOffsetTiles.Y += DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.N)) _debugCameraOffsetTiles.X -= DebugCameraSpeed * Time.DeltaTime;
+            if (keyboard.IsKeyDown(Keys.K)) _debugCameraOffsetTiles.X += DebugCameraSpeed * Time.DeltaTime;
+            var rConsumedByDebug = false;
+            if (rPressed && (_debugZOffset != 0 || _debugCameraOffsetTiles != Vector2.Zero))
+            {
+                _debugZOffset = 0;
+                _debugCameraOffsetTiles = Vector2.Zero;
+                _debugMap = null;
+                _debugMapDirty = false;
+                rConsumedByDebug = true;
+            }
+
+            if (_input.WasPressed(InputAction.MoveZUp) && !rConsumedByDebug)
+            {
+                if (_sessionController.TryStairsZLevel(-1))
+                    _world = _sessionController.World;
+                else if (_sessionController.TrySurfaceExit())
+                    _world = _sessionController.World;
+            }
+            if (_input.WasPressed(InputAction.MoveZDown))
+            {
+                if (_sessionController.TryStairsZLevel(1))
+                    _world = _sessionController.World;
+            }
+        }
+        else
+        {
+            if (_input.WasPressed(InputAction.MoveZUp))
+            {
+                if (_sessionController.TryChangeZLevel(-1))
+                    _world = _sessionController.World;
+            }
+            if (_input.WasPressed(InputAction.MoveZDown))
+            {
+                if (_sessionController.TryChangeZLevel(1))
+                    _world = _sessionController.World;
+            }
+        }
+    }
+
+    private void ProcessStaminaRegen()
+    {
+        var regenCharacter = _characterService.GetCurrentCharacter();
+        if (regenCharacter is null || (_miningHandler?.DigCooldown ?? 0f) > 0f) return;
+
+        var regen = Math.Max(0.0, regenCharacter.StaminaRegenPerSecond) * Time.DeltaTime;
+        regenCharacter.StaminaCurrent = Math.Min(regenCharacter.StaminaMax, regenCharacter.StaminaCurrent + regen);
+        regenCharacter.RegenerateLifeforceFromEssence(Time.DeltaTime);
+    }
+
+    internal void RenderDungeon(SpriteBatch sb)
+    {
+        EnsureLoadedContent();
+
+        var map = _world.Map;
+
+        // When inspecting a different Z layer, build a separate density map for that slice
+        if (_debugZOffset != 0)
+        {
+            if (_debugMap is null || _debugMap.Width != map.Width || _debugMap.Height != map.Height)
+            {
+                _debugMap = new DensityMap(map.Width, map.Height);
+                _debugMapDirty = true;
+            }
+            if (_debugMapDirty)
+            {
+                _sessionController.BuildDebugMap(_debugZOffset, _debugMap);
+                _debugMapDirty = false;
+            }
+            map = _debugMap;
+        }
+
+        var vp = Core.GraphicsDevice.Viewport;
+
+        var viewW = vp.Width;
+        var viewH = vp.Height;
+        var mapWpx = map.Width * _tileSize;
+        var mapHpx = map.Height * _tileSize;
+
+        var playerCenterPx = new Vector2(
+            _world.Player.X * _tileSize,
+            _world.Player.Y * _tileSize);
+
+        var desiredCam = playerCenterPx - new Vector2(viewW * 0.5f, viewH * 0.5f);
+
+        // Only clamp camera in legacy (non-spatial) mode; spatial mode uses continuous camera.
+        // Arena mode skips clamping so the room stays centred even when smaller than the viewport.
+        if (_sessionController.Spatial is null && !IsArenaMode)
+        {
+            var maxCam = new Vector2(
+                MathF.Max(0, mapWpx - viewW),
+                MathF.Max(0, mapHpx - viewH));
+            desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
+            desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+        }
+
+        // In surface mode the player position includes a sub-tile fractional offset
+        // that wraps when a tile grid boundary is crossed. Camera smoothing would lag
+        // behind that wrap, causing a visible hitch every tile. Instant tracking lets
+        // the position-wrap and tile-shift cancel out perfectly.
+        var isSurfaceOrSpace = _sessionController.IsSurfaceMode || _sessionController.IsSpaceMode;
+        if (isSurfaceOrSpace)
+        {
+            _cameraPx = desiredCam;
+        }
+        else if (_wasSurfaceOrSpace)
+        {
+            // Snap camera on the first frame after leaving surface/space mode
+            // (e.g., entering underground) so the transition is seamless.
+            _cameraPx = desiredCam;
+        }
+        else
+        {
+            var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
+            _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
+        }
+
+        _wasSurfaceOrSpace = isSurfaceOrSpace;
+
+        // Snap camera to whole-pixel coordinates so that (int)(origin + worldCoord * tileSize)
+        // truncates consistently for ALL items regardless of fractional world positions.
+        // Without this, sub-pixel camera drift from Lerp smoothing causes floor items with
+        // fractional tile coords (blood, limbs, parts) to jitter ±1px independently each frame.
+        _cameraPx = new Vector2(MathF.Round(_cameraPx.X), MathF.Round(_cameraPx.Y));
+
+        var origin = -_cameraPx - _debugCameraOffsetTiles * _tileSize;
+
+        if (_sessionController.IsSpaceMode)
+        {
+            _spaceRenderer?.DrawSpaceView(sb, origin, _showPlayer && _tileRenderer is not null
+                ? (Action<SpriteBatch, Vector2>)_tileRenderer.DrawPlayerSprite
+                : null);
+            return;
+        }
+
+        if (_debugViewLayer >= 0)
+        {
+            DrawLayerDebugView(sb, origin, _debugViewLayer);
+            _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+            DrawSeveredLimbs(sb);
+            DrawFloatingTexts(sb);
+            DrawCompletionOverlay(sb);
+            return;
+        }
+
+        var playerLayer = GetPlayerLayer();
+        if (playerLayer > 0 && !(_useContourMask && _contour is not null))
+        {
+            DrawLayerDebugView(sb, origin, playerLayer);
+
+            if (_useContours && _contour is not null)
+            {
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                _contour.Draw(sb, _world, origin, _tileSize);
+                sb.End();
+            }
+
+            if (_showPlayer)
+            {
+                var seg2 = _world.Player.Position.Segment;
+                var segSize2 = _sessionController.Session.Config.SegmentSizeTiles;
+                var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                    (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                _pickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
+                _tileRenderer?.DrawMonsters(sb, origin);
+                _tileRenderer?.DrawPlayerSprite(sb, origin);
+                sb.End();
+            }
+
+            _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+            DrawSeveredLimbs(sb);
+            DrawFloatingTexts(sb);
+            DrawCompletionOverlay(sb);
+            return;
+        }
+
+        if (_useContourMask && _contour is not null)
+        {
+            DrawContourMaskPath(sb, origin, map);
+            DrawCompletionOverlay(sb);
+            return;
+        }
+
+        DrawBasicTilePath(sb, origin, map);
+        DrawCompletionOverlay(sb);
+    }
+
+    private void DrawContourMaskPath(SpriteBatch sb, Vector2 origin, DensityMap map)
+    {
+        var device = Core.GraphicsDevice;
+        device.Clear(ClearOptions.Target | ClearOptions.Stencil, Color.Black, 0f, 0);
+
+        var stencilWrite = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Always,
+            StencilPass = StencilOperation.Replace,
+            ReferenceStencil = 1,
+            StencilMask = 0xFF,
+            StencilWriteMask = 0xFF,
+            DepthBufferEnable = false
+        };
+
+        var stencilClear = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Always,
+            StencilPass = StencilOperation.Replace,
+            ReferenceStencil = 0,
+            StencilMask = 0xFF,
+            StencilWriteMask = 0xFF,
+            DepthBufferEnable = false
+        };
+
+        device.BlendState = BlendState.Opaque;
+        device.RasterizerState = RasterizerState.CullNone;
+
+        device.DepthStencilState = stencilWrite;
+        _contour!.DrawStencilMask(_world, origin, _tileSize, isExterior: true);
+
+        device.DepthStencilState = stencilClear;
+        _contour.DrawStencilMask(_world, origin, _tileSize, isExterior: false);
+
+        var stencilInside = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.Equal,
+            StencilPass = StencilOperation.Keep,
+            ReferenceStencil = 1,
+            DepthBufferEnable = false
+        };
+
+        var stencilOutside = new DepthStencilState
+        {
+            StencilEnable = true,
+            StencilFunction = CompareFunction.NotEqual,
+            StencilPass = StencilOperation.Keep,
+            ReferenceStencil = 1,
+            DepthBufferEnable = false
+        };
+
+        if (_showFloor)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _floorTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(15, 15, 20));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showInteriorWalls)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilInside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var isSolid = map.Sample(x, y) > 0;
+                    if (!isSolid)
+                        continue;
+
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _wallTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(35, 35, 45));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showExteriorWalls)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp, depthStencilState: stencilOutside);
+            if (_px is not null)
+            {
+                for (var y = 0; y < map.Height; y++)
+                for (var x = 0; x < map.Width; x++)
+                {
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    var tex = _wallTex;
+                    if (tex is not null)
+                        sb.Draw(tex, r, Color.White);
+                    else
+                        sb.Draw(_px, r, new Color(35, 35, 45));
+                }
+            }
+            sb.End();
+        }
+
+        if (_showDistanceField && _px is not null)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            const float maxDist = 3f;
+            for (var y = 0; y < map.Height; y++)
+            for (var x = 0; x < map.Width; x++)
+            {
+                var cx = x + 0.5f;
+                var cy = y + 0.5f;
+                var dist = _world.GetDistanceToWall(cx, cy);
+                var t = Math.Clamp(1f - (dist / maxDist), 0f, 1f);
+                if (t <= 0f)
+                    continue;
+
+                var r = new Rectangle(
+                    (int)(origin.X + (x * _tileSize)),
+                    (int)(origin.Y + (y * _tileSize)),
+                    (int)_tileSize,
+                    (int)_tileSize);
+
+                sb.Draw(_px, r, new Color(1f, 0f, 0f, t * 0.6f));
+            }
+            sb.End();
+        }
+
+        _tileRenderer?.DrawFloorHoles(sb, origin, GetPlayerLayer(), stencilInside);
+
+        if (_sessionController.IsUndergroundMode)
+            _doorHandler?.DrawDoorInstances(sb, origin);
+
+        if (_showPlayer)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            _tileRenderer?.DrawMonsters(sb, origin);
+            _tileRenderer?.DrawPlayerSprite(sb, origin);
+            _tileRenderer?.DrawRemotePlayers(sb, origin);
+            sb.End();
+            if (_pickupHandler is not null)
+            {
+                var dlSeg = _world.Player.Position.Segment;
+                var dlSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+                var dlDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                    (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
+                sb.Begin(samplerState: SamplerState.PointClamp);
+                _pickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
+                _pickupHandler.DrawFloorChunks(sb, origin);
+                sb.End();
+            }
+        }
+
+        device.DepthStencilState = DepthStencilState.None;
+
+        if (_useContours)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            _contour.Draw(sb, _world, origin, _tileSize);
+            sb.End();
+        }
+
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _showCollisionDebug);
+        _debugOverlay?.DrawLosDebug(sb, origin, _showLosDebug);
+        _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+    }
+
+    private void DrawBasicTilePath(SpriteBatch sb, Vector2 origin, DensityMap map)
+    {
+        // Skip neighbor rendering in surface mode — neighbors have non-projected density maps
+        if (!_sessionController.IsSurfaceMode)
+            _tileRenderer?.DrawNeighborSegments(sb, origin);
+
+        // In celestial body mode (no dungeon layout), use rock texture for all tiles
+        var rockMode = _sessionController.Session.Layout is null && _sessionController.Spatial is not null;
+        var surfaceTiles = _sessionController.SurfaceTileTypes;
+        var underground = _sessionController.IsUndergroundMode;
+
+        // Render transparent depth layers showing the sphere curving away
+        // (only in cross-section mode, not surface or underground mode)
+        if (rockMode && !_sessionController.IsSurfaceMode && !underground)
+            _tileRenderer?.DrawSphereDepthLayers(sb, origin);
+
+        // Draw departure transition layers (stars + planet disc) behind the fading surface tiles
+        if (_sessionController.IsSurfaceMode && _sessionController.SurfaceAltitude > 0)
+            _spaceRenderer?.DrawDepartureTransition(sb);
+
+        sb.Begin(samplerState: TileSamplerState);
+
+        // Compute altitude-based opacity so surface fades as the player flies up
+        var altitudeOpacity = 1f;
+        if (_sessionController.IsSurfaceMode && _sessionController.SurfaceAltitude > 0)
+        {
+            const float maxFadeAltitude = 10f;
+            altitudeOpacity = Math.Max(0f, 1f - (float)(_sessionController.SurfaceAltitude / maxFadeAltitude));
+        }
+        var tint = Color.White * altitudeOpacity;
+
+        if (_px is not null)
+        {
+            for (var y = 0; y < map.Height; y++)
+            for (var x = 0; x < map.Width; x++)
+            {
+                var density = map.Sample(x, y);
+                var solid = density > 0;
+
+                if (underground)
+                {
+                    var tileType = map.SampleType(x, y);
+                    if (tileType == VoxelTileType.OutsideSphere)
+                        continue;
+
+                    var r = new Rectangle(
+                        (int)(origin.X + (x * _tileSize)),
+                        (int)(origin.Y + (y * _tileSize)),
+                        (int)_tileSize,
+                        (int)_tileSize);
+
+                    // Game graphics mode: textured tiles instead of debug colours
+                    if (_useGameGraphics && _dungeonTextures is not null && _dungeonTextures.IsLoaded)
+                    {
+                        _tileRenderer?.DrawUndergroundGameTile(sb, map, x, y, r, tileType, _world.Player.Position.Segment, _tileSize);
+                        continue;
+                    }
+
+                    // Stairs get a dedicated texture with rotation and subtype tint
+                    if (tileType == VoxelTileType.Stairs)
+                    {
+                        _tileRenderer?.DrawStairTile(sb, r, map.SampleDirection(x, y), map.SampleMarker(x, y));
+                        continue;
+                    }
+
+                    // Stair-related junctions: use the stair texture with the
+                    // appropriate subtype tint instead of a flat colour block.
+                    if (tileType == VoxelTileType.JunctionEntrance)
+                    {
+                        _tileRenderer?.DrawStairTile(sb, r, map.SampleDirection(x, y), (byte)6);
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionStairs)
+                    {
+                        // Could be CorridorToStairsTop (4) or CorridorToStairsBottom (8);
+                        // use the marker stored on the tile for the correct tint.
+                        _tileRenderer?.DrawStairTile(sb, r, map.SampleDirection(x, y), map.SampleMarker(x, y));
+                        continue;
+                    }
+                    if (tileType == VoxelTileType.JunctionRoomStairs)
+                    {
+                        _tileRenderer?.DrawStairTile(sb, r, map.SampleDirection(x, y), (byte)7);
+                        continue;
+                    }
+
+                    var tileColor = _tileRenderer is not null
+                        ? _tileRenderer.GetVoxelTileDebugColor(tileType, map, x, y)
+                        : new Color(50, 50, 50);
+                    sb.Draw(_px, r, tileColor);
+
+                    if (tileType == VoxelTileType.Shaft && _font is not null)
+                    {
+                        var arrow = "v";
+                        var arrowSize = _font.MeasureString(arrow);
+                        var arrowScale = (_tileSize * 0.5f) / Math.Max(arrowSize.X, arrowSize.Y);
+                        var scaledSize = arrowSize * arrowScale;
+                        var arrowPos = new Vector2(
+                            r.X + (r.Width - scaledSize.X) * 0.5f,
+                            r.Y + (r.Height - scaledSize.Y) * 0.5f);
+                        sb.DrawString(_font, arrow, arrowPos + Vector2.One, Color.Black * 0.5f,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                        sb.DrawString(_font, arrow, arrowPos, Color.White * 0.7f,
+                            0f, Vector2.Zero, arrowScale, SpriteEffects.None, 0f);
+                    }
+
+                    var tileMarker = map.SampleMarker(x, y);
+                    if (tileMarker == 1 && _font is not null)
+                    {
+                        _tileRenderer?.DrawDirectionArrow(sb, r, map.SampleDirection(x, y));
+                    }
+                    else if (tileMarker >= 2 && tileMarker <= 3 && _px is not null)
+                    {
+                        var mSize = Math.Max(2, (int)(_tileSize * 0.2f));
+                        var mRect = new Rectangle(
+                            r.X + (r.Width - mSize) / 2,
+                            r.Y + (r.Height - mSize) / 2,
+                            mSize, mSize);
+                        sb.Draw(_px, mRect, tileMarker == 2 ? Color.Black : Color.LightGray);
+                    }
+                    {
+                        var jEdgeSides = Rendering.DungeonTileRenderer.JunctionConnectedSides(tileType, map.SampleDirection(x, y));
+                        if (jEdgeSides != 0) _tileRenderer?.DrawEdgeLines(sb, r, jEdgeSides);
+                    }
+                    continue;
+                }
+
+                // In rockMode, solid tiles are void (outside sphere) — don't render them
+                if (rockMode && solid)
+                    continue;
+
+                if (solid && !_showExteriorWalls)
+                    continue;
+                if (!solid && !_showFloor)
+                    continue;
+
+                var rect = new Rectangle(
+                    (int)(origin.X + (x * _tileSize)),
+                    (int)(origin.Y + (y * _tileSize)),
+                    (int)_tileSize,
+                    (int)_tileSize);
+
+                Texture2D? tex2;
+                if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 2 && _snowTex is not null)
+                    tex2 = _snowTex;
+                else if (rockMode && surfaceTiles is not null && !solid && surfaceTiles[y, x] == 1 && _grassTex is not null)
+                    tex2 = _grassTex;
+                else
+                    tex2 = (solid || rockMode) ? _wallTex : _floorTex;
+
+                if (tex2 is not null)
+                    sb.Draw(tex2, rect, tint);
+                else
+                    sb.Draw(_px, rect, (solid ? new Color(35, 35, 45) : new Color(15, 15, 20)) * altitudeOpacity);
+
+                // Draw surface dungeon entries as stairs entrance graphic
+                if (!solid
+                    && _sessionController.SurfaceEntryOverlay is { } entryOverlay
+                    && y < entryOverlay.GetLength(0) && x < entryOverlay.GetLength(1)
+                    && entryOverlay[y, x])
+                {
+                    var entranceTex = _stairsEntranceTex ?? _px;
+                    if (entranceTex is not null)
+                        sb.Draw(entranceTex, rect, Color.White * altitudeOpacity);
+                }
+                // Highlight other dug surface areas with gold overlay (non-entry digs)
+                else if (!solid && _px is not null
+                    && _sessionController.SurfaceDugOverlay is { } dugOverlay
+                    && y < dugOverlay.GetLength(0) && x < dugOverlay.GetLength(1)
+                    && dugOverlay[y, x])
+                {
+                    sb.Draw(_px, rect, new Color(255, 200, 30, 200) * altitudeOpacity);
+                }
+            }
+
+            var limbSeg = _world.Player.Position.Segment;
+            var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
+            _pickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
+            _pickupHandler?.DrawFloorChunks(sb, origin);
+
+            if (_showPlayer)
+            {
+                _tileRenderer?.DrawMonsters(sb, origin);
+                _tileRenderer?.DrawPlayerSprite(sb, origin);
+                _tileRenderer?.DrawRemotePlayers(sb, origin);
+            }
+        }
+
+        sb.End();
+
+        if (underground)
+        {
+            _tileRenderer?.DrawFloorHoles(sb, origin, GetPlayerLayer());
+            _doorHandler?.DrawDoorInstances(sb, origin);
+        }
+
+        if (_useContours && _contour is not null)
+        {
+            sb.Begin(samplerState: SamplerState.PointClamp);
+            _contour.Draw(sb, _world, origin, _tileSize);
+            sb.End();
+        }
+
+        _debugOverlay?.DrawCollisionDebug(sb, origin, _showCollisionDebug);
+        _debugOverlay?.DrawLosDebug(sb, origin, _showLosDebug);
+        _debugOverlay?.DrawTileDurability(sb, origin, _showCellDebug, _debugViewLayer);
+
+        if (underground)
+        {
+            if (!_useGameGraphics)
+                _debugOverlay?.DrawStructureHoverOutline(sb, origin, map, _hoverTile);
+            _debugOverlay?.DrawStructureInfoPanel(sb, map, _hoverTile);
+            if (!_useGameGraphics)
+                _debugOverlay?.DrawTileLegend(sb);
+        }
+
+        if (_showTileCoords)
+        {
+            _debugOverlay?.DrawSegmentLabels(sb, origin);
+            _debugOverlay?.DrawTileCoordinates(sb, origin, map);
+        }
+
+        DrawSeveredLimbs(sb);
+        DrawFloatingTexts(sb);
+    }
+
+    private void SetupHud()
+    {
+        var ui = CreateMenuUi(_forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
+        _hudStage = ui.Stage;
+        _hudStage.KeyboardEmulatesGamepad = false;
+        var skin = ui.Skin;
+        var buttonStyle = ui.ButtonStyle;
+        var checkBoxStyle = skin.Get<CheckBoxStyle>();
+        var tbStyle = skin.Get<TextButtonStyle>();
+        _browserButtonStyle = tbStyle;
+
+        // ===== TOP-LEFT: Title + Help + Back =====
+        var topLeft = _hudStage.AddElement(new Table());
+        topLeft.SetFillParent(true);
+        topLeft.Top().Left().Pad(20);
+        topLeft.SetTouchable(Touchable.ChildrenOnly);
+
+        topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
+        topLeft.Row();
+        topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, F8 graphics/debug mode, F10 graphics toggle, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+
+        // ===== TOP-CENTRE: Dungeon Info Panel (Phase 11) =====
+        var session = _sessionController.Session;
+        if (session.DungeonScenarios.Count > 0)
+        {
+            var topCentre = _hudStage.AddElement(new Table());
+            topCentre.SetFillParent(true);
+            topCentre.Top().Pad(20);
+            topCentre.SetTouchable(Touchable.ChildrenOnly);
+
+            _dungeonInfoPanel = new Table();
+            _dungeonInfoPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
+            _dungeonInfoPanel.Pad(10);
+            _dungeonInfoPanel.Defaults().Left();
+
+            _dungeonInfoPanel.Add(new Label("Dungeon Info", _fontMedStyle).SetFontColor(Color.Green)).Center();
+            _dungeonInfoPanel.Row().SetPadTop(4);
+
+            _dungeonNameLabel = new Label("Name: -", _fontSmallStyle);
+            _dungeonNameLabel.SetFontColor(Color.Gold);
+            _dungeonInfoPanel.Add(_dungeonNameLabel).Left();
+            _dungeonInfoPanel.Row().SetPadTop(2);
+
+            _dungeonThemeLabel = new Label("Theme: -", _fontSmallStyle);
+            _dungeonThemeLabel.SetFontColor(Color.White);
+            _dungeonInfoPanel.Add(_dungeonThemeLabel).Left();
+            _dungeonInfoPanel.Row().SetPadTop(2);
+
+            _dungeonDifficultyLabel = new Label("Difficulty: -", _fontSmallStyle);
+            _dungeonDifficultyLabel.SetFontColor(Color.White);
+            _dungeonInfoPanel.Add(_dungeonDifficultyLabel).Left();
+            _dungeonInfoPanel.Row().SetPadTop(2);
+
+            _dungeonObjectiveLabel = new Label("Objective: -", _fontSmallStyle);
+            _dungeonObjectiveLabel.SetFontColor(Color.White);
+            _dungeonInfoPanel.Add(_dungeonObjectiveLabel).Left();
+            _dungeonInfoPanel.Row().SetPadTop(2);
+
+            _dungeonStatusLabel = new Label("Status: Not Started", _fontSmallStyle);
+            _dungeonStatusLabel.SetFontColor(Color.White);
+            _dungeonInfoPanel.Add(_dungeonStatusLabel).Left();
+            _dungeonInfoPanel.Row().SetPadTop(6);
+
+            _dungeonEnterButton = new TextButton("Enter Dungeon", tbStyle);
+            _dungeonEnterButton.OnClicked += _ =>
+            {
+                if (_surfaceInfoDungeonIndex >= 0 && _sessionController.IsSurfaceMode)
+                {
+                    _sessionController.EnterDungeonByIndex(_surfaceInfoDungeonIndex);
+                    _surfaceInfoDungeonIndex = -1;
+                }
+            };
+            _dungeonEnterButton.SetVisible(false);
+            _dungeonInfoPanel.Add(_dungeonEnterButton).Center();
+
+            topCentre.Add(_dungeonInfoPanel).SetMinWidth(350);
+
+            // ── Objectives panel (underground: all entered dungeons) ──
+            // Placed in its own top-centre table so it always appears at the top
+            // regardless of whether the dungeon info panel is visible.
+            var topCentreObjectives = _hudStage.AddElement(new Table());
+            topCentreObjectives.SetFillParent(true);
+            topCentreObjectives.Top().Pad(20);
+            topCentreObjectives.SetTouchable(Touchable.ChildrenOnly);
+
+            _objectivesPanel = new Table();
+            _objectivesPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
+            _objectivesPanel.Pad(10);
+            _objectivesPanel.Defaults().Left();
+            _objectivesPanel.Add(new Label("Objectives", _fontMedStyle).SetFontColor(Color.Cyan)).Center();
+            _objectivesPanel.Row().SetPadTop(4);
+
+            foreach (var kvp in session.DungeonScenarios)
+            {
+                var nameLabel = new Label("", _fontSmallStyle);
+                nameLabel.SetFontColor(Color.Gold);
+                _objectivesPanel.Add(nameLabel).Left();
+                _objectivesPanel.Row().SetPadTop(1);
+
+                var detailLabel = new Label("", _fontSmallStyle);
+                detailLabel.SetFontColor(Color.White);
+                _objectivesPanel.Add(detailLabel).Left();
+                _objectivesPanel.Row().SetPadTop(4);
+
+                _objectiveRows.Add((nameLabel, detailLabel));
+            }
+
+            _objectivesPanel.SetVisible(false);
+            topCentreObjectives.Add(_objectivesPanel).SetMinWidth(350);
+        }
+
+        // ===== CENTRE: Leave Dungeon popup (underground entrance) =====
+        {
+            var centrePopup = _hudStage.AddElement(new Table());
+            centrePopup.SetFillParent(true);
+            centrePopup.SetTouchable(Touchable.ChildrenOnly);
+
+            _leaveDungeonPopup = new Table();
+            _leaveDungeonPopup.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
+            _leaveDungeonPopup.Pad(16);
+
+            _leaveDungeonPopup.Add(new Label("Dungeon Entrance", _fontMedStyle).SetFontColor(Color.Gold)).Center();
+            _leaveDungeonPopup.Row().SetPadTop(8);
+
+            var leaveBtnStyle = skin.Get<TextButtonStyle>();
+            var leaveBtn = new TextButton("Leave Dungeon", leaveBtnStyle);
+            leaveBtn.OnClicked += _ =>
+            {
+                if (_sessionController.IsUndergroundMode)
+                {
+                    _sessionController.TrySurfaceExit();
+                    _world = _sessionController.World;
+                }
+            };
+            _leaveDungeonPopup.Add(leaveBtn).Center().SetMinWidth(200).SetMinHeight(40);
+
+            _leaveDungeonPopup.SetVisible(false);
+            centrePopup.Add(_leaveDungeonPopup);
+        }
+
+        // ===== MIDDLE-LEFT: Dungeon Browser Panel (surface mode) =====
+        if (session.DungeonScenarios.Count > 0)
+        {
+            var leftContainer = _hudStage.AddElement(new Table());
+            leftContainer.SetFillParent(true);
+            leftContainer.Left();
+            leftContainer.SetTouchable(Touchable.ChildrenOnly);
+
+            _dungeonBrowserContainer = new Table();
+            _dungeonBrowserContainer.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
+            _dungeonBrowserContainer.Pad(6);
+            _dungeonBrowserContainer.Top().Left();
+
+            _dungeonBrowserContainer.Add(new Label("Dungeons", _fontMedStyle).SetFontColor(Color.Gold)).Center().SetExpandX();
+            _dungeonBrowserContainer.Row().SetPadTop(4);
+
+            _dungeonBrowserContent = new Table();
+            _dungeonBrowserContent.Top().Left();
+
+            var scrollStyle = new ScrollPaneStyle
+            {
+                Background = new PrimitiveDrawable(new Color(0, 0, 0, 0)),
+                VScroll = new PrimitiveDrawable(6f, new Color(60, 60, 60, 180)),
+                VScrollKnob = new PrimitiveDrawable(6f, new Color(180, 180, 180, 200))
+            };
+            var browserScroll = new ScrollPane(_dungeonBrowserContent, scrollStyle);
+            browserScroll.SetScrollingDisabled(true, false);
+            browserScroll.SetFadeScrollBars(false);
+            browserScroll.SetOverscroll(false, false);
+
+            var screenW = Screen.Width;
+            var screenH = Screen.Height;
+            _dungeonBrowserContainer.Add(browserScroll)
+                .SetExpandX().SetFillX()
+                .SetMinWidth(screenW * 0.2f)
+                .SetMinHeight(screenH * 0.5f - 40);
+
+            _dungeonBrowserContainer.SetVisible(false);
+            leftContainer.Add(_dungeonBrowserContainer)
+                .SetMinWidth(screenW * 0.2f)
+                .SetMinHeight(screenH * 0.5f);
+        }
+
+        // ===== TOP-RIGHT: Status Panel =====
+        var topRight = _hudStage.AddElement(new Table());
+        topRight.SetFillParent(true);
+        topRight.Top().Right().Pad(20);
+        topRight.SetTouchable(Touchable.ChildrenOnly);
+
+        var statusPanel = new Table();
+        _statusPanelTable = statusPanel;
+        statusPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
+        statusPanel.Pad(12);
+        statusPanel.Defaults().Left();
+
+        // --- Gameplay info (always visible) ---
+        AddFancyStatusRow(statusPanel, "Mode", out _modeValue);
+        AddFancyStatusRow(statusPanel, "Dug", out _digCountValue);
+
+        // --- Resource bars ---
+        AddFancyStatusHeader(statusPanel, "Character");
+
+        _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
+        statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _bloodBar = new StatusBar(new Color(180, 20, 20), _fontSmallStyle);
+        statusPanel.Add(_bloodBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
+        statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _encumbranceBar = new StatusBar(Color.Gray, _fontSmallStyle);
+        statusPanel.Add(_encumbranceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _essenceBar = new StatusBar(new Color(160, 90, 220), _fontSmallStyle);
+        statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Row().SetPadTop(6);
+
+        // --- Weapon condition bars ---
+        AddFancyStatusHeader(statusPanel, "Weapon");
+
+        _weaponNameLabel = CreateFancyLabel("");
+        statusPanel.Add(_weaponNameLabel).Left();
+        statusPanel.Row().SetPadTop(2);
+
+        _weaponOverallBar = new StatusBar(Color.LightGreen, _fontSmallStyle);
+        statusPanel.Add(_weaponOverallBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        _weaponPartsContainer = new Table();
+        _weaponPartsContainer.Defaults().Left();
+        statusPanel.Add(_weaponPartsContainer).Left();
+        statusPanel.Row().SetPadTop(3);
+
+        // --- Character Attributes ---
+        AddFancyStatusHeader(statusPanel, "Attributes");
+        AddFancyStatusRow(statusPanel, "Strength", out _attrStrength);
+        AddFancyStatusRow(statusPanel, "Dexterity", out _attrDexterity);
+        AddFancyStatusRow(statusPanel, "Intelligence", out _attrIntelligence);
+        AddFancyStatusRow(statusPanel, "Crafting", out _attrCraftingSkill);
+        AddFancyStatusRow(statusPanel, "Speed", out _attrSpeed);
+        AddFancyStatusRow(statusPanel, "Toughness", out _attrToughness);
+        AddFancyStatusRow(statusPanel, "Health", out _attrHealth);
+
+        // --- Debug info (hidden by default, toggled with F12) ---
+        _debugStatusPanel = new Table();
+        _debugStatusPanel.Defaults().Left();
+        // Not added to statusPanel initially — added/removed on F12 toggle
+        // to collapse layout space when hidden.
+
+        AddStatusHeader(_debugStatusPanel, "Map / Debug");
+        AddStatusRow(_debugStatusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
+        AddStatusHeader(_debugStatusPanel, "Rendering");
+        AddStatusRow(_debugStatusPanel, "F2 - Contours", out _contoursValue);
+        AddStatusRow(_debugStatusPanel, "F3 - Mask", out _maskValue);
+        AddStatusRow(_debugStatusPanel, "F4 - DistField", out _distFieldValue);
+        AddStatusHeader(_debugStatusPanel, "Layers");
+        AddStatusRow(_debugStatusPanel, "F5 - Floor", out _floorValue);
+        AddStatusRow(_debugStatusPanel, "F6 - IntWalls", out _intWallsValue);
+        AddStatusRow(_debugStatusPanel, "F7 - ExtWalls", out _extWallsValue);
+        AddStatusRow(_debugStatusPanel, "F8 - Player", out _playerValue);
+        AddStatusRow(_debugStatusPanel, "Debug Layer", out _debugLayerValue, Color.LightGray);
+        AddStatusRow(_debugStatusPanel, "R/F - Z Slice", out _zSliceValue, Color.Cyan);
+        AddStatusRow(_debugStatusPanel, "Segment", out _segmentValue, Color.LightBlue);
+        AddStatusRow(_debugStatusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
+        AddStatusHeader(_debugStatusPanel, "Controls");
+        AddStatusInfo(_debugStatusPanel, "Click to dig/attack");
+        AddStatusInfo(_debugStatusPanel, "R/F - Move up/down");
+        AddStatusInfo(_debugStatusPanel, "F (surface) - Enter hole");
+        AddStatusInfo(_debugStatusPanel, "R (underground) - Exit");
+        AddStatusInfo(_debugStatusPanel, "F8 - Toggle graphics/debug mode");
+        AddStatusInfo(_debugStatusPanel, "F10 - Toggle graphics only");
+        AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug window");
+        AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
+
+        // Debug panel is NOT added to statusPanel initially — F12 toggle handles add/remove.
+
+        topRight.Add(statusPanel);
+
+        // ===== BOTTOM-RIGHT: Back to Lobby =====
+        var bottomRight = _hudStage.AddElement(new Table());
+        bottomRight.SetFillParent(true);
+        bottomRight.Bottom().Right().Pad(20);
+        bottomRight.SetTouchable(Touchable.ChildrenOnly);
+
+        _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        _backButton.OnClicked += _ => _backToDungeonGen();
+        bottomRight.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
+
+        // ===== DEBUG WINDOW (hidden by default) =====
+        SetupDebugWindow(skin, tbStyle, checkBoxStyle);
+
+        // ===== DEBUG TRANSPARENCY PANEL (hidden, shown only in debug body mode) =====
+        _debugTransparencyPanel = new Rendering.DebugTransparencyPanel();
+        _debugTransparencyPanel.AddToStage(_hudStage!, checkBoxStyle);
+
+        // ===== INVENTORY POPUP (hidden by default, toggled with I key) =====
+        _inventoryPopup = new InventoryPopupPanel(
+            _characterService,
+            _definitionStore,
+            _derivedStatsService,
+            _fontSmallStyle,
+            _fontMedStyle,
+            _forgeAtlas,
+            (GameSkin)skin,
+            getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>());
+        _inventoryPopup.AddToStage(_hudStage!);
+    }
+
+    private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
+    {
+        _debugWindowRoot = _hudStage!.AddElement(new Table());
+        _debugWindowRoot.SetFillParent(true);
+        _debugWindowRoot.Right();
+        _debugWindowRoot.SetTouchable(Touchable.ChildrenOnly);
+        _debugWindowRoot.SetVisible(false);
+
+        var panel = new Table();
+        panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 200)));
+        panel.Pad(8).Top();
+
+        // Button row
+        var buttonRow = new Table();
+        var copyBtn = new TextButton("Copy", tbStyle);
+        copyBtn.OnClicked += _ =>
+        {
+            try
+            {
+                System.Windows.Forms.Clipboard.SetText(DebugLog.GetAllText());
+                DebugLog.Log("Copied debug log to clipboard.");
+            }
+            catch (Exception ex)
+            {
+                DebugLog.Log("Failed to copy debug log to clipboard.", DebugLogSeverity.Error, ex);
+            }
+        };
+        buttonRow.Add(copyBtn).SetPadRight(4);
+
+        _debugInfoCheck = new CheckBox("Info", checkBoxStyle);
+        _debugInfoCheck.IsChecked = _showDebugInfo;
+        _debugInfoCheck.OnChanged += v => _showDebugInfo = v;
+        buttonRow.Add(_debugInfoCheck).SetPadRight(4);
+
+        _debugWarnCheck = new CheckBox("Warn", checkBoxStyle);
+        _debugWarnCheck.IsChecked = _showDebugWarnings;
+        _debugWarnCheck.OnChanged += v => _showDebugWarnings = v;
+        buttonRow.Add(_debugWarnCheck).SetPadRight(4);
+
+        _debugErrorCheck = new CheckBox("Error", checkBoxStyle);
+        _debugErrorCheck.IsChecked = _showDebugErrors;
+        _debugErrorCheck.OnChanged += v => _showDebugErrors = v;
+        buttonRow.Add(_debugErrorCheck).SetPadRight(4);
+
+        var layerUpBtn = new TextButton("Layer Up", tbStyle);
+        layerUpBtn.OnClicked += _ =>
+        {
+            var maxLayer = _sessionController.Session.TotalLayers - 1;
+            if (_debugViewLayer < 0)
+                _debugViewLayer = GetPlayerLayer();
+            _debugViewLayer = Math.Max(0, _debugViewLayer - 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+        };
+        buttonRow.Add(layerUpBtn).SetPadRight(4);
+
+        var layerDownBtn = new TextButton("Layer Down", tbStyle);
+        layerDownBtn.OnClicked += _ =>
+        {
+            var maxLayer = _sessionController.Session.TotalLayers - 1;
+            if (_debugViewLayer < 0)
+                _debugViewLayer = GetPlayerLayer();
+            _debugViewLayer = Math.Min(maxLayer, _debugViewLayer + 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+        };
+        buttonRow.Add(layerDownBtn);
+
+        panel.Add(buttonRow).Left();
+        panel.Row().SetPadTop(4);
+
+        _debugCellCheck = new CheckBox("Cell Debug", checkBoxStyle);
+        _debugCellCheck.IsChecked = _showCellDebug;
+        _debugCellCheck.OnChanged += v => _showCellDebug = v;
+        panel.Add(_debugCellCheck).Left();
+        panel.Row().SetPadTop(6);
+
+        _debugLayerInfoLabel = new Label("", _fontSmallStyle);
+        _debugLayerInfoLabel.SetFontColor(Color.LightGray);
+        panel.Add(_debugLayerInfoLabel).Left();
+        panel.Row().SetPadTop(6);
+
+        // Debug log labels pool
+        var logContainer = new Table();
+        logContainer.Top().Left();
+        for (var i = 0; i < _debugLogLabels.Length; i++)
+        {
+            var logLabel = new Label("", _fontSmallStyle);
+            logLabel.SetFontScale(0.85f);
+            logLabel.SetVisible(false);
+            _debugLogLabels[i] = logLabel;
+            logContainer.Add(logLabel).Left().SetExpandX().Fill();
+            logContainer.Row();
+        }
+
+        var scrollPane = new ScrollPane(logContainer, skin);
+        panel.Add(scrollPane).Expand().Fill().SetPadTop(4);
+
+        _debugWindowRoot.Add(panel).Width(Screen.Width * 0.2f).SetExpandY().Fill();
+    }
+
+    private void AddStatusRow(Table table, string label, out Label valueLabel, Color? color = null)
+    {
+        var row = new Table();
+        row.Add(new Label(label, _fontSmallStyle).SetFontColor(Color.LightGray)).Left().SetPadRight(10);
+        valueLabel = new Label("", _fontSmallStyle);
+        valueLabel.SetFontColor(color ?? Color.LightGreen);
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.White)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusInfo(Table table, string text)
+    {
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    /// <summary>
+    /// Creates a FancyLabel using the small bitmap font with white text and black shadow.
+    /// </summary>
+    private FancyLabel CreateFancyLabel(string text)
+    {
+        var font = _fontSmallStyle.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
+        return new FancyLabel(text, font, Color.White, new Color(0, 0, 0, 180), new Vector2(1, 1));
+    }
+
+    /// <summary>
+    /// Adds a key-value row using FancyLabel for consistent white bitmap text with drop shadow.
+    /// </summary>
+    private void AddFancyStatusRow(Table table, string label, out FancyLabel valueLabel)
+    {
+        var row = new Table();
+        row.Add(CreateFancyLabel(label)).Left().SetPadRight(10);
+        valueLabel = CreateFancyLabel("");
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    /// <summary>
+    /// Adds a section header using FancyLabel for consistent white bitmap text with drop shadow.
+    /// </summary>
+    private void AddFancyStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(CreateFancyLabel(text)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private static void UpdateToggleLabel(Label? label, bool enabled)
+    {
+        if (label is null) return;
+        label.SetText(enabled ? "ON" : "OFF");
+        label.SetFontColor(enabled ? Color.LightGreen : Color.Gray);
+    }
+
+    private bool IsMouseOverHud()
+    {
+        if (_hudStage is null) return false;
+        var mousePos = _hudStage.GetMousePosition();
+        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+        return _hudStage.Hit(stageCoords) is not null;
+    }
+
+    private void UpdateHudLabels()
+    {
+        _mapInfoValue?.SetText($"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px");
+        UpdateToggleLabel(_contoursValue, _useContours);
+        UpdateToggleLabel(_maskValue, _useContourMask);
+        UpdateToggleLabel(_distFieldValue, _showDistanceField);
+        UpdateToggleLabel(_floorValue, _showFloor);
+        UpdateToggleLabel(_intWallsValue, _showInteriorWalls);
+        UpdateToggleLabel(_extWallsValue, _showExteriorWalls);
+        UpdateToggleLabel(_playerValue, _showPlayer);
+
+        var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        _debugLayerValue?.SetText($"L{currentLayerDisplay}");
+
+        var zSlice = _sessionController.ZSlice;
+        if (_sessionController.IsSpaceMode)
+        {
+            var (sx, sy, sz) = _sessionController.GetPlayerAbsolutePosition();
+            var (vx, vy, vz) = _sessionController.SpaceVelocity;
+            var speed = Math.Sqrt(vx * vx + vy * vy + vz * vz);
+            _zSliceValue?.SetText($"Space ({sx:F1}, {sy:F1}, {sz:F1}) v={speed:F2}");
+        }
+        else if (_sessionController.IsSurfaceMode)
+        {
+            var lat = 90.0 - _sessionController.SphereTheta * (180.0 / Math.PI);
+            var lon = _sessionController.SpherePhi * (180.0 / Math.PI);
+            var alt = _sessionController.SurfaceAltitude;
+            _zSliceValue?.SetText(alt > 0.01 ? $"{lat:F1}N {lon:F1}E Alt:{alt:F1}" : $"{lat:F1}N {lon:F1}E");
+        }
+        else
+        {
+            var debugSuffix = _debugZOffset != 0 ? $" [DBG:{_debugZOffset:+0;-0}]" : string.Empty;
+            _zSliceValue?.SetText(double.IsNaN(zSlice) ? $"N/A{debugSuffix}" : $"{zSlice:F2}{debugSuffix}");
+        }
+
+        var seg = _world.Player.Position.Segment;
+        _segmentValue?.SetText($"({seg.SegX}, {seg.SegY}, {seg.SegZ})");
+
+        var nearest = _sessionController.FindNearestSphere();
+        if (nearest is { } nb)
+            _nearestBodyValue?.SetText($"{nb.Region.Name} ({nb.SurfaceDistance:F1})");
+        else
+            _nearestBodyValue?.SetText("None");
+
+        // Mode indicator
+        var gfxSuffix = _useGameGraphics ? " [GFX]" : " [DBG]";
+        if (_sessionController.IsSpaceMode)
+            _modeValue?.SetText("Space");
+        else if (_sessionController.IsSurfaceMode)
+            _modeValue?.SetText("Surface");
+        else if (_sessionController.IsUndergroundMode)
+            _modeValue?.SetText($"Underground{gfxSuffix}");
+        else
+            _modeValue?.SetText("Cross-Section");
+
+        // Dig count
+        var digState = _sessionController.CurrentDigState;
+        _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
+
+        // Stamina display
+        UpdateStaminaHud();
+        UpdateBloodHud();
+
+        // Lifeforce, Encumbrance, Essence display
+        UpdateLifeforceHud();
+        UpdateEncumbranceHud();
+        UpdateEssenceHud();
+
+        // Weapon condition display
+        UpdateWeaponConditionHud();
+
+        // Character attributes display
+        UpdateCharacterAttributesHud();
+
+        if (_showDebugWindow)
+        {
+            var layerInfo = GetDebugLayerInfo();
+            _debugLayerInfoLabel?.SetText(string.Join("\n", layerInfo));
+            RefreshDebugLog();
+        }
+
+        UpdateDungeonInfoHud();
+    }
+
+    /// <summary>
+    /// Updates the dungeon info HUD panel with the current scenario's data.
+    /// Underground: shows the objectives panel listing all entered dungeons.
+    /// Surface: shows the single dungeon detail panel for the clicked entry.
+    /// </summary>
+    private void UpdateDungeonInfoHud()
+    {
+        if (_dungeonInfoPanel is null) return;
+
+        var session = _sessionController.Session;
+
+        if (_sessionController.IsUndergroundMode)
+        {
+            // Hide the single-dungeon surface panel; show the objectives list
+            _dungeonInfoPanel.SetVisible(false);
+            _dungeonBrowserContainer?.SetVisible(false);
+            _leaveDungeonPopup?.SetVisible(_sessionController.IsOnDungeonEntrance);
+            if (_objectivesPanel is null) return;
+
+            if (_enteredDungeonIndices.Count == 0)
+            {
+                _objectivesPanel.SetVisible(false);
+                return;
+            }
+
+            _objectivesPanel.SetVisible(true);
+
+            // Update each row — one per entered dungeon (ordered by entry time)
+            for (var i = 0; i < _objectiveRows.Count && i < _enteredDungeonIndices.Count; i++)
+            {
+                var dungeonIdx = _enteredDungeonIndices[i];
+                var (nameLabel, detailLabel) = _objectiveRows[i];
+
+                if (!session.DungeonScenarios.TryGetValue(dungeonIdx, out var sc))
+                    continue;
+
+                nameLabel.SetText($"{sc.DungeonName} - {sc.Objective.DisplayText}");
+
+                var stateText = sc.Objective.State switch
+                {
+                    ObjectiveState.NotStarted => "Not Started",
+                    ObjectiveState.InProgress => "In Progress",
+                    ObjectiveState.Completed => "Completed",
+                    _ => "Unknown"
+                };
+                detailLabel.SetText(stateText);
+                detailLabel.SetFontColor(
+                    sc.Objective.State == ObjectiveState.Completed ? Color.LimeGreen : Color.White);
+
+                nameLabel.SetVisible(true);
+                detailLabel.SetVisible(true);
+            }
+
+            // Hide unused rows
+            for (var i = _enteredDungeonIndices.Count; i < _objectiveRows.Count; i++)
+            {
+                _objectiveRows[i].Name.SetVisible(false);
+                _objectiveRows[i].Detail.SetVisible(false);
+            }
+        }
+        else if (_sessionController.IsSurfaceMode)
+        {
+            // Hide objectives list; show single dungeon detail for clicked entry
+            _objectivesPanel?.SetVisible(false);
+            _leaveDungeonPopup?.SetVisible(false);
+
+            // Show and refresh dungeon browser panel
+            if (_dungeonBrowserContainer is not null)
+            {
+                _dungeonBrowserContainer.SetVisible(true);
+                RefreshDungeonBrowserButtons(session);
+            }
+
+            if (_surfaceInfoDungeonIndex < 0 || !session.DungeonScenarios.TryGetValue(_surfaceInfoDungeonIndex, out var scenario))
+            {
+                _dungeonInfoPanel.SetVisible(false);
+                return;
+            }
+
+            _dungeonInfoPanel.SetVisible(true);
+            _dungeonNameLabel?.SetText(scenario.DungeonName);
+            _dungeonThemeLabel?.SetText($"Theme: {scenario.Theme.ToDisplayName()}");
+            _dungeonDifficultyLabel?.SetText($"Difficulty: {scenario.Difficulty}");
+            _dungeonObjectiveLabel?.SetText($"Objective: {scenario.Objective.DisplayText}");
+
+            var stateText = scenario.Objective.State switch
+            {
+                ObjectiveState.NotStarted => "Not Started",
+                ObjectiveState.InProgress => "In Progress",
+                ObjectiveState.Completed => "Completed",
+                _ => "Unknown"
+            };
+            _dungeonStatusLabel?.SetText($"Status: {stateText}");
+            _dungeonStatusLabel?.SetFontColor(
+                scenario.Objective.State == ObjectiveState.Completed ? Color.LimeGreen : Color.White);
+
+            _dungeonEnterButton?.SetVisible(true);
+        }
+        else
+        {
+            _dungeonInfoPanel.SetVisible(false);
+            _objectivesPanel?.SetVisible(false);
+            _leaveDungeonPopup?.SetVisible(false);
+            _dungeonBrowserContainer?.SetVisible(false);
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the dungeon browser button list when the number of dungeons changes.
+    /// Each button teleports the player to the corresponding dungeon entrance on the surface.
+    /// </summary>
+    private void RefreshDungeonBrowserButtons(GameSession session)
+    {
+        if (_dungeonBrowserContent is null || _browserButtonStyle is null) return;
+
+        var digState = _sessionController.CurrentDigState;
+        var entries = digState?.SurfaceEntryPositions;
+        var entryCount = entries?.Count ?? 0;
+
+        if (entryCount == _lastBrowserDungeonCount) return;
+        _lastBrowserDungeonCount = entryCount;
+
+        _dungeonBrowserContent.ClearChildren();
+        _dungeonBrowserButtons.Clear();
+
+        if (entries is null || entries.Count == 0) return;
+
+        var addedIndices = new HashSet<int>();
+        foreach (var entry in entries)
+        {
+            if (!addedIndices.Add(entry.DungeonIndex)) continue;
+
+            var dungeonName = session.DungeonScenarios.TryGetValue(entry.DungeonIndex, out var sc)
+                ? sc.DungeonName
+                : $"Dungeon {entry.DungeonIndex}";
+
+            var capturedIndex = entry.DungeonIndex;
+            var btn = new TextButton(dungeonName, _browserButtonStyle);
+            btn.OnClicked += _ =>
+            {
+                if (_sessionController.IsSurfaceMode)
+                {
+                    _sessionController.TeleportToDungeonSurface(capturedIndex);
+                    _world = _sessionController.World;
+                    _surfaceInfoDungeonIndex = capturedIndex;
+                }
+            };
+
+            _dungeonBrowserContent.Add(btn).SetExpandX().SetFillX().Pad(2);
+            _dungeonBrowserContent.Row();
+            _dungeonBrowserButtons.Add((btn, capturedIndex));
+        }
+    }
+
+    /// <summary>
+    /// Callback fired when a dungeon objective is completed (boss killed).
+    /// Triggers the completion overlay timer and adds a completion record to the character.
+    /// </summary>
+    private void OnDungeonObjectiveCompleted(DungeonScenario scenario)
+    {
+        _completionOverlayTimer = CompletionOverlayDuration;
+
+        // Add completion record to the player's character
+        var character = _characterService.GetCurrentCharacter();
+        if (character is not null)
+        {
+            character.CompletedDungeons.Add(new DungeonCompletionRecord
+            {
+                DungeonName = scenario.DungeonName,
+                CompletedAtUtc = DateTime.UtcNow,
+                Difficulty = scenario.Difficulty,
+                BossName = scenario.BossName ?? "",
+                BossStrength = scenario.BossStrength
+            });
+        }
+    }
+
+    private void RefreshDebugLog()
+    {
+        var entries = DebugLog.GetSnapshot();
+        var maxLabels = _debugLogLabels.Length;
+
+        var filtered = new List<DebugLogEntry>(maxLabels);
+        for (var i = entries.Count - 1; i >= 0 && filtered.Count < maxLabels; i--)
+        {
+            var entry = entries[i];
+            if (!IsSeverityVisible(entry.Severity))
+                continue;
+            filtered.Add(entry);
+        }
+        filtered.Reverse();
+
+        for (var i = 0; i < maxLabels; i++)
+        {
+            var label = _debugLogLabels[i];
+            if (label is null) continue;
+
+            if (i < filtered.Count)
+            {
+                var entry = filtered[i];
+                label.SetText(entry.ToSingleLineString());
+                label.SetFontColor(entry.Severity switch
+                {
+                    DebugLogSeverity.Error => Color.OrangeRed,
+                    DebugLogSeverity.Warning => Color.Khaki,
+                    _ => Color.LightGray
+                });
+                label.SetVisible(true);
+            }
+            else
+            {
+                label.SetVisible(false);
+            }
+        }
+    }
+
+    private bool IsSeverityVisible(DebugLogSeverity severity)
+    {
+        return severity switch
+        {
+            DebugLogSeverity.Error => _showDebugErrors,
+            DebugLogSeverity.Warning => _showDebugWarnings,
+            _ => _showDebugInfo
+        };
+    }
+
+    private void EnsureLoadedContent()
+    {
+        if (_contentLoaded)
+            return;
+
+        var device = Core.GraphicsDevice;
+        if (device is null)
+            return;
+
+        if (_px is null)
+        {
+            _px = new Texture2D(device, 1, 1);
+            _px.SetData([Color.White]);
+        }
+
+        _font ??= Core.Content.Load<SpriteFont>("Fonts/DefaultFont");
+        _floatingTextMgr.Font ??= _font;
+
+        if (_spaceRenderer is null && _px is not null)
+            _spaceRenderer = new SpaceRenderer(_px, _wallTex, _tileSize, _font, _sessionController, _world);
+
+        if (_debugOverlay is null && _px is not null)
+            _debugOverlay = new DebugOverlayRenderer(
+                _px, _font, () => _tileSize, _sessionController, () => _world,
+                _monsterService, _materialColors,
+                (door, origin, segOffX, segOffY) =>
+                    _doorHandler?.GetDoorHingeScreen(door, origin, segOffX, segOffY, _tileSize)
+                    ?? Vector2.Zero);
+
+        _miningHandler ??= new MiningSwingHandler(
+            _miningYield, _combatDamage, _combatOrchestrator,
+            _definitionStore, _characterService, _sessionController,
+            _floatingTextMgr, _swingAnim, _droppedParts, _soundService,
+            isMouseOverHud: IsMouseOverHud,
+            tryAttackMonster: TryPlayerAttackMonster,
+            tryAttackCorpse: TryPlayerAttackCorpse,
+            tryAttackDoor: d => _doorHandler?.TryAttackHoveredDoor(d) ?? false,
+            invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); RecalculatePlayerGrip(); });
+
+        _doorHandler ??= new DoorInteractionHandler(
+            _sessionController, _characterService, _definitionStore,
+            _floatingTextMgr, _miningHandler, _soundService,
+            getTileSize: () => _tileSize,
+            getCameraPx: () => _cameraPx,
+            getUseGameGraphics: () => _useGameGraphics,
+            getPx: () => _px,
+            getDoorTex: () => _doorTex);
+
+        _pickupHandler ??= new ItemPickupHandler(
+            _sessionController, _characterService, _definitionStore,
+            _monsterService, _floatingTextMgr,
+            _droppedParts, _droppedLimbs, _droppedWeaponTextures,
+            getTileSize: () => _tileSize,
+            getPx: () => _px,
+            getFont: () => _font,
+            getMaterialTexture: matId => _dungeonTextures?.GetMaterialTexture(matId));
+
+        _floorTex ??= TryLoadTexture("Images/Tiles/Tiles")
+                     ?? TryLoadTexture("Images/Tiles/Rock");
+        _wallTex ??= TryLoadTexture("Images/Tiles/Rock");
+        _brokenRockStages[0] ??= TryLoadTexture("Images/Tiles/BrokenRock1");
+        _brokenRockStages[1] ??= TryLoadTexture("Images/Tiles/BrokenRock2");
+        _brokenRockStages[2] ??= TryLoadTexture("Images/Tiles/BrokenRock3");
+        _brokenRockStages[3] ??= TryLoadTexture("Images/Tiles/BrokenRock4");
+        _doorTex ??= TryLoadTexture("Images/Tiles/DoorTop");
+        _doorOpenTex ??= TryLoadTexture("Images/Tiles/DoorTopRight");
+
+        _playerTex ??= GetPlayerTexture();
+
+        if (_bodyRenderer is null)
+        {
+            _bodyRenderer = new Rendering.CharacterBodyRenderer();
+            _bodyRenderer.TryLoad(TryLoadTexture);
+        }
+
+        // Initialise per-limb renderer for the player character
+        if (_playerLimbRenderer is null && _px is not null)
+        {
+            _playerLimbRenderer = new Rendering.CreatureLimbRenderer(_px);
+            _playerLimbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null)
+            {
+                var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+                _playerLimbRenderer.LoadSpeciesTextures(speciesId, TryLoadTexture);
+
+                if (character.BodyParts.Count > 0)
+                {
+                    _playerLimbRenderer.InitializeAnimation(character.BodyParts);
+                    RecalculatePlayerGrip();
+                }
+            }
+
+            _playerLimbRenderer.OnAnimationEvent += HandlePlayerAnimationEvent;
+        }
+
+        // Initialise monster renderer (load species sprites)
+        if (_monsterRenderer is not null && _px is not null)
+        {
+            _monsterRenderer.Init(_px, _definitionStore, _monsterService?.ItemStorage, _font);
+            if (_monsterService is not null)
+            {
+                foreach (var m in _monsterService.Monsters)
+                {
+                    _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
+                }
+            }
+        }
+
+        // Initialise severed limb projectile manager
+        _severedLimbMgr.Init(_px);
+        _severedLimbMgr.LoadTextures(TryLoadTexture); // default Orc fallback
+        if (_monsterService is not null)
+        {
+            foreach (var m in _monsterService.Monsters)
+                _severedLimbMgr.LoadTextures(TryLoadTexture, m.SpeciesId);
+        }
+        _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass) =>
+        {
+            _droppedLimbs.Add(new DroppedLimb
+            {
+                PartType = partType,
+                Mass = mass,
+                WorldX = worldX,
+                WorldY = worldY,
+                DepthLevel = depthLevel,
+                DungeonIndex = dungeonIndex,
+                Texture = _severedLimbMgr.GetTexture(partType),
+                DrawSize = SeveredLimbManager.PartTypeToSize(partType)
+            });
+        };
+
+        _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
+        _snowTex ??= TryLoadTexture("Images/Tiles/tile_snow");
+        _stairsTex ??= TryLoadTexture("Images/Tiles/Stairs");
+        _stairsEntranceTex ??= TryLoadTexture("Images/Tiles/StairsEntrance");
+
+        if (!_tileVariantsLoadAttempted)
+        {
+            _tileVariantsLoadAttempted = true;
+            _tileVariants[0] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_digital_pixel_art_top-down_seamless_texture_show");
+            _tileVariants[1] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_depicts_an");
+            _tileVariants[2] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_dungeon_floor_tile_features_w");
+            _tileVariants[3] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_dungeon_floor_tile_f");
+            _tileVariants[4] = TryLoadTexture("Images/Tiles/RepeatingTiles/A_pixel_art_top-down_seamless_texture_of_stone_dun");
+            _tileVariants[5] = TryLoadTexture("Images/Tiles/Stairs");
+        }
+
+        _contour ??= new ContourRenderer(device);
+
+        if (_dungeonTextures is null)
+        {
+            _dungeonTextures = new DungeonTileTextureManager(_definitionStore);
+            _dungeonTextures.Load(TryLoadTexture);
+        }
+
+        _tileRenderer ??= new Rendering.DungeonTileRenderer(
+            _sessionController, _characterService, _definitionStore,
+            _monsterService, () => _world, _multiplayer,
+            _brokenRockStages, _tileVariants, _materialColors, _swingAnim,
+            _pickupHandler,
+            tryLoadTexture: TryLoadTexture,
+            getTileSize: () => _tileSize,
+            getUseGameGraphics: () => _useGameGraphics,
+            getPlayerSizeMultiplier: () => _playerSizeMultiplier,
+            getShowBlood: () => _showBlood,
+            getShowCombatDebug: () => _showCombatDebug,
+            getShowFloor: () => _showFloor,
+            getShowExteriorWalls: () => _showExteriorWalls,
+            getShowCorpses: () => _showCorpses);
+
+        _tileRenderer.SetTextures(
+            _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
+            _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
+
+        _contentLoaded = true;
+    }
+
+    private Texture2D? TryLoadTexture(string assetName)
+    {
+        try
+        {
+            return Core.Content.Load<Texture2D>(assetName);
+        }
+        catch (Microsoft.Xna.Framework.Content.ContentLoadException ex)
+        {
+            DebugLog.Log($"Failed to load texture '{assetName}': {ex.Message}", DebugLogSeverity.Warning);
+            return null;
+        }
+        catch (System.IO.IOException ex)
+        {
+            // DirectoryNotFoundException / FileNotFoundException can escape ContentLoadException
+            // wrapping in some Nez/MonoGame paths when the asset directory doesn't exist at all.
+            DebugLog.Log($"Failed to load texture '{assetName}' (IO): {ex.Message}", DebugLogSeverity.Warning);
+            return null;
+        }
+    }
+
+    private Texture2D? GetPlayerTexture()
+    {
+        return TryLoadTexture("Images/Characters/HeadAndShoulders");
+    }
+
+
+    /// <summary>
+    /// Updates the stamina bar with current/max values, colour and flash.
+    /// </summary>
+    private void UpdateStaminaHud()
+    {
+        if (_staminaBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _staminaBar.SetValue(0f).SetLabel("Stamina: -");
+            return;
+        }
+
+        var current = character.StaminaCurrent;
+        var max = character.StaminaMax;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _staminaBar.SetValue(ratio);
+        _staminaBar.SetLabel($"Stamina: {current:F0}/{max:F0}");
+
+        var lowStamina = ratio < 0.25f;
+        _staminaBar.SetFillColor(lowStamina ? Color.Red : Color.Green);
+        _staminaBar.SetFlashing(lowStamina, Color.Red);
+    }
+
+    private void UpdateBloodHud()
+    {
+        if (_bloodBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _bloodBar.SetValue(0f).SetLabel("Blood: -");
+            return;
+        }
+
+        var ratio = (float)character.Blood.BloodRatio;
+        var current = character.Blood.CurrentVolume;
+        var total = character.Blood.TotalVolume;
+
+        _bloodBar.SetValue(ratio);
+        _bloodBar.SetLabel($"Blood: {current:F2}L / {total:F2}L");
+        _bloodBar.SetFillColor(new Color(180, 20, 20));
+        _bloodBar.SetFlashing(ratio < 0.25f, Color.DarkRed);
+    }
+
+    /// <summary>
+    /// Updates the lifeforce bar (blue), flashes when below 25%.
+    /// </summary>
+    private void UpdateLifeforceHud()
+    {
+        if (_lifeforceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _lifeforceBar.SetValue(0f).SetLabel("Lifeforce: -");
+            return;
+        }
+
+        var current = character.LifeforceCurrent;
+        var max = character.LifeforceMax;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _lifeforceBar.SetValue(ratio);
+        _lifeforceBar.SetLabel($"Lifeforce: {current:F0}/{max:F0}");
+
+        var lowLifeforce = ratio < 0.25f;
+        _lifeforceBar.SetFlashing(lowLifeforce);
+    }
+
+    /// <summary>
+    /// Updates the encumbrance bar (grey). Fills up as carry weight increases.
+    /// </summary>
+    private void UpdateEncumbranceHud()
+    {
+        if (_encumbranceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _encumbranceBar.SetValue(0f).SetLabel("Encumbrance: -");
+            return;
+        }
+
+        // Carry capacity scales with Strength (5 kg per point)
+        character.MaxCarryMass = character.Strength * 5.0;
+
+        // Compute carry mass using the DerivedStatsService for accurate item mass
+        var totalMass = 0.0;
+
+        // Equipped + inventory items via DerivedStatsService
+        if (_derivedStatsService is not null && _definitionStore is not null)
+        {
+            var wielder = (ICreatureStats)character;
+            var allItemIds = new List<EntityId>();
+            if (character.MainHandItemId is { } heldId)
+                allItemIds.Add(heldId);
+            allItemIds.AddRange(character.OwnedItemIds);
+
+            foreach (var itemId in allItemIds.Distinct())
+            {
+                var item = _characterService.GetItem(itemId);
+                if (item is null) continue;
+                var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
+                totalMass += stats.TotalMass;
+            }
+        }
+
+        // Resource chunks: sum mass directly
+        foreach (var chunk in character.ResourceChunks.Values)
+        {
+            totalMass += chunk.Mass;
+        }
+
+        character.CurrentCarryMass = totalMass;
+
+        var current = character.CurrentCarryMass;
+        var max = character.MaxCarryMass;
+        var ratio = max > 0 ? (float)(current / max) : 0f;
+
+        _encumbranceBar.SetValue(ratio);
+        _encumbranceBar.SetLabel($"Encumbrance: {current:F1}/{max:F0} kg");
+    }
+
+    /// <summary>
+    /// Updates the essence bar (purple). Shows accumulated essence pool.
+    /// </summary>
+    private void UpdateEssenceHud()
+    {
+        if (_essenceBar is null) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _essenceBar.SetValue(0f).SetLabel("Essence: -");
+            return;
+        }
+
+        // Essence has no hard cap — use LifeforceMax as a reference scale
+        // so a "full" bar means enough essence to fully restore lifeforce.
+        var essenceMax = Math.Max(1.0, character.LifeforceMax);
+        var ratio = (float)Math.Min(1.0, character.Essence / essenceMax);
+
+        _essenceBar.SetValue(ratio);
+        _essenceBar.SetLabel($"Essence: {character.Essence:F1}");
+    }
+
+    /// <summary>
+    /// Updates the character attributes section below weapon stats.
+    /// </summary>
+    private void UpdateCharacterAttributesHud()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _attrStrength?.SetText("-");
+            _attrDexterity?.SetText("-");
+            _attrIntelligence?.SetText("-");
+            _attrCraftingSkill?.SetText("-");
+            _attrSpeed?.SetText("-");
+            _attrToughness?.SetText("-");
+            _attrHealth?.SetText("-");
+            return;
+        }
+
+        _attrStrength?.SetText($"{character.Strength:F0}");
+        _attrDexterity?.SetText($"{character.Dexterity:F0}");
+        _attrIntelligence?.SetText($"{character.Intelligence:F0}");
+        _attrCraftingSkill?.SetText($"{character.CraftingSkill:F1}");
+
+        var currentSpeed = _sessionController.SpeedTilesPerSecond;
+        _attrSpeed?.SetText($"{currentSpeed:F1}");
+
+        _attrToughness?.SetText($"{character.SurfaceHardness:F0}");
+        _attrHealth?.SetText($"{character.Health:F0}/{character.MaxHealth:F0}");
+    }
+
+    /// <summary>
+    /// Updates the weapon condition bars: overall + per-part.
+    /// Broken parts/weapons flash red.
+    /// </summary>
+    private void UpdateWeaponConditionHud()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: -");
+            _weaponNameLabel?.SetText("No character");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var weaponId = character.MainHandItemId;
+        if (weaponId is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: -");
+            _weaponNameLabel?.SetText("No weapon equipped");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null || _derivedStatsService is null || _definitionStore is null)
+        {
+            _weaponOverallBar?.SetValue(0f).SetLabel("Overall: ?");
+            _weaponNameLabel?.SetText("?");
+            ClearWeaponPartBars();
+            return;
+        }
+
+        var stats = _derivedStatsService.ComputeItem(weapon, null, _definitionStore);
+        var condition = (float)stats.OverallCondition01;
+        var broken = weapon.LifecycleState == ItemLifecycleState.Broken;
+
+        _weaponNameLabel?.SetText(stats.ConditionLabel);
+
+        _weaponOverallBar?.SetValue(condition);
+        _weaponOverallBar?.SetLabel($"Overall: {condition:P0}");
+        _weaponOverallBar?.SetFillColor(condition switch
+        {
+            > 0.75f => Color.LightGreen,
+            > 0.5f => Color.Yellow,
+            > 0.25f => Color.Orange,
+            _ => Color.OrangeRed
+        });
+        _weaponOverallBar?.SetFlashing(broken, Color.Red);
+
+        // Per-part bars
+        RebuildWeaponPartBars(weapon);
+    }
+
+    /// <summary>
+    /// Rebuilds the per-part weapon condition bars to match the current weapon's parts.
+    /// </summary>
+    private void RebuildWeaponPartBars(ItemInstance weapon)
+    {
+        if (_weaponPartsContainer is null || _definitionStore is null) return;
+
+        var parts = weapon.Parts.Values.ToList();
+
+        // Only rebuild the UI elements if the part set changed
+        var needsRebuild = _weaponPartBars.Count != parts.Count ||
+                           _weaponPartBars.Any(b => !weapon.Parts.ContainsKey(b.PartId));
+
+        if (needsRebuild)
+        {
+            _weaponPartsContainer.ClearChildren();
+            _weaponPartBars.Clear();
+
+            foreach (var part in parts)
+            {
+                var partName = _definitionStore.TryGetPart(part.DefinitionId, out var partDef)
+                    ? partDef.DisplayName
+                    : part.PartId.ToString()[..8];
+
+                var label = CreateFancyLabel(partName);
+                label.SetFontScale(0.85f);
+                _weaponPartsContainer.Add(label).Left();
+                _weaponPartsContainer.Row().SetPadTop(1);
+
+                var bar = new StatusBar(250f, 12f, Color.LightGreen, _fontSmallStyle);
+                bar.SetShowLabel(false);
+                _weaponPartsContainer.Add(bar).SetMinWidth(250).SetMinHeight(12).Left();
+                _weaponPartsContainer.Row().SetPadTop(2);
+
+                _weaponPartBars.Add((bar, label, part.PartId));
+            }
+        }
+
+        // Update values
+        foreach (var (bar, label, partId) in _weaponPartBars)
+        {
+            if (!weapon.Parts.TryGetValue(partId, out var part))
+            {
+                bar.SetValue(0f).SetFillColor(Color.Red).SetFlashing(true, Color.Red);
+                continue;
+            }
+
+            var durability = (float)part.Durability.Current01;
+            var partBroken = durability <= 0.0f;
+
+            bar.SetValue(durability);
+            bar.SetFillColor(durability switch
+            {
+                > 0.75f => Color.LightGreen,
+                > 0.5f => Color.Yellow,
+                > 0.25f => Color.Orange,
+                _ => Color.OrangeRed
+            });
+            bar.SetFlashing(partBroken, Color.Red);
+        }
+    }
+
+    /// <summary>
+    /// Clears all per-part weapon bars when no weapon is equipped.
+    /// </summary>
+    private void ClearWeaponPartBars()
+    {
+        _weaponPartsContainer?.ClearChildren();
+        _weaponPartBars.Clear();
+    }
+
+    /// <summary>
+    /// Spawns a "Need a weapon to mine!" floating text near the centre of the screen,
+    /// throttled so it only appears once every 1.5 seconds.
+    /// </summary>
+    // ShowNoWeaponMessage, HandleMineResult ? moved to MiningSwingHandler.cs
+
+    /// <summary>
+    /// Ticks down floating text lifetimes and removes expired entries.
+    /// </summary>
+    private void ShowFloatingMessage(string message, float yRatio = 0.35f)
+        => _floatingTextMgr.Spawn(message,
+            new Vector2(Screen.Width * 0.5f, Screen.Height * yRatio), lifetime: 1.2f);
+
+    private void UpdateFloatingTexts() => _floatingTextMgr.Update();
+
+    /// <summary>
+    /// Draws active floating damage text on screen.
+    /// </summary>
+    private void DrawFloatingTexts(SpriteBatch sb) => _floatingTextMgr.Draw(sb);
+
+    /// <summary>
+    /// Draws active severed limb projectiles on screen.
+    /// </summary>
+    private void DrawSeveredLimbs(SpriteBatch sb)
+    {
+        if (_severedLimbMgr.Projectiles.Count == 0)
+            return;
+
+        sb.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.PointClamp);
+        _severedLimbMgr.Draw(sb);
+        sb.End();
+    }
+
+    private void DrawCompletionOverlay(SpriteBatch sb)
+    {
+        if (_completionOverlayTimer <= 0f || _font is null)
+            return;
+
+        var alpha = _completionOverlayTimer <= CompletionFadeStart
+            ? _completionOverlayTimer / CompletionFadeStart
+            : 1f;
+
+        var text = "Dungeon Completed!";
+        var size = _font.MeasureString(text);
+        var scale = 3f;
+        var vp = Core.GraphicsDevice.Viewport;
+        var pos = new Vector2(
+            (vp.Width - size.X * scale) * 0.5f,
+            (vp.Height - size.Y * scale) * 0.5f);
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.DrawString(_font, text, pos + Vector2.One * 2f, Color.Black * alpha * 0.5f,
+            0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        sb.DrawString(_font, text, pos, Color.LimeGreen * alpha,
+            0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        sb.End();
+    }
+
+    private void UpdateHoverTile(MouseState mouse)
+    {
+        var map = _world.Map;
+        var worldX = (mouse.X + _cameraPx.X) / _tileSize;
+        var worldY = (mouse.Y + _cameraPx.Y) / _tileSize;
+        var x = (int)MathF.Floor(worldX);
+        var y = (int)MathF.Floor(worldY);
+
+        // Accept tiles within the current segment AND immediate neighbour segments
+        // so the player can dig into adjacent segments without crossing first.
+        var maxReach = map.Width + map.Width; // one extra segment in each direction
+        if (x < -map.Width || y < -map.Height || x >= maxReach || y >= maxReach)
+        {
+            _hoverTile = null;
+            return;
+        }
+
+        _hoverTile = (x, y);
+    }
+
+    private int GetPlayerLayer()
+    {
+        return _sessionController.PlayerLayer;
+    }
+
+    private void DrawLayerDebugView(SpriteBatch sb, Vector2 origin, int layerDepth)
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var clampedLayer = Math.Clamp(layerDepth, 0, maxLayer);
+
+        if (!session.GeneratedLayers[clampedLayer])
+            session.GenerateLayer(clampedLayer);
+
+        var map = session.LevelMaps[clampedLayer];
+        if (map is null)
+            return;
+
+        var isMapLayer = session.IsMapLayer(clampedLayer);
+        var layerVariant = session.GetLayerTileVariant(clampedLayer);
+        var floorTex = isMapLayer
+            ? (_tileVariants[layerVariant] ?? _floorTex ?? _wallTex)
+            : (_brokenRockStages[3] ?? _wallTex ?? _floorTex);
+        var wallTex = _wallTex ?? _floorTex;
+
+        _tileRenderer?.DrawNeighborSegments(sb, origin);
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            var solid = map.Sample(x, y) > 0f;
+            var tex = solid ? wallTex : floorTex;
+            if (!solid && session.TileLayer.TryGetTile(x, y, clampedLayer, out var overrideTile) && overrideTile.ObjectType == "BrokenRock")
+                tex = _brokenRockStages[3] ?? wallTex;
+            if (tex is null)
+                continue;
+
+            var r = new Rectangle(
+                (int)(origin.X + (x * _tileSize)),
+                (int)(origin.Y + (y * _tileSize)),
+                (int)_tileSize,
+                (int)_tileSize);
+
+            sb.Draw(tex, r, Color.White);
+        }
+        sb.End();
+    }
+
+    private List<string> GetDebugLayerInfo()
+    {
+        var session = _sessionController.Session;
+        var maxLayer = session.TotalLayers - 1;
+        var currentLayer = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var layerVariant = session.GetLayerTileVariant(currentLayer);
+        var variantName = session.GetLayerTileVariantName(currentLayer);
+        var map = session.LevelMaps[currentLayer];
+        var tileCount = map is null ? 0 : map.Width * map.Height;
+        var layerType = session.IsMapLayer(currentLayer) ? "Map" : "Rock";
+
+        return new List<string>
+        {
+            $"View Layer: {currentLayer}/{maxLayer}",
+            $"Type: {layerType}",
+            $"Texture: {variantName} (#{layerVariant})",
+            $"Tiles: {tileCount}"
+        };
+    }
+
+    // -----------------------------------------------------------------------
+    //  Spatial event wiring (v4 req 15.2)
+    // -----------------------------------------------------------------------
+
+    private void SubscribeSpatialEvents()
+    {
+        var spatial = _sessionController.Spatial;
+        if (spatial is null)
+            return;
+
+        spatial.Events.SegmentStateChanged += OnSegmentStateChanged;
+        spatial.Events.EntitySegmentChanged += OnEntitySegmentChanged;
+        spatial.Events.RegionBoundaryCrossed += OnRegionBoundaryCrossed;
+    }
+
+    private void UnsubscribeSpatialEvents()
+    {
+        var spatial = _sessionController.Spatial;
+        if (spatial is null)
+            return;
+
+        spatial.Events.SegmentStateChanged -= OnSegmentStateChanged;
+        spatial.Events.EntitySegmentChanged -= OnEntitySegmentChanged;
+        spatial.Events.RegionBoundaryCrossed -= OnRegionBoundaryCrossed;
+    }
+
+    private void OnSegmentStateChanged(Segment segment, SegmentState oldState, SegmentState newState)
+    {
+        DebugLog.Log($"[SPATIAL] Segment {segment.Address} changed: {oldState} -> {newState}");
+    }
+
+    private void OnEntitySegmentChanged(SegmentAddress from, SegmentAddress to)
+    {
+        DebugLog.Log($"[SPATIAL] Player moved from segment {from} to {to}");
+    }
+
+    private void OnRegionBoundaryCrossed(IReadOnlyList<Region> exited, IReadOnlyList<Region> entered)
+    {
+        foreach (var r in exited)
+            DebugLog.Log($"[SPATIAL] Exited region: {r}");
+        foreach (var r in entered)
+            DebugLog.Log($"[SPATIAL] Entered region: {r}");
+    }
+
+    public override void Unload()
+    {
+        UnsubscribeSpatialEvents();
+        base.Unload();
+    }
+
+
+    /// <summary>
+    /// Spawns monsters for the current depth level (once) and ticks the monster AI.
+    /// Applies attack damage from monsters to the player character and checks for death.
+    /// </summary>
+    private void UpdateMonsters(float deltaTime)
+    {
+        if (_monsterService is null) return;
+
+        // Arena mode: simplified monster update without dig state / dungeon layout
+        if (IsArenaMode)
+        {
+            UpdateMonstersArena(deltaTime);
+            return;
+        }
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null) return;
+
+        var layout = digState.DungeonLayout;
+        if (layout is null) return;
+
+        // Compute player's absolute tile position for AI and level resolution
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = seg.SegX * segSize + _world.Player.X;
+        var playerAbsY = seg.SegY * segSize + _world.Player.Y;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+
+        // Resolve the player's Z position to the nearest dungeon level info (index + dungeon)
+        var levelInfo = layout.ResolveLevelInfo(playerAbsZ);
+        if (levelInfo is null) return;
+        var depthLevel = levelInfo.Value.Index;
+        var currentDungeonIndex = levelInfo.Value.DungeonIndex;
+
+        // Phase 14: Activate the objective for the entered dungeon (per-dungeon)
+        var session = _sessionController.Session;
+        DungeonScenario? activeScenario = null;
+        if (currentDungeonIndex >= 0
+            && session.DungeonScenarios.TryGetValue(currentDungeonIndex, out activeScenario))
+        {
+            if (_activeDungeonIndex != currentDungeonIndex)
+            {
+                _activeDungeonIndex = currentDungeonIndex;
+                activeScenario.Objective.Activate();
+                if (!_enteredDungeonIndices.Contains(currentDungeonIndex))
+                    _enteredDungeonIndices.Add(currentDungeonIndex);
+            }
+        }
+
+        // Wire entity collision callback for player?monster, player?corpse, and player?door-panel
+        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
+        var segOffsetX = (float)(seg.SegX * segSize);
+        var segOffsetY = (float)(seg.SegY * segSize);
+        var doorInstances = digState?.Doors.AllDoors;
+        _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
+            playerStrength, depthLevel, segOffsetX, segOffsetY,
+            doorInstances, playerAbsZ);
+
+        // Spawn monsters for this depth level if we haven't already
+        if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel || currentDungeonIndex != _lastSpawnedDungeonIndex)
+        {
+            _monstersSpawnedForLevel = true;
+            _lastSpawnedDepthLevel = depthLevel;
+            _lastSpawnedDungeonIndex = currentDungeonIndex;
+
+            // Try restoring previously saved monsters; only spawn fresh ones
+            // if nothing was restored (first visit to this level).
+            if (!_monsterService.RestoreFromDigState(digState))
+            {
+                // Determine boss room exclusion for this level
+                int? excludeRoomId = null;
+                if (activeScenario is not null)
+                {
+                    foreach (var kvp in activeScenario.RoomRoles)
+                    {
+                        if (kvp.Value == RoomType.Boss)
+                        {
+                            // Only exclude if the boss room is on this level
+                            foreach (var room in layout.Rooms)
+                            {
+                                if (room.Id == kvp.Key && room.LevelIndex == depthLevel)
+                                {
+                                    excludeRoomId = kvp.Key;
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                _monsterService.SpawnForLevel(layout.Rooms, layout.Corridors, depthLevel, excludeRoomId);
+
+                // Create key items for locked doors on this level (spec 1.4).
+                if (_definitionStore is not null)
+                    _monsterService.SpawnKeysForLevel(digState, layout, depthLevel, _characterService.ItemStorage);
+            }
+
+            // Phase 15: Spawn boss if this level contains the boss room for the active scenario
+            if (activeScenario is not null && !activeScenario.BossSpawned && !activeScenario.IsCompleted)
+            {
+                foreach (var kvp in activeScenario.RoomRoles)
+                {
+                    if (kvp.Value != RoomType.Boss) continue;
+                    var bossRoomId = kvp.Key;
+                    SphereDungeonLayout.RoomInfo? bossRoom = null;
+                    foreach (var room in layout.Rooms)
+                    {
+                        if (room.Id == bossRoomId && room.LevelIndex == depthLevel)
+                        {
+                            bossRoom = room;
+                            break;
+                        }
+                    }
+                    if (bossRoom is not null)
+                    {
+                        var boss = _monsterService.SpawnBossForScenario(activeScenario, bossRoom.Value, depthLevel);
+                        _monsterRenderer?.EnsureSpeciesLoaded(boss.SpeciesId, boss.SpritePrefix, boss.DeadSpritePath, TryLoadTexture);
+                    }
+                    break;
+                }
+            }
+
+            // Ensure all species have their sprites loaded
+            if (_monsterRenderer is not null)
+            {
+                foreach (var m in _monsterService.Monsters)
+                {
+                    _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
+                }
+            }
+        }
+
+        // Tick monster AI
+        var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
+        var attackers = _monsterService.Update(
+            (float)playerAbsX, (float)playerAbsY, depthLevel,
+            deltaTime,
+            digState.Geometry,
+            playerAbsZ,
+            playerRadius: 0.35f, playerStrength: playerStrength,
+            playerDexterity: playerDex,
+            doors: digState.Doors,
+            digState: digState,
+            playerDungeonIndex: currentDungeonIndex);
+
+        // Apply attack damage to player
+        var dungeonCtx = new PlayerContext(
+            (float)playerAbsX, (float)playerAbsY, playerAbsZ,
+            depthLevel, currentDungeonIndex,
+            seg.SegX * segSize, seg.SegY * segSize,
+            digState.Geometry, digState.Doors, digState);
+        ApplyMonsterAttacksToPlayer(attackers, dungeonCtx,
+            getSurfaceHardness: m => m.SurfaceHardness);
+
+        // Per-frame player bleed tick: drain blood from wounded body parts (Phase 6.8)
+        {
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null && character.IsActive && character.BodyParts.Count > 0)
+            {
+                var bleedResult = _playerBleedService.Update(character, deltaTime);
+                if (bleedResult.DeathOccurred)
+                {
+                    character.IsDead = true;
+
+                    // Arena mode: show fight-again overlay instead of GameOverScene
+                    if (ArenaInterceptDeath())
+                        return;
+
+                    _ = _characterService.SaveCurrentCharacterAsync();
+                    _characterService.SetCurrentCharacterLocal(null);
+                    Core.Scene = new GameOverScene(_backToDungeonGen);
+                    return;
+                }
+
+                // Player bleeding trail: drip blood at player position when wounded
+                _playerBleedTrailAccumulator += deltaTime;
+                if (_playerBleedTrailAccumulator >= 0.25f)
+                {
+                    _playerBleedTrailAccumulator = 0f;
+                    var playerBleedRate = character.TotalBleedRate;
+                    if (playerBleedRate > 0.0 && _monsterService is not null)
+                    {
+                        var trailIntensity = System.Math.Clamp((int)(playerBleedRate * 40.0), 2, 10);
+                        _monsterService.AddBloodSplatter(
+                            (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex,
+                            trailIntensity, character.Blood.BloodColorPacked);
+                    }
+                }
+            }
+        }
+
+        // Update monster renderer animations
+        if (_monsterRenderer is not null)
+            _monsterRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
+        if (_tileRenderer is not null)
+            _tileRenderer.HiddenPartTypes = _debugTransparencyPanel?.HiddenTypes;
+        _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
+
+        // Tick down per-monster swing timers
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.SwingTimer > 0f)
+            {
+                m.SwingTimer -= deltaTime;
+                if (m.SwingTimer < 0f)
+                    m.SwingTimer = 0f;
+            }
+        }
+
+        // Monster footstep sounds
+        if (_soundService is not null)
+        {
+            foreach (var m in _monsterService.Monsters)
+            {
+                if (m.State != MonsterState.Alive) continue;
+                if (m.DepthLevel != depthLevel || m.DungeonIndex != currentDungeonIndex) continue;
+
+                if (m.FootstepAccum >= FootstepDistanceThreshold)
+                {
+                    m.FootstepAccum -= FootstepDistanceThreshold;
+                    _soundService.PlayAt(GameSoundId.MonsterFootstep, m.X, m.Y);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Attempts a player melee attack on the nearest alive monster.
+    /// Delegates combat to Core; applies sound and floating text.
+    /// </summary>
+    private bool TryPlayerAttackMonster(double damage)
+    {
+        if (IsArenaMode)
+            return TryPlayerAttackMonsterCore(damage, GetArenaContext());
+
+        if (!TryGetDungeonContext(out var ctx)) return false;
+        return TryPlayerAttackMonsterCore(damage, ctx);
+    }
+
+    /// <summary>
+    /// Attempts a player melee attack on the nearest attackable dead monster.
+    /// Delegates combat to Core; applies floating text.
+    /// When a corpse is destroyed, scatters its carried resource chunks
+    /// onto the floor around the corpse position.
+    /// </summary>
+    private bool TryPlayerAttackCorpse(double damage)
+    {
+        if (IsArenaMode)
+            return TryPlayerAttackCorpseCore(damage, GetArenaContext());
+
+        if (!TryGetDungeonContext(out var ctx)) return false;
+        return TryPlayerAttackCorpseCore(damage, ctx);
+    }
+
+    // ── Shared combat context ───────────────────────────────────────────
+
+    /// <summary>
+    /// Resolved player position and dungeon-specific state used by shared combat methods.
+    /// Populated differently for dungeon vs arena so all shared logic below stays identical.
+    /// </summary>
+    private readonly struct PlayerContext
+    {
+        /// <summary>Absolute world X coordinate of the player.</summary>
+        public readonly float PlayerAbsX;
+        /// <summary>Absolute world Y coordinate of the player.</summary>
+        public readonly float PlayerAbsY;
+        /// <summary>Absolute world Z coordinate of the player.</summary>
+        public readonly long PlayerAbsZ;
+        /// <summary>Dungeon depth level index (0 for arena).</summary>
+        public readonly int DepthLevel;
+        /// <summary>Dungeon index used for blood splatter (0 for arena).</summary>
+        public readonly int DungeonIndex;
+        /// <summary>
+        /// Segment tile offset on X — subtracted from world X to get local tile X.
+        /// Zero in arena mode (single-segment, no offset).
+        /// </summary>
+        public readonly double SegOffsetX;
+        /// <summary>Segment tile offset on Y.</summary>
+        public readonly double SegOffsetY;
+        /// <summary>Voxel geometry for collision and line-of-sight (arena uses flat geometry).</summary>
+        public readonly CoreGameEngine.Spatial.VoxelGeometryState? Geometry;
+        /// <summary>Door manager (null in arena).</summary>
+        public readonly CoreGameEngine.Doors.DoorManager? Doors;
+        /// <summary>Current dig state (null in arena).</summary>
+        public readonly CoreGameEngine.Spatial.CelestialBodyState? DigState;
+
+        public PlayerContext(
+            float playerAbsX, float playerAbsY, long playerAbsZ,
+            int depthLevel, int dungeonIndex,
+            double segOffsetX, double segOffsetY,
+            CoreGameEngine.Spatial.VoxelGeometryState? geometry,
+            CoreGameEngine.Doors.DoorManager? doors,
+            CoreGameEngine.Spatial.CelestialBodyState? digState)
+        {
+            PlayerAbsX = playerAbsX;
+            PlayerAbsY = playerAbsY;
+            PlayerAbsZ = playerAbsZ;
+            DepthLevel = depthLevel;
+            DungeonIndex = dungeonIndex;
+            SegOffsetX = segOffsetX;
+            SegOffsetY = segOffsetY;
+            Geometry = geometry;
+            Doors = doors;
+            DigState = digState;
+        }
+
+        /// <summary>
+        /// Converts an absolute world position to screen pixel coordinates.
+        /// Works for both dungeon (non-zero segment offset) and arena (offset = 0).
+        /// </summary>
+        public (float ScreenX, float ScreenY) WorldToScreen(
+            double worldX, double worldY, float tileSize, Vector2 cameraPx)
+        {
+            var sx = (float)((worldX - SegOffsetX) * tileSize - cameraPx.X);
+            var sy = (float)((worldY - SegOffsetY) * tileSize - cameraPx.Y - tileSize * 0.5f);
+            return (sx, sy);
+        }
+    }
+
+    /// <summary>
+    /// Builds a <see cref="PlayerContext"/> for the current dungeon session.
+    /// Returns false (and leaves ctx default) when prerequisites are not met.
+    /// </summary>
+    private bool TryGetDungeonContext(out PlayerContext ctx)
+    {
+        ctx = default;
+        var digState = _sessionController.CurrentDigState;
+        if (digState?.DungeonLayout is null) return false;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+
+        var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
+        if (levelInfo is null) return false;
+        var depthLevel = levelInfo.Value.Index;
+        var currentDungeonIndex = levelInfo.Value.DungeonIndex;
+
+        ctx = new PlayerContext(
+            playerAbsX, playerAbsY, playerAbsZ,
+            depthLevel, currentDungeonIndex,
+            seg.SegX * segSize, seg.SegY * segSize,
+            digState.Geometry, digState.Doors, digState);
+        return true;
+    }
+
+    /// <summary>
+    /// Builds a <see cref="PlayerContext"/> for arena mode.
+    /// Player coords are direct (no segment offset).
+    /// </summary>
+    private PlayerContext GetArenaContext() =>
+        new PlayerContext(
+            (float)_world.Player.X, (float)_world.Player.Y, 0L,
+            depthLevel: 0, dungeonIndex: 0,
+            segOffsetX: 0, segOffsetY: 0,
+            _arenaGeometry, doors: null, digState: null);
+
+    // ── Shared combat methods ───────────────────────────────────────────
+
+    /// <summary>
+    /// Applies all pending monster attacks to the player: combat pipeline, sounds,
+    /// knockback, floating text, blood splatter.
+    /// <paramref name="getSurfaceHardness"/> resolves the weapon surface hardness for armour
+    /// wear calculations per attacker. Dungeon passes <c>m => m.SurfaceHardness</c>;
+    /// arena passes <c>_ => 0.0</c>.
+    /// <paramref name="onDeathIntercepted"/> is called (and returns true) when the player
+    /// dies and the caller wants to intercept (arena death handling). When it returns true
+    /// the loop is aborted.
+    /// </summary>
+    private void ApplyMonsterAttacksToPlayer(
+        System.Collections.Generic.IList<MonsterInstance> attackers,
+        in PlayerContext ctx,
+        Func<MonsterInstance, double> getSurfaceHardness,
+        Func<bool>? onDeathIntercepted = null)
+    {
+        if (attackers.Count == 0) return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive) return;
+
+        var playerBloodColor = character.Blood.BloodColorPacked;
+
+        foreach (var attacker in attackers)
+        {
+            // W09/W20: Build weapon-based attack via CombatAttackBuilder when available,
+            // falling back to legacy ComputeAttackDamage for unarmed/no-builder scenarios.
+            var weaponAttack = _monsterService!.BuildCreatureAttack(attacker);
+            double damage;
+
+            if (_combatService is not null)
+            {
+                AttackDefinition attack;
+                if (weaponAttack is not null)
+                {
+                    attack = weaponAttack.Attack;
+                    damage = attack.RawDamage;
+                }
+                else
+                {
+                    damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
+                    attack = new AttackDefinition
+                    {
+                        RawDamage = damage,
+                        StrikeIntensity = damage,
+                        WeaponSurfaceHardness = getSurfaceHardness(attacker),
+                        WeaponType = WeaponType.Blunt
+                    };
+                }
+                var combatTarget = new CombatTarget { Target = character, Attack = attack };
+                var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
+                // W12: pass weapon + contact part for post-pipeline durability wear
+                var weaponId = weaponAttack is not null ? (EntityId?)weaponAttack.WeaponId : null;
+                var contactPart = weaponAttack is not null ? (EntityId?)weaponAttack.ContactPartId : null;
+                var severanceReport = _combatService.ResolveCombat(
+                    combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
+
+                if (severanceReport?.CreatedPlacedObject is not null)
+                    ctx.DigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
+
+                if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
+                    return;
+            }
+            else
+            {
+                damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
+                character.ApplyDamage(damage);
+            }
+
+            _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
+            _soundService?.Play(GameSoundId.WeaponHit);
+            _soundService?.Play(GameSoundId.PlayerDamage);
+
+            var kbDirX = (float)(ctx.PlayerAbsX - attacker.X);
+            var kbDirY = (float)(ctx.PlayerAbsY - attacker.Y);
+            var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
+            if (kbDist > 0.01f)
+            {
+                var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
+                var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
+                var newPx = _world.Player.X + kbX;
+                var newPy = _world.Player.Y + kbY;
+                if (_world.IsWalkable(newPx, newPy))
+                {
+                    _world.Player.X = newPx;
+                    _world.Player.Y = newPy;
+                }
+            }
+
+            _floatingTextMgr.Spawn($"-{damage:F0}",
+                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
+                lifetime: 1.2f, driftLeft: false);
+
+            _monsterService!.AddBloodSplatter(
+                ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, ctx.DungeonIndex,
+                MonsterService.SplatIntensityForDamage(damage, character.MaxHealth),
+                playerBloodColor);
+        }
+    }
+
+    /// <summary>
+    /// Shared player-attacks-monster logic for both dungeon and arena.
+    /// Resolves the hit via Core, plays audio, spawns floating text and severed-limb particles.
+    /// </summary>
+    private bool TryPlayerAttackMonsterCore(double damage, in PlayerContext ctx)
+    {
+        if (_monsterService is null) return false;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive) return false;
+
+        // W09/W20: Build weapon-based attack for the player via CombatAttackBuilder
+        var weaponAttack = _monsterService.BuildCreatureAttack(character);
+        var effectiveDamage = weaponAttack?.Attack.RawDamage ?? damage;
+        if (effectiveDamage <= 0 && weaponAttack is null) return false;
+
+        var playerStrength = character.Strength;
+        var playerDexterity = character.Dexterity;
+        var playerBloodMul = character.BloodStrengthMultiplier;
+        var handlingDemand = weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
+
+        var result = _monsterService.TryPlayerAttackMonster(
+            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
+            effectiveDamage, playerStrength, playerDexterity,
+            playerBloodMul, handlingDemand, weaponAttack,
+            ctx.Geometry, ctx.Doors);
+        if (result is null) return false;
+
+        var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);
+
+        if (result.Value.Dealt <= 0.0)
+        {
+            _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
+            _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
+            return true;
+        }
+
+        _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
+        _soundService?.PlayAt(GameSoundId.MonsterDamage, result.Value.WorldX, result.Value.WorldY);
+        _floatingTextMgr.Spawn($"Hit! -{result.Value.Dealt:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
+
+        if (result.Value.SeveredParts is { Count: > 0 } severed)
+        {
+            var dirX = result.Value.WorldX - ctx.PlayerAbsX;
+            var dirY = result.Value.WorldY - ctx.PlayerAbsY;
+            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
+            else { dirX = 1f; dirY = 0f; }
+
+            foreach (var limb in severed)
+            {
+                _severedLimbMgr.Spawn(
+                    screenX, screenY,
+                    limb.PartType, limb.Mass, limb.DamageDealt,
+                    dirX, dirY,
+                    result.Value.WorldX, result.Value.WorldY,
+                    ctx.DepthLevel, result.Value.Monster.DungeonIndex,
+                    _tileSize,
+                    limb.SpeciesId);
+
+                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
+                    new Vector2(screenX, screenY - 20f), lifetime: 1.5f);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Shared player-attacks-corpse logic for both dungeon and arena.
+    /// In dungeon mode, destroyed corpses scatter resource chunks onto the floor.
+    /// </summary>
+    private bool TryPlayerAttackCorpseCore(double damage, in PlayerContext ctx)
+    {
+        if (_monsterService is null || damage <= 0) return false;
+
+        var result = _monsterService.TryPlayerAttackCorpse(
+            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, damage);
+        if (result is null) return false;
+
+        var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);
+
+        var text = result.Value.WasDestroyed ? "Corpse destroyed!" : $"Hit corpse! -{result.Value.Dealt:F0}";
+        _floatingTextMgr.Spawn(text, new Vector2(screenX, screenY), lifetime: 1.2f);
+
+        if (result.Value.WasDestroyed && ctx.DigState is not null)
+        {
+            var corpse = result.Value.Corpse;
+            var rng = new System.Random();
+            var chunkCount = corpse.ResourceChunks.Count;
+
+            foreach (var chunk in corpse.ResourceChunks.Values)
+            {
+                var angle = rng.NextDouble() * System.Math.PI * 2.0;
+                var dist = 0.3 + rng.NextDouble() * 1.2;
+                chunk.X = result.Value.WorldX + (float)(System.Math.Cos(angle) * dist);
+                chunk.Y = result.Value.WorldY + (float)(System.Math.Sin(angle) * dist);
+                chunk.Z = ctx.PlayerAbsZ;
+                chunk.IsActive = true;
+                ctx.DigState.ResourceChunks.Add(chunk);
+            }
+
+            if (chunkCount > 0)
+            {
+                _floatingTextMgr.Spawn($"+{chunkCount} resources dropped!",
+                    new Vector2(screenX, screenY - _tileSize * 0.5f), lifetime: 1.5f);
+            }
+
+            corpse.ClearResourceChunks();
+        }
+
+        return true;
+    }
+
+    // ── Grip / Animation Integration ─────────────────────────────────────
+
+    /// <summary>
+    /// Recomputes the player's weapon grip from current held weapon and creature stats,
+    /// then pushes the result to the articulated renderer. Call whenever the equipped
+    /// weapon changes (equip, unequip, pickup, weapon break).
+    /// </summary>
+    private void RecalculatePlayerGrip()
+    {
+        if (_playerLimbRenderer is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            _playerLimbRenderer.UpdateGrip(null);
+            return;
+        }
+
+        var weaponId = character.MainHandItemId;
+        if (weaponId is null)
+        {
+            _playerLimbRenderer.UpdateGrip(null);
+            return;
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        var grip = _gripAssessmentService.Assess(character, weapon);
+        _playerLimbRenderer.UpdateGrip(grip);
+    }
+
+    /// <summary>
+    /// Handles animation events fired by the player's articulated animation controller.
+    /// Routes events to gameplay systems (sound, combat timing, visual feedback).
+    /// </summary>
+    private void HandlePlayerAnimationEvent(AnimationEvent evt)
+    {
+        switch (evt.EventId)
+        {
+            case AnimationEventId.SwingStart:
+                // Swing wind-up has begun — the weapon is now in motion.
+                _soundService?.Play(GameSoundId.PlayerSwing);
+                break;
+
+            case AnimationEventId.Impact:
+                // Animated impact point — synchronise hit sound with the visual strike.
+                _soundService?.Play(GameSoundId.WeaponHit);
+                break;
+
+            case AnimationEventId.SwingEnd:
+                // Swing recovery complete — weapon returns to rest pose.
+                break;
+
+            case AnimationEventId.Footstep:
+                _soundService?.Play(GameSoundId.PlayerFootstep);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Handles animation events fired by per-monster articulated animation controllers.
+    /// Routes impact events to sound effects; future expansion can synchronise
+    /// monster damage timing with the animated impact point.
+    /// </summary>
+    private void HandleMonsterAnimationEvent(EntityId monsterId, AnimationEvent evt)
+    {
+        switch (evt.EventId)
+        {
+            case AnimationEventId.Impact:
+                // Find the monster so we can play a positional sound.
+                var monster = _monsterService?.Monsters.FirstOrDefault(m => m.Id == monsterId);
+                if (monster is not null)
+                    _soundService?.PlayAt(GameSoundId.MonsterSwing, monster.X, monster.Y);
+                break;
+
+            case AnimationEventId.Footstep:
+                var footstepMonster = _monsterService?.Monsters.FirstOrDefault(m => m.Id == monsterId);
+                if (footstepMonster is not null)
+                    _soundService?.PlayAt(GameSoundId.MonsterFootstep, footstepMonster.X, footstepMonster.Y);
+                break;
+        }
+    }
+}

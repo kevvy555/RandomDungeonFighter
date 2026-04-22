@@ -1,0 +1,1996 @@
+{
+  "root": [
+    {
+      "title": "Purpose and Design Principles",
+      "body": "    1. The game must provide a dynamic item crafting system where players can create items with meaningful pros and cons (trade-offs), rather than strictly \"best\" outcomes.\n    2. Crafted items must be procedurally constructible from parts + materials + dimensions, with final item stats derived from rules, not hardcoded per item.\n    3. The system must support infinite variation within constraints (size, part combinations, materials, quality, enchantments).\n    4. The system must be extensible, allowing new item types, parts, materials, and magical effects to be added without redesigning the system.",
+      "children": []
+    },
+    {
+      "title": "Supported Item Categories (Revised for Emergent Construction)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Item Categories must define behavioural profiles, not structural templates.\n    2. Categories must be derived from composition, not preselected.\n    3. An item may belong to multiple categories simultaneously.\n    4. Categories must never override structural validation rules.\n    5. Categories must operate on top of the Part-Based Construction system.",
+          "children": []
+        },
+        {
+          "title": "Category Model",
+          "body": "Each category represents a behavioural capability layer applied to a constructed item.\nCategories are triggered when structural and functional conditions are met.",
+          "children": []
+        },
+        {
+          "title": "Behavioural Categories",
+          "body": "",
+          "children": [
+            {
+              "title": "Melee Capability",
+              "body": "Triggered When:\n    - At least one Offensive Finishing Part exists\n    - That part is connected to the Structural core\nBehaviour Enables:\n    - Close-range attack resolution\n    - Weight & balance affecting swing speed\n    - Multi-head attack logic (multi-finishing support)\nNotes:\n    - Multiple finishing parts attached to a single Major Anchor are valid.\n    - Double-ended constructs automatically qualify.\n    - Melee can coexist with any other category.",
+              "children": []
+            },
+            {
+              "title": "Ranged Capability",
+              "body": "Triggered When:\n    - A propulsion-capable configuration exists\n    - Structural topology supports force projection\nBehaviour Enables:\n    - Projectile spawning\n    - Range calculation\n    - Draw/reload mechanics\nNotes:\n    - May coexist with melee.\n    - May require tension-capable structural configuration.",
+              "children": []
+            },
+            {
+              "title": "Wearable Capability",
+              "body": "Triggered When:\n    - The item is designated for a body slot\n    - Structural dimensions fall within slot constraints\nBehaviour Enables:\n    - Passive stat modification\n    - Body attachment logic\n    - Defensive resolution\nNotes:\n    - Wearable items still use full Part-Based Construction.\n    - Augments apply normally.",
+              "children": []
+            },
+            {
+              "title": "Deployable Capability",
+              "body": "Triggered When:\n    - The item supports placement behaviour\n    - It has a world-instantiable form\nBehaviour Enables:\n    - Placement into the world\n    - Independent update cycle\n    - AI, trap, or activation logic\nNotes:\n    - Deployables use the same structural model.\n    - May contain offensive or magical components.",
+              "children": []
+            },
+            {
+              "title": "Magical Artifact Capability",
+              "body": "Triggered When:\n    - The item contains magical components\n    - Or has magical energy interaction defined\nBehaviour Enables:\n    - Magical lifeforce drain\n    - Energy storage\n    - Effect amplification\n    - Magical instability rules\nNotes:\n    - Magic is additive.\n    - When magical lifeforce is depleted, magical behaviour deactivates.\n    - Structural composition influences magical stability.",
+              "children": []
+            },
+            {
+              "title": "Consumable Capability",
+              "body": "Triggered When:\n    - The item has a defined one-time activation behaviour\n    - Or is flagged for depletion on use\nBehaviour Enables:\n    - Instant effect resolution\n    - Item destruction or charge depletion",
+              "children": []
+            },
+            {
+              "title": "Tool Capability",
+              "body": "Triggered When:\n    - The item has an environmental interaction function\nBehaviour Enables:\n    - Harvesting\n    - Crafting modification\n    - Environmental manipulation",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Category Derivation Rules",
+          "body": "Categories must be:\n    1. Automatically derived from part composition.\n    2. Validated against structural topology.\n    3. Allowed to stack and combine.\n    4. Evaluated dynamically at runtime.\nExample:\nA pole with:\n    - Two blades\n    - A propulsion limb\n    - Embedded magic crystal\nWould automatically classify as:\n    - Melee\n    - Ranged\n    - Magical Artifact\nWithout predefined weapon class.",
+          "children": []
+        },
+        {
+          "title": "Multi-Category Stacking",
+          "body": "The system must:\n    1. Support simultaneous category membership.\n    2. Resolve behaviour priority at runtime.\n    3. Allow category-specific resource consumption:\n        ? Stamina\n        ? Magical lifeforce\n        ? Durability\n    4. Prevent invalid category activation if structural requirements fail.",
+          "children": []
+        },
+        {
+          "title": "Universal Interaction Model",
+          "body": "All items must support shared states:\n    - Held\n    - Equipped\n    - Placed\n    - Activated\n    - Damaged\n    - Destroyed\nCategories modify how these states behave.",
+          "children": []
+        },
+        {
+          "title": "Relationship to Part-Based Construction",
+          "body": "    1. Construction defines topology.\n    2. Topology defines derived properties.\n    3. Categories interpret topology into gameplay behaviour.\n    4. No category may bypass anchor or structural validation rules.\n    5. Categories must not require hardcoded item templates.\n\nWhat Changed From The Old Version\nOld Model:\nCategory first ? define what item is ? then construct inside that type.\nNew Model:\nConstruct freely ? system derives what item is capable of.\nThis is a huge architectural shift.\n\nIf you want, next we should refine:\n    - ? Magical Lifeforce Interaction Rules (since categories now depend on it)\n    - ? Structural Stability & Complexity Scaling\n    - ? Capability Derivation Engine (formal rule logic layer)\nYou've now moved into a genuinely emergent item system.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Part-Based Construction (Full Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. All craftable items must be constructed from modular parts.\n    2. Item behaviour must emerge from part composition, not predefined item templates.\n    3. The system must support hybrid, unconventional, and asymmetrical configurations.\n    4. The system must be fully data-driven and extensible without architectural redesign.",
+          "children": []
+        },
+        {
+          "title": "Part Categories",
+          "body": "All parts must belong to one of the following functional categories:",
+          "children": [
+            {
+              "title": "Structural Parts",
+              "body": "    - Define the core physical framework of the item.\n    - Provide Major Anchor Points for core assembly.\n    - May provide Augment Anchor Points.\n    - At least one Structural Part is required per item.\nExamples: pole, handle, frame, core shaft.",
+              "children": []
+            },
+            {
+              "title": "Finishing Parts",
+              "body": "    - Attach to Structural Parts (or to other valid Major Anchors).\n    - Provide functional characteristics (damage type, range, guard, propulsion, etc.).\n    - May include Augment Anchor Points.\n    - Do not define overall structural validity alone.\nExamples: blade, bow limb, guard plate, crystal head.",
+              "children": []
+            },
+            {
+              "title": "Augment Parts",
+              "body": "    - Attach only via Augment Anchor Points.\n    - Do not participate in Major structural connections.\n    - Modify properties of the host part.\n    - May optionally expose additional Augment Anchor Points (nested augmentation allowed).\nExamples: gem, spike, rune insert.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Anchor System",
+          "body": "",
+          "children": [
+            {
+              "title": "Major Anchor Points",
+              "body": "    1. Major Anchors define core structural attachment.\n    2. Major Anchors connect:\n        ? Structural ? Structural\n        ? Structural ? Finishing\n    3. Major Anchors must allow multiple Finishing Parts to attach to a single anchor (1-to-many).\n    4. Structural-to-Structural connections may default to 1-to-1 unless defined otherwise.\n    5. Anchor capacity rules must be extensible (future support for limits).",
+              "children": []
+            },
+            {
+              "title": "Augment Anchor Points",
+              "body": "    1. Augment Anchors allow embedding of Augment Parts.\n    2. Augment Anchors cannot participate in Major structural links.\n    3. A single Augment Anchor may hold one Augment by default (extensible).\n    4. Augment Parts may expose additional Augment Anchors (nested augmentation).",
+              "children": []
+            },
+            {
+              "title": "Anchor Properties (Extensible)",
+              "body": "Anchors must support metadata for future rule expansion, such as:\n    - Capacity\n    - Compatibility rules\n    - Size class restrictions\n    - Orientation requirements\n    - Material compatibility\n    - Energy flow compatibility",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Structural Rules",
+          "body": "    1. Every item must contain at least one Structural Part.\n    2. All non-augment parts must form a single connected structure via Major Anchors.\n    3. Finishing Parts must connect (directly or indirectly) to at least one Structural Part.\n    4. Augments must be embedded via Augment Anchors.\n    5. Augments must not participate in Major structural links.\n    6. The system must validate structural integrity dynamically.",
+          "children": []
+        },
+        {
+          "title": "Spatial Model",
+          "body": "    1. Parts must exist within a 2D or 3D spatial coordinate system.\n    2. Parts must support:\n        ? Position\n        ? Scale\n        ? Rotation (any degree)\n    3. Anchor positions must update dynamically based on rotation and scaling.\n    4. Snapping behaviour must align compatible anchors within a configurable threshold.\n    5. Snapping must support both:\n        ? Automatic proximity snapping\n        ? Manual anchor selection",
+          "children": []
+        },
+        {
+          "title": "Derived Behaviour (Conceptual)",
+          "body": "    1. Item properties must derive from:\n        ? Part composition\n        ? Part size\n        ? Anchor topology\n        ? Attachment count\n        ? Augment stack\n    2. Increasing structural complexity must introduce trade-offs.\n    3. Increasing augment density must introduce diminishing returns or instability.\n    4. Anchor overuse or overload rules must be extensible.",
+          "children": []
+        },
+        {
+          "title": "Part Authoring System (Editor Requirement)",
+          "body": "The system must include a Part Creation UI allowing users to define:\n    1. Part name and category.\n    2. Default dimensions.\n    3. Major Anchor locations (normalized coordinate space).\n    4. Augment Anchor locations.\n    5. Sprite/graphic attachment.\n    6. Persistence into the global part library.\n    7. Editing and deletion of custom parts.\nThis UI must support:\n    - Visual placement of anchors\n    - Manual numeric adjustment of anchor coordinates\n    - Live preview of anchor positions",
+          "children": []
+        },
+        {
+          "title": "Extensibility Requirements",
+          "body": "    1. New part categories must be addable without engine redesign.\n    2. Anchor types must be extensible.\n    3. Anchor capacity and compatibility rules must be configurable.\n    4. Rotation and transformation logic must support future 3D expansion.\n    5. Structural validation rules must be pluggable.",
+          "children": []
+        },
+        {
+          "title": "System Validation Requirements",
+          "body": "The builder must be capable of validating:\n    - Presence of at least one Structural Part\n    - Single connected non-augment structure\n    - Finishing-to-Structural connectivity\n    - Augment embedding validity\n    - Anchor capacity violations (future)\n    - Illegal anchor type pairings\n\nResulting Capabilities\nWith this specification, the system supports:\n    - Double-ended polearms\n    - Sword + bow hybrids\n    - Multi-blade heads\n    - Multi-finishing attachments on a single anchor\n    - Nested augmentation trees\n    - Custom user-created structural frameworks\n    - Arbitrary rotation and spatial layouts\n\nIf you want next, we can:\n    - ? Formalise Anchor Capacity Rules\n    - ? Define Structural Stability scoring\n    - ?? Define Compatibility Rule Matrix\n    - ? Move toward a formal data schema (JSON model definition)\nThis system is now architecturally serious.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Materials & Material Properties (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Every Part must have exactly one assigned Material.\n    2. Any Part may be made from any Material.\n    3. Materials must influence derived item behaviour.\n    4. Materials must interact with:\n        ? Weight system\n        ? Structural integrity\n        ? Durability\n        ? Magical compatibility\n        ? Energy flow\n    5. Materials must be fully data-driven and extensible.\n    6. No predefined material-to-part restrictions are permitted.",
+          "children": []
+        },
+        {
+          "title": "Material Assignment Rules",
+          "body": "    1. Structural Parts must have one Material.\n    2. Finishing Parts must have one Material.\n    3. Augment Parts must have one Material.\n    4. Materials are not restricted by Part category.\n    5. All compatibility must emerge from property evaluation.\n    6. Each Part may only have one Material (no composites).",
+          "children": []
+        },
+        {
+          "title": "Core Material Properties",
+          "body": "Each Material must define the following baseline properties.",
+          "children": [
+            {
+              "title": "Density",
+              "body": "Defines mass contribution.\nInfluences:\n    - Total item weight\n    - Static structural stress\n    - Impact stress spike\n    - Handling demand\n    - Stamina cost\n    - Rotational inertia\nMass is calculated as:\nMass = Density  Part Size",
+              "children": []
+            },
+            {
+              "title": "Structural Strength",
+              "body": "Defines load-bearing capability.\nInfluences:\n    - Anchor tolerance\n    - Major link tolerance\n    - Resistance to detachment\n    - Structural viability without magic\n    - Weakest-link evaluation\nStructural survival depends on Strength, not mass alone.",
+              "children": []
+            },
+            {
+              "title": "Durability",
+              "body": "Defines resistance to wear and degradation.\nInfluences:\n    - Durability decay rate\n    - Failure under repeated stress\n    - Susceptibility to stress spikes\n    - Maintenance frequency\nDurability is evaluated across the critical structural graph using weakest-link logic.",
+              "children": []
+            },
+            {
+              "title": "Flexibility / Rigidity",
+              "body": "Defines deformation characteristics.\nInfluences:\n    - Shock absorption\n    - Tension system viability (e.g., ranged builds)\n    - Stability under impact\n    - Handling recovery behaviour\n    - Vibration propagation\nStructural parts dominate flexibility blending.",
+              "children": []
+            },
+            {
+              "title": "Magical Affinity",
+              "body": "Defines how well the material:\n    - Holds magical energy\n    - Amplifies magical effects\n    - Contributes to instability growth\n    - Supports magical amplification\nHigh Affinity:\n    - Increases amplification potential\n    - Increases instability accumulation\nLow Affinity:\n    - Dampens magical behaviour\n    - Improves stability",
+              "children": []
+            },
+            {
+              "title": "Magical Conductivity",
+              "body": "Defines how effectively magical energy flows through the material.\nInfluences:\n    - Energy transmission efficiency\n    - Reinforcement coverage\n    - Path attenuation\n    - Bottleneck severity\n    - Reinforcement drain scaling\nMagical Affinity controls amplification potential.\nMagical Conductivity controls transmission efficiency.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Material Interaction with Structural System",
+          "body": "Material properties must influence:\n    1. Major Anchor tolerance.\n    2. Major Link tolerance (weakest-side rule).\n    3. Load-bearing capacity.\n    4. Resistance to multi-finishing overload.\n    5. Structural stability under leverage.\n    6. Stress propagation resilience.\nMaterial effects are evaluated per part, then aggregated via the Hybrid Material Aggregation Model.",
+          "children": []
+        },
+        {
+          "title": "Derived Item-Level Material Effects",
+          "body": "Final item-level material behaviour must derive from:",
+          "children": [
+            {
+              "title": "Total Mass",
+              "body": "Sum of all Part mass contributions.",
+              "children": []
+            },
+            {
+              "title": "Weight Distribution",
+              "body": "Determined by:\n    - Part mass\n    - Position relative to Root\n    - Spatial layout\nImpacts:\n    - Rotational inertia\n    - Handling demand\n    - Leverage stress",
+              "children": []
+            },
+            {
+              "title": "Weakest-Link Rule",
+              "body": "Structural survival is constrained by the lowest Strength contributor along the critical structural subgraph.",
+              "children": []
+            },
+            {
+              "title": "Mixed-Material Interaction",
+              "body": "Material topology affects:\n    - Load propagation\n    - Energy attenuation\n    - Reinforcement efficiency\n    - Instability growth",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Magical Reinforcement Interaction",
+          "body": "Magic may increase tolerance but never reduce stress.\nWhen physical stress exceeds physical tolerance:\n    1. Compute structural deficit.\n    2. If energy is available:\n        ? Increase effective tolerance.\n        ? Drain energy proportional to deficit.\n    3. If insufficient energy:\n        ? Immediate structural failure.\nMaterials influence:\n    - How much reinforcement is required.\n    - How efficiently reinforcement energy flows.\n    - How quickly instability accumulates.",
+          "children": []
+        },
+        {
+          "title": "Magic-Dependent Structures",
+          "body": "If physical tolerance is insufficient without reinforcement:\nThe item is classified as:\n    - Physically Stable\n    - Magic-Assisted\n    - Magic-Dependent\nMagic-Dependent structures:\n    - Require continuous energy to remain intact.\n    - Collapse deterministically if energy reaches zero.\n    - Recalculate stress immediately upon reinforcement loss.\nMaterial Strength determines baseline viability.\nMagical Conductivity determines reinforcement coverage.\nMagical Affinity determines amplification and instability behaviour.",
+          "children": []
+        },
+        {
+          "title": "Augment & Material Interaction",
+          "body": "Augment Parts:\n    - Contribute mass.\n    - Contribute material properties.\n    - Influence Magical Affinity and Conductivity.\n    - Increase instability potential.\n    - Increase structural strain depending on density.\nNested augments increase complexity and instability growth non-linearly.",
+          "children": []
+        },
+        {
+          "title": "Explicitly Excluded From This Model",
+          "body": "The following are intentionally not included:\n    - Composite materials\n    - Material treatment states (tempered, enchanted, corrupted)\n    - Environmental modifiers\nThese may be introduced later but are not part of the current architecture.\n\nThis is the full, refined Section 4: Materials & Material Properties, aligned with:\n    - Structural Stress Model\n    - Magical Energy Flow Model\n    - Derived Property Engine\n    - Continuous Strength Scaling\n    - Complexity Scaling\nIf you'd like, next I can output:\n    - The full Structural Stress section exactly as defined\n    - The full Magical Energy Flow section\n    - Or merge Sections 1 and 4 into a single master spec document for continuity\nJust tell me which section you want next.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Structural Stress & Failure Model (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Structural stress is derived from topology, mass distribution, and usage.\n    2. Stress propagates through the Major Anchor graph relative to the Root.\n    3. Failure is deterministic.\n    4. Failure occurs immediately when Stress > Tolerance.\n    5. Magic may increase tolerance but never reduce stress.",
+          "children": []
+        },
+        {
+          "title": "Root-Based Propagation Model",
+          "body": "",
+          "children": [
+            {
+              "title": "Root Definition",
+              "body": "    1. A Structural Part may be flagged as Primary Structural Core.\n    2. If none is flagged:\n        ? The Structural Part closest to the center of mass is selected.\n    3. Stress propagation originates from the Root.",
+              "children": []
+            },
+            {
+              "title": "Downstream Determination",
+              "body": "For any Major Link between Part A and Part B:\n    - The downstream side is the node farther from the Root.\n    - If the link breaks, the downstream subgraph detaches.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Stress Components",
+          "body": "Stress at any Major Anchor or Major Link is derived from:",
+          "children": [
+            {
+              "title": "Static Load Stress",
+              "body": "Derived from:\n    - Downstream branch mass\n    - Mass distribution relative to Root\n    - Gravity-equivalent baseline load\nEach joint must account for total downstream mass.",
+              "children": []
+            },
+            {
+              "title": "Lever / Distance Stress",
+              "body": "Derived from:\n    - Distance of downstream center of mass from Root\n    - Rotational inertia\n    - Off-axis distribution\nGreater leverage increases stress non-linearly.",
+              "children": []
+            },
+            {
+              "title": "Attachment Density Stress",
+              "body": "Derived from:\n    - Number of Finishing Parts attached to the same Major Anchor\n    - Branching density at that anchor\nA single Major Anchor supporting multiple Finishing Parts shares tolerance capacity.\nMulti-finishing attachments increase stress concentration.",
+              "children": []
+            },
+            {
+              "title": "Impact Stress (Event-Based)",
+              "body": "Impact Stress is applied during:\n    - Melee strikes\n    - Ranged release\n    - Collision events\nImpact stress:\n    - Enters at the Active Contact Point\n    - Propagates back to the Root\n    - Scales with strike intensity\n    - Scales with target resistance class\nImpact stress is added to static stress before failure evaluation.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Stress Propagation Algorithm (High-Level)",
+          "body": "    1. Compute branch mass for every node.\n    2. Compute static stress for each joint based on:\n        ? Downstream mass\n        ? Leverage\n        ? Attachment density\n    3. If impact event:\n        ? Add impact stress spike along active path.\n    4. If cycles exist:\n        ? Distribute stress across alternate paths.\n        ? Apply diminishing returns for additional paths.\n    5. Compare Stress(joint) to Tolerance(joint).\n    6. If exceeded:\n        ? Trigger failure immediately.",
+          "children": []
+        },
+        {
+          "title": "Cycle Reinforcement",
+          "body": "    1. Cycles are allowed in the Major Anchor graph.\n    2. Cycles provide load sharing across multiple paths.\n    3. Load sharing reduces effective stress per path.\n    4. Diminishing returns apply:\n        ? First reinforcement path has strong benefit.\n        ? Additional paths provide smaller benefits.\n    5. Weakest-link rule still applies within reinforced region.\nBreaking a reinforcing path may immediately increase stress on remaining joints.",
+          "children": []
+        },
+        {
+          "title": "Tolerance Model",
+          "body": "Tolerance for each Major Anchor / Link derives from:",
+          "children": [
+            {
+              "title": "Material Structural Strength",
+              "body": "Higher Strength ? higher tolerance.",
+              "children": []
+            },
+            {
+              "title": "Part Size / Geometry",
+              "body": "Larger cross-sectional area ? higher tolerance.",
+              "children": []
+            },
+            {
+              "title": "AnchorType Modifier",
+              "body": "    - Standard ? baseline tolerance\n    - Reinforced ? increased tolerance\n    - Fragile ? reduced tolerance\nAnchorType modifies tolerance only.",
+              "children": []
+            },
+            {
+              "title": "Weakest-Side Rule",
+              "body": "For a link between Part A and Part B:\nTolerance(link) is constrained by the weaker side.\nA strong part attached to a weak part inherits the weak tolerance.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Immediate Failure Rule",
+          "body": "Failure occurs when:\nStress(joint) > Tolerance(joint)\nThere is:\n    - No probabilistic failure.\n    - No degradation stage.\n    - No warning threshold in mechanics.\n    - Deterministic breakage.",
+          "children": []
+        },
+        {
+          "title": "Failure Outcome",
+          "body": "When a joint fails:\n    1. The overstressed link breaks.\n    2. The downstream subgraph (relative to Root) detaches.\n    3. The detached branch:\n        ? Remains a composite structure.\n        ? Preserves internal topology.\n        ? Preserves materials and augments.\n    4. Parent structure immediately recalculates stress.\n    5. Cascade evaluation runs:\n        ? If another joint now exceeds tolerance, it fails in the same tick.",
+          "children": []
+        },
+        {
+          "title": "Reattachment",
+          "body": "Detached branches:\n    - May be reattached via valid Major Anchors.\n    - Trigger full recalculation on attachment.\n    - Retain damage and instability state.",
+          "children": []
+        },
+        {
+          "title": "Magic Integration",
+          "body": "",
+          "children": [
+            {
+              "title": "Physical First",
+              "body": "Stress is always evaluated physically first.",
+              "children": []
+            },
+            {
+              "title": "Magical Reinforcement",
+              "body": "If:\nStress > Physical Tolerance\nThen:\n    1. Compute deficit.\n    2. If magical energy available:\n        ? Increase tolerance.\n        ? Drain energy proportional to deficit.\n    3. Re-evaluate stress.\n    4. If still exceeded:\n        ? Failure occurs.\nMagic never reduces stress.\nMagic only increases tolerance.",
+              "children": []
+            },
+            {
+              "title": "Magic-Dependent Structures",
+              "body": "If physical tolerance alone cannot support static load:\n    - Structure is classified Magic-Dependent.\n    - Continuous reinforcement drain required.\n    - If energy reaches zero:\n        ? Remove tolerance bonus.\n        ? Recalculate stress.\n        ? Immediate collapse may occur.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Continuous Handling Interaction",
+          "body": "Lower Handling Efficiency (Strength / Demand ratio):\n    - Increases impact stress spike.\n    - Increases instability growth.\n    - Increases reinforcement energy consumption.\nPoor handling increases break risk.",
+          "children": []
+        },
+        {
+          "title": "Evaluation Triggers",
+          "body": "Stress evaluation must occur on:\n    - Part addition\n    - Part removal\n    - Rotation\n    - Resizing\n    - Reattachment\n    - Strike event\n    - Energy collapse\n    - Reinforcement change",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "The Structural Stress Model must be:\n    - Fully deterministic.\n    - Purely topology-driven.\n    - Independent of weapon class.\n    - Reproducible from identical state.\nNo hidden randomness.\n\n\nMaterial Interaction & Aggregation Engine\nStructural Stress & Failure Model\nAnchor Capacity & Compatibility Rules\nMagical Energy Flow Model\nDerived Property Engine\nComplexity Scaling Model\nCapability Derivation Engine (Formalised)\nPart Integrity & Damage Model\nConstraint & Validation Rule Engine",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Magical Energy Flow Model (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Magical energy flows through the Major Anchor graph.\n    2. Parts act as energy nodes.\n    3. Major links act as transmission paths.\n    4. Magic never reduces stress.\n    5. Magic may increase tolerance dynamically.\n    6. All magical behaviour is deterministic.\n    7. Physical evaluation always occurs before magical reinforcement.",
+          "children": []
+        },
+        {
+          "title": "Energy Model Type",
+          "body": "The system uses:\nNode-Based Directed Flow with Attenuation\nEnergy flows from:\n    - Source Nodes\nthrough\n    - Conduit Nodes\nto\n    - Sink Nodes\nEnergy flow is path-dependent and topology-driven.",
+          "children": []
+        },
+        {
+          "title": "Node Types",
+          "body": "Each Part may act as one or more of the following:",
+          "children": [
+            {
+              "title": "Source Node",
+              "body": "Provides magical energy.\nExamples:\n    - Magical core\n    - Energy crystal\n    - Character lifeforce (external source)\nA valid Source must exist for magical reinforcement or effects to function.",
+              "children": []
+            },
+            {
+              "title": "Conduit Node",
+              "body": "Transmits magical energy.\nDefined by:\n    - Magical Conductivity of material\n    - Structural connectivity in Major Anchor graph\nAll structural paths between Source and Sink are composed of Conduit nodes.",
+              "children": []
+            },
+            {
+              "title": "Amplifier Node",
+              "body": "Increases energy magnitude.\nEffects:\n    - Increases magical output\n    - Increases reinforcement potential\n    - Increases instability accumulation\n    - Increases energy drain\nAmplifiers trade efficiency for power.",
+              "children": []
+            },
+            {
+              "title": "Sink Node (Effect Node)",
+              "body": "Consumes magical energy to produce:\n    - Offensive magical damage\n    - Structural reinforcement\n    - Defensive projection\n    - Ranged magical discharge\nIf no valid path exists from Source to Sink, effect fails.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Energy Flow Rules",
+          "body": "",
+          "children": [
+            {
+              "title": "Path Requirement",
+              "body": "For any magical effect or reinforcement:\nA valid conductive path must exist from:\nSource ? Conduit chain ? Sink\nIf no valid path exists:\n    - Magical effect cannot activate.\n    - Reinforcement cannot apply.",
+              "children": []
+            },
+            {
+              "title": "Conductivity Attenuation",
+              "body": "Energy attenuates across each segment based on:\n    - Magical Conductivity of material\n    - Number of links in path\n    - Structural bottlenecks\nLow conductivity segments:\n    - Reduce effective energy transfer\n    - Increase energy drain\n    - Increase instability growth",
+              "children": []
+            },
+            {
+              "title": "Magical Affinity",
+              "body": "Magical Affinity influences:\n    - Amplification potential\n    - Energy retention\n    - Instability scaling\nHigh Affinity:\n    - Strong amplification\n    - Faster instability growth\nLow Affinity:\n    - Dampened amplification\n    - Improved stability\nAffinity does not control transmission - Conductivity does.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Magical Reinforcement Model",
+          "body": "",
+          "children": [
+            {
+              "title": "Physical-First Evaluation",
+              "body": "On stress evaluation:\n    1. Compute physical stress.\n    2. Compare against physical tolerance.\n    3. If stress ? tolerance:\n        ? No reinforcement required.\n    4. If stress > tolerance:\n        ? Compute deficit.\n        ? Reinforcement may activate if energy available.",
+              "children": []
+            },
+            {
+              "title": "Reinforcement Behaviour",
+              "body": "Reinforcement:\n    - Increases tolerance.\n    - Does not reduce stress.\n    - Drains energy proportional to structural deficit.\n    - Scales with strike intensity and leverage.\n    - Scales with conductivity efficiency.\nIf energy insufficient:\n    - Reinforcement fails.\n    - Structural failure occurs immediately.",
+              "children": []
+            },
+            {
+              "title": "Continuous Reinforcement",
+              "body": "If a build is physically unstable under static load:\n    - Reinforcement drains energy continuously.\n    - Drain scales with deficit magnitude.\n    - Higher deficit ? higher passive drain.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Magic-Dependent Structures",
+          "body": "An item is classified as:\n    - Physically Stable\n    - Magic-Assisted\n    - Magic-Dependent",
+          "children": [
+            {
+              "title": "Physically Stable",
+              "body": "Physical tolerance ? stress.\nMagic optional.",
+              "children": []
+            },
+            {
+              "title": "Magic-Assisted",
+              "body": "Physical tolerance slightly < stress.\nMagic required during impact events.",
+              "children": []
+            },
+            {
+              "title": "Magic-Dependent",
+              "body": "Physical tolerance significantly < stress.\nMagic required:\n    - At rest\n    - During usage\n    - During impact\nIf energy reaches zero:\n    1. Remove reinforcement.\n    2. Recalculate stress.\n    3. Immediate detachment cascade may occur.\nCollapse is deterministic.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Energy Drain Model",
+          "body": "Energy drain must scale with:\n    - Strike intensity\n    - Amplifier stacking\n    - Reinforcement deficit\n    - Conductivity inefficiency\n    - Complexity score\n    - Instability level\nMagic-Dependent builds have passive drain.",
+          "children": []
+        },
+        {
+          "title": "Instability Model",
+          "body": "Instability accumulates when:\n    - High energy throughput occurs\n    - Amplifiers stack\n    - Conductivity mismatches exist\n    - Cycles amplify energy paths\n    - Heavy strikes occur under high amplification\nInstability:\n    - Increases reinforcement cost\n    - Increases energy drain\n    - Increases collapse sensitivity\nIf instability exceeds threshold:\n    1. Magical collapse triggers.\n    2. All reinforcement removed.\n    3. Effects deactivate.\n    4. Stress recalculated.\n    5. Structural cascade may occur.\nNo randomness involved.",
+          "children": []
+        },
+        {
+          "title": "Cycle Behaviour in Magic",
+          "body": "Because cycles are allowed:\nCycles may:\n    - Improve energy redundancy\n    - Share energy load\n    - Reduce single-path bottlenecks\nBut:\n    - Increase instability growth rate\n    - Increase amplification volatility\n    - Apply diminishing returns\nExcessive loops increase collapse risk.",
+          "children": []
+        },
+        {
+          "title": "Energy Storage & Generation",
+          "body": "Parts may:\n    - Store magical energy (battery behaviour)\n    - Generate magical energy (regeneration over time)\n    - Amplify energy (increase output but increase instability)\nStorage:\n    - Provides buffer against collapse.\n    - Does not increase tolerance without active flow.\nGeneration:\n    - Slowly replenishes reservoir.\n    - May increase baseline instability.",
+          "children": []
+        },
+        {
+          "title": "Interaction with Structural Stress",
+          "body": "Magic integrates with Structural Stress as follows:\n    1. Stress computed physically.\n    2. If deficit exists:\n        ? Reinforcement increases tolerance.\n    3. If energy insufficient:\n        ? Failure.\n    4. After failure:\n        ? Full recalculation.\nMagic never alters stress calculation itself.",
+          "children": []
+        },
+        {
+          "title": "Interaction with Character Handling",
+          "body": "Lower Handling Efficiency:\n    - Increases impact stress spike.\n    - Increases reinforcement deficit.\n    - Increases energy drain.\n    - Accelerates instability growth.\nMagic cannot compensate for poor handling.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "The Magical Energy Flow Model must be:\n    - Fully deterministic.\n    - Topology-driven.\n    - Free of random collapse.\n    - Fully reproducible from state.\nAll collapse results from:\n    - Energy depletion\n    - Instability threshold exceeded\n    - Conductivity path broken\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nExcellent - below is the Derived Property Engine exactly as we defined and refined it, incorporating:\n    - Damage = function of edge mass + leverage\n    - Random active contact selection\n    - Continuous handling scaling integration\n    - Magic amplification integration\n    - No weapon classes\n    - Fully dynamic recalculation\n    - Multi-finishing support\n    - Structural risk exposure\nThis is the canonical version of that subsystem.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Derived Property Engine (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. The Derived Property Engine converts structural, material, magical, and handling state into gameplay statistics.\n    2. Derived stats must emerge from topology and physics - never from predefined weapon classes.\n    3. All derived values must update dynamically.\n    4. No stat is permanently cached.\n    5. All behaviour must be deterministic.",
+          "children": []
+        },
+        {
+          "title": "Inputs to the Derived Engine",
+          "body": "The engine must consume:\nFrom Structural System\n    - Total mass\n    - Downstream mass distribution\n    - Center of mass\n    - Rotational inertia\n    - Active contact path\n    - Joint stress state\n    - Magic-Dependent classification\nFrom Materials\n    - Density\n    - Structural strength\n    - Durability\n    - Flexibility\n    - Magical Affinity\n    - Magical Conductivity\nFrom Magical System\n    - Current energy level\n    - Reinforcement state\n    - Instability level\n    - Amplification magnitude\n    - Energy drain rate\nFrom Character\n    - Strength\n    - Strike intensity selection\nFrom Complexity System\n    - Complexity score\n    - Graph depth\n    - Augment density\n    - Cycle count",
+          "children": []
+        },
+        {
+          "title": "Damage Model",
+          "body": "",
+          "children": [
+            {
+              "title": "Active Contact Selection",
+              "body": "On attack:\n    1. Randomly select one eligible Finishing Part.\n    2. This part becomes the Active Contact Point.\n    3. Only the selected Finishing contributes edge mass and leverage for this attack.",
+              "children": []
+            },
+            {
+              "title": "Base Physical Damage",
+              "body": "Damage is derived from:\nEdge Mass + Leverage\nWhere:\n    - Edge Mass = Mass of active Finishing part\n    - Leverage = Distance from Root to contact point\nDamage increases when:\n    - Edge mass increases\n    - Leverage increases\n    - Strike intensity increases\nNon-contact parts do not directly contribute to damage.",
+              "children": []
+            },
+            {
+              "title": "Strike Intensity Scaling",
+              "body": "Strike intensity (continuous):\n    - Multiplies physical damage\n    - Multiplies impact stress\n    - Multiplies stamina cost\n    - Multiplies reinforcement deficit (if applicable)\nHigher intensity = higher risk.",
+              "children": []
+            },
+            {
+              "title": "Magical Damage Contribution",
+              "body": "If magical effects are active:\n    - Damage increases based on amplification magnitude.\n    - Energy drain increases accordingly.\n    - Instability increases.\nIf energy collapses:\n    - Magical damage immediately removed.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Attack Speed",
+          "body": "Attack speed derives from:\n    - Total mass\n    - Rotational inertia\n    - Distribution relative to Root\n    - Handling efficiency\n    - Complexity score\nHigher inertia reduces attack speed.\nHigher complexity reduces recovery speed.\nHandling inefficiency further reduces speed.",
+          "children": []
+        },
+        {
+          "title": "Handling",
+          "body": "Handling is derived from:\n    - Center of mass offset\n    - Rotational inertia\n    - Structural stability\n    - Complexity score\n    - Instability level\nPoor handling:\n    - Reduces accuracy\n    - Increases stamina cost\n    - Increases stress spike magnitude\n    - Increases break risk",
+          "children": []
+        },
+        {
+          "title": "Stamina Cost",
+          "body": "Stamina cost scales with:\n    - Total mass\n    - Strike intensity\n    - Rotational inertia\n    - Handling inefficiency\n    - Complexity score\nHeavier, unbalanced, complex weapons cost more stamina.",
+          "children": []
+        },
+        {
+          "title": "Magic Drain Per Action",
+          "body": "Magic drain scales with:\n    - Amplification magnitude\n    - Reinforcement deficit\n    - Strike intensity\n    - Conductivity inefficiency\n    - Instability level\n    - Complexity score\nMagic-Dependent structures also incur passive drain.",
+          "children": []
+        },
+        {
+          "title": "Structural Risk Indicator",
+          "body": "The engine must expose a structural risk state derived from:\n    - Current stress vs tolerance headroom\n    - Reinforcement usage\n    - Instability level\n    - Anchor concentration stress\nRisk is a UI indicator only - mechanics remain continuous.",
+          "children": []
+        },
+        {
+          "title": "Multi-Finishing Behaviour",
+          "body": "If multiple Finishing parts exist:\n    - Only one is selected per attack by default.\n    - Multi-finishing density increases:\n        ? Stress concentration\n        ? Handling demand\n        ? Complexity score\n    - Certain attack types (future) may allow multiple contact points.",
+          "children": []
+        },
+        {
+          "title": "Magic-Dependent Behaviour",
+          "body": "If classified Magic-Dependent:\n    - Base structural risk elevated.\n    - Passive drain required.\n    - If energy low:\n        ? Damage reduced.\n        ? Handling reduced.\n        ? Collapse risk increased.\nIf energy reaches zero:\n    - Reinforcement removed.\n    - Structural recalculation occurs immediately.",
+          "children": []
+        },
+        {
+          "title": "Continuous Strength Scaling Integration",
+          "body": "Let:\nHandling Ratio = Strength / Handling Demand\nAs Handling Ratio decreases:\n    - Effective damage decreases.\n    - Stamina cost increases.\n    - Impact stress spike increases.\n    - Attack speed decreases.\n    - Movement speed may decrease.\nNo discrete mechanical states exist.\nExtreme overload may prevent attack initiation.",
+          "children": []
+        },
+        {
+          "title": "Durability Interaction",
+          "body": "Durability degradation rate increases with:\n    - Stress spikes\n    - Instability\n    - Complexity\n    - Reinforcement reliance\nMagic-heavy builds wear faster physically.",
+          "children": []
+        },
+        {
+          "title": "Dynamic Recalculation Triggers",
+          "body": "Derived stats must recalculate on:\n    - Part addition\n    - Part removal\n    - Part rotation\n    - Part resizing\n    - Detachment\n    - Reattachment\n    - Strike event\n    - Energy change\n    - Instability change\n    - Reinforcement change\nNo manual refresh allowed.",
+          "children": []
+        },
+        {
+          "title": "No Weapon Classes",
+          "body": "The Derived Engine must not reference:\n    - Sword\n    - Bow\n    - Staff\n    - Hammer\n    - Any hard-coded weapon type\nAll behaviour must derive from:\n    - Topology\n    - Materials\n    - Mass distribution\n    - Magical flow\n    - Character interaction",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Structure\n    - Materials\n    - Energy state\n    - Instability level\n    - Character stats\nThe engine must produce identical derived results.\nNo randomness beyond:\n    - Active contact selection\n    - Target resistance roll (outside this engine)",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Character Strength & Handling (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. A weapon's theoretical performance is defined by its structure.\n    2. A weapon's effective performance is defined by:\nCharacter Strength relative to Weapon Handling Demand\n    3. Handling performance must scale continuously.\n    4. No discrete mechanical states (e.g., Efficient / Overloaded) exist in the simulation layer.\n    5. UI may expose labels, but mechanics must remain continuous.",
+          "children": []
+        },
+        {
+          "title": "Weapon Handling Demand",
+          "body": "Each constructed weapon must derive a:\nHandling Demand Score\nHandling Demand is determined from:\n    - Edge mass\n    - Total mass\n    - Rotational inertia\n    - Leverage distance from Root\n    - Complexity score\n    - Multi-finishing density\n    - Distribution relative to center of mass\nLarger, longer, heavier, and more complex builds increase Handling Demand.\nHandling Demand must be recalculated dynamically on:\n    - Part addition\n    - Part removal\n    - Rotation\n    - Resizing\n    - Detachment\n    - Reattachment",
+          "children": []
+        },
+        {
+          "title": "Character Strength",
+          "body": "Each character must have:\nStrength Attribute\nStrength determines:\n    - Ability to accelerate weapon mass\n    - Ability to control leverage\n    - Ability to recover from swing inertia\n    - Ability to manage recoil\nStrength does not:\n    - Increase structural tolerance\n    - Reduce structural stress\n    - Increase magical conductivity\n    - Replace magical reinforcement\nStrength only affects effective handling.",
+          "children": []
+        },
+        {
+          "title": "Continuous Handling Scaling",
+          "body": "Define internally:\nHandling Ratio = Strength / Handling Demand\nThis value is not necessarily exposed directly but governs performance scaling.\nAs Handling Ratio decreases:\n    - Effective damage decreases.\n    - Stamina cost increases.\n    - Impact stress spike increases.\n    - Attack speed decreases.\n    - Recovery time increases.\n    - Handling precision decreases.\n    - Movement speed may decrease.\nThere are no hard thresholds in mechanics.",
+          "children": []
+        },
+        {
+          "title": "Extreme Overload Behaviour",
+          "body": "If Handling Demand greatly exceeds Strength:\nThe system must support:",
+          "children": [
+            {
+              "title": "Attack Inhibition",
+              "body": "    - Wind-up time becomes excessive.\n    - Attack initiation may fail.\n    - Character may be unable to lift weapon.",
+              "children": []
+            },
+            {
+              "title": "Movement Interference",
+              "body": "    - Movement speed scales downward.\n    - Sprinting may be disabled.\n    - At extreme ratios, character may be nearly immobile while holding the weapon.\nThis is continuous, not binary.\nA sufficiently oversized weapon may become effectively unusable.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Integration with Damage",
+          "body": "Damage = function of Edge Mass + Leverage\nHowever:\nIf Handling Ratio is low:\n    - Effective damage output is reduced.\n    - Theoretical damage ceiling remains defined by structure.\n    - Weak character cannot fully realize potential.\nLarge weapon + weak character:\n    - Lower effective damage\n    - Higher stamina cost\n    - Higher stress spike\n    - Higher break risk\nLarge weapon + strong character:\n    - Full damage potential achievable\n    - Lower relative stress spike\n    - More stable usage",
+          "children": []
+        },
+        {
+          "title": "Integration with Structural Stress",
+          "body": "Lower Handling Ratio increases:\n    - Impact stress spike magnitude\n    - Instability growth rate\n    - Reinforcement energy consumption\nPoor handling increases break risk.\nThis ensures oversized builds are dangerous in weak hands.",
+          "children": []
+        },
+        {
+          "title": "Integration with Magic",
+          "body": "Magic does not compensate for poor handling.\nEven if:\n    - Magic increases tolerance\n    - Magic increases amplification\nIf Strength is insufficient:\n    - Effective damage is still reduced.\n    - Stamina cost remains high.\n    - Impact stress spike remains elevated.\n    - Energy drain remains high.\nMagic can hold the weapon together.\nIt cannot swing it efficiently.",
+          "children": []
+        },
+        {
+          "title": "Integration with Stamina",
+          "body": "Stamina cost scales with:\n    - Total mass\n    - Strike intensity\n    - Handling inefficiency\n    - Rotational inertia\nLower Handling Ratio increases stamina drain per action.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Weapon structure\n    - Material configuration\n    - Energy state\n    - Instability level\n    - Character Strength\nHandling output must be identical.\nNo randomness exists in handling evaluation.",
+          "children": []
+        },
+        {
+          "title": "Design Outcomes",
+          "body": "This model ensures:\n    - Big weapons require strong characters.\n    - Efficient builds reward engineering.\n    - Oversized builds are viable but risky.\n    - Strength investment has meaningful gameplay impact.\n    - No exploit through pure size or magic stacking.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Complexity Scaling Model (Final Refined Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Complexity must act as a balancing force.\n    2. Complexity must not prevent creativity.\n    3. Complexity must introduce trade-offs for large or highly augmented builds.\n    4. Complexity must scale continuously.\n    5. Complexity must integrate with:\n        ? Instability\n        ? Durability degradation\n        ? Reinforcement cost\n        ? Handling efficiency\nComplexity is not cosmetic. It has mechanical consequences.",
+          "children": []
+        },
+        {
+          "title": "Complexity Contributors",
+          "body": "The system must compute a:\nComplexity Score\nDerived from the following contributors:",
+          "children": [
+            {
+              "title": "Part Count",
+              "body": "    - Total number of Structural Parts\n    - Total number of Finishing Parts\n    - Total number of Augment Parts\nHigher part count increases Complexity.",
+              "children": []
+            },
+            {
+              "title": "Major Link Count",
+              "body": "    - Total number of Major Anchor connections\n    - Branching density\nHigher connection density increases Complexity.",
+              "children": []
+            },
+            {
+              "title": "Augment Density",
+              "body": "    - Number of augments per part\n    - Nested augment chains\n    - Augment-to-structure ratio\nNested augments increase Complexity non-linearly.",
+              "children": []
+            },
+            {
+              "title": "Graph Depth",
+              "body": "    - Longest path from Root to furthest node\n    - Branch depth\nDeeper graphs increase Complexity.",
+              "children": []
+            },
+            {
+              "title": "Cycle Count",
+              "body": "    - Number of structural reinforcement loops\nCycles increase structural redundancy but also increase Complexity.\nDiminishing reinforcement returns still apply.",
+              "children": []
+            },
+            {
+              "title": "Magical Throughput",
+              "body": "    - Total amplification magnitude\n    - Energy flow volume\n    - Number of active amplifiers\nHigh magical throughput increases Complexity.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Complexity Scaling Behaviour",
+          "body": "Complexity must scale non-linearly.\nThis ensures:\n    - Small increases in size are manageable.\n    - Large stacking grows rapidly in cost.\n    - Nested augmentation becomes progressively expensive.\nElegant designs scale better than brute stacking.",
+          "children": []
+        },
+        {
+          "title": "Effects of Complexity",
+          "body": "Complexity influences multiple subsystems.",
+          "children": [
+            {
+              "title": "Instability Growth Rate",
+              "body": "Higher Complexity:\n    - Increases magical instability accumulation.\n    - Accelerates collapse risk under heavy use.\n    - Increases sensitivity to amplification stacking.",
+              "children": []
+            },
+            {
+              "title": "Durability Degradation Rate",
+              "body": "Higher Complexity:\n    - Increases wear per impact.\n    - Increases fatigue accumulation.\n    - Reduces lifespan under repeated stress.",
+              "children": []
+            },
+            {
+              "title": "Reinforcement Energy Cost",
+              "body": "Higher Complexity:\n    - Increases magical reinforcement drain.\n    - Increases deficit cost under stress.\n    - Makes Magic-Dependent builds more volatile.",
+              "children": []
+            },
+            {
+              "title": "Handling Efficiency Penalty",
+              "body": "Higher Complexity:\n    - Increases Handling Demand.\n    - Reduces effective control.\n    - Slightly reduces recovery speed.\nThis integrates with Strength / Demand ratio.",
+              "children": []
+            },
+            {
+              "title": "Stress Sensitivity",
+              "body": "Higher Complexity:\n    - Increases stress concentration at anchors.\n    - Increases cascade likelihood after detachment.\n    - Reduces structural forgiveness under impact.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Continuous Scaling",
+          "body": "There are no hard Complexity states in mechanics.\nHowever, UI may label ranges as:\n    - Simple\n    - Advanced\n    - Complex\n    - Extreme\nThese are informational only.\nMechanics scale continuously.",
+          "children": []
+        },
+        {
+          "title": "Interaction with Magic",
+          "body": "Complexity must:\n    - Increase instability scaling.\n    - Increase energy drain under amplification.\n    - Increase collapse sensitivity.\n    - Increase reinforcement deficit cost.\nHigh complexity + high amplification = volatile build.",
+          "children": []
+        },
+        {
+          "title": "Interaction with Structural Stress",
+          "body": "Complexity must:\n    - Increase anchor load sensitivity.\n    - Increase cascade propagation probability.\n    - Increase stress multiplier under poor handling.\nThis ensures:\nLarge intricate builds are powerful but fragile.",
+          "children": []
+        },
+        {
+          "title": "Design Outcomes",
+          "body": "This model ensures:\n    - Large builds are viable but costly.\n    - Multi-blade hybrids are possible but unstable.\n    - Heavy augmentation increases volatility.\n    - Reinforced cycles improve structure but increase magical risk.\n    - Elegant minimal designs are efficient and stable.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Structure\n    - Materials\n    - Energy state\n    - Instability level\nComplexity effects must be identical.\nNo randomness in Complexity evaluation.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Effect Types & Conditions",
+      "body": "(Restrained System - Final Consolidated Specification)",
+      "children": [
+        {
+          "title": "Design Philosophy",
+          "body": "    1. Effects must be deterministic.\n    2. Effects must be limited in scope.\n    3. Effects must scale only through existing systems (mass, leverage, magic, complexity, quality, handling).\n    4. Effects must not override structural logic.\n    5. Effects must not bypass trade-offs.\n    6. Effects must not introduce recursive or chain-trigger systems.\nEffects enhance builds.\nThey do not replace engineering.",
+          "children": []
+        },
+        {
+          "title": "Effect Model Structure",
+          "body": "Every Effect must define:\n    - Effect ID\n    - Source Part ID\n    - Effect Category\n    - Trigger Condition\n    - Magnitude\n    - Scaling Inputs\n    - Duration (if applicable)\n    - Stacking Rule\n    - Resource Cost (if any)\n    - Instability Impact (if any)\nEffects are:\n    - Fully data-driven.\n    - Immutable once item is crafted.\n    - Removed immediately if the source part detaches.",
+          "children": []
+        },
+        {
+          "title": "Allowed Effect Categories (Restrained Set)",
+          "body": "We intentionally limit categories.",
+          "children": [
+            {
+              "title": "Damage Modifiers",
+              "body": "These adjust damage output in controlled ways.\nAllowed forms:\n    - Flat damage bonus\n    - Percentage amplification\n    - Armor penetration modifier\n    - Elemental overlay (Fire, Frost, Arcane)\nConstraints:\n    - Must scale from edge mass, leverage, amplification, instability, or quality.\n    - Cannot multiply total damage repeatedly.\n    - No recursive multipliers.\n    - Combined damage multiplier from all effects capped at 1.50 total.\n    - Effects apply after:\nEdge Mass + Leverage ? Strike Intensity ? Magical Amplification",
+              "children": []
+            },
+            {
+              "title": "Status Effects (Lightweight)",
+              "body": "Minimal set only:\n    - Bleed (scales with edge mass)\n    - Burn (scales with amplification)\n    - Slow (short duration, minor magnitude)\n    - Stagger (requires high leverage)\nGlobal Limits:\n    - Max 3 simultaneous status effects from a single item.\n    - Max 3 stacks per effect type.\n    - Clear deterministic duration.\n    - No permanent status from item effects.\n    - No cross-trigger chains.\n    - No nested trigger chains.",
+              "children": []
+            },
+            {
+              "title": "Structural Effects",
+              "body": "Affect the weapon, not the enemy.\nExamples:\n    - Reduce reinforcement drain %\n    - Reduce instability growth %\n    - Increase tolerance %\n    - Improve conductivity efficiency\n    - Reduce durability degradation\nConstraints:\n    - Must modify existing subsystems only.\n    - Cannot create new subsystems.\n    - Cannot negate complexity scaling.\n    - Cannot negate weakest-link rule.\n    - Cannot negate collapse threshold.\n    - Must respect hard global caps (Section 15).",
+              "children": []
+            },
+            {
+              "title": "Resource Effects",
+              "body": "Controlled and limited.\nExamples:\n    - Restore small Lifeforce on hit\n    - Reduce stamina cost %\n    - Increase energy regeneration rate\n    - Increase passive drain (cursed effect)\nGlobal Limits:\n    - Max 2% LF_max Lifeforce restore per hit.\n    - Must respect regen caps.\n    - Must not create energy-positive loops.\n    - Must scale with handling and complexity.\n    - Must not bypass exhaustion or collapse rules.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Trigger Conditions (Restrained)",
+          "body": "Allowed triggers:\n    - On Attack Initiation\n    - On Impact\n    - On Heavy Strike\n    - On Reinforcement Activation\n    - Passive (always active while part attached)\nNot allowed:\n    - Random proc chance (unless explicitly defined and bounded).\n    - Nested trigger chains.\n    - Recursive event loops.\n    - Effect-triggering-effect logic.\nRandomness is limited to:\n    - Active contact point selection.\n    - External target resistance roll.",
+          "children": []
+        },
+        {
+          "title": "Deterministic Activation",
+          "body": "All effects must:\n    - Trigger from known events.\n    - Evaluate in fixed order.\n    - Produce identical output for identical state.\nNo hidden RNG.",
+          "children": []
+        },
+        {
+          "title": "Scaling Rules",
+          "body": "Effects must scale using existing inputs only:\n    - Edge mass\n    - Leverage\n    - Strike intensity\n    - Amplification magnitude\n    - Instability level\n    - Handling ratio\n    - Complexity score\n    - Material Quality (MQ)\n    - Assembly Quality (AQ)\nNo new scaling axes allowed.",
+          "children": []
+        },
+        {
+          "title": "Stacking Constraints",
+          "body": "Each effect must define one of:\n    - Does Not Stack\n    - Stack up to N (N ? 3)\n    - Replace Weaker\n    - Refresh Duration\nGlobal constraints:\n    - Combined damage multiplier ? 1.50.\n    - Max 3 simultaneous status effects per item.\n    - No multiplicative stacking chains.\n    - No cross-effect stacking amplification.",
+          "children": []
+        },
+        {
+          "title": "Source Attribution",
+          "body": "Every effect must belong to a specific:\n    - Finishing Part\n    - Augment Part\n    - Structural Part\n    - Magical Node\nIf the part detaches:\n    - Effect is removed immediately.\n    - Derived stats recalculate instantly.\n    - No ghost persistence.",
+          "children": []
+        },
+        {
+          "title": "Integration with Stress & Magic",
+          "body": "Effects must never:\n    - Reduce structural stress directly.\n    - Bypass tolerance checks.\n    - Prevent structural failure.\n    - Prevent energy collapse.\n    - Remove instability growth.\nEffects may:\n    - Modify reinforcement efficiency (within caps).\n    - Increase tolerance (within caps).\n    - Increase amplification (within caps).\n    - Increase instability (risk trade-off).\nEngineering consequences must remain intact.",
+          "children": []
+        },
+        {
+          "title": "Resolution Order",
+          "body": "On attack:\n    1. Determine active contact point.\n    2. Compute physical damage (edge mass + leverage).\n    3. Apply strike intensity.\n    4. Apply magical amplification.\n    5. Apply damage modifiers.\n    6. Apply status effects.\n    7. Apply resource effects.\n    8. Apply impact stress.\n    9. Apply reinforcement (if required).\n    10. Apply instability change.\n    11. Check structural failure.\n    12. Cascade if necessary.\nOrder is fixed and deterministic.",
+          "children": []
+        },
+        {
+          "title": "Hard Safety Constraints",
+          "body": "Effect system must enforce:\n    - Max 3 simultaneous status effects per item.\n    - Max 3 stacks per effect type.\n    - Max 1.50 total damage multiplier from effects.\n    - Max 2% LF_max on-hit restore.\n    - No recursive triggers.\n    - No effect loops.\n    - No bypass of global hard limits (Section 15).",
+          "children": []
+        },
+        {
+          "title": "Design Outcomes (Restrained System)",
+          "body": "This gives you:\n    - Bleeding heavy polearms.\n    - High-instability arcane blades.\n    - Reinforcement-efficient engineering builds.\n    - Efficient stamina-focused weapons.\n    - Controlled magical enhancements.\n    - Bounded resource recovery.\n    - No chaos cascades.\nIt preserves clarity and mechanical integrity.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Craft Quality (Final Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "Craft Quality represents:\nThe purity of materials and the precision of assembly achieved during crafting.\nCraft Quality:\n    - Is numeric (e.g., 1-1000; scale configurable).\n    - Is assigned at craft time.\n    - Is deterministic from inputs.\n    - Is persistent.\n    - Does not fluctuate at runtime.\n    - Integrates with existing systems only.\n    - Does not override physics, stress, or magic rules.\nCraft Quality enhances performance but does not redefine system mechanics.",
+          "children": []
+        },
+        {
+          "title": "Dual-Axis Quality Model",
+          "body": "Each crafted object may contain two independent quality values:",
+          "children": [
+            {
+              "title": "Material Quality (MQ)",
+              "body": "Represents:\n    - Purity\n    - Refinement\n    - Internal cohesion\n    - Structural alignment\n    - Magical lattice stability\nApplies to:\n    - Raw materials\n    - Crafted parts",
+              "children": []
+            },
+            {
+              "title": "Assembly Quality (AQ)",
+              "body": "Represents:\n    - Precision of construction\n    - Anchor alignment\n    - Balance\n    - Edge finishing\n    - Magical channel alignment\nApplies to:\n    - Crafted parts only\nFinal assembled items do not receive a third quality axis.\nEach part retains its own MQ and AQ.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Quality Determination",
+          "body": "Quality must be derived deterministically from:",
+          "children": [
+            {
+              "title": "Crafter Skill",
+              "body": "    - Determines achievable ceiling.\n    - Reduces crafting error.\n    - Improves refinement precision.\n    - Is primary driver of quality outcome.",
+              "children": []
+            },
+            {
+              "title": "Crafting Equipment",
+              "body": "    - Defines maximum achievable quality.\n    - Improves refinement consistency.\n    - Stabilises magical infusion during crafting.\n    - Poor tools cap quality output.",
+              "children": []
+            },
+            {
+              "title": "Material Purity",
+              "body": "    - Output MQ cannot exceed weighted purity of input materials.\n    - Low-quality raw materials cap refinement potential.\n    - Purity propagates upward through crafting stages.",
+              "children": []
+            },
+            {
+              "title": "Magical Infusion During Crafting",
+              "body": "Optional but allowed:\n    - May improve MQ or AQ ceiling.\n    - Increases instability risk during crafting.\n    - Consumes magical lifeforce.\n    - Cannot bypass structural constraints.",
+              "children": []
+            },
+            {
+              "title": "Complexity Influence",
+              "body": "Higher design complexity:\n    - Reduces achievable Assembly Quality.\n    - Requires higher skill to maintain precision.\n    - Increases crafting instability risk.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Diminishing Returns Scaling",
+          "body": "Both MQ and AQ apply via diminishing returns curves.\nScaling must:\n    - Be continuous.\n    - Be monotonic increasing.\n    - Flatten at high values.\n    - Never exceed predefined maximum modifiers.\n    - Never create runaway scaling.\nEarly quality increases are impactful.\nLate quality increases are refinement-level improvements.",
+          "children": []
+        },
+        {
+          "title": "Material Quality Effects",
+          "body": "Material Quality modifies material-derived properties only.",
+          "children": [
+            {
+              "title": "Structural Strength Modifier",
+              "body": "Higher MQ:\n    - Increases effective structural strength.\n    - Raises tolerance ceiling.\n    - Reduces brittleness.\nLower MQ:\n    - Reduces effective strength.\n    - Increases microfracture risk.\nWeakest-link rule still applies.",
+              "children": []
+            },
+            {
+              "title": "Density Efficiency",
+              "body": "Higher MQ:\n    - Slightly improves strength-to-weight ratio.\n    - May slightly reduce effective density.\nCannot violate material identity boundaries.",
+              "children": []
+            },
+            {
+              "title": "Durability",
+              "body": "Higher MQ:\n    - Slows degradation.\n    - Improves fatigue resistance.\nLower MQ:\n    - Accelerates wear.",
+              "children": []
+            },
+            {
+              "title": "Magical Conductivity Stability",
+              "body": "Higher MQ:\n    - Reduces energy attenuation.\n    - Reduces reinforcement drain.\n    - Reduces instability spikes.\nLower MQ:\n    - Increases bottlenecks.\n    - Increases drain.\n    - Increases volatility.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Assembly Quality Effects",
+          "body": "Assembly Quality modifies structural precision and alignment.",
+          "children": [
+            {
+              "title": "Anchor Tolerance Modifier",
+              "body": "Higher AQ:\n    - Improves anchor alignment.\n    - Slightly increases tolerance.\n    - Reduces stress concentration at joints.\nLower AQ:\n    - Increases stress concentration.\n    - Increases break sensitivity.",
+              "children": []
+            },
+            {
+              "title": "Handling Modifier",
+              "body": "Higher AQ:\n    - Slightly reduces Handling Demand.\n    - Improves recovery.\n    - Improves balance alignment.\nLower AQ:\n    - Slight handling inefficiency.\n    - Increased stamina drain sensitivity.",
+              "children": []
+            },
+            {
+              "title": "Reinforcement Efficiency",
+              "body": "Higher AQ:\n    - Reduces magical reinforcement cost.\n    - Slows instability growth.\n    - Improves energy channel precision.\nLower AQ:\n    - Increases reinforcement deficit.\n    - Increases collapse sensitivity.",
+              "children": []
+            },
+            {
+              "title": "Edge Precision (Finishing Parts)",
+              "body": "Higher AQ:\n    - Improves armor penetration coefficient.\n    - Improves damage consistency.\nDoes not alter core damage formula.\nDamage remains:\nEdge Mass + Leverage",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Quality Propagation Rules",
+          "body": "Material crafting stages:\nRaw Resource ? Refined Material\nRefined Material ? Crafted Part\nMaterial Quality flows upward.\nAssembly Quality is generated during part crafting only.\nFinal assembly:\n    - Does not create new quality axis.\n    - Uses per-part MQ and AQ for system calculations.",
+          "children": []
+        },
+        {
+          "title": "Interaction with Other Systems",
+          "body": "\nStructural Stress\nHigher MQ and AQ:\n    - Increase tolerance.\n    - Improve stability.\n    - Reduce break risk under marginal stress.\nCannot negate weakest-link rule.\n\nMagical Energy Flow\nHigher MQ:\n    - Improves conductivity.\n    - Reduces reinforcement drain.\nHigher AQ:\n    - Improves reinforcement alignment.\n    - Reduces instability growth.\nCannot remove magic-dependency classification.\n\nDerived Property Engine\nHigher Quality:\n    - Improves edge effectiveness.\n    - Improves handling smoothness.\n    - Improves durability.\n    - Reduces reinforcement inefficiency.\nDoes not alter base formulas.\n\nComplexity Scaling\nHigh complexity amplifies impact of low quality.\nComplex + low quality = volatile build.\nComplex + high quality = refined but still risky.\nQuality reduces volatility but never removes complexity penalties.",
+          "children": []
+        },
+        {
+          "title": "Constraints",
+          "body": "Quality must NOT:\n    - Change mass beyond controlled density efficiency.\n    - Bypass structural rules.\n    - Negate stress.\n    - Remove instability system.\n    - Remove reinforcement drain.\n    - Override complexity penalties.\n    - Introduce hidden randomness.",
+          "children": []
+        },
+        {
+          "title": "Determinism",
+          "body": "Given identical:\n    - Crafter Skill\n    - Tool Quality\n    - Material Purity\n    - Magic Infusion Input\n    - Design Complexity\nThe resulting MQ and AQ must be identical.\nNo hidden RNG after crafting.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Magical Lifeforce Resource (Unified Final Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "Magical Lifeforce represents:\nThe character's internal energy pool used to power magical effects and structural reinforcement.\nIt is:\n    - Character-owned (not weapon-owned)\n    - Numeric\n    - Persistent\n    - Deterministic\n    - Finite\n    - Regenerable\n    - Required for all magical reinforcement and magical effects\nIf Lifeforce reaches zero:\n    - Reinforcement stops.\n    - Magical effects deactivate.\n    - Magic-Dependent structures may collapse.",
+          "children": []
+        },
+        {
+          "title": "Resource Model",
+          "body": "Each character must have:",
+          "children": [
+            {
+              "title": "Current Lifeforce (LF_current)",
+              "body": "Current available magical energy.\nBounded by:",
+              "children": [
+                {
+                  "title": "? LF_current ? LF_max",
+                  "body": "",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "title": "Maximum Lifeforce (LF_max)",
+              "body": "Upper bound of energy capacity.\nDetermined by:\n    - Character magical attribute\n    - Arcane aptitude\n    - Equipment modifiers\n    - Attunement (future)\n    - Permanent progression\nLF_max must:\n    - Scale with progression.\n    - Use diminishing returns.\n    - Have a hard upper bound.\n    - Never scale infinitely.",
+              "children": []
+            },
+            {
+              "title": "Regeneration Rate (LF_regen_base)",
+              "body": "Energy regenerated per time unit.\nDetermined by:\n    - Character magical stat\n    - Arcane aptitude\n    - Equipment modifiers\n    - Environment (optional)\nActual regeneration may be modified by state (see 12.4).",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Lifeforce Consumption Types",
+          "body": "Lifeforce may be consumed in four ways:",
+          "children": [
+            {
+              "title": "Reinforcement Drain (Structural)",
+              "body": "When:\nStress > Physical Tolerance\nThen:\n    - Reinforcement increases tolerance.\n    - Lifeforce drains proportional to deficit.\nDrain scales with:\n    - Strike intensity\n    - Conductivity inefficiency\n    - Instability\n    - Complexity\n    - Handling inefficiency\n    - Quality inefficiency\nIf insufficient energy:\n    - Reinforcement fails.\n    - Structural failure occurs immediately.",
+              "children": []
+            },
+            {
+              "title": "Magical Effect Activation",
+              "body": "When activating magical effects:\nEnergy is consumed based on:\n    - Amplification magnitude\n    - Effect magnitude\n    - Effect duration\n    - Complexity\n    - Instability\nIf insufficient energy:\n    - Effect does not activate.",
+              "children": []
+            },
+            {
+              "title": "Passive Drain (Magic-Dependent Structures)",
+              "body": "If item is classified Magic-Dependent:\n    - Lifeforce drains continuously.\nDrain proportional to:\n    - Structural deficit\n    - Amplifier stacking\n    - Instability\n    - Complexity\n    - Quality inefficiency\nIf Lifeforce reaches zero:\n    - Immediate collapse risk.",
+              "children": []
+            },
+            {
+              "title": "Amplification Cost",
+              "body": "High amplification:\n    - Increases damage.\n    - Increases drain.\n    - Increases instability growth.\nAmplifiers increase energy throughput but reduce efficiency.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Regeneration Rules",
+          "body": "Regeneration must:\n    - Be continuous.\n    - Be deterministic.\n    - Never exceed LF_max.",
+          "children": [
+            {
+              "title": "Activity State Scaling",
+              "body": "Regeneration depends on state:\nActive Combat / Heavy Use\n    - Regeneration reduced.\n    - May approach zero during sustained heavy amplification.\n    - Prevents infinite sustain loops.\nRest / Non-Combat\n    - Regeneration increased toward LF_regen_base.\n    - Allows full recovery over time.\nState transitions must be deterministic.",
+              "children": []
+            },
+            {
+              "title": "Instability Interaction",
+              "body": "Higher instability:\n    - Increases effective drain.\n    - Reduces regeneration efficiency.\n    - Increases collapse sensitivity.\nInstability does not directly subtract LF - it modifies rates.",
+              "children": []
+            },
+            {
+              "title": "Exhaustion State",
+              "body": "If LF_current reaches zero:\nCharacter enters Magical Exhaustion.\nEffects:\n    1. Reinforcement stops immediately.\n    2. All magical effects deactivate.\n    3. Regeneration is temporarily suppressed or reduced for a deterministic cooldown.\n    4. Magic-Dependent structures recalculate without reinforcement.\nNo randomness.\nNo grace period.\nExhaustion prevents instant drain-regenerate exploitation.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Energy Collapse Behaviour",
+          "body": "If LF_current = 0 and reinforcement is required:\n    1. Reinforcement ceases.\n    2. Stress recalculates without tolerance bonuses.\n    3. Structural detachment may occur immediately.\n    4. Magic-Dependent structures may collapse instantly.\n    5. Instability may spike during collapse event.\nNo probabilistic survival.",
+          "children": []
+        },
+        {
+          "title": "External Recharge Methods",
+          "body": "External recharge is allowed but bounded.",
+          "children": [
+            {
+              "title": "Consumables",
+              "body": "Potions / Essences:\n    - Restore fixed LF amount.\n    - Cannot exceed LF_max.\n    - Must respect per-second recharge cap.\n    - May have cooldown.",
+              "children": []
+            },
+            {
+              "title": "Environmental Recharge",
+              "body": "Magic circles / altars:\n    - Increase regeneration rate temporarily.\n    - Provide bounded energy restoration.\n    - Cannot enable infinite reinforcement loops.",
+              "children": []
+            },
+            {
+              "title": "Equipment-Based Recharge",
+              "body": "Augments may:\n    - Restore small LF on hit.\n    - Reduce drain.\n    - Slightly increase regen.\nMust:\n    - Use diminishing returns.\n    - Respect recharge caps.\n    - Never exceed sustained high-drain conditions.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Handling Interaction",
+          "body": "Low Handling Ratio:\n    - Increases impact stress.\n    - Increases reinforcement deficit.\n    - Increases Lifeforce drain per strike.\nOversized weapons drain energy faster in weak hands.",
+          "children": []
+        },
+        {
+          "title": "Quality Interaction",
+          "body": "Higher MQ and AQ:\n    - Reduce reinforcement cost.\n    - Improve energy transmission efficiency.\n    - Slow instability growth.\nLow quality increases Lifeforce consumption.\nQuality never eliminates drain.",
+          "children": []
+        },
+        {
+          "title": "Complexity Interaction",
+          "body": "Higher Complexity:\n    - Increases reinforcement cost.\n    - Increases instability growth.\n    - Increases amplification drain.\nComplex builds are energy-expensive.",
+          "children": []
+        },
+        {
+          "title": "Capacity & Regen Hard Safety Constraints",
+          "body": "The system must enforce:\n    1. Hard cap on LF_max.\n    2. Hard cap on regeneration rate.\n    3. Hard cap on recharge-per-second.\n    4. No energy-positive loops under sustained amplification.\n    5. Reinforcement cannot occur if LF_current = 0.\n    6. Magic-Dependent structures collapse if reinforcement required and LF = 0.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - LF_current\n    - LF_max\n    - Regeneration state\n    - Weapon state\n    - Instability\n    - Handling ratio\n    - Complexity\n    - Quality\n    - Amplification level\nThe resulting drain, regen, and collapse behaviour must be identical.\nNo randomness.",
+          "children": []
+        },
+        {
+          "title": "Design Outcomes",
+          "body": "This produces:\n    - Strong characters sustaining arcane builds.\n    - Weak characters collapsing complex constructs.\n    - Quality reducing energy burden.\n    - Complexity increasing energy cost.\n    - Magic-heavy builds requiring real resource management.\n    - Magic-Dependent weapons that are powerful but dangerous.\n    - No infinite sustain exploits.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Crafting Flow Model (Final Specification - Restrained)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Crafting must be a deterministic pipeline.\n    2. Crafting must support:\n        ? Raw material creation/refinement\n        ? Part creation (Structural / Finishing / Augment)\n        ? Final assembly into composite items\n    3. Crafting must provide live feedback:\n        ? Derived stats preview\n        ? Structural risk\n        ? Magic dependence\n        ? Energy costs\n        ? Complexity and instability risk\n        ? Quality outputs (MQ/AQ)\n    4. Crafting must not require weapon templates (no \"sword recipe\" requirement).\n    5. Crafting must be fully data-driven.",
+          "children": []
+        },
+        {
+          "title": "Player Crafting Stages",
+          "body": "Crafting is split into three major stages:\n    1. Material Processing\n    2. Part Fabrication\n    3. Item Assembly\nEach stage produces persistent outputs (materials, parts, items).",
+          "children": []
+        },
+        {
+          "title": "Stage 1 - Material Processing",
+          "body": "",
+          "children": [
+            {
+              "title": "Purpose",
+              "body": "Convert raw resources into refined materials with Material Quality (MQ).",
+              "children": []
+            },
+            {
+              "title": "Inputs",
+              "body": "    - Raw resources (ore, wood, essence, etc.)\n    - Crafting skill (relevant discipline)\n    - Equipment/station quality\n    - Optional magic infusion",
+              "children": []
+            },
+            {
+              "title": "Outputs",
+              "body": "    - Refined material(s) with:\n        ? Material type\n        ? Quantity\n        ? MQ\n        ? Any tags needed for recipes (optional)",
+              "children": []
+            },
+            {
+              "title": "Quality Rules (Stage 1)",
+              "body": "    - Output MQ is deterministic from:\n        ? input purity/MQ (if input already refined)\n        ? skill\n        ? equipment\n        ? optional magic infusion\n    - Output MQ is capped by:\n        ? equipment cap\n        ? skill cap\n        ? input purity ceiling\n    - Magic infusion may increase MQ ceiling but increases crafting instability pressure (craft-time only).",
+              "children": []
+            },
+            {
+              "title": "Feedback Required",
+              "body": "UI must show:\n    - Expected output MQ\n    - Resource and lifeforce cost\n    - Any risks (waste/inefficiency, if modelled later)",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Stage 2 - Part Fabrication",
+          "body": "",
+          "children": [
+            {
+              "title": "Purpose",
+              "body": "Convert refined materials into Parts with:\n    - Material Quality (inherited/refined)\n    - Assembly Quality (created during fabrication)",
+              "children": []
+            },
+            {
+              "title": "Inputs",
+              "body": "    - Refined materials (with MQ)\n    - Part pattern / blueprint (data-driven definition)\n    - Crafting skill\n    - Equipment/station quality\n    - Optional magic infusion (precision assist)",
+              "children": []
+            },
+            {
+              "title": "Outputs",
+              "body": "A crafted Part object containing:\n    - Part category (Structural / Finishing / Augment)\n    - Anchor definitions (major / augment points)\n    - Default sprite reference (optional)\n    - Physical dimensions (size baseline)\n    - Material assignment\n    - MQ\n    - AQ\n    - Optional crafted tags (for filtering)",
+              "children": []
+            },
+            {
+              "title": "Quality Rules (Stage 2)",
+              "body": "    - Part MQ derives from:\n        ? input material MQ (primary)\n        ? fabrication refinement capability (minor improvement allowed)\n    - Part AQ derives from:\n        ? skill\n        ? equipment/station precision\n        ? design complexity (penalty)\n        ? optional magic infusion (bonus with cost)\n    - Both MQ and AQ use diminishing returns scaling.\n    - Output AQ is capped by:\n        ? skill ceiling\n        ? equipment cap\n        ? design complexity penalty",
+              "children": []
+            },
+            {
+              "title": "Feedback Required",
+              "body": "UI must show:\n    - Expected MQ and AQ range/output\n    - Expected anchors (major + augment)\n    - Expected weight/mass impact\n    - Estimated tolerance contribution\n    - Estimated energy flow suitability (conductivity/affinity summary)",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Stage 3 - Item Assembly (Graph Build)",
+          "body": "",
+          "children": [
+            {
+              "title": "Purpose",
+              "body": "Allow the player to construct an item by connecting parts via anchors.\nAssembly creates:\n    - The Major Anchor graph\n    - Optional cycles\n    - Augment nesting\n    - Spatial layout",
+              "children": []
+            },
+            {
+              "title": "Inputs",
+              "body": "    - Crafted parts list (with MQ/AQ)\n    - Optional binding components (future)\n    - Optional magic infusion (for testing/preview, not required)\n    - Player layout choices:\n        ? position, rotation, scale\n        ? anchor connections",
+              "children": []
+            },
+            {
+              "title": "Assembly Rules",
+              "body": "    1. Player selects a Root (or system auto-selects).\n    2. Player connects parts via Major Anchors:\n        ? Structural?Structural\n        ? Structural?Finishing\n    3. Major anchors may accept multiple finishing attachments.\n    4. Player attaches augments only via augment anchors.\n    5. Cycles are allowed.\n    6. System validates graph integrity continuously.\n    7. Invalid connections are rejected (snap rules + compatibility rules if later added).",
+              "children": []
+            },
+            {
+              "title": "Live Simulation Preview (Required)",
+              "body": "Assembly UI must show real-time:\n    - Total mass\n    - Center of mass\n    - Rotational inertia\n    - Complexity score\n    - Handling demand estimate\n    - Damage potential preview (edge mass + leverage)\n    - Attack speed preview\n    - Stamina cost preview\n    - Magic drain preview (effects + reinforcement)\n    - Instability risk preview\n    - Structural risk indicator\n    - Magic-assisted / magic-dependent flag\nAll previews must update instantly on:\n    - attach/detach\n    - resize\n    - rotate\n    - move\n    - augment add/remove",
+              "children": []
+            },
+            {
+              "title": "Magic-Dependency Warning",
+              "body": "If Magic-Dependent:\n    - UI must show:\n        ? passive drain estimate\n        ? collapse consequence warning\n        ? \"fails immediately at zero lifeforce\" flag",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Validation Gates",
+          "body": "Before finalizing assembly, the system must validate:\n    1. At least one structural part exists.\n    2. All non-augment parts are connected via major anchors.\n    3. All augments attach only via augment anchors.\n    4. No orphaned parts.\n    5. All anchors meet snap/connection rules.\n    6. Derived stat engine returns valid values (no NaN / no negative impossible states).\nOptional (future):\n    - tool requirements\n    - skill requirements\n    - legality constraints",
+          "children": []
+        },
+        {
+          "title": "Finalization & Output",
+          "body": "On finalize:\n    1. Construct the immutable item graph.\n    2. Persist:\n        ? Parts (with MQ/AQ)\n        ? Connections\n        ? Spatial transforms\n        ? Derived cached summary (optional)\n        ? Initial durability state\n        ? Initial energy state hooks (not stored as item energy; character energy is separate)\n    3. Register the item in inventory with unique ID (persistence section later).",
+          "children": []
+        },
+        {
+          "title": "Reforging & Refinement Hooks (Optional, Not Required Now)",
+          "body": "Future support should allow:\n    - Reforging parts (improve AQ)\n    - Refining materials (improve MQ)\n    - Rebalancing (reduce handling demand)\n    - Repairing (restore durability)\nBut these are not required for initial implementation.",
+          "children": []
+        },
+        {
+          "title": "Player Feedback Requirements (Minimal but Mandatory)",
+          "body": "Crafting UI must always display:\n    - Current complexity score + indicator\n    - Current handling demand vs character strength indicator\n    - Structural risk indicator\n    - Magic drain estimate (active + passive)\n    - Instability risk indicator\n    - Magic-dependency status\n    - Expected MQ/AQ for created outputs (material/part stages)\nThis ensures the system is understandable and prevents \"why did it explode?\" frustration.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Crafting Skill & Equipment (Final Consolidated Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "    1. Crafting outcomes must be deterministic from inputs.\n    2. Crafting skill, innate aptitude, and equipment must affect:\n        ? Achievable Material Quality (MQ)\n        ? Achievable Assembly Quality (AQ)\n        ? Crafting efficiency (time/resource cost)\n        ? Magical infusion stability (craft-time instability pressure)\n    3. Skill and equipment must not bypass:\n        ? Structural stress rules\n        ? Magic collapse rules\n        ? Complexity scaling rules\n    4. Skills and equipment must be data-driven and extensible.\n    5. Progression should be achievable through building better equipment (no tech-tree dependency required).",
+          "children": []
+        },
+        {
+          "title": "Crafting Skills Model",
+          "body": "Each character must have numeric crafting skills (range configurable), persistent and deterministic.",
+          "children": [
+            {
+              "title": "Skill Categories (Minimum Set)",
+              "body": "Material Processing Skills (Stage 1):\n    - Metallurgy\n    - Woodcraft\n    - Alchemical Processing\n    - Arcane Refinement\nPart Fabrication Skills (Stage 2):\n    - Smithing\n    - Carving\n    - Runecraft\n    - Gemcutting\n    - Assembly / Engineering\n(These may be merged later; this set is minimal but complete.)",
+              "children": []
+            },
+            {
+              "title": "Skill Responsibilities",
+              "body": "Material skills influence:\n    - MQ ceiling\n    - Refinement efficiency\n    - Purity retention\nFabrication/assembly skills influence:\n    - AQ ceiling\n    - Anchor fitment precision\n    - Complexity penalty mitigation\nArcane-related skills influence:\n    - Safe magical infusion during crafting\n    - Craft-time instability pressure control",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Character Crafting Aptitude (Innate Variation)",
+          "body": "",
+          "children": [
+            {
+              "title": "Core Principle",
+              "body": "Characters start with randomly generated innate aptitudes that define natural crafting ability. Aptitudes are persistent and modify ceilings/scaling, not outcomes randomly.",
+              "children": []
+            },
+            {
+              "title": "Aptitude Types (Minimum Set)",
+              "body": "    - Physical Craft Aptitude (material shaping, structural fitting)\n    - Precision Aptitude (alignment, tolerance fitment, complexity mitigation)\n    - Arcane Craft Aptitude (infusion stability, rune alignment, volatility control)",
+              "children": []
+            },
+            {
+              "title": "Aptitude Effects",
+              "body": "Aptitudes may:\n    - Raise achievable MQ/AQ ceiling\n    - Reduce complexity penalty severity\n    - Reduce craft-time instability pressure during infusion\n    - Improve infusion efficiency\nLow aptitude characters can still craft, but rely more on equipment quality.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Crafting Equipment Model",
+          "body": "Crafting equipment exists as Tools and Stations.",
+          "children": [
+            {
+              "title": "Equipment Categories",
+              "body": "Tools: portable, equipped\nStations: world objects / crafting locations",
+              "children": []
+            },
+            {
+              "title": "Equipment Stats (Minimum Set)",
+              "body": "Each tool/station must define:\n    - Precision Rating (raises AQ ceiling, reduces complexity penalty)\n    - Refinement Rating (raises MQ ceiling in processing)\n    - Stability Rating (reduces craft-time instability pressure from infusion)\n    - Efficiency Rating (reduces time/resource cost)\nEquipment may also provide optional gating:\n    - Allowed patterns\n    - Max size capability",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Crafting Equipment as Constructible Items",
+          "body": "    1. Crafting stations may be built using the same Part-Based Construction system.\n    2. Stations may have:\n        ? Structural parts\n        ? Major anchors (structural)\n        ? Augment anchors\n        ? MQ/AQ per part\n    3. Station capability ratings should be derived from:\n        ? Station structure/topology\n        ? Material properties\n        ? MQ/AQ values\n        ? Stability/complexity characteristics\n        ? Station augments (runes/gems)\nStations are engineered, not unlocked.",
+          "children": []
+        },
+        {
+          "title": "Augmenting Crafting Equipment",
+          "body": "    1. Tools and stations may be augmented with:\n        ? Runes (precision/refinement modifiers)\n        ? Gems (conductivity/efficiency modifiers)\n        ? Stabilizers (instability control)\n        ? Amplifiers (high power, higher risk)\n    2. Augments must obey:\n        ? Instability growth rules\n        ? Complexity penalties\n        ? Reinforcement cost rules\n    3. Over-augmented stations can become volatile (consistent with magic rules).",
+          "children": []
+        },
+        {
+          "title": "How Skill & Equipment Affect MQ/AQ",
+          "body": "",
+          "children": [
+            {
+              "title": "MQ Output Bounds",
+              "body": "MQ output is bounded by:\n    - Input purity ceiling\n    - Relevant skill ceiling\n    - Equipment refinement cap\n    - Optional magic infusion (bonus + instability pressure)",
+              "children": []
+            },
+            {
+              "title": "AQ Output Bounds",
+              "body": "AQ output is bounded by:\n    - Relevant fabrication/assembly skill ceiling\n    - Equipment precision cap\n    - Design complexity penalty\n    - Optional magic infusion (bonus + instability pressure)\nBoth MQ and AQ use diminishing returns scaling.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Complexity Penalty Interaction",
+          "body": "Higher complexity deterministically:\n    - Reduces achievable AQ\n    - Increases craft-time instability pressure\nHigher skill, aptitude, and precision equipment mitigate this penalty.",
+          "children": []
+        },
+        {
+          "title": "Magical Infusion During Crafting (Controlled)",
+          "body": "Using lifeforce during crafting may:\n    - Increase MQ/AQ ceiling modestly\n    - Improve refinement precision\nBut also:\n    - Consumes lifeforce\n    - Increases craft-time instability pressure\nCraft-time instability influences crafting output limits, not runtime collapse directly.",
+          "children": []
+        },
+        {
+          "title": "Player Feedback Requirements",
+          "body": "Crafting UI must show:\n    - Skill contributions\n    - Aptitude contributions\n    - Equipment cap contributions\n    - Complexity penalty contribution\n    - Expected MQ/AQ results\n    - Infusion cost and expected benefit\nNo hidden modifiers.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Input materials and MQ\n    - Selected pattern/blueprint\n    - Character skills and aptitudes\n    - Equipment stats and augments\n    - Magic infusion amount\nThe output MQ/AQ and costs must be identical.\nNo RNG required.\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nAbsolutely.\nBelow is the fully merged Hard Global Limits & Safety Constraints section, with the numeric starter values integrated and formatted cleanly so you can drop it directly into your master document.\nNo placeholders remain.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Hard Global Limits & Safety Constraints (Final Consolidated Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "Hard limits exist to:\n    1. Prevent runaway scaling and broken builds.\n    2. Guarantee performance bounds for real-time simulation and preview.\n    3. Protect player readability and predictability.\n    4. Preserve determinism across all systems.\nHard limits must be enforced at:\n    - Crafting time (assembly validation)\n    - Runtime (state changes such as detach/resize)\n    - Load-time (persistence validation)\nWhen violated:\n    - Assembly: block action and display reason.\n    - Runtime: clamp or reject deterministically.\n    - Load: reject invalid item or require repair mode.\nNo randomness in enforcement.",
+          "children": []
+        },
+        {
+          "title": "Structural Graph Limits",
+          "body": "",
+          "children": [
+            {
+              "title": "Maximum Part Counts (Per Item)",
+              "body": "    - Max Total Parts per Item: 96\n    - Max Structural Parts per Item: 24\n    - Max Finishing Parts per Item: 24\n    - Max Augment Parts per Item: 48\nPurpose:\n    - Bounds graph traversal cost.\n    - Prevents infinite chain constructs.\n    - Keeps evaluation performant.",
+              "children": []
+            },
+            {
+              "title": "Maximum Major Links (Per Item)",
+              "body": "    - Max Major Anchor Connections: 128\nPurpose:\n    - Controls stress propagation cost.\n    - Prevents extreme reinforcement networks.",
+              "children": []
+            },
+            {
+              "title": "Maximum Graph Depth",
+              "body": "    - Max Root ? Furthest Node Depth: 12\nPurpose:\n    - Prevents infinite pole exploits.\n    - Controls leverage extremes.\n    - Bounds recursion depth.",
+              "children": []
+            },
+            {
+              "title": "Maximum Cycle Count",
+              "body": "    - Max Structural Cycles per Item: 8\nPurpose:\n    - Prevents excessive reinforcement loop abuse.\n    - Preserves diminishing return logic.",
+              "children": []
+            },
+            {
+              "title": "Maximum Multi-Finishing per Major Anchor",
+              "body": "    - Max Finishing Parts Attached to One Major Anchor: 4\nPurpose:\n    - Prevents \"flower of blades\" abuse.\n    - Controls localized stress concentration.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Augmentation Limits",
+          "body": "",
+          "children": [
+            {
+              "title": "Max Augments per Host Part",
+              "body": "    - Max Augments per Part: 4",
+              "children": []
+            },
+            {
+              "title": "Max Augment Nesting Depth",
+              "body": "    - Max Augment Chain Depth: 3\nPrevents gem-in-gem infinite recursion.",
+              "children": []
+            },
+            {
+              "title": "Max Total Augments per Item",
+              "body": "    - Max Total Augments per Item: 48\n(Bounded by total part cap but explicitly enforced.)",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Magic Limits",
+          "body": "",
+          "children": [
+            {
+              "title": "Max Active Amplifiers",
+              "body": "    - Max Amplifier Nodes Contributing to an Action: 4\nOverflow Rule:\n    - Excess amplifiers are ignored deterministically.\n    - Priority: highest contribution first; ties resolved closest-to-root first.",
+              "children": []
+            },
+            {
+              "title": "Max Reinforcement Tolerance Boost",
+              "body": "    - Max Reinforcement Multiplier per Joint: 2.5\nMagic may strengthen joints but cannot make them unbreakable.",
+              "children": []
+            },
+            {
+              "title": "Passive Drain Equip Safety",
+              "body": "    - Max Passive Drain Allowed to Equip: 25% of LF_max per minute\nIf exceeded:\n    - Item is flagged Unsafe to Equip.\n    - Equip blocked or requires override confirmation (implementation choice).",
+              "children": []
+            },
+            {
+              "title": "Instability Bounds",
+              "body": "    - Instability Range: 0-1000\n    - Critical Warning Threshold: 800\n    - Deterministic Collapse Threshold: 900+\nNo probabilistic survival above collapse threshold.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Size & Mass Limits",
+          "body": "",
+          "children": [
+            {
+              "title": "Max Part Scale",
+              "body": "    - Max Part Scale Multiplier: 4.0 relative to blueprint default\nPrevents infinite blade exploit.",
+              "children": []
+            },
+            {
+              "title": "Max Item Spatial Extent",
+              "body": "    - Max Item Bounding Dimension: 16 tiles (any axis)\nPrevents map-spanning constructs.",
+              "children": []
+            },
+            {
+              "title": "Max Total Item Mass",
+              "body": "    - Max Item Mass: 500 (internal mass units)\nPrevents numeric overflow in inertia/handling.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Quality Limits (MQ/AQ)",
+          "body": "",
+          "children": [
+            {
+              "title": "Quality Ranges",
+              "body": "    - Material Quality (MQ): 1-1000\n    - Assembly Quality (AQ): 1-1000",
+              "children": []
+            },
+            {
+              "title": "Maximum Property Modifiers from Quality",
+              "body": "Material Quality Caps:\n    - Max Strength Multiplier: 1.35\n    - Max Durability Multiplier: 1.50\n    - Max Conductivity Multiplier: 1.40\n    - Max Density Reduction: ?10%\nAssembly Quality Caps:\n    - Max Anchor Tolerance Multiplier: 1.25\n    - Max Handling Demand Reduction: ?12%\n    - Max Reinforcement Drain Reduction: ?20%\n    - Max Edge Precision Bonus: +15% coefficient\nQuality enhances - never overrides physics.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Handling Safety Limits",
+          "body": "    - Minimum Handling Ratio to Initiate Attack: 0.10\nBelow this:\n    - Attack cannot initiate.\n    - Movement slowdown remains continuous.\nPrevents immovable-weapon exploit.",
+          "children": []
+        },
+        {
+          "title": "Effect System Global Caps",
+          "body": "    - Max Simultaneous Status Effects from One Item: 3\n    - Max Stacks per Effect Type: 3\n    - Max Total Damage Multiplier from Effects: 1.50\n    - Max On-Hit Lifeforce Restore: 2% of LF_max per hit\nPrevents stacking exploits.",
+          "children": []
+        },
+        {
+          "title": "Cascade Safety Limit",
+          "body": "    - Max Detachment Cascade Iterations per Event: 32\nIf exceeded:\n    - Remaining overstressed joints detach deterministically.\nPrevents pathological graph loops.",
+          "children": []
+        },
+        {
+          "title": "Enforcement Points",
+          "body": "Hard limits must be enforced at:\n    1. Assembly validation.\n    2. Runtime structural change.\n    3. Load-time validation.\nInvalid state handling must be deterministic.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Encumbrance (Global Character Load - Final Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "Encumbrance represents:\nThe total physical burden carried by a character.\nIt affects:\n    - Movement speed\n    - Stamina regeneration\n    - Stamina cost\n    - Handling efficiency\n    - Magical regeneration (minor interaction)\nEncumbrance must:\n    - Be deterministic.\n    - Be continuous (no sudden hard tiers).\n    - Integrate with the Handling system.\n    - Never override core physics rules.\nEncumbrance does not replace Handling Demand - it layers on top of it.",
+          "children": []
+        },
+        {
+          "title": "Encumbrance Model",
+          "body": "Each character must have:",
+          "children": [
+            {
+              "title": "Total Carried Mass (TCM)",
+              "body": "Sum of:\n    - Equipped weapon mass\n    - Equipped armor mass\n    - Inventory item mass\n    - Carried materials\n    - Active crafting equipment (if portable)\nMass uses the same internal unit system as weapons.",
+              "children": []
+            },
+            {
+              "title": "Carry Capacity (CC)",
+              "body": "Carry Capacity determined by:\n    - Character Strength attribute\n    - Body size (if modelled)\n    - Equipment modifiers\n    - Permanent progression\nCarry Capacity must:\n    - Scale with diminishing returns.\n    - Have a hard cap.",
+              "children": []
+            },
+            {
+              "title": "Encumbrance Ratio (ER)",
+              "body": "Defined as:\nER = Total Carried Mass / Carry Capacity\nThis value drives all penalties.\nER is continuous.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Encumbrance Effects",
+          "body": "Encumbrance applies the following scaling:",
+          "children": [
+            {
+              "title": "Movement Speed",
+              "body": "As ER increases:\n    - Movement speed decreases continuously.\n    - Sprinting cost increases.\n    - At very high ER, sprinting may be disabled.\nNo discrete tiers.",
+              "children": []
+            },
+            {
+              "title": "Stamina Regeneration",
+              "body": "Higher ER:\n    - Reduces stamina regeneration rate.\n    - Increases stamina recovery delay.\nEncumbrance makes stamina management harder.",
+              "children": []
+            },
+            {
+              "title": "Stamina Cost",
+              "body": "Higher ER:\n    - Increases stamina cost of attacks.\n    - Increases stamina cost of movement actions.\nStacks with weapon Handling inefficiency.",
+              "children": []
+            },
+            {
+              "title": "Handling Interaction",
+              "body": "Encumbrance modifies effective Handling Ratio.\nLower effective mobility:\n    - Slightly increases handling inefficiency.\n    - Slightly increases impact stress spike (due to poorer footing).\nEncumbrance does NOT change weapon mass.\nIt modifies character control capacity.",
+              "children": []
+            },
+            {
+              "title": "Magical Regeneration Interaction (Minor)",
+              "body": "High ER:\n    - Slightly reduces Lifeforce regeneration efficiency.\n    - Does not directly reduce LF_current.\nRationale: fatigue impacts arcane focus.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Extreme Encumbrance Behaviour",
+          "body": "If ER exceeds safe bounds:\n    - Movement speed approaches near-zero.\n    - Dodge disabled.\n    - Attack wind-up time significantly increased.\nOptional hard safety:\n    - If ER > 2.0 ? character cannot move until load reduced.\n(Recommended but optional.)",
+          "children": []
+        },
+        {
+          "title": "Interaction with Weapon Handling",
+          "body": "Weapon Handling Demand is calculated separately.\nEncumbrance:\n    - Reduces effective Strength available for handling.\n    - Increases stamina cost.\n    - Increases stress spike.\nThis creates three axes of burden:\n    1. Weapon mass\n    2. Character strength\n    3. Total carried load\nAll continuous.",
+          "children": []
+        },
+        {
+          "title": "Quality Interaction",
+          "body": "High-quality armor:\n    - May reduce effective mass slightly (via density efficiency).\nHigh-quality crafted bags or harness systems (future optional):\n    - May increase effective Carry Capacity slightly (bounded by caps).\nQuality must respect global caps.",
+          "children": []
+        },
+        {
+          "title": "Hard Global Limits (Encumbrance)",
+          "body": "Define:\n    - Max Carry Capacity scaling ceiling.\n    - Max effective movement penalty (e.g., cannot drop below 10% baseline unless fully overloaded).\n    - Optional hard immobility threshold: ER ? 2.0.\nEncumbrance must not create numeric instability.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Total Carried Mass\n    - Carry Capacity\n    - Character Strength\n    - Weapon state\nEncumbrance effects must be identical.\nNo randomness.",
+          "children": []
+        },
+        {
+          "title": "Design Outcomes",
+          "body": "This system produces:\n    - Light agile builds.\n    - Heavy armored tanks.\n    - Overburdened crafters hauling materials.\n    - Strategic load decisions before dungeon runs.\n    - Meaningful armor trade-offs.\n    - Interaction with stamina and magic without chaos.\nEncumbrance complements Handling - it does not replace it.\n\n\n\nSure - here is the current Persistence & Data Schema spec, adjusted for:\n    - Desktop JSON file storage\n    - Loaded into C# in-memory structures on game/session load\n    - Peer-to-peer multiplayer\n    - Host-authoritative PvP combat\n    - Local crafting (but validated on receive / on PvP entry)",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Persistence & Data Schema (Final Specification - Desktop JSON + P2P)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principles",
+          "body": "    1. All persistent storage uses JSON files on disk.\n    2. On game/session load, JSON is parsed into C# in-memory domain structures.\n    3. Runtime simulation operates on in-memory objects; JSON is used for persistence snapshots only.\n    4. Graph structures must be explicitly stored.\n    5. Derived values are never authoritative and must be recomputed on load.\n    6. Versioning and migrations must exist from day one.\n    7. Peer-to-peer replication must remain deterministic; incoming peer data must be validated.",
+          "children": []
+        },
+        {
+          "title": "Definitions vs Instances",
+          "body": "",
+          "children": [
+            {
+              "title": "Definitions (Static Data)",
+              "body": "Stored as versioned JSON in the game data directory:\n    - Materials\n    - Part blueprints\n    - Effect definitions\n    - Skill definitions\n    - Hard limits values\n    - Balance constants\nDefinitions are:\n    - Immutable at runtime\n    - Loaded once into memory at startup\n    - Referenced by ID from instances",
+              "children": []
+            },
+            {
+              "title": "Instances (Runtime State)",
+              "body": "Stored as JSON save files:\n    - Characters\n    - Items (graphs)\n    - Inventory material stacks\n    - Status effects (if persisted)\n    - World/session state (if applicable)\nInstances reference definitions by ID.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "In-Memory Runtime Model (C#)",
+          "body": "On load, JSON must map into C# domain objects such as:\n    - MaterialDef, PartDef, EffectDef, HardLimitsDef, SkillDef\n    - ItemInstance, PartInstance, ConnectionInstance\n    - CharacterInstance\n    - StatusEffectInstance (if persisted)\n    - SessionState, WorldState\nIn-memory objects are authoritative during runtime.",
+          "children": []
+        },
+        {
+          "title": "JSON Storage Layout (Recommended)",
+          "body": "    - /data/definitions/\n        ? materials.vX.json\n        ? parts.vX.json\n        ? effects.vX.json\n        ? limits.vX.json\n        ? skills.vX.json\n    - /saves/<profile>/\n        ? /characters/\n            ? <characterId>.json\n        ? /items/\n            ? <itemId>.json\n        ? /world/\n            ? world.json (optional)\n        ? /sessions/\n            ? <sessionId>.json (P2P session snapshots)",
+          "children": []
+        },
+        {
+          "title": "Item Graph Instance Schema (Authoritative Saved Form)",
+          "body": "",
+          "children": [
+            {
+              "title": "Item Instance Requirements",
+              "body": "An item save file must persist:\n    - schemaVersion\n    - itemId\n    - definitionVersion reference\n    - rootPartId\n    - parts[] (part instances)\n    - connections[] (explicit edges)\n    - minimal item metadata (tags/ownership if needed)\nNo derived stats persisted.",
+              "children": []
+            },
+            {
+              "title": "Part Instance Requirements",
+              "body": "Each PartInstance must persist:\n    - partId (unique within item)\n    - definitionId (part blueprint reference)\n    - materialId (material definition reference)\n    - mq (Material Quality, range 1-1000)\n    - aq (Assembly Quality, range 1-1000, if applicable)\n    - transform (position offset, rotation degrees, scale)\n    - durability.current\n    - instability.current",
+              "children": []
+            },
+            {
+              "title": "Connection Requirements",
+              "body": "Each Connection must persist:\n    - parentPartId\n    - childPartId\n    - anchorKind (Major | Augment)\n    - anchorSlotId (optional, used to disambiguate multi-anchor parts deterministically)\nConnections reconstruct the graph deterministically.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Character Instance Schema",
+          "body": "Each Character save file must persist:\n    - schemaVersion\n    - characterId\n    - Attributes (Strength, Magical Attribute, etc.)\n    - Crafting skills\n    - Aptitudes (physical/precision/arcane)\n    - Lifeforce:\n        ? LF_current\n        ? LF_max\n    - Stamina:\n        ? current\n        ? max\n    - Inventory references:\n        ? item IDs\n        ? material stacks (materialId + quantity + mq)\n    - Equipped item IDs\nEncumbrance, handling ratio, regen rates, and all derived combat stats are recomputed.",
+          "children": []
+        },
+        {
+          "title": "Derived-Value Recompute Rules (Load-Time)",
+          "body": "On load:\n    1. Validate JSON structure and required fields.\n    2. Resolve all definition references (definitionId, materialId).\n    3. Rebuild item graphs from connections.\n    4. Recompute derived values:\n        ? Total mass, center of mass, inertia\n        ? Handling demand\n        ? Complexity score\n        ? Magic-dependency classification\n        ? Damage potential (edge mass + leverage)\n        ? Attack speed components\n        ? Encumbrance totals/ratio\n        ? Lifeforce regen state (based on your rules)\n    5. Validate against hard caps (Section 15).\nNo derived values are read from disk as authoritative.",
+          "children": []
+        },
+        {
+          "title": "Peer-to-Peer Replication & Validation",
+          "body": "P2P means peers may send invalid or manipulated data.\nTherefore all peers must validate any received item/state update:\n    - SchemaVersion match\n    - DefinitionVersion match\n    - Definition IDs exist and are allowed\n    - Hard global limits enforced (Section 15)\n    - Graph integrity (no orphans; valid anchor kinds)\n    - MQ/AQ within range\n    - Durability/instability within bounds\n    - Size/mass within caps\n    - Effect caps respected\nIf invalid:\n    - Reject update deterministically\n    - Optionally request resync (if host-managed session)",
+          "children": []
+        },
+        {
+          "title": "PvP Interaction (Host-Authoritative Combat)",
+          "body": "Even in P2P sessions, PvP combat uses host-authoritative resolution (Section 19).\nPersistence requirements for PvP:\n    - Combat-relevant mutable state must be persistable:\n        ? per-part durability\n        ? per-part instability\n        ? lifeforce/stamina current/max\n        ? active status effects (if persisted mid-combat)\nClients do not persist authoritative combat outcomes for others; they persist their local copy of session state.",
+          "children": []
+        },
+        {
+          "title": "Versioning & Migration",
+          "body": "Every JSON file must include:\n    - schemaVersion\n    - definitionVersion\nOn load:\n    - If schemaVersion < current: apply deterministic migration.\n    - If schemaVersion incompatible: reject load.\n    - In multiplayer: definitionVersion mismatch must block join or require update.\nNo silent mismatches.",
+          "children": []
+        },
+        {
+          "title": "Atomic Writes & Corruption Safety",
+          "body": "All writes must be atomic:\n    1. Write to *.tmp\n    2. Flush + fsync\n    3. Replace original\nOptional:\n    - Keep *.bak last-known-good.",
+          "children": []
+        },
+        {
+          "title": "Save Granularity",
+          "body": "Recommended:\n    - One file per Item (/items/<itemId>.json)\n    - One file per Character (/characters/<characterId>.json)\n    - One file per Session (/sessions/<sessionId>.json)\nAvoids rewriting huge blobs repeatedly.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Definitions\n    - Instance JSON\n    - Hard limits\n    - Schema version\nAll peers reconstruct identical graphs and compute identical derived values.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "PvP Multiplayer Combat (Host-Authoritative - Final Specification)",
+      "body": "",
+      "children": [
+        {
+          "title": "Core Principle",
+          "body": "PvP combat must be:\n    - Deterministic and consistent for all peers.\n    - Resistant to item-state manipulation.\n    - Stable under complex item graphs.\nIn PvP sessions:\n    - The host is authoritative for all combat resolution.\n    - Clients send intent; host simulates and broadcasts results.\n    - Clients never locally decide damage, detach events, or status outcomes.",
+          "children": []
+        },
+        {
+          "title": "Authority & Responsibilities",
+          "body": "",
+          "children": [
+            {
+              "title": "Host Authority",
+              "body": "The host must be the single source of truth for:\n    - Hit resolution (contact selection + resistance application)\n    - Damage calculation and application\n    - Structural stress, reinforcement drain, instability change\n    - Durability changes\n    - Detachment/cascade events\n    - Status effect application, stack counts, durations\n    - Lifeforce/stamina consumption and exhaustion triggers\n    - Encumbrance penalty effects relevant to combat movement/attacks",
+              "children": []
+            },
+            {
+              "title": "Client Responsibilities",
+              "body": "Clients must:\n    - Send player inputs/intents (movement, attack, block, stance, strike intensity).\n    - Render outcomes based on host events.\n    - Optionally do local visual prediction, but must correct to host results.\nClients must not:\n    - Apply authoritative damage\n    - Resolve hit rolls\n    - Resolve detachment/cascade\n    - Apply authoritative resource changes",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "PvP Simulation Model",
+          "body": "",
+          "children": [
+            {
+              "title": "Tick-Based Combat",
+              "body": "PvP combat must run on discrete ticks.\n    - Host runs the combat simulation at a fixed tick rate.\n    - All combat events are timestamped by tick.",
+              "children": []
+            },
+            {
+              "title": "Deterministic Randomness Policy",
+              "body": "All randomness used in combat is owned by the host, including:\n    - Active contact point selection\n    - Target resistance rolls (if any variability exists)\nHost broadcasts the results of these rolls as part of combat events.\nClients do not roll randomness for authoritative outcomes.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "PvP Entry Validation Gate (Anti-Exploit)",
+          "body": "Before a player can participate in PvP, the host must validate:",
+          "children": [
+            {
+              "title": "Definitions Compatibility",
+              "body": "    - SchemaVersion matches session.\n    - DefinitionVersion matches session.\n    - All referenced Definition IDs exist (materials, parts, effects).",
+              "children": []
+            },
+            {
+              "title": "Hard Limits Compliance (Section 15)",
+              "body": "Validate the equipped loadout for:\n    - Part count caps\n    - Depth caps\n    - Cycle caps\n    - Multi-finishing caps\n    - Augment caps\n    - Amplifier caps\n    - Size/mass caps\n    - MQ/AQ bounds\n    - Effect caps",
+              "children": []
+            },
+            {
+              "title": "Safety Rules",
+              "body": "    - Passive drain equip safety (Section 15) enforced.\n    - Illegal items cannot be equipped for PvP.\nIf validation fails:\n    - Player cannot enter PvP or must auto-unequip invalid items.\n    - Host notifies all peers of the rejection reason (for transparency).",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Runtime Replication Model",
+          "body": "The host must replicate outcomes via events/deltas, not full resim requirements.",
+          "children": [
+            {
+              "title": "Combat State Snapshot (Required)",
+              "body": "Host must periodically send snapshots (or on demand resync) containing:\nPer character:\n    - Position/velocity state (as needed)\n    - Stamina current/max\n    - Lifeforce current/max\n    - Exhaustion state + remaining cooldown\n    - Active status effects (type, stacks, remaining duration)\nPer equipped item:\n    - ItemId reference\n    - Per-part durability current\n    - Per-part instability current\n    - Any detached part IDs now orphaned (if relevant)\nSnapshots must not include derived stats as authoritative; derived is recomputed locally from the same definitions.",
+              "children": []
+            },
+            {
+              "title": "Combat Delta Events (Primary)",
+              "body": "Host sends per-tick delta events:\n    - Attack initiated\n    - Contact point selected (PartId)\n    - Hit confirmed / miss confirmed\n    - Damage breakdown (physical, amplification, effect modifiers)\n    - Status applied/updated (type, stacks, duration)\n    - Stress result summary (optional for UI)\n    - Reinforcement drain applied\n    - Durability changes (part-level)\n    - Instability changes (part-level)\n    - Detach events (partId detached, from parentId, anchorKind)\n    - Cascade resolution completed\n    - Character resource updates (stamina/LF)\n    - Death/defeat events\nClients apply deltas to their local state.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Combat Resolution Contract (Host)",
+          "body": "When resolving an attack, host must perform in fixed order:\n    1. Determine active contact point (host-owned randomness).\n    2. Compute physical damage (edge mass + leverage).\n    3. Apply strike intensity.\n    4. Apply magical amplification.\n    5. Apply damage modifiers (effects; respect caps).\n    6. Apply status effects (respect caps).\n    7. Apply resource effects (respect caps).\n    8. Apply impact stress to weapon + target armor/item.\n    9. Apply reinforcement (if required; drain LF).\n    10. Apply instability changes.\n    11. Check structural failure and detach/cascade deterministically.\n    12. Apply final state updates and broadcast deltas.\nOrder is fixed and identical to core spec.",
+          "children": []
+        },
+        {
+          "title": "PvP-Specific Performance Caps (Recommended)",
+          "body": "To guarantee stable simulation, host may enforce stricter caps for PvP sessions:\n    - Max Total Parts per PvP Item: 64 (vs 96)\n    - Max Cycles per PvP Item: 4 (vs 8)\n    - Max Augments per Part in PvP: 3 (vs 4)\n    - Max Active Amplifiers in PvP: 3 (vs 4)\nThese are optional but recommended.\nIf enabled, they must be communicated in session rules and enforced at validation gate.",
+          "children": []
+        },
+        {
+          "title": "Dispute-Proof Combat Logging (Required)",
+          "body": "Host must generate a combat log stream that records:\n    - Tick number\n    - Attacker/defender IDs\n    - Selected contact PartId\n    - Damage breakdown\n    - Status changes\n    - Durability/instability changes\n    - Reinforcement drain\n    - Detach/cascade events\n    - Final health/resource outcomes\nPurpose:\n    - Debugging, transparency, desync diagnosis.",
+          "children": []
+        },
+        {
+          "title": "Desync Detection & Recovery",
+          "body": "Clients must detect divergence using:\n    - Periodic authoritative snapshots\n    - State hashes (optional)\nOn desync:\n    - Client requests resync.\n    - Host sends full authoritative snapshot for affected entities.",
+          "children": []
+        },
+        {
+          "title": "Security Reality (P2P)",
+          "body": "While host-authoritative reduces cheating, peers may still:\n    - Modify local client\n    - Attempt invalid item injection\n    - Attempt illegal input timing\nTherefore:\n    - Validation gates are mandatory.\n    - Host must sanity-check input frequency and timing.\n    - Host must ignore invalid or impossible intents.",
+          "children": []
+        },
+        {
+          "title": "Determinism Guarantee",
+          "body": "Given identical:\n    - Definitions\n    - Item graphs\n    - Character state\n    - Input intents\n    - Host randomness outcomes\nAll peers will converge to identical combat state via host deltas/snapshots.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "title": "Crafting & Item Engine Library Architecture (High-Level API Contracts - Final)",
+      "body": "",
+      "children": [
+        {
+          "title": "Goal",
+          "body": "Provide a standalone C# code library that supports:\n    - Crafting (materials ? parts ? assembled items)\n    - Item usage (combat resolution hooks, durability/instability updates, detach/cascade)\n    - Storage (JSON persistence load/save + migrations)\n    - Multiplayer compatibility (P2P validation + deterministic replication readiness)\n    - UI support (preview stats, build validation feedback, event streams)\nThe library must be deterministic and data-driven.",
+          "children": []
+        },
+        {
+          "title": "Architectural Principles",
+          "body": "    1. Pure core logic (no UI framework dependencies).\n    2. Definitions vs Instances separation (static data vs runtime state).\n    3. No authoritative derived values persisted (always recomputed).\n    4. Single validation pipeline used everywhere:\n        ? crafting-time\n        ? equip-time\n        ? runtime changes\n        ? load-time\n        ? multiplayer receive-time\n    5. Event-driven state changes (detach events, effect changes, status application).\n    6. Deterministic ordering for evaluation and serialization.",
+          "children": []
+        },
+        {
+          "title": "Core Modules (Library Packages / Namespaces)",
+          "body": "Recommended namespaces:\n    1. Domain.Definitions\n    2. Domain.Instances\n    3. Services.Crafting\n    4. Services.Simulation\n    5. Services.DerivedStats\n    6. Services.Validation\n    7. Services.Persistence\n    8. Services.Multiplayer (validation + hashing only; no networking sockets)\n    9. Utilities (IDs, ordering, math helpers)",
+          "children": []
+        },
+        {
+          "title": "Canonical Data Types",
+          "body": "",
+          "children": [
+            {
+              "title": "Definitions (Static)",
+              "body": "    - MaterialDef\n    - PartDef\n    - EffectDef\n    - SkillDef\n    - HardLimitsDef\nLoaded once at startup.",
+              "children": []
+            },
+            {
+              "title": "Instances (Runtime)",
+              "body": "    - CharacterInstance\n    - ItemInstance\n    - PartInstance\n    - ConnectionInstance\n    - StatusEffectInstance\n    - SessionState (optional)\nInstances contain only mutable state + references to definitions by ID.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Service Contracts (Key Interfaces)",
+          "body": "",
+          "children": [
+            {
+              "title": "Definition Repository",
+              "body": "Purpose: Load and provide access to static definitions.\n    - IDefinitionStore\n        ? GetMaterial(materialId)\n        ? GetPart(partDefId)\n        ? GetEffect(effectDefId)\n        ? GetLimits()\n        ? DefinitionVersion",
+              "children": []
+            },
+            {
+              "title": "Validation Pipeline",
+              "body": "Purpose: Single source of truth for legality checks.\n    - IValidationService\n        ? ValidateItemGraph(ItemInstance, ValidationContext) -> ValidationResult\n        ? ValidateCharacter(CharacterInstance, ValidationContext) -> ValidationResult\n        ? ValidateCraftRequest(CraftRequest, ValidationContext) -> ValidationResult\nValidationContext includes:\n    - hard limits (session overrides allowed)\n    - definition version requirements\n    - mode flags (PvE/PvP, crafting/loaded/received)\nValidationResult includes:\n    - pass/fail\n    - list of violations (codes + messages)\n    - optional deterministic \"repair plan\" (if repair mode enabled)",
+              "children": []
+            },
+            {
+              "title": "Crafting Services",
+              "body": "Purpose: Implement Stage 1-3 crafting flow.\n    - IMaterialProcessingService\n        ? ProcessMaterials(ProcessRequest) -> MaterialStackOutput\n    - IPartFabricationService\n        ? CraftPart(PartCraftRequest) -> PartInstance\n    - IItemAssemblyService\n        ? CreateEmptyItem(rootPart: PartInstance) -> ItemInstance\n        ? AttachPart(itemId, parentPartId, childPartId, anchorKind, anchorSlotId) -> AssemblyResult\n        ? DetachPart(itemId, partId) -> DetachResult\n        ? Finalize(itemId) -> ItemInstance\nAssemblyResult/DetachResult must include:\n    - updated graph state\n    - validation feedback\n    - event list (attachments/detachments)\n    - updated derived stats preview (optional)",
+              "children": []
+            },
+            {
+              "title": "Derived Stats & Preview",
+              "body": "Purpose: Provide fast recomputation for UI and gameplay.\n    - IDerivedStatsService\n        ? ComputeItemStats(ItemInstance, CharacterInstance?) -> ItemDerivedStats\n        ? ComputePartStats(PartInstance, ItemInstance?) -> PartDerivedStats\n        ? ComputeEncumbrance(CharacterInstance) -> EncumbranceDerived\nMust compute:\n    - mass / COM / inertia\n    - complexity score\n    - handling demand\n    - damage potential (edge mass + leverage)\n    - attack speed factors\n    - magic drain estimates\n    - instability risk indicators\n    - magic-dependency flag\nNo storage of derived stats as authoritative (runtime caching allowed but ephemeral).",
+              "children": []
+            },
+            {
+              "title": "Simulation & Combat Integration (Item Usage)",
+              "body": "Purpose: Apply your resolution order and update state deterministically.\n    - ICombatResolutionService\n        ? ResolveAttack(AttackContext) -> AttackResult\nWhere AttackContext includes:\n    - attacker character + equipped item\n    - defender character + equipped armor/item(s)\n    - strike intensity choice\n    - session mode (PvE/PvP)\n    - host-provided randomness outcomes (contact selection + resistance), if applicable\nAttackResult includes:\n    - damage breakdown\n    - status applications\n    - lifeforce/stamina deltas\n    - durability and instability deltas per part\n    - detach/cascade events\n    - updated item/character states (or patches)",
+              "children": []
+            },
+            {
+              "title": "Stress, Magic, and Effects (Internal Engines)",
+              "body": "These can be internal services or exposed (your choice), but they should exist as separable components:\n    - IStressSolver\n    - IMagicFlowSolver\n    - IEffectsEngine\n    - IInstabilityEngine\nAt minimum, the library must expose an internal pipeline that:\n    - applies stress\n    - applies reinforcement drain\n    - updates instability\n    - checks failure\n    - executes cascade\n    - emits events",
+              "children": []
+            },
+            {
+              "title": "Persistence (JSON)",
+              "body": "Purpose: Load/save instance JSON and apply migrations.\n    - IPersistenceService\n        ? LoadCharacter(file) -> CharacterInstance\n        ? SaveCharacter(file, CharacterInstance)\n        ? LoadItem(file) -> ItemInstance\n        ? SaveItem(file, ItemInstance)\n        ? LoadSession(file) -> SessionState (optional)\n        ? SaveSession(file, SessionState) (optional)\nRequirements:\n    - atomic write policy (tmp + replace)\n    - schemaVersion migration\n    - load-time validation\n    - deterministic serialization ordering (see 20.8)",
+              "children": []
+            },
+            {
+              "title": "Multiplayer Support (Library-Level Only)",
+              "body": "Purpose: Provide tools to validate and reconcile received state, not networking.\n    - IMultiplayerIntegrityService\n        ? ValidateReceivedItem(itemJsonOrInstance) -> ValidationResult\n        ? ComputeStateHash(ItemInstance/CharacterInstance) -> Hash\n        ? DiffStates(old, new) -> Patch (optional)\nThis supports:\n    - P2P replication validation\n    - desync detection\n    - snapshot comparisons",
+              "children": []
+            }
+          ]
+        },
+        {
+          "title": "Event Model (Required)",
+          "body": "State changes must emit structured events for UI, logs, and multiplayer replication.\nDefine a base:\n    - IGameEvent { Tick, EventType, EntityIds..., Payload }\nMinimum event types:\n    - PartAttached\n    - PartDetached\n    - CascadeResolved\n    - DurabilityChanged\n    - InstabilityChanged\n    - StatusApplied\n    - StatusStackChanged\n    - StatusExpired\n    - LifeforceChanged\n    - StaminaChanged\n    - ItemInvalidated (if validation fails post-change)\nEvents must be deterministic and ordered.",
+          "children": []
+        },
+        {
+          "title": "Item Lifecycle & State Model (Minimal)",
+          "body": "An ItemInstance must have a minimal state:\n    - Draft (in assembly UI; not finalized)\n    - Finalized (valid graph; can be equipped/used)\n    - Invalid (failed validation; cannot be used until repaired)\n    - Broken (no valid finishing contact or critical detachment)\nTransitions must be explicit and validated.",
+          "children": []
+        },
+        {
+          "title": "Deterministic Ordering Rules (Critical)",
+          "body": "To preserve determinism across:\n    - save/load\n    - P2P replication\n    - hashing\n    - event logs\nThe library must enforce stable ordering:\n    - Parts sorted by partId (or by deterministic creation order stored explicitly)\n    - Connections sorted by (parentId, childId, anchorKind, anchorSlotId)\n    - Effects resolved in deterministic order:\n        ? by trigger phase\n        ? then by source partId\n        ? then by effectId\nSerialization must use the same ordering every time.",
+          "children": []
+        },
+        {
+          "title": "Repair Policy (Validation Default)",
+          "body": "Choose and document a single default:\nDefault Recommendation: Reject invalid items by default.\nOptional mode:\n    - Explicit \"Repair Mode\" that returns a deterministic repair plan:\n        ? remove newest parts first, or\n        ? remove lowest-priority parts first (priority defined in defs)\nRepair must be deterministic and logged.",
+          "children": []
+        },
+        {
+          "title": "Integration Points (How a Game Uses the Library)",
+          "body": "Typical game flow:\n    1. Load definitions (IDefinitionStore)\n    2. Load saves (IPersistenceService)\n    3. Validate loaded state (IValidationService)\n    4. Compute derived stats for UI (IDerivedStatsService)\n    5. Craft items via Stage 1-3 services (Services.Crafting)\n    6. Use items via combat resolution (ICombatResolutionService)\n    7. Apply returned patches/events to in-memory state\n    8. Persist snapshots periodically and on quit (IPersistenceService)",
+          "children": []
+        },
+        {
+          "title": "Completion Criteria",
+          "body": "The library is considered complete when:\n    - Any legal item can be built, validated, saved, loaded, and used.\n    - All state changes emit events.\n    - Validation is enforced consistently across all entry points.\n    - Derived stats recompute deterministically.\n    - JSON persistence is stable and versioned.\n    - Multiplayer validation utilities can reject illegal item graphs.",
+          "children": []
+        }
+      ]
+    }
+  ]
+}

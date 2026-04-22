@@ -1,0 +1,219 @@
+namespace RandomDungeonFighter.CoreGameEngine.Animation;
+
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+
+/// <summary>
+/// Defines articulation limits for a body part joint.
+/// Used to constrain animation rotation values to realistic ranges (e.g., elbow can't bend backwards).
+/// </summary>
+public sealed record JointConstraint
+{
+    /// <summary>
+    /// The type of joint this constraint applies to.
+    /// </summary>
+    public required JointType JointType { get; init; }
+
+    /// <summary>
+    /// Minimum rotation angle in radians.
+    /// </summary>
+    public float MinRotationRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum rotation angle in radians.
+    /// </summary>
+    public float MaxRotationRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Rest rotation angle in radians (the natural "relaxed" position).
+    /// </summary>
+    public float RestRotationRadians { get; init; } = 0f;
+
+    /// <summary>
+    /// Minimum yaw angle in radians (left/right turn).
+    /// </summary>
+    public float MinYawRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum yaw angle in radians (left/right turn).
+    /// </summary>
+    public float MaxYawRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Minimum pitch angle in radians (forward/backward tilt).
+    /// </summary>
+    public float MinPitchRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum pitch angle in radians (forward/backward tilt).
+    /// </summary>
+    public float MaxPitchRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Minimum roll angle in radians (side-to-side tilt).
+    /// </summary>
+    public float MinRollRadians { get; init; } = float.MinValue;
+
+    /// <summary>
+    /// Maximum roll angle in radians (side-to-side tilt).
+    /// </summary>
+    public float MaxRollRadians { get; init; } = float.MaxValue;
+
+    /// <summary>
+    /// Clamps the given rotation value to the constraint limits.
+    /// </summary>
+    /// <param name="rotation">The rotation value to clamp.</param>
+    /// <returns>The clamped rotation value.</returns>
+    public float Clamp(float rotation)
+    {
+        return Math.Clamp(rotation, MinRotationRadians, MaxRotationRadians);
+    }
+
+    /// <summary>
+    /// Clamps the given yaw value to the constraint limits.
+    /// </summary>
+    public float ClampYaw(float yaw)
+    {
+        return Math.Clamp(yaw, MinYawRadians, MaxYawRadians);
+    }
+
+    /// <summary>
+    /// Clamps the given pitch value to the constraint limits.
+    /// </summary>
+    public float ClampPitch(float pitch)
+    {
+        return Math.Clamp(pitch, MinPitchRadians, MaxPitchRadians);
+    }
+
+    /// <summary>
+    /// Clamps the given roll value to the constraint limits.
+    /// </summary>
+    public float ClampRoll(float roll)
+    {
+        return Math.Clamp(roll, MinRollRadians, MaxRollRadians);
+    }
+
+    /// <summary>
+    /// Returns the default humanoid joint constraints.
+    /// These are typical ranges for human-like anatomy.
+    /// </summary>
+    public static IReadOnlyDictionary<BodyPartType, JointConstraint> HumanoidDefaults { get; } = new Dictionary<BodyPartType, JointConstraint>
+    {
+        // Torso: Can twist and lean moderately
+        [BodyPartType.Torso] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians = MathF.PI,
+            RestRotationRadians = 0f,
+            MinYawRadians = -MathF.PI / 4f,       // -45° (twist left)
+            MaxYawRadians = MathF.PI / 4f,        // +45° (twist right)
+            MinPitchRadians = -MathF.PI / 3f,     // -60° (bend backward)
+            MaxPitchRadians = MathF.PI / 3f,      // +60° (bend forward)
+            MinRollRadians = -MathF.PI / 6f,      // -30° (lean left)
+            MaxRollRadians = MathF.PI / 6f        // +30° (lean right)
+        },
+
+        // Head: Can rotate approximately ±90° (looking left/right)
+        [BodyPartType.Head] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,  // -90°
+            MaxRotationRadians = MathF.PI / 2f,   // +90°
+            RestRotationRadians = 0f,
+            MinYawRadians = -MathF.PI / 2f,       // -90° (look left)
+            MaxYawRadians = MathF.PI / 2f,        // +90° (look right)
+            //MinPitchRadians = -MathF.PI / 4f,     // -45° (nod up)
+            //MaxPitchRadians = MathF.PI / 4f,      // +45° (nod down)
+            MinPitchRadians = -MathF.PI / 2f,     // -90° (nod up)
+            MaxPitchRadians = MathF.PI / 2f,      // +90° (nod down)
+            MinRollRadians = -MathF.PI / 2f,      // -90° (tilt left)
+            MaxRollRadians = MathF.PI / 2f        // +90° (tilt right)
+            //MinRollRadians = -MathF.PI / 6f,      // -30° (tilt left)
+            //MaxRollRadians = MathF.PI / 6f        // +30° (tilt right)
+        },
+
+        // Upper arm (shoulder): Ball socket, wide range of motion
+        [BodyPartType.UpperArm] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,       // -180°
+            MaxRotationRadians = MathF.PI,        // +180°
+            RestRotationRadians = 0f
+        },
+
+        // Lower arm (elbow): Hinge joint — rotation is driven by the arm chain projection,
+        // no independent left/right swing allowed.
+        [BodyPartType.LowerArm] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Hand (wrist): Ball socket but limited range
+        [BodyPartType.Hand] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 3f,  // -60°
+            MaxRotationRadians = MathF.PI / 3f,   // +60°
+            RestRotationRadians = 0f
+        },
+
+        // Fingers: locked to the hand — no independent rotation allowed.
+        [BodyPartType.Finger] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Upper leg (hip): Ball socket, moderate range
+        [BodyPartType.UpperLeg] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -1.57f,          // -90° (back)
+            MaxRotationRadians = 2.0f,            // ~115° (forward)
+            RestRotationRadians = 0f,
+            MinPitchRadians = -MathF.PI,          // Full range behind (kick backward)
+            MaxPitchRadians = MathF.PI,           // Full range forward (kick forward)
+        },
+
+        // Lower leg (knee): Hinge joint, bends backward
+        [BodyPartType.LowerLeg] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = -2.4f,           // ~-135° (bent)
+            MaxRotationRadians = 0.1f,            // Slight hyperextension
+            RestRotationRadians = 0f
+        },
+
+        // Foot (ankle): Ball socket but limited range
+        [BodyPartType.Foot] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -0.7f,           // -40° (flex)
+            MaxRotationRadians = 0.7f,            // +40° (extend)
+            RestRotationRadians = 0f
+        },
+
+        // Toes: Hinge joints
+        [BodyPartType.Toe] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = -0.5f,           // -30°
+            MaxRotationRadians = 0.5f,            // +30°
+            RestRotationRadians = 0f
+        },
+
+        // Tail: Multiple ball sockets, very flexible
+        [BodyPartType.Tail] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians = MathF.PI,
+            RestRotationRadians = 0f
+        }
+    };
+}

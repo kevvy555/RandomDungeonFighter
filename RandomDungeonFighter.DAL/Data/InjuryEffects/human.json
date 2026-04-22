@@ -1,0 +1,133 @@
+{
+  "speciesId": "human",
+  "effects": [
+    {
+      "partType": "Head",
+      "minSeverity": "Severed",
+      "affectedStat": "",
+      "multiplier": 1.0,
+      "cumulative": false,
+      "specialEffect": "InstantDeath"
+    },
+    {
+      "partType": "Brain",
+      "minSeverity": "DeepWound",
+      "affectedStat": "",
+      "multiplier": 1.0,
+      "cumulative": false,
+      "specialEffect": "InstantDeath"
+    },
+    {
+      "partType": "Heart",
+      "minSeverity": "DeepWound",
+      "affectedStat": "",
+      "multiplier": 1.0,
+      "cumulative": false,
+      "specialEffect": "DeathTimer:300"
+    },
+    {
+      "partType": "Lung",
+      "minSeverity": "DeepWound",
+      "affectedStat": "",
+      "multiplier": 1.0,
+      "cumulative": false,
+      "specialEffect": "DeathTimer:600"
+    },
+    {
+      "partType": "UpperLeg",
+      "minSeverity": "Cut",
+      "affectedStat": "Speed",
+      "multiplier": 0.7,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "LowerLeg",
+      "minSeverity": "Cut",
+      "affectedStat": "Speed",
+      "multiplier": 0.75,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "UpperLeg",
+      "minSeverity": "Severed",
+      "affectedStat": "Speed",
+      "multiplier": 0.1,
+      "cumulative": false,
+      "specialEffect": "CannotWalk"
+    },
+    {
+      "partType": "UpperArm",
+      "minSeverity": "Cut",
+      "affectedStat": "Strength",
+      "multiplier": 0.75,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "UpperArm",
+      "minSeverity": "Cut",
+      "affectedStat": "AttackSpeed",
+      "multiplier": 0.8,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "LowerArm",
+      "minSeverity": "Cut",
+      "affectedStat": "Strength",
+      "multiplier": 0.8,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "LowerArm",
+      "minSeverity": "Cut",
+      "affectedStat": "AttackSpeed",
+      "multiplier": 0.85,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "Hand",
+      "minSeverity": "DeepWound",
+      "affectedStat": "Accuracy",
+      "multiplier": 0.7,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "Hand",
+      "minSeverity": "Severed",
+      "affectedStat": "Accuracy",
+      "multiplier": 0.1,
+      "cumulative": false,
+      "specialEffect": "DropHeldItem"
+    },
+    {
+      "partType": "Eye",
+      "minSeverity": "DeepWound",
+      "affectedStat": "Accuracy",
+      "multiplier": 0.8,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "Eye",
+      "minSeverity": "DeepWound",
+      "affectedStat": "Awareness",
+      "multiplier": 0.85,
+      "cumulative": true,
+      "specialEffect": null
+    },
+    {
+      "partType": "Ear",
+      "minSeverity": "Severed",
+      "affectedStat": "Awareness",
+      "multiplier": 0.9,
+      "cumulative": true,
+      "specialEffect": null
+    }
+  ]
+}

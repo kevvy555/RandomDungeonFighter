@@ -1,0 +1,11 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 16
+VisualStudioVersion = 16.0.0.0
+MinimumVisualStudioVersion = 16.0.0.0
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ThirdPersonPlatformer.Windows", "ThirdPersonPlatformer.Windows\ThirdPersonPlatformer.Windows.csproj", "{1D05E049-DFEB-4CBC-8DBE-A963808E7288}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ThirdPersonPlatformer.Game", "ThirdPersonPlatformer.Game\ThirdPersonPlatformer.Game.csproj", "{D37F7DAD-03AF-4587-A7F8-8546B619EC7D}"
+EndProject
+Global
+EndGlobal
