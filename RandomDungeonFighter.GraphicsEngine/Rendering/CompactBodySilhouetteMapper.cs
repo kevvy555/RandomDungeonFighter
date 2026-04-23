@@ -82,30 +82,13 @@ internal static class CompactBodySilhouetteMapper
         CompactBodyRegion region,
         CompactBodyPartStateSnapshot? part)
     {
-        IReadOnlyList<CompactBodyPartStateSnapshot> expanded = Array.Empty<CompactBodyPartStateSnapshot>();
-        if (region is CompactBodyRegion.LeftHand or CompactBodyRegion.RightHand)
-        {
-            var side = region == CompactBodyRegion.LeftHand ? 0 : 1;
-            expanded = snapshot.BodyPartStates
-                .Where(p => p.PartType == BodyPartType.Finger && p.SideIndex == side)
-                .OrderBy(p => p.InstanceOrdinalWithinType)
-                .ToList();
-        }
-        else if (region is CompactBodyRegion.LeftFoot or CompactBodyRegion.RightFoot)
-        {
-            var side = region == CompactBodyRegion.LeftFoot ? 0 : 1;
-            expanded = snapshot.BodyPartStates
-                .Where(p => p.PartType == BodyPartType.Toe && p.SideIndex == side)
-                .OrderBy(p => p.InstanceOrdinalWithinType)
-                .ToList();
-        }
-
+        // Fingers and toes are separate clickable parts below the silhouette, not expand-in-place targets.
         return new CompactBodyRegionState
         {
             Region = region,
             PrimaryPart = part,
-            ExpandableParts = expanded,
-            RenderColor = ResolveRegionColor(snapshot, part)
+            ExpandableParts = Array.Empty<CompactBodyPartStateSnapshot>(),
+            RenderColor = GetRenderColorForPart(snapshot, part)
         };
     }
 
@@ -126,7 +109,8 @@ internal static class CompactBodySilhouetteMapper
         return parts.FirstOrDefault(p => p.PartType == type);
     }
 
-    private static Color ResolveRegionColor(
+    /// <summary>Wound/armour tint used for silhouette regions and per-digit part buttons.</summary>
+    internal static Color GetRenderColorForPart(
         CompactCombatConditionSnapshot snapshot,
         CompactBodyPartStateSnapshot? part)
     {

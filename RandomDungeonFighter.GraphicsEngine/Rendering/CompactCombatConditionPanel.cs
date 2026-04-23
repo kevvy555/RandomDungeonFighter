@@ -39,12 +39,13 @@ internal sealed class CompactCombatConditionPanel
     {
         _root = stage.AddElement(new Table());
         _root.SetFillParent(true);
-        _root.Top().Left().PadTop(220).PadLeft(20);
+        _root.Top().Left().PadTop(16).PadLeft(20);
         _root.SetTouchable(Touchable.ChildrenOnly);
 
-        // Leave room for arena bottom-left "Quit Fight" (pad 20 + ~40px control + margin).
+        // Full height from near top of screen to above arena bottom-left "Quit Fight" (pad + control + margin).
+        const float topPad = 16f;
         const float bottomReserveForQuit = 90f;
-        var panelViewportHeight = Math.Max(520f, stage.GetHeight() - 220f - bottomReserveForQuit);
+        var panelViewportHeight = Math.Max(320f, stage.GetHeight() - topPad - bottomReserveForQuit);
 
         var panel = new Table();
         panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 175)));

@@ -160,19 +160,17 @@ public sealed partial class DungeonGameScene
             _backButton.SetText("Back to Setup");
         }
 
-        // Add "Quit Fight" button to bottom-left of arena HUD
-        if (_hudStage is not null)
+        // Add "Quit Fight" on the bottom-right HUD row, to the left of Back to Setup.
+        if (_hudStage is not null && !_arenaQuitFightButtonAdded && _bottomRightHud is not null && _backButton is not null)
         {
+            _arenaQuitFightButtonAdded = true;
+            _backButton.Remove();
+
             var skin = CustomSkinHelper.CreateGameSkin(Content);
             if (_forgeAtlas is not null)
                 CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _forgeAtlas);
             var btnStyle = skin.Get<TextButtonStyle>().Clone();
             btnStyle.Font = GetDefaultFont(1);
-
-            var quitContainer = _hudStage.AddElement(new Table());
-            quitContainer.SetFillParent(true);
-            quitContainer.Bottom().Left().Pad(20);
-            quitContainer.SetTouchable(Touchable.ChildrenOnly);
 
             var quitBtn = new AtlasTextButton("Quit Fight", btnStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             quitBtn.SetTextPadding(12f, 4f);
@@ -184,7 +182,9 @@ public sealed partial class DungeonGameScene
                     ShowArenaOverlay();
                 }
             };
-            quitContainer.Add(quitBtn).SetMinWidth(180).SetMinHeight(40);
+
+            _bottomRightHud.Add(quitBtn).SetMinWidth(180).SetMinHeight(40);
+            _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40).SetPadLeft(12);
         }
     }
 

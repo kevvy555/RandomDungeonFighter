@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -13,11 +15,15 @@ internal sealed class CompactSegmentedBodyView
     private readonly LabelStyle _smallStyle;
     private readonly Dictionary<CompactBodyRegion, TextButton> _regionButtons = new();
     private readonly Dictionary<CompactBodyRegion, CompactBodyRegionState> _regionStates = new();
+    private readonly Dictionary<EntityId, TextButton> _digitSegmentButtons = new();
 
     private Table? _root;
-    private Table? _expandListTable;
-    private Label? _expandTitle;
-    private CompactBodyRegion? _expandedRegion;
+    private Table? _leftHandStrip;
+    private Table? _rightHandStrip;
+    private Table? _leftFootStrip;
+    private Table? _rightFootStrip;
+    private CompactCombatConditionSnapshot? _lastSnapshot;
+    private string _digitStripSignature = string.Empty;
 
     public Action<EntityId>? OnPartSelected { get; set; }
     public EntityId? SelectedPartId { get; set; }
@@ -43,27 +49,13 @@ internal sealed class CompactSegmentedBodyView
         AddLegRows(silhouettePanel);
 
         _root.Add(silhouettePanel).Left();
-        _root.Row().SetPadTop(6);
-
-        _expandTitle = new Label("Zoom/Expand: select hand/foot region", _smallStyle);
-        _expandTitle.SetFontColor(Color.LightGray);
-        _expandTitle.SetWrap(true);
-        _root.Add(_expandTitle).Width(320).Left();
-        _root.Row().SetPadTop(4);
-
-        _expandListTable = new Table();
-        _expandListTable.Top().Left();
-        var expandScroll = new ScrollPane(_expandListTable);
-        expandScroll.SetScrollingDisabled(true, false);
-        expandScroll.SetFadeScrollBars(false);
-        expandScroll.SetOverscroll(false, false);
-        _root.Add(expandScroll).Width(330).Height(90).Left();
 
         return _root;
     }
 
     public void Update(CompactCombatConditionSnapshot snapshot)
     {
+        _lastSnapshot = snapshot;
         _regionStates.Clear();
         foreach (var kvp in CompactBodySilhouetteMapper.Build(snapshot))
             _regionStates[kvp.Key] = kvp.Value;
@@ -83,7 +75,7 @@ internal sealed class CompactSegmentedBodyView
             button.SetTouchable(state.IsSelectable ? Touchable.Enabled : Touchable.Disabled);
         }
 
-        RebuildExpandedList();
+        SyncDigitStripsOnDiagram(snapshot);
     }
 
     private bool IsSelected(CompactBodyRegionState state)
@@ -93,6 +85,8 @@ internal sealed class CompactSegmentedBodyView
 
     private const float ArmColumnWidth = 48f;
     private const float TorsoColumnWidth = 108f;
+    private const float FootStripWidth = 54f;
+    private const int DigitSegmentBorder = 2;
 
     private void AddHeadRow(Table target)
     {
@@ -105,6 +99,7 @@ internal sealed class CompactSegmentedBodyView
 
     /// <summary>
     /// Left and right limbs in fixed-width columns so segments stack vertically; single torso cell in the center.
+    /// Hands/feet are horizontal strips of finger/toe segments (see reference mannequin).
     /// </summary>
     private void AddUpperBodyThreeColumn(Table target)
     {
@@ -124,7 +119,8 @@ internal sealed class CompactSegmentedBodyView
         leftStack.Row().SetPadTop(gap);
         leftStack.Add(CreateRegionButton(CompactBodyRegion.LeftLowerArm)).Height(hLowerArm);
         leftStack.Row().SetPadTop(gap);
-        leftStack.Add(CreateRegionButton(CompactBodyRegion.LeftHand)).Height(hHand);
+        _leftHandStrip = new Table();
+        leftStack.Add(_leftHandStrip).Height(hHand).Width(ArmColumnWidth);
 
         var rightStack = new Table();
         rightStack.Top().Left();
@@ -135,7 +131,8 @@ internal sealed class CompactSegmentedBodyView
         rightStack.Row().SetPadTop(gap);
         rightStack.Add(CreateRegionButton(CompactBodyRegion.RightLowerArm)).Height(hLowerArm);
         rightStack.Row().SetPadTop(gap);
-        rightStack.Add(CreateRegionButton(CompactBodyRegion.RightHand)).Height(hHand);
+        _rightHandStrip = new Table();
+        rightStack.Add(_rightHandStrip).Height(hHand).Width(ArmColumnWidth);
 
         var torsoBtn = CreateRegionButton(CompactBodyRegion.Torso);
         target.Add(leftStack).Top().Width(ArmColumnWidth);
@@ -146,7 +143,6 @@ internal sealed class CompactSegmentedBodyView
 
     private void AddLegRows(Table target)
     {
-        // Upper body columns total 48 + 108 + 48; keep leg pairs centered under the torso.
         const float legPairWidth = 54f + 6f + 54f;
         const float upperBodyWidth = ArmColumnWidth + TorsoColumnWidth + ArmColumnWidth;
         var legSidePad = (upperBodyWidth - legPairWidth) / 2f;
@@ -174,8 +170,10 @@ internal sealed class CompactSegmentedBodyView
         var footRow = new Table();
         footRow.Add(new Label(" ", _smallStyle)).Width(legSidePad);
         var footPair = new Table();
-        footPair.Add(CreateRegionButton(CompactBodyRegion.LeftFoot)).Width(54).Height(30).SetPadRight(6);
-        footPair.Add(CreateRegionButton(CompactBodyRegion.RightFoot)).Width(54).Height(30);
+        _leftFootStrip = new Table();
+        _rightFootStrip = new Table();
+        footPair.Add(_leftFootStrip).Width(FootStripWidth).Height(30).SetPadRight(6);
+        footPair.Add(_rightFootStrip).Width(FootStripWidth).Height(30);
         footRow.Add(footPair);
         footRow.Add(new Label(" ", _smallStyle)).Width(legSidePad);
         target.Add(footRow).SetColspan(3).Left();
@@ -183,8 +181,6 @@ internal sealed class CompactSegmentedBodyView
 
     private TextButton CreateRegionButton(CompactBodyRegion region)
     {
-        // Nez Button.Draw reapplies style.Up/Over every frame, so each region needs its own TextButtonStyle instance
-        // with PrimitiveDrawable backgrounds (shared atlas styles would overwrite SetBackground immediately).
         var style = _buttonStyle.Clone();
         if (_smallStyle.Font is not null)
             style.Font = _smallStyle.Font;
@@ -217,70 +213,180 @@ internal sealed class CompactSegmentedBodyView
         if (state.PrimaryPart is not null)
             SelectedPartId = state.PrimaryPart.BodyPartId;
 
-        if (state.SupportsExpansion)
-        {
-            _expandedRegion = _expandedRegion == region ? null : region;
-        }
-        else
-        {
-            _expandedRegion = null;
-        }
-
         if (SelectedPartId.HasValue)
             OnPartSelected?.Invoke(SelectedPartId.Value);
 
-        RebuildExpandedList();
+        if (_lastSnapshot is not null)
+            RefreshDigitSegmentStyles(_lastSnapshot);
     }
 
-    private void RebuildExpandedList()
+    private static string StripSignature(CompactCombatConditionSnapshot snapshot)
     {
-        if (_expandListTable is null || _expandTitle is null)
+        static string Sig(IEnumerable<CompactBodyPartStateSnapshot> q)
+            => string.Join(",", q.OrderBy(p => p.SideIndex).ThenBy(p => p.InstanceOrdinalWithinType).Select(p => p.BodyPartId.Value));
+
+        var fingers = snapshot.BodyPartStates.Where(p => p.PartType == BodyPartType.Finger);
+        var toes = snapshot.BodyPartStates.Where(p => p.PartType == BodyPartType.Toe);
+        return Sig(fingers) + "|" + Sig(toes);
+    }
+
+    private void SyncDigitStripsOnDiagram(CompactCombatConditionSnapshot snapshot)
+    {
+        if (_leftHandStrip is null || _rightHandStrip is null || _leftFootStrip is null || _rightFootStrip is null)
             return;
 
-        _expandListTable.ClearChildren();
-        if (!_expandedRegion.HasValue || !_regionStates.TryGetValue(_expandedRegion.Value, out var state) || state.ExpandableParts.Count == 0)
+        var sig = StripSignature(snapshot);
+        if (sig != _digitStripSignature)
         {
-            _expandTitle.SetText("Zoom/Expand: select hand/foot region");
-            _expandTitle.SetFontColor(Color.LightGray);
-            _expandListTable.Add(new Label("No expanded region.", _smallStyle).SetFontColor(Color.LightGray)).Left();
+            _digitStripSignature = sig;
+            foreach (var b in _digitSegmentButtons.Values.ToList())
+                b.Remove();
+            _digitSegmentButtons.Clear();
+
+            FillHandStrip(_leftHandStrip, snapshot, side: 0, ArmColumnWidth, 32f);
+            FillHandStrip(_rightHandStrip, snapshot, side: 1, ArmColumnWidth, 32f);
+            FillFootStrip(_leftFootStrip, snapshot, side: 0, FootStripWidth, 30f);
+            FillFootStrip(_rightFootStrip, snapshot, side: 1, FootStripWidth, 30f);
+        }
+        else
+            RefreshDigitSegmentStyles(snapshot);
+    }
+
+    private void FillHandStrip(
+        Table host,
+        CompactCombatConditionSnapshot snapshot,
+        int side,
+        float totalWidth,
+        float height)
+    {
+        host.ClearChildren();
+        var digits = snapshot.BodyPartStates
+            .Where(p => p.PartType == BodyPartType.Finger && p.SideIndex == side)
+            .OrderBy(p => p.InstanceOrdinalWithinType)
+            .ThenBy(p => p.BodyPartId.Value)
+            .ToList();
+
+        if (digits.Count == 0)
+        {
+            var palm = FindPrimaryPart(snapshot, BodyPartType.Hand, side);
+            if (palm is not null)
+                AddSegmentCell(host, snapshot, palm, totalWidth, height, gutter: 0);
             return;
         }
 
-        var title = _expandedRegion.Value switch
+        var w = totalWidth / digits.Count;
+        for (var i = 0; i < digits.Count; i++)
         {
-            CompactBodyRegion.LeftHand => "Left hand digits",
-            CompactBodyRegion.RightHand => "Right hand digits",
-            CompactBodyRegion.LeftFoot => "Left foot digits",
-            CompactBodyRegion.RightFoot => "Right foot digits",
-            _ => "Expanded region"
+            var gutter = i < digits.Count - 1 ? 1 : 0;
+            AddSegmentCell(host, snapshot, digits[i], w, height, gutter);
+        }
+    }
+
+    private void FillFootStrip(
+        Table host,
+        CompactCombatConditionSnapshot snapshot,
+        int side,
+        float totalWidth,
+        float height)
+    {
+        host.ClearChildren();
+        var digits = snapshot.BodyPartStates
+            .Where(p => p.PartType == BodyPartType.Toe && p.SideIndex == side)
+            .OrderBy(p => p.InstanceOrdinalWithinType)
+            .ThenBy(p => p.BodyPartId.Value)
+            .ToList();
+
+        if (digits.Count == 0)
+        {
+            var foot = FindPrimaryPart(snapshot, BodyPartType.Foot, side);
+            if (foot is not null)
+                AddSegmentCell(host, snapshot, foot, totalWidth, height, gutter: 0);
+            return;
+        }
+
+        var w = totalWidth / digits.Count;
+        for (var i = 0; i < digits.Count; i++)
+        {
+            var gutter = i < digits.Count - 1 ? 1 : 0;
+            AddSegmentCell(host, snapshot, digits[i], w, height, gutter);
+        }
+    }
+
+    private static CompactBodyPartStateSnapshot? FindPrimaryPart(
+        CompactCombatConditionSnapshot snapshot,
+        BodyPartType type,
+        int side)
+    {
+        var match = snapshot.BodyPartStates
+            .Where(p => p.PartType == type && p.SideIndex == side)
+            .OrderBy(p => p.InstanceOrdinalWithinType)
+            .ThenBy(p => p.BodyPartId.Value)
+            .FirstOrDefault();
+
+        if (match is not null)
+            return match;
+
+        return snapshot.BodyPartStates.FirstOrDefault(p => p.PartType == type);
+    }
+
+    private void AddSegmentCell(
+        Table host,
+        CompactCombatConditionSnapshot snapshot,
+        CompactBodyPartStateSnapshot part,
+        float cellWidth,
+        float height,
+        int gutter)
+    {
+        var btn = CreateDigitSegmentButton(snapshot, part);
+        var cell = host.Add(btn).Width(cellWidth).Height(height);
+        if (gutter > 0)
+            cell.SetPadRight(gutter);
+    }
+
+    private TextButton CreateDigitSegmentButton(CompactCombatConditionSnapshot snapshot, CompactBodyPartStateSnapshot part)
+    {
+        var style = _buttonStyle.Clone();
+        if (_smallStyle.Font is not null)
+            style.Font = _smallStyle.Font;
+
+        var initial = new PrimitiveDrawable(new Color(50, 60, 70, 120), DigitSegmentBorder);
+        style.Up = style.Down = style.Over = initial;
+        style.Checked = style.CheckedOver = initial;
+
+        var button = new TextButton(" ", style);
+        button.GetLabel().SetText(" ");
+        StyleDigitSegment(snapshot, part, button);
+
+        var id = part.BodyPartId;
+        button.OnClicked += _ =>
+        {
+            SelectedPartId = id;
+            OnPartSelected?.Invoke(id);
+            if (_lastSnapshot is not null)
+                RefreshDigitSegmentStyles(_lastSnapshot);
         };
-        _expandTitle.SetText($"Zoom/Expand: {title}");
-        _expandTitle.SetFontColor(Color.LightGoldenrodYellow);
 
-        foreach (var part in state.ExpandableParts)
+        _digitSegmentButtons[id] = button;
+        return button;
+    }
+
+    private void RefreshDigitSegmentStyles(CompactCombatConditionSnapshot snapshot)
+    {
+        foreach (var kvp in _digitSegmentButtons)
         {
-            var local = part;
-            var rowStyle = _buttonStyle.Clone();
-            if (_smallStyle.Font is not null)
-                rowStyle.Font = _smallStyle.Font;
-
-            var rowColor = SelectedPartId.HasValue && SelectedPartId.Value == local.BodyPartId
-                ? new Color(70, 95, 120)
-                : new Color(30, 40, 55);
-            var rowDrawable = new PrimitiveDrawable(rowColor, 1);
-            rowStyle.Up = rowStyle.Down = rowStyle.Over = rowDrawable;
-            rowStyle.Checked = rowStyle.CheckedOver = rowDrawable;
-
-            var button = new TextButton(local.DisplayName, rowStyle);
-            button.GetLabel().SetAlignment(Align.Left);
-            button.OnClicked += _ =>
-            {
-                SelectedPartId = local.BodyPartId;
-                OnPartSelected?.Invoke(local.BodyPartId);
-                RebuildExpandedList();
-            };
-            _expandListTable.Add(button).Width(315).Left();
-            _expandListTable.Row().SetPadTop(2);
+            var id = kvp.Key;
+            var btn = kvp.Value;
+            var part = snapshot.BodyPartStates.FirstOrDefault(p => p.BodyPartId == id);
+            if (part is null)
+                continue;
+            StyleDigitSegment(snapshot, part, btn);
         }
+    }
+
+    private void StyleDigitSegment(CompactCombatConditionSnapshot snapshot, CompactBodyPartStateSnapshot part, TextButton button)
+    {
+        var border = SelectedPartId.HasValue && SelectedPartId.Value == part.BodyPartId ? 3 : DigitSegmentBorder;
+        var fill = CompactBodySilhouetteMapper.GetRenderColorForPart(snapshot, part);
+        ApplySolidButtonStyle(button, fill, border);
     }
 }

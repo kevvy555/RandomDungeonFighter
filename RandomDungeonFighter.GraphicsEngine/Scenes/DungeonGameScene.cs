@@ -224,6 +224,8 @@ public sealed partial class DungeonGameScene : BaseScene
     private LabelStyle _fontMedStyle;
 
     private AtlasTextButton? _backButton;
+    private Table? _bottomRightHud;
+    private bool _arenaQuitFightButtonAdded;
     private Label? _mapInfoValue;
     private Label? _contoursValue;
     private Label? _maskValue;
@@ -1930,15 +1932,15 @@ public sealed partial class DungeonGameScene : BaseScene
 
         topRight.Add(statusPanel);
 
-        // ===== BOTTOM-RIGHT: Back to Lobby =====
-        var bottomRight = _hudStage.AddElement(new Table());
-        bottomRight.SetFillParent(true);
-        bottomRight.Bottom().Right().Pad(20);
-        bottomRight.SetTouchable(Touchable.ChildrenOnly);
+        // ===== BOTTOM-RIGHT: Back to Lobby (arena adds Quit Fight beside this row) =====
+        _bottomRightHud = _hudStage.AddElement(new Table());
+        _bottomRightHud.SetFillParent(true);
+        _bottomRightHud.Bottom().Right().Pad(20);
+        _bottomRightHud.SetTouchable(Touchable.ChildrenOnly);
 
         _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         _backButton.OnClicked += _ => _backToDungeonGen();
-        bottomRight.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
+        _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
 
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
