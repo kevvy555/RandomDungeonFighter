@@ -3710,33 +3710,40 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Aggregated injury modifiers for the current player character (movement, combat cadence,
+    /// hit accuracy, strength-based damage scaling, and special flags such as
+    /// <see cref="InjurySpecialEffectIds.CannotWalk"/>).
+    /// Returns an all-1.0 / empty set when services or character are unavailable.
+    /// </summary>
+    public StatModifierSet GetPlayerInjuryModifiers()
+    {
+        if (_injuryEffectService is null || _injuryDefService is null)
+            return new StatModifierSet();
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null || character.BodyParts.Count == 0)
+            return new StatModifierSet();
+        return _injuryEffectService.ComputeEffects(character, _injuryDefService);
+    }
+
+    /// <summary>
     /// Gets the speed multiplier from active injury effects (leg wounds etc.).
     /// Returns 1.0 when no injury service is wired or no character is present.
     /// </summary>
     private float GetPlayerInjurySpeedMultiplier()
     {
-        if (_injuryEffectService is null || _injuryDefService is null) return 1f;
-        var character = _characterService?.GetCurrentCharacter();
-        if (character is null || character.BodyParts.Count == 0) return 1f;
-        var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
-        var def = _injuryDefService.GetDefinition(speciesId);
-        var modifiers = _injuryEffectService.ComputeEffects(character, def);
+        var modifiers = GetPlayerInjuryModifiers();
+        if (modifiers.SpecialEffects.Contains(InjurySpecialEffectIds.CannotWalk))
+            return 0f;
         return (float)modifiers.SpeedMultiplier;
     }
 
     /// <summary>
     /// Gets the attack speed multiplier from active injury effects (arm/hand wounds etc.).
-    /// Use for swing recovery, cooldown, or animation duration ? not for raw hit damage.
+    /// Use for swing recovery, cooldown, or animation duration, not for raw hit damage.
     /// Returns 1.0 when no injury service is wired or no character is present.
     /// </summary>
     public float GetPlayerInjuryAttackSpeedMultiplier()
     {
-        if (_injuryEffectService is null || _injuryDefService is null) return 1f;
-        var character = _characterService?.GetCurrentCharacter();
-        if (character is null || character.BodyParts.Count == 0) return 1f;
-        var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
-        var def = _injuryDefService.GetDefinition(speciesId);
-        var modifiers = _injuryEffectService.ComputeEffects(character, def);
-        return (float)modifiers.AttackSpeedMultiplier;
+        return (float)GetPlayerInjuryModifiers().AttackSpeedMultiplier;
     }
 }

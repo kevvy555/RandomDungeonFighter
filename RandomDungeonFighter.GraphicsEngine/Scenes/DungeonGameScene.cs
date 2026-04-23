@@ -420,7 +420,9 @@ public sealed partial class DungeonGameScene : BaseScene
                 baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
                 maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0,
                 combatService: _combatService,
-                attackBuilder: attackBuilder);
+                attackBuilder: attackBuilder,
+                injuryEffectService: injuryEffectService,
+                injuryDefService: injuryDefService);
             _monsterRenderer = new MonsterRenderer();
             _monsterRenderer.OnMonsterAnimationEvent += HandleMonsterAnimationEvent;
         }
@@ -3592,6 +3594,21 @@ public sealed partial class DungeonGameScene : BaseScene
 
     // ── Shared combat methods ───────────────────────────────────────────
 
+    private static CombatAttackResult? ScaleWeaponAttackForInjury(CombatAttackResult? weaponAttack, double strengthMul)
+    {
+        if (weaponAttack is null || strengthMul == 1.0)
+            return weaponAttack;
+        var a = weaponAttack.Attack;
+        var scaledAttack = new AttackDefinition
+        {
+            RawDamage = a.RawDamage * strengthMul,
+            StrikeIntensity = a.StrikeIntensity * strengthMul,
+            WeaponSurfaceHardness = a.WeaponSurfaceHardness,
+            WeaponType = a.WeaponType
+        };
+        return weaponAttack with { Attack = scaledAttack };
+    }
+
     /// <summary>
     /// Applies all pending monster attacks to the player: combat pipeline, sounds,
     /// knockback, floating text, blood splatter.
@@ -3650,6 +3667,8 @@ public sealed partial class DungeonGameScene : BaseScene
                 var hitOutcome = _combatService.ResolveCombat(
                     combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
                 feedbackDamage = hitOutcome.DamageForFeedback;
+                _monsterService!.ApplyInjuryDropEffectsFromHit(
+                    hitOutcome, character, ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel);
                 if (hitOutcome.Severance?.CreatedPlacedObject is not null)
                     ctx.DigState?.PlacedObjects.Add(hitOutcome.Severance.CreatedPlacedObject);
 
@@ -3705,20 +3724,25 @@ public sealed partial class DungeonGameScene : BaseScene
         var character = _characterService.GetCurrentCharacter();
         if (character is null || !character.IsActive) return false;
 
+        var injuryMods = _sessionController.GetPlayerInjuryModifiers();
+
         // W09/W20: Build weapon-based attack for the player via CombatAttackBuilder
         var weaponAttack = _monsterService.BuildCreatureAttack(character);
-        var effectiveDamage = weaponAttack?.Attack.RawDamage ?? damage;
-        if (effectiveDamage <= 0 && weaponAttack is null) return false;
+        var scaledWeaponAttack = ScaleWeaponAttackForInjury(weaponAttack, injuryMods.StrengthMultiplier);
+        var effectiveDamage = scaledWeaponAttack?.Attack.RawDamage ?? (damage * injuryMods.StrengthMultiplier);
+        if (effectiveDamage <= 0 && scaledWeaponAttack is null) return false;
 
         var playerStrength = character.Strength;
         var playerDexterity = character.Dexterity;
         var playerBloodMul = character.BloodStrengthMultiplier;
-        var handlingDemand = weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
+        var handlingDemand = scaledWeaponAttack?.DerivedStats.HandlingDemand ?? weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
 
         var result = _monsterService.TryPlayerAttackMonster(
             ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
             effectiveDamage, playerStrength, playerDexterity,
-            playerBloodMul, handlingDemand, weaponAttack,
+            playerBloodMul, handlingDemand,
+            (float)injuryMods.AccuracyMultiplier, injuryMods.StrengthMultiplier,
+            scaledWeaponAttack,
             ctx.Geometry, ctx.Doors);
         if (result is null) return false;
 

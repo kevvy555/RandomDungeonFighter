@@ -59,7 +59,8 @@ public static class MonsterAI
         Random rng,
         IReadOnlyList<MonsterInstance>? allMonsters = null,
         Func<int, int, bool>? isCorpseBlocking = null,
-        DoorManager? doors = null)
+        DoorManager? doors = null,
+        float injuryAwarenessMultiplier = 1f)
     {
         if (monster.State != MonsterState.Alive)
             return;
@@ -68,11 +69,13 @@ public static class MonsterAI
         if (monster.Tier == SimulationTier.Dormant)
             return;
 
+        var effectiveVisionRange = (float)(monster.VisionRange * injuryAwarenessMultiplier);
+
         // ── 3. Perception update ────────────────────────────────────
         var canSeePlayer = false;
         if (monster.DepthLevel == playerDepthLevel)
         {
-            canSeePlayer = CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+            canSeePlayer = CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                 geometry, absZ, isCorpseBlocking, doors);
         }
 
@@ -106,7 +109,7 @@ public static class MonsterAI
                 {
                     monster.WasRecentlyHit = false;
                     FaceToward(monster, playerX, playerY);
-                    if (CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+                    if (CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                             geometry, absZ, isCorpseBlocking, doors))
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     else
@@ -158,7 +161,7 @@ public static class MonsterAI
                     monster.WasRecentlyHit = false;
                     monster.CurrentPath = null;
                     FaceToward(monster, playerX, playerY);
-                    if (CanSee(monster, playerX, playerY, monster.VisionRange, monster.VisionArcDegrees,
+                    if (CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                             geometry, absZ, isCorpseBlocking, doors))
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     else
@@ -471,7 +474,10 @@ public static class MonsterAI
         IReadOnlyList<MonsterInstance>? allMonsters = null,
         DoorManager? doors = null,
         long absZ = 0,
-        CelestialBodyState? digState = null)
+        CelestialBodyState? digState = null,
+        float injuryMoveSpeedMultiplier = 1f,
+        bool injuryCannotWalk = false,
+        float injuryAttackSpeedMultiplier = 1f)
     {
         if (monster.State != MonsterState.Alive)
             return false;
@@ -525,7 +531,8 @@ public static class MonsterAI
                     {
                         doors.DestroyDoor(doorAtWp.DoorId, digState);
                     }
-                    monster.AttackCooldownRemaining = monster.AttackCooldownDuration;
+                    monster.AttackCooldownRemaining = (float)(monster.AttackCooldownDuration
+                        / Math.Max(injuryAttackSpeedMultiplier, 0.1));
                     monster.StaminaCurrent = Math.Max(0.0, monster.StaminaCurrent - AttackStaminaCost);
                     // Face the door while attacking it
                     var faceDx = nextWp.X - monster.X;
@@ -551,7 +558,7 @@ public static class MonsterAI
                     TurnSpeedRadiansPerSec * 2f * deltaTime);
             }
         }
-        else if (monster.CurrentPath is { } activePath && monster.PathIndex < activePath.Length)
+        else if (!injuryCannotWalk && monster.CurrentPath is { } activePath && monster.PathIndex < activePath.Length)
         {
             var wp = activePath[monster.PathIndex];
             var dx = wp.X - monster.X;
@@ -568,7 +575,8 @@ public static class MonsterAI
                 monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
-                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
+                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier
+                    * injuryMoveSpeedMultiplier * deltaTime;
                 if (monster.Tier == SimulationTier.Reduced)
                     speed *= 0.5f;
 
@@ -588,7 +596,7 @@ public static class MonsterAI
                 isMoving = true;
             }
         }
-        else if (monster.Behavior == AiBehavior.Chase && monster.DepthLevel == playerDepthLevel)
+        else if (!injuryCannotWalk && monster.Behavior == AiBehavior.Chase && monster.DepthLevel == playerDepthLevel)
         {
             // Fallback: steer directly toward the last known target when the A* path
             // is null or already completed. This prevents monsters from freezing between
@@ -604,7 +612,8 @@ public static class MonsterAI
                 monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
-                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
+                var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier
+                    * injuryMoveSpeedMultiplier * deltaTime;
                 if (monster.Tier == SimulationTier.Reduced)
                     speed *= 0.5f;
 
@@ -631,7 +640,8 @@ public static class MonsterAI
                 monster.StaminaCurrent - MovementStaminaDrain * deltaTime);
 
             // Accumulate distance for footstep sound triggering
-            var moveSpeed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier * deltaTime;
+            var moveSpeed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier
+                * injuryMoveSpeedMultiplier * deltaTime;
             if (monster.Tier == SimulationTier.Reduced)
                 moveSpeed *= 0.5f;
             monster.FootstepAccum += moveSpeed;
@@ -676,11 +686,12 @@ public static class MonsterAI
 
                     // Cadence: species-configured delay between player-directed melee attempts.
                     // SwingTimer is only the short weapon animation; do not use it as the sole rate limit.
-                    monster.AttackCooldownRemaining = monster.AttackCooldownDuration;
+                    monster.AttackCooldownRemaining = (float)(monster.AttackCooldownDuration
+                        / Math.Max(injuryAttackSpeedMultiplier, 0.1));
 
-                    // Trigger the visual weapon swing animation
-                    monster.SwingDuration = 0.25f;
-                    monster.SwingTimer = 0.25f;
+                    // Trigger the visual weapon swing animation (short local anim, scales with injury cadence)
+                    monster.SwingDuration = 0.25f / MathF.Max(injuryAttackSpeedMultiplier, 0.1f);
+                    monster.SwingTimer = monster.SwingDuration;
 
                     wantsToAttack = true;
                 }

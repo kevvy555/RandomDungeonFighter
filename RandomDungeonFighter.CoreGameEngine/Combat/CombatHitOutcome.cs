@@ -42,7 +42,7 @@ public sealed class ArmourBreakSnapshot
 /// <summary>
 /// Copy of <see cref="InjuryEffect"/> for outward consumers.
 /// </summary>
-public sealed class InjuryEffectSnapshot
+public sealed class InjuryEffectSnapshot : IInjurySpecialEffectView
 {
     public string AffectedStat { get; init; } = string.Empty;
     public double Multiplier { get; init; }

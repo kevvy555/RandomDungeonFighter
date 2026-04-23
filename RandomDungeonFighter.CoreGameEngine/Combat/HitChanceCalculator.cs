@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -29,16 +30,27 @@ public static class HitChanceCalculator
     /// Weapon's handling demand from <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/>.
     /// Zero or negative means no weapon penalty (unarmed or trivially light weapon).
     /// </param>
+    /// <param name="injuryAccuracyMultiplier">
+    /// Multiplier from <see cref="StatModifierSet.AccuracyMultiplier"/> (1.0 = no injury penalty).
+    /// </param>
+    /// <param name="injuryStrengthMultiplier">
+    /// Multiplier from <see cref="StatModifierSet.StrengthMultiplier"/> applied to effective
+    /// strength for handling checks (1.0 = no injury penalty).
+    /// </param>
     /// <returns>Hit probability in [0.25, 0.95].</returns>
     public static double Compute(
         double attackerStrength,
         double attackerDexterity,
         double defenderDexterity,
         double bloodStrengthMultiplier,
-        double handlingDemand)
+        double handlingDemand,
+        double injuryAccuracyMultiplier = 1.0,
+        double injuryStrengthMultiplier = 1.0)
     {
-        // Effective strength accounts for blood loss
-        var effectiveStrength = attackerStrength * Math.Max(0.0, bloodStrengthMultiplier);
+        // Effective strength accounts for blood loss and limb injuries (grip / control).
+        var effectiveStrength = attackerStrength
+            * Math.Max(0.0, bloodStrengthMultiplier)
+            * Math.Max(0.0, injuryStrengthMultiplier);
 
         // Handling penalty: if weapon is too heavy for effective strength, reduce accuracy.
         // handlingRatio >= 1.0 -> no penalty (weapon is manageable).
@@ -51,7 +63,9 @@ public static class HitChanceCalculator
         }
 
         var dexAdvantage = attackerDexterity - defenderDexterity;
-        var rawChance = (BaseHitChance + dexAdvantage * DexModifierPerPoint) * handlingPenalty;
+        var rawChance = (BaseHitChance + dexAdvantage * DexModifierPerPoint)
+            * handlingPenalty
+            * Math.Max(0.0, injuryAccuracyMultiplier);
 
         return Math.Clamp(rawChance, MinHitChance, MaxHitChance);
     }

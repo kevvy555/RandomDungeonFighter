@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -39,6 +40,8 @@ public sealed class MonsterService
     private readonly BleedService _bleedService = new();
     private readonly CombatService? _combatService;
     private readonly CombatAttackBuilder? _attackBuilder;
+    private readonly InjuryEffectService? _injuryEffectService;
+    private readonly IInjuryEffectDefinitionService? _injuryDefService;
 
     // Per-monster AI timers (indexed by position in _monsters list — rebuilt on spawn)
     private readonly List<float> _repathTimers = [];
@@ -78,7 +81,9 @@ public sealed class MonsterService
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0,
         CombatService? combatService = null,
-        CombatAttackBuilder? attackBuilder = null)
+        CombatAttackBuilder? attackBuilder = null,
+        InjuryEffectService? injuryEffectService = null,
+        IInjuryEffectDefinitionService? injuryDefService = null)
     {
         _defs = defs;
         _itemStorage = itemStorage;
@@ -86,6 +91,8 @@ public sealed class MonsterService
         _speciesStore = speciesStore;
         _combatService = combatService;
         _attackBuilder = attackBuilder;
+        _injuryEffectService = injuryEffectService;
+        _injuryDefService = injuryDefService;
         _spawner = new MonsterSpawner(speciesStore, defs, seed, itemStorage, equipService,
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
@@ -126,6 +133,28 @@ public sealed class MonsterService
     /// (e.g. severed limbs). Set from <see cref="CelestialBodyState.PlacedObjects"/> at session start.
     /// </summary>
     public IList<PlacedObject>? PlacedObjectSink { get; set; }
+
+    private StatModifierSet GetCreatureInjuryModifiers(CreatureEntity creature)
+    {
+        if (_injuryEffectService is null || _injuryDefService is null || creature.BodyParts.Count == 0)
+            return new StatModifierSet();
+        return _injuryEffectService.ComputeEffects(creature, _injuryDefService);
+    }
+
+    /// <summary>
+    /// Applies reactive injury special effects (e.g. forced weapon drop) from a combat outcome.
+    /// </summary>
+    public void ApplyInjuryDropEffectsFromHit(CombatHitOutcome outcome, CreatureEntity victim, float atX, float atY, int depthLevel)
+    {
+        InjuryReactiveEffects.TryApplyDropHeldFromOutcome(
+            outcome.InjuryEffectsTriggered,
+            victim,
+            _droppedItems,
+            atX,
+            atY,
+            depthLevel,
+            string.IsNullOrEmpty(victim.SpeciesId) ? "generic" : victim.SpeciesId);
+    }
 
     /// <summary>
     /// Spawns initial monsters for a dungeon level using the budget system.
@@ -243,9 +272,14 @@ public sealed class MonsterService
             var m = _monsters[i];
             if (m.State != MonsterState.Alive) continue;
 
+            var injuryMods = GetCreatureInjuryModifiers(m);
+            var cannotWalk = injuryMods.SpecialEffects.Contains(InjurySpecialEffectIds.CannotWalk);
             var wantsAttack = MonsterAI.UpdateMovement(
                 m, playerX, playerY, playerDepthLevel,
-                deltaTime, _monsters, doors, absZ, digState);
+                deltaTime, _monsters, doors, absZ, digState,
+                injuryMoveSpeedMultiplier: (float)injuryMods.SpeedMultiplier,
+                injuryCannotWalk: cannotWalk,
+                injuryAttackSpeedMultiplier: (float)injuryMods.AttackSpeedMultiplier);
 
             if (wantsAttack)
             {
@@ -253,7 +287,8 @@ public sealed class MonsterService
                 var handlingDemand = GetWeaponHandlingDemand(m);
                 var monsterHitChance = HitChanceCalculator.Compute(
                     m.Strength, m.Dexterity, playerDexterity,
-                    m.BloodStrengthMultiplier, handlingDemand);
+                    m.BloodStrengthMultiplier, handlingDemand,
+                    injuryMods.AccuracyMultiplier, injuryMods.StrengthMultiplier);
                 if (s_combatRng.NextDouble() <= monsterHitChance)
                     attackers.Add(m);
             }
@@ -291,11 +326,13 @@ public sealed class MonsterService
                 var repathTimer = _repathTimers[i];
                 var wanderTimer = _wanderTimers[i];
 
+                var injForAi = GetCreatureInjuryModifiers(m);
                 MonsterAI.UpdateDecisions(
                     m, playerX, playerY, playerDepthLevel,
                     aiDelta, geometry, absZ,
                     ref repathTimer, ref wanderTimer, _rng,
-                    _monsters, isCorpseBlocking, doors);
+                    _monsters, isCorpseBlocking, doors,
+                    injuryAwarenessMultiplier: (float)injForAi.AwarenessMultiplier);
 
                 _repathTimers[i] = repathTimer;
                 _wanderTimers[i] = wanderTimer;
@@ -547,7 +584,9 @@ public sealed class MonsterService
         float playerX, float playerY, int playerDepthLevel,
         double damage, double attackerStrength, double attackerDexterity,
         double attackerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
-        CombatAttackResult? prebuiltAttack = null, float meleeRange = 2.0f)
+        CombatAttackResult? prebuiltAttack = null, float meleeRange = 2.0f,
+        float attackerInjuryAccuracyMultiplier = 1f,
+        double attackerInjuryStrengthMultiplier = 1.0)
     {
         MonsterInstance? best = null;
         float bestDistSq = meleeRange * meleeRange;
@@ -572,10 +611,11 @@ public sealed class MonsterService
         if (best is null)
             return null;
 
-        // Hit/miss roll (W09): includes HandlingDemand and BloodStrengthMultiplier
+        // Hit/miss roll (W09): includes HandlingDemand, blood, and injury accuracy/strength.
         var hitChance = HitChanceCalculator.Compute(
             attackerStrength, attackerDexterity, best.Dexterity,
-            attackerBloodStrengthMul, weaponHandlingDemand);
+            attackerBloodStrengthMul, weaponHandlingDemand,
+            attackerInjuryAccuracyMultiplier, attackerInjuryStrengthMultiplier);
         if (s_combatRng.NextDouble() > hitChance)
             return (best, 0.0); // miss -- still return monster for "miss" feedback
 
@@ -601,6 +641,8 @@ public sealed class MonsterService
             var contactPart = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.ContactPartId : null;
             var outcome = _combatService.ResolveCombat(
                 target, source, speciesDef, weaponId, contactPart);
+
+            ApplyInjuryDropEffectsFromHit(outcome, best, best.X, best.Y, best.DepthLevel);
 
             // Sync State from IsDead — the pipeline sets IsDead on the CreatureEntity
             // but the monster loop transitions on MonsterState.Dead
@@ -1010,6 +1052,8 @@ public sealed class MonsterService
         int depthLevel, double damage,
         double playerStrength, double playerDexterity,
         double playerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
+        float playerInjuryAccuracyMultiplier = 1f,
+        double playerInjuryStrengthMultiplier = 1.0,
         CombatAttackResult? prebuiltAttack = null,
         VoxelGeometryState? geometry = null, DoorManager? doors = null)
     {
@@ -1021,7 +1065,8 @@ public sealed class MonsterService
 
         var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage,
             playerStrength, playerDexterity, playerBloodStrengthMul, weaponHandlingDemand,
-            prebuiltAttack, meleeRange);
+            prebuiltAttack, meleeRange,
+            playerInjuryAccuracyMultiplier, playerInjuryStrengthMultiplier);
         if (hit is null) return null;
 
         var (monster, dealt) = hit.Value;
@@ -1263,24 +1308,25 @@ public sealed class MonsterService
     /// </summary>
     public double ComputeAttackDamage(MonsterInstance attacker, MiningDamageService? combatDamage)
     {
+        var injury = GetCreatureInjuryModifiers(attacker);
         double raw;
         if (combatDamage is null || _itemStorage is null)
         {
-            raw = attacker.BaseDamage;
+            raw = attacker.BaseDamage * injury.StrengthMultiplier;
         }
         else
         {
             var weaponId = attacker.MainHandItemId;
             if (!weaponId.HasValue)
             {
-                raw = attacker.BaseDamage;
+                raw = attacker.BaseDamage * injury.StrengthMultiplier;
             }
             else
             {
                 var weapon = _itemStorage.GetItem(weaponId.Value);
                 raw = weapon is not null
-                    ? combatDamage.ComputeSwingDamage(weapon, attacker)
-                    : attacker.BaseDamage;
+                    ? combatDamage.ComputeSwingDamage(weapon, attacker, injury.StrengthMultiplier)
+                    : attacker.BaseDamage * injury.StrengthMultiplier;
             }
         }
 

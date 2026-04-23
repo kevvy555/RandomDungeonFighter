@@ -116,7 +116,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder);
+            var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder, request.InjuryStrengthMultiplier);
 
             // Scale damage by blood loss — at 50% blood, deal 50% damage
             rawDamage *= wielder.BloodStrengthMultiplier;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -42,6 +43,17 @@ public sealed class InjuryEffectService
         CheckAllEyesLost(creature, modifiers);
 
         return modifiers;
+    }
+
+    /// <summary>
+    /// Resolves the species definition from <paramref name="definitionService"/> then delegates to
+    /// <see cref="ComputeEffects(CreatureEntity, InjuryEffectDefinition?)"/>.
+    /// </summary>
+    public StatModifierSet ComputeEffects(CreatureEntity creature, IInjuryEffectDefinitionService definitionService)
+    {
+        ArgumentNullException.ThrowIfNull(definitionService);
+        var speciesId = string.IsNullOrEmpty(creature.SpeciesId) ? "generic" : creature.SpeciesId;
+        return ComputeEffects(creature, definitionService.GetDefinition(speciesId));
     }
 
     /// <summary>

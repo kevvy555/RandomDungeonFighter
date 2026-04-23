@@ -61,11 +61,12 @@ public sealed class MiningDamageService
     /// Computes how much damage a single mining swing deals, based on the
     /// wielded weapon's derived stats and the character's strength.
     /// </summary>
-    public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder)
+    /// <param name="injuryStrengthMultiplier">Injury strength multiplier (1.0 = uninjured).</param>
+    public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder, double injuryStrengthMultiplier = 1.0)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
-        // Strength multiplier: linear scale where 10 str = 1.0x
-        var strengthMul = Math.Max(0.1, wielder.Strength / 10.0);
+        // Strength multiplier: linear scale where 10 str = 1.0x; injuries scale effective strength.
+        var strengthMul = Math.Max(0.1, wielder.Strength / 10.0 * Math.Max(0.0, injuryStrengthMultiplier));
         return Math.Max(0.1, stats.DamagePotential * strengthMul);
     }
 

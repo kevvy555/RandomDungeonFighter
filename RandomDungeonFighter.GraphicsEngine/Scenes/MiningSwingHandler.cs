@@ -246,7 +246,8 @@ internal sealed class MiningSwingHandler
         }
 
         var wielder = character;
-        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder, injStr);
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
         System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
         return (damage, interval, true);
@@ -278,7 +279,8 @@ internal sealed class MiningSwingHandler
             return new SwingContext { HasWeapon = false, Interval = 0.15f };
 
         var wielder = character;
-        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder, injStr);
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
         // Injury: slower attack rate (longer interval), not less damage
         var injAtk = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
@@ -307,12 +309,14 @@ internal sealed class MiningSwingHandler
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
         var hardness = _combatDamage?.GetOreHardness(materialId) ?? 1.0;
 
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
         var request = new MiningSwingRequest(
             ctx.Wielder,
             ctx.Weapon,
             materialId,
             hardness,
-            Tick: Environment.TickCount64);
+            Tick: Environment.TickCount64,
+            InjuryStrengthMultiplier: injStr);
 
         var swingResult = _combatOrchestrator.ExecuteSwing(request);
 

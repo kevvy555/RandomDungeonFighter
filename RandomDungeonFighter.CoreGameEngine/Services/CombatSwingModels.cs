@@ -16,7 +16,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         ItemInstance Weapon,
         DefinitionId TargetMaterialId,
         double TargetHardness,
-        long Tick);
+        long Tick,
+        double InjuryStrengthMultiplier = 1.0);
 
     /// <summary>
     /// Reason a mining swing was blocked before resolution.

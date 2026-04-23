@@ -5,7 +5,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 /// Produced by <see cref="InjuryEffectService.ComputeEffects"/> and consumed
 /// by the combat pipeline's InjuryEffectStep.
 /// </summary>
-public sealed class InjuryEffect
+public sealed class InjuryEffect : IInjurySpecialEffectView
 {
     /// <summary>
     /// The stat being modified (e.g. "Speed", "Strength", "Accuracy", "Awareness", "AttackSpeed").
