@@ -128,27 +128,11 @@ internal static class CompactBodySilhouetteMapper
         }
         else if (part.HasArmour)
         {
-            baseColor = part.ArmourState switch
-            {
-                CompactArmourState.Intact => new Color(65, 65, 70),
-                CompactArmourState.Damaged => new Color(95, 95, 105),
-                CompactArmourState.Broken => new Color(135, 135, 145),
-                CompactArmourState.Destroyed => new Color(70, 70, 75),
-                _ => new Color(70, 70, 75)
-            };
+            baseColor = BaseColorForArmourState(part.ArmourState);
         }
         else
         {
-            baseColor = part.WorstVisibleWoundState switch
-            {
-                CompactBodyPartVisibleState.Healthy => new Color(210, 175, 145),
-                CompactBodyPartVisibleState.Scratch => new Color(185, 115, 115),
-                CompactBodyPartVisibleState.Cut => new Color(165, 70, 70),
-                CompactBodyPartVisibleState.DeepWound => new Color(125, 35, 35),
-                CompactBodyPartVisibleState.Severed => new Color(30, 30, 30, 220),
-                CompactBodyPartVisibleState.Missing => new Color(20, 20, 20, 180),
-                _ => new Color(210, 175, 145)
-            };
+            baseColor = BaseColorForWoundState(part.WorstVisibleWoundState);
         }
 
         if (part.WasRecentlyHit)
@@ -170,4 +154,29 @@ internal static class CompactBodySilhouetteMapper
             (byte)(a.B * inv + b.B * t),
             (byte)(a.A * inv + b.A * t));
     }
+
+    /// <summary>Base tint for bare skin / no armour (legend and <see cref="GetRenderColorForPart"/>).</summary>
+    internal static Color BaseColorForWoundState(CompactBodyPartVisibleState state) =>
+        state switch
+        {
+            CompactBodyPartVisibleState.Healthy => new Color(210, 175, 145),
+            CompactBodyPartVisibleState.Scratch => new Color(185, 115, 115),
+            CompactBodyPartVisibleState.Cut => new Color(165, 70, 70),
+            CompactBodyPartVisibleState.DeepWound => new Color(125, 35, 35),
+            CompactBodyPartVisibleState.Severed => new Color(30, 30, 30, 220),
+            CompactBodyPartVisibleState.Missing => new Color(20, 20, 20, 180),
+            _ => new Color(210, 175, 145)
+        };
+
+    /// <summary>Base tint when the part wears armour (legend and <see cref="GetRenderColorForPart"/>).</summary>
+    internal static Color BaseColorForArmourState(CompactArmourState state) =>
+        state switch
+        {
+            CompactArmourState.Intact => new Color(65, 65, 70),
+            CompactArmourState.Damaged => new Color(95, 95, 105),
+            CompactArmourState.Broken => new Color(135, 135, 145),
+            CompactArmourState.Destroyed => new Color(70, 70, 75),
+            CompactArmourState.Absent => new Color(55, 55, 62),
+            _ => new Color(70, 70, 75)
+        };
 }

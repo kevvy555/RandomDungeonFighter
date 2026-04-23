@@ -121,6 +121,8 @@ internal sealed class CompactCombatConditionPanel
         _combatPanelScroll = panelScroll;
         _root.Add(panelScroll).Width(370).Height(panelViewportHeight).Top().Left();
         _root.SetVisible(true);
+
+        _bodySilhouetteView?.RegisterLegendTooltips(stage);
     }
 
     /// <summary>

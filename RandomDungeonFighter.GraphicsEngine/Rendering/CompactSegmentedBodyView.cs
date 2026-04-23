@@ -13,7 +13,7 @@ internal sealed class CompactSegmentedBodyView
 {
     /// <summary>Total outer height of the padded silhouette panel (must match <see cref="Build"/> layout).</summary>
     public const float PreferredSilhouettePanelHeight =
-        8f + 8f + 54f + 2f + (38f + 2f + 44f + 2f + 46f + 2f + 32f) + 2f + 52f + 2f + 58f + 2f + 30f;
+        8f + 8f + 54f + 2f + (38f + 2f + 44f + 2f + 46f + 2f + 32f) + 2f + 52f + 2f + 58f + 2f + 30f + 6f + 11f;
 
     private readonly TextButtonStyle _buttonStyle;
     private readonly LabelStyle _smallStyle;
@@ -28,6 +28,8 @@ internal sealed class CompactSegmentedBodyView
     private Table? _rightFootStrip;
     private CompactCombatConditionSnapshot? _lastSnapshot;
     private string _digitStripSignature = string.Empty;
+    private readonly List<(Element element, string text)> _legendTooltipTargets = new();
+    private bool _legendsRegistered;
 
     public Action<EntityId>? OnPartSelected { get; set; }
     public EntityId? SelectedPartId { get; set; }
@@ -51,10 +53,27 @@ internal sealed class CompactSegmentedBodyView
         AddHeadRow(silhouettePanel);
         AddUpperBodyThreeColumn(silhouettePanel);
         AddLegRows(silhouettePanel);
+        AddLegendRow(silhouettePanel);
 
         _root.Add(silhouettePanel).Left();
 
         return _root;
+    }
+
+    /// <summary>Registers Nez text tooltips for legend swatches (call once after this view is on a <see cref="Stage"/>).</summary>
+    public void RegisterLegendTooltips(Stage stage)
+    {
+        if (_legendsRegistered || _legendTooltipTargets.Count == 0)
+            return;
+
+        var ttStyle = new TextTooltipStyle(_smallStyle, new PrimitiveDrawable(new Color(5, 10, 20, 245)));
+        foreach (var (element, text) in _legendTooltipTargets)
+        {
+            var tt = new TextTooltip(text, element, ttStyle).SetInstant(true);
+            stage.AddElement(tt);
+        }
+
+        _legendsRegistered = true;
     }
 
     public void Update(CompactCombatConditionSnapshot snapshot)
@@ -183,6 +202,73 @@ internal sealed class CompactSegmentedBodyView
         footRow.Add(footPair);
         footRow.Add(new Label(" ", _smallStyle)).Width(legSidePad);
         target.Add(footRow).SetColspan(3).Left();
+    }
+
+    private void AddLegendRow(Table silhouettePanel)
+    {
+        const float swatch = 11f;
+        const float gap = 3f;
+
+        var left = new Table();
+        var right = new Table();
+
+        void TrackWound(CompactBodyPartVisibleState state, string tooltip)
+        {
+            var btn = CreateLegendSwatch(CompactBodySilhouetteMapper.BaseColorForWoundState(state), swatch);
+            left.Add(btn);
+            _legendTooltipTargets.Add((btn, tooltip));
+        }
+
+        void TrackArmour(CompactArmourState state, string tooltip)
+        {
+            var btn = CreateLegendSwatch(CompactBodySilhouetteMapper.BaseColorForArmourState(state), swatch);
+            right.Add(btn);
+            _legendTooltipTargets.Add((btn, tooltip));
+        }
+
+        left.Bottom().Left();
+        left.Defaults().Size(swatch, swatch).SetPadRight(gap).Bottom();
+        TrackWound(CompactBodyPartVisibleState.Healthy, "Body: healthy skin (no wound)");
+        TrackWound(CompactBodyPartVisibleState.Scratch, "Body: scratch");
+        TrackWound(CompactBodyPartVisibleState.Cut, "Body: cut");
+        TrackWound(CompactBodyPartVisibleState.DeepWound, "Body: deep wound");
+        TrackWound(CompactBodyPartVisibleState.Severed, "Body: severed");
+        TrackWound(CompactBodyPartVisibleState.Missing, "Body: missing");
+
+        right.Bottom().Right();
+        right.Defaults().Size(swatch, swatch).SetPadLeft(gap).Bottom();
+        TrackArmour(CompactArmourState.Intact, "Armour: intact");
+        TrackArmour(CompactArmourState.Damaged, "Armour: damaged");
+        TrackArmour(CompactArmourState.Broken, "Armour: broken");
+        TrackArmour(CompactArmourState.Destroyed, "Armour: destroyed");
+        TrackArmour(CompactArmourState.Absent, "Armour: absent");
+
+        var legendRow = new Table();
+        legendRow.Add(left).Left().Bottom();
+        legendRow.Add().SetExpandX().SetFillX();
+        legendRow.Add(right).Right().Bottom();
+
+        silhouettePanel.Row().SetPadTop(6);
+        silhouettePanel.Add(legendRow).SetColspan(3).SetFillX().Bottom().Left();
+    }
+
+    private TextButton CreateLegendSwatch(Color fill, float size)
+    {
+        var style = _buttonStyle.Clone();
+        if (_smallStyle.Font is not null)
+            style.Font = _smallStyle.Font;
+
+        var drawable = new PrimitiveDrawable(fill, 1)
+        {
+            MinWidth = size,
+            MinHeight = size
+        };
+        style.Up = style.Down = style.Over = drawable;
+        style.Checked = style.CheckedOver = drawable;
+
+        var button = new TextButton(" ", style);
+        button.GetLabel().SetText(" ");
+        return button;
     }
 
     private TextButton CreateRegionButton(CompactBodyRegion region)
