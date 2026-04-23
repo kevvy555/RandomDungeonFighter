@@ -13,10 +13,13 @@ internal sealed class SwingAnimState
     public const float Duration = 0.25f;
     public const float ArcDeg = 90f;
 
-    public void Activate()
+    public void Activate() => Activate(Duration);
+
+    /// <param name="durationSeconds">Visible swing length; use longer when injury slows attack rate.</param>
+    public void Activate(float durationSeconds)
     {
         IsActive = true;
-        Timer = Duration;
+        Timer = durationSeconds;
     }
 
     public void Tick(float deltaTime)

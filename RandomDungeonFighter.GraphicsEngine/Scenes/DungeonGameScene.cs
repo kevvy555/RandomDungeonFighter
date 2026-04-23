@@ -256,6 +256,10 @@ public sealed partial class DungeonGameScene : BaseScene
     private ItemPickupHandler? _pickupHandler;
     private Rendering.DungeonTileRenderer? _tileRenderer;
     private readonly SwingAnimState _swingAnim = new();
+    /// <summary>Countdown after a free-roam melee click; must hit 0 before the next player melee (matches mining cadence intent).</summary>
+    private float _playerMeleeRecoveryRemaining;
+    /// <summary>Base seconds between free-roam melee attempts at injury attack speed 1.0; injury slows by lengthening recovery.</summary>
+    private const float PlayerMeleeBaseRecoverySeconds = 0.35f;
     private readonly List<DroppedPart> _droppedParts = new();
     private readonly List<DroppedLimb> _droppedLimbs = new();
 
@@ -593,6 +597,12 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Update weapon swing animation
         _swingAnim.Tick(Time.DeltaTime);
+        if (_playerMeleeRecoveryRemaining > 0f)
+        {
+            _playerMeleeRecoveryRemaining -= Time.DeltaTime;
+            if (_playerMeleeRecoveryRemaining < 0f)
+                _playerMeleeRecoveryRemaining = 0f;
+        }
         var doorClickedThisFrame = false;
         if (!popupOpen && _sessionController.IsUndergroundMode)
         {
@@ -639,23 +649,7 @@ public sealed partial class DungeonGameScene : BaseScene
         else if (!popupOpen && mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
         {
             if (!IsMouseOverHud())
-            {
-                var damage = (_characterService.GetCurrentCharacter()?.BaseDamage ?? 10f)
-                    * _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
-
-                _soundService?.Play(GameSoundId.PlayerSwing);
-
-                if (_hoverTile is { } target)
-                    _sessionController.TryAttackAt(target.X, target.Y, damage);
-                else
-                    _sessionController.TryAttack(damage);
-
-                if (!TryPlayerAttackMonster(damage) && !TryPlayerAttackCorpse(damage))
-                    _soundService?.Play(GameSoundId.WeaponMiss);
-
-                _swingAnim.Activate();
-                _playerLimbRenderer?.PlaySwing();
-            }
+                ProcessFreeRoamPlayerMelee();
         }
 
         // Right-click: pick up dropped parts, weapons, limbs, or loot keys from corpses
@@ -3426,6 +3420,41 @@ public sealed partial class DungeonGameScene : BaseScene
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Free-roam left-click melee (not underground/surface dig mode): enforces recovery time,
+    /// stamina, and uses injury attack speed for cadence and swing length only — not damage.
+    /// </summary>
+    private void ProcessFreeRoamPlayerMelee()
+    {
+        if (_playerMeleeRecoveryRemaining > 0f)
+            return;
+        if (!_sessionController.TryConsumeStaminaForPlayerMelee())
+        {
+            _floatingTextMgr.Spawn("Too exhausted!",
+                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
+            return;
+        }
+
+        var character = _characterService.GetCurrentCharacter();
+        var damage = (float)(character?.BaseDamage ?? 10f);
+        var atkSpd = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
+        _playerMeleeRecoveryRemaining = PlayerMeleeBaseRecoverySeconds / MathF.Max(atkSpd, 0.1f);
+
+        _soundService?.Play(GameSoundId.PlayerSwing);
+
+        if (_hoverTile is { } target)
+            _sessionController.TryAttackAt(target.X, target.Y, damage);
+        else
+            _sessionController.TryAttack(damage);
+
+        if (!TryPlayerAttackMonster(damage) && !TryPlayerAttackCorpse(damage))
+            _soundService?.Play(GameSoundId.WeaponMiss);
+
+        var swingVis = SwingAnimState.Duration / MathF.Max(atkSpd, 0.1f);
+        _swingAnim.Activate(swingVis);
+        _playerLimbRenderer?.PlaySwing();
     }
 
     /// <summary>

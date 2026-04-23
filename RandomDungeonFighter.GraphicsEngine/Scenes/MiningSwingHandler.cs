@@ -280,6 +280,10 @@ internal sealed class MiningSwingHandler
         var wielder = character;
         var damage = _combatDamage.ComputeSwingDamage(weapon, wielder);
         var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
+        // Injury: slower attack rate (longer interval), not less damage
+        var injAtk = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
+        interval = interval / MathF.Max(injAtk, 0.1f);
+        interval = MathF.Max(0.08f, MathF.Min(interval, 1.5f));
 
         return new SwingContext
         {
@@ -329,7 +333,8 @@ internal sealed class MiningSwingHandler
             return (0, oreRes);
         }
 
-        _swingAnim.Activate();
+        var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        _swingAnim.Activate(vis);
 
         if (swingResult.WeaponBroken)
         {
