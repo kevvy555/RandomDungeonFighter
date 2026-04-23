@@ -903,6 +903,13 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_input.WasPressed(InputAction.ToggleInventory))
             _inventoryPopup?.Toggle();
 
+        var combatPanelBlocked = _inventoryPopup?.IsVisible ?? false;
+        if (!combatPanelBlocked && _input.WasPressed(InputAction.ToggleCombatConditionPanel))
+        {
+            var next = !(_compactCombatConditionPanel?.IsHudVisible ?? false);
+            _compactCombatConditionPanel?.SetHudVisible(next);
+        }
+
         if (_input.WasPressed(InputAction.OpenCrafting))
         {
             var digState = _sessionController.CurrentDigState;
@@ -2733,6 +2740,9 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_compactCombatConditionPanel is null || _compactConditionSnapshotBuilder is null)
             return;
 
+        if (!_compactCombatConditionPanel.IsHudVisible)
+            return;
+
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
             return;
@@ -3254,6 +3264,45 @@ public sealed partial class DungeonGameScene : BaseScene
 
 
     /// <summary>
+    /// Per-frame wound bleed drain and optional blood trail (shared by dungeon and arena combat).
+    /// </summary>
+    /// <returns><see langword="true"/> when death was handled and the caller should stop its monster update path.</returns>
+    private bool TickPlayerBleed(float deltaTime, float playerAbsX, float playerAbsY, int depthLevel, int currentDungeonIndex)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || character.IsDead || !character.IsActive || character.BodyParts.Count == 0)
+            return false;
+
+        var bleedResult = _playerBleedService.Update(character, deltaTime);
+        if (bleedResult.DeathOccurred)
+        {
+            if (ArenaInterceptDeath())
+                return true;
+
+            _ = _characterService.SaveCurrentCharacterAsync();
+            _characterService.SetCurrentCharacterLocal(null);
+            Core.Scene = new GameOverScene(_backToDungeonGen);
+            return true;
+        }
+
+        _playerBleedTrailAccumulator += deltaTime;
+        if (_playerBleedTrailAccumulator >= 0.25f)
+        {
+            _playerBleedTrailAccumulator = 0f;
+            var playerBleedRate = character.TotalBleedRate;
+            if (playerBleedRate > 0.0 && _monsterService is not null)
+            {
+                var trailIntensity = System.Math.Clamp((int)(playerBleedRate * 40.0), 2, 10);
+                _monsterService.AddBloodSplatter(
+                    playerAbsX, playerAbsY, depthLevel, currentDungeonIndex,
+                    trailIntensity, character.Blood.BloodColorPacked);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Spawns monsters for the current depth level (once) and ticks the monster AI.
     /// Applies attack damage from monsters to the player character and checks for death.
     /// </summary>
@@ -3412,40 +3461,8 @@ public sealed partial class DungeonGameScene : BaseScene
         ApplyMonsterAttacksToPlayer(attackers, dungeonCtx,
             getSurfaceHardness: m => m.SurfaceHardness);
 
-        // Per-frame player bleed tick: drain blood from wounded body parts (Phase 6.8)
-        {
-            var character = _characterService.GetCurrentCharacter();
-            if (character is not null && !character.IsDead && character.IsActive && character.BodyParts.Count > 0)
-            {
-                var bleedResult = _playerBleedService.Update(character, deltaTime);
-                if (bleedResult.DeathOccurred)
-                {
-                    // Arena mode: show fight-again overlay instead of GameOverScene
-                    if (ArenaInterceptDeath())
-                        return;
-
-                    _ = _characterService.SaveCurrentCharacterAsync();
-                    _characterService.SetCurrentCharacterLocal(null);
-                    Core.Scene = new GameOverScene(_backToDungeonGen);
-                    return;
-                }
-
-                // Player bleeding trail: drip blood at player position when wounded
-                _playerBleedTrailAccumulator += deltaTime;
-                if (_playerBleedTrailAccumulator >= 0.25f)
-                {
-                    _playerBleedTrailAccumulator = 0f;
-                    var playerBleedRate = character.TotalBleedRate;
-                    if (playerBleedRate > 0.0 && _monsterService is not null)
-                    {
-                        var trailIntensity = System.Math.Clamp((int)(playerBleedRate * 40.0), 2, 10);
-                        _monsterService.AddBloodSplatter(
-                            (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex,
-                            trailIntensity, character.Blood.BloodColorPacked);
-                    }
-                }
-            }
-        }
+        if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex))
+            return;
 
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);

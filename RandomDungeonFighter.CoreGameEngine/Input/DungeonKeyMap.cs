@@ -39,6 +39,7 @@ public sealed class DungeonKeyMap : IKeyMap
 
             // Gameplay
             [InputAction.ToggleInventory] = [GameKey.I],
+            [InputAction.ToggleCombatConditionPanel] = [GameKey.B],
             [InputAction.OpenCrafting]    = [GameKey.O],
             [InputAction.OpenMenu]        = [GameKey.Escape],
             [InputAction.CycleEntryNext]  = [GameKey.R],

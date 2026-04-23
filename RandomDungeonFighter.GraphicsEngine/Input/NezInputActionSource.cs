@@ -22,6 +22,7 @@ public sealed class NezInputActionSource : IInputActionSource
     {
         // Letters
         [GameKey.A] = Keys.A,
+        [GameKey.B] = Keys.B,
         [GameKey.D] = Keys.D,
         [GameKey.E] = Keys.E,
         [GameKey.F] = Keys.F,

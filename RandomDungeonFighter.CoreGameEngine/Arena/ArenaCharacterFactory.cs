@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -291,70 +292,67 @@ public sealed class ArenaCharacterFactory
             if (!_defs.TryGetPart(defId, out var partDef))
                 continue;
 
-            // Find matching body part on the creature
-            BodyPartComponent? targetPart = null;
-            foreach (var bp in creature.BodyParts)
-            {
-                if (bp.PartType == bodyPartType && !bp.IsSevered && bp.ParentBodyPartId is null)
-                {
-                    targetPart = bp;
-                    break;
-                }
-            }
+            // All external instances of this slot (e.g. left + right UpperArm), not just the first in the flat list.
+            var targetParts = creature.BodyParts
+                .Where(bp => bp.PartType == bodyPartType && !bp.IsSevered && bp.ParentBodyPartId is null)
+                .ToList();
 
-            if (targetPart is null)
+            if (targetParts.Count == 0)
                 continue;
 
-            // Equip each enabled layer (innermost first)
-            foreach (var (matId, layerLabel) in layers)
+            foreach (var targetPart in targetParts)
             {
-                var matDefId = new DefinitionId(matId);
-                if (!_defs.TryGetMaterial(matDefId, out _))
-                    continue;
+                // Equip each enabled layer (innermost first) on this body instance
+                foreach (var (matId, layerLabel) in layers)
+                {
+                    var matDefId = new DefinitionId(matId);
+                    if (!_defs.TryGetMaterial(matDefId, out _))
+                        continue;
 
-                var mq = 50 + rng.Next(51);
+                    var mq = 50 + rng.Next(51);
 
-                var rootPartId = EntityId.New();
-                var rootPart = new ItemPartComponent(
-                    rootPartId,
-                    defId,
-                    matDefId,
-                    mq,
-                    aq: 50,
-                    Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
-                    new DurabilityState(1.0),
-                    new InstabilityState(0),
-                    width: partDef.DefaultWidth,
-                    height: partDef.DefaultHeight,
-                    depth: partDef.DefaultDepth);
+                    var rootPartId = EntityId.New();
+                    var rootPart = new ItemPartComponent(
+                        rootPartId,
+                        defId,
+                        matDefId,
+                        mq,
+                        aq: 50,
+                        Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
+                        new DurabilityState(1.0),
+                        new InstabilityState(0),
+                        width: partDef.DefaultWidth,
+                        height: partDef.DefaultHeight,
+                        depth: partDef.DefaultDepth);
 
-                var itemId = EntityId.New();
-                var armourItem = new ItemInstance(
-                    new SchemaVersion(1),
-                    _defs.DefinitionVersion,
-                    itemId,
-                    rootPartId);
+                    var itemId = EntityId.New();
+                    var armourItem = new ItemInstance(
+                        new SchemaVersion(1),
+                        _defs.DefinitionVersion,
+                        itemId,
+                        rootPartId);
 
-                armourItem.Parts[rootPartId] = rootPart;
-                armourItem.OwnerCharacterId = creature.Id;
-                armourItem.LifecycleState = ItemLifecycleState.Finalized;
-                armourItem.IsWearable = true;
-                armourItem.Name = $"{partDef.DisplayName} ({layerLabel})";
+                    armourItem.Parts[rootPartId] = rootPart;
+                    armourItem.OwnerCharacterId = creature.Id;
+                    armourItem.LifecycleState = ItemLifecycleState.Finalized;
+                    armourItem.IsWearable = true;
+                    armourItem.Name = $"{partDef.DisplayName} ({layerLabel})";
 
-                _itemStorage.StoreItem(armourItem);
+                    _itemStorage.StoreItem(armourItem);
 
-                var materialCategory = ResolveMaterialCategory(armourItem);
-                var result = _equipService.Equip(
-                    targetPart,
-                    armourItem.ItemId,
-                    armourItem.RootPartId,
-                    materialCategory,
-                    wearCaps);
+                    var materialCategory = ResolveMaterialCategory(armourItem);
+                    var result = _equipService.Equip(
+                        targetPart,
+                        armourItem.ItemId,
+                        armourItem.RootPartId,
+                        materialCategory,
+                        wearCaps);
 
-                if (!result.Success)
-                    _itemStorage.RemoveItem(armourItem.ItemId);
-                else
-                    _armourCoverageBuilder.BuildCoverage(armourItem, targetPart);
+                    if (!result.Success)
+                        _itemStorage.RemoveItem(armourItem.ItemId);
+                    else
+                        _armourCoverageBuilder.BuildCoverage(armourItem, targetPart);
+                }
             }
         }
     }

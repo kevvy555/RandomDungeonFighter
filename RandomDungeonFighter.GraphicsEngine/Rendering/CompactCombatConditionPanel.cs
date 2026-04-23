@@ -125,12 +125,20 @@ internal sealed class CompactCombatConditionPanel
         _bodySilhouetteView?.RegisterLegendTooltips(stage);
     }
 
+    /// <summary>Whether the combat condition HUD root is shown (default key <c>B</c> in the dungeon scene).</summary>
+    public bool IsHudVisible => _root?.IsVisible() ?? false;
+
+    public void SetHudVisible(bool visible) => _root?.SetVisible(visible);
+
     /// <summary>
     /// True when the pointer is over the combat condition panel subtree (including nested scroll areas),
     /// so game-level scroll zoom can be suppressed while the wheel is used for HUD scrolling.
     /// </summary>
     public bool IsMouseOverCombatPanel(Vector2 screenMousePosition)
     {
+        if (_root is null || !_root.IsVisible())
+            return false;
+
         if (_combatPanelScroll?.GetStage() is not { } stage)
             return false;
 

@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Input;
 public enum GameKey
 {
     // Letters
-    A, D, E, F, G, I, J, K, N, O, Q, R, S, T, U, W, X, Y, Z,
+    A, B, D, E, F, G, I, J, K, N, O, Q, R, S, T, U, W, X, Y, Z,
 
     // Arrow keys
     Up, Down, Left, Right,

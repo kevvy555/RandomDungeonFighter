@@ -412,6 +412,9 @@ public sealed partial class DungeonGameScene
             getSurfaceHardness: _ => 0.0,
             onDeathIntercepted: ArenaInterceptDeath);
 
+        if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex: 0))
+            return;
+
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 

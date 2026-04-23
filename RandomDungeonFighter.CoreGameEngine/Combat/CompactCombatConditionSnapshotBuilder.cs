@@ -108,9 +108,8 @@ public sealed class CompactCombatConditionSnapshotBuilder
                 var part = group[i];
                 var wasRecentlyHit = recentHit?.HitBodyPart?.ComponentId == part.ComponentId;
                 var armourState = ResolveArmourState(part);
-                var hasArmour = armourState is CompactArmourState.Intact
-                    or CompactArmourState.Damaged
-                    or CompactArmourState.Broken;
+                // Any non-absent armour (including destroyed coverage) uses armour tint on the silhouette.
+                var hasArmour = armourState != CompactArmourState.Absent;
                 var linkedOrgans = BuildLinkedOrganStates(creature, part, speciesDefinition);
                 entries.Add(new CompactBodyPartStateSnapshot
                 {
