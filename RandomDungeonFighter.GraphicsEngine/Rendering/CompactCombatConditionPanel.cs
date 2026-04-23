@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -9,21 +10,29 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 internal sealed class CompactCombatConditionPanel
 {
+    private enum DetailKind
+    {
+        None,
+        BodyPart,
+        Blood
+    }
+
     private readonly LabelStyle _smallStyle;
     private readonly LabelStyle _mediumStyle;
     private readonly TextButtonStyle _buttonStyle;
 
     private Table? _root;
-    private Label? _bloodLabel;
     private Label? _recentHitLabel;
     private Label? _bodyDetailLabel;
     private CompactSegmentedBodyView? _bodySilhouetteView;
+    private CompactBloodMeterElement? _bloodMeter;
     private Table? _warningsTable;
     private Table? _effectsTable;
     private ScrollPane? _combatPanelScroll;
 
     private CompactCombatConditionSnapshot? _latest;
     private EntityId? _selectedBodyPartId;
+    private DetailKind _detailKind;
 
     public CompactCombatConditionPanel(
         LabelStyle smallStyle,
@@ -61,20 +70,20 @@ internal sealed class CompactCombatConditionPanel
 
         _bodySilhouetteView = new CompactSegmentedBodyView(_buttonStyle, _smallStyle);
         _bodySilhouetteView.OnPartSelected = OnBodyPartSelectedFromSilhouette;
-        // Do not fix height: the silhouette plus expand UI is taller than the old 330px cap and was drawing over the detail label.
-        panel.Add(_bodySilhouetteView.Build()).Width(340).Top().Left();
+
+        _bloodMeter = new CompactBloodMeterElement();
+        _bloodMeter.OnClicked += OnBloodMeterClicked;
+
+        var bodyAndBlood = new Table();
+        bodyAndBlood.Top().Left();
+        bodyAndBlood.Add(_bodySilhouetteView.Build()).Top().Left();
+        bodyAndBlood.Add(_bloodMeter).Width(14f).Height(CompactSegmentedBodyView.PreferredSilhouettePanelHeight).Top().SetPadLeft(6f);
+        panel.Add(bodyAndBlood).Top().Left();
         panel.Row().SetPadTop(10);
 
-        _bodyDetailLabel = new Label("Select a body part for details.", _smallStyle);
+        _bodyDetailLabel = new Label("Select a body part or the blood bar for details.", _smallStyle);
         _bodyDetailLabel.SetWrap(true);
         panel.Add(_bodyDetailLabel).Width(330).Left();
-        panel.Row().SetPadTop(6);
-
-        panel.Add(new Label("Blood", _smallStyle).SetFontColor(Color.LightCoral)).Left();
-        panel.Row().SetPadTop(2);
-        _bloodLabel = new Label("Blood: -", _smallStyle);
-        _bloodLabel.SetWrap(true);
-        panel.Add(_bloodLabel).Width(330).Left();
         panel.Row().SetPadTop(6);
 
         panel.Add(new Label("Recent Hit", _smallStyle).SetFontColor(Color.LightGoldenrodYellow)).Left();
@@ -135,26 +144,21 @@ internal sealed class CompactCombatConditionPanel
     {
         _latest = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
 
-        UpdateBlood(snapshot.Blood);
+        UpdateBloodMeter(snapshot.Blood);
         UpdateRecentHit(snapshot.RecentHit);
         _bodySilhouetteView?.Update(snapshot);
         RebuildWarnings(snapshot.InternalWarnings);
         RebuildEffects(snapshot.ActivePenalties, snapshot.ActiveSpecialEffects);
-        RefreshSelectedBodyPartDetail();
+        RefreshDetailPanel();
     }
 
-    private void UpdateBlood(CompactBloodSnapshot blood)
+    private void UpdateBloodMeter(CompactBloodSnapshot blood)
     {
-        if (_bloodLabel is null)
+        if (_bloodMeter is null)
             return;
 
-        _bloodLabel.SetText(
-            $"Blood: {blood.CurrentBloodLitres:F2}L / {blood.TotalBloodLitres:F2}L ({blood.BloodRatio * 100.0:F0}%)\n" +
-            $"Bleed: {blood.TotalBleedRateLitresPerSec:F3} L/s\n" +
-            $"State: {ToBloodStateLabel(blood.BloodLossState)}");
-        _bloodLabel.SetFontColor(blood.BloodLossState == CompactBloodLossState.CriticalLoss
-            ? Color.IndianRed
-            : Color.WhiteSmoke);
+        _bloodMeter.SetBloodFillRatio((float)Math.Clamp(blood.BloodRatio, 0.0, 1.0));
+        _bloodMeter.SetDetailSelected(_detailKind == DetailKind.Blood);
     }
 
     private void UpdateRecentHit(CompactRecentHitSnapshot hit)
@@ -191,12 +195,32 @@ internal sealed class CompactCombatConditionPanel
 
     private void OnBodyPartSelectedFromSilhouette(EntityId partId)
     {
+        _detailKind = DetailKind.BodyPart;
         _selectedBodyPartId = partId;
         if (_bodySilhouetteView is not null)
             _bodySilhouetteView.SelectedPartId = partId;
         if (_latest is not null)
+        {
             _bodySilhouetteView?.Update(_latest);
-        RefreshSelectedBodyPartDetail();
+            UpdateBloodMeter(_latest.Blood);
+        }
+
+        RefreshDetailPanel();
+    }
+
+    private void OnBloodMeterClicked()
+    {
+        _detailKind = DetailKind.Blood;
+        _selectedBodyPartId = null;
+        if (_bodySilhouetteView is not null)
+            _bodySilhouetteView.SelectedPartId = null;
+        if (_latest is not null)
+        {
+            _bodySilhouetteView?.Update(_latest);
+            UpdateBloodMeter(_latest.Blood);
+        }
+
+        RefreshDetailPanel();
     }
 
     private void RebuildWarnings(IReadOnlyList<CompactInternalWarningSnapshot> warnings)
@@ -249,13 +273,23 @@ internal sealed class CompactCombatConditionPanel
             _effectsTable.Add(new Label("No active penalties", _smallStyle).SetFontColor(Color.LightGray)).Left();
     }
 
-    private void RefreshSelectedBodyPartDetail()
+    private void RefreshDetailPanel()
     {
         if (_bodyDetailLabel is null || _latest is null)
             return;
 
+        if (_detailKind == DetailKind.Blood)
+        {
+            var blood = _latest.Blood;
+            _bodyDetailLabel.SetText(FormatBloodDetailText(blood));
+            _bodyDetailLabel.SetFontColor(blood.BloodLossState == CompactBloodLossState.CriticalLoss
+                ? Color.IndianRed
+                : Color.WhiteSmoke);
+            return;
+        }
+
         CompactBodyPartStateSnapshot? selected = null;
-        if (_selectedBodyPartId.HasValue)
+        if (_detailKind == DetailKind.BodyPart && _selectedBodyPartId.HasValue)
         {
             foreach (var body in _latest.BodyPartStates)
             {
@@ -269,10 +303,13 @@ internal sealed class CompactCombatConditionPanel
 
         if (selected is null)
         {
+            _detailKind = DetailKind.None;
             if (_bodySilhouetteView is not null)
                 _bodySilhouetteView.SelectedPartId = null;
-            _bodyDetailLabel.SetText("Select a body part for details.");
+            _bodyDetailLabel.SetText("Select a body part or the blood bar for details.");
             _bodyDetailLabel.SetFontColor(Color.LightGray);
+            if (_bloodMeter is not null)
+                _bloodMeter.SetDetailSelected(false);
             return;
         }
 
@@ -289,6 +326,18 @@ internal sealed class CompactCombatConditionPanel
             $"Bleed: {selected.BleedRate:F3} L/s\n" +
             $"Organs: {organSummary}");
         _bodyDetailLabel.SetFontColor(Color.WhiteSmoke);
+        _bloodMeter?.SetDetailSelected(false);
+    }
+
+    private static string FormatBloodDetailText(CompactBloodSnapshot blood)
+    {
+        var pct = blood.TotalBloodLitres > 0.0
+            ? blood.BloodRatio * 100.0
+            : 0.0;
+        return
+            $"Blood: {blood.CurrentBloodLitres:F2}L / {blood.TotalBloodLitres:F2}L ({pct:F0}%)\n" +
+            $"Bleed: {blood.TotalBleedRateLitresPerSec:F3} L/s\n" +
+            $"State: {ToBloodStateLabel(blood.BloodLossState)}";
     }
 
     private static string BuildLinkedOrganSummary(IReadOnlyList<CompactLinkedOrganSnapshot> linkedOrgans)
@@ -330,4 +379,78 @@ internal sealed class CompactCombatConditionPanel
             _ => "Unknown"
         };
     }
+}
+
+/// <summary>Tall thin blood-remaining meter beside the silhouette; click opens blood detail in the shared detail label.</summary>
+internal sealed class CompactBloodMeterElement : Element, IInputListener
+{
+    public Action? OnClicked;
+
+    private float _fillRatio;
+    private bool _detailSelected;
+
+    public override float PreferredWidth => 14f;
+
+    public override float PreferredHeight => CompactSegmentedBodyView.PreferredSilhouettePanelHeight;
+
+    public void SetBloodFillRatio(float ratio)
+    {
+        _fillRatio = Math.Clamp(ratio, 0f, 1f);
+        Invalidate();
+    }
+
+    public void SetDetailSelected(bool selected)
+    {
+        _detailSelected = selected;
+        Invalidate();
+    }
+
+    public override void Draw(Batcher batcher, float parentAlpha)
+    {
+        Validate();
+        var px = GetX();
+        var py = GetY();
+        var w = GetWidth();
+        var h = GetHeight();
+        var alpha = parentAlpha * (color.A / 255f);
+        var trackAi = Math.Clamp((int)(240 * alpha), 0, 255);
+        batcher.DrawRect(px, py, w, h, new Color(18, 28, 42, trackAi));
+
+        var fillH = h * _fillRatio;
+        if (fillH >= 1f)
+        {
+            var fillAi = Math.Clamp((int)(255 * alpha), 0, 255);
+            batcher.DrawRect(px, py + h - fillH, w, fillH, new Color(200, 35, 45, fillAi));
+        }
+
+        var borderAi = Math.Clamp((int)((_detailSelected ? 220 : 180) * alpha), 0, 255);
+        var borderCol = _detailSelected
+            ? new Color(255, 220, 120, borderAi)
+            : new Color(0, 0, 0, borderAi);
+        batcher.DrawHollowRect(px, py, w, h, borderCol);
+    }
+
+    void IInputListener.OnMouseEnter()
+    {
+    }
+
+    void IInputListener.OnMouseExit()
+    {
+    }
+
+    bool IInputListener.OnLeftMousePressed(Vector2 mousePos) => true;
+
+    bool IInputListener.OnRightMousePressed(Vector2 mousePos) => false;
+
+    void IInputListener.OnMouseMoved(Vector2 mousePos)
+    {
+    }
+
+    void IInputListener.OnLeftMouseUp(Vector2 mousePos) => OnClicked?.Invoke();
+
+    void IInputListener.OnRightMouseUp(Vector2 mousePos)
+    {
+    }
+
+    bool IInputListener.OnMouseScrolled(int mouseWheelDelta) => false;
 }

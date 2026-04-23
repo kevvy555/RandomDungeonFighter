@@ -11,6 +11,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 internal sealed class CompactSegmentedBodyView
 {
+    /// <summary>Total outer height of the padded silhouette panel (must match <see cref="Build"/> layout).</summary>
+    public const float PreferredSilhouettePanelHeight =
+        8f + 8f + 54f + 2f + (38f + 2f + 44f + 2f + 46f + 2f + 32f) + 2f + 52f + 2f + 58f + 2f + 30f;
+
     private readonly TextButtonStyle _buttonStyle;
     private readonly LabelStyle _smallStyle;
     private readonly Dictionary<CompactBodyRegion, TextButton> _regionButtons = new();
