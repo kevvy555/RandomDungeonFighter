@@ -404,6 +404,9 @@ public sealed class BodyPartDto
     public int BluntDeepWoundCount { get; set; }
     public bool IsSevered { get; set; }
 
+    /// <summary>Species severance bleed (litres/sec) when <see cref="IsSevered"/>; 0 = legacy default at runtime.</summary>
+    public double AppliedSeveranceBleedLitresPerSec { get; set; }
+
     // ── Organ Containment (Phase 5, Task 5.1) ────────────────────────
     public string? ParentBodyPartId { get; set; }
     public List<string>? ChildOrganIds { get; set; }

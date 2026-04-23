@@ -51,8 +51,8 @@ public sealed class SeveranceService
         // Step 2: Destroy child organs
         DestroyChildOrgans(severedPart, target.BodyParts, organsDestroyed);
 
-        // Step 3: Apply bleed rate spike
-        double bleedRate = ApplyBleedSpike(severedPart, speciesDefinition);
+        // Step 3: Commit species severance bleed into body state (BleedService sums BodyPartComponent.ActiveBleedRate)
+        var bleedRate = CommitSeveranceBleedToPart(severedPart, speciesDefinition);
 
         // Step 4: Create PlacedObject for severed limb
         var placedObject = CreateSeveredLimbPlacedObject(severedPart, target);
@@ -147,17 +147,26 @@ public sealed class SeveranceService
         }
     }
 
-    private static double ApplyBleedSpike(
+    /// <summary>
+    /// Writes species <see cref="SpeciesDefinition.SeveranceBleedRates"/> onto the part so
+    /// <see cref="BodyPartComponent.ActiveBleedRate"/> and ongoing <see cref="Physical.Body.BleedService"/> ticks
+    /// use the same values. Returns the raw litres/sec stored (0 if none), for <see cref="SeveranceReport"/>.
+    /// </summary>
+    private static double CommitSeveranceBleedToPart(
         BodyPartComponent severedPart,
         SpeciesDefinition? speciesDefinition)
     {
-        if (speciesDefinition?.SeveranceBleedRates == null)
+        severedPart.AppliedSeveranceBleedLitresPerSec = 0.0;
+
+        if (speciesDefinition?.SeveranceBleedRates is null)
             return 0.0;
 
         if (!speciesDefinition.SeveranceBleedRates.TryGetValue(severedPart.PartType, out var bleedRate))
             return 0.0;
 
-        return bleedRate;
+        var rate = (double)bleedRate;
+        severedPart.AppliedSeveranceBleedLitresPerSec = rate;
+        return rate;
     }
 
     private static PlacedObject CreateSeveredLimbPlacedObject(

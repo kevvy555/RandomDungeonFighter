@@ -24,7 +24,10 @@ public sealed class SeveranceReport
     /// <summary>Non-armour items that survived severance intact.</summary>
     public List<WornItemSurvivedEntry> SurvivingItems { get; init; } = new();
 
-    /// <summary>Bleed rate spike magnitude applied. Zero if species has no bleed for this part.</summary>
+    /// <summary>
+    /// Species severance bleed stored on the part (litres/sec); same value as
+    /// <see cref="Physical.Components.BodyPartComponent.AppliedSeveranceBleedLitresPerSec"/>. Zero if none.
+    /// </summary>
     public double BleedRateApplied { get; init; }
 
     /// <summary>The placed object created for the severed limb on the floor.</summary>

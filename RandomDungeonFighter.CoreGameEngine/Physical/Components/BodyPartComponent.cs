@@ -181,24 +181,36 @@ public sealed class BodyPartComponent : ComponentObject
     public double BleedRateMultiplier { get; init; } = 1.0;
 
     /// <summary>
+    /// When <see cref="IsSevered"/> is set by <see cref="Combat.SeveranceService"/>, stores the
+    /// species <c>SeveranceBleedRates</c> value (litres per second) for this <see cref="PartType"/>.
+    /// 0 means no species entry was used; <see cref="ActiveBleedRate"/> then falls back to a
+    /// legacy default stump rate. This is the field <see cref="Physical.Body.BleedService"/> sums.
+    /// </summary>
+    public double AppliedSeveranceBleedLitresPerSec { get; set; }
+
+    /// <summary>
     /// Active bleed rate in units of blood-volume per second.
-    /// Zero when unwounded. Each cut and deep wound contributes independently to bleed rate.
+    /// When not severed: only non-blunt cuts and deep wounds produce blood loss.
+    /// When severed: species severance rate (or legacy default) plus the same wound terms on the stump.
     /// Scratches and blunt wounds produce no blood loss.
-    /// Rates are calibrated so that with realistic body mass (~1050 kg/m3 flesh density) and
-    /// typical orc blood volume (~5.5 litres) an untreated Cut is survivable for many minutes,
-    /// a DeepWound becomes critical over 2-5 minutes, and a Severed limb is fatal within
-    /// 1-3 minutes depending on the part's BleedRateMultiplier.
     /// </summary>
     public double ActiveBleedRate
     {
         get
         {
-            if (IsSevered)
-                return 0.05 * BleedRateMultiplier;
+            // Only non-blunt cuts and deep wounds produce blood loss (same on living tissue and stumps)
+            var woundBleed = CutCount * 0.003 + DeepWoundCount * 0.015;
 
-            // Only non-blunt cuts and deep wounds produce blood loss
-            var bleed = CutCount * 0.003 + DeepWoundCount * 0.015;
-            return bleed * BleedRateMultiplier;
+            if (IsSevered)
+            {
+                // Authoritative: species data from SeveranceService; legacy when no data was applied
+                var severance = AppliedSeveranceBleedLitresPerSec > 0.0
+                    ? AppliedSeveranceBleedLitresPerSec
+                    : 0.05;
+                return (severance + woundBleed) * BleedRateMultiplier;
+            }
+
+            return woundBleed * BleedRateMultiplier;
         }
     }
 
