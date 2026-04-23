@@ -5,14 +5,12 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RandomDungeonFighter.CoreGameEngine.Combat;
-using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
-
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
 
 /// <summary>
 /// Captures every combat hit during an arena fight via the
-/// <see cref="CombatService.CombatResolved"/> event and exports the
-/// complete log as a self-describing JSON file.
+/// <see cref="CombatService.CombatResolved"/> event (immutable <see cref="CombatHitOutcome"/>)
+/// and exports the complete log as a self-describing JSON file.
 /// </summary>
 public sealed class CombatLogger
 {
@@ -103,7 +101,7 @@ public sealed class CombatLogger
 
     // ── Event handler ───────────────────────────────────────────────
 
-    private void OnCombatResolved(DamageReport report, CombatTarget target, CombatSource source)
+    private void OnCombatResolved(CombatHitOutcome outcome, CombatTarget target, CombatSource source)
     {
         var entry = new CombatLogEntry
         {
@@ -112,29 +110,29 @@ public sealed class CombatLogger
             AttackerName = source.AttackerName,
             DefenderId = target.Target.Id.ToString(),
             DefenderName = target.Target.Name,
-            DamageAfterArmour = System.Math.Round(report.DamageAfterArmour, 4),
-            WoundSeverity = report.WoundSeverityResult.ToString(),
-            PenetrationDepth = report.PenetrationDepthResult.ToString(),
-            IsLethal = report.IsLethal,
-            BleedRateChange = System.Math.Round(report.BleedRateChange, 4)
+            DamageAfterArmour = System.Math.Round(outcome.DamageAfterArmour, 4),
+            WoundSeverity = outcome.WoundSeverityResult.ToString(),
+            PenetrationDepth = outcome.PenetrationDepthResult.ToString(),
+            IsLethal = outcome.IsLethal,
+            BleedRateChange = System.Math.Round(outcome.BleedRateChange, 4)
         };
 
         // Hit location
-        if (report.HitBodyPart is not null)
+        if (outcome.HitBodyPart is not null)
         {
-            entry.HitBodyPartType = report.HitBodyPart.PartType.ToString();
-            // Use the organ's named type for organs (e.g. "Heart"), PartType for external parts
-            entry.HitBodyPartName = !string.IsNullOrEmpty(report.HitBodyPart.OrganType)
-                ? report.HitBodyPart.OrganType
-                : report.HitBodyPart.PartType.ToString();
+            var hp = outcome.HitBodyPart;
+            entry.HitBodyPartType = hp.PartType.ToString();
+            entry.HitBodyPartName = !string.IsNullOrEmpty(hp.OrganType)
+                ? hp.OrganType
+                : hp.PartType.ToString();
         }
 
         // Organs hit
-        foreach (var organ in report.OrgansHit)
+        foreach (var organ in outcome.OrgansHit)
             entry.OrgansHit.Add(organ.PartType.ToString());
 
         // Injury effects
-        foreach (var effect in report.InjuryEffectsTriggered)
+        foreach (var effect in outcome.InjuryEffectsTriggered)
         {
             entry.InjuryEffects.Add(new CombatLogInjuryEffect
             {
@@ -147,11 +145,14 @@ public sealed class CombatLogger
         }
 
         // Armour breaks
-        foreach (var breakEntry in report.ArmourBreakEntries)
-            entry.ArmourPartsDestroyed.Add(breakEntry.ToString());
+        foreach (var b in outcome.ArmourBreakEntries)
+        {
+            entry.ArmourPartsDestroyed.Add(
+                $"Break part {b.BrokenPartId} on item {b.ArmourItemId} material {b.MaterialId}");
+        }
 
         // Death timers
-        foreach (var timer in report.DeathTimersStarted)
+        foreach (var timer in outcome.DeathTimersStarted)
         {
             entry.DeathTimersStarted.Add(new CombatLogDeathTimer
             {

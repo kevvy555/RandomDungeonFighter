@@ -532,7 +532,7 @@ public sealed class MonsterService
 
     /// <summary>
     /// Tries to hit the nearest alive monster within melee range of the player.
-    /// Returns the monster and actual damage dealt, or null if no monster was in range.
+    /// Returns the monster and pipeline <see cref="CombatHitOutcome.DamageForFeedback"/> (post-armour on a hit), or null if no monster was in range.
     /// When <see cref="_combatService"/> is available, routes through the full combat pipeline.
     /// </summary>
     /// <param name="playerX">Player world X.</param>
@@ -599,7 +599,7 @@ public sealed class MonsterService
             // W12: pass weapon + contact part for post-pipeline durability wear
             var weaponId = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.WeaponId : null;
             var contactPart = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.ContactPartId : null;
-            var severanceReport = _combatService.ResolveCombat(
+            var outcome = _combatService.ResolveCombat(
                 target, source, speciesDef, weaponId, contactPart);
 
             // Sync State from IsDead — the pipeline sets IsDead on the CreatureEntity
@@ -608,17 +608,18 @@ public sealed class MonsterService
                 best.State = MonsterState.Dead;
 
             // Bridge severance to the existing SeveredLimbInfo system for VFX
-            if (severanceReport is not null)
+            if (outcome.Severance is { } severanceReport)
             {
                 best.ClearRecentlySeveredParts();
-                var limbInfo = severanceReport.ToSeveredLimbInfo(attack.RawDamage, best.SpeciesId);
+                var limbInfo = severanceReport.ToSeveredLimbInfo(
+                    outcome.DamageAfterArmour, best.SpeciesId);
                 best.InjectSeveredPart(limbInfo);
 
                 if (severanceReport.CreatedPlacedObject is not null)
                     PlacedObjectSink?.Add(severanceReport.CreatedPlacedObject);
             }
 
-            return (best, attack.RawDamage / (1.0 + best.SurfaceHardness));
+            return (best, outcome.DamageForFeedback);
         }
 
         // Fallback: old direct path

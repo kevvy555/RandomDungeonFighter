@@ -3592,6 +3592,7 @@ public sealed partial class DungeonGameScene : BaseScene
             // falling back to legacy ComputeAttackDamage for unarmed/no-builder scenarios.
             var weaponAttack = _monsterService!.BuildCreatureAttack(attacker);
             double damage;
+            double feedbackDamage;
 
             if (_combatService is not null)
             {
@@ -3617,11 +3618,11 @@ public sealed partial class DungeonGameScene : BaseScene
                 // W12: pass weapon + contact part for post-pipeline durability wear
                 var weaponId = weaponAttack is not null ? (EntityId?)weaponAttack.WeaponId : null;
                 var contactPart = weaponAttack is not null ? (EntityId?)weaponAttack.ContactPartId : null;
-                var severanceReport = _combatService.ResolveCombat(
+                var hitOutcome = _combatService.ResolveCombat(
                     combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
-
-                if (severanceReport?.CreatedPlacedObject is not null)
-                    ctx.DigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
+                feedbackDamage = hitOutcome.DamageForFeedback;
+                if (hitOutcome.Severance?.CreatedPlacedObject is not null)
+                    ctx.DigState?.PlacedObjects.Add(hitOutcome.Severance.CreatedPlacedObject);
 
                 if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
                     return;
@@ -3630,6 +3631,7 @@ public sealed partial class DungeonGameScene : BaseScene
             {
                 damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
                 character.ApplyDamage(damage);
+                feedbackDamage = damage;
             }
 
             _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
@@ -3652,13 +3654,13 @@ public sealed partial class DungeonGameScene : BaseScene
                 }
             }
 
-            _floatingTextMgr.Spawn($"-{damage:F0}",
+            _floatingTextMgr.Spawn($"-{feedbackDamage:F0}",
                 new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
                 lifetime: 1.2f, driftLeft: false);
 
             _monsterService!.AddBloodSplatter(
                 ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, ctx.DungeonIndex,
-                MonsterService.SplatIntensityForDamage(damage, character.MaxHealth),
+                MonsterService.SplatIntensityForDamage(feedbackDamage, character.MaxHealth),
                 playerBloodColor);
         }
     }

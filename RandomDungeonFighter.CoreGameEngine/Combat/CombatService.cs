@@ -26,11 +26,10 @@ public sealed class CombatService
     private readonly ItemStorageService? _itemStorage;
 
     /// <summary>
-    /// Fired after each combat resolution, before the report is returned to the pool.
-    /// Subscribers must snapshot any data they need — the report is recycled immediately after.
-    /// Parameters: (DamageReport report, CombatTarget target, CombatSource source).
+    /// Fired after each combat resolution, after the <see cref="CombatHitOutcome"/> is built
+    /// and before the pooled <see cref="DamageReport"/> is returned.
     /// </summary>
-    public event Action<DamageReport, CombatTarget, CombatSource>? CombatResolved;
+    public event Action<CombatHitOutcome, CombatTarget, CombatSource>? CombatResolved;
 
     public CombatService(
         DamagePipelineService pipeline,
@@ -60,8 +59,8 @@ public sealed class CombatService
     /// proportional to the target's surface hardness.
     /// </param>
     /// <param name="contactPartId">Contact part on the weapon that struck the target.</param>
-    /// <returns>Severance report if severance occurred, null otherwise.</returns>
-    public SeveranceReport? ResolveCombat(
+    /// <returns>Immutable hit outcome; <see cref="CombatHitOutcome.Severance"/> set when severance ran.</returns>
+    public CombatHitOutcome ResolveCombat(
         CombatTarget target,
         CombatSource source,
         SpeciesDefinition? speciesDefinition = null,
@@ -90,75 +89,78 @@ public sealed class CombatService
         // W12: Post-pipeline weapon durability wear
         ApplyWeaponWear(attackerWeaponId, contactPartId, target);
 
-        // Notify subscribers before the report is recycled
-        CombatResolved?.Invoke(report, target, source);
+        var outcome = CombatHitOutcome.From(report, damage, severanceReport);
+        CombatResolved?.Invoke(outcome, target, source);
 
-        // Return report to pool
         _pipeline.ReturnReport(report);
-
-        return severanceReport;
+        return outcome;
     }
 
     /// <summary>
     /// Resolves combat for multiple targets (AoE, multi-attack).
-    /// Consolidates UI events across all targets in the batch.
+    /// Outcomes are returned in the same order as <paramref name="targets"/>.
     /// </summary>
     /// <param name="targets">All combat targets in this batch.</param>
     /// <param name="source">Who/what is attacking.</param>
     /// <param name="speciesDefinition">Species definition for severance bleed rates.</param>
-    /// <returns>All severance reports from the batch.</returns>
-    public List<SeveranceReport> ResolveCombatBatch(
+    public CombatBatchOutcome ResolveCombatBatch(
         List<CombatTarget> targets,
         CombatSource source,
         SpeciesDefinition? speciesDefinition = null)
     {
-        var allSeveranceReports = new List<SeveranceReport>();
-
-        // Group targets by creature for batch processing
-        var targetsByCreature = new Dictionary<Physical.CreatureEntity, List<DamageReport>>();
-
-        foreach (var target in targets)
+        if (targets.Count == 0)
         {
-            var damage = target.Attack.ToDamagePacket(source.AttackerId);
+            return new CombatBatchOutcome
+            {
+                Hits = Array.Empty<CombatHitOutcome>()
+            };
+        }
 
-            var config = target.ForcedHitLocation != null
+        var work = new List<(CombatTarget Target, DamagePacket Packet, DamageReport Report)>(targets.Count);
+        foreach (var t in targets)
+        {
+            var packet = t.Attack.ToDamagePacket(source.AttackerId);
+            var config = t.ForcedHitLocation != null
                 ? new PipelineStepConfig
                 {
                     SkipHitLocation = true,
                     SkipArmourResolution = false,
-                    TargetPart = target.ForcedHitLocation
+                    TargetPart = t.ForcedHitLocation
                 }
                 : PipelineStepConfig.CombatDefault;
 
-            var report = _pipeline.ResolveDamage(target.Target, damage, config, _rng);
-
-            if (!targetsByCreature.TryGetValue(target.Target, out var reports))
-            {
-                reports = new List<DamageReport>();
-                targetsByCreature[target.Target] = reports;
-            }
-
-            reports.Add(report);
+            var report = _pipeline.ResolveDamage(t.Target, packet, config, _rng);
+            work.Add((t, packet, report));
         }
 
-        // Process batch per creature (consolidates UI events)
-        foreach (var (creature, reports) in targetsByCreature)
+        var outcomes = new CombatHitOutcome[work.Count];
+        var byCreature = new Dictionary<Physical.CreatureEntity, List<int>>();
+        for (var i = 0; i < work.Count; i++)
         {
-            var severanceReports = _outcomeProcessor.ProcessBatch(
-                creature, reports, source, speciesDefinition);
-
-            allSeveranceReports.AddRange(severanceReports);
-
-            // Notify subscribers before reports are recycled
-            foreach (var report in reports)
-                CombatResolved?.Invoke(report, new CombatTarget { Target = creature }, source);
-
-            // Return all reports to pool
-            foreach (var report in reports)
-                _pipeline.ReturnReport(report);
+            var creature = work[i].Target.Target;
+            if (!byCreature.TryGetValue(creature, out var idxList))
+            {
+                idxList = new List<int>();
+                byCreature[creature] = idxList;
+            }
+            idxList.Add(i);
         }
 
-        return allSeveranceReports;
+        foreach (var (creature, indices) in byCreature)
+        {
+            foreach (var i in indices)
+            {
+                var (ct, packet, report) = work[i];
+                var sev = _outcomeProcessor.ProcessOutcome(
+                    creature, report, source, speciesDefinition);
+                var outcome = CombatHitOutcome.From(report, packet, sev);
+                outcomes[i] = outcome;
+                CombatResolved?.Invoke(outcome, ct, source);
+                _pipeline.ReturnReport(report);
+            }
+        }
+
+        return new CombatBatchOutcome { Hits = outcomes };
     }
 
     /// <summary>
