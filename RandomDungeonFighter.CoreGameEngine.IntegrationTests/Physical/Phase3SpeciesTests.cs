@@ -72,9 +72,9 @@ public class SpeciesBodyGeneratorTests
     public void Generate_PartCountsRespectMinMax()
     {
         // Humanoid has: 1 head, 1 torso, 2 upper arms, 2 lower arms, 2 hands,
-        //               10 fingers, 2 upper legs, 2 lower legs, 2 feet, 10 toes
+        //               10 fingers (5 per hand), 2 upper legs, 2 lower legs, 2 feet, 10 toes (5 per foot)
         // Plus sub-parts on head: 2 eyes, 2 ears, 1 nose
-        // Total flat = 1+1+2+2+2+10+2+2+2+10 + 2+2+1 = 39
+        // Total external flat = 1+1+2+2+2+10+2+2+2+10 + 2+2+1 = 39
         var generator = new SpeciesBodyGenerator();
         var parts = generator.Generate(InitialSpeciesData.Human.Definition, seed: 42);
 
@@ -101,6 +101,18 @@ public class SpeciesBodyGeneratorTests
 
         int fingerCount = parts.Count(p => p.PartType == BodyPartType.Finger);
         Assert.That(fingerCount, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void Generate_HumanFingers_InheritHandSideIndex_FivePerSide()
+    {
+        var generator = new SpeciesBodyGenerator();
+        var parts = generator.Generate(InitialSpeciesData.Human.Definition, seed: 0);
+
+        var left = parts.Where(p => p.PartType == BodyPartType.Finger && p.SideIndex == 0).ToList();
+        var right = parts.Where(p => p.PartType == BodyPartType.Finger && p.SideIndex == 1).ToList();
+        Assert.That(left.Count, Is.EqualTo(5));
+        Assert.That(right.Count, Is.EqualTo(5));
     }
 
     // ── Dimensions respect min/max ranges ────────────────────────────────

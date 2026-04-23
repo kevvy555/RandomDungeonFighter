@@ -87,6 +87,8 @@ internal sealed class CompactSegmentedBodyView
     private const float TorsoColumnWidth = 108f;
     private const float FootStripWidth = 54f;
     private const int DigitSegmentBorder = 2;
+    /// <summary>Horizontal space between finger/toe buttons so panel background shows through (readable “comb”).</summary>
+    private const float DigitSegmentGap = 4f;
 
     private void AddHeadRow(Table target)
     {
@@ -270,15 +272,17 @@ internal sealed class CompactSegmentedBodyView
         {
             var palm = FindPrimaryPart(snapshot, BodyPartType.Hand, side);
             if (palm is not null)
-                AddSegmentCell(host, snapshot, palm, totalWidth, height, gutter: 0);
+                AddSegmentCell(host, snapshot, palm, totalWidth, height, gapAfterCell: 0f);
             return;
         }
 
-        var w = totalWidth / digits.Count;
+        var gapCount = Math.Max(0, digits.Count - 1);
+        var gapTotal = gapCount * DigitSegmentGap;
+        var cellW = digits.Count > 0 ? Math.Max(4f, (totalWidth - gapTotal) / digits.Count) : 0f;
         for (var i = 0; i < digits.Count; i++)
         {
-            var gutter = i < digits.Count - 1 ? 1 : 0;
-            AddSegmentCell(host, snapshot, digits[i], w, height, gutter);
+            var gapAfter = i < digits.Count - 1 ? DigitSegmentGap : 0f;
+            AddSegmentCell(host, snapshot, digits[i], cellW, height, gapAfter);
         }
     }
 
@@ -300,15 +304,17 @@ internal sealed class CompactSegmentedBodyView
         {
             var foot = FindPrimaryPart(snapshot, BodyPartType.Foot, side);
             if (foot is not null)
-                AddSegmentCell(host, snapshot, foot, totalWidth, height, gutter: 0);
+                AddSegmentCell(host, snapshot, foot, totalWidth, height, gapAfterCell: 0f);
             return;
         }
 
-        var w = totalWidth / digits.Count;
+        var gapCount = Math.Max(0, digits.Count - 1);
+        var gapTotal = gapCount * DigitSegmentGap;
+        var cellW = digits.Count > 0 ? Math.Max(4f, (totalWidth - gapTotal) / digits.Count) : 0f;
         for (var i = 0; i < digits.Count; i++)
         {
-            var gutter = i < digits.Count - 1 ? 1 : 0;
-            AddSegmentCell(host, snapshot, digits[i], w, height, gutter);
+            var gapAfter = i < digits.Count - 1 ? DigitSegmentGap : 0f;
+            AddSegmentCell(host, snapshot, digits[i], cellW, height, gapAfter);
         }
     }
 
@@ -335,12 +341,12 @@ internal sealed class CompactSegmentedBodyView
         CompactBodyPartStateSnapshot part,
         float cellWidth,
         float height,
-        int gutter)
+        float gapAfterCell)
     {
         var btn = CreateDigitSegmentButton(snapshot, part);
         var cell = host.Add(btn).Width(cellWidth).Height(height);
-        if (gutter > 0)
-            cell.SetPadRight(gutter);
+        if (gapAfterCell > 0f)
+            cell.SetPadRight(gapAfterCell);
     }
 
     private TextButton CreateDigitSegmentButton(CompactCombatConditionSnapshot snapshot, CompactBodyPartStateSnapshot part)

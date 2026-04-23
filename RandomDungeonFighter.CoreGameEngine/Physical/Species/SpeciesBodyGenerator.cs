@@ -104,7 +104,9 @@ public sealed class SpeciesBodyGenerator
                 // Paired sub-parts (e.g. 2 ears under 1 head) must get their own
                 // SideIndex (0 = left, 1 = right) so the layout can distinguish sides.
                 // Only single-instance sub-parts inherit the parent's SideIndex.
-                int sideIndex = (parentSideIndex.HasValue && count > 1) ? i : (parentSideIndex ?? i);
+                // Paired lateral sub-parts (e.g. two ears on one head) get distinct SideIndex values.
+                // Longitudinal sets on one side (e.g. five fingers on one hand) inherit the parent's SideIndex.
+                int sideIndex = (parentSideIndex.HasValue && count == 2) ? i : (parentSideIndex ?? i);
                 var part = CreatePart(slot, species, scale, rng, densityResolver, sideIndex);
                 output.Add(part);
 

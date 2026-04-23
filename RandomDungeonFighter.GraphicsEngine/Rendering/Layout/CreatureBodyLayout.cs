@@ -218,8 +218,21 @@ public sealed class CreatureBodyLayout
             return;
 
         // Pre-partition toes by side so each foot receives its own exclusive chunk.
-        var leftToes  = toes.Where(t => t.SideIndex % 2 == 0 && !severedSet.Contains((BodyPartType.Toe, t.SideIndex))).OrderBy(t => t.SideIndex).ToList();
-        var rightToes = toes.Where(t => t.SideIndex % 2 != 0 && !severedSet.Contains((BodyPartType.Toe, t.SideIndex))).OrderBy(t => t.SideIndex).ToList();
+        // Toes on one foot share the foot's SideIndex; suppress only when a leg/foot on that side is severed (not (Toe, Side) or one toe hides siblings).
+        var leftToes = toes
+            .Where(t => t.SideIndex % 2 == 0
+                && !severedSet.Contains((BodyPartType.UpperLeg, t.SideIndex))
+                && !severedSet.Contains((BodyPartType.LowerLeg, t.SideIndex))
+                && !severedSet.Contains((BodyPartType.Foot, t.SideIndex)))
+            .OrderBy(t => t.ComponentId.Value)
+            .ToList();
+        var rightToes = toes
+            .Where(t => t.SideIndex % 2 != 0
+                && !severedSet.Contains((BodyPartType.UpperLeg, t.SideIndex))
+                && !severedSet.Contains((BodyPartType.LowerLeg, t.SideIndex))
+                && !severedSet.Contains((BodyPartType.Foot, t.SideIndex)))
+            .OrderBy(t => t.ComponentId.Value)
+            .ToList();
 
         var leftFeet  = feet.Where(f => f.SideIndex % 2 == 0).OrderBy(f => f.SideIndex).ToList();
         var rightFeet = feet.Where(f => f.SideIndex % 2 != 0).OrderBy(f => f.SideIndex).ToList();
@@ -448,9 +461,13 @@ public sealed class CreatureBodyLayout
                     // Fingers spread HORIZONTALLY across the hand width at the bottom edge.
                     // With multiple arms per side, evenly partition same-side fingers by arm index.
                     bool isLeftHand = side % 2 == 0;
+                    // Fingers on one hand share the hand's SideIndex; suppress when the arm/hand chain is severed (not (Finger, Side) or one finger hides siblings).
                     var allSidedFingers = fingerParts
-                        .Where(f => (f.SideIndex % 2 == 0) == isLeftHand && !severedSet.Contains((BodyPartType.Finger, f.SideIndex)))
-                        .OrderBy(f => f.SideIndex)
+                        .Where(f => (f.SideIndex % 2 == 0) == isLeftHand
+                            && !severedSet.Contains((BodyPartType.UpperArm, f.SideIndex))
+                            && !severedSet.Contains((BodyPartType.LowerArm, f.SideIndex))
+                            && !severedSet.Contains((BodyPartType.Hand, f.SideIndex)))
+                        .OrderBy(f => f.ComponentId.Value)
                         .ToList();
 
                     int armCount = upperArmParts.Count;

@@ -125,27 +125,29 @@
         "minRotationRadians": -1.0471976,
         "maxRotationRadians": 1.0471976,
         "restRotationRadians": 0.0
-      }
-    },
-    {
-      "partType": "Finger",
-      "minCount": 8,
-      "maxCount": 8,
-      "minWidth": 0.015,
-      "maxWidth": 0.025,
-      "minHeight": 0.07,
-      "maxHeight": 0.11,
-      "minDepth": 0.015,
-      "maxDepth": 0.025,
-      "materialOverride": null,
-      "bleedRateMultiplier": 0.1,
-      "tissues": ["Skin", "Flesh", "Bone"],
-      "jointConstraint": {
-        "jointType": "Hinge",
-        "minRotationRadians": 0.0,
-        "maxRotationRadians": 1.57,
-        "restRotationRadians": 0.0
-      }
+      },
+      "subParts": [
+        {
+          "partType": "Finger",
+          "minCount": 5,
+          "maxCount": 5,
+          "minWidth": 0.015,
+          "maxWidth": 0.025,
+          "minHeight": 0.07,
+          "maxHeight": 0.11,
+          "minDepth": 0.015,
+          "maxDepth": 0.025,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.1,
+          "tissues": ["Skin", "Flesh", "Bone"],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": 0.0,
+            "maxRotationRadians": 1.57,
+            "restRotationRadians": 0.0
+          }
+        }
+      ]
     },
     {
       "partType": "UpperLeg",

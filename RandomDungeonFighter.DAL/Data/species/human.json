@@ -159,27 +159,29 @@
         "minRotationRadians": -1.0471976,
         "maxRotationRadians": 1.0471976,
         "restRotationRadians": 0.0
-      }
-    },
-    {
-      "partType": "Finger",
-      "minCount": 10,
-      "maxCount": 10,
-      "minWidth": 0.01,
-      "maxWidth": 0.02,
-      "minHeight": 0.06,
-      "maxHeight": 0.09,
-      "minDepth": 0.01,
-      "maxDepth": 0.02,
-      "materialOverride": null,
-      "bleedRateMultiplier": 0.1,
-      "tissues": ["Skin", "Flesh", "Bone"],
-      "jointConstraint": {
-        "jointType": "Hinge",
-        "minRotationRadians": 0.0,
-        "maxRotationRadians": 1.57,
-        "restRotationRadians": 0.0
-      }
+      },
+      "subParts": [
+        {
+          "partType": "Finger",
+          "minCount": 5,
+          "maxCount": 5,
+          "minWidth": 0.01,
+          "maxWidth": 0.02,
+          "minHeight": 0.06,
+          "maxHeight": 0.09,
+          "minDepth": 0.01,
+          "maxDepth": 0.02,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.1,
+          "tissues": ["Skin", "Flesh", "Bone"],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": 0.0,
+            "maxRotationRadians": 1.57,
+            "restRotationRadians": 0.0
+          }
+        }
+      ]
     },
     {
       "partType": "UpperLeg",
@@ -239,27 +241,29 @@
         "minRotationRadians": -0.7,
         "maxRotationRadians": 0.7,
         "restRotationRadians": 0.0
-      }
-    },
-    {
-      "partType": "Toe",
-      "minCount": 10,
-      "maxCount": 10,
-      "minWidth": 0.01,
-      "maxWidth": 0.02,
-      "minHeight": 0.03,
-      "maxHeight": 0.05,
-      "minDepth": 0.02,
-      "maxDepth": 0.04,
-      "materialOverride": null,
-      "bleedRateMultiplier": 0.05,
-      "tissues": ["Skin", "Flesh", "Bone"],
-      "jointConstraint": {
-        "jointType": "Hinge",
-        "minRotationRadians": -0.5,
-        "maxRotationRadians": 0.5,
-        "restRotationRadians": 0.0
-      }
+      },
+      "subParts": [
+        {
+          "partType": "Toe",
+          "minCount": 5,
+          "maxCount": 5,
+          "minWidth": 0.01,
+          "maxWidth": 0.02,
+          "minHeight": 0.03,
+          "maxHeight": 0.05,
+          "minDepth": 0.02,
+          "maxDepth": 0.04,
+          "materialOverride": null,
+          "bleedRateMultiplier": 0.05,
+          "tissues": ["Skin", "Flesh", "Bone"],
+          "jointConstraint": {
+            "jointType": "Hinge",
+            "minRotationRadians": -0.5,
+            "maxRotationRadians": 0.5,
+            "restRotationRadians": 0.0
+          }
+        }
+      ]
     }
   ],
   "defaultBodyMaterialId": "mat_flesh",

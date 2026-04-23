@@ -408,14 +408,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.08, MaxWidth: 0.08,
                 MinHeight: 0.10, MaxHeight: 0.10,
                 MinDepth: 0.02, MaxDepth: 0.04,
-                MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Finger,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.01, MaxWidth: 0.01,
-                MinHeight: 0.08, MaxHeight: 0.08,
-                MinDepth: 0.01, MaxDepth: 0.01,
-                MaterialOverride: null, BleedRateMultiplier: 0.1, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(5, 5, 0.01, 0.01, 0.08, 0.08, 0.01, 0.01, 0.1, SkinFleshBone)),
 
             new(BodyPartType.UpperLeg,
                 MinCount: 2, MaxCount: 2,
@@ -436,14 +430,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.10, MaxWidth: 0.10,
                 MinHeight: 0.04, MaxHeight: 0.04,
                 MinDepth: 0.20, MaxDepth: 0.20,
-                MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Toe,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.01, MaxWidth: 0.02,
-                MinHeight: 0.03, MaxHeight: 0.05,
-                MinDepth: 0.02, MaxDepth: 0.04,
-                MaterialOverride: null, BleedRateMultiplier: 0.05, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.5, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.01, 0.02, 0.03, 0.05, 0.02, 0.04, 0.05, SkinFleshBone)),
         };
     }
 
@@ -503,15 +491,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.05, MaxWidth: 0.08,
                 MinHeight: 0.09, MaxHeight: 0.12,
                 MinDepth: 0.015, MaxDepth: 0.03,
-                MaterialOverride: null, BleedRateMultiplier: 0.4, Tissues: SkinFleshBone),
-
-            // Long slender fingers
-            new(BodyPartType.Finger,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.008, MaxWidth: 0.015,
-                MinHeight: 0.07, MaxHeight: 0.10,
-                MinDepth: 0.008, MaxDepth: 0.015,
-                MaterialOverride: null, BleedRateMultiplier: 0.08, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.4, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(5, 5, 0.008, 0.015, 0.07, 0.10, 0.008, 0.015, 0.08, SkinFleshBone)),
 
             // Long, lean thighs
             new(BodyPartType.UpperLeg,
@@ -535,14 +516,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.06, MaxWidth: 0.09,
                 MinHeight: 0.04, MaxHeight: 0.06,
                 MinDepth: 0.20, MaxDepth: 0.26,
-                MaterialOverride: null, BleedRateMultiplier: 0.4, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Toe,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.008, MaxWidth: 0.015,
-                MinHeight: 0.025, MaxHeight: 0.04,
-                MinDepth: 0.015, MaxDepth: 0.03,
-                MaterialOverride: null, BleedRateMultiplier: 0.04, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.4, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.008, 0.015, 0.025, 0.04, 0.015, 0.03, 0.04, SkinFleshBone)),
         };
     }
 
@@ -602,15 +577,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.09, MaxWidth: 0.13,
                 MinHeight: 0.10, MaxHeight: 0.15,
                 MinDepth: 0.03, MaxDepth: 0.05,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            // Thick, stubby fingers
-            new(BodyPartType.Finger,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.012, MaxWidth: 0.025,
-                MinHeight: 0.04, MaxHeight: 0.07,
-                MinDepth: 0.012, MaxDepth: 0.025,
-                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(5, 5, 0.012, 0.025, 0.04, 0.07, 0.012, 0.025, 0.12, SkinFleshBone)),
 
             // Short, very thick thighs — tree trunks
             new(BodyPartType.UpperLeg,
@@ -634,14 +602,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.10, MaxWidth: 0.14,
                 MinHeight: 0.05, MaxHeight: 0.08,
                 MinDepth: 0.20, MaxDepth: 0.26,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Toe,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.012, MaxWidth: 0.022,
-                MinHeight: 0.03, MaxHeight: 0.05,
-                MinDepth: 0.02, MaxDepth: 0.04,
-                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.012, 0.022, 0.03, 0.05, 0.02, 0.04, 0.06, SkinFleshBone)),
         };
     }
 
@@ -701,15 +663,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.09, MaxWidth: 0.14,
                 MinHeight: 0.11, MaxHeight: 0.16,
                 MinDepth: 0.03, MaxDepth: 0.05,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            // Thick fingers
-            new(BodyPartType.Finger,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.012, MaxWidth: 0.025,
-                MinHeight: 0.05, MaxHeight: 0.08,
-                MinDepth: 0.012, MaxDepth: 0.025,
-                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(5, 5, 0.012, 0.025, 0.05, 0.08, 0.012, 0.025, 0.12, SkinFleshBone)),
 
             // Powerful thighs — wide stance
             new(BodyPartType.UpperLeg,
@@ -733,14 +688,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.09, MaxWidth: 0.14,
                 MinHeight: 0.05, MaxHeight: 0.09,
                 MinDepth: 0.24, MaxDepth: 0.32,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Toe,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.012, MaxWidth: 0.022,
-                MinHeight: 0.03, MaxHeight: 0.06,
-                MinDepth: 0.022, MaxDepth: 0.045,
-                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.012, 0.022, 0.03, 0.06, 0.022, 0.045, 0.06, SkinFleshBone)),
         };
     }
 
@@ -800,15 +749,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
                 MinHeight: 0.14, MaxHeight: 0.20,   // 0.11/0.16 × 1.25
                 MinDepth: 0.04, MaxDepth: 0.06,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            // Thick fingers
-            new(BodyPartType.Finger,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.015, MaxWidth: 0.031,    // 0.012/0.025 × 1.25
-                MinHeight: 0.06, MaxHeight: 0.10,    // 0.05/0.08 × 1.25
-                MinDepth: 0.015, MaxDepth: 0.031,
-                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(5, 5, 0.015, 0.031, 0.06, 0.10, 0.015, 0.031, 0.12, SkinFleshBone)),
 
             // Tree-trunk thighs
             new(BodyPartType.UpperLeg,
@@ -832,14 +774,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.11, MaxWidth: 0.18,     // 0.09/0.14 × 1.25
                 MinHeight: 0.06, MaxHeight: 0.11,   // 0.05/0.09 × 1.25
                 MinDepth: 0.30, MaxDepth: 0.40,     // 0.24/0.32 × 1.25
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            new(BodyPartType.Toe,
-                MinCount: 10, MaxCount: 10,
-                MinWidth: 0.015, MaxWidth: 0.028,    // 0.012/0.022 × 1.25
-                MinHeight: 0.04, MaxHeight: 0.08,    // 0.03/0.06 × 1.25
-                MinDepth: 0.028, MaxDepth: 0.056,    // 0.022/0.045 × 1.25
-                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.015, 0.028, 0.04, 0.08, 0.028, 0.056, 0.06, SkinFleshBone)),
         };
     }
 
@@ -899,15 +835,8 @@ public static class InitialSpeciesData
                 MinWidth: 0.09, MaxWidth: 0.14,
                 MinHeight: 0.11, MaxHeight: 0.16,
                 MinDepth: 0.03, MaxDepth: 0.05,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            // 16 fingers (4 per hand)
-            new(BodyPartType.Finger,
-                MinCount: 16, MaxCount: 16,
-                MinWidth: 0.012, MaxWidth: 0.025,
-                MinHeight: 0.05, MaxHeight: 0.08,
-                MinDepth: 0.012, MaxDepth: 0.025,
-                MaterialOverride: null, BleedRateMultiplier: 0.12, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildFingerSubSlots(4, 4, 0.012, 0.025, 0.05, 0.08, 0.012, 0.025, 0.12, SkinFleshBone)),
 
             // Four upper legs
             new(BodyPartType.UpperLeg,
@@ -931,17 +860,56 @@ public static class InitialSpeciesData
                 MinWidth: 0.09, MaxWidth: 0.14,
                 MinHeight: 0.05, MaxHeight: 0.09,
                 MinDepth: 0.24, MaxDepth: 0.32,
-                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone),
-
-            // 20 toes (5 per foot)
-            new(BodyPartType.Toe,
-                MinCount: 20, MaxCount: 20,
-                MinWidth: 0.012, MaxWidth: 0.022,
-                MinHeight: 0.03, MaxHeight: 0.06,
-                MinDepth: 0.022, MaxDepth: 0.045,
-                MaterialOverride: null, BleedRateMultiplier: 0.06, Tissues: SkinFleshBone),
+                MaterialOverride: null, BleedRateMultiplier: 0.6, Tissues: SkinFleshBone,
+                SubParts: BuildToeSubSlots(5, 5, 0.012, 0.022, 0.03, 0.06, 0.022, 0.045, 0.06, SkinFleshBone)),
         };
     }
+
+    private static IReadOnlyList<BodyPartSlotTemplate> BuildFingerSubSlots(
+        int minCount,
+        int maxCount,
+        double minWidth,
+        double maxWidth,
+        double minHeight,
+        double maxHeight,
+        double minDepth,
+        double maxDepth,
+        double bleedRateMultiplier,
+        IReadOnlyList<BodyPartTissue> tissues) =>
+        new List<BodyPartSlotTemplate>
+        {
+            new(BodyPartType.Finger,
+                MinCount: minCount, MaxCount: maxCount,
+                MinWidth: minWidth, MaxWidth: maxWidth,
+                MinHeight: minHeight, MaxHeight: maxHeight,
+                MinDepth: minDepth, MaxDepth: maxDepth,
+                MaterialOverride: null,
+                BleedRateMultiplier: bleedRateMultiplier,
+                Tissues: tissues),
+        };
+
+    private static IReadOnlyList<BodyPartSlotTemplate> BuildToeSubSlots(
+        int minCount,
+        int maxCount,
+        double minWidth,
+        double maxWidth,
+        double minHeight,
+        double maxHeight,
+        double minDepth,
+        double maxDepth,
+        double bleedRateMultiplier,
+        IReadOnlyList<BodyPartTissue> tissues) =>
+        new List<BodyPartSlotTemplate>
+        {
+            new(BodyPartType.Toe,
+                MinCount: minCount, MaxCount: maxCount,
+                MinWidth: minWidth, MaxWidth: maxWidth,
+                MinHeight: minHeight, MaxHeight: maxHeight,
+                MinDepth: minDepth, MaxDepth: maxDepth,
+                MaterialOverride: null,
+                BleedRateMultiplier: bleedRateMultiplier,
+                Tissues: tissues),
+        };
 
     /// <summary>
     /// Builds the shared sub-face parts (eyes, ears, nose) with species-variable ear size.
