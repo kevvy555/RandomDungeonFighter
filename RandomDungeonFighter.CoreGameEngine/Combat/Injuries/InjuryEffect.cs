@@ -19,7 +19,7 @@ public sealed class InjuryEffect : IInjurySpecialEffectView
 
     /// <summary>
     /// Optional special effect triggered by this injury
-    /// (e.g. "DropHeldItem", "CannotWalk", "InstantDeath", "DeathTimer:300").
+    /// (e.g. "DropHeldItem", "CannotWalk"). Lethal organ rules live on species organ data.
     /// Null for stat-only effects.
     /// </summary>
     public string? SpecialEffect { get; set; }

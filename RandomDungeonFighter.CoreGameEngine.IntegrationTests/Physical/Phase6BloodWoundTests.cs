@@ -207,7 +207,7 @@ public class WoundServiceTests
             WoundSeverityResult = WoundSeverity.Severed
         };
 
-        sut.CheckDeathConditions(creature, speciesDef: null, report);
+        _ = sut.CheckDeathConditions(creature, speciesDef: null, report);
 
         Assert.That(creature.IsDead, Is.True);
         Assert.That(head.IsSevered, Is.False);

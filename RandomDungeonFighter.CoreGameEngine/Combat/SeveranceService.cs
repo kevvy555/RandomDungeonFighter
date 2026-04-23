@@ -49,7 +49,7 @@ public sealed class SeveranceService
         DetachWornItems(severedPart, scrapEntries, survivedEntries);
 
         // Step 2: Destroy child organs
-        DestroyChildOrgans(severedPart, target.BodyParts, organsDestroyed);
+        DestroyChildOrgans(severedPart, target.BodyParts, speciesDefinition, organsDestroyed);
 
         // Step 3: Commit species severance bleed into body state (BleedService sums BodyPartComponent.ActiveBleedRate)
         var bleedRate = CommitSeveranceBleedToPart(severedPart, speciesDefinition);
@@ -118,6 +118,7 @@ public sealed class SeveranceService
     private static void DestroyChildOrgans(
         BodyPartComponent severedPart,
         IReadOnlyList<BodyPartComponent> allParts,
+        SpeciesDefinition? speciesDefinition,
         List<OrganDestroyedEntry> destroyed)
     {
         if (severedPart.ChildOrganIds.Count == 0)
@@ -134,12 +135,13 @@ public sealed class SeveranceService
                 // Destroy the organ
                 organ.OrganHealth = 0f;
 
+                var organDef = VitalOrganFatality.TryGetDefinition(speciesDefinition, organ.PartType);
                 destroyed.Add(new OrganDestroyedEntry
                 {
                     Organ = organ,
                     OrganType = organ.OrganType ?? organ.PartType.ToString(),
-                    TriggersInstantDeath = organ.PartType == BodyPartType.Brain,
-                    DeathTimerSeconds = organ.PartType == BodyPartType.Heart ? 300.0 : null
+                    TriggersInstantDeath = organDef is { IsVital: true, DeathTimerSeconds: null },
+                    DeathTimerSeconds = organDef?.DeathTimerSeconds
                 });
 
                 break;

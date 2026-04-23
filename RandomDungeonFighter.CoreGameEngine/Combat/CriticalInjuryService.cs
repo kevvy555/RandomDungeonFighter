@@ -15,12 +15,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 /// this service handles death conditions only and never produces stat modifiers.
 /// </para>
 /// <para>
+/// Authoritative fatality data is read only from <see cref="SpeciesDefinition.Organs"/>
+/// (<see cref="OrganDefinition"/>): non-viable organ thresholds, instant vs timed death,
+/// and survival windows. Injury JSON must not duplicate these values.
+/// </para>
+/// <para>
 /// Fatal conditions checked (in priority order):
 /// <list type="number">
 ///   <item>Head severed — instant death.</item>
-///   <item>Brain wound is DeepWound or Severed — instant death.</item>
-///   <item>Each vital organ destroyed (OrganHealth &lt;= 0) — death timer from
-///         <see cref="OrganDefinition.DeathTimerSeconds"/> (null = instant).</item>
+///   <item>Each vital organ group non-viable — instant if
+///         <see cref="OrganDefinition.DeathTimerSeconds"/> is null, otherwise a
+///         <see cref="DeathTimer"/> for that species-defined duration.</item>
 /// </list>
 /// </para>
 /// </summary>
@@ -35,7 +40,7 @@ public sealed class CriticalInjuryService
 
     /// <summary>
     /// Inspects <paramref name="creature"/> for fatal wound conditions and either
-    /// kills it immediately or starts a <see cref="DeathTimer"/> via
+    /// kills it immediately or starts <see cref="DeathTimer"/> instances via
     /// <see cref="DeathTimerService"/>.
     /// </summary>
     /// <param name="creature">The creature to evaluate.</param>
@@ -46,29 +51,28 @@ public sealed class CriticalInjuryService
     /// <param name="triggerHit">
     /// Optional pipeline report for the current strike. When <see cref="DamageReport.WoundSeverityResult"/>
     /// is <see cref="WoundSeverity.Severed"/> for the head, this is treated as decapitation even before
-    /// <see cref="BodyPartComponent.IsSevered"/> is committed in <see cref="SeveranceService"/>.
+    /// <see cref="SeveranceService"/> commits <see cref="BodyPartComponent.IsSevered"/>.
     /// </param>
-    public void CheckDeathConditions(
+    /// <returns>Timers started by this call only (never pre-existing active timers).</returns>
+    public CriticalInjuryResult CheckDeathConditions(
         CreatureEntity creature,
         SpeciesDefinition? speciesDef,
         DamageReport? triggerHit = null)
     {
+        var timersStarted = new List<DeathTimer>();
+
         if (creature.IsDead)
-            return;
+            return new CriticalInjuryResult { DeathTimersStarted = timersStarted };
 
         if (IsHeadSevered(creature, triggerHit))
         {
             KillInstant(creature, "Head severed");
-            return;
+            return new CriticalInjuryResult { DeathTimersStarted = timersStarted };
         }
 
-        if (IsBrainFatallyWounded(creature))
-        {
-            KillInstant(creature, "Fatal brain injury");
-            return;
-        }
+        EvaluateVitalOrgans(creature, speciesDef, timersStarted);
 
-        CheckVitalOrgans(creature, speciesDef);
+        return new CriticalInjuryResult { DeathTimersStarted = timersStarted };
     }
 
     // ── Private Checks ────────────────────────────────────────────────────
@@ -89,26 +93,10 @@ public sealed class CriticalInjuryService
         return false;
     }
 
-    private static bool IsBrainFatallyWounded(CreatureEntity creature)
-    {
-        foreach (var part in creature.BodyParts)
-        {
-            if (part.PartType != BodyPartType.Brain)
-                continue;
-
-            // Fatal if the brain body part itself has a deep wound or is severed
-            if (part.CurrentWound >= WoundSeverity.DeepWound)
-                return true;
-
-            // Fatal if the brain organ has been destroyed via OrganHealth damage
-            // (reached through the containing Head part rather than targeted directly)
-            if (part.OrganHealth.HasValue && part.OrganHealth.Value <= 0f)
-                return true;
-        }
-        return false;
-    }
-
-    private void CheckVitalOrgans(CreatureEntity creature, SpeciesDefinition? speciesDef)
+    private void EvaluateVitalOrgans(
+        CreatureEntity creature,
+        SpeciesDefinition? speciesDef,
+        List<DeathTimer> timersStarted)
     {
         if (speciesDef?.Organs is null)
             return;
@@ -118,26 +106,24 @@ public sealed class CriticalInjuryService
             if (!organDef.IsVital)
                 continue;
 
-            if (IsOrganGroupDestroyed(creature, organDef))
-            {
-                TriggerOrganDeath(creature, organDef);
+            if (!IsOrganGroupNonViable(creature, organDef))
+                continue;
 
-                if (creature.IsDead)
-                    return;
-            }
+            if (TryTriggerOrganFatality(creature, organDef, timersStarted) && creature.IsDead)
+                return;
         }
     }
 
     /// <summary>
-    /// Returns true when ALL organs of the given type are destroyed (OrganHealth &lt;= 0).
-    /// A species with two lungs requires both destroyed for the condition to trigger.
+    /// Returns true when ALL organs of the given type are non-viable per
+    /// <see cref="OrganDefinition.FailureOrganHealthMax"/> / destroyed rules.
     /// </summary>
-    private static bool IsOrganGroupDestroyed(CreatureEntity creature, OrganDefinition organDef)
+    private static bool IsOrganGroupNonViable(CreatureEntity creature, OrganDefinition organDef)
     {
         string organTypeStr = organDef.OrganType.ToString();
 
         int total = 0;
-        int destroyed = 0;
+        int nonViable = 0;
 
         foreach (var part in creature.BodyParts)
         {
@@ -145,14 +131,20 @@ public sealed class CriticalInjuryService
                 continue;
 
             total++;
-            if (part.OrganHealth.HasValue && part.OrganHealth.Value <= 0f)
-                destroyed++;
+            if (VitalOrganFatality.IsOrganNonViable(part.OrganHealth, organDef))
+                nonViable++;
         }
 
-        return total > 0 && total == destroyed;
+        return total > 0 && total == nonViable;
     }
 
-    private void TriggerOrganDeath(CreatureEntity creature, OrganDefinition organDef)
+    /// <summary>
+    /// Applies fatality for a non-viable organ group. Returns true if the creature is dead after this call.
+    /// </summary>
+    private bool TryTriggerOrganFatality(
+        CreatureEntity creature,
+        OrganDefinition organDef,
+        List<DeathTimer> timersStarted)
     {
         string organTypeStr = organDef.OrganType.ToString();
         string cause = $"{organTypeStr} failure";
@@ -160,7 +152,7 @@ public sealed class CriticalInjuryService
         if (organDef.DeathTimerSeconds is null)
         {
             KillInstant(creature, cause);
-            return;
+            return true;
         }
 
         var timer = new DeathTimer
@@ -171,9 +163,15 @@ public sealed class CriticalInjuryService
         };
 
         _deathTimerService.AddTimer(creature, timer);
+        timersStarted.Add(timer);
 
         if (timer.IsExpired)
+        {
             KillInstant(creature, cause);
+            return true;
+        }
+
+        return false;
     }
 
     private static void KillInstant(CreatureEntity creature, string cause)

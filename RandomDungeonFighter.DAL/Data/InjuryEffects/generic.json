@@ -2,38 +2,6 @@
   "speciesId": "generic",
   "effects": [
     {
-      "partType": "Head",
-      "minSeverity": "Severed",
-      "affectedStat": "",
-      "multiplier": 1.0,
-      "cumulative": false,
-      "specialEffect": "InstantDeath"
-    },
-    {
-      "partType": "Brain",
-      "minSeverity": "DeepWound",
-      "affectedStat": "",
-      "multiplier": 1.0,
-      "cumulative": false,
-      "specialEffect": "InstantDeath"
-    },
-    {
-      "partType": "Heart",
-      "minSeverity": "DeepWound",
-      "affectedStat": "",
-      "multiplier": 1.0,
-      "cumulative": false,
-      "specialEffect": "DeathTimer:300"
-    },
-    {
-      "partType": "Lung",
-      "minSeverity": "DeepWound",
-      "affectedStat": "",
-      "multiplier": 1.0,
-      "cumulative": false,
-      "specialEffect": "DeathTimer:600"
-    },
-    {
       "partType": "UpperLeg",
       "minSeverity": "Cut",
       "affectedStat": "Speed",

@@ -70,9 +70,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 300.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 600.0 },
             }
         };
 
@@ -120,9 +120,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 300.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 600.0 },
             }
         };
 
@@ -170,9 +170,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 300.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 600.0 },
             }
         };
 
@@ -220,9 +220,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 240.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 480.0 },
             }
         };
 
@@ -270,9 +270,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 8.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 45.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 1, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 360.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 720.0 },
             }
         };
 
@@ -320,9 +320,9 @@ public static class InitialSpeciesData
         {
             Organs = new List<OrganDefinition>
             {
-                new() { OrganType = BodyPartType.Brain, Count = 2, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null },
-                new() { OrganType = BodyPartType.Heart, Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 5.0 },
-                new() { OrganType = BodyPartType.Lung,  Count = 4, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 30.0 },
+                new() { OrganType = BodyPartType.Brain, Count = 2, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
+                new() { OrganType = BodyPartType.Heart, Count = 2, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 240.0 },
+                new() { OrganType = BodyPartType.Lung,  Count = 4, ContainedIn = BodyPartType.Torso, IsVital = true, DeathTimerSeconds = 480.0 },
             }
         };
 

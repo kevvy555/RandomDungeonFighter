@@ -28,6 +28,14 @@ public sealed class OrganDefinition
     public double? DeathTimerSeconds { get; set; }
 
     /// <summary>
+    /// Maximum organ health that still counts as a fatal failure for this organ type.
+    /// Zero (default) means only <c>OrganHealth &lt;= 0</c> is non-viable.
+    /// Values in (0, 1] model catastrophic trauma without fully flattening organ state
+    /// (e.g. brain penetration: one severe hit can be lethal even above zero health).
+    /// </summary>
+    public float FailureOrganHealthMax { get; set; }
+
+    /// <summary>
     /// Optional special ability identifier granted by this organ.
     /// Null for standard organs. Extensible for monster-specific abilities.
     /// </summary>

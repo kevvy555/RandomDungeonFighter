@@ -34,8 +34,9 @@ public sealed class BodyPartInjuryEffect
 
     /// <summary>
     /// Optional special effect string.
-    /// Examples: "DropHeldItem", "CannotWalk", "InstantDeath", "DeathTimer:300"
-    /// (DeathTimer value is seconds). Null for stat-only effects.
+    /// Examples: "DropHeldItem", "CannotWalk". Do not encode lethal organ timing here;
+    /// vital-organ survival is defined on species organ definitions (OrganDefinition).
+    /// Null for stat-only effects.
     /// </summary>
     public string? SpecialEffect { get; set; }
 }

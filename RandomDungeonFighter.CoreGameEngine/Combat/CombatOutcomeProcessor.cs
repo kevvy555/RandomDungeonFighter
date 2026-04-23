@@ -77,7 +77,7 @@ public sealed class CombatOutcomeProcessor
             // Organs may be destroyed during severance after the pipeline's death check ran.
             if (severanceReport is not null)
             {
-                _criticalInjuryService.CheckDeathConditions(target, speciesDefinition);
+                _ = _criticalInjuryService.CheckDeathConditions(target, speciesDefinition);
                 if (target.IsDead)
                 {
                     target.Health = 0f;

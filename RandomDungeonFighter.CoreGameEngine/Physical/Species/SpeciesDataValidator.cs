@@ -63,6 +63,9 @@ public static class SpeciesDataValidator
 
             if (organ.IsVital && organ.DeathTimerSeconds.HasValue && organ.DeathTimerSeconds.Value < 0)
                 Fail(def, $"Organ '{organ.OrganType}' has negative DeathTimerSeconds ({organ.DeathTimerSeconds.Value}).");
+
+            if (organ.FailureOrganHealthMax < 0f || organ.FailureOrganHealthMax > 1f)
+                Fail(def, $"Organ '{organ.OrganType}' has FailureOrganHealthMax ({organ.FailureOrganHealthMax}) outside [0, 1].");
         }
     }
 
