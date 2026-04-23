@@ -56,18 +56,9 @@ public sealed class CombatOutcomeProcessor
         // Apply armour durability changes (single owner — not applied in the pipeline)
         ApplyArmourDurability(report);
 
-        // Handle lethal conditions
+        // Handle lethal conditions (no-op if pipeline critical injury already committed death)
         if (report.IsLethal)
-        {
-            target.IsDead = true;
-            target.Health = 0f;
-
-            target.DeathState = new DeathState
-            {
-                IsDead = true,
-                CauseOfDeath = $"Killed by {source.AttackerName}"
-            };
-        }
+            _ = target.TryCommitDeath($"Killed by {source.AttackerName}", clearActiveDeathTimers: true);
 
         // Delegate severance when this hit classified as severing and the part is not
         // already severed from a prior resolution (e.g. second batched report).
@@ -83,10 +74,7 @@ public sealed class CombatOutcomeProcessor
             {
                 _ = _criticalInjuryService.CheckDeathConditions(target, speciesDefinition);
                 if (target.IsDead)
-                {
-                    target.Health = 0f;
                     report.IsLethal = true;
-                }
             }
         }
 

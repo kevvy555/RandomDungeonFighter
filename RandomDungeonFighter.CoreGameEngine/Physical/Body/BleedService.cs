@@ -55,12 +55,9 @@ public sealed class BleedService
         creature.Blood.CurrentVolume = Math.Max(0.0, creature.Blood.CurrentVolume - bloodLost);
 
         var deathOccurred = false;
-        if (creature.Blood.IsLethalLoss && !creature.IsDead)
+        if (creature.Blood.IsLethalLoss)
         {
-            creature.IsDead = true;
-            creature.IsActive = false;
-            creature.Health = 0f;
-            deathOccurred = true;
+            deathOccurred = creature.TryCommitDeath("Blood loss", clearActiveDeathTimers: true);
         }
 
         return new BleedTickResult

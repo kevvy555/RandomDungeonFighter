@@ -3359,13 +3359,11 @@ public sealed partial class DungeonGameScene : BaseScene
         // Per-frame player bleed tick: drain blood from wounded body parts (Phase 6.8)
         {
             var character = _characterService.GetCurrentCharacter();
-            if (character is not null && character.IsActive && character.BodyParts.Count > 0)
+            if (character is not null && !character.IsDead && character.IsActive && character.BodyParts.Count > 0)
             {
                 var bleedResult = _playerBleedService.Update(character, deltaTime);
                 if (bleedResult.DeathOccurred)
                 {
-                    character.IsDead = true;
-
                     // Arena mode: show fight-again overlay instead of GameOverScene
                     if (ArenaInterceptDeath())
                         return;

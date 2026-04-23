@@ -287,6 +287,10 @@ public class BleedServiceTests
         var result = _sut.Update(creature, 1.0);
         Assert.That(result.DeathOccurred, Is.True);
         Assert.That(creature.IsDead, Is.True);
+        Assert.That(creature.IsActive, Is.True);
+        Assert.That(creature.DeathState, Is.Not.Null);
+        Assert.That(creature.DeathState!.IsDead, Is.True);
+        Assert.That(creature.DeathState.CauseOfDeath, Does.Contain("Blood"));
     }
 
     [Test]

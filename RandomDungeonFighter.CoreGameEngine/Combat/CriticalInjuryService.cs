@@ -174,13 +174,6 @@ public sealed class CriticalInjuryService
         return false;
     }
 
-    private static void KillInstant(CreatureEntity creature, string cause)
-    {
-        creature.IsDead = true;
-
-        var state = creature.DeathState ??= new DeathState();
-        state.IsDead = true;
-        state.CauseOfDeath = cause;
-        state.ActiveTimers.Clear();
-    }
+    private static void KillInstant(CreatureEntity creature, string cause) =>
+        creature.TryCommitDeath(cause, clearActiveDeathTimers: true);
 }

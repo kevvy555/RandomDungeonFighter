@@ -135,6 +135,35 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// <summary>True when the creature is dead (blood-based when body parts exist, HP-based otherwise).</summary>
     public bool IsDead { get; set; }
 
+    /// <summary>
+    /// Single authoritative transition to dead for every fatality source (bleed, organ failure,
+    /// combat trauma, timers, direct HP). Idempotent: returns <see langword="false"/> when the creature
+    /// was already fully committed (<see cref="IsDead"/> and <see cref="DeathState.IsDead"/>).
+    /// </summary>
+    /// <param name="causeOfDeath">Stored on <see cref="DeathState.CauseOfDeath"/> when non-empty and none is set yet.</param>
+    /// <param name="clearActiveDeathTimers">When <see langword="true"/>, clears organ countdown timers on death.</param>
+    /// <returns><see langword="true"/> if this call performed the first full death commit; otherwise <see langword="false"/>.</returns>
+    public bool TryCommitDeath(string? causeOfDeath = null, bool clearActiveDeathTimers = true)
+    {
+        if (IsDead && DeathState is { IsDead: true })
+            return false;
+
+        IsDead = true;
+        var state = DeathState ??= new DeathState();
+        state.IsDead = true;
+
+        if (clearActiveDeathTimers)
+            state.ActiveTimers.Clear();
+
+        if (!string.IsNullOrWhiteSpace(causeOfDeath) && string.IsNullOrWhiteSpace(state.CauseOfDeath))
+            state.CauseOfDeath = causeOfDeath;
+
+        // Corpses stay in the world until explicitly destroyed (see MonsterService corpse cleanup).
+        IsActive = true;
+        _directHealth = 0f;
+        return true;
+    }
+
     // ── Creature State Controller ───────────────────────────────────
     /// <summary>
     /// Optional state controller for AI (monsters) or player state machines.
@@ -548,14 +577,11 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
                     report.HitBodyPart.PartType, report.HitBodyPart.Mass, effectiveDamage));
             }
 
-            // Check for lethal conditions
-            if (report.IsLethal && !IsDead)
+            // Lethal pipeline / blood loss: one shared death commit (may no-op if CriticalInjuryStep already committed)
+            if (report.IsLethal || Blood.IsLethalLoss)
             {
-                IsDead = true;
-            }
-            else if (Blood.IsLethalLoss && !IsDead)
-            {
-                IsDead = true;
+                var cause = Blood.IsLethalLoss ? "Blood loss" : "Lethal trauma";
+                TryCommitDeath(cause, clearActiveDeathTimers: true);
             }
 
             s_pipelineService.ReturnReport(report);
@@ -570,7 +596,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         if (_directHealth <= 0f)
         {
             _directHealth = 0f;
-            IsDead = true;
+            TryCommitDeath("Trauma", clearActiveDeathTimers: true);
         }
 
         return dealt;
