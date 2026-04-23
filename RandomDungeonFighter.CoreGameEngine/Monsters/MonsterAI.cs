@@ -651,6 +651,7 @@ public static class MonsterAI
 
             if (attackDistSq <= monster.AttackRange * monster.AttackRange &&
                 monster.SwingTimer <= 0 &&
+                monster.AttackCooldownRemaining <= 0 &&
                 monster.StaminaCurrent >= AttackStaminaCost)
             {
                 // Ally blocking check (spec 2.15.3)
@@ -672,6 +673,10 @@ public static class MonsterAI
                     monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
                         TurnSpeedRadiansPerSec * 2f * deltaTime);
                     monster.StaminaCurrent -= AttackStaminaCost;
+
+                    // Cadence: species-configured delay between player-directed melee attempts.
+                    // SwingTimer is only the short weapon animation; do not use it as the sole rate limit.
+                    monster.AttackCooldownRemaining = monster.AttackCooldownDuration;
 
                     // Trigger the visual weapon swing animation
                     monster.SwingDuration = 0.25f;

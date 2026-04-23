@@ -148,17 +148,19 @@ When in `Attack` state on the same depth level as the player, all of the followi
 | Check | Condition |
 |-------|-----------|
 | Range | `distance² ? AttackRange²` (default 1.5 tiles) |
-| Swing timer | `SwingTimer ? 0` (previous animation has finished, 0.25s duration) |
+| Swing timer | `SwingTimer ? 0` (weapon swing animation has finished; ~0.25s, scene-driven tick) |
+| Attack cooldown | `AttackCooldownRemaining ? 0` (species `AttackCooldownDuration`, e.g. ~1.0s?1.2s) |
 | Stamina | `StaminaCurrent ? 10` (cost per swing) |
 | Ally blocking | No ally monster within 0.8 tiles of the line from attacker to player |
+
+**Cadence:** `SwingTimer` is **animation-only** (short visual swing). `AttackCooldownRemaining` is the real **rate limit** between player-targeted melee attempts: it is decremented every frame at the start of `UpdateMovement`, and when a player attack fires it is set to `AttackCooldownDuration` (same clock as locked-door attacks, which also set this field).
 
 If all checks pass:
 - Faces the player
 - Drains 10 stamina
-- Sets `SwingDuration = 0.25s` and `SwingTimer = 0.25s`
+- Sets `AttackCooldownRemaining = AttackCooldownDuration`
+- Sets `SwingDuration = 0.25s` and `SwingTimer = 0.25s` (rendered in `MonsterRenderer`)
 - Returns `wantsToAttack = true`
-
-**Known gap:** `MonsterConfig.AttackCooldown` (1.2s for Orcs) is defined and decremented but is **never read as a gate** in the attack execution check. Only `SwingTimer` (0.25s) prevents back-to-back attacks, meaning monsters can attack approximately 4 times per second rather than the intended ~0.8 times per second.
 
 ### 5.4 Ally Blocking Check: `IsAllyBlocking()`
 
