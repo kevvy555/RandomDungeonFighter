@@ -144,6 +144,9 @@ public sealed partial class DungeonGameScene : BaseScene
 
     // ?? Combat pipeline services ??
     private CombatService? _combatService;
+    private ISpeciesDefinitionService? _speciesDefinitionService;
+    private CompactCombatConditionSnapshotBuilder? _compactConditionSnapshotBuilder;
+    private CombatHitOutcome? _lastPlayerCombatOutcome;
     private GameTimeService? _gameTimeService;
     private DeathTimerService? _deathTimerService;
     private CorpseDecayService? _corpseDec;
@@ -236,6 +239,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
     private Table? _debugWindowRoot;
     private Table? _statusPanelTable;
+    private Rendering.CompactCombatConditionPanel? _compactCombatConditionPanel;
     private Label? _debugLayerInfoLabel;
     private CheckBox? _debugInfoCheck;
     private CheckBox? _debugWarnCheck;
@@ -373,6 +377,7 @@ public sealed partial class DungeonGameScene : BaseScene
             var equipService = new EquipService();
             var speciesDataPath = Path.Combine(AppContext.BaseDirectory, "Data", "species");
             var speciesDefService = new SpeciesDefinitionService(speciesStore, speciesDataPath);
+            _speciesDefinitionService = speciesDefService;
             _deathTimerService = new DeathTimerService();
             var deathTimerService = _deathTimerService;
             var hitLocationService = new HitLocationService();
@@ -392,6 +397,7 @@ public sealed partial class DungeonGameScene : BaseScene
             var combatOutcomeProcessor = new CombatOutcomeProcessor(
                 severanceService, equipService, criticalInjuryService, _characterService.ItemStorage);
             _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
+            _combatService.CombatResolved += OnCombatResolved;
 
             // Wire the pipeline into all CreatureEntity instances
             CreatureEntity.SetPipelineService(damagePipelineService);
@@ -439,6 +445,10 @@ public sealed partial class DungeonGameScene : BaseScene
 
         _sessionController = new GameSessionController(session, _multiplayer, _characterService,
             _injuryEffectService, _injuryDefService);
+        _compactConditionSnapshotBuilder = new CompactCombatConditionSnapshotBuilder(
+            _characterService.ItemStorage,
+            _injuryEffectService,
+            _injuryDefService);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
@@ -587,7 +597,7 @@ public sealed partial class DungeonGameScene : BaseScene
         ProcessLimbInspectorKeys(popupOpen);
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
-        ProcessCameraAndZoom(keyboard, mouse, scrollDelta, popupOpen);
+        ProcessCameraAndZoom(keyboard, mouse, scrollDelta, popupOpen, blockScrollZoomForGameView: _compactCombatConditionPanel?.IsMouseOverCombatPanel(new Vector2(mouse.X, mouse.Y)) ?? false);
 
         if (!popupOpen)
             UpdateHoverTile(mouse);
@@ -764,6 +774,10 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_deathTimerService is not null && _monsterService is not null && _gameTimeService is not null)
         {
             var deltaGameSec = _gameTimeService.DeltaGameTime;
+            var playerCharacter = _characterService.GetCurrentCharacter();
+            if (playerCharacter is not null && playerCharacter.DeathState is not null && !playerCharacter.DeathState.IsDead)
+                _deathTimerService.Tick(playerCharacter, deltaGameSec);
+
             foreach (var m in _monsterService.Monsters)
             {
                 if (m.DeathState is not null && !m.DeathState.IsDead)
@@ -906,9 +920,9 @@ public sealed partial class DungeonGameScene : BaseScene
         }
     }
 
-    private void ProcessCameraAndZoom(KeyboardState keyboard, MouseState mouse, int scrollDelta, bool popupOpen)
+    private void ProcessCameraAndZoom(KeyboardState keyboard, MouseState mouse, int scrollDelta, bool popupOpen, bool blockScrollZoomForGameView)
     {
-        if (!popupOpen && scrollDelta != 0)
+        if (!popupOpen && scrollDelta != 0 && !blockScrollZoomForGameView)
             _tileSize = Math.Clamp(_tileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
     }
 
@@ -1601,17 +1615,6 @@ public sealed partial class DungeonGameScene : BaseScene
         var tbStyle = skin.Get<TextButtonStyle>();
         _browserButtonStyle = tbStyle;
 
-        // ===== TOP-LEFT: Title + Help + Back =====
-        var topLeft = _hudStage.AddElement(new Table());
-        topLeft.SetFillParent(true);
-        topLeft.Top().Left().Pad(20);
-        topLeft.SetTouchable(Touchable.ChildrenOnly);
-
-        topLeft.Add(new Label("Dungeon", _fontMedStyle).SetFontColor(Color.White)).Left();
-        topLeft.Row();
-        topLeft.Add(new Label("WASD move, Q/E strafe, R/F depth, Click dig surface/underground, F enter hole, F10 gfx toggle, Esc back", _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
-        topLeft.Row().SetPadTop(8);
-
         var walkTuningPanel = new Table();
         walkTuningPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 140)));
         walkTuningPanel.Pad(8);
@@ -1657,7 +1660,12 @@ public sealed partial class DungeonGameScene : BaseScene
             value => Rendering.Animation.CreatureAnimationController.BobAmplitude = value,
             _ => { });
 
-        topLeft.Add(walkTuningPanel).Left().SetMinWidth(300);
+        // ===== TOP-CENTRE: Walk tuning (always) =====
+        var topCenterWalk = _hudStage.AddElement(new Table());
+        topCenterWalk.SetFillParent(true);
+        topCenterWalk.Top().Pad(20);
+        topCenterWalk.SetTouchable(Touchable.ChildrenOnly);
+        topCenterWalk.Add(walkTuningPanel).Center().SetMinWidth(300);
 
         // ===== TOP-CENTRE: Dungeon Info Panel (Phase 11) =====
         var session = _sessionController.Session;
@@ -1665,7 +1673,8 @@ public sealed partial class DungeonGameScene : BaseScene
         {
             var topCentre = _hudStage.AddElement(new Table());
             topCentre.SetFillParent(true);
-            topCentre.Top().Pad(20);
+            // Sit below walk tuning so the two panels do not overlap.
+            topCentre.Top().PadTop(175).PadLeft(20).PadRight(20);
             topCentre.SetTouchable(Touchable.ChildrenOnly);
 
             _dungeonInfoPanel = new Table();
@@ -1720,7 +1729,7 @@ public sealed partial class DungeonGameScene : BaseScene
             // regardless of whether the dungeon info panel is visible.
             var topCentreObjectives = _hudStage.AddElement(new Table());
             topCentreObjectives.SetFillParent(true);
-            topCentreObjectives.Top().Pad(20);
+            topCentreObjectives.Top().PadTop(360).PadLeft(20).PadRight(20);
             topCentreObjectives.SetTouchable(Touchable.ChildrenOnly);
 
             _objectivesPanel = new Table();
@@ -1949,6 +1958,18 @@ public sealed partial class DungeonGameScene : BaseScene
             (GameSkin)skin,
             getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>());
         _inventoryPopup.AddToStage(_hudStage!);
+
+        // ===== COMPACT COMBAT CONDITION PANEL =====
+        // Use 28pt labels (was 22) for readability; clone TextButtonStyle so silhouette tint drawables are not shared with other HUD buttons.
+        var compactCombatTextButtonStyle = tbStyle.Clone();
+        if (_fontMedStyle.Font is not null)
+            compactCombatTextButtonStyle.Font = _fontMedStyle.Font;
+
+        _compactCombatConditionPanel = new Rendering.CompactCombatConditionPanel(
+            _fontMedStyle,
+            _fontMedStyle,
+            compactCombatTextButtonStyle);
+        _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
 
     private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
@@ -2222,6 +2243,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // Stamina display
         UpdateStaminaHud();
         UpdateBloodHud();
+        UpdateCompactCombatConditionHud();
 
         // Lifeforce, Encumbrance, Essence display
         UpdateLifeforceHud();
@@ -2419,6 +2441,16 @@ public sealed partial class DungeonGameScene : BaseScene
                 BossStrength = scenario.BossStrength
             });
         }
+    }
+
+    private void OnCombatResolved(CombatHitOutcome outcome, CombatTarget target, CombatSource source)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return;
+
+        if (target.Target.Id == character.Id)
+            _lastPlayerCombatOutcome = outcome;
     }
 
     private void RefreshDebugLog()
@@ -2692,6 +2724,26 @@ public sealed partial class DungeonGameScene : BaseScene
     private Texture2D? GetPlayerTexture()
     {
         return TryLoadTexture("Images/Characters/HeadAndShoulders");
+    }
+
+    private void UpdateCompactCombatConditionHud()
+    {
+        if (_compactCombatConditionPanel is null || _compactConditionSnapshotBuilder is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return;
+
+        SpeciesDefinition? speciesDefinition = null;
+        if (!string.IsNullOrWhiteSpace(character.SpeciesId))
+            speciesDefinition = _speciesDefinitionService?.GetDefinition(character.SpeciesId);
+
+        var snapshot = _compactConditionSnapshotBuilder.Build(
+            character,
+            _lastPlayerCombatOutcome,
+            speciesDefinition);
+        _compactCombatConditionPanel.UpdateSnapshot(snapshot);
     }
 
 
@@ -3193,6 +3245,8 @@ public sealed partial class DungeonGameScene : BaseScene
     public override void Unload()
     {
         UnsubscribeSpatialEvents();
+        if (_combatService is not null)
+            _combatService.CombatResolved -= OnCombatResolved;
         base.Unload();
     }
 
