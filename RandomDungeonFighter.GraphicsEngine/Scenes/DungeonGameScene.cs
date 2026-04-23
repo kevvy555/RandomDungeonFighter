@@ -390,7 +390,7 @@ public sealed partial class DungeonGameScene : BaseScene
                 _characterService.ItemStorage);
             var severanceService = new SeveranceService(equipService);
             var combatOutcomeProcessor = new CombatOutcomeProcessor(
-                severanceService, equipService, criticalInjuryService);
+                severanceService, equipService, criticalInjuryService, _characterService.ItemStorage);
             _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
 
             // Wire the pipeline into all CreatureEntity instances

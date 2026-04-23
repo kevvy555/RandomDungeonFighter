@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
-using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 
@@ -14,6 +13,9 @@ public sealed class ArmourResolutionResult
 {
     /// <summary>Damage remaining after armour reduction.</summary>
     public double DamageAfterArmour { get; set; }
+
+    /// <summary>Per-coverage durability loss to apply after the pipeline (single owner).</summary>
+    public List<ArmourDurabilityDelta> DurabilityDeltas { get; } = new();
 
     /// <summary>Armour parts broken during this resolution.</summary>
     public List<ArmourBreakEntry> BreakEntries { get; } = new();
@@ -27,6 +29,13 @@ public sealed class ArmourResolutionResult
 public sealed class ArmourResolutionService
 {
     /// <summary>
+    /// Maps armour thickness in metres to maximum damage absorbed from a single strike layer.
+    /// Kept in one place so tuning matches <see cref="Physical.Equipment.ArmourCoverageBuilder"/>
+    /// thickness semantics (metres after material scaling).
+    /// </summary>
+    private const double DamageAbsorptionPerMetreThickness = 100.0;
+
+    /// <summary>
     /// Resolves armour protection for a hit on the specified body part.
     /// Iterates worn items outermost-first, each absorbing damage proportional to coverage and thickness.
     /// </summary>
@@ -34,7 +43,7 @@ public sealed class ArmourResolutionService
     /// <param name="rawDamage">Incoming raw damage before armour reduction.</param>
     /// <param name="strikeIntensity">Force/intensity of the strike (affects durability loss).</param>
     /// <param name="weaponSurfaceHardness">Hardness of the striking weapon surface.</param>
-    /// <param name="armourCoverages">All armour coverage entries for the creature.</param>
+    /// <param name="layers">Armour layers (outermost last in list) with owning item and coverage rows.</param>
     /// <param name="rng">Random number generator for coverage hit chance.</param>
     /// <returns>Resolution result with remaining damage and any break entries.</returns>
     public ArmourResolutionResult Resolve(
@@ -42,20 +51,21 @@ public sealed class ArmourResolutionService
         double rawDamage,
         double strikeIntensity,
         double weaponSurfaceHardness,
-        IReadOnlyList<ArmourPartCoverage>? armourCoverages,
+        IReadOnlyList<ArmourWornLayer>? layers,
         Random rng)
     {
         var result = new ArmourResolutionResult { DamageAfterArmour = rawDamage };
 
-        if (armourCoverages == null || armourCoverages.Count == 0)
+        if (layers == null || layers.Count == 0)
             return result;
 
         var remainingDamage = rawDamage;
 
         // Process armour layers covering the hit body part (outermost first)
-        for (int i = armourCoverages.Count - 1; i >= 0; i--)
+        for (int i = layers.Count - 1; i >= 0; i--)
         {
-            var coverage = armourCoverages[i];
+            var layer = layers[i];
+            var coverage = layer.Coverage;
 
             if (coverage.BodyPartId != hitPart.ComponentId || coverage.IsDestroyed)
                 continue;
@@ -64,24 +74,31 @@ public sealed class ArmourResolutionService
             if (rng.NextDouble() > coverage.CoveragePercent)
                 continue;
 
-            // Damage reduction based on thickness
-            double reduction = coverage.ThicknessAtPart * 100.0;
+            // Damage reduction based on thickness (metres) and tuning constant
+            double reduction = coverage.ThicknessAtPart * DamageAbsorptionPerMetreThickness;
             double absorbed = Math.Min(remainingDamage, reduction);
             remainingDamage -= absorbed;
 
-            // Durability loss from the hit
+            // Durability loss from the hit (reported only — applied in CombatOutcomeProcessor)
             float durabilityLoss = (float)(strikeIntensity * 0.1 + weaponSurfaceHardness * 0.05);
-            float newDurability = Math.Max(0f, coverage.Durability - durabilityLoss);
-            coverage.Durability = newDurability;
+            float durabilityBefore = coverage.Durability;
+            float newDurability = Math.Max(0f, durabilityBefore - durabilityLoss);
+
+            result.DurabilityDeltas.Add(new ArmourDurabilityDelta
+            {
+                ArmourItemId = layer.ArmourItemId,
+                ItemPartId = coverage.ItemPartId,
+                BodyPartId = coverage.BodyPartId,
+                DurabilityLoss = durabilityLoss
+            });
 
             if (newDurability <= 0f)
             {
-                // Armour part broken
                 result.BreakEntries.Add(new ArmourBreakEntry
                 {
                     BrokenPartId = coverage.ItemPartId,
-                    ArmourItemId = new EntityId(Guid.Empty),
-                    MaterialId = Guid.Empty,
+                    ArmourItemId = layer.ArmourItemId,
+                    MaterialId = layer.MaterialId,
                     ExposedBodyParts = new List<EntityId> { coverage.BodyPartId }
                 });
             }

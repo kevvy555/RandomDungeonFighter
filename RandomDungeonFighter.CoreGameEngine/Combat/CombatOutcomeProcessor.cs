@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -21,15 +22,18 @@ public sealed class CombatOutcomeProcessor
     private readonly SeveranceService _severanceService;
     private readonly EquipService _equipService;
     private readonly CriticalInjuryService _criticalInjuryService;
+    private readonly ItemStorageService? _itemStorage;
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
         EquipService equipService,
-        CriticalInjuryService criticalInjuryService)
+        CriticalInjuryService criticalInjuryService,
+        ItemStorageService? itemStorage = null)
     {
         _severanceService = severanceService;
         _equipService = equipService;
         _criticalInjuryService = criticalInjuryService;
+        _itemStorage = itemStorage;
     }
 
     /// <summary>
@@ -49,8 +53,8 @@ public sealed class CombatOutcomeProcessor
         if (report.HitBodyPart == null)
             return null;
 
-        // Apply armour durability changes
-        ApplyArmourDurability(target, report);
+        // Apply armour durability changes (single owner — not applied in the pipeline)
+        ApplyArmourDurability(report);
 
         // Handle lethal conditions
         if (report.IsLethal)
@@ -116,15 +120,32 @@ public sealed class CombatOutcomeProcessor
         return severanceReports;
     }
 
-    private static void ApplyArmourDurability(CreatureEntity target, DamageReport report)
+    /// <summary>
+    /// Single owner for armour row durability: applies <see cref="DamageReport.ArmourDurabilityDeltas"/>
+    /// to item instances in <see cref="ItemStorageService"/>. The pipeline only computes deltas and breaks.
+    /// </summary>
+    private void ApplyArmourDurability(DamageReport report)
     {
-        // Armour break entries record which parts broke but the actual durability
-        // reduction was calculated by the pipeline. The outcome processor creates
-        // scrap from broken armour parts.
-        foreach (var breakEntry in report.ArmourBreakEntries)
+        if (_itemStorage is null || report.ArmourDurabilityDeltas.Count == 0)
+            return;
+
+        foreach (var delta in report.ArmourDurabilityDeltas)
         {
-            // Scrap creation from broken armour is handled downstream
-            // by ScrapCleanupService. We just record the break here.
+            var item = _itemStorage.GetItem(delta.ArmourItemId);
+            if (item?.ArmourCoverage == null)
+                continue;
+
+            foreach (var cov in item.ArmourCoverage)
+            {
+                if (cov.ItemPartId != delta.ItemPartId || cov.BodyPartId != delta.BodyPartId)
+                    continue;
+
+                cov.Durability = Math.Max(0f, cov.Durability - delta.DurabilityLoss);
+                break;
+            }
         }
+
+        // ArmourBreakEntries remain the resolver's record of parts that reached zero durability
+        // for this hit (scrap / UI consume them). Durability application above is authoritative.
     }
 }

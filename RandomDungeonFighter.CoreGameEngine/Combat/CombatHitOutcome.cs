@@ -35,7 +35,7 @@ public sealed class ArmourBreakSnapshot
 {
     public EntityId BrokenPartId { get; init; }
     public EntityId ArmourItemId { get; init; }
-    public Guid MaterialId { get; init; }
+    public DefinitionId MaterialId { get; init; }
     public List<EntityId> ExposedBodyParts { get; init; } = new();
 }
 

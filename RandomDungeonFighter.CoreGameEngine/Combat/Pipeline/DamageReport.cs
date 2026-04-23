@@ -41,6 +41,12 @@ public sealed class DamageReport
     /// <summary>Armour parts broken by this hit (from ArmourResolution step).</summary>
     public List<ArmourBreakEntry> ArmourBreakEntries { get; } = new();
 
+    /// <summary>
+    /// Armour durability loss per coverage row (from ArmourResolution step).
+    /// Applied once by <see cref="RandomDungeonFighter.CoreGameEngine.Combat.CombatOutcomeProcessor"/> — pipeline does not mutate items.
+    /// </summary>
+    public List<ArmourDurabilityDelta> ArmourDurabilityDeltas { get; } = new();
+
     /// <summary>Change in total bleed rate caused by this hit (from Bleed step).</summary>
     public double BleedRateChange { get; set; }
 
@@ -58,6 +64,7 @@ public sealed class DamageReport
         IsLethal = false;
         DeathTimersStarted.Clear();
         ArmourBreakEntries.Clear();
+        ArmourDurabilityDeltas.Clear();
         BleedRateChange = 0.0;
     }
 }

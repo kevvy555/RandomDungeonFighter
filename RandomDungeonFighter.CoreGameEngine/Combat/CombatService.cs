@@ -116,48 +116,30 @@ public sealed class CombatService
             };
         }
 
-        var work = new List<(CombatTarget Target, DamagePacket Packet, DamageReport Report)>(targets.Count);
-        foreach (var t in targets)
+        // Run pipeline then outcome in strict target-list order so later hits see armour
+        // durability committed by earlier hits on the same defender (armour state is not
+        // mutated during the pipeline — only in CombatOutcomeProcessor).
+        var outcomes = new CombatHitOutcome[targets.Count];
+        for (var i = 0; i < targets.Count; i++)
         {
-            var packet = t.Attack.ToDamagePacket(source.AttackerId);
-            var config = t.ForcedHitLocation != null
+            var ct = targets[i];
+            var packet = ct.Attack.ToDamagePacket(source.AttackerId);
+            var config = ct.ForcedHitLocation != null
                 ? new PipelineStepConfig
                 {
                     SkipHitLocation = true,
                     SkipArmourResolution = false,
-                    TargetPart = t.ForcedHitLocation
+                    TargetPart = ct.ForcedHitLocation
                 }
                 : PipelineStepConfig.CombatDefault;
 
-            var report = _pipeline.ResolveDamage(t.Target, packet, config, _rng);
-            work.Add((t, packet, report));
-        }
-
-        var outcomes = new CombatHitOutcome[work.Count];
-        var byCreature = new Dictionary<Physical.CreatureEntity, List<int>>();
-        for (var i = 0; i < work.Count; i++)
-        {
-            var creature = work[i].Target.Target;
-            if (!byCreature.TryGetValue(creature, out var idxList))
-            {
-                idxList = new List<int>();
-                byCreature[creature] = idxList;
-            }
-            idxList.Add(i);
-        }
-
-        foreach (var (creature, indices) in byCreature)
-        {
-            foreach (var i in indices)
-            {
-                var (ct, packet, report) = work[i];
-                var sev = _outcomeProcessor.ProcessOutcome(
-                    creature, report, source, speciesDefinition);
-                var outcome = CombatHitOutcome.From(report, packet, sev);
-                outcomes[i] = outcome;
-                CombatResolved?.Invoke(outcome, ct, source);
-                _pipeline.ReturnReport(report);
-            }
+            var report = _pipeline.ResolveDamage(ct.Target, packet, config, _rng);
+            var sev = _outcomeProcessor.ProcessOutcome(
+                ct.Target, report, source, speciesDefinition);
+            var outcome = CombatHitOutcome.From(report, packet, sev);
+            outcomes[i] = outcome;
+            CombatResolved?.Invoke(outcome, ct, source);
+            _pipeline.ReturnReport(report);
         }
 
         return new CombatBatchOutcome { Hits = outcomes };

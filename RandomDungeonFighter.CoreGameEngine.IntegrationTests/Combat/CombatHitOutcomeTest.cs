@@ -1,4 +1,3 @@
-using System;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
@@ -36,7 +35,7 @@ public class CombatHitOutcomeTest
         {
             BrokenPartId = EntityId.New(),
             ArmourItemId = EntityId.New(),
-            MaterialId = Guid.NewGuid(),
+            MaterialId = new DefinitionId("mat_iron"),
             ExposedBodyParts = { EntityId.New() }
         });
 

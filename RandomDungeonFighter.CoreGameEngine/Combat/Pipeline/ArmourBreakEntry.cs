@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
@@ -16,8 +15,8 @@ public sealed class ArmourBreakEntry
     /// <summary>Entity ID of the armour item the broken part belongs to.</summary>
     public EntityId ArmourItemId { get; init; }
 
-    /// <summary>Material identifier of the broken armour part.</summary>
-    public Guid MaterialId { get; init; }
+    /// <summary>Material definition id of the broken armour part.</summary>
+    public DefinitionId MaterialId { get; init; }
 
     /// <summary>Body parts now exposed by this armour break.</summary>
     public List<EntityId> ExposedBodyParts { get; init; } = new();
