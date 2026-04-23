@@ -538,10 +538,10 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
             var report = s_pipelineService.ResolveDamage(this, packet, PipelineStepConfig.CombatDefault, s_combatRng);
 
-            // Track newly severed parts for limb-projectile effects
+            // Track severing-classified hits for limb-projectile effects (IsSevered is committed later
+            // by SeveranceService when the full combat path runs ProcessOutcome).
             if (report.HitBodyPart is not null &&
-                report.WoundSeverityResult == WoundSeverity.Severed &&
-                !report.HitBodyPart.IsSevered)
+                report.WoundSeverityResult == WoundSeverity.Severed)
             {
                 _recentlySeveredParts ??= new List<SeveredLimbInfo>(1);
                 _recentlySeveredParts.Add(new SeveredLimbInfo(

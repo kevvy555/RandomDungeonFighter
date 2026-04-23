@@ -23,7 +23,7 @@ public sealed class CriticalInjuryStep : IPipelineStep
     public void Execute(PipelineContext context, DamageReport report)
     {
         var speciesDef = _speciesDefinitionService.GetDefinition(context.Target.SpeciesId);
-        _criticalInjuryService.CheckDeathConditions(context.Target, speciesDef);
+        _criticalInjuryService.CheckDeathConditions(context.Target, speciesDef, report);
         report.IsLethal = context.Target.IsDead;
 
         if (context.Target.DeathState?.ActiveTimers is { Count: > 0 } timers)

@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Physical;
 
@@ -106,6 +109,108 @@ public class WoundServiceTests
 
         // New model: 1 cut × 0.003 base rate × 2.0 multiplier = 0.006
         Assert.That(result.BleedRate, Is.EqualTo(0.003 * 2.0).Within(1e-10));
+    }
+
+    [Test]
+    public void SeveringHit_ClassifiesSevered_WithoutSettingIsSevered()
+    {
+        // Severable part, mass = 1.0, slashing ratio must be >= BaseSeverThreshold (2.0)
+        var part = new BodyPartComponent(
+            EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Foot, width: 1.0, height: 1.0, depth: 1.0,
+            densityResolver: _ => 1.0);
+
+        var result = _sut.ApplyWound(part, 2.1, WeaponType.Slashing);
+
+        Assert.That(result.AppliedWoundType, Is.EqualTo(WoundSeverity.Severed));
+        Assert.That(result.NewSeverity, Is.EqualTo(WoundSeverity.Severed));
+        Assert.That(part.IsSevered, Is.False);
+    }
+
+    [Test]
+    public void SeveranceService_ProcessSeverance_SetsIsSevered()
+    {
+        var equip = new EquipService();
+        var sut = new SeveranceService(equip);
+        var creature = new CreatureEntity { SpeciesId = "test" };
+        var arm = new BodyPartComponent(
+            EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Hand, 0.1, 0.1, 0.1, _ => 500.0);
+        creature.SetBodyParts(new[] { arm });
+
+        var report = sut.ProcessSeverance(creature, arm, speciesDefinition: null);
+
+        Assert.That(report, Is.Not.Null);
+        Assert.That(arm.IsSevered, Is.True);
+    }
+
+    [Test]
+    public void SeveranceService_WhenAlreadySevered_ReturnsNull()
+    {
+        var equip = new EquipService();
+        var sut = new SeveranceService(equip);
+        var creature = new CreatureEntity { SpeciesId = "test" };
+        var arm = new BodyPartComponent(
+            EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Hand, 0.1, 0.1, 0.1, _ => 500.0)
+        {
+            IsSevered = true
+        };
+        creature.SetBodyParts(new[] { arm });
+
+        Assert.That(sut.ProcessSeverance(creature, arm, null), Is.Null);
+    }
+
+    [Test]
+    public void CombatOutcomeProcessor_SeveringReport_RunsSeveranceAndCommitsIsSevered()
+    {
+        var equip = new EquipService();
+        var deathTimers = new DeathTimerService();
+        var critical = new CriticalInjuryService(deathTimers);
+        var severance = new SeveranceService(equip);
+        var processor = new CombatOutcomeProcessor(severance, equip, critical);
+
+        var creature = new CreatureEntity { SpeciesId = "test", MaxHealth = 100f };
+        var arm = new BodyPartComponent(
+            EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Hand, 0.1, 0.1, 0.1, _ => 500.0);
+        creature.SetBodyParts(new[] { arm });
+
+        var report = new DamageReport
+        {
+            HitBodyPart = arm,
+            WoundSeverityResult = WoundSeverity.Severed,
+            DamageAfterArmour = 50.0
+        };
+
+        var severanceReport = processor.ProcessOutcome(
+            creature, report, CombatSource.FromCreature(EntityId.New(), "Tester"), null);
+
+        Assert.That(severanceReport, Is.Not.Null);
+        Assert.That(arm.IsSevered, Is.True);
+    }
+
+    [Test]
+    public void CriticalInjury_PendingHeadSeverInHit_KillsWithoutIsSevered()
+    {
+        var deathTimers = new DeathTimerService();
+        var sut = new CriticalInjuryService(deathTimers);
+        var creature = new CreatureEntity { SpeciesId = "test" };
+        var head = new BodyPartComponent(
+            EntityId.New(), new DefinitionId("mat_flesh"),
+            BodyPartType.Head, 0.2, 0.2, 0.2, _ => 100.0);
+        creature.SetBodyParts(new[] { head });
+
+        var report = new DamageReport
+        {
+            HitBodyPart = head,
+            WoundSeverityResult = WoundSeverity.Severed
+        };
+
+        sut.CheckDeathConditions(creature, speciesDef: null, report);
+
+        Assert.That(creature.IsDead, Is.True);
+        Assert.That(head.IsSevered, Is.False);
     }
 }
 

@@ -20,13 +20,16 @@ public sealed class CombatOutcomeProcessor
 {
     private readonly SeveranceService _severanceService;
     private readonly EquipService _equipService;
+    private readonly CriticalInjuryService _criticalInjuryService;
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
-        EquipService equipService)
+        EquipService equipService,
+        CriticalInjuryService criticalInjuryService)
     {
         _severanceService = severanceService;
         _equipService = equipService;
+        _criticalInjuryService = criticalInjuryService;
     }
 
     /// <summary>
@@ -62,13 +65,25 @@ public sealed class CombatOutcomeProcessor
             };
         }
 
-        // Delegate severance if wound severity is Severed
+        // Delegate severance when this hit classified as severing and the part is not
+        // already severed from a prior resolution (e.g. second batched report).
         SeveranceReport? severanceReport = null;
         if (report.WoundSeverityResult == WoundSeverity.Severed &&
             !report.HitBodyPart.IsSevered)
         {
             severanceReport = _severanceService.ProcessSeverance(
                 target, report.HitBodyPart, speciesDefinition);
+
+            // Organs may be destroyed during severance after the pipeline's death check ran.
+            if (severanceReport is not null)
+            {
+                _criticalInjuryService.CheckDeathConditions(target, speciesDefinition);
+                if (target.IsDead)
+                {
+                    target.Health = 0f;
+                    report.IsLethal = true;
+                }
+            }
         }
 
         return severanceReport;

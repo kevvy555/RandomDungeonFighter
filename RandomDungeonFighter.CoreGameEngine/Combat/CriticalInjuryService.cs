@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -42,12 +43,20 @@ public sealed class CriticalInjuryService
     /// Species definition providing organ metadata.
     /// When <see langword="null"/>, only structural (body-part) checks are performed.
     /// </param>
-    public void CheckDeathConditions(CreatureEntity creature, SpeciesDefinition? speciesDef)
+    /// <param name="triggerHit">
+    /// Optional pipeline report for the current strike. When <see cref="DamageReport.WoundSeverityResult"/>
+    /// is <see cref="WoundSeverity.Severed"/> for the head, this is treated as decapitation even before
+    /// <see cref="BodyPartComponent.IsSevered"/> is committed in <see cref="SeveranceService"/>.
+    /// </param>
+    public void CheckDeathConditions(
+        CreatureEntity creature,
+        SpeciesDefinition? speciesDef,
+        DamageReport? triggerHit = null)
     {
         if (creature.IsDead)
             return;
 
-        if (IsHeadSevered(creature))
+        if (IsHeadSevered(creature, triggerHit))
         {
             KillInstant(creature, "Head severed");
             return;
@@ -64,13 +73,19 @@ public sealed class CriticalInjuryService
 
     // ── Private Checks ────────────────────────────────────────────────────
 
-    private static bool IsHeadSevered(CreatureEntity creature)
+    private static bool IsHeadSevered(CreatureEntity creature, DamageReport? triggerHit)
     {
         foreach (var part in creature.BodyParts)
         {
             if (part.PartType == BodyPartType.Head && part.IsSevered)
                 return true;
         }
+
+        if (triggerHit?.HitBodyPart is { } hit &&
+            hit.PartType == BodyPartType.Head &&
+            triggerHit.WoundSeverityResult == WoundSeverity.Severed)
+            return true;
+
         return false;
     }
 

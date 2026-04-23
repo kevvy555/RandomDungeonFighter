@@ -102,7 +102,8 @@ public sealed class WoundService
         var severThreshold = BaseSeverThreshold * SeverMultiplierFor(weaponType);
         if (part.CanBeSevered && ratio >= severThreshold)
         {
-            part.IsSevered = true;
+            // Severing is classified here, but IsSevered is committed by SeveranceService
+            // via CombatOutcomeProcessor so cascade effects always run exactly once.
             return new WoundResult
             {
                 Part = part,

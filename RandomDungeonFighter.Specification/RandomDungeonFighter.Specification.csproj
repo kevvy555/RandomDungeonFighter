@@ -7,10 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Planning And Implementation\KeybindReference\" />
-    <Folder Include="Planning And Implmentation\Diagrams\Archive\" />
-    <Folder Include="Planning And Implmentation\GapAnalysis\Archive\" />
-    <Folder Include="Planning And Implmentation\Reqiirements\Archive\" />
+    <Compile Remove="Planning And Implementation\Diagrams\Archive\**" />
+    <Compile Remove="Planning And Implementation\KeybindReference\**" />
+    <EmbeddedResource Remove="Planning And Implementation\Diagrams\Archive\**" />
+    <EmbeddedResource Remove="Planning And Implementation\KeybindReference\**" />
+    <None Remove="Planning And Implementation\Diagrams\Archive\**" />
+    <None Remove="Planning And Implementation\KeybindReference\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Planning And Implementation\Archive\GapAnalysis\Archive\" />
   </ItemGroup>
 
 </Project>

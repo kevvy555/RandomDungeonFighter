@@ -32,12 +32,15 @@ public sealed class SeveranceService
     /// <param name="target">The creature whose body part was severed.</param>
     /// <param name="severedPart">The body part that was severed.</param>
     /// <param name="speciesDefinition">Species definition for bleed rates.</param>
-    /// <returns>A report capturing all severance cascade outcomes.</returns>
-    public SeveranceReport ProcessSeverance(
+    /// <returns>A report capturing all severance cascade outcomes, or null if already severed.</returns>
+    public SeveranceReport? ProcessSeverance(
         CreatureEntity target,
         BodyPartComponent severedPart,
         SpeciesDefinition? speciesDefinition)
     {
+        if (severedPart.IsSevered)
+            return null;
+
         var scrapEntries = new List<ScrapEntry>();
         var survivedEntries = new List<WornItemSurvivedEntry>();
         var organsDestroyed = new List<OrganDestroyedEntry>();
@@ -53,6 +56,9 @@ public sealed class SeveranceService
 
         // Step 4: Create PlacedObject for severed limb
         var placedObject = CreateSeveredLimbPlacedObject(severedPart, target);
+
+        // Authoritative commit: pipeline may classify Severed earlier without setting this flag.
+        severedPart.IsSevered = true;
 
         return new SeveranceReport
         {
