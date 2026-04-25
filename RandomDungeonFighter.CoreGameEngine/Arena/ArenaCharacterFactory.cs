@@ -261,7 +261,10 @@ public sealed class ArenaCharacterFactory
         ("armour_helmet", BodyPartType.Head),
         ("armour_pauldron", BodyPartType.UpperArm),
         ("armour_gauntlet", BodyPartType.LowerArm),
+        ("armour_gauntlet", BodyPartType.Hand),
+        ("armour_gauntlet", BodyPartType.Finger),
         ("armour_greave", BodyPartType.UpperLeg),
+        ("armour_greave", BodyPartType.LowerLeg),
         ("armour_boot", BodyPartType.Foot),
     };
 
@@ -284,10 +287,6 @@ public sealed class ArenaCharacterFactory
 
         foreach (var (armourDefId, bodyPartType) in ArmourSlotMap)
         {
-            var layers = armourConfig.GetLayersForPart(bodyPartType);
-            if (layers.Count == 0)
-                continue;
-
             var defId = new DefinitionId(armourDefId);
             if (!_defs.TryGetPart(defId, out var partDef))
                 continue;
@@ -302,6 +301,10 @@ public sealed class ArenaCharacterFactory
 
             foreach (var targetPart in targetParts)
             {
+                var layers = armourConfig.GetLayersForPart(bodyPartType, targetPart.SideIndex);
+                if (layers.Count == 0)
+                    continue;
+
                 // Equip each enabled layer (innermost first) on this body instance
                 foreach (var (matId, layerLabel) in layers)
                 {

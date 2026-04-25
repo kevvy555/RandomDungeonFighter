@@ -96,6 +96,10 @@ public sealed class CompactBodyPartStateSnapshot
     public bool IsSevered { get; init; }
     public bool HasArmour { get; init; }
     public CompactArmourState ArmourState { get; init; }
+    /// <summary>Sum of per-coverage durability on this part when armour coverage exists; otherwise null.</summary>
+    public double? ArmourDurabilityRemaining { get; init; }
+    /// <summary>Sum of per-coverage max durability for the same coverage rows as <see cref="ArmourDurabilityRemaining"/>.</summary>
+    public double? ArmourDurabilityMax { get; init; }
     public CompactBodyPartVisibleState WorstVisibleWoundState { get; init; }
     public bool WasRecentlyHit { get; init; }
     public double BleedRate { get; init; }

@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
@@ -48,13 +49,9 @@ public sealed class ArenaSetupScene : BaseScene
     private string _playerWeaponArchetype = "Short Sword";
     private string _playerWeaponMaterial = "mat_iron";
 
-    // Player armour layer toggles
-    private bool _playerTorsoCloth, _playerTorsoLeather, _playerTorsoMetal = true;
-    private bool _playerHeadCloth, _playerHeadLeather, _playerHeadMetal = true;
-    private bool _playerUpperArmCloth, _playerUpperArmLeather;
-    private bool _playerLowerArmCloth, _playerLowerArmLeather;
-    private bool _playerUpperLegCloth, _playerUpperLegLeather, _playerUpperLegMetal;
-    private bool _playerFootCloth, _playerFootLeather;
+    // Player armour layer toggles (keyed by BodyPartType + side + layer)
+    private readonly Dictionary<string, bool> _playerArmourToggles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CheckBox> _playerArmourCheckboxes = new(StringComparer.Ordinal);
     private string _playerClothMaterial = "mat_cloth";
     private string _playerLeatherMaterial = "mat_leather";
     private string _playerMetalMaterial = "mat_iron";
@@ -73,13 +70,9 @@ public sealed class ArenaSetupScene : BaseScene
     private string _monsterWeaponArchetype = "Short Sword";
     private string _monsterWeaponMaterial = "mat_iron";
 
-    // Monster armour layer toggles
-    private bool _monsterTorsoCloth, _monsterTorsoLeather, _monsterTorsoMetal = true;
-    private bool _monsterHeadCloth, _monsterHeadLeather, _monsterHeadMetal = true;
-    private bool _monsterUpperArmCloth, _monsterUpperArmLeather;
-    private bool _monsterLowerArmCloth, _monsterLowerArmLeather;
-    private bool _monsterUpperLegCloth, _monsterUpperLegLeather, _monsterUpperLegMetal;
-    private bool _monsterFootCloth, _monsterFootLeather;
+    // Monster armour layer toggles (keyed by BodyPartType + side + layer)
+    private readonly Dictionary<string, bool> _monsterArmourToggles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CheckBox> _monsterArmourCheckboxes = new(StringComparer.Ordinal);
     private string _monsterClothMaterial = "mat_cloth";
     private string _monsterLeatherMaterial = "mat_leather";
     private string _monsterMetalMaterial = "mat_iron";
@@ -115,6 +108,8 @@ public sealed class ArenaSetupScene : BaseScene
         _definitionStore = definitionStore ?? throw new ArgumentNullException(nameof(definitionStore));
         _derivedStatsService = derivedStatsService ?? throw new ArgumentNullException(nameof(derivedStatsService));
         _seed = new System.Random().Next(0, 99999);
+        InitialiseDefaultArmourSelections(_playerArmourToggles);
+        InitialiseDefaultArmourSelections(_monsterArmourToggles);
     }
 
     public override void OnStart()
@@ -382,25 +377,30 @@ public sealed class ArenaSetupScene : BaseScene
     //  Armour Grid Builder
     // ──────────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Body-part rows for the armour grid. MaxSlots determines which layer
-    /// checkboxes are available (Metal costs 3 slots, Leather 2, Cloth 1).
-    /// </summary>
-    private static readonly (string Label, int MaxSlots, bool HasMetal)[] ArmourGridRows =
+    private sealed record ArmourGridRow(BodyPartType PartType, string Label, bool SplitSides);
+
+    private static readonly ArmourGridRow[] ArmourGridRows =
     {
-        ("Torso",    6, true),
-        ("Head",     3, true),
-        ("UpperArm", 2, false),
-        ("LowerArm", 2, false),
-        ("UpperLeg", 3, true),
-        ("Foot",     2, false),
+        new(BodyPartType.Torso, "Torso", false),
+        new(BodyPartType.Head, "Head", false),
+        new(BodyPartType.Hand, "Hand", true),
+        new(BodyPartType.Finger, "Finger", true),
+        new(BodyPartType.UpperArm, "Upper Arm", true),
+        new(BodyPartType.LowerArm, "Lower Arm", true),
+        new(BodyPartType.UpperLeg, "Upper Leg", true),
+        new(BodyPartType.LowerLeg, "Lower Leg", true),
+        new(BodyPartType.Foot, "Foot", true),
     };
 
     private void BuildArmourGrid(Table parent, Skin skin, bool isPlayer)
     {
-        // Header row
+        var checkboxMap = isPlayer ? _playerArmourCheckboxes : _monsterArmourCheckboxes;
+        checkboxMap.Clear();
+
+        AddLayerBulkToggleRows(parent, skin, isPlayer);
+
         var header = new Table();
-        header.Add(new Label("", _font22Style)).Width(100);
+        header.Add(new Label("", _font22Style)).Width(118);
         var clothHeader = new Label("Cloth", _font22Style);
         clothHeader.SetColor(Color.LightGray);
         header.Add(clothHeader).Width(70).Center();
@@ -413,131 +413,126 @@ public sealed class ArenaSetupScene : BaseScene
         parent.Add(header).SetExpandX().Fill().Left();
         parent.Row().SetPadTop(2);
 
-        foreach (var (label, maxSlots, hasMetal) in ArmourGridRows)
+        foreach (var row in ArmourGridRows)
         {
-            var row = new Table();
-
-            var nameLabel = new Label(label + ":", _font22Style);
-            nameLabel.SetColor(Color.LightGray);
-            row.Add(nameLabel).Width(100).Right().SetPadRight(4);
-
-            var cbCloth = new CheckBox("", skin);
-            cbCloth.IsChecked = GetArmourToggle(isPlayer, label, "Cloth");
-            cbCloth.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Cloth", isChecked);
-            row.Add(cbCloth).Width(70).Center();
-
-            var cbLeather = new CheckBox("", skin);
-            cbLeather.IsChecked = GetArmourToggle(isPlayer, label, "Leather");
-            cbLeather.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Leather", isChecked);
-            row.Add(cbLeather).Width(70).Center();
-
-            if (hasMetal)
+            if (row.SplitSides)
             {
-                var cbMetal = new CheckBox("", skin);
-                cbMetal.IsChecked = GetArmourToggle(isPlayer, label, "Metal");
-                cbMetal.OnChanged += (isChecked) => SetArmourToggle(isPlayer, label, "Metal", isChecked);
-                row.Add(cbMetal).Width(70).Center();
+                AddArmourToggleRow(parent, skin, isPlayer, row.PartType, 0, $"{row.Label} L");
+                AddArmourToggleRow(parent, skin, isPlayer, row.PartType, 1, $"{row.Label} R");
             }
             else
             {
-                var disabledLabel = new Label("--", _font22Style);
-                disabledLabel.SetColor(Color.DarkGray);
-                row.Add(disabledLabel).Width(70).Center();
+                AddArmourToggleRow(parent, skin, isPlayer, row.PartType, null, row.Label);
             }
-
-            parent.Add(row).SetExpandX().Fill().Left();
-            parent.Row().SetPadTop(2);
         }
     }
 
-    private bool GetArmourToggle(bool isPlayer, string bodyPart, string layer)
+    private void AddArmourToggleRow(Table parent, Skin skin, bool isPlayer, BodyPartType partType, int? sideIndex, string rowLabel)
     {
-        if (isPlayer)
-        {
-            return (bodyPart, layer) switch
-            {
-                ("Torso", "Cloth") => _playerTorsoCloth,
-                ("Torso", "Leather") => _playerTorsoLeather,
-                ("Torso", "Metal") => _playerTorsoMetal,
-                ("Head", "Cloth") => _playerHeadCloth,
-                ("Head", "Leather") => _playerHeadLeather,
-                ("Head", "Metal") => _playerHeadMetal,
-                ("UpperArm", "Cloth") => _playerUpperArmCloth,
-                ("UpperArm", "Leather") => _playerUpperArmLeather,
-                ("LowerArm", "Cloth") => _playerLowerArmCloth,
-                ("LowerArm", "Leather") => _playerLowerArmLeather,
-                ("UpperLeg", "Cloth") => _playerUpperLegCloth,
-                ("UpperLeg", "Leather") => _playerUpperLegLeather,
-                ("UpperLeg", "Metal") => _playerUpperLegMetal,
-                ("Foot", "Cloth") => _playerFootCloth,
-                ("Foot", "Leather") => _playerFootLeather,
-                _ => false,
-            };
-        }
+        var checkboxMap = isPlayer ? _playerArmourCheckboxes : _monsterArmourCheckboxes;
+        var row = new Table();
 
-        return (bodyPart, layer) switch
-        {
-            ("Torso", "Cloth") => _monsterTorsoCloth,
-            ("Torso", "Leather") => _monsterTorsoLeather,
-            ("Torso", "Metal") => _monsterTorsoMetal,
-            ("Head", "Cloth") => _monsterHeadCloth,
-            ("Head", "Leather") => _monsterHeadLeather,
-            ("Head", "Metal") => _monsterHeadMetal,
-            ("UpperArm", "Cloth") => _monsterUpperArmCloth,
-            ("UpperArm", "Leather") => _monsterUpperArmLeather,
-            ("LowerArm", "Cloth") => _monsterLowerArmCloth,
-            ("LowerArm", "Leather") => _monsterLowerArmLeather,
-            ("UpperLeg", "Cloth") => _monsterUpperLegCloth,
-            ("UpperLeg", "Leather") => _monsterUpperLegLeather,
-            ("UpperLeg", "Metal") => _monsterUpperLegMetal,
-            ("Foot", "Cloth") => _monsterFootCloth,
-            ("Foot", "Leather") => _monsterFootLeather,
-            _ => false,
-        };
+        var nameLabel = new Label(rowLabel + ":", _font22Style);
+        nameLabel.SetColor(Color.LightGray);
+        row.Add(nameLabel).Width(118).Right().SetPadRight(4);
+
+        var cbCloth = new CheckBox("", skin);
+        var clothKey = BuildToggleKey(partType, sideIndex, "Cloth");
+        cbCloth.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Cloth");
+        cbCloth.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Cloth", isChecked);
+        row.Add(cbCloth).Width(70).Center();
+        checkboxMap[clothKey] = cbCloth;
+
+        var cbLeather = new CheckBox("", skin);
+        var leatherKey = BuildToggleKey(partType, sideIndex, "Leather");
+        cbLeather.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Leather");
+        cbLeather.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Leather", isChecked);
+        row.Add(cbLeather).Width(70).Center();
+        checkboxMap[leatherKey] = cbLeather;
+
+        var cbMetal = new CheckBox("", skin);
+        var metalKey = BuildToggleKey(partType, sideIndex, "Metal");
+        cbMetal.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Metal");
+        cbMetal.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Metal", isChecked);
+        row.Add(cbMetal).Width(70).Center();
+        checkboxMap[metalKey] = cbMetal;
+
+        parent.Add(row).SetExpandX().Fill().Left();
+        parent.Row().SetPadTop(2);
     }
 
-    private void SetArmourToggle(bool isPlayer, string bodyPart, string layer, bool value)
+    private bool GetArmourToggle(bool isPlayer, BodyPartType bodyPart, int? sideIndex, string layer)
     {
+        var key = BuildToggleKey(bodyPart, sideIndex, layer);
+        var source = isPlayer ? _playerArmourToggles : _monsterArmourToggles;
+        return source.TryGetValue(key, out var value) && value;
+    }
+
+    private void SetArmourToggle(bool isPlayer, BodyPartType bodyPart, int? sideIndex, string layer, bool value)
+    {
+        var key = BuildToggleKey(bodyPart, sideIndex, layer);
         if (isPlayer)
-        {
-            switch (bodyPart, layer)
-            {
-                case ("Torso", "Cloth"): _playerTorsoCloth = value; break;
-                case ("Torso", "Leather"): _playerTorsoLeather = value; break;
-                case ("Torso", "Metal"): _playerTorsoMetal = value; break;
-                case ("Head", "Cloth"): _playerHeadCloth = value; break;
-                case ("Head", "Leather"): _playerHeadLeather = value; break;
-                case ("Head", "Metal"): _playerHeadMetal = value; break;
-                case ("UpperArm", "Cloth"): _playerUpperArmCloth = value; break;
-                case ("UpperArm", "Leather"): _playerUpperArmLeather = value; break;
-                case ("LowerArm", "Cloth"): _playerLowerArmCloth = value; break;
-                case ("LowerArm", "Leather"): _playerLowerArmLeather = value; break;
-                case ("UpperLeg", "Cloth"): _playerUpperLegCloth = value; break;
-                case ("UpperLeg", "Leather"): _playerUpperLegLeather = value; break;
-                case ("UpperLeg", "Metal"): _playerUpperLegMetal = value; break;
-                case ("Foot", "Cloth"): _playerFootCloth = value; break;
-                case ("Foot", "Leather"): _playerFootLeather = value; break;
-            }
-        }
+            _playerArmourToggles[key] = value;
         else
+            _monsterArmourToggles[key] = value;
+    }
+
+    private static string BuildToggleKey(BodyPartType bodyPart, int? sideIndex, string layer)
+    {
+        var sideToken = sideIndex.HasValue
+            ? sideIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "*";
+        return string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{bodyPart}:{sideToken}:{layer}");
+    }
+
+    private void InitialiseDefaultArmourSelections(Dictionary<string, bool> toggles)
+    {
+        toggles[BuildToggleKey(BodyPartType.Torso, null, "Metal")] = true;
+        toggles[BuildToggleKey(BodyPartType.Head, null, "Metal")] = true;
+    }
+
+    private void AddLayerBulkToggleRows(Table parent, Skin skin, bool isPlayer)
+    {
+        AddSingleLayerBulkToggleRow(parent, skin, isPlayer, "Cloth");
+        AddSingleLayerBulkToggleRow(parent, skin, isPlayer, "Leather");
+        AddSingleLayerBulkToggleRow(parent, skin, isPlayer, "Metal");
+    }
+
+    private void AddSingleLayerBulkToggleRow(Table parent, Skin skin, bool isPlayer, string layer)
+    {
+        var row = new Table();
+        var label = new Label($"{layer}:", _font22Style);
+        label.SetColor(Color.LightGray);
+        row.Add(label).Width(118).Right().SetPadRight(6);
+
+        var onButton = new TextButton("All On", skin);
+        onButton.OnClicked += _ => SetAllLayerToggles(isPlayer, layer, true);
+        row.Add(onButton).Width(100).Height(30).Left().SetPadRight(8);
+
+        var offButton = new TextButton("All Off", skin);
+        offButton.OnClicked += _ => SetAllLayerToggles(isPlayer, layer, false);
+        row.Add(offButton).Width(100).Height(30).Left();
+
+        parent.Add(row).SetExpandX().Fill().Left();
+        parent.Row().SetPadTop(2);
+    }
+
+    private void SetAllLayerToggles(bool isPlayer, string layer, bool enabled)
+    {
+        var toggles = isPlayer ? _playerArmourToggles : _monsterArmourToggles;
+        var checkboxMap = isPlayer ? _playerArmourCheckboxes : _monsterArmourCheckboxes;
+
+        foreach (var row in ArmourGridRows)
         {
-            switch (bodyPart, layer)
+            var sides = row.SplitSides ? new int?[] { 0, 1 } : new int?[] { null };
+            foreach (var side in sides)
             {
-                case ("Torso", "Cloth"): _monsterTorsoCloth = value; break;
-                case ("Torso", "Leather"): _monsterTorsoLeather = value; break;
-                case ("Torso", "Metal"): _monsterTorsoMetal = value; break;
-                case ("Head", "Cloth"): _monsterHeadCloth = value; break;
-                case ("Head", "Leather"): _monsterHeadLeather = value; break;
-                case ("Head", "Metal"): _monsterHeadMetal = value; break;
-                case ("UpperArm", "Cloth"): _monsterUpperArmCloth = value; break;
-                case ("UpperArm", "Leather"): _monsterUpperArmLeather = value; break;
-                case ("LowerArm", "Cloth"): _monsterLowerArmCloth = value; break;
-                case ("LowerArm", "Leather"): _monsterLowerArmLeather = value; break;
-                case ("UpperLeg", "Cloth"): _monsterUpperLegCloth = value; break;
-                case ("UpperLeg", "Leather"): _monsterUpperLegLeather = value; break;
-                case ("UpperLeg", "Metal"): _monsterUpperLegMetal = value; break;
-                case ("Foot", "Cloth"): _monsterFootCloth = value; break;
-                case ("Foot", "Leather"): _monsterFootLeather = value; break;
+                var key = BuildToggleKey(row.PartType, side, layer);
+                toggles[key] = enabled;
+                if (checkboxMap.TryGetValue(key, out var cb))
+                    cb.IsChecked = enabled;
             }
         }
     }
@@ -635,48 +630,54 @@ public sealed class ArenaSetupScene : BaseScene
 
     private ArenaArmourConfig BuildPlayerArmourConfig()
     {
+        var layerSelections = BuildLayerSelectionsFromToggles(_playerArmourToggles);
         return new ArenaArmourConfig(
             ClothMaterialId: _playerClothMaterial,
             LeatherMaterialId: _playerLeatherMaterial,
             MetalMaterialId: _playerMetalMaterial,
-            TorsoCloth: _playerTorsoCloth,
-            TorsoLeather: _playerTorsoLeather,
-            TorsoMetal: _playerTorsoMetal,
-            HeadCloth: _playerHeadCloth,
-            HeadLeather: _playerHeadLeather,
-            HeadMetal: _playerHeadMetal,
-            UpperArmCloth: _playerUpperArmCloth,
-            UpperArmLeather: _playerUpperArmLeather,
-            LowerArmCloth: _playerLowerArmCloth,
-            LowerArmLeather: _playerLowerArmLeather,
-            UpperLegCloth: _playerUpperLegCloth,
-            UpperLegLeather: _playerUpperLegLeather,
-            UpperLegMetal: _playerUpperLegMetal,
-            FootCloth: _playerFootCloth,
-            FootLeather: _playerFootLeather);
+            LayerSelections: layerSelections);
     }
 
     private ArenaArmourConfig BuildMonsterArmourConfig()
     {
+        var layerSelections = BuildLayerSelectionsFromToggles(_monsterArmourToggles);
         return new ArenaArmourConfig(
             ClothMaterialId: _monsterClothMaterial,
             LeatherMaterialId: _monsterLeatherMaterial,
             MetalMaterialId: _monsterMetalMaterial,
-            TorsoCloth: _monsterTorsoCloth,
-            TorsoLeather: _monsterTorsoLeather,
-            TorsoMetal: _monsterTorsoMetal,
-            HeadCloth: _monsterHeadCloth,
-            HeadLeather: _monsterHeadLeather,
-            HeadMetal: _monsterHeadMetal,
-            UpperArmCloth: _monsterUpperArmCloth,
-            UpperArmLeather: _monsterUpperArmLeather,
-            LowerArmCloth: _monsterLowerArmCloth,
-            LowerArmLeather: _monsterLowerArmLeather,
-            UpperLegCloth: _monsterUpperLegCloth,
-            UpperLegLeather: _monsterUpperLegLeather,
-            UpperLegMetal: _monsterUpperLegMetal,
-            FootCloth: _monsterFootCloth,
-            FootLeather: _monsterFootLeather);
+            LayerSelections: layerSelections);
+    }
+
+    private static Dictionary<string, ArenaArmourLayerSelection> BuildLayerSelectionsFromToggles(IReadOnlyDictionary<string, bool> toggles)
+    {
+        var result = new Dictionary<string, ArenaArmourLayerSelection>(StringComparer.Ordinal);
+        foreach (var row in ArmourGridRows)
+        {
+            var sides = row.SplitSides ? new int?[] { 0, 1 } : new int?[] { null };
+            foreach (var side in sides)
+            {
+                var cloth = TryGetToggle(toggles, row.PartType, side, "Cloth");
+                var leather = TryGetToggle(toggles, row.PartType, side, "Leather");
+                var metal = TryGetToggle(toggles, row.PartType, side, "Metal");
+                if (!cloth && !leather && !metal)
+                    continue;
+
+                result[ArenaArmourConfig.BuildSelectionKey(row.PartType, side)] = new ArenaArmourLayerSelection(
+                    Cloth: cloth,
+                    Leather: leather,
+                    Metal: metal);
+            }
+        }
+        return result;
+    }
+
+    private static bool TryGetToggle(IReadOnlyDictionary<string, bool> toggles, BodyPartType bodyPart, int? side, string layer)
+    {
+        var sideToken = side.HasValue
+            ? side.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "*";
+        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bodyPart}:{sideToken}:{layer}");
+        return toggles.TryGetValue(key, out var enabled) && enabled;
     }
 
     // ──────────────────────────────────────────────────────────────

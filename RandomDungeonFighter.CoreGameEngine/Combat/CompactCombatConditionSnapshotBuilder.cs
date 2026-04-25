@@ -107,9 +107,9 @@ public sealed class CompactCombatConditionSnapshotBuilder
             {
                 var part = group[i];
                 var wasRecentlyHit = recentHit?.HitBodyPart?.ComponentId == part.ComponentId;
-                var armourState = ResolveArmourState(part);
+                var armour = EvaluateBodyPartArmour(part);
                 // Any non-absent armour (including destroyed coverage) uses armour tint on the silhouette.
-                var hasArmour = armourState != CompactArmourState.Absent;
+                var hasArmour = armour.State != CompactArmourState.Absent;
                 var linkedOrgans = BuildLinkedOrganStates(creature, part, speciesDefinition);
                 entries.Add(new CompactBodyPartStateSnapshot
                 {
@@ -121,7 +121,9 @@ public sealed class CompactCombatConditionSnapshotBuilder
                     IsPresent = !part.IsSevered,
                     IsSevered = part.IsSevered,
                     HasArmour = hasArmour,
-                    ArmourState = armourState,
+                    ArmourState = armour.State,
+                    ArmourDurabilityRemaining = armour.Remaining,
+                    ArmourDurabilityMax = armour.Max,
                     WorstVisibleWoundState = ResolveVisibleWoundState(part),
                     WasRecentlyHit = wasRecentlyHit,
                     BleedRate = part.ActiveBleedRate,
@@ -264,10 +266,15 @@ public sealed class CompactCombatConditionSnapshotBuilder
         };
     }
 
-    private CompactArmourState ResolveArmourState(BodyPartComponent part)
+    private readonly record struct BodyPartArmourEvaluation(
+        CompactArmourState State,
+        double? Remaining,
+        double? Max);
+
+    private BodyPartArmourEvaluation EvaluateBodyPartArmour(BodyPartComponent part)
     {
         if (part.WornItems.Count == 0)
-            return CompactArmourState.Absent;
+            return new BodyPartArmourEvaluation(CompactArmourState.Absent, null, null);
 
         var hasCoverage = false;
         double maxDurability = 0.0;
@@ -290,18 +297,22 @@ public sealed class CompactCombatConditionSnapshotBuilder
         }
 
         if (!hasCoverage)
-            return CompactArmourState.Intact;
+            return new BodyPartArmourEvaluation(CompactArmourState.Intact, null, null);
         if (maxDurability <= 0.0)
-            return CompactArmourState.Destroyed;
+            return new BodyPartArmourEvaluation(CompactArmourState.Destroyed, currentDurability, maxDurability);
 
         var ratio = currentDurability / maxDurability;
+        CompactArmourState state;
         if (ratio <= 0.0)
-            return CompactArmourState.Destroyed;
-        if (ratio <= 0.25)
-            return CompactArmourState.Broken;
-        if (ratio <= 0.6)
-            return CompactArmourState.Damaged;
-        return CompactArmourState.Intact;
+            state = CompactArmourState.Destroyed;
+        else if (ratio <= 0.25)
+            state = CompactArmourState.Broken;
+        else if (ratio <= 0.6)
+            state = CompactArmourState.Damaged;
+        else
+            state = CompactArmourState.Intact;
+
+        return new BodyPartArmourEvaluation(state, currentDurability, maxDurability);
     }
 
     private static string BuildDisplayName(

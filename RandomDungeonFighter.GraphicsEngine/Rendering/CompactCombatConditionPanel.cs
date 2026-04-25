@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
@@ -348,7 +349,11 @@ internal sealed class CompactCombatConditionPanel
         AddKeyValueRow(_contextContentTable, "State", selected.WorstVisibleWoundState.ToString(), DamageValueColor);
         AddKeyValueRow(_contextContentTable, "Severed", selected.IsSevered ? "Yes" : "No", selected.IsSevered ? DamageValueColor : HealthyValueColor);
         AddKeyValueRow(_contextContentTable, "Present", selected.IsPresent ? "Yes" : "No", selected.IsPresent ? HealthyValueColor : DamageValueColor);
-        AddKeyValueRow(_contextContentTable, "Armour", selected.ArmourState.ToString(), selected.ArmourState == CompactArmourState.Absent ? MutedValueColor : AccentValueColor);
+        AddKeyValueRow(
+            _contextContentTable,
+            "Armour",
+            FormatArmourDetailValue(selected),
+            selected.ArmourState == CompactArmourState.Absent ? MutedValueColor : AccentValueColor);
         AddKeyValueRow(_contextContentTable, "Bleed", $"{selected.BleedRate:F3} L/s", InfoValueColor);
         AddLinkedOrganRows(_contextContentTable, selected.LinkedOrgans);
         _bloodMeter?.SetDetailSelected(false);
@@ -483,6 +488,27 @@ internal sealed class CompactCombatConditionPanel
 
         table.Add(row).Width(330f).Left();
         table.Row().SetPadTop(2f);
+    }
+
+    /// <summary>
+    /// Shows summed coverage durability remaining (same totals that drive <see cref="CompactArmourState"/>)
+    /// and, in brackets, percent of max durability that has been lost (100% when destroyed).
+    /// </summary>
+    private static string FormatArmourDetailValue(CompactBodyPartStateSnapshot selected)
+    {
+        if (selected.ArmourState == CompactArmourState.Absent)
+            return selected.ArmourState.ToString();
+
+        var rem = selected.ArmourDurabilityRemaining;
+        var max = selected.ArmourDurabilityMax;
+        if (rem is null || max is null || max.Value <= 0.0)
+            return selected.ArmourState.ToString();
+
+        var damagePct = 100.0 * (1.0 - rem.Value / max.Value);
+        damagePct = Math.Clamp(damagePct, 0.0, 100.0);
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{selected.ArmourState}: {rem.Value:F2} ({damagePct:F1}% damage)");
     }
 
     private void AddLinkedOrganRows(Table table, IReadOnlyList<CompactLinkedOrganSnapshot> linkedOrgans)
