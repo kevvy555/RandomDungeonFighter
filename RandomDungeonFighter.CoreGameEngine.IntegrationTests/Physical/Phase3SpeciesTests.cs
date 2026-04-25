@@ -336,6 +336,23 @@ public class InitialSpeciesDataValidationTests
     }
 
     [Test]
+    public void AllSeededSpecies_HaveWearCapabilities_ForArmourAndHands()
+    {
+        var store = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(store);
+
+        foreach (var species in store.AllSpecies)
+        {
+            Assert.That(species.WearCapabilities, Is.Not.Null, $"{species.DisplayName} missing wear capabilities");
+            Assert.That(species.WearCapabilities!.ContainsKey(BodyPartType.Torso), Is.True, $"{species.DisplayName} missing torso wear capability");
+            Assert.That(species.WearCapabilities.ContainsKey(BodyPartType.Head), Is.True, $"{species.DisplayName} missing head wear capability");
+            Assert.That(species.WearCapabilities.ContainsKey(BodyPartType.Hand), Is.True, $"{species.DisplayName} missing hand capability");
+            Assert.That(species.WearCapabilities[BodyPartType.Torso].CanWear, Is.True, $"{species.DisplayName} torso should be wearable");
+            Assert.That(species.WearCapabilities[BodyPartType.Hand].CanHold, Is.True, $"{species.DisplayName} hand should hold items");
+        }
+    }
+
+    [Test]
     public void AllSlots_HaveValidCountRanges()
     {
         var store = new SpeciesDefinitionStore();

@@ -68,6 +68,7 @@ public static class InitialSpeciesData
             MinTotalHeight:       1.6,
             MaxTotalHeight:       1.9)
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -118,6 +119,7 @@ public static class InitialSpeciesData
             MinTotalHeight:        1.7,
             MaxTotalHeight:        2.1)
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -168,6 +170,7 @@ public static class InitialSpeciesData
             MinTotalHeight:        0.9,
             MaxTotalHeight:        1.3)
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -218,6 +221,7 @@ public static class InitialSpeciesData
             MinTotalHeight:        1.7,
             MaxTotalHeight:        2.2)
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -268,6 +272,7 @@ public static class InitialSpeciesData
             MinTotalHeight:        2.125,   // 1.7 × 1.25
             MaxTotalHeight:        2.75)    // 2.2 × 1.25
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -318,6 +323,7 @@ public static class InitialSpeciesData
             MinTotalHeight:        1.7,
             MaxTotalHeight:        2.2)
         {
+            WearCapabilities = BuildHumanoidWearCapabilities(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 2, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -910,6 +916,22 @@ public static class InitialSpeciesData
                 BleedRateMultiplier: bleedRateMultiplier,
                 Tissues: tissues),
         };
+
+    private static Dictionary<BodyPartType, BodyPartWearCapability> BuildHumanoidWearCapabilities()
+    {
+        return new Dictionary<BodyPartType, BodyPartWearCapability>
+        {
+            [BodyPartType.Head] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 3, MaxRings = 0 },
+            [BodyPartType.Torso] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 6, MaxRings = 0 },
+            [BodyPartType.UpperArm] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 2, MaxRings = 0 },
+            [BodyPartType.LowerArm] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 2, MaxRings = 0 },
+            [BodyPartType.Hand] = new BodyPartWearCapability { CanWear = true, CanHold = true, MaxWearSlots = 2, MaxRings = 0 },
+            [BodyPartType.Finger] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 1, MaxRings = 1 },
+            [BodyPartType.UpperLeg] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 3, MaxRings = 0 },
+            [BodyPartType.LowerLeg] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 3, MaxRings = 0 },
+            [BodyPartType.Foot] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 2, MaxRings = 0 },
+        };
+    }
 
     /// <summary>
     /// Builds the shared sub-face parts (eyes, ears, nose) with species-variable ear size.
