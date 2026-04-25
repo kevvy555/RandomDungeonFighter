@@ -12,11 +12,25 @@ public sealed class ArmourPartCoverageDto
     /// <summary>String-serialised entity ID of the body part being covered.</summary>
     public string BodyPartId { get; set; } = string.Empty;
 
-    /// <summary>Coverage percentage (0.0 to 1.0).</summary>
+    /// <summary>Coverage fraction (0.0 to 1.0).</summary>
     public float CoveragePercent { get; set; }
 
-    /// <summary>Material thickness at this coverage point (metres).</summary>
+    /// <summary>Material thickness at this coverage point (millimetres).</summary>
     public float ThicknessAtPart { get; set; }
+
+    public double ArmourVolumeAtPart { get; set; }
+
+    public double ArmourMassAtPart { get; set; }
+
+    public double MaterialStructuralStrength { get; set; }
+
+    public double MaterialDurability { get; set; }
+
+    public double MaterialDensity { get; set; }
+
+    public double ProtectionRating { get; set; }
+
+    public double WearResistance { get; set; }
 
     /// <summary>Current durability of this armour part.</summary>
     public float CurrentDurability { get; set; }

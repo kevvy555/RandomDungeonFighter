@@ -627,12 +627,16 @@ public sealed class MonsterService
                 : null;
 
             // Use prebuilt weapon attack or fall back to raw damage
+            var fallbackMass = WeaponImpactFallbacks.MassKgForWeaponType(WeaponType.Blunt);
+            var fallbackVol = WeaponImpactFallbacks.ContactVolumeM3ForWeaponType(WeaponType.Blunt);
             var attack = prebuiltAttack?.Attack ?? new AttackDefinition
             {
                 RawDamage = damage,
-                StrikeIntensity = damage,
+                StrikeIntensity = Math.Sqrt(Math.Max(damage, 0.0)) * 1.0 * Math.Max(fallbackMass, 0.25),
                 WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Blunt
+                WeaponType = WeaponType.Blunt,
+                WeaponMass = fallbackMass,
+                WeaponContactVolume = fallbackVol
             };
             var target = new CombatTarget { Target = best, Attack = attack };
             var source = CombatSource.FromCreature(default, "Player");

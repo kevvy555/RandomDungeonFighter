@@ -12,20 +12,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 /// Builds <see cref="ArmourPartCoverage"/> entries for an armour item and sets them
 /// on the <see cref="ItemInstance.ArmourCoverage"/> list.
 /// <para>
-/// Coverage is computed from the volume ratio of the armour part to the body part.
-/// Thickness comes from <see cref="PartDef.Thickness"/> scaled by material category
-/// (Light=17%, Medium=50%, Heavy=100% of base thickness).
-/// Max durability uses: <c>MaterialDurability * (Thickness + Mass * 0.1) * DurabilityConstant</c>.
+/// Coverage uses armour part volume vs body part volume. Thickness comes from
+/// <see cref="PartDef.Thickness"/> in millimetres, optionally scaled by material wear-layer category.
 /// </para>
 /// Call <see cref="BuildCoverage"/> after a successful <see cref="EquipService.Equip"/> call.
 /// </summary>
 public sealed class ArmourCoverageBuilder
 {
+    public const double MinimumBodyPartVolume = 0.0001;
+
     /// <summary>
     /// Tuning constant for the durability formula.
-    /// Produces: iron plate ~28 (~187 hits), leather ~6 (~40 hits), cloth ~0.8 (~5 hits).
     /// </summary>
     public const double DurabilityConstant = 50.0;
+
+    public const double ThicknessProtectionScale = 100.0;
+
+    public const double ArmourMassWearResistanceScale = 0.25;
 
     private readonly IDefinitionStore _defs;
 
@@ -38,9 +41,6 @@ public sealed class ArmourCoverageBuilder
     /// Builds armour coverage for the given item against the target body part.
     /// Sets <see cref="ItemInstance.ArmourCoverage"/> on the item instance.
     /// </summary>
-    /// <param name="armourItem">The armour item instance (must have at least one part).</param>
-    /// <param name="bodyPart">The body part this armour is equipped on.</param>
-    /// <returns>True if coverage was built successfully; false if definitions were missing.</returns>
     public bool BuildCoverage(ItemInstance armourItem, BodyPartComponent bodyPart)
     {
         if (armourItem is null || bodyPart is null)
@@ -55,16 +55,41 @@ public sealed class ArmourCoverageBuilder
         if (!_defs.TryGetMaterial(rootPart.MaterialId, out var materialDef))
             return false;
 
-        var coveragePercent = ComputeCoveragePercent(partDef, bodyPart);
-        var effectiveThickness = partDef.Thickness * MaterialThicknessScale(materialDef.CategoryGroup);
-        var maxDurability = ComputeMaxDurability(materialDef, effectiveThickness, rootPart.Mass);
+        var armourVolume = partDef.DefaultWidth * partDef.DefaultHeight * partDef.DefaultDepth;
+        var coveragePercent = ComputeCoveragePercent(armourVolume, bodyPart.Volume);
+
+        var thicknessMm = (float)Math.Max(
+            partDef.Thickness * MaterialThicknessScale(materialDef.CategoryGroup),
+            ArmourThickness.MinimumMillimetres);
+
+        var density = materialDef.BaseProps.Density;
+        var structural = materialDef.BaseProps.StructuralStrength;
+        var durabilityProp = materialDef.BaseProps.Durability;
+
+        var armourMass = armourVolume * density;
+        var thicknessMetres = ArmourThickness.ToMetres(thicknessMm);
+        var volumeSupportSnapshot = 1.0 + Math.Sqrt(Math.Max(armourMass, 0.0)) * 0.15;
+
+        var protectionRating = thicknessMetres * Math.Max(structural, 0.1) * volumeSupportSnapshot * ThicknessProtectionScale;
+        var wearResistance = Math.Max(durabilityProp, 0.1) * Math.Max(structural, 0.1)
+            * Math.Max(thicknessMetres, 1e-7)
+            * (1.0 + armourMass * ArmourMassWearResistanceScale);
+
+        var maxDurability = ComputeMaxDurability(materialDef, thicknessMetres, rootPart.Mass);
 
         var coverage = new ArmourPartCoverage
         {
             ItemPartId = rootPart.ComponentId,
             BodyPartId = bodyPart.ComponentId,
             CoveragePercent = coveragePercent,
-            ThicknessAtPart = (float)effectiveThickness,
+            ThicknessAtPart = thicknessMm,
+            ArmourVolumeAtPart = armourVolume,
+            ArmourMassAtPart = armourMass,
+            MaterialStructuralStrength = structural,
+            MaterialDurability = durabilityProp,
+            MaterialDensity = density,
+            ProtectionRating = protectionRating,
+            WearResistance = wearResistance,
             Durability = (float)maxDurability,
             MaxDurability = (float)maxDurability
         };
@@ -75,45 +100,33 @@ public sealed class ArmourCoverageBuilder
         return true;
     }
 
-    /// <summary>
-    /// Returns a thickness scaling factor based on material category group.
-    /// PartDef.Thickness defines the base for heavy (plate) armour.
-    /// Lighter materials are thinner even when shaped into the same armour form.
-    /// </summary>
     private static double MaterialThicknessScale(MaterialCategoryGroup group) => group switch
     {
-        MaterialCategoryGroup.LightLayer => 0.17,  // cloth: 0.3cm base -> ~0.05cm
-        MaterialCategoryGroup.MediumLayer => 0.50,  // leather: 0.3cm base -> ~0.15cm
-        MaterialCategoryGroup.HeavyLayer => 1.0,    // plate: 0.3cm base -> 0.3cm
+        MaterialCategoryGroup.LightLayer => 0.17,
+        MaterialCategoryGroup.MediumLayer => 0.50,
+        MaterialCategoryGroup.HeavyLayer => 1.0,
         _ => 1.0
     };
 
     /// <summary>
-    /// Computes coverage percentage as the ratio of armour part volume to body part volume,
-    /// clamped to [0, 1].
+    /// Coverage fraction from armour volume vs body part volume, clamped to [0, 1].
+    /// When body part volume is missing, preserves legacy behaviour (full coverage).
     /// </summary>
-    private static float ComputeCoveragePercent(PartDef armourPartDef, BodyPartComponent bodyPart)
+    public static float ComputeCoveragePercent(double armourVolume, double bodyPartVolume)
     {
-        var armourVolume = armourPartDef.DefaultWidth * armourPartDef.DefaultHeight * armourPartDef.DefaultDepth;
-        var bodyVolume = bodyPart.Volume;
-
-        if (bodyVolume <= 0.0)
+        if (bodyPartVolume <= 0.0)
             return 1.0f;
 
-        var ratio = armourVolume / bodyVolume;
+        var denom = Math.Max(bodyPartVolume, MinimumBodyPartVolume);
+        var ratio = armourVolume / denom;
         return (float)Math.Clamp(ratio, 0.0, 1.0);
     }
 
-    /// <summary>
-    /// Computes max durability: <c>MaterialDurability * (Thickness + Mass * 0.1) * K</c>.
-    /// This formula narrows the gap between heavy and light armour compared to a pure
-    /// multiplicative approach, producing sensible hit counts across all material types.
-    /// </summary>
-    private static double ComputeMaxDurability(MaterialDef materialDef, double thickness, double armourPartMass)
+    private static double ComputeMaxDurability(MaterialDef materialDef, double thicknessMetres, double armourPartMass)
     {
         var materialDurability = materialDef.BaseProps.Durability;
         var massContribution = Math.Max(armourPartMass, 0.0) * 0.1;
-        var durability = materialDurability * (thickness + massContribution) * DurabilityConstant;
+        var durability = materialDurability * (thicknessMetres + massContribution) * DurabilityConstant;
         return Math.Max(durability, 0.01);
     }
 }

@@ -217,6 +217,11 @@ internal sealed class CompactCombatConditionPanel
         AddKeyValueRow(_recentHitTable, "Bleed Delta", $"{hit.LastBleedDelta:F3} L/s", InfoValueColor);
         AddKeyValueRow(_recentHitTable, "Organs", organs, DefaultTextColor, wrapValue: true);
         AddKeyValueRow(_recentHitTable, "Armour", hit.LastArmourOutcome, AccentValueColor);
+        AddKeyValueRow(
+            _recentHitTable,
+            "Armour bypass",
+            hit.LastArmourPartialCoverageBypassed ? "Yes" : "No",
+            InfoValueColor);
         AddKeyValueRow(_recentHitTable, "Special", specials, DefaultTextColor, wrapValue: true);
     }
 

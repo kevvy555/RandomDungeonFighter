@@ -180,7 +180,8 @@ public sealed class CompactCombatConditionSnapshotBuilder
             {
                 HasRecentHit = false,
                 LastHitResult = CompactRecentHitResult.Miss,
-                LastHitBodyPart = "-"
+                LastHitBodyPart = "-",
+                LastArmourPartialCoverageBypassed = false
             };
         }
 
@@ -220,6 +221,10 @@ public sealed class CompactCombatConditionSnapshotBuilder
         else
             armourOutcome = "None";
 
+        var armourBypassed = recentHit.ArmourPartialCoverageBypassCount > 0;
+        if (armourBypassed && recentHit.StrikeLanded && result != CompactRecentHitResult.Blocked)
+            armourOutcome += " (partial bypass)";
+
         return new CompactRecentHitSnapshot
         {
             HasRecentHit = true,
@@ -231,6 +236,7 @@ public sealed class CompactCombatConditionSnapshotBuilder
             LastBleedDelta = recentHit.BleedRateChange,
             LastOrgansHit = organLabels,
             LastArmourOutcome = armourOutcome,
+            LastArmourPartialCoverageBypassed = armourBypassed,
             LastSeveranceTriggered = recentHit.Severance is not null
                 || recentHit.WoundSeverityResult == WoundSeverity.Severed,
             LastSpecialEffectsTriggered = specialEffects

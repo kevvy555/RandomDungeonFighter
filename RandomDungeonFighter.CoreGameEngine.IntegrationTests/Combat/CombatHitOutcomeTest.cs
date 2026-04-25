@@ -53,6 +53,8 @@ public class CombatHitOutcomeTest
             RemainingGameSeconds = 5.0
         });
 
+        report.ArmourPartialCoverageBypassCount = 2;
+
         var packet = new DamagePacket
         {
             AttackerId = default,
@@ -71,6 +73,7 @@ public class CombatHitOutcomeTest
             Assert.That(outcome.ArmourBreakEntries[0].ExposedBodyParts, Has.Count.EqualTo(1));
             Assert.That(outcome.InjuryEffectsTriggered, Has.Count.EqualTo(1));
             Assert.That(outcome.DeathTimersStarted, Has.Count.EqualTo(1));
+            Assert.That(outcome.ArmourPartialCoverageBypassCount, Is.EqualTo(2));
         });
 
         report.Reset();

@@ -39,7 +39,14 @@ public class CombatOutcomeProcessorTest
                     ItemPartId = partId,
                     BodyPartId = bodyPartId,
                     CoveragePercent = 1f,
-                    ThicknessAtPart = 0.001f,
+                    ThicknessAtPart = 2f,
+                    ArmourVolumeAtPart = 0.001,
+                    ArmourMassAtPart = 1.0,
+                    MaterialStructuralStrength = 0.7,
+                    MaterialDurability = 0.8,
+                    MaterialDensity = 7800,
+                    ProtectionRating = 1,
+                    WearResistance = 1,
                     Durability = 100f,
                     MaxDurability = 100f
                 }

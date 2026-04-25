@@ -81,6 +81,10 @@ public sealed class CompactRecentHitSnapshot
     public double LastBleedDelta { get; init; }
     public IReadOnlyList<string> LastOrgansHit { get; init; } = new List<string>();
     public string LastArmourOutcome { get; init; } = "-";
+
+    /// <summary>True when at least one worn armour layer was bypassed by partial coverage RNG.</summary>
+    public bool LastArmourPartialCoverageBypassed { get; init; }
+
     public bool LastSeveranceTriggered { get; init; }
     public IReadOnlyList<string> LastSpecialEffectsTriggered { get; init; } = new List<string>();
 }

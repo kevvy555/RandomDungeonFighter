@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 
@@ -19,6 +21,9 @@ public sealed class ArmourResolutionResult
 
     /// <summary>Armour parts broken during this resolution.</summary>
     public List<ArmourBreakEntry> BreakEntries { get; } = new();
+
+    /// <summary>Layers where the hit missed covered armour (partial coverage bypass).</summary>
+    public int PartialCoverageBypassCount { get; set; }
 }
 
 /// <summary>
@@ -28,41 +33,42 @@ public sealed class ArmourResolutionResult
 /// </summary>
 public sealed class ArmourResolutionService
 {
-    /// <summary>
-    /// Maps armour thickness in metres to maximum damage absorbed from a single strike layer.
-    /// Kept in one place so tuning matches <see cref="Physical.Equipment.ArmourCoverageBuilder"/>
-    /// thickness semantics (metres after material scaling).
-    /// </summary>
-    private const double DamageAbsorptionPerMetreThickness = 100.0;
+    private const double DamageAbsorptionPerThicknessStrength = 100.0;
+
+    private const double WeaponMassWearScale = 0.35;
+    private const double WeaponContactVolumeWearScale = 500.0;
+    private const double WeaponHardnessWearScale = 0.25;
+
+    private const double ArmourThicknessWearScale = 100.0;
+    private const double ArmourMassWearResistanceScale = 0.25;
+
+    private const double ArmourWearGlobalScale = 0.25;
+    private const double MinimumArmourWearPerHit = 0.01;
+    private const double MaximumArmourWearPerHit = 25.0;
 
     /// <summary>
     /// Resolves armour protection for a hit on the specified body part.
-    /// Iterates worn items outermost-first, each absorbing damage proportional to coverage and thickness.
+    /// Iterates worn items outermost-first.
     /// </summary>
-    /// <param name="hitPart">The body part that was hit.</param>
-    /// <param name="rawDamage">Incoming raw damage before armour reduction.</param>
-    /// <param name="strikeIntensity">Force/intensity of the strike (affects durability loss).</param>
-    /// <param name="weaponSurfaceHardness">Hardness of the striking weapon surface.</param>
-    /// <param name="layers">Armour layers (outermost last in list) with owning item and coverage rows.</param>
-    /// <param name="rng">Random number generator for coverage hit chance.</param>
-    /// <returns>Resolution result with remaining damage and any break entries.</returns>
     public ArmourResolutionResult Resolve(
         BodyPartComponent hitPart,
-        double rawDamage,
-        double strikeIntensity,
-        double weaponSurfaceHardness,
+        DamagePacket damage,
         IReadOnlyList<ArmourWornLayer>? layers,
         Random rng)
     {
+        var rawDamage = damage.RawDamage;
         var result = new ArmourResolutionResult { DamageAfterArmour = rawDamage };
 
         if (layers == null || layers.Count == 0)
             return result;
 
         var remainingDamage = rawDamage;
+        var strikeIntensity = damage.StrikeIntensity;
+        var weaponSurfaceHardness = damage.WeaponSurfaceHardness;
+        var weaponMass = damage.WeaponMass;
+        var weaponContactVolume = damage.WeaponContactVolume;
 
-        // Process armour layers covering the hit body part (outermost first)
-        for (int i = layers.Count - 1; i >= 0; i--)
+        for (var i = layers.Count - 1; i >= 0; i--)
         {
             var layer = layers[i];
             var coverage = layer.Coverage;
@@ -70,26 +76,58 @@ public sealed class ArmourResolutionService
             if (coverage.BodyPartId != hitPart.ComponentId || coverage.IsDestroyed)
                 continue;
 
-            // Coverage check — does the hit land on the covered area?
             if (rng.NextDouble() > coverage.CoveragePercent)
+            {
+                result.PartialCoverageBypassCount++;
+                continue;
+            }
+
+            var thicknessMetres = ArmourThickness.ToMetres(coverage.ThicknessAtPart);
+            var materialStrength = coverage.MaterialStructuralStrength > 0
+                ? coverage.MaterialStructuralStrength
+                : 0.1;
+            materialStrength = Math.Max(materialStrength, 0.1);
+
+            var materialDurability = coverage.MaterialDurability > 0
+                ? coverage.MaterialDurability
+                : 0.1;
+            materialDurability = Math.Max(materialDurability, 0.1);
+
+            var armourMass = Math.Max(coverage.ArmourMassAtPart, 0.0);
+            var maxDur = Math.Max(coverage.MaxDurability, 0.0001f);
+            var conditionFactor = Math.Clamp(coverage.Durability / maxDur, 0.0, 1.0);
+
+            if (conditionFactor <= 0.0)
                 continue;
 
-            // Damage reduction based on thickness (metres) and tuning constant
-            double reduction = coverage.ThicknessAtPart * DamageAbsorptionPerMetreThickness;
-            double absorbed = Math.Min(remainingDamage, reduction);
+            var volumeSupport = 1.0 + Math.Sqrt(armourMass) * 0.15;
+            var protectionRating = thicknessMetres * materialStrength * volumeSupport * conditionFactor
+                * DamageAbsorptionPerThicknessStrength;
+
+            var absorbed = Math.Min(remainingDamage, protectionRating);
             remainingDamage -= absorbed;
 
-            // Durability loss from the hit (reported only — applied in CombatOutcomeProcessor)
-            float durabilityLoss = (float)(strikeIntensity * 0.1 + weaponSurfaceHardness * 0.05);
-            float durabilityBefore = coverage.Durability;
-            float newDurability = Math.Max(0f, durabilityBefore - durabilityLoss);
+            var impactLoad = rawDamage * Math.Max(strikeIntensity, 0.1)
+                * (1.0 + weaponMass * WeaponMassWearScale)
+                * (1.0 + weaponContactVolume * WeaponContactVolumeWearScale)
+                * (1.0 + weaponSurfaceHardness * WeaponHardnessWearScale);
+
+            var armourWearResistance = materialDurability * materialStrength
+                * (1.0 + thicknessMetres * ArmourThicknessWearScale)
+                * (1.0 + armourMass * ArmourMassWearResistanceScale);
+
+            var durabilityLoss = impactLoad / Math.Max(armourWearResistance, 0.1) * ArmourWearGlobalScale;
+            durabilityLoss = Math.Clamp(durabilityLoss, MinimumArmourWearPerHit, MaximumArmourWearPerHit);
+
+            var durabilityBefore = coverage.Durability;
+            var newDurability = Math.Max(0f, durabilityBefore - (float)durabilityLoss);
 
             result.DurabilityDeltas.Add(new ArmourDurabilityDelta
             {
                 ArmourItemId = layer.ArmourItemId,
                 ItemPartId = coverage.ItemPartId,
                 BodyPartId = coverage.BodyPartId,
-                DurabilityLoss = durabilityLoss
+                DurabilityLoss = (float)durabilityLoss
             });
 
             if (newDurability <= 0f)

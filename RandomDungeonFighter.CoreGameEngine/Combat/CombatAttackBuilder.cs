@@ -26,14 +26,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
         /// <summary>
         /// Constructs an <see cref="AttackDefinition"/> for a creature-vs-creature attack.
         /// </summary>
-        /// <param name="weapon">The weapon item being swung.</param>
-        /// <param name="attacker">The creature performing the attack.</param>
-        /// <param name="defs">Definition store for part/material lookups.</param>
-        /// <param name="contactRoll">External roll for deterministic contact-part selection.</param>
-        /// <returns>
-        /// A <see cref="CombatAttackResult"/> containing the built <see cref="AttackDefinition"/>,
-        /// the selected contact part, and the pre-computed derived stats used.
-        /// </returns>
         public CombatAttackResult Build(
             ItemInstance weapon,
             ICreatureStats attacker,
@@ -43,7 +35,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
             var derived = _derivedStats.ComputeItem(weapon, attacker, defs);
             var contactPartId = _contactSelector.SelectContactPart(weapon, defs, contactRoll);
 
-            // Resolve per-part profile; fall back to whole-weapon DamagePotential with Blunt/0 hardness.
             double rawDamage;
             double surfaceHardness;
             WeaponType weaponType;
@@ -57,25 +48,59 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
             }
             else
             {
-                // Fallback: use whole-weapon damage potential, default type.
                 rawDamage = derived.DamagePotential;
                 surfaceHardness = 0.0;
                 weaponType = WeaponType.Blunt;
             }
 
-            // Scale by effective strength (BloodStrengthMultiplier).
             var effectiveStrengthMul = attacker.BloodStrengthMultiplier;
-            var strikeIntensity = effectiveStrengthMul;
+            var finalRawDamage = rawDamage * effectiveStrengthMul;
+
+            var weaponMassKg = derived.TotalMass > 1e-6
+                ? derived.TotalMass
+                : WeaponImpactFallbacks.MassKgForWeaponType(weaponType);
+            weaponMassKg = Math.Max(weaponMassKg, 0.01);
+
+            var contactVolumeM3 = ResolveContactVolumeM3(weapon, contactPartId, defs, weaponType);
+
+            var strikeIntensity = Math.Sqrt(Math.Max(finalRawDamage, 0.0))
+                * Math.Max(effectiveStrengthMul, 0.1)
+                * Math.Max(weaponMassKg, 0.25);
 
             var attack = new AttackDefinition
             {
-                RawDamage = rawDamage * effectiveStrengthMul,
+                RawDamage = finalRawDamage,
                 StrikeIntensity = strikeIntensity,
                 WeaponSurfaceHardness = surfaceHardness,
-                WeaponType = weaponType
+                WeaponType = weaponType,
+                WeaponMass = weaponMassKg,
+                WeaponContactVolume = contactVolumeM3
             };
 
             return new CombatAttackResult(attack, contactPartId, derived, weapon.ItemId);
+        }
+
+        private static double ResolveContactVolumeM3(
+            ItemInstance weapon,
+            EntityId contactPartId,
+            IDefinitionStore defs,
+            WeaponType weaponType)
+        {
+            if (weapon.Parts.TryGetValue(contactPartId, out var contactPart))
+            {
+                var v = contactPart.Volume;
+                if (v > 1e-12)
+                    return WeaponImpactFallbacks.ClampContactVolume(v);
+
+                if (defs.TryGetPart(contactPart.DefinitionId, out var partDef))
+                {
+                    var fromDef = partDef.DefaultWidth * partDef.DefaultHeight * partDef.DefaultDepth;
+                    if (fromDef > 1e-12)
+                        return WeaponImpactFallbacks.ClampContactVolume(fromDef);
+                }
+            }
+
+            return WeaponImpactFallbacks.ContactVolumeM3ForWeaponType(weaponType);
         }
 
         /// <summary>

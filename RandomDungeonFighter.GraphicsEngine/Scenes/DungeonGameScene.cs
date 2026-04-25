@@ -3686,7 +3686,9 @@ public sealed partial class DungeonGameScene : BaseScene
             RawDamage = a.RawDamage * strengthMul,
             StrikeIntensity = a.StrikeIntensity * strengthMul,
             WeaponSurfaceHardness = a.WeaponSurfaceHardness,
-            WeaponType = a.WeaponType
+            WeaponType = a.WeaponType,
+            WeaponMass = a.WeaponMass,
+            WeaponContactVolume = a.WeaponContactVolume
         };
         return weaponAttack with { Attack = scaledAttack };
     }
@@ -3733,12 +3735,16 @@ public sealed partial class DungeonGameScene : BaseScene
                 else
                 {
                     damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
+                    var fbMass = WeaponImpactFallbacks.MassKgForWeaponType(WeaponType.Blunt);
+                    var fbVol = WeaponImpactFallbacks.ContactVolumeM3ForWeaponType(WeaponType.Blunt);
                     attack = new AttackDefinition
                     {
                         RawDamage = damage,
-                        StrikeIntensity = damage,
+                        StrikeIntensity = Math.Sqrt(Math.Max(damage, 0.0)) * 1.0 * Math.Max(fbMass, 0.25),
                         WeaponSurfaceHardness = getSurfaceHardness(attacker),
-                        WeaponType = WeaponType.Blunt
+                        WeaponType = WeaponType.Blunt,
+                        WeaponMass = fbMass,
+                        WeaponContactVolume = fbVol
                     };
                 }
                 var combatTarget = new CombatTarget { Target = character, Attack = attack };

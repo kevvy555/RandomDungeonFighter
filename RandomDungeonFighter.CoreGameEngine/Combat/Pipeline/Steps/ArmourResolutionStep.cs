@@ -30,15 +30,14 @@ public sealed class ArmourResolutionStep : IPipelineStep
 
         var result = _armourResolutionService.Resolve(
             report.HitBodyPart,
-            context.Damage.RawDamage,
-            context.Damage.StrikeIntensity,
-            context.Damage.WeaponSurfaceHardness,
+            context.Damage,
             layers,
             context.Rng);
 
         report.DamageAfterArmour = result.DamageAfterArmour;
         report.ArmourDurabilityDeltas.AddRange(result.DurabilityDeltas);
         report.ArmourBreakEntries.AddRange(result.BreakEntries);
+        report.ArmourPartialCoverageBypassCount += result.PartialCoverageBypassCount;
     }
 
     /// <summary>

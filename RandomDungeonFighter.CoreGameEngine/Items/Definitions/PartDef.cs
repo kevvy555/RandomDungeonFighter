@@ -31,10 +31,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         /// </summary>
         double ContactWeight = 0.2,
         /// <summary>
-        /// Material thickness for armour parts in centimetres.
+        /// Material thickness for armour parts in millimetres.
         /// Drives damage reduction: thicker armour absorbs more damage.
         /// Non-armour parts (weapons, handles) default to 0.0.
-        /// Typical values: cloth 0.05, leather 0.15, chain 0.2, plate 0.3.
         /// </summary>
         double Thickness = 0.0);
 

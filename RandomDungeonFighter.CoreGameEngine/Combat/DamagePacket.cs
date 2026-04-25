@@ -29,4 +29,10 @@ public sealed class DamagePacket
     /// Defaults to <see cref="WeaponType.Blunt"/> (unarmed / environmental).
     /// </summary>
     public WeaponType WeaponType { get; init; } = WeaponType.Blunt;
+
+    /// <summary>Weapon mass in kilograms (armour wear).</summary>
+    public double WeaponMass { get; init; }
+
+    /// <summary>Striking contact volume in cubic metres (armour wear).</summary>
+    public double WeaponContactVolume { get; init; }
 }

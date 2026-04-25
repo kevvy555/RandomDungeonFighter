@@ -19,6 +19,12 @@ public sealed class AttackDefinition
     /// <summary>Weapon damage type for penetration calculations.</summary>
     public WeaponType WeaponType { get; init; } = WeaponType.Blunt;
 
+    /// <summary>Weapon mass in kilograms (for armour wear).</summary>
+    public double WeaponMass { get; init; }
+
+    /// <summary>Striking contact volume in cubic metres (for armour wear).</summary>
+    public double WeaponContactVolume { get; init; }
+
     /// <summary>
     /// Converts this attack definition into a <see cref="DamagePacket"/>
     /// with the specified attacker ID.
@@ -29,6 +35,8 @@ public sealed class AttackDefinition
         RawDamage = RawDamage,
         StrikeIntensity = StrikeIntensity,
         WeaponSurfaceHardness = WeaponSurfaceHardness,
-        WeaponType = WeaponType
+        WeaponType = WeaponType,
+        WeaponMass = WeaponMass,
+        WeaponContactVolume = WeaponContactVolume
     };
 }

@@ -557,12 +557,18 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         // Pipeline path: route through the 9-step damage pipeline
         if (s_pipelineService is not null && _bodyParts.Count > 0)
         {
+            var strikeIntensity = Math.Sqrt(Math.Max(effectiveDamage, 0.0))
+                * Math.Max(BloodStrengthMultiplier, 0.1)
+                * Math.Max(WeaponImpactFallbacks.UnarmedMassKg, 0.25);
             var packet = new DamagePacket
             {
+                AttackerId = Id,
                 RawDamage = effectiveDamage,
-                StrikeIntensity = effectiveDamage,
+                StrikeIntensity = strikeIntensity,
                 WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Slashing
+                WeaponType = WeaponType.Slashing,
+                WeaponMass = WeaponImpactFallbacks.UnarmedMassKg,
+                WeaponContactVolume = WeaponImpactFallbacks.UnarmedContactVolumeM3
             };
 
             var report = s_pipelineService.ResolveDamage(this, packet, PipelineStepConfig.CombatDefault, s_combatRng);

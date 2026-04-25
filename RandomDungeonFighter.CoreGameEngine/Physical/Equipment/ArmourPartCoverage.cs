@@ -23,16 +23,39 @@ public sealed class ArmourPartCoverage
     public EntityId BodyPartId { get; init; }
 
     /// <summary>
-    /// Percentage of the body part surface area covered by this armour part (0.0 to 1.0).
-    /// E.g. a chainmail shirt might cover 0.85 of the torso and 0.50 of each upper arm.
+    /// Fraction of the body part covered (0.0 to 1.0). Derived from armour volume vs body part volume.
     /// </summary>
     public float CoveragePercent { get; init; }
 
     /// <summary>
-    /// Material thickness at this coverage point (metres).
-    /// Affects damage reduction calculations — thicker = more protection.
+    /// Material thickness at this coverage point in millimetres.
     /// </summary>
     public float ThicknessAtPart { get; init; }
+
+    /// <summary>
+    /// Armour part volume (m³) used for coverage and mass at this mapping.
+    /// </summary>
+    public double ArmourVolumeAtPart { get; init; }
+
+    /// <summary>Armour mass (kg) at this coverage mapping: volume × material density.</summary>
+    public double ArmourMassAtPart { get; init; }
+
+    /// <summary>Material structural strength from definitions (dimensionless scale).</summary>
+    public double MaterialStructuralStrength { get; init; }
+
+    /// <summary>Material durability from definitions (dimensionless scale).</summary>
+    public double MaterialDurability { get; init; }
+
+    /// <summary>Material density (kg/m³).</summary>
+    public double MaterialDensity { get; init; }
+
+    /// <summary>
+    /// Baseline protection rating at full condition (for diagnostics/UI). Combat uses live condition.
+    /// </summary>
+    public double ProtectionRating { get; init; }
+
+    /// <summary>Baseline wear resistance (for diagnostics/UI).</summary>
+    public double WearResistance { get; init; }
 
     /// <summary>
     /// Current durability of this armour part (0.0 = destroyed, <see cref="MaxDurability"/> = pristine).

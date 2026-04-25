@@ -109,7 +109,7 @@ The set of parts shown shall not be taken from a fixed written list. It shall be
 
 There is **no** static whitelist in this document. If the runtime model gains new part types or counts, the interface shall show them without a spec change.
 
-### 5.2 Ordering
+### 5.2 Ordering and Body Display
 
 `BodyPartStates[]` shall be ordered deterministically for stable rendering and hit-testing, for example:
 

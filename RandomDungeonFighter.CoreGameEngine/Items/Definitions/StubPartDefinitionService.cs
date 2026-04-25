@@ -246,7 +246,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 1,
                 depth: 5,
-                thickness: 0.3));
+                thickness: 4.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_helmet",
@@ -257,7 +257,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 1,
                 depth: 25,
-                thickness: 0.25));
+                thickness: 3.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_pauldron",
@@ -268,7 +268,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 8,
-                thickness: 0.2));
+                thickness: 2.5));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_gauntlet",
@@ -279,7 +279,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 10,
-                thickness: 0.15));
+                thickness: 2.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_greave",
@@ -290,7 +290,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 8,
-                thickness: 0.2));
+                thickness: 2.5));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_boot",
@@ -301,7 +301,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 25,
-                thickness: 0.15));
+                thickness: 2.0));
         }
 
         private static readonly IReadOnlySet<MaterialCategory> StructuralMaterials =

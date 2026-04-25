@@ -101,6 +101,9 @@ public sealed class CombatHitOutcome
     public IReadOnlyList<ArmourBreakSnapshot> ArmourBreakEntries { get; init; } =
         Array.Empty<ArmourBreakSnapshot>();
 
+    /// <summary>Armour layers that did not intercept due to partial coverage RNG.</summary>
+    public int ArmourPartialCoverageBypassCount { get; init; }
+
     public IReadOnlyList<DeathTimerSnapshot> DeathTimersStarted { get; init; } =
         Array.Empty<DeathTimerSnapshot>();
 
@@ -195,6 +198,7 @@ public sealed class CombatHitOutcome
             OrgansHit = organs,
             InjuryEffectsTriggered = effects,
             ArmourBreakEntries = breaks,
+            ArmourPartialCoverageBypassCount = report.ArmourPartialCoverageBypassCount,
             DeathTimersStarted = timers,
             Severance = severance
         };

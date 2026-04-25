@@ -47,6 +47,9 @@ public sealed class DamageReport
     /// </summary>
     public List<ArmourDurabilityDelta> ArmourDurabilityDeltas { get; } = new();
 
+    /// <summary>How many armour layers skipped this hit due to partial coverage (RNG miss).</summary>
+    public int ArmourPartialCoverageBypassCount { get; set; }
+
     /// <summary>Change in total bleed rate caused by this hit (from Bleed step).</summary>
     public double BleedRateChange { get; set; }
 
@@ -65,6 +68,7 @@ public sealed class DamageReport
         DeathTimersStarted.Clear();
         ArmourBreakEntries.Clear();
         ArmourDurabilityDeltas.Clear();
+        ArmourPartialCoverageBypassCount = 0;
         BleedRateChange = 0.0;
     }
 }
