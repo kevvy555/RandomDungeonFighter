@@ -39,9 +39,9 @@ public class ArmourCoverageBuilderTest
             bodyPartId,
             new DefinitionId("mat_flesh"),
             BodyPartType.Foot,
-            width: 20,
-            height: 20,
-            depth: 20,
+            width: 0.2,
+            height: 0.2,
+            depth: 0.2,
             densityResolver: _ => 1000.0);
 
         var ok = builder.BuildCoverage(item, bodyPart);
@@ -49,12 +49,12 @@ public class ArmourCoverageBuilderTest
         Assert.That(item.ArmourCoverage, Is.Not.Null.And.Count.EqualTo(1));
 
         var cov = item.ArmourCoverage![0];
-        var bootVol = 12.0 * 15.0 * 25.0;
-        var bodyVol = 20.0 * 20.0 * 20.0;
+        var bootVol = 0.18 * 0.11 * 0.40;
+        var bodyVol = 0.2 * 0.2 * 0.2;
         var expected = ArmourCoverageBuilder.ComputeCoveragePercent(bootVol, bodyVol);
         Assert.That(cov.CoveragePercent, Is.EqualTo(expected).Within(0.0001f));
 
-        Assert.That(cov.ThicknessAtPart, Is.GreaterThan(0.5f).And.LessThan(10f));
+        Assert.That(cov.ThicknessAtPart, Is.GreaterThanOrEqualTo(ArmourThickness.MinimumMillimetres).And.LessThan(10f));
         Assert.That(cov.ArmourVolumeAtPart, Is.EqualTo(bootVol).Within(1e-6));
         Assert.That(cov.ArmourMassAtPart, Is.GreaterThan(0));
         Assert.That(cov.MaterialStructuralStrength, Is.GreaterThan(0));

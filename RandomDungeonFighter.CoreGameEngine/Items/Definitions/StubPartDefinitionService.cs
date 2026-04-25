@@ -68,7 +68,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             _parts.Clear();
             _parts.AddRange(_storage.Load());
 
-            if (_parts.Count == 0 || HasStaleFinishingPartTypes())
+            if (_parts.Count == 0 || HasStaleFinishingPartTypes() || HasLegacyArmourScale())
             {
                 _parts.Clear();
                 InitializeSampleParts();
@@ -97,6 +97,28 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
             return _parts.Any(p => mustBeNonBlunt.Contains(p.Id.Value)
                                    && p.CombatDamageType == WeaponType.Blunt);
+        }
+
+        /// <summary>
+        /// Detects legacy armour dimensions authored in oversized pseudo-units
+        /// (e.g. chestplate 40x60x5) instead of metres.
+        /// When detected, the sample library is re-seeded with metre-scale defaults.
+        /// </summary>
+        private bool HasLegacyArmourScale()
+        {
+            var armourIds = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "armour_chestplate",
+                "armour_helmet",
+                "armour_pauldron",
+                "armour_gauntlet",
+                "armour_greave",
+                "armour_boot"
+            };
+
+            return _parts.Any(p =>
+                armourIds.Contains(p.Id.Value)
+                && (p.DefaultWidth > 2.0 || p.DefaultHeight > 2.0 || p.DefaultDepth > 2.0));
         }
 
         private void Persist()
@@ -241,66 +263,66 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 id: "armour_chestplate",
                 name: "Chestplate",
                 category: PartCategory.Structural,
-                width: 40,
-                height: 60,
+                width: 0.85,
+                height: 0.88,
                 majorAnchors: 0,
                 augmentAnchors: 1,
-                depth: 5,
+                depth: 0.45,
                 thickness: 4.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_helmet",
                 name: "Helmet",
                 category: PartCategory.Structural,
-                width: 25,
-                height: 30,
+                width: 0.34,
+                height: 0.35,
                 majorAnchors: 0,
                 augmentAnchors: 1,
-                depth: 25,
+                depth: 0.33,
                 thickness: 3.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_pauldron",
                 name: "Pauldron",
                 category: PartCategory.Structural,
-                width: 20,
-                height: 20,
+                width: 0.18,
+                height: 0.48,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 8,
+                depth: 0.18,
                 thickness: 2.5));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_gauntlet",
                 name: "Gauntlet",
                 category: PartCategory.Structural,
-                width: 12,
-                height: 20,
+                width: 0.18,
+                height: 0.43,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 10,
+                depth: 0.18,
                 thickness: 2.0));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_greave",
                 name: "Greave",
                 category: PartCategory.Structural,
-                width: 15,
-                height: 40,
+                width: 0.21,
+                height: 0.60,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 8,
+                depth: 0.21,
                 thickness: 2.5));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_boot",
                 name: "Boot",
                 category: PartCategory.Structural,
-                width: 12,
-                height: 15,
+                width: 0.18,
+                height: 0.11,
                 majorAnchors: 0,
                 augmentAnchors: 0,
-                depth: 25,
+                depth: 0.40,
                 thickness: 2.0));
         }
 
