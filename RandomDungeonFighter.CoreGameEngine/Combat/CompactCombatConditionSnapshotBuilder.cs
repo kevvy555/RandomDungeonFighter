@@ -292,9 +292,24 @@ public sealed class CompactCombatConditionSnapshotBuilder
             if (item?.ArmourCoverage is null)
                 continue;
 
+            var matchedThisWorn = false;
             foreach (var coverage in item.ArmourCoverage)
             {
-                if (coverage.ItemPartId != worn.ItemPartId || coverage.BodyPartId != part.ComponentId)
+                if (coverage.BodyPartId != part.ComponentId || coverage.ItemPartId != worn.ItemPartId)
+                    continue;
+                matchedThisWorn = true;
+                hasCoverage = true;
+                maxDurability += Math.Max(coverage.MaxDurability, 0.0f);
+                currentDurability += Math.Max(coverage.Durability, 0.0f);
+            }
+
+            // Legacy saves: WornItemEntry used ItemId as ItemPartId; coverage uses root part id.
+            if (matchedThisWorn)
+                continue;
+
+            foreach (var coverage in item.ArmourCoverage)
+            {
+                if (coverage.BodyPartId != part.ComponentId)
                     continue;
                 hasCoverage = true;
                 maxDurability += Math.Max(coverage.MaxDurability, 0.0f);

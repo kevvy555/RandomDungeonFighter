@@ -63,19 +63,20 @@ public sealed class EquipmentCommandHandler
 
             var capabilities = ResolveWearCapabilities(character.SpeciesId);
 
+            // WornItemEntry.ItemPartId must match ArmourPartCoverage.ItemPartId (root part id).
+            // Legacy bug used ItemId when ItemPartId was omitted; coverage rows use RootPartId.
+            var itemForEquip = _resolveItem?.Invoke(cmd.ItemId);
+            var wornPartId = cmd.ItemPartId ?? itemForEquip?.RootPartId ?? cmd.ItemId;
+
             var result = _equipService.Equip(
                 bodyPart,
                 cmd.ItemId,
-                cmd.ItemPartId ?? cmd.ItemId,
+                wornPartId,
                 cmd.MaterialCategory ?? string.Empty,
                 capabilities);
 
-            if (result.Success && _armourCoverageBuilder != null && _resolveItem != null)
-            {
-                var item = _resolveItem(cmd.ItemId);
-                if (item is { IsWearable: true })
-                    _armourCoverageBuilder.BuildCoverage(item, bodyPart);
-            }
+            if (result.Success && _armourCoverageBuilder != null && itemForEquip is { IsWearable: true })
+                _armourCoverageBuilder.BuildCoverage(itemForEquip, bodyPart);
 
             return new EquipmentCommandResult(result.Success, result.Reason);
         }

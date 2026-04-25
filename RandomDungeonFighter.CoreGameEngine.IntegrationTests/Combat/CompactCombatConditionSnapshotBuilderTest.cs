@@ -4,10 +4,13 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 
@@ -144,6 +147,63 @@ public sealed class CompactCombatConditionSnapshotBuilderTest
         Assert.That(snapshot.ActivePenalties.Contains("Heavy Bleeding"), Is.True);
         Assert.That(snapshot.ActivePenalties.Contains("Fatal Blood Loss"), Is.True);
         Assert.That(snapshot.ActiveSpecialEffects.Contains("CannotWalk"), Is.True);
+    }
+
+    [Test]
+    public void Build_ArmourDurability_FallsBackWhenWornItemPartIdDoesNotMatchCoverageRow()
+    {
+        var torso = Part(BodyPartType.Torso, sideIndex: 0, guid: "70000000-0000-0000-0000-000000000001");
+        var itemId = new EntityId(Guid.Parse("70000000-0000-0000-0000-000000000002"));
+        var rootPartId = new EntityId(Guid.Parse("70000000-0000-0000-0000-000000000003"));
+
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemId,
+            ItemPartId = itemId,
+            LayerIndex = 0,
+            MaterialCategory = "Metal"
+        });
+
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, rootPartId)
+        {
+            IsWearable = true,
+            ArmourCoverage =
+            [
+                new ArmourPartCoverage
+                {
+                    ItemPartId = rootPartId,
+                    BodyPartId = torso.ComponentId,
+                    CoveragePercent = 1f,
+                    ThicknessAtPart = 2f,
+                    ArmourVolumeAtPart = 0.001,
+                    ArmourMassAtPart = 1.0,
+                    MaterialStructuralStrength = 0.7,
+                    MaterialDurability = 0.8,
+                    MaterialDensity = 7800,
+                    ProtectionRating = 1,
+                    WearResistance = 1,
+                    Durability = 440f,
+                    MaxDurability = 1000f
+                }
+            ]
+        };
+
+        var storage = new ItemStorageService();
+        storage.StoreItem(item);
+
+        var creature = new CreatureEntity { SpeciesId = InitialSpeciesData.Human.Id };
+        creature.SetBodyParts(new[] { torso });
+
+        var builder = new CompactCombatConditionSnapshotBuilder(storage);
+        var snapshot = builder.Build(creature, recentHit: null, InitialSpeciesData.Human.Definition);
+
+        var row = snapshot.BodyPartStates.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.ArmourDurabilityMax, Is.EqualTo(1000.0).Within(0.01));
+            Assert.That(row.ArmourDurabilityRemaining, Is.EqualTo(440.0).Within(0.01));
+            Assert.That(row.ArmourState, Is.EqualTo(CompactArmourState.Damaged));
+        });
     }
 
     private static BodyPartComponent Part(BodyPartType type, int sideIndex, string guid)
