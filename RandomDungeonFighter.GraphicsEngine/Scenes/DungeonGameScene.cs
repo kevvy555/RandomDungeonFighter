@@ -1974,10 +1974,21 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_fontMedStyle.Font is not null)
             compactCombatTextButtonStyle.Font = _fontMedStyle.Font;
 
+        var detailIconTexture = TryLoadTexture("Images/UI/Icons/detail_icon");
+        var bloodIconTexture = TryLoadTexture("Images/UI/Icons/blood_icon");
+        var recentHitIconTexture = TryLoadTexture("Images/UI/Icons/recent_hit_icon");
+        var warningsIconTexture = TryLoadTexture("Images/UI/Icons/internal_warnings_icon");
+        var penaltiesIconTexture = TryLoadTexture("Images/UI/Icons/active_penalties_icon");
+
         _compactCombatConditionPanel = new Rendering.CompactCombatConditionPanel(
             _fontMedStyle,
             _fontMedStyle,
-            compactCombatTextButtonStyle);
+            compactCombatTextButtonStyle,
+            detailIconTexture,
+            bloodIconTexture,
+            recentHitIconTexture,
+            warningsIconTexture,
+            penaltiesIconTexture);
         _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
 

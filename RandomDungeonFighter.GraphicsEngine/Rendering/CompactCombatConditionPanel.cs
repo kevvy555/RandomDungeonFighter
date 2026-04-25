@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
@@ -20,12 +21,19 @@ internal sealed class CompactCombatConditionPanel
     private readonly LabelStyle _smallStyle;
     private readonly LabelStyle _mediumStyle;
     private readonly TextButtonStyle _buttonStyle;
+    private readonly Nez.UI.IDrawable? _detailIconDrawable;
+    private readonly Nez.UI.IDrawable? _bloodIconDrawable;
+    private readonly Nez.UI.IDrawable? _recentHitIconDrawable;
+    private readonly Nez.UI.IDrawable? _warningsIconDrawable;
+    private readonly Nez.UI.IDrawable? _penaltiesIconDrawable;
 
     private Table? _root;
-    private Label? _recentHitLabel;
-    private Label? _bodyDetailLabel;
     private CompactSegmentedBodyView? _bodySilhouetteView;
     private CompactBloodMeterElement? _bloodMeter;
+    private Label? _contextHeaderLabel;
+    private Image? _contextHeaderIcon;
+    private Table? _contextContentTable;
+    private Table? _recentHitTable;
     private Table? _warningsTable;
     private Table? _effectsTable;
     private ScrollPane? _combatPanelScroll;
@@ -37,11 +45,21 @@ internal sealed class CompactCombatConditionPanel
     public CompactCombatConditionPanel(
         LabelStyle smallStyle,
         LabelStyle mediumStyle,
-        TextButtonStyle buttonStyle)
+        TextButtonStyle buttonStyle,
+        Texture2D? detailIconTexture,
+        Texture2D? bloodIconTexture,
+        Texture2D? recentHitIconTexture,
+        Texture2D? warningsIconTexture,
+        Texture2D? penaltiesIconTexture)
     {
         _smallStyle = smallStyle;
         _mediumStyle = mediumStyle;
         _buttonStyle = buttonStyle;
+        _detailIconDrawable = BuildIconDrawable(detailIconTexture);
+        _bloodIconDrawable = BuildIconDrawable(bloodIconTexture);
+        _recentHitIconDrawable = BuildIconDrawable(recentHitIconTexture);
+        _warningsIconDrawable = BuildIconDrawable(warningsIconTexture);
+        _penaltiesIconDrawable = BuildIconDrawable(penaltiesIconTexture);
     }
 
     public void AddToStage(Stage stage)
@@ -56,16 +74,21 @@ internal sealed class CompactCombatConditionPanel
         const float bottomReserveForQuit = 90f;
         var panelViewportHeight = Math.Max(320f, stage.GetHeight() - topPad - bottomReserveForQuit);
 
+        var shell = new Table();
+        shell.SetBackground(new PrimitiveDrawable(BorderColor));
+        shell.Pad(1f);
+        shell.Defaults().Left();
+
         var panel = new Table();
-        panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 175)));
-        panel.Pad(8);
+        panel.SetBackground(new PrimitiveDrawable(PanelBackgroundColor));
+        panel.Pad(8f);
         panel.Defaults().Left();
 
-        panel.Add(new Label("Combat Condition", _mediumStyle).SetFontColor(Color.Orange)).Left();
+        panel.Add(CreateMediumLabel("COMBAT CONDITION", DefaultTextColor)).Left();
         panel.Row().SetPadTop(4);
 
         // Body silhouette first so the fixed outer viewport shows the full figure without scrolling past blood/hit text.
-        panel.Add(new Label("Body Visual", _smallStyle).SetFontColor(Color.LightGreen)).Left();
+        panel.Add(CreateSmallLabel("BODY VISUAL", HeaderDetailColor)).Left();
         panel.Row().SetPadTop(2);
 
         _bodySilhouetteView = new CompactSegmentedBodyView(_buttonStyle, _smallStyle);
@@ -79,42 +102,38 @@ internal sealed class CompactCombatConditionPanel
         bodyAndBlood.Add(_bodySilhouetteView.Build()).Top().Left();
         bodyAndBlood.Add(_bloodMeter).Width(14f).Height(CompactSegmentedBodyView.PreferredSilhouettePanelHeight).Top().SetPadLeft(6f);
         panel.Add(bodyAndBlood).Top().Left();
-        panel.Row().SetPadTop(10);
+        AddDivider(panel);
 
-        _bodyDetailLabel = new Label("Select a body part or the blood bar for details.", _smallStyle);
-        _bodyDetailLabel.SetWrap(true);
-        panel.Add(_bodyDetailLabel).Width(330).Left();
-        panel.Row().SetPadTop(6);
+        panel.Add(CreateSectionHeaderRow(_detailIconDrawable, "DETAIL", HeaderDetailColor, out _contextHeaderLabel, out _contextHeaderIcon)).Width(330).Left();
+        panel.Row().SetPadTop(2f);
+        _contextContentTable = new Table();
+        _contextContentTable.Top().Left();
+        panel.Add(_contextContentTable).Width(330).Left();
+        AddDivider(panel);
 
-        panel.Add(new Label("Recent Hit", _smallStyle).SetFontColor(Color.LightGoldenrodYellow)).Left();
-        panel.Row().SetPadTop(2);
-        _recentHitLabel = new Label("No recent hit", _smallStyle);
-        _recentHitLabel.SetWrap(true);
-        panel.Add(_recentHitLabel).Width(330).Left();
-        panel.Row().SetPadTop(6);
+        panel.Add(CreateSectionHeaderRow(_recentHitIconDrawable, "RECENT HIT", HeaderDetailColor, out _, out _)).Width(330).Left();
+        panel.Row().SetPadTop(2f);
+        _recentHitTable = new Table();
+        _recentHitTable.Top().Left();
+        panel.Add(_recentHitTable).Width(330).Left();
+        AddDivider(panel);
 
-        panel.Add(new Label("Internal Warnings", _smallStyle).SetFontColor(Color.OrangeRed)).Left();
-        panel.Row().SetPadTop(2);
+        panel.Add(CreateSectionHeaderRow(_warningsIconDrawable, "INTERNAL WARNINGS", HeaderWarningColor, out _, out _)).Width(330).Left();
+        panel.Row().SetPadTop(2f);
         _warningsTable = new Table();
         _warningsTable.Top().Left();
-        var warningScroll = new ScrollPane(_warningsTable);
-        warningScroll.SetScrollingDisabled(true, false);
-        warningScroll.SetFadeScrollBars(false);
-        warningScroll.SetOverscroll(false, false);
-        panel.Add(warningScroll).Width(340).Height(170).Left();
-        panel.Row().SetPadTop(6);
+        panel.Add(_warningsTable).Width(330).Left();
+        AddDivider(panel);
 
-        panel.Add(new Label("Active Penalties", _smallStyle).SetFontColor(Color.LightSalmon)).Left();
-        panel.Row().SetPadTop(2);
+        panel.Add(CreateSectionHeaderRow(_penaltiesIconDrawable, "ACTIVE PENALTIES", HeaderPenaltyColor, out _, out _)).Width(330).Left();
+        panel.Row().SetPadTop(2f);
         _effectsTable = new Table();
         _effectsTable.Top().Left();
-        var effectsScroll = new ScrollPane(_effectsTable);
-        effectsScroll.SetScrollingDisabled(true, false);
-        effectsScroll.SetFadeScrollBars(false);
-        effectsScroll.SetOverscroll(false, false);
-        panel.Add(effectsScroll).Width(340).Height(160).Left();
+        panel.Add(_effectsTable).Width(330).Left();
 
-        var panelScroll = new ScrollPane(panel);
+        shell.Add(panel).Left().Top();
+
+        var panelScroll = new ScrollPane(shell);
         panelScroll.SetScrollingDisabled(true, false);
         panelScroll.SetFadeScrollBars(false);
         panelScroll.SetOverscroll(false, false);
@@ -173,13 +192,13 @@ internal sealed class CompactCombatConditionPanel
 
     private void UpdateRecentHit(CompactRecentHitSnapshot hit)
     {
-        if (_recentHitLabel is null)
+        if (_recentHitTable is null)
             return;
 
+        _recentHitTable.ClearChildren();
         if (!hit.HasRecentHit)
         {
-            _recentHitLabel.SetText("No recent hit.");
-            _recentHitLabel.SetFontColor(Color.LightGray);
+            _recentHitTable.Add(CreateSmallLabel("No recent hit.", MutedValueColor)).Left();
             return;
         }
 
@@ -189,18 +208,15 @@ internal sealed class CompactCombatConditionPanel
         var specials = hit.LastSpecialEffectsTriggered.Count == 0
             ? "-"
             : string.Join(", ", hit.LastSpecialEffectsTriggered);
-        _recentHitLabel.SetText(
-            $"Result: {hit.LastHitResult}\n" +
-            $"Part: {hit.LastHitBodyPart}\n" +
-            $"Damage: {hit.LastDamageAfterArmour:F2}\n" +
-            $"Wound: {hit.LastWoundSeverity}\n" +
-            $"Bleed Delta: {hit.LastBleedDelta:F3} L/s\n" +
-            $"Organs: {organs}\n" +
-            $"Armour: {hit.LastArmourOutcome}\n" +
-            $"Special: {specials}");
-        _recentHitLabel.SetFontColor(hit.LastHitResult == CompactRecentHitResult.Fatal
-            ? Color.IndianRed
-            : Color.WhiteSmoke);
+
+        AddKeyValueRow(_recentHitTable, "Result", hit.LastHitResult.ToString(), ColorForRecentHitResult(hit.LastHitResult));
+        AddKeyValueRow(_recentHitTable, "Part", hit.LastHitBodyPart, DefaultTextColor);
+        AddKeyValueRow(_recentHitTable, "Damage", $"{hit.LastDamageAfterArmour:F2}", DamageValueColor);
+        AddKeyValueRow(_recentHitTable, "Wound", hit.LastWoundSeverity.ToString(), DamageValueColor);
+        AddKeyValueRow(_recentHitTable, "Bleed Delta", $"{hit.LastBleedDelta:F3} L/s", InfoValueColor);
+        AddKeyValueRow(_recentHitTable, "Organs", organs, DefaultTextColor, wrapValue: true);
+        AddKeyValueRow(_recentHitTable, "Armour", hit.LastArmourOutcome, AccentValueColor);
+        AddKeyValueRow(_recentHitTable, "Special", specials, DefaultTextColor, wrapValue: true);
     }
 
     private void OnBodyPartSelectedFromSilhouette(EntityId partId)
@@ -241,7 +257,7 @@ internal sealed class CompactCombatConditionPanel
         _warningsTable.ClearChildren();
         if (warnings.Count == 0)
         {
-            _warningsTable.Add(new Label("No active warnings", _smallStyle).SetFontColor(Color.LightGray)).Left();
+            _warningsTable.Add(CreateSmallLabel("No active warnings", MutedValueColor)).Left();
             return;
         }
 
@@ -250,10 +266,9 @@ internal sealed class CompactCombatConditionPanel
             var suffix = string.IsNullOrWhiteSpace(warning.Countdown)
                 ? string.Empty
                 : $" ({warning.Countdown})";
-            var label = new Label($"- {warning.Label}{suffix}", _smallStyle);
+            var label = CreateSmallLabel($"- {warning.Label}{suffix}", ColorForWarning(warning.Severity));
             label.SetWrap(true);
-            label.SetFontColor(ColorForWarning(warning.Severity));
-            _warningsTable.Add(label).Width(320).Left();
+            _warningsTable.Add(label).Width(330).Left();
             _warningsTable.Row().SetPadTop(2);
         }
     }
@@ -268,33 +283,34 @@ internal sealed class CompactCombatConditionPanel
         foreach (var penalty in penalties)
         {
             hasAny = true;
-            _effectsTable.Add(new Label($"- {penalty}", _smallStyle).SetFontColor(Color.LightSalmon)).Width(320).Left();
+            _effectsTable.Add(CreateSmallLabel($"- {penalty}", DamageValueColor)).Width(330).Left();
             _effectsTable.Row().SetPadTop(2);
         }
 
         foreach (var effect in specials)
         {
             hasAny = true;
-            _effectsTable.Add(new Label($"- {effect}", _smallStyle).SetFontColor(Color.Khaki)).Width(320).Left();
+            _effectsTable.Add(CreateSmallLabel($"- {effect}", AccentValueColor)).Width(330).Left();
             _effectsTable.Row().SetPadTop(2);
         }
 
         if (!hasAny)
-            _effectsTable.Add(new Label("No active penalties", _smallStyle).SetFontColor(Color.LightGray)).Left();
+            _effectsTable.Add(CreateSmallLabel("No active penalties", MutedValueColor)).Left();
     }
 
     private void RefreshDetailPanel()
     {
-        if (_bodyDetailLabel is null || _latest is null)
+        if (_contextContentTable is null || _latest is null)
             return;
 
+        _contextContentTable.ClearChildren();
         if (_detailKind == DetailKind.Blood)
         {
             var blood = _latest.Blood;
-            _bodyDetailLabel.SetText(FormatBloodDetailText(blood));
-            _bodyDetailLabel.SetFontColor(blood.BloodLossState == CompactBloodLossState.CriticalLoss
-                ? Color.IndianRed
-                : Color.WhiteSmoke);
+            SetContextHeaderForBlood(true);
+            AddKeyValueRow(_contextContentTable, "Blood", $"{blood.CurrentBloodLitres:F2}L / {blood.TotalBloodLitres:F2}L", DefaultTextColor);
+            AddKeyValueRow(_contextContentTable, "Bleed", $"{blood.TotalBleedRateLitresPerSec:F3} L/s", InfoValueColor);
+            AddKeyValueRow(_contextContentTable, "State", ToBloodStateLabel(blood.BloodLossState), ColorForBloodState(blood.BloodLossState));
             return;
         }
 
@@ -316,8 +332,8 @@ internal sealed class CompactCombatConditionPanel
             _detailKind = DetailKind.None;
             if (_bodySilhouetteView is not null)
                 _bodySilhouetteView.SelectedPartId = null;
-            _bodyDetailLabel.SetText("Select a body part or the blood bar for details.");
-            _bodyDetailLabel.SetFontColor(Color.LightGray);
+            SetContextHeaderForBlood(false);
+            _contextContentTable.Add(CreateSmallLabel("Select a body part or the blood bar for details.", MutedValueColor)).Width(330).Left();
             if (_bloodMeter is not null)
                 _bloodMeter.SetDetailSelected(false);
             return;
@@ -326,54 +342,27 @@ internal sealed class CompactCombatConditionPanel
         if (_bodySilhouetteView is not null)
             _bodySilhouetteView.SelectedPartId = selected.BodyPartId;
 
-        var organSummary = BuildLinkedOrganSummary(selected.LinkedOrgans);
-        _bodyDetailLabel.SetText(
-            $"Detail: {selected.DisplayName}\n" +
-            $"PartType: {selected.PartType} (Side {selected.SideIndex}, #{selected.InstanceOrdinalWithinType + 1})\n" +
-            $"State: {selected.WorstVisibleWoundState}\n" +
-            $"Severed: {(selected.IsSevered ? "Yes" : "No")}  Present: {(selected.IsPresent ? "Yes" : "No")}\n" +
-            $"Armour: {selected.ArmourState}\n" +
-            $"Bleed: {selected.BleedRate:F3} L/s\n" +
-            $"Organs: {organSummary}");
-        _bodyDetailLabel.SetFontColor(Color.WhiteSmoke);
+        SetContextHeaderForBlood(false);
+        AddKeyValueRow(_contextContentTable, "Detail", selected.DisplayName, DefaultTextColor);
+        AddKeyValueRow(_contextContentTable, "PartType", selected.PartType.ToString(), DefaultTextColor);
+        AddKeyValueRow(_contextContentTable, "State", selected.WorstVisibleWoundState.ToString(), DamageValueColor);
+        AddKeyValueRow(_contextContentTable, "Severed", selected.IsSevered ? "Yes" : "No", selected.IsSevered ? DamageValueColor : HealthyValueColor);
+        AddKeyValueRow(_contextContentTable, "Present", selected.IsPresent ? "Yes" : "No", selected.IsPresent ? HealthyValueColor : DamageValueColor);
+        AddKeyValueRow(_contextContentTable, "Armour", selected.ArmourState.ToString(), selected.ArmourState == CompactArmourState.Absent ? MutedValueColor : AccentValueColor);
+        AddKeyValueRow(_contextContentTable, "Bleed", $"{selected.BleedRate:F3} L/s", InfoValueColor);
+        AddLinkedOrganRows(_contextContentTable, selected.LinkedOrgans);
         _bloodMeter?.SetDetailSelected(false);
-    }
-
-    private static string FormatBloodDetailText(CompactBloodSnapshot blood)
-    {
-        var pct = blood.TotalBloodLitres > 0.0
-            ? blood.BloodRatio * 100.0
-            : 0.0;
-        return
-            $"Blood: {blood.CurrentBloodLitres:F2}L / {blood.TotalBloodLitres:F2}L ({pct:F0}%)\n" +
-            $"Bleed: {blood.TotalBleedRateLitresPerSec:F3} L/s\n" +
-            $"State: {ToBloodStateLabel(blood.BloodLossState)}";
-    }
-
-    private static string BuildLinkedOrganSummary(IReadOnlyList<CompactLinkedOrganSnapshot> linkedOrgans)
-    {
-        if (linkedOrgans.Count == 0)
-            return "-";
-
-        var lines = new List<string>(linkedOrgans.Count);
-        foreach (var organ in linkedOrgans)
-        {
-            var health = organ.OrganHealth.HasValue ? $"{organ.OrganHealth.Value * 100f:F0}%" : "-";
-            lines.Add($"{organ.OrganType} {organ.StateLabel} ({health})");
-        }
-
-        return string.Join(", ", lines);
     }
 
     private static Color ColorForWarning(CompactInternalWarningSeverity severity)
     {
         return severity switch
         {
-            CompactInternalWarningSeverity.Fatal => Color.IndianRed,
-            CompactInternalWarningSeverity.Critical => Color.OrangeRed,
-            CompactInternalWarningSeverity.High => Color.Orange,
-            CompactInternalWarningSeverity.Medium => Color.Goldenrod,
-            _ => Color.LightGray
+            CompactInternalWarningSeverity.Fatal => DamageValueColor,
+            CompactInternalWarningSeverity.Critical => new Color(235, 128, 70),
+            CompactInternalWarningSeverity.High => HeaderWarningColor,
+            CompactInternalWarningSeverity.Medium => new Color(180, 155, 105),
+            _ => MutedValueColor
         };
     }
 
@@ -388,6 +377,144 @@ internal sealed class CompactCombatConditionPanel
             CompactBloodLossState.CriticalLoss => "Critical Loss",
             _ => "Unknown"
         };
+    }
+
+    private static readonly Color PanelBackgroundColor = new(0x0f, 0x15, 0x1b);
+    private static readonly Color BorderColor = new(58, 72, 88, 220);
+    private static readonly Color DefaultTextColor = new(232, 236, 241);
+    private static readonly Color MutedLabelColor = new(155, 173, 191);
+    private static readonly Color MutedValueColor = new(122, 132, 144);
+    private static readonly Color HeaderDetailColor = new(0x8e, 0xc6, 0xff);
+    private static readonly Color HeaderBloodColor = new(0xe2, 0x62, 0x53);
+    private static readonly Color HeaderWarningColor = new(0xe6, 0xba, 0x5c);
+    private static readonly Color HeaderPenaltyColor = new(0x94, 0x69, 0xc6);
+    private static readonly Color HealthyValueColor = new(0x66, 0xcb, 0x5d);
+    private static readonly Color DamageValueColor = new(0xe2, 0x62, 0x53);
+    private static readonly Color InfoValueColor = new(0x8e, 0xc6, 0xff);
+    private static readonly Color AccentValueColor = new(0x94, 0x69, 0xc6);
+
+    private static Nez.UI.IDrawable? BuildIconDrawable(Texture2D? texture)
+    {
+        if (texture is null)
+            return null;
+        return new SpriteDrawable(texture);
+    }
+
+    private static Color ColorForRecentHitResult(CompactRecentHitResult result)
+    {
+        return result switch
+        {
+            CompactRecentHitResult.Fatal => DamageValueColor,
+            CompactRecentHitResult.Severed => DamageValueColor,
+            CompactRecentHitResult.Hit => DamageValueColor,
+            CompactRecentHitResult.Blocked => AccentValueColor,
+            CompactRecentHitResult.Miss => MutedValueColor,
+            _ => DefaultTextColor
+        };
+    }
+
+    private static Color ColorForBloodState(CompactBloodLossState state)
+    {
+        return state switch
+        {
+            CompactBloodLossState.Stable => HealthyValueColor,
+            CompactBloodLossState.LosingSlowly => InfoValueColor,
+            CompactBloodLossState.LosingModerately => HeaderWarningColor,
+            CompactBloodLossState.LosingQuickly => new Color(235, 128, 70),
+            CompactBloodLossState.CriticalLoss => DamageValueColor,
+            _ => MutedValueColor
+        };
+    }
+
+    private void AddDivider(Table panel)
+    {
+        panel.Row().SetPadTop(6f);
+        var divider = new Table();
+        divider.SetBackground(new PrimitiveDrawable(BorderColor));
+        panel.Add(divider).Width(340).Height(1f).Left();
+        panel.Row().SetPadTop(6f);
+    }
+
+    private Table CreateSectionHeaderRow(
+        Nez.UI.IDrawable? icon,
+        string text,
+        Color color,
+        out Label? headerLabel,
+        out Image? headerIcon)
+    {
+        var row = new Table();
+        row.Left().Top();
+
+        headerIcon = null;
+        if (icon is not null)
+        {
+            headerIcon = new Image(icon);
+            row.Add(headerIcon).Size(14f, 14f).Left().SetPadRight(6f);
+        }
+
+        headerLabel = CreateSmallLabel(text, color);
+        row.Add(headerLabel).Left();
+        return row;
+    }
+
+    private void SetContextHeaderForBlood(bool bloodMode)
+    {
+        if (_contextHeaderLabel is null)
+            return;
+
+        _contextHeaderLabel.SetText(bloodMode ? "BLOOD" : "DETAIL");
+        _contextHeaderLabel.SetFontColor(bloodMode ? HeaderBloodColor : HeaderDetailColor);
+        if (_contextHeaderIcon is not null)
+            _contextHeaderIcon.SetDrawable(bloodMode ? _bloodIconDrawable : _detailIconDrawable);
+    }
+
+    private void AddKeyValueRow(Table table, string label, string value, Color valueColor, bool wrapValue = false)
+    {
+        var row = new Table();
+        row.Left().Top();
+
+        var labelText = string.IsNullOrWhiteSpace(label) ? string.Empty : $"{label}:";
+        var labelElement = CreateSmallLabel(labelText, MutedLabelColor);
+        var valueElement = CreateSmallLabel(string.IsNullOrWhiteSpace(value) ? "-" : value, valueColor);
+        valueElement.SetWrap(wrapValue);
+
+        row.Add(labelElement).Width(110f).Left().Top();
+        row.Add(valueElement).Width(220f).Left().Top();
+
+        table.Add(row).Width(330f).Left();
+        table.Row().SetPadTop(2f);
+    }
+
+    private void AddLinkedOrganRows(Table table, IReadOnlyList<CompactLinkedOrganSnapshot> linkedOrgans)
+    {
+        if (linkedOrgans.Count == 0)
+        {
+            AddKeyValueRow(table, "Organs", "-", MutedValueColor);
+            return;
+        }
+
+        AddKeyValueRow(table, "Organs", string.Empty, DefaultTextColor);
+        foreach (var organ in linkedOrgans)
+        {
+            var health = organ.OrganHealth.HasValue ? $"{organ.OrganHealth.Value * 100f:F0}%" : "-";
+            var value = $"- {organ.OrganType} {organ.StateLabel} ({health})";
+            AddKeyValueRow(table, string.Empty, value, ColorForWarning(organ.Severity), wrapValue: true);
+        }
+    }
+
+    // Label.SetFontColor mutates LabelStyle.FontColor; skin styles are shared, so clone per label.
+    private Label CreateSmallLabel(string text, Color fontColor)
+    {
+        var style = _smallStyle.Clone();
+        style.FontColor = fontColor;
+        return new Label(text, style);
+    }
+
+    private Label CreateMediumLabel(string text, Color fontColor)
+    {
+        var style = _mediumStyle.Clone();
+        style.FontColor = fontColor;
+        return new Label(text, style);
     }
 }
 

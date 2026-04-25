@@ -713,6 +713,56 @@
 /processorParam:TextureFormat=Color
 /build:Images/UI/EssenceWithoutBackground.png
 
+#begin Images/UI/Icons/detail_icon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Icons/detail_icon.png
+
+#begin Images/UI/Icons/blood_icon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Icons/blood_icon.png
+
+#begin Images/UI/Icons/recent_hit_icon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Icons/recent_hit_icon.png
+
+#begin Images/UI/Icons/internal_warnings_icon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Icons/internal_warnings_icon.png
+
+#begin Images/UI/Icons/active_penalties_icon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/UI/Icons/active_penalties_icon.png
+
 #begin Images/UI/ForgeAtlas.png
 /copy:Images/UI/ForgeAtlas.png
 

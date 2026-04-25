@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="Current System\diagrams\Items\Armour\" />
     <Folder Include="Planning And Implementation\Archive\GapAnalysis\Archive\" />
   </ItemGroup>
 
