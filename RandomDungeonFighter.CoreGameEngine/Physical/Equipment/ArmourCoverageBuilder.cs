@@ -24,7 +24,8 @@ public sealed class ArmourCoverageBuilder
     /// <summary>
     /// Tuning constant for the durability formula.
     /// </summary>
-    public const double DurabilityConstant = 50.0;
+    // Meter-scale armour dimensions need a larger base so durability spans multiple hits.
+    public const double DurabilityConstant = 500.0;
 
     public const double ThicknessProtectionScale = 100.0;
 

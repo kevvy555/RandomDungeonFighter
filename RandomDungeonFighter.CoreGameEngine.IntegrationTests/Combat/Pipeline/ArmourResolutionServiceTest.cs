@@ -314,4 +314,62 @@ public class ArmourResolutionServiceTest
         Assert.That(result.DurabilityDeltas[0].ArmourItemId, Is.EqualTo(outerItem));
         Assert.That(result.DurabilityDeltas[1].ArmourItemId, Is.EqualTo(innerItem));
     }
+
+    [Test]
+    public void Resolve_MeterScaleArenaChestplate_DoesNotBreakInSingleTypicalHit()
+    {
+        var bodyPartId = EntityId.New();
+        var itemPartId = EntityId.New();
+        var itemId = EntityId.New();
+
+        // Approximate arena chestplate coverage after meter-scale defaults.
+        var chestplate = Coverage(
+            bodyPartId,
+            itemPartId,
+            coveragePercent: 1f,
+            thicknessMm: 4f,
+            durability: 105f,
+            maxDurability: 105f,
+            structural: 0.7,
+            matDurability: 0.8,
+            armourMass: 2.6,
+            armourVolume: 0.33);
+
+        var layer = new ArmourWornLayer
+        {
+            ArmourItemId = itemId,
+            MaterialId = new DefinitionId("mat_iron"),
+            Coverage = chestplate
+        };
+
+        var torso = new BodyPartComponent(
+            bodyPartId,
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Torso,
+            0.8,
+            0.9,
+            0.4,
+            _ => 1000.0);
+
+        // Typical mid-combat hit profile (not an extreme finisher).
+        var packet = Packet(
+            rawDamage: 18.0,
+            strikeIntensity: 7.5,
+            weaponSurfaceHardness: 0.35,
+            weaponMass: 1.8,
+            weaponContactVolume: 0.0002);
+
+        var result = new ArmourResolutionService().Resolve(
+            torso,
+            packet,
+            new List<ArmourWornLayer> { layer },
+            new Random(13));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.DurabilityDeltas, Has.Count.EqualTo(1));
+            Assert.That(result.DurabilityDeltas[0].DurabilityLoss, Is.GreaterThan(0.0f).And.LessThan(105f));
+            Assert.That(result.BreakEntries, Is.Empty);
+        });
+    }
 }
