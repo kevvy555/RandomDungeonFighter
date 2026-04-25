@@ -496,8 +496,7 @@ internal sealed class CompactCombatConditionPanel
     }
 
     /// <summary>
-    /// Shows summed coverage durability remaining (same totals that drive <see cref="CompactArmourState"/>)
-    /// and, in brackets, percent of max durability that has been lost (100% when destroyed).
+    /// Shows only the percentage of durability lost for this body part armour state.
     /// </summary>
     private static string FormatArmourDetailValue(CompactBodyPartStateSnapshot selected)
     {
@@ -513,7 +512,7 @@ internal sealed class CompactCombatConditionPanel
         damagePct = Math.Clamp(damagePct, 0.0, 100.0);
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{selected.ArmourState}: {rem.Value:F2} ({damagePct:F1}% damage)");
+            $"{damagePct:F1}% damage");
     }
 
     private void AddLinkedOrganRows(Table table, IReadOnlyList<CompactLinkedOrganSnapshot> linkedOrgans)

@@ -284,6 +284,7 @@ public sealed class ArenaCharacterFactory
 
         var rng = new Random(seed);
         var wearCaps = speciesDef.WearCapabilities;
+        var densityResolver = CreateDensityResolver();
 
         foreach (var (armourDefId, bodyPartType) in ArmourSlotMap)
         {
@@ -326,7 +327,8 @@ public sealed class ArenaCharacterFactory
                         new InstabilityState(0),
                         width: partDef.DefaultWidth,
                         height: partDef.DefaultHeight,
-                        depth: partDef.DefaultDepth);
+                        depth: partDef.DefaultDepth,
+                        densityResolver: densityResolver);
 
                     var itemId = EntityId.New();
                     var armourItem = new ItemInstance(
