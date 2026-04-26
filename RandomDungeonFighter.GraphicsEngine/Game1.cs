@@ -79,13 +79,14 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         // Fullscreen toggle state
         private bool _isFullscreenBorderless;
-        private int _windowedWidth = 2560;
-        private int _windowedHeight = 1440;
+        private int _windowedWidth = 1920;
+        private int _windowedHeight = 1080;
+        private bool _pendingApplyWindowFromLoadedSettings;
         private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
-            width: 2560,
-            height: 1440,
+            width: 1920,
+            height: 1080,
             isFullScreen: false,
             windowTitle: "Random Dungeon Fighter",
             contentDirectory: "Content"
@@ -223,6 +224,12 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             base.Update(gameTime);
 
+            if (_pendingApplyWindowFromLoadedSettings)
+            {
+                _pendingApplyWindowFromLoadedSettings = false;
+                SetWindowedResolution(_windowedWidth, _windowedHeight, persist: false);
+            }
+
             var currentKeyboard = Keyboard.GetState();
 
             if (currentKeyboard.IsKeyDown(Keys.F11) && !_previousKeyboardState.IsKeyDown(Keys.F11))
@@ -286,6 +293,11 @@ namespace RandomDungeonFighter.GraphicsEngine
                 System.Diagnostics.Debug.WriteLine($"Failed to load settings: {ex.Message}");
                 _gameSettings = new GameSettings();
             }
+
+            _gameSettings.NormalizeWindowSize();
+            _windowedWidth = _gameSettings.WindowWidth;
+            _windowedHeight = _gameSettings.WindowHeight;
+            _pendingApplyWindowFromLoadedSettings = true;
         }
 
         private async void SaveGameSettingsAsync()
@@ -300,10 +312,16 @@ namespace RandomDungeonFighter.GraphicsEngine
             }
         }
 
-        private void SetWindowedResolution(int width, int height)
+        private void SetWindowedResolution(int width, int height, bool persist = true)
         {
             _windowedWidth = width;
             _windowedHeight = height;
+            if (persist)
+            {
+                _gameSettings.WindowWidth = width;
+                _gameSettings.WindowHeight = height;
+                SaveGameSettingsAsync();
+            }
 
             if (_isFullscreenBorderless) return;
 
@@ -632,7 +650,7 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new SettingsScene(
                 onBack: GoToMainMenu,
-                onResolutionChanged: SetWindowedResolution,
+                onResolutionChanged: (w, h) => SetWindowedResolution(w, h),
                 onFullscreenChanged: SetBorderlessFullscreen,
                 onMasterVolumeChanged: v => { _gameSettings.MasterVolume = v; SaveGameSettingsAsync(); },
                 onMusicVolumeChanged: v => { _gameSettings.MusicVolume = v; SaveGameSettingsAsync(); },
