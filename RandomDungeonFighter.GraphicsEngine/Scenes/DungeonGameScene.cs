@@ -466,7 +466,22 @@ public sealed partial class DungeonGameScene : BaseScene
         {
             _monsterService.PlacedObjectSink = digState.PlacedObjects;
             if (combatOutcomeProcessor is not null)
+            {
                 combatOutcomeProcessor.DroppedItemSink = _monsterService.DroppedItemSink;
+                combatOutcomeProcessor.ResolveDropLocation = target =>
+                {
+                    if (target is MonsterInstance monster)
+                        return (monster.X, monster.Y, monster.DepthLevel);
+
+                    var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+                    var seg = target.Position.Segment;
+                    var absX = (float)(seg.SegX * segSize + target.X);
+                    var absY = (float)(seg.SegY * segSize + target.Y);
+                    var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+                    var depth = digState.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+                    return (absX, absY, depth);
+                };
+            }
         }
 
         _world = _sessionController.World;
@@ -2476,7 +2491,44 @@ public sealed partial class DungeonGameScene : BaseScene
             return;
 
         if (target.Target.Id == character.Id)
+        {
             _lastPlayerCombatOutcome = outcome;
+            RegisterPlayerSeveredLimbDrop(outcome);
+        }
+    }
+
+    private void RegisterPlayerSeveredLimbDrop(CombatHitOutcome outcome)
+    {
+        if (outcome.Severance is not { SeveredPart: { } severedPart })
+            return;
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var worldX = (float)(seg.SegX * segSize + _world.Player.X);
+        var worldY = (float)(seg.SegY * segSize + _world.Player.Y);
+        var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+        var dungeonIndex = 0;
+
+        _droppedLimbs.Add(new DroppedLimb
+        {
+            PartType = severedPart.PartType,
+            Mass = severedPart.Mass,
+            WorldX = worldX,
+            WorldY = worldY,
+            DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
+            Texture = _severedLimbMgr.GetTexture(severedPart.PartType, ResolvePlayerSpeciesId()),
+            DrawSize = SeveredLimbManager.PartTypeToSize(severedPart.PartType)
+        });
+    }
+
+    private string ResolvePlayerSpeciesId()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || string.IsNullOrWhiteSpace(character.SpeciesId))
+            return string.Empty;
+        return character.SpeciesId;
     }
 
     private void RefreshDebugLog()

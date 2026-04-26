@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
@@ -26,6 +27,7 @@ public sealed class CombatOutcomeProcessor
     private readonly CriticalInjuryService _criticalInjuryService;
     private readonly ItemStorageService? _itemStorage;
     public IList<DroppedItemEntity>? DroppedItemSink { get; set; }
+    public Func<CreatureEntity, (float X, float Y, int DepthLevel)>? ResolveDropLocation { get; set; }
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
@@ -185,13 +187,15 @@ public sealed class CombatOutcomeProcessor
             if (alreadyDropped)
                 continue;
 
+            var dropLocation = ResolveDropLocation?.Invoke(target)
+                ?? ResolveDefaultDropLocation(target);
             var dropped = new DroppedItemEntity
             {
                 ItemId = item.ItemId,
                 SourceSpeciesId = string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
-                X = target.X,
-                Y = target.Y,
-                DepthLevel = (int)MathF.Round(target.Z),
+                X = dropLocation.X,
+                Y = dropLocation.Y,
+                DepthLevel = dropLocation.DepthLevel,
                 IsActive = true
             };
             dropped.AttachItem(item);
@@ -200,5 +204,13 @@ public sealed class CombatOutcomeProcessor
 
         // ArmourBreakEntries remain the resolver's record of parts that reached zero durability
         // for this hit (scrap / UI consume them). Durability application above is authoritative.
+    }
+
+    private static (float X, float Y, int DepthLevel) ResolveDefaultDropLocation(CreatureEntity target)
+    {
+        if (target is MonsterInstance monster)
+            return (monster.X, monster.Y, monster.DepthLevel);
+
+        return (target.X, target.Y, (int)MathF.Round(target.Z));
     }
 }

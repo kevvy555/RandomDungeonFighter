@@ -5,6 +5,8 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
@@ -175,15 +177,24 @@ public sealed class SeveranceService
         BodyPartComponent severedPart,
         CreatureEntity target)
     {
+        var depthLevel = target is MonsterInstance monster
+            ? monster.DepthLevel
+            : (int)MathF.Round(target.Z);
+        var dungeonIndex = target is MonsterInstance m ? m.DungeonIndex : 0;
+
         return new PlacedObject
         {
             ObjectId = Guid.NewGuid(),
             Category = PlacedObjectCategory.BodyPart,
             Location = PlacedLocationContext.Dungeon,
+            Position = new LocalPosition(target.X, target.Y, target.Z),
+            DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
             Mass = (float)severedPart.Mass,
             DisplayName = $"Severed {severedPart.PartType}",
             IsActive = true,
             IsScrap = false,
+            PartType = severedPart.PartType.ToString(),
             SpeciesId = new DefinitionId(target.SpeciesId)
         };
     }
