@@ -372,4 +372,99 @@ public class ArmourResolutionServiceTest
             Assert.That(result.BreakEntries, Is.Empty);
         });
     }
+
+    [Test]
+    public void Resolve_BalanceSweep_WeaponAndArmourInputsProduceSensibleOrdering()
+    {
+        var bodyPartId = EntityId.New();
+        var torso = new BodyPartComponent(
+            bodyPartId,
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Torso,
+            0.8,
+            0.9,
+            0.4,
+            _ => 1000.0);
+
+        ArmourResolutionResult RunScenario(
+            double rawDamage,
+            double strikeIntensity,
+            double weaponMass,
+            double weaponContactVolume,
+            double structural,
+            double materialDurability,
+            float maxDurability)
+        {
+            var coverage = Coverage(
+                bodyPartId,
+                EntityId.New(),
+                coveragePercent: 1f,
+                thicknessMm: 3f,
+                durability: maxDurability,
+                maxDurability: maxDurability,
+                structural: structural,
+                matDurability: materialDurability,
+                armourMass: 2.0,
+                armourVolume: 0.2);
+
+            return new ArmourResolutionService().Resolve(
+                torso,
+                Packet(rawDamage, strikeIntensity, 0.2, weaponMass, weaponContactVolume),
+                new List<ArmourWornLayer>
+                {
+                    new()
+                    {
+                        ArmourItemId = EntityId.New(),
+                        MaterialId = new DefinitionId("mat_test"),
+                        Coverage = coverage
+                    }
+                },
+                new Random(23));
+        }
+
+        var weakWeaponStrongArmour = RunScenario(
+            rawDamage: 8,
+            strikeIntensity: 3,
+            weaponMass: 0.6,
+            weaponContactVolume: 0.00008,
+            structural: 0.9,
+            materialDurability: 0.9,
+            maxDurability: 70f);
+
+        var mediumWeaponMediumArmour = RunScenario(
+            rawDamage: 18,
+            strikeIntensity: 7,
+            weaponMass: 1.8,
+            weaponContactVolume: 0.0002,
+            structural: 0.5,
+            materialDurability: 0.6,
+            maxDurability: 35f);
+
+        var heavyWeaponWeakArmour = RunScenario(
+            rawDamage: 35,
+            strikeIntensity: 14,
+            weaponMass: 4.0,
+            weaponContactVolume: 0.0005,
+            structural: 0.2,
+            materialDurability: 0.3,
+            maxDurability: 15f);
+
+        TestContext.WriteLine(
+            $"weak/strong: wear={weakWeaponStrongArmour.DurabilityDeltas[0].DurabilityLoss:F3}, postDamage={weakWeaponStrongArmour.DamageAfterArmour:F3}");
+        TestContext.WriteLine(
+            $"medium/medium: wear={mediumWeaponMediumArmour.DurabilityDeltas[0].DurabilityLoss:F3}, postDamage={mediumWeaponMediumArmour.DamageAfterArmour:F3}");
+        TestContext.WriteLine(
+            $"heavy/weak: wear={heavyWeaponWeakArmour.DurabilityDeltas[0].DurabilityLoss:F3}, postDamage={heavyWeaponWeakArmour.DamageAfterArmour:F3}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mediumWeaponMediumArmour.DurabilityDeltas[0].DurabilityLoss,
+                Is.GreaterThan(weakWeaponStrongArmour.DurabilityDeltas[0].DurabilityLoss));
+            Assert.That(heavyWeaponWeakArmour.DurabilityDeltas[0].DurabilityLoss,
+                Is.GreaterThanOrEqualTo(mediumWeaponMediumArmour.DurabilityDeltas[0].DurabilityLoss));
+
+            Assert.That(mediumWeaponMediumArmour.DamageAfterArmour, Is.GreaterThan(weakWeaponStrongArmour.DamageAfterArmour));
+            Assert.That(heavyWeaponWeakArmour.DamageAfterArmour, Is.GreaterThan(mediumWeaponMediumArmour.DamageAfterArmour));
+        });
+    }
 }

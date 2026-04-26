@@ -138,9 +138,6 @@ internal static class CompactBodySilhouetteMapper
         if (part.WasRecentlyHit)
             baseColor = Blend(baseColor, new Color(240, 210, 80), 0.38f);
 
-        if (snapshot.Blood.BloodLossState == CompactBloodLossState.CriticalLoss)
-            baseColor = Blend(baseColor, new Color(160, 30, 30), 0.2f);
-
         return baseColor;
     }
 

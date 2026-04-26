@@ -25,7 +25,7 @@ public sealed class ArmourCoverageBuilder
     /// Tuning constant for the durability formula.
     /// </summary>
     // Meter-scale armour dimensions need a larger base so durability spans multiple hits.
-    public const double DurabilityConstant = 500.0;
+    public const double DurabilityConstant = 5000.0;
 
     public const double ThicknessProtectionScale = 100.0;
 
@@ -128,6 +128,13 @@ public sealed class ArmourCoverageBuilder
         var materialDurability = materialDef.BaseProps.Durability;
         var massContribution = Math.Max(armourPartMass, 0.0) * 0.1;
         var durability = materialDurability * (thicknessMetres + massContribution) * DurabilityConstant;
-        return Math.Max(durability, 0.01);
+        var minimumByLayer = materialDef.CategoryGroup switch
+        {
+            MaterialCategoryGroup.LightLayer => 15.0,
+            MaterialCategoryGroup.MediumLayer => 35.0,
+            MaterialCategoryGroup.HeavyLayer => 70.0,
+            _ => 25.0
+        };
+        return Math.Max(durability, minimumByLayer);
     }
 }
