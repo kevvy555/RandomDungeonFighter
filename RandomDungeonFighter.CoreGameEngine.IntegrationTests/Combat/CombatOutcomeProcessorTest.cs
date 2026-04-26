@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 
@@ -216,6 +217,102 @@ public class CombatOutcomeProcessorTest
             Assert.That(row.ArmourDurabilityRemaining, Is.Not.Null);
             Assert.That(row.ArmourDurabilityMax, Is.EqualTo(100.0).Within(0.01));
             Assert.That(row.ArmourDurabilityRemaining, Is.GreaterThan(0.0).And.LessThan(100.0));
+        });
+    }
+
+    [Test]
+    public void ProcessOutcome_WhenArmourDestroyed_MarksScrap_Unequips_AndDropsItem()
+    {
+        var storage = new ItemStorageService();
+        var equip = new EquipService();
+        var deathTimers = new DeathTimerService();
+        var critical = new CriticalInjuryService(deathTimers);
+        var severance = new SeveranceService(equip);
+        var processor = new CombatOutcomeProcessor(severance, equip, critical, storage);
+        var dropped = new List<DroppedItemEntity>();
+        processor.DroppedItemSink = dropped;
+
+        var itemId = EntityId.New();
+        var partId = EntityId.New();
+        var bodyPartId = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId)
+        {
+            IsWearable = true,
+            ArmourCoverage =
+            [
+                new ArmourPartCoverage
+                {
+                    ItemPartId = partId,
+                    BodyPartId = bodyPartId,
+                    CoveragePercent = 1f,
+                    ThicknessAtPart = 2f,
+                    ArmourVolumeAtPart = 0.001,
+                    ArmourMassAtPart = 1.0,
+                    MaterialStructuralStrength = 0.7,
+                    MaterialDurability = 0.8,
+                    MaterialDensity = 7800,
+                    ProtectionRating = 1,
+                    WearResistance = 1,
+                    Durability = 5f,
+                    MaxDurability = 5f
+                }
+            ]
+        };
+        storage.StoreItem(item);
+
+        var torso = new BodyPartComponent(
+            bodyPartId,
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Torso,
+            1.0, 1.0, 1.0,
+            _ => 1000.0);
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemId,
+            ItemPartId = partId,
+            LayerIndex = 0,
+            MaterialCategory = "Metal"
+        });
+
+        var creature = new CreatureEntity { SpeciesId = "test", MaxHealth = 100f, X = 12f, Y = 8f, Z = 3f };
+        creature.SetBodyParts(new[] { torso });
+
+        var report = new DamageReport
+        {
+            HitBodyPart = torso,
+            WoundSeverityResult = WoundSeverity.None,
+            DamageAfterArmour = 1.0
+        };
+        report.ArmourDurabilityDeltas.Add(new ArmourDurabilityDelta
+        {
+            ArmourItemId = itemId,
+            ItemPartId = partId,
+            BodyPartId = bodyPartId,
+            DurabilityLoss = 10f
+        });
+        report.ArmourBreakEntries.Add(new ArmourBreakEntry
+        {
+            ArmourItemId = itemId,
+            BrokenPartId = partId,
+            MaterialId = new DefinitionId("mat_steel"),
+            ExposedBodyParts = new List<EntityId> { bodyPartId }
+        });
+
+        _ = processor.ProcessOutcome(
+            creature,
+            report,
+            CombatSource.FromCreature(EntityId.New(), "Tester"),
+            null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.IsScrap, Is.True);
+            Assert.That(item.IsWearable, Is.False);
+            Assert.That(item.PhysicalLifecycleState, Is.EqualTo(RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed));
+            Assert.That(torso.WornItems, Is.Empty);
+            Assert.That(dropped, Has.Count.EqualTo(1));
+            Assert.That(dropped[0].ItemId, Is.EqualTo(itemId));
+            Assert.That(dropped[0].DepthLevel, Is.EqualTo(3));
         });
     }
 }

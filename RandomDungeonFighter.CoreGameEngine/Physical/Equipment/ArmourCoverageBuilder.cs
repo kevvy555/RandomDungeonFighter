@@ -96,6 +96,9 @@ public sealed class ArmourCoverageBuilder
         };
 
         armourItem.ArmourCoverage ??= new List<ArmourPartCoverage>();
+        armourItem.ArmourCoverage.RemoveAll(existing =>
+            existing.ItemPartId == coverage.ItemPartId &&
+            existing.BodyPartId == coverage.BodyPartId);
         armourItem.ArmourCoverage.Add(coverage);
 
         return true;

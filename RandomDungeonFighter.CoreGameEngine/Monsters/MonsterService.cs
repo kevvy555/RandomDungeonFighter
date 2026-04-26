@@ -122,6 +122,11 @@ public sealed class MonsterService
     /// <summary>All dropped items on the ground (from monster deaths).</summary>
     public IReadOnlyList<DroppedItemEntity> DroppedItems => _droppedItems;
 
+    /// <summary>
+    /// Mutable sink for systems that need to register dropped items (combat side effects, injury reactions).
+    /// </summary>
+    public IList<DroppedItemEntity> DroppedItemSink => _droppedItems;
+
     /// <summary>Active blood splatters from combat hits.</summary>
     public IReadOnlyList<BloodSplatter> BloodSplatters => _bloodSplatters;
 

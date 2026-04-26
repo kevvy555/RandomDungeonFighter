@@ -15,7 +15,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
-using DroppedItemEntity = RandomDungeonFighter.CoreGameEngine.Monsters.DroppedItemEntity;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using ResourceChunkEntity = RandomDungeonFighter.CoreGameEngine.WorldObjects.ResourceChunkEntity;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;

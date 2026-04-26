@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
-
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>
@@ -42,22 +39,3 @@ public sealed class BloodSplatter
     public uint BloodColorPacked { get; init; } = 0xFF0000FF;
 }
 
-/// <summary>
-/// A weapon or item dropped on the ground when a monster dies (spec 2.18).
-/// Exists as a separate world entity from the corpse.
-/// </summary>
-public sealed class DroppedItemEntity : WorldEntity
-{
-    /// <summary>Dungeon depth level index.</summary>
-    public int DepthLevel
-    {
-        get => (int)Z;
-        set => Z = value;
-    }
-
-    /// <summary>The item ID referencing the weapon in ItemStorageService.</summary>
-    public EntityId ItemId { get; set; }
-
-    /// <summary>Species of the monster that dropped this item.</summary>
-    public string SourceSpeciesId { get; set; } = "";
-}

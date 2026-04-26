@@ -15,19 +15,40 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
     public sealed class DroppedItemEntity : WorldEntity, IDamageable
     {
         /// <summary>
-        /// The full item instance (parts, connections, lifecycle state, etc.).
-        /// Durability wear is applied through the <see cref="IDurabilityService"/>.
+        /// Optional full item instance (parts, connections, lifecycle state, etc.).
+        /// Some runtime/save flows only provide <see cref="ItemId"/> and attach the full item later.
         /// </summary>
-        public ItemInstance Item { get; }
+        public ItemInstance? Item { get; private set; }
+
+        /// <summary>Item identity used by rendering, pickup, and save/load flows.</summary>
+        public EntityId ItemId { get; set; }
+
+        /// <summary>Species/source marker used by existing drop flows.</summary>
+        public string SourceSpeciesId { get; set; } = "";
+
+        /// <summary>Dungeon depth level index (legacy-compatible alias over Z).</summary>
+        public int DepthLevel
+        {
+            get => (int)Z;
+            set => Z = value;
+        }
+
+        /// <summary>Optional game-time timestamp for cleanup systems.</summary>
+        public double? GameSecondsDropped { get; set; }
 
         /// <summary>
         /// Cached overall condition (0..1) updated after each damage application.
         /// </summary>
         public double OverallCondition { get; private set; } = 1.0;
 
+        public DroppedItemEntity()
+        {
+        }
+
         public DroppedItemEntity(ItemInstance item, float x, float y)
         {
             Item = item ?? throw new ArgumentNullException(nameof(item));
+            ItemId = item.ItemId;
             Name = item.Name;
             ObjectType = "DroppedItem";
             X = x;
@@ -55,7 +76,9 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
 
         double IDamageable.MaxHealth => 1.0;
 
-        public bool IsTargetable => IsActive && Item.LifecycleState != ItemLifecycleState.Broken;
+        public bool IsTargetable =>
+            IsActive &&
+            (Item is null || Item.LifecycleState != ItemLifecycleState.Broken);
 
         public DamageableKind Kind => DamageableKind.DroppedItem;
 
@@ -76,7 +99,8 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
 
             if (OverallCondition <= 0.0)
             {
-                Item.LifecycleState = ItemLifecycleState.Broken;
+                if (Item is not null)
+                    Item.LifecycleState = ItemLifecycleState.Broken;
                 IsActive = false;
             }
 
@@ -90,6 +114,9 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
         /// </summary>
         public void RefreshCondition()
         {
+            if (Item is null)
+                return;
+
             OverallCondition = DurabilityService.ComputeOverallCondition(Item);
             Health = (float)OverallCondition;
 
@@ -97,6 +124,18 @@ namespace RandomDungeonFighter.CoreGameEngine.WorldObjects
             {
                 IsActive = false;
             }
+        }
+
+        /// <summary>
+        /// Binds a full item instance to this drop and syncs identity/condition fields.
+        /// </summary>
+        public void AttachItem(ItemInstance item)
+        {
+            Item = item ?? throw new ArgumentNullException(nameof(item));
+            ItemId = item.ItemId;
+            Name = item.Name;
+            OverallCondition = DurabilityService.ComputeOverallCondition(item);
+            Health = (float)OverallCondition;
         }
     }
 }

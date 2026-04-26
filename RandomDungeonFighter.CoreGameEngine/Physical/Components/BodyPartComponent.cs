@@ -86,6 +86,13 @@ public sealed class BodyPartComponent : ComponentObject
     public List<WornItemEntry> WornItems { get; set; } = new();
 
     /// <summary>
+    /// Removes all worn entries that reference the specified item ID.
+    /// Returns the number of removed entries.
+    /// </summary>
+    public int RemoveWornItemsByItemId(EntityId itemId)
+        => WornItems.RemoveAll(w => w.ItemId == itemId);
+
+    /// <summary>
     /// Entity ID of the item currently held by this body part.
     /// Only meaningful for holdable body parts (e.g. Hand).
     /// <see langword="null"/> when not holding anything.

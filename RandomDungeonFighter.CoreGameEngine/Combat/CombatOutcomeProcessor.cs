@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -23,6 +25,7 @@ public sealed class CombatOutcomeProcessor
     private readonly EquipService _equipService;
     private readonly CriticalInjuryService _criticalInjuryService;
     private readonly ItemStorageService? _itemStorage;
+    public IList<DroppedItemEntity>? DroppedItemSink { get; set; }
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
@@ -54,7 +57,7 @@ public sealed class CombatOutcomeProcessor
             return null;
 
         // Apply armour durability changes (single owner — not applied in the pipeline)
-        ApplyArmourDurability(report);
+        ApplyArmourDurability(target, report);
 
         // Handle lethal conditions (no-op if pipeline critical injury already committed death)
         if (report.IsLethal)
@@ -112,13 +115,15 @@ public sealed class CombatOutcomeProcessor
     /// Single owner for armour row durability: applies <see cref="DamageReport.ArmourDurabilityDeltas"/>
     /// to item instances in <see cref="ItemStorageService"/>. The pipeline only computes deltas and breaks.
     /// </summary>
-    private void ApplyArmourDurability(DamageReport report)
+    private void ApplyArmourDurability(CreatureEntity target, DamageReport report)
     {
         if (_itemStorage is null || report.ArmourDurabilityDeltas.Count == 0)
             return;
 
+        var touchedItems = new HashSet<EntityId>();
         foreach (var delta in report.ArmourDurabilityDeltas)
         {
+            touchedItems.Add(delta.ArmourItemId);
             var item = _itemStorage.GetItem(delta.ArmourItemId);
             if (item?.ArmourCoverage == null)
                 continue;
@@ -131,6 +136,66 @@ public sealed class CombatOutcomeProcessor
                 cov.Durability = Math.Max(0f, cov.Durability - delta.DurabilityLoss);
                 break;
             }
+        }
+
+        foreach (var breakEntry in report.ArmourBreakEntries)
+            touchedItems.Add(breakEntry.ArmourItemId);
+
+        foreach (var itemId in touchedItems)
+        {
+            var item = _itemStorage.GetItem(itemId);
+            if (item?.ArmourCoverage is null || item.ArmourCoverage.Count == 0)
+                continue;
+
+            var stillProtective = false;
+            foreach (var coverage in item.ArmourCoverage)
+            {
+                if (coverage.Durability > 0f)
+                {
+                    stillProtective = true;
+                    break;
+                }
+            }
+
+            if (stillProtective)
+                continue;
+
+            item.IsScrap = true;
+            item.PhysicalLifecycleState = RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed;
+            item.IsWearable = false;
+            foreach (var coverage in item.ArmourCoverage)
+                coverage.Durability = 0f;
+
+            var wasWorn = false;
+            foreach (var bodyPart in target.BodyParts)
+                wasWorn |= bodyPart.RemoveWornItemsByItemId(itemId) > 0;
+
+            if (!wasWorn || DroppedItemSink is null)
+                continue;
+
+            var alreadyDropped = false;
+            foreach (var drop in DroppedItemSink)
+            {
+                if (drop.ItemId != itemId)
+                    continue;
+
+                alreadyDropped = true;
+                break;
+            }
+            if (alreadyDropped)
+                continue;
+
+            var dropped = new DroppedItemEntity
+            {
+                ItemId = item.ItemId,
+                SourceSpeciesId = string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
+                X = target.X,
+                Y = target.Y,
+                DepthLevel = (int)MathF.Round(target.Z),
+                IsActive = true
+            };
+            dropped.AttachItem(item);
+            DroppedItemSink.Add(dropped);
         }
 
         // ArmourBreakEntries remain the resolver's record of parts that reached zero durability

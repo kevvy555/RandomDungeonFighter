@@ -318,7 +318,7 @@ public sealed class CompactCombatConditionSnapshotBuilder
         }
 
         if (!hasCoverage)
-            return new BodyPartArmourEvaluation(CompactArmourState.Intact, null, null);
+            return new BodyPartArmourEvaluation(CompactArmourState.Absent, null, null);
         if (maxDurability <= 0.0)
             return new BodyPartArmourEvaluation(CompactArmourState.Destroyed, currentDurability, maxDurability);
 

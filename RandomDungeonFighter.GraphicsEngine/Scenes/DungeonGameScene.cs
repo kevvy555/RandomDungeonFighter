@@ -367,6 +367,8 @@ public sealed partial class DungeonGameScene : BaseScene
             ? ItemSystemFacadeFactory.CreateMiningOrchestrator(definitionStore, derivedStatsService)
             : null;
 
+        CombatOutcomeProcessor? combatOutcomeProcessor = null;
+
         // Monster system
         if (definitionStore is not null)
         {
@@ -396,7 +398,7 @@ public sealed partial class DungeonGameScene : BaseScene
                 injuryDefService, criticalInjuryService, speciesDefService, damageReportPool,
                 _characterService.ItemStorage);
             var severanceService = new SeveranceService(equipService);
-            var combatOutcomeProcessor = new CombatOutcomeProcessor(
+            combatOutcomeProcessor = new CombatOutcomeProcessor(
                 severanceService, equipService, criticalInjuryService, _characterService.ItemStorage);
             _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
             _combatService.CombatResolved += OnCombatResolved;
@@ -461,7 +463,11 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Wire severed-limb PlacedObject storage into the current celestial body state
         if (_monsterService is not null && _sessionController.CurrentDigState is { } digState)
+        {
             _monsterService.PlacedObjectSink = digState.PlacedObjects;
+            if (combatOutcomeProcessor is not null)
+                combatOutcomeProcessor.DroppedItemSink = _monsterService.DroppedItemSink;
+        }
 
         _world = _sessionController.World;
 
