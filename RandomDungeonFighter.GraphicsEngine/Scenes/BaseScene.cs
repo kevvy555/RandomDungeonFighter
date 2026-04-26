@@ -143,7 +143,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         {
             var uiEntity = CreateEntity("ui");
             var canvas = uiEntity.AddComponent(new UICanvas());
-            canvas.IsFullScreen = true;
+            // Use scaled mouse (Nez.Scene resolution mapping) so hit-testing matches the rendered backbuffer on Windows DPI setups.
+            canvas.IsFullScreen = false;
             canvas.RenderLayer = renderLayer;
 
             var stage = canvas.Stage;

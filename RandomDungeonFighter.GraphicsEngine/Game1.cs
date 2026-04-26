@@ -35,6 +35,7 @@ using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
 using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.ViewportInput;
 
 namespace RandomDungeonFighter.GraphicsEngine
 {
@@ -97,6 +98,8 @@ namespace RandomDungeonFighter.GraphicsEngine
         protected override void Initialize()
         {
             base.Initialize();
+
+            RegisterGlobalManager(new MouseViewportAlignmentManager());
 
             // Disable Nez's built-in "Escape quits the game" so we can use Esc for our own pause/save screen
             ExitOnEscapeKeypress = false;

@@ -953,7 +953,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
         {
             var uiEntity = CreateEntity("ui");
             _canvas = uiEntity.AddComponent(new UICanvas());
-            _canvas.IsFullScreen = true;
+            _canvas.IsFullScreen = false;
 
             var skin = CustomSkinHelper.CreateGameSkin(Content);
             var stage = _canvas.Stage;

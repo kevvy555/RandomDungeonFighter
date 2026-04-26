@@ -85,7 +85,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
         {
             var uiEntity = CreateEntity("ui");
             var canvas = uiEntity.AddComponent(new UICanvas());
-            canvas.IsFullScreen = true;
+            canvas.IsFullScreen = false;
             canvas.RenderLayer = 0;
 
             var stage = canvas.Stage;
