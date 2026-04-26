@@ -26,8 +26,8 @@ public sealed class CombatOutcomeProcessor
     private readonly EquipService _equipService;
     private readonly CriticalInjuryService _criticalInjuryService;
     private readonly ItemStorageService? _itemStorage;
-    public IList<DroppedItemEntity>? DroppedItemSink { get; set; }
-    public Func<CreatureEntity, (float X, float Y, int DepthLevel)>? ResolveDropLocation { get; set; }
+    public WorldDropService? WorldDropService { get; set; }
+    public Func<CreatureEntity, DropActorContext>? ResolveDropContext { get; set; }
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
@@ -172,45 +172,35 @@ public sealed class CombatOutcomeProcessor
             foreach (var bodyPart in target.BodyParts)
                 wasWorn |= bodyPart.RemoveWornItemsByItemId(itemId) > 0;
 
-            if (!wasWorn || DroppedItemSink is null)
+            if (!wasWorn || WorldDropService is null)
                 continue;
 
-            var alreadyDropped = false;
-            foreach (var drop in DroppedItemSink)
-            {
-                if (drop.ItemId != itemId)
-                    continue;
-
-                alreadyDropped = true;
-                break;
-            }
-            if (alreadyDropped)
-                continue;
-
-            var dropLocation = ResolveDropLocation?.Invoke(target)
-                ?? ResolveDefaultDropLocation(target);
-            var dropped = new DroppedItemEntity
-            {
-                ItemId = item.ItemId,
-                SourceSpeciesId = string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
-                X = dropLocation.X,
-                Y = dropLocation.Y,
-                DepthLevel = dropLocation.DepthLevel,
-                IsActive = true
-            };
-            dropped.AttachItem(item);
-            DroppedItemSink.Add(dropped);
+            var dropContext = ResolveDropContext?.Invoke(target)
+                ?? ResolveDefaultDropContext(target);
+            WorldDropService.DropItem(item, dropContext);
         }
 
         // ArmourBreakEntries remain the resolver's record of parts that reached zero durability
         // for this hit (scrap / UI consume them). Durability application above is authoritative.
     }
 
-    private static (float X, float Y, int DepthLevel) ResolveDefaultDropLocation(CreatureEntity target)
+    private static DropActorContext ResolveDefaultDropContext(CreatureEntity target)
     {
         if (target is MonsterInstance monster)
-            return (monster.X, monster.Y, monster.DepthLevel);
+        {
+            return new DropActorContext(
+                monster.X,
+                monster.Y,
+                monster.DepthLevel,
+                monster.DungeonIndex,
+                string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+        }
 
-        return (target.X, target.Y, (int)MathF.Round(target.Z));
+        return new DropActorContext(
+            target.X,
+            target.Y,
+            (int)MathF.Round(target.Z),
+            0,
+            string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
     }
 }

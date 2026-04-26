@@ -138,6 +138,7 @@ public sealed class MonsterService
     /// (e.g. severed limbs). Set from <see cref="CelestialBodyState.PlacedObjects"/> at session start.
     /// </summary>
     public IList<PlacedObject>? PlacedObjectSink { get; set; }
+    public WorldDropService? WorldDropService { get; set; }
 
     private StatModifierSet GetCreatureInjuryModifiers(CreatureEntity creature)
     {
@@ -151,6 +152,21 @@ public sealed class MonsterService
     /// </summary>
     public void ApplyInjuryDropEffectsFromHit(CombatHitOutcome outcome, CreatureEntity victim, float atX, float atY, int depthLevel)
     {
+        if (WorldDropService is not null)
+        {
+            InjuryReactiveEffects.TryApplyDropHeldFromOutcome(
+                outcome.InjuryEffectsTriggered,
+                victim,
+                WorldDropService,
+                new DropActorContext(
+                    atX,
+                    atY,
+                    depthLevel,
+                    victim is MonsterInstance monsterVictim ? monsterVictim.DungeonIndex : 0,
+                    string.IsNullOrEmpty(victim.SpeciesId) ? "generic" : victim.SpeciesId));
+            return;
+        }
+
         InjuryReactiveEffects.TryApplyDropHeldFromOutcome(
             outcome.InjuryEffectsTriggered,
             victim,
@@ -418,14 +434,22 @@ public sealed class MonsterService
             var mainHandId = m.MainHandItemId;
             if (mainHandId.HasValue)
             {
-                _droppedItems.Add(new DroppedItemEntity
+                if (WorldDropService is not null)
                 {
-                    X = corpseX,
-                    Y = corpseY,
-                    DepthLevel = m.DepthLevel,
-                    ItemId = mainHandId.Value,
-                    SourceSpeciesId = m.SpeciesId
-                });
+                    WorldDropService.DropItemById(mainHandId.Value,
+                        new DropActorContext(corpseX, corpseY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
+                }
+                else
+                {
+                    _droppedItems.Add(new DroppedItemEntity
+                    {
+                        X = corpseX,
+                        Y = corpseY,
+                        DepthLevel = m.DepthLevel,
+                        ItemId = mainHandId.Value,
+                        SourceSpeciesId = m.SpeciesId
+                    });
+                }
             }
 
             // Check if this dead monster is a boss that completes a dungeon objective
@@ -489,14 +513,22 @@ public sealed class MonsterService
                 // Drop all carried items on the floor
                 if (c.CarriedKeyId.HasValue)
                 {
-                    _droppedItems.Add(new DroppedItemEntity
+                    if (WorldDropService is not null)
                     {
-                        X = c.X,
-                        Y = c.Y,
-                        DepthLevel = c.DepthLevel,
-                        ItemId = c.CarriedKeyId.Value,
-                        SourceSpeciesId = c.SpeciesId
-                    });
+                        WorldDropService.DropItemById(c.CarriedKeyId.Value,
+                            new DropActorContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
+                    }
+                    else
+                    {
+                        _droppedItems.Add(new DroppedItemEntity
+                        {
+                            X = c.X,
+                            Y = c.Y,
+                            DepthLevel = c.DepthLevel,
+                            ItemId = c.CarriedKeyId.Value,
+                            SourceSpeciesId = c.SpeciesId
+                        });
+                    }
                 }
 
                 // Spill all carried chunks onto the floor
@@ -1274,17 +1306,26 @@ public sealed class MonsterService
                 }
                 usedDropPositions.Add(tileKey);
 
-                LoadDroppedItems(new[]
+                if (WorldDropService is not null)
                 {
-                    new DroppedItemEntity
+                    WorldDropService.DropItemById(
+                        keyId,
+                        new DropActorContext(dropX, dropY, depthLevel, 0, "key"));
+                }
+                else
+                {
+                    LoadDroppedItems(new[]
                     {
-                        X = dropX,
-                        Y = dropY,
-                        DepthLevel = depthLevel,
-                        ItemId = keyId,
-                        SourceSpeciesId = "key"
-                    }
-                });
+                        new DroppedItemEntity
+                        {
+                            X = dropX,
+                            Y = dropY,
+                            DepthLevel = depthLevel,
+                            ItemId = keyId,
+                            SourceSpeciesId = "key"
+                        }
+                    });
+                }
             }
         }
     }

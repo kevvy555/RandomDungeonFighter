@@ -57,7 +57,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
     {
         Material,
         Item,
-        BodyPart
+        BodyPart,
+        Worn
     }
 
     /// <summary>

@@ -60,6 +60,10 @@ The architecture keeps **Core** portable so it can survive a future engine chang
 
 12. Always write a unit test when we add new code. Always write new or modify existing unit test swhen we change existing code. 
 
+13. Always replace old systems and services rather than add a legacy support path.
+
+14. When implemeting a new service make sure we arent duplicating existing systems to avoid multiple legacy and new systems doing the same work.
+
 ## How the agent should work
 
 When implementing a change:

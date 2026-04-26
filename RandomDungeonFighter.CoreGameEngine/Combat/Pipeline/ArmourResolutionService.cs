@@ -43,9 +43,9 @@ public sealed class ArmourResolutionService
     private const double ArmourMassWearResistanceScale = 0.25;
 
     // Tuned for meter-scale armour definitions so durability degrades progressively.
-    private const double ArmourWearGlobalScale = 0.08;
+    private const double ArmourWearGlobalScale = 0.01;
     private const double MinimumArmourWearPerHit = 0.01;
-    private const double MaximumArmourWearPerHit = 12.0;
+    private const double MaximumArmourWearPerHit = 1.0;
 
     /// <summary>
     /// Resolves armour protection for a hit on the specified body part.

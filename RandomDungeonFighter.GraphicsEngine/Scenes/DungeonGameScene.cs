@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -21,6 +22,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -32,6 +34,7 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -260,6 +263,9 @@ public sealed partial class DungeonGameScene : BaseScene
     private MiningSwingHandler? _miningHandler;
     private DoorInteractionHandler? _doorHandler;
     private ItemPickupHandler? _pickupHandler;
+    private WorldDropService? _worldDropService;
+    private readonly List<ResourceChunkEntity> _fallbackDroppedResourceChunks = new();
+    private readonly List<PlacedObject> _fallbackPlacedObjects = new();
     private Rendering.DungeonTileRenderer? _tileRenderer;
     private readonly SwingAnimState _swingAnim = new();
     /// <summary>Countdown after a free-roam melee click; must hit 0 before the next player melee (matches mining cadence intent).</summary>
@@ -467,19 +473,36 @@ public sealed partial class DungeonGameScene : BaseScene
             _monsterService.PlacedObjectSink = digState.PlacedObjects;
             if (combatOutcomeProcessor is not null)
             {
-                combatOutcomeProcessor.DroppedItemSink = _monsterService.DroppedItemSink;
-                combatOutcomeProcessor.ResolveDropLocation = target =>
+                _worldDropService = new WorldDropService(
+                    _monsterService.DroppedItemSink,
+                    digState.ResourceChunks,
+                    digState.PlacedObjects);
+                _monsterService.WorldDropService = _worldDropService;
+                combatOutcomeProcessor.WorldDropService = _worldDropService;
+                combatOutcomeProcessor.ResolveDropContext = target =>
                 {
                     if (target is MonsterInstance monster)
-                        return (monster.X, monster.Y, monster.DepthLevel);
+                    {
+                        return new DropActorContext(
+                            monster.X,
+                            monster.Y,
+                            monster.DepthLevel,
+                            monster.DungeonIndex,
+                            string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+                    }
 
                     var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-                    var seg = target.Position.Segment;
-                    var absX = (float)(seg.SegX * segSize + target.X);
-                    var absY = (float)(seg.SegY * segSize + target.Y);
+                    var playerSeg = _world.Player.Position.Segment;
+                    var absX = (float)(playerSeg.SegX * segSize + _world.Player.X);
+                    var absY = (float)(playerSeg.SegY * segSize + _world.Player.Y);
                     var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
                     var depth = digState.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
-                    return (absX, absY, depth);
+                    return new DropActorContext(
+                        absX,
+                        absY,
+                        depth,
+                        0,
+                        string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
                 };
             }
         }
@@ -1986,7 +2009,14 @@ public sealed partial class DungeonGameScene : BaseScene
             _fontMedStyle,
             _forgeAtlas,
             (GameSkin)skin,
-            getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>());
+            getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>(),
+            getWornItems: GetWornInventoryItems,
+            dropItemAction: DropInventoryItemAsync,
+            dropMaterialAction: DropInventoryMaterialAsync,
+            dropBodyPartAction: DropInventoryBodyPartAsync,
+            equipItemAction: EquipInventoryItemAsync,
+            unequipItemAction: UnequipInventoryItemAsync,
+            isItemEquipped: IsInventoryItemEquipped);
         _inventoryPopup.AddToStage(_hudStage!);
 
         // ===== COMPACT COMBAT CONDITION PANEL =====
@@ -2493,34 +2523,12 @@ public sealed partial class DungeonGameScene : BaseScene
         if (target.Target.Id == character.Id)
         {
             _lastPlayerCombatOutcome = outcome;
-            RegisterPlayerSeveredLimbDrop(outcome);
+            if (outcome.Severance?.CreatedPlacedObject is { } placedObject
+                && _sessionController.CurrentDigState is { } digState)
+            {
+                digState.PlacedObjects.Add(placedObject);
+            }
         }
-    }
-
-    private void RegisterPlayerSeveredLimbDrop(CombatHitOutcome outcome)
-    {
-        if (outcome.Severance is not { SeveredPart: { } severedPart })
-            return;
-
-        var seg = _world.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var worldX = (float)(seg.SegX * segSize + _world.Player.X);
-        var worldY = (float)(seg.SegY * segSize + _world.Player.Y);
-        var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
-        var dungeonIndex = 0;
-
-        _droppedLimbs.Add(new DroppedLimb
-        {
-            PartType = severedPart.PartType,
-            Mass = severedPart.Mass,
-            WorldX = worldX,
-            WorldY = worldY,
-            DepthLevel = depthLevel,
-            DungeonIndex = dungeonIndex,
-            Texture = _severedLimbMgr.GetTexture(severedPart.PartType, ResolvePlayerSpeciesId()),
-            DrawSize = SeveredLimbManager.PartTypeToSize(severedPart.PartType)
-        });
     }
 
     private string ResolvePlayerSpeciesId()
@@ -2529,6 +2537,233 @@ public sealed partial class DungeonGameScene : BaseScene
         if (character is null || string.IsNullOrWhiteSpace(character.SpeciesId))
             return string.Empty;
         return character.SpeciesId;
+    }
+
+    private DropActorContext GetPlayerDropContext(string sourceSpeciesId = "player")
+    {
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerSeg = _world.Player.Position.Segment;
+        var absX = (float)(playerSeg.SegX * segSize + _world.Player.X);
+        var absY = (float)(playerSeg.SegY * segSize + _world.Player.Y);
+        var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+        var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+        return new DropActorContext(absX, absY, depth, 0, sourceSpeciesId);
+    }
+
+    private WorldDropService? GetOrCreateDropService()
+    {
+        if (_worldDropService is not null)
+            return _worldDropService;
+
+        if (_monsterService is null)
+            return null;
+
+        var resourceSink = _sessionController.CurrentDigState?.ResourceChunks ?? _fallbackDroppedResourceChunks;
+        var placedSink = _sessionController.CurrentDigState?.PlacedObjects ?? _fallbackPlacedObjects;
+        _worldDropService = new WorldDropService(_monsterService.DroppedItemSink, resourceSink, placedSink);
+        _monsterService.WorldDropService = _worldDropService;
+        return _worldDropService;
+    }
+
+    private IReadOnlyList<ItemInstance> GetWornInventoryItems()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || character.BodyParts.Count == 0)
+            return Array.Empty<ItemInstance>();
+
+        var wornIds = new HashSet<EntityId>();
+        foreach (var bodyPart in character.BodyParts)
+            foreach (var worn in bodyPart.WornItems)
+                wornIds.Add(worn.ItemId);
+
+        if (wornIds.Count == 0)
+            return Array.Empty<ItemInstance>();
+
+        var items = _characterService.GetInventoryItems(character);
+        var wornItems = new List<ItemInstance>();
+        foreach (var item in items)
+        {
+            if (wornIds.Contains(item.ItemId))
+                wornItems.Add(item);
+        }
+
+        return wornItems;
+    }
+
+    private Task<bool> DropInventoryItemAsync(ItemInstance item)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        var dropService = GetOrCreateDropService();
+        if (character is null || dropService is null)
+            return Task.FromResult(false);
+
+        if (character.MainHandItemId == item.ItemId)
+        {
+            _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
+                new UnequipItemCommand(character.Id, ItemId: item.ItemId));
+        }
+
+        foreach (var bodyPart in character.BodyParts)
+            bodyPart.RemoveWornItemsByItemId(item.ItemId);
+
+        // Remove from inventory ownership directly; these generated/equipped items are not
+        // guaranteed to be inside an item-compartment container.
+        character.RemoveOwnedItem(item.ItemId);
+        dropService.DropItem(item, GetPlayerDropContext(character.SpeciesId));
+        return Task.FromResult(true);
+    }
+
+    private Task<bool> DropInventoryMaterialAsync(MaterialSummary summary)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        var dropService = GetOrCreateDropService();
+        if (character is null || dropService is null)
+            return Task.FromResult(false);
+
+        var chunks = character.GetChunksByMaterial(summary.MaterialId).ToList();
+        foreach (var chunk in chunks)
+        {
+            character.RemoveResourceChunk(chunk.Id);
+            dropService.DropResourceChunk(chunk, GetPlayerDropContext("material"));
+        }
+
+        return Task.FromResult(chunks.Count > 0);
+    }
+
+    private Task<bool> DropInventoryBodyPartAsync(DroppedLimb limb)
+    {
+        if (_pickupHandler is null)
+            return Task.FromResult(false);
+
+        var picked = _pickupHandler.PickedUpLimbs;
+        for (var i = 0; i < picked.Count; i++)
+        {
+            var candidate = picked[i];
+            if (!ReferenceEquals(candidate, limb) &&
+                (candidate.PartType != limb.PartType || Math.Abs(candidate.Mass - limb.Mass) > 0.0001))
+            {
+                continue;
+            }
+
+            var success = _pickupHandler.DropPickedUpLimb(i, GetPlayerDropContext("player"));
+            return Task.FromResult(success);
+        }
+
+        return Task.FromResult(false);
+    }
+
+    private bool IsInventoryItemEquipped(ItemInstance item)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return false;
+
+        if (character.MainHandItemId == item.ItemId)
+            return true;
+
+        foreach (var bodyPart in character.BodyParts)
+        {
+            foreach (var worn in bodyPart.WornItems)
+            {
+                if (worn.ItemId == item.ItemId)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private Task<bool> EquipInventoryItemAsync(ItemInstance item)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return Task.FromResult(false);
+
+        if (!item.IsWearable || item.ArmourCoverage is null || item.ArmourCoverage.Count == 0)
+        {
+            if (character.MainHandItemId.HasValue)
+            {
+                _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
+                    new UnequipItemCommand(character.Id, ItemId: character.MainHandItemId.Value));
+            }
+
+            var result = _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
+                new EquipItemCommand(character.Id, item.ItemId));
+            return Task.FromResult(result.Success);
+        }
+
+        foreach (var bodyPart in character.BodyParts)
+            bodyPart.RemoveWornItemsByItemId(item.ItemId);
+
+        var successCount = 0;
+        var materialCategory = ResolveWearMaterialCategory(item);
+        var speciesDef = _speciesDefinitionService?.GetDefinition(character.SpeciesId);
+        var wearCapabilities = speciesDef?.WearCapabilities;
+        var equipService = new EquipService();
+        var coverageBuilder = _definitionStore is not null ? new ArmourCoverageBuilder(_definitionStore) : null;
+        foreach (var coverage in item.ArmourCoverage)
+        {
+            var target = character.BodyParts.FirstOrDefault(bp => bp.ComponentId == coverage.BodyPartId);
+            if (target is null || target.IsSevered)
+                continue;
+
+            var result = equipService.Equip(
+                target,
+                item.ItemId,
+                coverage.ItemPartId,
+                materialCategory,
+                wearCapabilities);
+            if (result.Success)
+            {
+                if (coverageBuilder is not null)
+                    coverageBuilder.BuildCoverage(item, target);
+                successCount++;
+            }
+        }
+
+        return Task.FromResult(successCount > 0);
+    }
+
+    private Task<bool> UnequipInventoryItemAsync(ItemInstance item)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return Task.FromResult(false);
+
+        if (character.MainHandItemId == item.ItemId)
+        {
+            var result = _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
+                new UnequipItemCommand(character.Id, ItemId: item.ItemId));
+            if (result.Success)
+                return Task.FromResult(true);
+        }
+
+        var removed = false;
+        foreach (var bodyPart in character.BodyParts)
+        {
+            if (bodyPart.RemoveWornItemsByItemId(item.ItemId) > 0)
+                removed = true;
+        }
+
+        return Task.FromResult(removed);
+    }
+
+    private string ResolveWearMaterialCategory(ItemInstance item)
+    {
+        if (_definitionStore is not null &&
+            item.Parts.TryGetValue(item.RootPartId, out var rootPart) &&
+            _definitionStore.TryGetMaterial(rootPart.MaterialId, out var matDef))
+        {
+            return matDef.CategoryGroup switch
+            {
+                MaterialCategoryGroup.LightLayer => "Cloth",
+                MaterialCategoryGroup.MediumLayer => "Leather",
+                MaterialCategoryGroup.HeavyLayer => "Metal",
+                _ => "Metal"
+            };
+        }
+
+        return "Metal";
     }
 
     private void RefreshDebugLog()
@@ -2633,6 +2868,7 @@ public sealed partial class DungeonGameScene : BaseScene
             _sessionController, _characterService, _definitionStore,
             _monsterService, _floatingTextMgr,
             _droppedParts, _droppedLimbs, _droppedWeaponTextures,
+            _worldDropService,
             getTileSize: () => _tileSize,
             getPx: () => _px,
             getFont: () => _font,
@@ -2719,17 +2955,15 @@ public sealed partial class DungeonGameScene : BaseScene
         }
         _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass) =>
         {
-            _droppedLimbs.Add(new DroppedLimb
+            if (_worldDropService is not null)
             {
-                PartType = partType,
-                Mass = mass,
-                WorldX = worldX,
-                WorldY = worldY,
-                DepthLevel = depthLevel,
-                DungeonIndex = dungeonIndex,
-                Texture = _severedLimbMgr.GetTexture(partType),
-                DrawSize = SeveredLimbManager.PartTypeToSize(partType)
-            });
+                _worldDropService.DropBodyPart(
+                    partType,
+                    mass,
+                    new DefinitionId("orc"),
+                    new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, "ballistic"),
+                    DropPlacementMode.BallisticLanding);
+            }
         };
 
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");

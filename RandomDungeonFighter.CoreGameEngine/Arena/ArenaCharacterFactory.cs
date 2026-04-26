@@ -248,6 +248,7 @@ public sealed class ArenaCharacterFactory
             return;
 
         _itemStorage.StoreItem(weapon);
+        creature.AddOwnedItem(weapon.ItemId);
         creature.TryHoldItem(weapon.ItemId);
     }
 
@@ -285,6 +286,7 @@ public sealed class ArenaCharacterFactory
         var rng = new Random(seed);
         var wearCaps = speciesDef.WearCapabilities;
         var densityResolver = CreateDensityResolver();
+        var partOrdinals = new Dictionary<(BodyPartType PartType, int SideIndex), int>();
 
         foreach (var (armourDefId, bodyPartType) in ArmourSlotMap)
         {
@@ -302,6 +304,7 @@ public sealed class ArenaCharacterFactory
 
             foreach (var targetPart in targetParts)
             {
+                var sideOrdinal = IncrementSlotOrdinal(partOrdinals, bodyPartType, targetPart.SideIndex);
                 var layers = armourConfig.GetLayersForPart(bodyPartType, targetPart.SideIndex);
                 if (layers.Count == 0)
                     continue;
@@ -341,9 +344,12 @@ public sealed class ArenaCharacterFactory
                     armourItem.OwnerCharacterId = creature.Id;
                     armourItem.LifecycleState = ItemLifecycleState.Finalized;
                     armourItem.IsWearable = true;
-                    armourItem.Name = $"{partDef.DisplayName} ({layerLabel})";
+                    var sideLabel = targetPart.SideIndex == 0 ? "Left" : "Right";
+                    var ordinalSuffix = sideOrdinal > 1 ? $" #{sideOrdinal}" : string.Empty;
+                    armourItem.Name = $"{partDef.DisplayName} {bodyPartType} ({sideLabel}{ordinalSuffix}, {layerLabel})";
 
                     _itemStorage.StoreItem(armourItem);
+                    creature.AddOwnedItem(armourItem.ItemId);
 
                     var materialCategory = ResolveMaterialCategory(armourItem);
                     var result = _equipService.Equip(
@@ -360,6 +366,20 @@ public sealed class ArenaCharacterFactory
                 }
             }
         }
+    }
+
+    private static int IncrementSlotOrdinal(
+        Dictionary<(BodyPartType PartType, int SideIndex), int> ordinals,
+        BodyPartType partType,
+        int sideIndex)
+    {
+        var key = (partType, sideIndex);
+        if (!ordinals.TryGetValue(key, out var current))
+            current = 0;
+
+        current++;
+        ordinals[key] = current;
+        return current;
     }
 
     private string ResolveMaterialCategory(ItemInstance armourItem)

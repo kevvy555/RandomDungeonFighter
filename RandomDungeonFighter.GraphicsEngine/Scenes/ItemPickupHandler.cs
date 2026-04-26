@@ -32,6 +32,7 @@ internal sealed class ItemPickupHandler
     private readonly List<DroppedLimb> _droppedLimbs;
     private readonly List<DroppedLimb> _pickedUpLimbs = new();
     private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures;
+    private readonly WorldDropService? _worldDropService;
     private readonly Func<float> _getTileSize;
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
@@ -51,6 +52,7 @@ internal sealed class ItemPickupHandler
         List<DroppedPart> droppedParts,
         List<DroppedLimb> droppedLimbs,
         Dictionary<EntityId, Texture2D?> droppedWeaponTextures,
+        WorldDropService? worldDropService,
         Func<float> getTileSize,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
@@ -64,6 +66,7 @@ internal sealed class ItemPickupHandler
         _droppedParts = droppedParts;
         _droppedLimbs = droppedLimbs;
         _droppedWeaponTextures = droppedWeaponTextures;
+        _worldDropService = worldDropService;
         _getTileSize = getTileSize;
         _getPx = getPx;
         _getFont = getFont;
@@ -607,58 +610,91 @@ internal sealed class ItemPickupHandler
 
     public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel)
     {
-        if (_droppedLimbs.Count == 0) return;
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null || digState.PlacedObjects.Count == 0) return;
         var px = _getPx();
         if (px is null) return;
 
         var tileSize = _getTileSize();
 
-        foreach (var limb in _droppedLimbs)
+        foreach (var limb in digState.PlacedObjects)
         {
-            if (limb.DepthLevel != depthLevel) continue;
+            if (!limb.IsActive || limb.DepthLevel != depthLevel) continue;
+            if (!limb.Category.HasFlag(PlacedObjectCategory.BodyPart)) continue;
 
             // Convert absolute world coords to local segment-relative tile coords
-            var localX = limb.WorldX - segX * segSize;
-            var localY = limb.WorldY - segY * segSize;
+            var localX = limb.Position.X - segX * segSize;
+            var localY = limb.Position.Y - segY * segSize;
 
-            var halfSize = limb.DrawSize * 0.5f;
+            var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
+                ? parsed
+                : BodyPartType.Head;
+            var drawSize = SeveredLimbManager.PartTypeToSize(partType);
+            var halfSize = drawSize * 0.5f;
             var screenX = origin.X + localX * tileSize - halfSize;
             var screenY = origin.Y + localY * tileSize - halfSize;
-            var rect = new Rectangle((int)screenX, (int)screenY, (int)limb.DrawSize, (int)limb.DrawSize);
+            var rect = new Rectangle((int)screenX, (int)screenY, (int)drawSize, (int)drawSize);
 
-            if (limb.Texture is not null)
-                sb.Draw(limb.Texture, rect, Color.White);
-            else
-                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(limb.PartType));
+            sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
         }
     }
 
     public bool TryPickupDroppedLimb(Vector2 localClickPos)
     {
-        if (_droppedLimbs.Count == 0) return false;
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null || digState.PlacedObjects.Count == 0) return false;
 
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         const float pickupRadius = 1.2f;
 
-        for (var i = _droppedLimbs.Count - 1; i >= 0; i--)
+        for (var i = digState.PlacedObjects.Count - 1; i >= 0; i--)
         {
-            var limb = _droppedLimbs[i];
+            var limb = digState.PlacedObjects[i];
+            if (!limb.IsActive || !limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
+                continue;
             // Convert absolute world coords to segment-local tile coords
-            var localX = (float)(limb.WorldX - seg.SegX * segSize);
-            var localY = (float)(limb.WorldY - seg.SegY * segSize);
+            var localX = (float)(limb.Position.X - seg.SegX * segSize);
+            var localY = (float)(limb.Position.Y - seg.SegY * segSize);
             var dx = localClickPos.X - localX;
             var dy = localClickPos.Y - localY;
             if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
 
-            SpawnMsg($"Picked up severed {limb.PartType}!");
-            _pickedUpLimbs.Add(limb);
-            _droppedLimbs.RemoveAt(i);
+            var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
+                ? parsed
+                : BodyPartType.Head;
+            SpawnMsg($"Picked up severed {partType}!");
+            _pickedUpLimbs.Add(new DroppedLimb
+            {
+                PartType = partType,
+                Mass = limb.Mass,
+                WorldX = limb.Position.X,
+                WorldY = limb.Position.Y,
+                DepthLevel = limb.DepthLevel,
+                DungeonIndex = limb.DungeonIndex,
+                DrawSize = SeveredLimbManager.PartTypeToSize(partType)
+            });
+            digState.PlacedObjects.RemoveAt(i);
             return true;
         }
 
         return false;
+    }
+
+    public bool DropPickedUpLimb(int inventoryIndex, DropActorContext actorContext)
+    {
+        if (inventoryIndex < 0 || inventoryIndex >= _pickedUpLimbs.Count || _worldDropService is null)
+            return false;
+
+        var limb = _pickedUpLimbs[inventoryIndex];
+        _worldDropService.DropBodyPart(
+            limb.PartType,
+            limb.Mass,
+            new DefinitionId("unknown"),
+            actorContext);
+        _pickedUpLimbs.RemoveAt(inventoryIndex);
+        return true;
     }
 
     // ── PlacedObject pickup ───────────────────────────────────────────────────
