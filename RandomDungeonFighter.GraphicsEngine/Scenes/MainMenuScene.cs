@@ -19,6 +19,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
     /// </summary>
     public class MainMenuScene : BaseScene
     {
+        /// <summary>Fixed row height in pixels for each main menu button at design resolution.</summary>
+        internal const float ButtonRowHeightPixels = 50f;
+
         private readonly bool _hasSaveGame;
         private readonly Action _continue;
         private readonly Action _startSinglePlayer;
@@ -147,10 +150,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             quitButton.OnClicked += _ => _quit();
             backgroundContainer.Add(quitButton).Center().Pad(btnPad).Fill(false);
 
-            // Set button widths to be consistent
+            // Set button widths and row height to be consistent
             var cells = backgroundContainer.GetCells();
             for (var i = 0; i < cells.Count; i++)
+            {
                 cells[i].SetMinWidth(600);
+                cells[i].SetMinHeight(ButtonRowHeightPixels);
+                cells[i].SetMaxHeight(ButtonRowHeightPixels);
+            }
         }
     }
 }
