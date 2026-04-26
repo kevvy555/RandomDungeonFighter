@@ -10,7 +10,7 @@ public sealed class ViewportMouseInputTest
     public void TryRemapClientMouseToViewport_ReturnsFalse_WhenScaleIsOne()
     {
         var changed = ViewportMouseInput.TryRemapClientMouseToViewport(
-            100, 200, 1920, 1080, 1920, 1080, out var x, out var y);
+            100, 200, 1920, 1000, 1920, 1000, out var x, out var y);
         Assert.That(changed, Is.False);
         Assert.That(x, Is.EqualTo(100));
         Assert.That(y, Is.EqualTo(200));
@@ -20,10 +20,10 @@ public sealed class ViewportMouseInputTest
     public void TryRemapClientMouseToViewport_ScalesMouseWhenClientSmallerThanViewport()
     {
         var changed = ViewportMouseInput.TryRemapClientMouseToViewport(
-            640, 360, 1280, 720, 1920, 1080, out var x, out var y);
+            640, 360, 1280, 720, 1920, 1000, out var x, out var y);
         Assert.That(changed, Is.True);
         Assert.That(x, Is.EqualTo(960));
-        Assert.That(y, Is.EqualTo(540));
+        Assert.That(y, Is.EqualTo(500));
     }
 
     [Test]

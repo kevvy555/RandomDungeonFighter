@@ -81,13 +81,13 @@ namespace RandomDungeonFighter.GraphicsEngine
         // Fullscreen toggle state
         private bool _isFullscreenBorderless;
         private int _windowedWidth = 1920;
-        private int _windowedHeight = 1080;
+        private int _windowedHeight = 1000;
         private bool _pendingApplyWindowFromLoadedSettings;
         private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
             width: 1920,
-            height: 1080,
+            height: 1000,
             isFullScreen: false,
             windowTitle: "Random Dungeon Fighter",
             contentDirectory: "Content"

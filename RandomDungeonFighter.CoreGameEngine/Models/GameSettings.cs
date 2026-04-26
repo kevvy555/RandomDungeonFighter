@@ -26,7 +26,7 @@ public sealed class GameSettings
     public int WindowWidth { get; set; } = 1920;
 
     /// <summary>Last windowed client height. Persisted; invalid values are replaced on load.</summary>
-    public int WindowHeight { get; set; } = 1080;
+    public int WindowHeight { get; set; } = 1000;
 
     /// <summary>
     /// Ensures <see cref="WindowWidth"/> / <see cref="WindowHeight"/> are usable after JSON load (missing keys deserialize as 0).
@@ -36,7 +36,7 @@ public sealed class GameSettings
         if (WindowWidth < minWidth || WindowHeight < minHeight)
         {
             WindowWidth = 1920;
-            WindowHeight = 1080;
+            WindowHeight = 1000;
         }
     }
 

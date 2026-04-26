@@ -16,12 +16,12 @@ public sealed class GameSettingsTest
     }
 
     [Test]
-    public void NormalizeWindowSize_ReplacesZeroFromDeserializationWith1080p()
+    public void NormalizeWindowSize_ReplacesZeroFromDeserializationWithDefaultWindow()
     {
         var s = new GameSettings { WindowWidth = 0, WindowHeight = 0 };
         s.NormalizeWindowSize();
         Assert.That(s.WindowWidth, Is.EqualTo(1920));
-        Assert.That(s.WindowHeight, Is.EqualTo(1080));
+        Assert.That(s.WindowHeight, Is.EqualTo(1000));
     }
 
     [Test]
@@ -30,6 +30,6 @@ public sealed class GameSettingsTest
         var s = new GameSettings { WindowWidth = 320, WindowHeight = 200 };
         s.NormalizeWindowSize(minWidth: 640, minHeight: 360);
         Assert.That(s.WindowWidth, Is.EqualTo(1920));
-        Assert.That(s.WindowHeight, Is.EqualTo(1080));
+        Assert.That(s.WindowHeight, Is.EqualTo(1000));
     }
 }
