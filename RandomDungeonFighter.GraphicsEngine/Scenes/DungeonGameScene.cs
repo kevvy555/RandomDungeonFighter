@@ -2701,7 +2701,9 @@ public sealed partial class DungeonGameScene : BaseScene
         var wearCapabilities = speciesDef?.WearCapabilities;
         var equipService = new EquipService();
         var coverageBuilder = _definitionStore is not null ? new ArmourCoverageBuilder(_definitionStore) : null;
-        foreach (var coverage in item.ArmourCoverage)
+        // Snapshot coverage rows — BuildCoverage mutates item.ArmourCoverage while iterating.
+        var coverageRows = item.ArmourCoverage.ToList();
+        foreach (var coverage in coverageRows)
         {
             var target = character.BodyParts.FirstOrDefault(bp => bp.ComponentId == coverage.BodyPartId);
             if (target is null || target.IsSevered)
