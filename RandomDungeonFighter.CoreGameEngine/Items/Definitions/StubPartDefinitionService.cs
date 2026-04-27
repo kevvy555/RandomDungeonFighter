@@ -113,7 +113,27 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 "armour_pauldron",
                 "armour_gauntlet",
                 "armour_greave",
-                "armour_boot"
+                "armour_boot",
+                "armour_cloth_chestplate",
+                "armour_cloth_helmet",
+                "armour_cloth_pauldron",
+                "armour_cloth_gauntlet",
+                "armour_cloth_greave",
+                "armour_cloth_boot",
+                "armour_cloth_mantle",
+                "armour_cloth_greave_lower",
+                "armour_cloth_hand_wrap",
+                "armour_cloth_finger_wrap",
+                "armour_leather_chestplate",
+                "armour_leather_helmet",
+                "armour_leather_pauldron",
+                "armour_leather_gauntlet",
+                "armour_leather_greave",
+                "armour_leather_boot",
+                "armour_leather_mantle",
+                "armour_leather_greave_lower",
+                "armour_leather_hand_wrap",
+                "armour_leather_finger_wrap"
             };
 
             return _parts.Any(p =>
@@ -139,7 +159,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 2,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
-                contactWeight: 0.2));
+                contactWeight: 0.2,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_pole_long",
@@ -150,7 +171,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 2,
                 augmentAnchors: 2,
                 combatDamageType: WeaponType.Blunt,
-                contactWeight: 0.2));
+                contactWeight: 0.2,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_handle",
@@ -161,7 +183,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 2,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
-                contactWeight: 0.25));
+                contactWeight: 0.25,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
 
             // Finishing parts
             _parts.Add(CreateDefaultPart(
@@ -173,7 +196,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 2,
                 combatDamageType: WeaponType.Slashing,
-                contactWeight: 0.9));
+                contactWeight: 0.9,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade2")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_blade_long",
@@ -184,7 +208,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 3,
                 combatDamageType: WeaponType.Slashing,
-                contactWeight: 0.9));
+                contactWeight: 0.9,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade6")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_axe_head",
@@ -195,7 +220,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Slashing,
-                contactWeight: 0.85));
+                contactWeight: 0.85,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_spear_point",
@@ -206,7 +232,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Piercing,
-                contactWeight: 0.9));
+                contactWeight: 0.9,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_hammer_head",
@@ -217,7 +244,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
-                contactWeight: 0.85));
+                contactWeight: 0.85,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead2")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_mace_head",
@@ -228,7 +256,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 1,
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
-                contactWeight: 0.9));
+                contactWeight: 0.9,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
 
             // Augment parts (each needs at least 1 augment anchor as its attach point)
             _parts.Add(CreateDefaultPart(
@@ -238,7 +267,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 8,
                 height: 8,
                 majorAnchors: 0,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Augment/BlueGem")));
 
             _parts.Add(CreateDefaultPart(
                 id: "aug_spike",
@@ -247,7 +277,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 5,
                 height: 15,
                 majorAnchors: 0,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Augment/RedGem")));
 
             _parts.Add(CreateDefaultPart(
                 id: "aug_rune_slot",
@@ -256,7 +287,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 width: 10,
                 height: 10,
                 majorAnchors: 0,
-                augmentAnchors: 1));
+                augmentAnchors: 1,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Augment/Rune1")));
 
             // Armour structural parts (single-part items worn on body parts)
             _parts.Add(CreateDefaultPart(
@@ -268,7 +300,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 1,
                 depth: 0.45,
-                thickness: 4.0));
+                thickness: 4.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Steel")));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_helmet",
@@ -279,7 +312,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 1,
                 depth: 0.33,
-                thickness: 3.0));
+                thickness: 3.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Iron")));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_pauldron",
@@ -290,7 +324,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 0.18,
-                thickness: 2.5));
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Bronze")));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_gauntlet",
@@ -301,7 +336,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 0.18,
-                thickness: 2.0));
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Iron")));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_greave",
@@ -312,7 +348,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 0.21,
-                thickness: 2.5));
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Tin")));
 
             _parts.Add(CreateDefaultPart(
                 id: "armour_boot",
@@ -323,7 +360,231 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 majorAnchors: 0,
                 augmentAnchors: 0,
                 depth: 0.40,
-                thickness: 2.0));
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+
+            // Cloth / leather armour (layer-specific parts; MGCB Structural/Cloth or Leather)
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_chestplate",
+                name: "Cloth chest wrap",
+                category: PartCategory.Structural,
+                width: 0.85,
+                height: 0.88,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 0.45,
+                thickness: 4.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_helmet",
+                name: "Cloth hood",
+                category: PartCategory.Structural,
+                width: 0.34,
+                height: 0.35,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 0.33,
+                thickness: 3.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_pauldron",
+                name: "Cloth shoulder wrap",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.48,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.18,
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_gauntlet",
+                name: "Cloth bracers",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.43,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.18,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_greave",
+                name: "Cloth leg wraps",
+                category: PartCategory.Structural,
+                width: 0.21,
+                height: 0.60,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.21,
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_boot",
+                name: "Cloth foot wraps",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.11,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.40,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_mantle",
+                name: "Cloth mantle",
+                category: PartCategory.Structural,
+                width: 0.24,
+                height: 0.40,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.15,
+                thickness: 1.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_greave_lower",
+                name: "Cloth shin wraps",
+                category: PartCategory.Structural,
+                width: 0.19,
+                height: 0.55,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.19,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_hand_wrap",
+                name: "Cloth hand wrap",
+                category: PartCategory.Structural,
+                width: 0.14,
+                height: 0.20,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.12,
+                thickness: 1.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_cloth_finger_wrap",
+                name: "Cloth finger wrap",
+                category: PartCategory.Structural,
+                width: 0.05,
+                height: 0.07,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.05,
+                thickness: 0.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_chestplate",
+                name: "Leather jerkin",
+                category: PartCategory.Structural,
+                width: 0.85,
+                height: 0.88,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 0.45,
+                thickness: 4.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_helmet",
+                name: "Leather cap",
+                category: PartCategory.Structural,
+                width: 0.34,
+                height: 0.35,
+                majorAnchors: 0,
+                augmentAnchors: 1,
+                depth: 0.33,
+                thickness: 3.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_pauldron",
+                name: "Leather spaulders",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.48,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.18,
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_gauntlet",
+                name: "Leather gloves",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.43,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.18,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_greave",
+                name: "Leather chausses",
+                category: PartCategory.Structural,
+                width: 0.21,
+                height: 0.60,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.21,
+                thickness: 2.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_boot",
+                name: "Leather boots",
+                category: PartCategory.Structural,
+                width: 0.18,
+                height: 0.11,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.40,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_mantle",
+                name: "Leather mantle",
+                category: PartCategory.Structural,
+                width: 0.24,
+                height: 0.40,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.15,
+                thickness: 1.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_greave_lower",
+                name: "Leather greaves (lower)",
+                category: PartCategory.Structural,
+                width: 0.19,
+                height: 0.55,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.19,
+                thickness: 2.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_hand_wrap",
+                name: "Leather hand wrap",
+                category: PartCategory.Structural,
+                width: 0.14,
+                height: 0.20,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.12,
+                thickness: 1.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
+            _parts.Add(CreateDefaultPart(
+                id: "armour_leather_finger_wrap",
+                name: "Leather finger wrap",
+                category: PartCategory.Structural,
+                width: 0.05,
+                height: 0.07,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.05,
+                thickness: 0.5,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
         }
 
         private static readonly IReadOnlySet<MaterialCategory> StructuralMaterials =
@@ -344,7 +605,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             double depth = 1.0,
             WeaponType combatDamageType = WeaponType.Blunt,
             double contactWeight = 0.2,
-            double thickness = 0.0)
+            double thickness = 0.0,
+            SpriteRef? defaultSprite = null)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -392,7 +654,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultHeight: height,
                 DefaultDepth: depth,
                 Anchors: anchors,
-                DefaultSprite: null,
+                DefaultSprite: defaultSprite,
                 AllowedMaterialCategories: allowedCategories,
                 CombatDamageType: combatDamageType,
                 ContactWeight: contactWeight,

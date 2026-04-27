@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -13,17 +16,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 public sealed class CompactCombatConditionSnapshotBuilder
 {
     private readonly ItemStorageService? _itemStorage;
+    private readonly IDefinitionStore? _definitionStore;
     private readonly InjuryEffectService? _injuryEffectService;
     private readonly IInjuryEffectDefinitionService? _injuryDefService;
 
     public CompactCombatConditionSnapshotBuilder(
         ItemStorageService? itemStorage = null,
         InjuryEffectService? injuryEffectService = null,
-        IInjuryEffectDefinitionService? injuryDefService = null)
+        IInjuryEffectDefinitionService? injuryDefService = null,
+        IDefinitionStore? definitionStore = null)
     {
         _itemStorage = itemStorage;
         _injuryEffectService = injuryEffectService;
         _injuryDefService = injuryDefService;
+        _definitionStore = definitionStore;
     }
 
     public CompactCombatConditionSnapshot Build(
@@ -107,9 +113,9 @@ public sealed class CompactCombatConditionSnapshotBuilder
             {
                 var part = group[i];
                 var wasRecentlyHit = recentHit?.HitBodyPart?.ComponentId == part.ComponentId;
+                var armourLayers = BuildArmourLayers(part);
                 var armour = EvaluateBodyPartArmour(part);
-                // Any non-absent armour (including destroyed coverage) uses armour tint on the silhouette.
-                var hasArmour = armour.State != CompactArmourState.Absent;
+                var hasArmour = armourLayers.Count > 0 && armourLayers.Any(l => !l.IsDestroyed);
                 var linkedOrgans = BuildLinkedOrganStates(creature, part, speciesDefinition);
                 entries.Add(new CompactBodyPartStateSnapshot
                 {
@@ -128,7 +134,8 @@ public sealed class CompactCombatConditionSnapshotBuilder
                     WasRecentlyHit = wasRecentlyHit,
                     BleedRate = part.ActiveBleedRate,
                     IsClickable = true,
-                    LinkedOrgans = linkedOrgans
+                    LinkedOrgans = linkedOrgans,
+                    ArmourLayers = armourLayers
                 });
             }
         }
@@ -277,16 +284,13 @@ public sealed class CompactCombatConditionSnapshotBuilder
         double? Remaining,
         double? Max);
 
-    private BodyPartArmourEvaluation EvaluateBodyPartArmour(BodyPartComponent part)
+    /// <summary>
+    /// Enumerates armour coverage rows for this body part in inner-to-outer order (matches combat layer collection order).
+    /// </summary>
+    private IEnumerable<(WornItemEntry Worn, ItemInstance Item, ArmourPartCoverage Coverage)> EnumerateBodyPartArmourCoverages(
+        BodyPartComponent part)
     {
-        if (part.WornItems.Count == 0)
-            return new BodyPartArmourEvaluation(CompactArmourState.Absent, null, null);
-
-        var hasCoverage = false;
-        double maxDurability = 0.0;
-        double currentDurability = 0.0;
-
-        foreach (var worn in part.WornItems)
+        foreach (var worn in part.WornItems.OrderBy(w => w.LayerIndex))
         {
             var item = _itemStorage?.GetItem(worn.ItemId);
             if (item?.ArmourCoverage is null)
@@ -298,9 +302,7 @@ public sealed class CompactCombatConditionSnapshotBuilder
                 if (coverage.BodyPartId != part.ComponentId || coverage.ItemPartId != worn.ItemPartId)
                     continue;
                 matchedThisWorn = true;
-                hasCoverage = true;
-                maxDurability += Math.Max(coverage.MaxDurability, 0.0f);
-                currentDurability += Math.Max(coverage.Durability, 0.0f);
+                yield return (worn, item, coverage);
             }
 
             // Legacy saves: WornItemEntry used ItemId as ItemPartId; coverage uses root part id.
@@ -311,10 +313,56 @@ public sealed class CompactCombatConditionSnapshotBuilder
             {
                 if (coverage.BodyPartId != part.ComponentId)
                     continue;
-                hasCoverage = true;
-                maxDurability += Math.Max(coverage.MaxDurability, 0.0f);
-                currentDurability += Math.Max(coverage.Durability, 0.0f);
+                yield return (worn, item, coverage);
             }
+        }
+    }
+
+    private IReadOnlyList<CompactArmourLayerSnapshot> BuildArmourLayers(BodyPartComponent part)
+    {
+        var list = new List<CompactArmourLayerSnapshot>();
+        foreach (var (worn, item, coverage) in EnumerateBodyPartArmourCoverages(part))
+        {
+            string? partName = null;
+            string? spritePath = null;
+            if (_definitionStore is not null &&
+                item.Parts.TryGetValue(coverage.ItemPartId, out var partInst) &&
+                _definitionStore.TryGetPart(partInst.DefinitionId, out var partDef))
+            {
+                partName = partDef.DisplayName;
+                spritePath = partDef.DefaultSprite?.AssetPath;
+            }
+
+            var maxD = Math.Max(coverage.MaxDurability, 0f);
+            var ratio = maxD > 0f ? Math.Clamp(coverage.Durability / maxD, 0f, 1f) : 0f;
+            list.Add(new CompactArmourLayerSnapshot
+            {
+                LayerIndex = worn.LayerIndex,
+                MaterialCategory = worn.MaterialCategory,
+                PartDisplayName = partName,
+                SpriteAssetPath = spritePath,
+                DurabilityRatio = ratio,
+                IsDestroyed = coverage.IsDestroyed
+            });
+        }
+
+        return list;
+    }
+
+    private BodyPartArmourEvaluation EvaluateBodyPartArmour(BodyPartComponent part)
+    {
+        if (part.WornItems.Count == 0)
+            return new BodyPartArmourEvaluation(CompactArmourState.Absent, null, null);
+
+        var hasCoverage = false;
+        double maxDurability = 0.0;
+        double currentDurability = 0.0;
+
+        foreach (var (_, _, coverage) in EnumerateBodyPartArmourCoverages(part))
+        {
+            hasCoverage = true;
+            maxDurability += Math.Max(coverage.MaxDurability, 0.0f);
+            currentDurability += Math.Max(coverage.Durability, 0.0f);
         }
 
         if (!hasCoverage)

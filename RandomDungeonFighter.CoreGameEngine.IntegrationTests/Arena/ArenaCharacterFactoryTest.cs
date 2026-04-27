@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -16,10 +18,20 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Arena;
 [TestFixture]
 public sealed class ArenaCharacterFactoryTest
 {
+    private static StubDefinitionStore CreateStubDefinitions()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "rdf-arena-defs-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var libPath = Path.Combine(dir, "part-library.json");
+        File.WriteAllText(libPath, """{"Version":1,"Parts":[]}""");
+        var partSvc = new StubPartDefinitionService(new PartLibraryStorage(libPath));
+        return new StubDefinitionStore(partSvc, new StubMaterialDefinitionService());
+    }
+
     [Test]
     public void CreatePlayer_WithArmour_AssignsCoverageDurabilityAboveTinyFloor()
     {
-        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        var defs = CreateStubDefinitions();
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();
@@ -46,7 +58,7 @@ public sealed class ArenaCharacterFactoryTest
     [Test]
     public void ApplyRosterPlayerArenaLoadout_EquipsArmourFromConfig()
     {
-        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        var defs = CreateStubDefinitions();
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();
@@ -78,7 +90,7 @@ public sealed class ArenaCharacterFactoryTest
     [Test]
     public void ApplyRosterPlayerArenaLoadout_ReplacesArmourWithoutDuplicateOwnedWearables()
     {
-        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        var defs = CreateStubDefinitions();
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();

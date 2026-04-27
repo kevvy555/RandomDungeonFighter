@@ -44,6 +44,7 @@ public sealed class ArenaCharacterFactory
         _defs = defs ?? throw new ArgumentNullException(nameof(defs));
         _itemStorage = itemStorage ?? throw new ArgumentNullException(nameof(itemStorage));
         _equipService = equipService ?? throw new ArgumentNullException(nameof(equipService));
+        ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
         _armourCoverageBuilder = new ArmourCoverageBuilder(defs);
     }
 
@@ -350,20 +351,21 @@ public sealed class ArenaCharacterFactory
     }
 
     /// <summary>
-    /// Mapping from <see cref="BodyPartType"/> to the armour part definition ID
-    /// used when building armour items for that body slot.
+    /// Body slots processed for layered arena armour (order matches previous slot coverage; includes shoulder).
+    /// Part definition per layer comes from <see cref="ArmourPartEquipBinding.ResolveArmourPartDefinitionId"/>.
     /// </summary>
-    private static readonly (string ArmourDefId, BodyPartType BodyPart)[] ArmourSlotMap =
+    private static readonly BodyPartType[] ArenaArmourBodyPartTargets =
     {
-        ("armour_chestplate", BodyPartType.Torso),
-        ("armour_helmet", BodyPartType.Head),
-        ("armour_pauldron", BodyPartType.UpperArm),
-        ("armour_gauntlet", BodyPartType.LowerArm),
-        ("armour_gauntlet", BodyPartType.Hand),
-        ("armour_gauntlet", BodyPartType.Finger),
-        ("armour_greave", BodyPartType.UpperLeg),
-        ("armour_greave", BodyPartType.LowerLeg),
-        ("armour_boot", BodyPartType.Foot),
+        BodyPartType.Torso,
+        BodyPartType.Head,
+        BodyPartType.UpperArm,
+        BodyPartType.LowerArm,
+        BodyPartType.Hand,
+        BodyPartType.Finger,
+        BodyPartType.UpperLeg,
+        BodyPartType.LowerLeg,
+        BodyPartType.Foot,
+        BodyPartType.Shoulder,
     };
 
     /// <summary>
@@ -385,12 +387,8 @@ public sealed class ArenaCharacterFactory
         var densityResolver = CreateDensityResolver();
         var partOrdinals = new Dictionary<(BodyPartType PartType, int SideIndex), int>();
 
-        foreach (var (armourDefId, bodyPartType) in ArmourSlotMap)
+        foreach (var bodyPartType in ArenaArmourBodyPartTargets)
         {
-            var defId = new DefinitionId(armourDefId);
-            if (!_defs.TryGetPart(defId, out var partDef))
-                continue;
-
             // All external instances of this slot (e.g. left + right UpperArm), not just the first in the flat list.
             var targetParts = creature.BodyParts
                 .Where(bp => bp.PartType == bodyPartType && !bp.IsSevered && bp.ParentBodyPartId is null)
@@ -411,6 +409,10 @@ public sealed class ArenaCharacterFactory
                 {
                     var matDefId = new DefinitionId(matId);
                     if (!_defs.TryGetMaterial(matDefId, out _))
+                        continue;
+
+                    var defId = ArmourPartEquipBinding.ResolveArmourPartDefinitionId(bodyPartType, layerLabel);
+                    if (!_defs.TryGetPart(defId, out var partDef))
                         continue;
 
                     var mq = 50 + rng.Next(51);

@@ -89,6 +89,17 @@ public sealed class CompactRecentHitSnapshot
     public IReadOnlyList<string> LastSpecialEffectsTriggered { get; init; } = new List<string>();
 }
 
+/// <summary>One worn armour coverage row on a body part, inner-to-outer order for HUD.</summary>
+public sealed class CompactArmourLayerSnapshot
+{
+    public int LayerIndex { get; init; }
+    public string MaterialCategory { get; init; } = string.Empty;
+    public string? PartDisplayName { get; init; }
+    public string? SpriteAssetPath { get; init; }
+    public float DurabilityRatio { get; init; }
+    public bool IsDestroyed { get; init; }
+}
+
 public sealed class CompactBodyPartStateSnapshot
 {
     public EntityId BodyPartId { get; init; }
@@ -98,6 +109,7 @@ public sealed class CompactBodyPartStateSnapshot
     public string DisplayName { get; init; } = string.Empty;
     public bool IsPresent { get; init; }
     public bool IsSevered { get; init; }
+    /// <summary>True when at least one armour coverage layer on this part is not destroyed.</summary>
     public bool HasArmour { get; init; }
     public CompactArmourState ArmourState { get; init; }
     /// <summary>Sum of per-coverage durability on this part when armour coverage exists; otherwise null.</summary>
@@ -109,6 +121,8 @@ public sealed class CompactBodyPartStateSnapshot
     public double BleedRate { get; init; }
     public bool IsClickable { get; init; }
     public IReadOnlyList<CompactLinkedOrganSnapshot> LinkedOrgans { get; init; } = new List<CompactLinkedOrganSnapshot>();
+    /// <summary>Worn armour layers innermost-first (same ordering as combat collection on the part).</summary>
+    public IReadOnlyList<CompactArmourLayerSnapshot> ArmourLayers { get; init; } = new List<CompactArmourLayerSnapshot>();
 }
 
 public sealed class CompactLinkedOrganSnapshot

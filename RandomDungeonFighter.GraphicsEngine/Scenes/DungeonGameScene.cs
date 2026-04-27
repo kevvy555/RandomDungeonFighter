@@ -458,7 +458,8 @@ public sealed partial class DungeonGameScene : BaseScene
         _compactConditionSnapshotBuilder = new CompactCombatConditionSnapshotBuilder(
             _characterService.ItemStorage,
             _injuryEffectService,
-            _injuryDefService);
+            _injuryDefService,
+            _definitionStore);
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
@@ -2041,7 +2042,9 @@ public sealed partial class DungeonGameScene : BaseScene
             bloodIconTexture,
             recentHitIconTexture,
             warningsIconTexture,
-            penaltiesIconTexture);
+            penaltiesIconTexture,
+            checkBoxStyle,
+            TryLoadTexture);
         _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
 
@@ -3104,7 +3107,7 @@ public sealed partial class DungeonGameScene : BaseScene
             character,
             _lastPlayerCombatOutcome,
             speciesDefinition);
-        _compactCombatConditionPanel.UpdateSnapshot(snapshot);
+        _compactCombatConditionPanel.UpdateSnapshot(snapshot, Time.DeltaTime);
     }
 
 

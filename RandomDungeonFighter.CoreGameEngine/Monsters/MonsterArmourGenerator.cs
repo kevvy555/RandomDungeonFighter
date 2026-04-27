@@ -23,16 +23,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 /// </summary>
 public sealed class MonsterArmourGenerator
 {
-    /// <summary>Armour part definition ids (body slot resolved via <see cref="ArmourPartEquipBinding"/>).</summary>
-    private static readonly string[] ArmourPartIds =
+    /// <summary>External body slots considered for random armour (matches arena layering).</summary>
+    private static readonly BodyPartType[] ArmourSlots =
     [
-        "armour_chestplate",
-        "armour_helmet",
-        "armour_pauldron",
-        "armour_gauntlet",
-        "armour_greave",
-        "armour_boot",
+        BodyPartType.Torso,
+        BodyPartType.Head,
+        BodyPartType.Shoulder,
+        BodyPartType.UpperArm,
+        BodyPartType.LowerArm,
+        BodyPartType.Hand,
+        BodyPartType.Finger,
+        BodyPartType.UpperLeg,
+        BodyPartType.LowerLeg,
+        BodyPartType.Foot,
     ];
+
+    private static readonly string[] LayerChoices = ["Cloth", "Leather", "Metal"];
 
     private static readonly string[] ArmourMaterials =
     [
@@ -59,6 +65,7 @@ public sealed class MonsterArmourGenerator
         _itemStorage = itemStorage;
         _equipService = equipService;
         _armourCoverageBuilder = new ArmourCoverageBuilder(defs);
+        ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
         _rng = new Random(seed);
     }
 
@@ -71,21 +78,20 @@ public sealed class MonsterArmourGenerator
     {
         var wearCaps = speciesDef?.WearCapabilities;
 
-        foreach (var partId in ArmourPartIds)
+        foreach (var slot in ArmourSlots)
         {
             // 50% chance per slot — monsters don't always have full armour
             if (_rng.NextDouble() > 0.5)
                 continue;
 
-            var armourItem = GenerateArmourPiece(partId, monster.Id);
+            var layer = LayerChoices[_rng.Next(LayerChoices.Length)];
+            var defId = ArmourPartEquipBinding.ResolveArmourPartDefinitionId(slot, layer);
+            var materialId = PickMaterialForWearLayer(layer);
+            var armourItem = GenerateArmourPiece(defId, monster.Id, materialId);
             if (armourItem is null)
                 continue;
 
-            if (!ArmourPartEquipBinding.TryResolveBodyPartType(new DefinitionId(partId), out var bodyPartType))
-                continue;
-
-            // Find the first matching body part of this type
-            var targetPart = FindFirstBodyPart(monster, bodyPartType);
+            var targetPart = FindFirstBodyPart(monster, slot);
             if (targetPart is null)
                 continue;
 
@@ -114,13 +120,11 @@ public sealed class MonsterArmourGenerator
 
     // ── Private Helpers ─────────────────────────────────────────────────
 
-    private ItemInstance? GenerateArmourPiece(string armourPartId, EntityId ownerId)
+    private ItemInstance? GenerateArmourPiece(DefinitionId defId, EntityId ownerId, DefinitionId materialId)
     {
-        var defId = new DefinitionId(armourPartId);
         if (!_defs.TryGetPart(defId, out var partDef))
             return null;
 
-        var materialId = PickMaterial();
         var mq = 50 + _rng.Next(51); // 50–100
 
         var rootPartId = EntityId.New();
@@ -153,7 +157,21 @@ public sealed class MonsterArmourGenerator
         return item;
     }
 
-    private DefinitionId PickMaterial()
+    private DefinitionId PickMaterialForWearLayer(string layer) =>
+        layer switch
+        {
+            "Cloth" => TryMaterial("mat_cloth"),
+            "Leather" => TryMaterial("mat_leather"),
+            _ => PickMetalMaterial()
+        };
+
+    private DefinitionId TryMaterial(string materialId)
+    {
+        var defId = new DefinitionId(materialId);
+        return _defs.TryGetMaterial(defId, out _) ? defId : new DefinitionId(DefaultMaterial);
+    }
+
+    private DefinitionId PickMetalMaterial()
     {
         var id = ArmourMaterials[_rng.Next(ArmourMaterials.Length)];
         var defId = new DefinitionId(id);

@@ -40,6 +40,20 @@ internal sealed class CompactBodyRegionState
 
 internal static class CompactBodySilhouetteMapper
 {
+    /// <summary>Outermost armour layer that still has durability, or null if none.</summary>
+    internal static CompactArmourLayerSnapshot? GetOutermostIntactArmourLayer(CompactBodyPartStateSnapshot part)
+    {
+        if (part.ArmourLayers.Count == 0)
+            return null;
+        for (var i = part.ArmourLayers.Count - 1; i >= 0; i--)
+        {
+            if (!part.ArmourLayers[i].IsDestroyed)
+                return part.ArmourLayers[i];
+        }
+
+        return null;
+    }
+
     public static IReadOnlyDictionary<CompactBodyRegion, CompactBodyRegionState> Build(
         CompactCombatConditionSnapshot snapshot)
     {
@@ -125,10 +139,6 @@ internal static class CompactBodySilhouetteMapper
         else if (part.IsSevered)
         {
             baseColor = new Color(30, 30, 30, 220);
-        }
-        else if (part.HasArmour)
-        {
-            baseColor = BaseColorForArmourState(part.ArmourState);
         }
         else
         {

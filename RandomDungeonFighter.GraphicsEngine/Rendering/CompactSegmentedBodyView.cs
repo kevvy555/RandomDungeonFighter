@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -17,9 +18,14 @@ internal sealed class CompactSegmentedBodyView
 
     private readonly TextButtonStyle _buttonStyle;
     private readonly LabelStyle _smallStyle;
+    private readonly Func<string, Texture2D?> _loadTexture;
     private readonly Dictionary<CompactBodyRegion, TextButton> _regionButtons = new();
     private readonly Dictionary<CompactBodyRegion, CompactBodyRegionState> _regionStates = new();
     private readonly Dictionary<EntityId, TextButton> _digitSegmentButtons = new();
+    private readonly Dictionary<CompactBodyRegion, CompactArmourRegionDrawable> _regionArmourDrawables = new();
+    private readonly Dictionary<EntityId, CompactArmourRegionDrawable> _digitArmourDrawables = new();
+    private readonly Dictionary<Guid, float> _displayedArmourDamageFraction = new();
+    private readonly Dictionary<Guid, (int Layer, string Path)> _armourLayerIdentity = new();
 
     private Table? _root;
     private Table? _leftHandStrip;
@@ -30,14 +36,20 @@ internal sealed class CompactSegmentedBodyView
     private string _digitStripSignature = string.Empty;
     private readonly List<(Element element, string text)> _legendTooltipTargets = new();
     private bool _legendsRegistered;
+    private bool _armourSilhouetteMode;
+    private float _frameDelta;
 
     public Action<EntityId>? OnPartSelected { get; set; }
     public EntityId? SelectedPartId { get; set; }
 
-    public CompactSegmentedBodyView(TextButtonStyle buttonStyle, LabelStyle smallStyle)
+    public CompactSegmentedBodyView(
+        TextButtonStyle buttonStyle,
+        LabelStyle smallStyle,
+        Func<string, Texture2D?> loadTexture)
     {
         _buttonStyle = buttonStyle;
         _smallStyle = smallStyle;
+        _loadTexture = loadTexture ?? (_ => null);
     }
 
     public Table Build()
@@ -76,12 +88,16 @@ internal sealed class CompactSegmentedBodyView
         _legendsRegistered = true;
     }
 
-    public void Update(CompactCombatConditionSnapshot snapshot)
+    public void Update(CompactCombatConditionSnapshot snapshot, float deltaTime, bool armourSilhouetteMode)
     {
         _lastSnapshot = snapshot;
+        _frameDelta = deltaTime;
+        _armourSilhouetteMode = armourSilhouetteMode;
         _regionStates.Clear();
         foreach (var kvp in CompactBodySilhouetteMapper.Build(snapshot))
             _regionStates[kvp.Key] = kvp.Value;
+
+        UpdateArmourDamageLerps(snapshot);
 
         foreach (var kvp in _regionButtons)
         {
@@ -93,12 +109,99 @@ internal sealed class CompactSegmentedBodyView
                 continue;
             }
 
-            var border = IsSelected(state) ? 3 : 1;
-            ApplySolidButtonStyle(button, state.RenderColor, border);
+            StyleRegionOrDigitButton(button, snapshot, state.PrimaryPart, region, isDigit: false);
             button.SetTouchable(state.IsSelectable ? Touchable.Enabled : Touchable.Disabled);
         }
 
         SyncDigitStripsOnDiagram(snapshot);
+    }
+
+    private void UpdateArmourDamageLerps(CompactCombatConditionSnapshot snapshot)
+    {
+        foreach (var part in snapshot.BodyPartStates)
+        {
+            var id = part.BodyPartId.Value;
+            var vis = CompactBodySilhouetteMapper.GetOutermostIntactArmourLayer(part);
+            if (vis is null)
+            {
+                _displayedArmourDamageFraction.Remove(id);
+                _armourLayerIdentity.Remove(id);
+                continue;
+            }
+
+            var key = (vis.LayerIndex, vis.SpriteAssetPath ?? string.Empty);
+            var target = 1f - vis.DurabilityRatio;
+            if (!_armourLayerIdentity.TryGetValue(id, out var prev) || prev != key)
+            {
+                _displayedArmourDamageFraction[id] = target;
+                _armourLayerIdentity[id] = key;
+                continue;
+            }
+
+            var cur = _displayedArmourDamageFraction.GetValueOrDefault(id, target);
+            const float rate = 14f;
+            var t = 1f - (float)Math.Exp(-_frameDelta * rate);
+            cur += (target - cur) * t;
+            if (Math.Abs(cur - target) < 0.002f)
+                cur = target;
+            _displayedArmourDamageFraction[id] = cur;
+        }
+    }
+
+    private void StyleRegionOrDigitButton(
+        TextButton button,
+        CompactCombatConditionSnapshot snapshot,
+        CompactBodyPartStateSnapshot? part,
+        CompactBodyRegion? regionKey,
+        bool isDigit)
+    {
+        if (part is null)
+        {
+            ApplySolidButtonStyle(button, new Color(50, 60, 70, 120), border: 1);
+            return;
+        }
+
+        int border;
+        if (isDigit)
+            border = SelectedPartId.HasValue && SelectedPartId.Value == part.BodyPartId ? 3 : DigitSegmentBorder;
+        else
+        {
+            border = 1;
+            if (regionKey.HasValue && _regionStates.TryGetValue(regionKey.Value, out var st) && IsSelected(st))
+                border = 3;
+        }
+
+        if (_armourSilhouetteMode && part.IsPresent && !part.IsSevered)
+        {
+            var vis = CompactBodySilhouetteMapper.GetOutermostIntactArmourLayer(part);
+            CompactArmourRegionDrawable? drawable = null;
+            if (vis is not null)
+            {
+                if (isDigit)
+                    _digitArmourDrawables.TryGetValue(part.BodyPartId, out drawable);
+                else if (regionKey.HasValue)
+                    _regionArmourDrawables.TryGetValue(regionKey.Value, out drawable);
+            }
+
+            if (drawable is not null)
+            {
+                var displayed = _displayedArmourDamageFraction.GetValueOrDefault(part.BodyPartId.Value, 1f - vis!.DurabilityRatio);
+                drawable.SetVisualState(vis!.SpriteAssetPath, displayed, part.WasRecentlyHit, border);
+                ApplyArmourDrawableStyle(button, drawable);
+                return;
+            }
+        }
+
+        var fill = CompactBodySilhouetteMapper.GetRenderColorForPart(snapshot, part);
+        ApplySolidButtonStyle(button, fill, border);
+    }
+
+    private static void ApplyArmourDrawableStyle(TextButton button, CompactArmourRegionDrawable drawable)
+    {
+        var style = button.GetStyle();
+        style.Up = style.Down = style.Over = drawable;
+        style.Checked = style.CheckedOver = drawable;
+        button.SetStyle(style);
     }
 
     private bool IsSelected(CompactBodyRegionState state)
@@ -210,19 +313,11 @@ internal sealed class CompactSegmentedBodyView
         const float gap = 3f;
 
         var left = new Table();
-        var right = new Table();
 
         void TrackWound(CompactBodyPartVisibleState state, string tooltip)
         {
             var btn = CreateLegendSwatch(CompactBodySilhouetteMapper.BaseColorForWoundState(state), swatch);
             left.Add(btn);
-            _legendTooltipTargets.Add((btn, tooltip));
-        }
-
-        void TrackArmour(CompactArmourState state, string tooltip)
-        {
-            var btn = CreateLegendSwatch(CompactBodySilhouetteMapper.BaseColorForArmourState(state), swatch);
-            right.Add(btn);
             _legendTooltipTargets.Add((btn, tooltip));
         }
 
@@ -235,18 +330,9 @@ internal sealed class CompactSegmentedBodyView
         TrackWound(CompactBodyPartVisibleState.Severed, "Body: severed");
         TrackWound(CompactBodyPartVisibleState.Missing, "Body: missing");
 
-        right.Bottom().Right();
-        right.Defaults().Size(swatch, swatch).SetPadLeft(gap).Bottom();
-        TrackArmour(CompactArmourState.Intact, "Armour: intact");
-        TrackArmour(CompactArmourState.Damaged, "Armour: damaged");
-        TrackArmour(CompactArmourState.Broken, "Armour: broken");
-        TrackArmour(CompactArmourState.Destroyed, "Armour: destroyed");
-        TrackArmour(CompactArmourState.Absent, "Armour: absent");
-
         var legendRow = new Table();
         legendRow.Add(left).Left().Bottom();
         legendRow.Add().SetExpandX().SetFillX();
-        legendRow.Add(right).Right().Bottom();
 
         silhouettePanel.Row().SetPadTop(6);
         silhouettePanel.Add(legendRow).SetColspan(3).SetFillX().Bottom().Left();
@@ -285,6 +371,7 @@ internal sealed class CompactSegmentedBodyView
         button.GetLabel().SetText(" ");
         button.OnClicked += _ => OnRegionClicked(region);
         _regionButtons[region] = button;
+        _regionArmourDrawables[region] = new CompactArmourRegionDrawable(_loadTexture);
         return button;
     }
 
@@ -334,6 +421,7 @@ internal sealed class CompactSegmentedBodyView
             foreach (var b in _digitSegmentButtons.Values.ToList())
                 b.Remove();
             _digitSegmentButtons.Clear();
+            _digitArmourDrawables.Clear();
 
             FillHandStrip(_leftHandStrip, snapshot, side: 0, ArmColumnWidth, 32f);
             FillHandStrip(_rightHandStrip, snapshot, side: 1, ArmColumnWidth, 32f);
@@ -463,6 +551,7 @@ internal sealed class CompactSegmentedBodyView
         };
 
         _digitSegmentButtons[id] = button;
+        _digitArmourDrawables[id] = new CompactArmourRegionDrawable(_loadTexture);
         return button;
     }
 
@@ -481,8 +570,6 @@ internal sealed class CompactSegmentedBodyView
 
     private void StyleDigitSegment(CompactCombatConditionSnapshot snapshot, CompactBodyPartStateSnapshot part, TextButton button)
     {
-        var border = SelectedPartId.HasValue && SelectedPartId.Value == part.BodyPartId ? 3 : DigitSegmentBorder;
-        var fill = CompactBodySilhouetteMapper.GetRenderColorForPart(snapshot, part);
-        ApplySolidButtonStyle(button, fill, border);
+        StyleRegionOrDigitButton(button, snapshot, part, regionKey: null, isDigit: true);
     }
 }

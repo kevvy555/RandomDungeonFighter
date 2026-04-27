@@ -27,6 +27,8 @@ internal sealed class CompactCombatConditionPanel
     private readonly Nez.UI.IDrawable? _recentHitIconDrawable;
     private readonly Nez.UI.IDrawable? _warningsIconDrawable;
     private readonly Nez.UI.IDrawable? _penaltiesIconDrawable;
+    private readonly CheckBoxStyle _checkBoxStyle;
+    private readonly Func<string, Texture2D?> _loadTexture;
 
     private Table? _root;
     private CompactSegmentedBodyView? _bodySilhouetteView;
@@ -42,6 +44,10 @@ internal sealed class CompactCombatConditionPanel
     private CompactCombatConditionSnapshot? _latest;
     private EntityId? _selectedBodyPartId;
     private DetailKind _detailKind;
+    private CheckBox? _woundViewCheck;
+    private CheckBox? _armourViewCheck;
+    private bool _suppressViewModeToggle;
+    private bool _armourSilhouetteMode;
 
     public CompactCombatConditionPanel(
         LabelStyle smallStyle,
@@ -51,11 +57,15 @@ internal sealed class CompactCombatConditionPanel
         Texture2D? bloodIconTexture,
         Texture2D? recentHitIconTexture,
         Texture2D? warningsIconTexture,
-        Texture2D? penaltiesIconTexture)
+        Texture2D? penaltiesIconTexture,
+        CheckBoxStyle checkBoxStyle,
+        Func<string, Texture2D?> loadTexture)
     {
         _smallStyle = smallStyle;
         _mediumStyle = mediumStyle;
         _buttonStyle = buttonStyle;
+        _checkBoxStyle = checkBoxStyle;
+        _loadTexture = loadTexture ?? (_ => null);
         _detailIconDrawable = BuildIconDrawable(detailIconTexture);
         _bloodIconDrawable = BuildIconDrawable(bloodIconTexture);
         _recentHitIconDrawable = BuildIconDrawable(recentHitIconTexture);
@@ -92,7 +102,21 @@ internal sealed class CompactCombatConditionPanel
         panel.Add(CreateSmallLabel("BODY VISUAL", HeaderDetailColor)).Left();
         panel.Row().SetPadTop(2);
 
-        _bodySilhouetteView = new CompactSegmentedBodyView(_buttonStyle, _smallStyle);
+        var viewModeRow = new Table();
+        viewModeRow.Left().Top();
+        _woundViewCheck = new CheckBox("Wound view", _checkBoxStyle);
+        _armourViewCheck = new CheckBox("Armour view", _checkBoxStyle);
+        _woundViewCheck.IsChecked = true;
+        _armourViewCheck.IsChecked = false;
+        _armourSilhouetteMode = false;
+        _woundViewCheck.OnChanged += OnWoundViewModeChanged;
+        _armourViewCheck.OnChanged += OnArmourViewModeChanged;
+        viewModeRow.Add(_woundViewCheck).Left().SetPadRight(12f);
+        viewModeRow.Add(_armourViewCheck).Left();
+        panel.Add(viewModeRow).Left();
+        panel.Row().SetPadTop(4);
+
+        _bodySilhouetteView = new CompactSegmentedBodyView(_buttonStyle, _smallStyle, _loadTexture);
         _bodySilhouetteView.OnPartSelected = OnBodyPartSelectedFromSilhouette;
 
         _bloodMeter = new CompactBloodMeterElement();
@@ -170,16 +194,72 @@ internal sealed class CompactCombatConditionPanel
         return NezUiHitTest.IsDescendantOf(hit, _combatPanelScroll);
     }
 
-    public void UpdateSnapshot(CompactCombatConditionSnapshot snapshot)
+    public void UpdateSnapshot(CompactCombatConditionSnapshot snapshot, float deltaTime = 0f)
     {
         _latest = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
 
         UpdateBloodMeter(snapshot.Blood);
         UpdateRecentHit(snapshot.RecentHit);
-        _bodySilhouetteView?.Update(snapshot);
+        _bodySilhouetteView?.Update(snapshot, deltaTime, _armourSilhouetteMode);
         RebuildWarnings(snapshot.InternalWarnings);
         RebuildEffects(snapshot.ActivePenalties, snapshot.ActiveSpecialEffects);
         RefreshDetailPanel();
+    }
+
+    private void OnWoundViewModeChanged(bool woundSelected)
+    {
+        if (_suppressViewModeToggle)
+            return;
+        if (woundSelected)
+        {
+            _suppressViewModeToggle = true;
+            if (_armourViewCheck is not null)
+                _armourViewCheck.IsChecked = false;
+            _suppressViewModeToggle = false;
+            _armourSilhouetteMode = false;
+        }
+        else if (_armourViewCheck is null || !_armourViewCheck.IsChecked)
+        {
+            _suppressViewModeToggle = true;
+            if (_woundViewCheck is not null)
+                _woundViewCheck.IsChecked = true;
+            _suppressViewModeToggle = false;
+            _armourSilhouetteMode = false;
+        }
+
+        RefreshSilhouetteAfterViewModeChange();
+    }
+
+    private void OnArmourViewModeChanged(bool armourSelected)
+    {
+        if (_suppressViewModeToggle)
+            return;
+        if (armourSelected)
+        {
+            _suppressViewModeToggle = true;
+            if (_woundViewCheck is not null)
+                _woundViewCheck.IsChecked = false;
+            _suppressViewModeToggle = false;
+            _armourSilhouetteMode = true;
+        }
+        else if (_woundViewCheck is null || !_woundViewCheck.IsChecked)
+        {
+            _suppressViewModeToggle = true;
+            if (_woundViewCheck is not null)
+                _woundViewCheck.IsChecked = true;
+            _suppressViewModeToggle = false;
+            _armourSilhouetteMode = false;
+        }
+
+        RefreshSilhouetteAfterViewModeChange();
+    }
+
+    private void RefreshSilhouetteAfterViewModeChange()
+    {
+        if (_latest is null || _bodySilhouetteView is null)
+            return;
+        UpdateBloodMeter(_latest.Blood);
+        _bodySilhouetteView.Update(_latest, 0f, _armourSilhouetteMode);
     }
 
     private void UpdateBloodMeter(CompactBloodSnapshot blood)
@@ -233,7 +313,7 @@ internal sealed class CompactCombatConditionPanel
             _bodySilhouetteView.SelectedPartId = partId;
         if (_latest is not null)
         {
-            _bodySilhouetteView?.Update(_latest);
+            _bodySilhouetteView?.Update(_latest, 0f, _armourSilhouetteMode);
             UpdateBloodMeter(_latest.Blood);
         }
 
@@ -248,7 +328,7 @@ internal sealed class CompactCombatConditionPanel
             _bodySilhouetteView.SelectedPartId = null;
         if (_latest is not null)
         {
-            _bodySilhouetteView?.Update(_latest);
+            _bodySilhouetteView?.Update(_latest, 0f, _armourSilhouetteMode);
             UpdateBloodMeter(_latest.Blood);
         }
 
@@ -359,6 +439,7 @@ internal sealed class CompactCombatConditionPanel
             "Armour",
             FormatArmourDetailValue(selected),
             selected.ArmourState == CompactArmourState.Absent ? MutedValueColor : AccentValueColor);
+        AddArmourLayerDetailRows(_contextContentTable, selected);
         AddKeyValueRow(_contextContentTable, "Bleed", $"{selected.BleedRate:F3} L/s", InfoValueColor);
         AddLinkedOrganRows(_contextContentTable, selected.LinkedOrgans);
         _bloodMeter?.SetDetailSelected(false);
@@ -498,6 +579,28 @@ internal sealed class CompactCombatConditionPanel
     /// <summary>
     /// Shows only the percentage of durability lost for this body part armour state.
     /// </summary>
+    private void AddArmourLayerDetailRows(Table table, CompactBodyPartStateSnapshot selected)
+    {
+        if (selected.ArmourLayers.Count == 0)
+            return;
+
+        AddKeyValueRow(table, "Armour layers", string.Empty, MutedLabelColor);
+        for (var i = 0; i < selected.ArmourLayers.Count; i++)
+        {
+            var layer = selected.ArmourLayers[i];
+            var name = string.IsNullOrWhiteSpace(layer.PartDisplayName)
+                ? layer.MaterialCategory
+                : layer.PartDisplayName;
+            if (string.IsNullOrWhiteSpace(name))
+                name = "Layer";
+            var pct = layer.IsDestroyed
+                ? "destroyed"
+                : string.Create(CultureInfo.InvariantCulture, $"{layer.DurabilityRatio * 100f:F0}%");
+            var value = string.Create(CultureInfo.InvariantCulture, $"{i + 1}. {name} ({pct})");
+            AddKeyValueRow(table, string.Empty, value, layer.IsDestroyed ? MutedValueColor : AccentValueColor, wrapValue: true);
+        }
+    }
+
     private static string FormatArmourDetailValue(CompactBodyPartStateSnapshot selected)
     {
         if (selected.ArmourState == CompactArmourState.Absent)

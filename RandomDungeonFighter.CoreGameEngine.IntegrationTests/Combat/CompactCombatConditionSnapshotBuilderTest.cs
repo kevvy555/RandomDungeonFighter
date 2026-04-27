@@ -203,6 +203,135 @@ public sealed class CompactCombatConditionSnapshotBuilderTest
             Assert.That(row.ArmourDurabilityMax, Is.EqualTo(1000.0).Within(0.01));
             Assert.That(row.ArmourDurabilityRemaining, Is.EqualTo(440.0).Within(0.01));
             Assert.That(row.ArmourState, Is.EqualTo(CompactArmourState.Damaged));
+            Assert.That(row.ArmourLayers, Has.Count.EqualTo(1));
+            Assert.That(row.HasArmour, Is.True);
+        });
+    }
+
+    [Test]
+    public void Build_ArmourLayers_OrderedInnerToOuter_ByLayerIndex()
+    {
+        var torso = Part(BodyPartType.Torso, sideIndex: 0, guid: "80000000-0000-0000-0000-000000000001");
+        var itemOuterId = new EntityId(Guid.Parse("80000000-0000-0000-0000-000000000002"));
+        var rootOuter = new EntityId(Guid.Parse("80000000-0000-0000-0000-000000000003"));
+        var itemInnerId = new EntityId(Guid.Parse("80000000-0000-0000-0000-000000000004"));
+        var rootInner = new EntityId(Guid.Parse("80000000-0000-0000-0000-000000000005"));
+
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemOuterId,
+            ItemPartId = rootOuter,
+            LayerIndex = 1,
+            MaterialCategory = "Metal"
+        });
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemInnerId,
+            ItemPartId = rootInner,
+            LayerIndex = 0,
+            MaterialCategory = "Cloth"
+        });
+
+        static ArmourPartCoverage Cov(EntityId body, EntityId itemPart, float dur) => new()
+        {
+            ItemPartId = itemPart,
+            BodyPartId = body,
+            CoveragePercent = 1f,
+            ThicknessAtPart = 1f,
+            ArmourVolumeAtPart = 0.001,
+            ArmourMassAtPart = 1.0,
+            MaterialStructuralStrength = 0.5,
+            MaterialDurability = 0.5,
+            MaterialDensity = 1000,
+            ProtectionRating = 1,
+            WearResistance = 1,
+            Durability = dur,
+            MaxDurability = 100f
+        };
+
+        var itemOuter = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemOuterId, rootOuter)
+        {
+            IsWearable = true,
+            ArmourCoverage = [Cov(torso.ComponentId, rootOuter, 100f)]
+        };
+        var itemInner = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemInnerId, rootInner)
+        {
+            IsWearable = true,
+            ArmourCoverage = [Cov(torso.ComponentId, rootInner, 100f)]
+        };
+
+        var storage = new ItemStorageService();
+        storage.StoreItem(itemOuter);
+        storage.StoreItem(itemInner);
+
+        var creature = new CreatureEntity { SpeciesId = InitialSpeciesData.Human.Id };
+        creature.SetBodyParts(new[] { torso });
+
+        var builder = new CompactCombatConditionSnapshotBuilder(storage);
+        var snapshot = builder.Build(creature, recentHit: null, InitialSpeciesData.Human.Definition);
+        var row = snapshot.BodyPartStates.Single();
+
+        Assert.That(row.ArmourLayers, Has.Count.EqualTo(2));
+        Assert.That(row.ArmourLayers[0].LayerIndex, Is.EqualTo(0));
+        Assert.That(row.ArmourLayers[0].MaterialCategory, Is.EqualTo("Cloth"));
+        Assert.That(row.ArmourLayers[1].LayerIndex, Is.EqualTo(1));
+        Assert.That(row.ArmourLayers[1].MaterialCategory, Is.EqualTo("Metal"));
+    }
+
+    [Test]
+    public void Build_HasArmourFalseWhenAllLayersDestroyed()
+    {
+        var torso = Part(BodyPartType.Torso, sideIndex: 0, guid: "81000000-0000-0000-0000-000000000001");
+        var itemId = new EntityId(Guid.Parse("81000000-0000-0000-0000-000000000002"));
+        var rootPartId = new EntityId(Guid.Parse("81000000-0000-0000-0000-000000000003"));
+
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemId,
+            ItemPartId = rootPartId,
+            LayerIndex = 0,
+            MaterialCategory = "Metal"
+        });
+
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, rootPartId)
+        {
+            IsWearable = true,
+            ArmourCoverage =
+            [
+                new ArmourPartCoverage
+                {
+                    ItemPartId = rootPartId,
+                    BodyPartId = torso.ComponentId,
+                    CoveragePercent = 1f,
+                    ThicknessAtPart = 2f,
+                    ArmourVolumeAtPart = 0.001,
+                    ArmourMassAtPart = 1.0,
+                    MaterialStructuralStrength = 0.7,
+                    MaterialDurability = 0.8,
+                    MaterialDensity = 7800,
+                    ProtectionRating = 1,
+                    WearResistance = 1,
+                    Durability = 0f,
+                    MaxDurability = 1000f
+                }
+            ]
+        };
+
+        var storage = new ItemStorageService();
+        storage.StoreItem(item);
+
+        var creature = new CreatureEntity { SpeciesId = InitialSpeciesData.Human.Id };
+        creature.SetBodyParts(new[] { torso });
+
+        var builder = new CompactCombatConditionSnapshotBuilder(storage);
+        var snapshot = builder.Build(creature, recentHit: null, InitialSpeciesData.Human.Definition);
+        var row = snapshot.BodyPartStates.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.HasArmour, Is.False);
+            Assert.That(row.ArmourLayers, Has.Count.EqualTo(1));
+            Assert.That(row.ArmourLayers[0].IsDestroyed, Is.True);
         });
     }
 

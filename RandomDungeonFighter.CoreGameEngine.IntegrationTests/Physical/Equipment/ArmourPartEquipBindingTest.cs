@@ -13,6 +13,8 @@ public sealed class ArmourPartEquipBindingTest
 {
     [TestCase("armour_chestplate", BodyPartType.Torso)]
     [TestCase("armour_helmet", BodyPartType.Head)]
+    [TestCase("armour_cloth_mantle", BodyPartType.Shoulder)]
+    [TestCase("armour_leather_finger_wrap", BodyPartType.Finger)]
     public void TryResolveBodyPartType_MapsKnownArmourParts(string partId, BodyPartType expected)
     {
         var id = new DefinitionId(partId);
@@ -26,6 +28,20 @@ public sealed class ArmourPartEquipBindingTest
     {
         var ok = ArmourPartEquipBinding.TryResolveBodyPartType(new DefinitionId("armour_unknown"), out _);
         Assert.That(ok, Is.False);
+    }
+
+    [TestCase(BodyPartType.Torso, "Cloth", "armour_cloth_chestplate")]
+    [TestCase(BodyPartType.Torso, "Leather", "armour_leather_chestplate")]
+    [TestCase(BodyPartType.Torso, "Metal", "armour_chestplate")]
+    [TestCase(BodyPartType.LowerLeg, "Cloth", "armour_cloth_greave_lower")]
+    [TestCase(BodyPartType.Shoulder, "Metal", "armour_pauldron")]
+    public void ResolveArmourPartDefinitionId_MatchesLayerAndSlot(
+        BodyPartType slot,
+        string layer,
+        string expectedPartId)
+    {
+        var id = ArmourPartEquipBinding.ResolveArmourPartDefinitionId(slot, layer);
+        Assert.That(id.Value, Is.EqualTo(expectedPartId));
     }
 
     [Test]
