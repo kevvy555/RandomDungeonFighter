@@ -214,11 +214,11 @@ public sealed partial class DungeonGameScene : BaseScene
     private MouseState _prevMouse;
 
     // ?? Debug overlay flags ?????????????????????????????????????????????????
-    private bool _showDebugInfo = true;
-    private bool _showDebugWarnings = true;
-    private bool _showDebugErrors = true;
+    private bool _showDebugInfo;
+    private bool _showDebugWarnings;
+    private bool _showDebugErrors;
     private int _debugViewLayer = -1;
-    private bool _showCellDebug = true;
+    private bool _showCellDebug;
 
     private const int HudRenderLayer = 999;
     private Stage? _hudStage;

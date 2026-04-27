@@ -114,6 +114,76 @@ public sealed class ArenaCharacterFactory
     }
 
     /// <summary>
+    /// Replaces a persisted roster character's held/worn equipment and core combat stats with
+    /// <see cref="ArenaConfig.PlayerLoadout"/> for an arena session (mirrors <see cref="CreatePlayer(ArenaConfig, EntityId)"/>).
+    /// </summary>
+    public void ApplyRosterPlayerArenaLoadout(Character player, ArenaConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(config);
+
+        var loadout = config.PlayerLoadout ?? new PlayerLoadoutBlueprint();
+        var speciesDef = _speciesStore.GetSpecies(player.SpeciesId);
+
+        StripCreatureLoadoutForArenaReplace(player);
+
+        player.Strength = loadout.Strength;
+        player.Dexterity = loadout.Dexterity;
+        if (loadout.StaminaMax > 0.0)
+        {
+            player.StaminaMax = loadout.StaminaMax;
+            player.StaminaCurrent = loadout.StaminaMax;
+        }
+
+        if (loadout.MaxBloodVolume > 0.0)
+        {
+            player.Blood = new BloodState
+            {
+                TotalVolume = loadout.MaxBloodVolume,
+                CurrentVolume = loadout.MaxBloodVolume,
+                Type = player.Blood.Type,
+                BloodColorPacked = player.Blood.BloodColorPacked
+            };
+        }
+
+        player.ResolveSurfaceHardness(_defs);
+
+        GenerateAndEquipCatalogWeapon(
+            player,
+            loadout.WeaponArchetypeDisplayName,
+            loadout.WeaponMaterialId);
+
+        var playerArmour = loadout.Armour ?? ArenaArmourConfig.None;
+        GenerateAndEquipLayeredArmour(
+            player,
+            playerArmour,
+            speciesDef,
+            config.Seed);
+    }
+
+    /// <summary>
+    /// Removes all worn and held items from the creature and deletes those items from
+    /// <see cref="ItemStorageService"/> so arena equipment can be layered without slot conflicts.
+    /// </summary>
+    private void StripCreatureLoadoutForArenaReplace(CreatureEntity creature)
+    {
+        // Unequip and release only — items stay in <see cref="ItemStorageService"/> and owned so a
+        // pre-fight DTO snapshot can be restored after the match without duplicating or losing gear.
+        foreach (var bp in creature.BodyParts)
+        {
+            var worn = bp.WornItems.ToList();
+            foreach (var w in worn)
+                _equipService.ForceUnequip(bp, w.ItemId);
+        }
+
+        foreach (var bp in creature.BodyParts)
+        {
+            if (bp.PartType == BodyPartType.Hand && bp.HeldItemId is { } heldId)
+                creature.TryReleaseItem(heldId);
+        }
+    }
+
+    /// <summary>
     /// Creates a list of identically configured monsters from the arena config.
     /// Each monster is fully equipped and positioned at the given room centre.
     /// </summary>

@@ -38,4 +38,36 @@ public sealed class ArenaCharacterFactoryTest
             Is.True,
             "Arena-generated armour should have practical durability scale, not just near-zero floor values.");
     }
+
+    [Test]
+    public void ApplyRosterPlayerArenaLoadout_EquipsArmourFromConfig()
+    {
+        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        var speciesStore = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(speciesStore);
+        var storage = new ItemStorageService();
+        var equip = new EquipService();
+        var factory = new ArenaCharacterFactory(speciesStore, defs, storage, equip);
+
+        var baseConfig = new ArenaConfig(
+            Seed: 7,
+            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.None),
+            MonsterCount: 0);
+
+        var player = factory.CreatePlayer(baseConfig, EntityId.New());
+        Assert.That(storage.GetItemsForCharacter(player.Id).Count(i => i.IsWearable), Is.EqualTo(0));
+
+        var withArmour = baseConfig with
+        {
+            PlayerLoadout = new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.FullPlate)
+        };
+
+        factory.ApplyRosterPlayerArenaLoadout(player, withArmour);
+
+        var worn = storage.GetItemsForCharacter(player.Id)
+            .Where(i => i.IsWearable)
+            .ToList();
+
+        Assert.That(worn, Is.Not.Empty);
+    }
 }

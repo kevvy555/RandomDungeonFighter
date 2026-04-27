@@ -6,6 +6,8 @@ using System.Collections;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
@@ -49,6 +51,9 @@ public sealed partial class DungeonGameScene
     /// <summary>True when the fight uses a roster character instead of a temporary arena fighter.</summary>
     private bool _arenaUsesRosterCharacter;
 
+    /// <summary>Pre-arena <see cref="CharacterDto"/> when using a roster (for persistence without saving test loadout items).</summary>
+    private CharacterDto? _arenaRosterPreLoadoutDto;
+
     /// <summary>Action to return to the arena setup scene for reconfiguration.</summary>
     private Action? _onReturnToArenaSetup;
 
@@ -82,6 +87,7 @@ public sealed partial class DungeonGameScene
 
         Character arenaChar;
         EntityId sessionCharacterId;
+        CharacterDto? rosterPreLoadoutDto = null;
 
         if (config.PlayerRosterCharacterId is { } rosterId)
         {
@@ -92,6 +98,8 @@ public sealed partial class DungeonGameScene
             sessionCharacterId = rosterId;
             ArenaSessionBuilder.Build(config, sessionCharacterId);
             arenaChar = current;
+            rosterPreLoadoutDto = arenaChar.ToDto();
+            factory.ApplyRosterPlayerArenaLoadout(arenaChar, config);
         }
         else
         {
@@ -133,6 +141,7 @@ public sealed partial class DungeonGameScene
         scene._arenaMonsters = monsters;
         scene._characterBeforeArenaSession = characterBeforeArenaSession;
         scene._arenaUsesRosterCharacter = usesRoster;
+        scene._arenaRosterPreLoadoutDto = rosterPreLoadoutDto;
         scene._onReturnToArenaSetup = wrappedSetup;
 
         return scene;
@@ -221,8 +230,8 @@ public sealed partial class DungeonGameScene
             return;
         }
 
-        // Check if all monsters are dead
-        if (_monsterService is not null && _arenaMonsters is not null)
+        // Check if all monsters are dead (0 monsters = solo test; no auto-victory)
+        if (_monsterService is not null && _arenaMonsters is not null && _arenaMonsters.Count > 0)
         {
             bool allDead = true;
             foreach (var monster in _arenaMonsters)
@@ -374,6 +383,15 @@ public sealed partial class DungeonGameScene
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
             yield break;
+
+        if (_arenaRosterPreLoadoutDto is { } preDto)
+        {
+            character = ArenaRosterPostFightMerge.RestoreSnapshotThenMergeCombatState(
+                preDto,
+                character,
+                _characterService.ItemStorage);
+            _characterService.SetCurrentCharacterLocal(character);
+        }
 
         PostCombatRosterNormalization.Apply(character);
 

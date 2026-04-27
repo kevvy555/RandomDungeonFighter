@@ -413,6 +413,12 @@ public sealed class BodyPartDto
     public float? OrganHealth { get; set; }
     public string? OrganType { get; set; }
 
+    /// <summary>
+    /// Lateral placement for paired parts (0 = left, 1 = right in layout; even/odd heuristics).
+    /// Required for correct limb rendering; was missing in older saves (defaults to 0).
+    /// </summary>
+    public int SideIndex { get; set; }
+
     // ── Equipment (Phase 5, Task 5.2) ────────────────────────────────
     public List<WornItemEntryDto>? WornItems { get; set; }
     public string? HeldItemId { get; set; }

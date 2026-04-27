@@ -156,6 +156,13 @@ public sealed class DesktopStorageClient
 
     // ========== Game Settings Storage ==========
 
+    private async Task WriteSettingsFileAsync(GameSettings settings, CancellationToken cancellationToken = default)
+    {
+        EnsureStorageDirectory();
+        await using var stream = File.Create(SettingsFilePath);
+        await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<GameSettings> LoadSettingsAsync(CancellationToken cancellationToken = default)
     {
         await _settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -164,7 +171,8 @@ public sealed class DesktopStorageClient
             if (!File.Exists(SettingsFilePath))
             {
                 var defaultSettings = new GameSettings();
-                await SaveSettingsAsync(defaultSettings, cancellationToken).ConfigureAwait(false);
+                await WriteSettingsFileAsync(defaultSettings, cancellationToken).ConfigureAwait(false);
+                System.Diagnostics.Debug.WriteLine($"Settings saved to {SettingsFilePath}");
                 return defaultSettings;
             }
 
@@ -188,9 +196,7 @@ public sealed class DesktopStorageClient
         await _settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            EnsureStorageDirectory();
-            await using var stream = File.Create(SettingsFilePath);
-            await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteSettingsFileAsync(settings, cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Settings saved to {SettingsFilePath}");
         }
         catch (Exception ex)

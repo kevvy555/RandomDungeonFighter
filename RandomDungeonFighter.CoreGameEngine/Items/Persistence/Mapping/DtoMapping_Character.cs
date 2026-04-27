@@ -62,6 +62,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         : null,
                     OrganHealth = bp.OrganHealth,
                     OrganType = bp.OrganType,
+                    SideIndex = bp.SideIndex,
                     // Equipment
                     WornItems = bp.WornItems.Count > 0
                         ? bp.WornItems.ConvertAll(w => new WornItemEntryDto
@@ -206,6 +207,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                             : new List<Guid>(),
                         OrganHealth = bp.OrganHealth,
                         OrganType = bp.OrganType,
+                        SideIndex = bp.SideIndex,
                         // Equipment
                         HeldItemId = !string.IsNullOrEmpty(bp.HeldItemId)
                             && Guid.TryParse(bp.HeldItemId, out var heldGuid)
@@ -243,6 +245,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 
                     parts.Add(part);
                 }
+
+                BodyPartSideIndexMigration.ApplyLegacyPairedPartFix(parts);
+
                 character.SetBodyParts(parts);
 
                 // Restore blood state (overrides the auto-calculated values from SetBodyParts)

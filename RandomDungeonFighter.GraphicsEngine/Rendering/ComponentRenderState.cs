@@ -16,7 +16,7 @@ public sealed class ComponentRenderState
     public ComponentRenderMode Environment { get; set; } = ComponentRenderMode.FullGraphics;
 
     /// <summary>Player and all monsters.</summary>
-    public ComponentRenderMode Creatures { get; set; } = ComponentRenderMode.Debug;
+    public ComponentRenderMode Creatures { get; set; } = ComponentRenderMode.FullGraphics;
 
     /// <summary>Blood splatters.</summary>
     public ComponentRenderMode Blood { get; set; } = ComponentRenderMode.FullGraphics;
@@ -25,13 +25,13 @@ public sealed class ComponentRenderState
     public ComponentRenderMode Corpses { get; set; } = ComponentRenderMode.FullGraphics;
 
     /// <summary>Collision shape overlays.</summary>
-    public ComponentRenderMode Collision { get; set; } = ComponentRenderMode.FullGraphics;
+    public ComponentRenderMode Collision { get; set; } = ComponentRenderMode.Invisible;
 
     /// <summary>Line-of-sight debug lines.</summary>
-    public ComponentRenderMode Los { get; set; } = ComponentRenderMode.FullGraphics;
+    public ComponentRenderMode Los { get; set; } = ComponentRenderMode.Invisible;
 
     /// <summary>Combat debug info overlays.</summary>
-    public ComponentRenderMode CombatDebug { get; set; } = ComponentRenderMode.FullGraphics;
+    public ComponentRenderMode CombatDebug { get; set; } = ComponentRenderMode.Invisible;
 
     // --- On/Off toggles ---
 
@@ -79,7 +79,8 @@ public sealed class ComponentRenderState
     /// F1 master toggle.
     /// If all three-state components are <see cref="ComponentRenderMode.FullGraphics"/>,
     /// sets all to <see cref="ComponentRenderMode.Debug"/>.
-    /// Otherwise sets all to <see cref="ComponentRenderMode.FullGraphics"/> (safe reset).
+    /// Otherwise resets to normal game rendering with collision, LOS, and combat overlays off
+    /// (<see cref="ComponentRenderMode.Invisible"/> for those three).
     /// </summary>
     public void ApplyMasterToggle()
     {
@@ -91,7 +92,15 @@ public sealed class ComponentRenderState
                     && Los          == ComponentRenderMode.FullGraphics
                     && CombatDebug  == ComponentRenderMode.FullGraphics;
 
-        var target = allFull ? ComponentRenderMode.Debug : ComponentRenderMode.FullGraphics;
-        Environment = Creatures = Blood = Corpses = Collision = Los = CombatDebug = target;
+        if (allFull)
+        {
+            var target = ComponentRenderMode.Debug;
+            Environment = Creatures = Blood = Corpses = Collision = Los = CombatDebug = target;
+        }
+        else
+        {
+            Environment = Creatures = Blood = Corpses = ComponentRenderMode.FullGraphics;
+            Collision = Los = CombatDebug = ComponentRenderMode.Invisible;
+        }
     }
 }

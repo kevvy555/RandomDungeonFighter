@@ -90,9 +90,8 @@ public sealed class ArenaSetupScene : BaseScene
     private Label _playerWeaponStatsLabel;
     private Label _monsterWeaponStatsLabel;
 
-    // Roster (shared character store)
+    // Roster (shared character store; species filter uses _playerSpeciesId)
     private CharacterSelectionController? _rosterController;
-    private string _rosterFilterSpeciesId = "human";
     private SelectBox<string>? _rosterCharacterSelect;
     private readonly List<(string Label, EntityId? Id)> _rosterDropdownEntries = new();
 
@@ -209,43 +208,6 @@ public sealed class ArenaSetupScene : BaseScene
         mainTable.Add(titleRow).SetExpandX().Fill();
         mainTable.Row().SetPadTop(4);
 
-        var rosterBorder = UIDrawableManager.GetNineSlice(
-            "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
-        var rosterPanel = new Table();
-        rosterPanel.Pad(8).Top().Left();
-        if (rosterBorder != null) rosterPanel.SetBackground(rosterBorder);
-
-        var rosterTitle = new Label("Roster fighter", _font28Style);
-        rosterTitle.SetColor(Color.Gold);
-        rosterPanel.Add(rosterTitle).Left();
-        rosterPanel.Row().SetPadTop(4);
-
-        AddSelectRow(rosterPanel, skin, "Species filter", SpeciesOptions, _rosterFilterSpeciesId, v =>
-        {
-            _rosterFilterSpeciesId = v;
-            RefreshRosterCharacterDropdown();
-        });
-
-        var charPickRow = new Table();
-        var charLabel = new Label("Character:", _font22Style);
-        charLabel.SetColor(Color.LightGray);
-        charPickRow.Add(charLabel).Width(100).Right().SetPadRight(8);
-        _rosterCharacterSelect = new SelectBox<string>(skin);
-        charPickRow.Add(_rosterCharacterSelect).SetMinWidth(220).Left();
-        rosterPanel.Add(charPickRow).SetExpandX().Fill().Left();
-        rosterPanel.Row().SetPadTop(4);
-
-        if (_forgeAtlas is not null)
-        {
-            var createBtn = new AtlasTextButton("Create", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            createBtn.SetTextPadding(8f, 2f);
-            createBtn.OnClicked += _ => StartCreateRosterCharacterFromPanel();
-            rosterPanel.Add(createBtn).SetMinHeight(36).Left();
-        }
-
-        mainTable.Add(rosterPanel).SetExpandX().Fill().Left();
-        mainTable.Row().SetPadTop(6);
-
         // ===== CONTENT ROW: 3 columns =====
         var contentRow = new Table();
 
@@ -298,11 +260,34 @@ public sealed class ArenaSetupScene : BaseScene
 
         var sliderStyle = skin.Get<SliderStyle>();
 
-        AddSelectRow(box, skin, "Species", SpeciesOptions, _playerSpeciesId, v => _playerSpeciesId = v);
+        AddSelectRow(box, skin, "Species", SpeciesOptions, _playerSpeciesId, v =>
+        {
+            _playerSpeciesId = v;
+            RefreshRosterCharacterDropdown();
+        });
+
+        var charPickRow = new Table();
+        var charLabel = new Label("Character:", _font22Style);
+        charLabel.SetColor(Color.LightGray);
+        charPickRow.Add(charLabel).Width(100).Right().SetPadRight(8);
+        _rosterCharacterSelect = new SelectBox<string>(skin);
+        charPickRow.Add(_rosterCharacterSelect).SetMinWidth(200).Left();
+        box.Add(charPickRow).SetExpandX().Fill().Left();
+        box.Row().SetPadTop(4);
+
+        if (_forgeAtlas is not null)
+        {
+            var createBtn = new AtlasTextButton("Create", _buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            createBtn.SetTextPadding(8f, 2f);
+            createBtn.OnClicked += _ => StartCreateRosterCharacterFromPanel();
+            box.Add(createBtn).Width(100).Height(50).SetExpandX().Center();
+            box.Row().SetPadTop(4);
+        }
+
         AddSliderRow(box, sliderStyle, "Strength", (int)_playerStrength, 1, 100, v => _playerStrength = v);
         AddSliderRow(box, sliderStyle, "Dexterity", (int)_playerDexterity, 1, 100, v => _playerDexterity = v);
         AddSliderRow(box, sliderStyle, "Blood Vol", (int)_playerMaxBloodVolume, 0, 200, v => _playerMaxBloodVolume = v);
-        AddSliderRow(box, sliderStyle, "Stamina", (int)_playerStaminaMax, 10, 500, v => _playerStaminaMax = v);
+        AddSliderRow(box, sliderStyle, "Stamina", (int)_playerStaminaMax, 10, 1000, v => _playerStaminaMax = v);
 
         // ── Weapon Section ──
         var weaponTitle = new Label("Weapon", _font28Style);
@@ -371,11 +356,11 @@ public sealed class ArenaSetupScene : BaseScene
         AddSelectRow(box, skin, "Species", SpeciesOptions, _monsterSpeciesId, v => _monsterSpeciesId = v);
         AddSelectRow(box, skin, "Tier", TierOptions, _monsterTier.ToString(), v => _monsterTier = v == "Boss" ? MonsterTier.Boss : MonsterTier.Normal);
         AddSliderRow(box, sliderStyle, "Speed", (int)_monsterSpeed, 1, 20, v => _monsterSpeed = v);
-        AddSliderRow(box, sliderStyle, "Count", _monsterCount, 1, 100, v => _monsterCount = (int)v);
+        AddSliderRow(box, sliderStyle, "Count", _monsterCount, 0, 100, v => _monsterCount = (int)v);
         AddSliderRow(box, sliderStyle, "Strength", (int)_monsterStrength, 1, 100, v => _monsterStrength = v);
         AddSliderRow(box, sliderStyle, "Dexterity", (int)_monsterDexterity, 1, 100, v => _monsterDexterity = v);
         AddSliderRow(box, sliderStyle, "Blood Vol", (int)_monsterMaxBloodVolume, 0, 200, v => _monsterMaxBloodVolume = v);
-        AddSliderRow(box, sliderStyle, "Stamina", (int)_monsterStaminaMax, 10, 500, v => _monsterStaminaMax = v);
+        AddSliderRow(box, sliderStyle, "Stamina", (int)_monsterStaminaMax, 10, 1000, v => _monsterStaminaMax = v);
         AddSliderRow(box, sliderStyle, "HP Regen", (int)_monsterHealthRegen, 0, 20, v => _monsterHealthRegen = v);
 
         // ── Weapon Section ──
@@ -811,7 +796,7 @@ public sealed class ArenaSetupScene : BaseScene
         _rosterDropdownEntries.Clear();
         foreach (var c in _rosterController.Characters)
         {
-            if (!string.Equals(c.SpeciesId, _rosterFilterSpeciesId, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(c.SpeciesId, _playerSpeciesId, StringComparison.OrdinalIgnoreCase))
                 continue;
             _rosterDropdownEntries.Add((c.Name, c.Id));
         }

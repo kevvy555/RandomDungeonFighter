@@ -82,7 +82,6 @@ namespace RandomDungeonFighter.GraphicsEngine
         private bool _isFullscreenBorderless;
         private int _windowedWidth = 1920;
         private int _windowedHeight = 1000;
-        private bool _pendingApplyWindowFromLoadedSettings;
         private KeyboardState _previousKeyboardState;
 
         public Game1() : base(
@@ -167,8 +166,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 // Restore the persisted current-character selection
                 _ = _characterService.RestoreCurrentCharacterAsync();
 
-                // Load persisted game settings (audio volumes, etc.)
-                _ = LoadGameSettingsAsync();
+                // Load persisted game settings and apply windowed client size (settings.json) before first frame
+                LoadAndApplyGameSettingsFromDisk();
 
                 System.Diagnostics.Debug.WriteLine("Game1.Initialize(): All services created successfully!");
             }
@@ -261,12 +260,6 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             base.Update(gameTime);
 
-            if (_pendingApplyWindowFromLoadedSettings)
-            {
-                _pendingApplyWindowFromLoadedSettings = false;
-                SetWindowedResolution(_windowedWidth, _windowedHeight, persist: false);
-            }
-
             var currentKeyboard = Keyboard.GetState();
 
             if (currentKeyboard.IsKeyDown(Keys.F11) && !_previousKeyboardState.IsKeyDown(Keys.F11))
@@ -319,11 +312,12 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         // ── Game settings persistence ───────────────────────────────────
 
-        private async Task LoadGameSettingsAsync()
+        /// <summary>Loads settings from disk (main thread) and resizes the windowed client area to match, without re-saving.</summary>
+        private void LoadAndApplyGameSettingsFromDisk()
         {
             try
             {
-                _gameSettings = await _desktopStorage.LoadSettingsAsync().ConfigureAwait(false);
+                _gameSettings = _desktopStorage.LoadSettingsAsync().GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
@@ -334,7 +328,8 @@ namespace RandomDungeonFighter.GraphicsEngine
             _gameSettings.NormalizeWindowSize();
             _windowedWidth = _gameSettings.WindowWidth;
             _windowedHeight = _gameSettings.WindowHeight;
-            _pendingApplyWindowFromLoadedSettings = true;
+            if (!_isFullscreenBorderless)
+                SetWindowedResolution(_windowedWidth, _windowedHeight, persist: false);
         }
 
         private async void SaveGameSettingsAsync()
@@ -687,7 +682,7 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new SettingsScene(
                 onBack: GoToMainMenu,
-                onResolutionChanged: (w, h) => SetWindowedResolution(w, h),
+                onApplyWindowResolution: (w, h) => SetWindowedResolution(w, h),
                 onFullscreenChanged: SetBorderlessFullscreen,
                 onMasterVolumeChanged: v => { _gameSettings.MasterVolume = v; SaveGameSettingsAsync(); },
                 onMusicVolumeChanged: v => { _gameSettings.MusicVolume = v; SaveGameSettingsAsync(); },

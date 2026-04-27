@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
     public class SettingsScene : Scene
     {
         private readonly Action _onBack;
-        private readonly Action<int, int>? _onResolutionChanged;
+        private readonly Action<int, int>? _onApplyWindowResolution;
         private readonly Action<bool>? _onFullscreenChanged;
         private readonly Action<float>? _onMasterVolumeChanged;
         private readonly Action<float>? _onMusicVolumeChanged;
@@ -28,20 +28,25 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
         private readonly float _currentEffectsVolume;
         private readonly bool _currentMuted;
 
-        private static readonly (int W, int H, string Label)[] Resolutions =
+        private int _pendingWindowWidth;
+        private int _pendingWindowHeight;
+
+        /// <summary>Windowed client resolutions shown in the settings list (and covered by unit tests for regression).</summary>
+        public static (int W, int H, string Label)[] ResolutionOptions { get; } =
         [
             (1280,  720, "1280x720"),
             (1366,  768, "1366x768"),
             (1600,  900, "1600x900"),
             (1920, 1000, "1920x1000"),
             (1920, 1080, "1920x1080"),
+            (2560, 1340, "2560x1340"),
             (2560, 1440, "2560x1440"),
             (3840, 2160, "3840x2160"),
         ];
 
         public SettingsScene(
             Action onBack,
-            Action<int, int>? onResolutionChanged = null,
+            Action<int, int>? onApplyWindowResolution = null,
             Action<bool>? onFullscreenChanged = null,
             Action<float>? onMasterVolumeChanged = null,
             Action<float>? onMusicVolumeChanged = null,
@@ -56,7 +61,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             bool currentMuted = false)
         {
             _onBack = onBack;
-            _onResolutionChanged = onResolutionChanged;
+            _onApplyWindowResolution = onApplyWindowResolution;
             _onFullscreenChanged = onFullscreenChanged;
             _onMasterVolumeChanged = onMasterVolumeChanged;
             _onMusicVolumeChanged = onMusicVolumeChanged;
@@ -69,6 +74,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             _currentMusicVolume = currentMusicVolume;
             _currentEffectsVolume = currentEffectsVolume;
             _currentMuted = currentMuted;
+            _pendingWindowWidth = currentWidth;
+            _pendingWindowHeight = currentHeight;
         }
 
         public override void Initialize()
@@ -156,21 +163,38 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             AddSettingRow(settingsSection, skin, "Show Tooltips:");
             AddToggleSetting(settingsSection, skin, true);
 
-            // Back button
+            // Bottom bar: return + apply
             var backBar = stage.AddElement(new Table());
             backBar.SetFillParent(true);
             backBar.Bottom().PadBottom(30);
 
-            var backButtonStyle = skin.Get<TextButtonStyle>().Clone();
-            backButtonStyle.FontScaleX = 2.0f;
-            backButtonStyle.FontScaleY = 2.0f;
+            const float bottomBtnW = 150f;
+            const float bottomBtnH = 50f;
 
-            var backButtonCell = backBar.Add(new TextButton("Back to Menu", backButtonStyle));
-            backButtonCell.SetMinWidth(320).SetMinHeight(70);
+            var backButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            backButtonStyle.FontScaleX = 1.5f;
+            backButtonStyle.FontScaleY = 1.5f;
+
+            var applyButtonStyle = skin.Get<TextButtonStyle>().Clone();
+            applyButtonStyle.FontScaleX = 1.5f;
+            applyButtonStyle.FontScaleY = 1.5f;
+
+            var backButtonCell = backBar.Add(new TextButton("Back", backButtonStyle));
+            backButtonCell.Pad(0, 0, 0, 20);
+            backButtonCell.SetMinWidth(bottomBtnW).SetMinHeight(bottomBtnH).Width(bottomBtnW).Height(bottomBtnH);
 
             var backButton = backButtonCell.GetElement<TextButton>();
             backButton.GetLabel().SetAlignment(Align.Center);
             backButton.OnClicked += _ => _onBack();
+
+            var applyButtonCell = backBar.Add(new TextButton("Apply", applyButtonStyle));
+            applyButtonCell.SetMinWidth(bottomBtnW).SetMinHeight(bottomBtnH).Width(bottomBtnW).Height(bottomBtnH);
+            var applyButton = applyButtonCell.GetElement<TextButton>();
+            applyButton.GetLabel().SetAlignment(Align.Center);
+            applyButton.OnClicked += _ =>
+            {
+                _onApplyWindowResolution?.Invoke(_pendingWindowWidth, _pendingWindowHeight);
+            };
 
             Debug.Log("SettingsScene UI setup complete");
         }
@@ -207,8 +231,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
 
         private void AddResolutionDropdown(Table parent, Skin skin)
         {
-            var labels = Resolutions.Select(r => r.Label).ToArray();
-            var currentLabel = Resolutions.FirstOrDefault(r => r.W == _currentWidth && r.H == _currentHeight).Label
+            var labels = ResolutionOptions.Select(r => r.Label).ToArray();
+            var currentLabel = ResolutionOptions.FirstOrDefault(r => r.W == _currentWidth && r.H == _currentHeight).Label
                                ?? $"{_currentWidth}x{_currentHeight}";
 
             var selectBox = new SelectBox<string>(skin.Get<SelectBoxStyle>());
@@ -216,9 +240,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings
             selectBox.SetSelected(currentLabel);
             selectBox.OnChanged = label =>
             {
-                var match = Resolutions.FirstOrDefault(r => r.Label == label);
-                if (match != default)
-                    _onResolutionChanged?.Invoke(match.W, match.H);
+                var match = ResolutionOptions.FirstOrDefault(r => r.Label == label);
+                if (match == default) return;
+                _pendingWindowWidth = match.W;
+                _pendingWindowHeight = match.H;
             };
             parent.Add(selectBox).Width(200);
         }

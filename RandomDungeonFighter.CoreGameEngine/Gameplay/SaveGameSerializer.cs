@@ -630,6 +630,7 @@ public static class SaveGameSerializer
                         : null,
                     OrganHealth = bp.OrganHealth,
                     OrganType = bp.OrganType,
+                    SideIndex = bp.SideIndex,
                     // Equipment
                     WornItems = bp.WornItems.Count > 0
                         ? bp.WornItems.ConvertAll(w => new WornItemEntryDto
@@ -769,6 +770,7 @@ public static class SaveGameSerializer
                         : new List<Guid>(),
                     OrganHealth = bpDto.OrganHealth,
                     OrganType = bpDto.OrganType,
+                    SideIndex = bpDto.SideIndex,
                     // Equipment
                     HeldItemId = !string.IsNullOrEmpty(bpDto.HeldItemId)
                         && Guid.TryParse(bpDto.HeldItemId, out var heldPartGuid)
@@ -805,6 +807,9 @@ public static class SaveGameSerializer
 
                 parts.Add(part);
             }
+
+            BodyPartSideIndexMigration.ApplyLegacyPairedPartFix(parts);
+
             monster.SetBodyParts(parts);
 
             // Restore blood state (SetBodyParts recalculates to full — override with saved values)
