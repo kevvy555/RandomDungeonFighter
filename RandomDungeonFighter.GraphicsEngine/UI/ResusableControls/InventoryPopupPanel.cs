@@ -956,7 +956,7 @@ public sealed class InventoryPopupPanel
         _btnDrop?.SetDisabled(!hasSelection);
         _btnDropAll?.SetDisabled(!HasAnyItemsInActiveFilter());
         _btnEquip?.SetDisabled(!isItem || !hasSelection || isEquipped || isWornCategory);
-        _btnUnequip?.SetDisabled(!isItem || !hasSelection || !isEquipped || isWornCategory);
+        _btnUnequip?.SetDisabled(!isItem || !hasSelection || !isEquipped);
     }
 
     private async Task DropSelectedAsync()
@@ -1103,21 +1103,6 @@ public sealed class InventoryPopupPanel
     {
         var character = _characterService.GetCurrentCharacter();
         if (character == null || !_selectedItemId.HasValue) return;
-
-        if (_equippedMainHand.HasValue)
-        {
-            if (_unequipItemAction is not null)
-            {
-                var equipped = _cachedItems.FirstOrDefault(i => i.ItemId == _equippedMainHand.Value);
-                if (equipped is not null)
-                    await _unequipItemAction(equipped);
-            }
-            else
-            {
-                _characterService.Dispatcher.Dispatch<EquipmentCommandResult>(
-                    new UnequipItemCommand(character.Id, ItemId: _equippedMainHand));
-            }
-        }
 
         var selected = _cachedItems.FirstOrDefault(i => i.ItemId == _selectedItemId.Value)
             ?? _cachedWornItems.FirstOrDefault(i => i.ItemId == _selectedItemId.Value);

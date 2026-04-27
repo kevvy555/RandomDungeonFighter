@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -26,6 +27,7 @@ public static class ArenaRosterPostFightMerge
         ArgumentNullException.ThrowIfNull(itemStorage);
 
         var restored = preLoadoutSnapshot.ToDomain();
+        RebindRestoredItemOwners(restored, itemStorage);
         HydrateOwnedItems(restored, itemStorage);
 
         // Vitals / combat result (loadout and inventory remain from snapshot)
@@ -55,6 +57,31 @@ public static class ArenaRosterPostFightMerge
             if (!kept.Contains(id))
                 itemStorage.RemoveItem(id);
         }
+    }
+
+    /// <summary>
+    /// After roster restore from DTO, arena strip may have cleared <see cref="ItemInstance.OwnerCharacterId"/>
+    /// on items that were replaced in-fight. Re-attach ownership for all item references on the character.
+    /// </summary>
+    private static void RebindRestoredItemOwners(Character character, ItemStorageService itemStorage)
+    {
+        foreach (var id in character.OwnedItemIds)
+            TryAssignItemOwner(itemStorage, id, character.Id);
+
+        foreach (var bp in character.BodyParts)
+        {
+            foreach (var w in bp.WornItems)
+                TryAssignItemOwner(itemStorage, w.ItemId, character.Id);
+
+            if (bp.HeldItemId is { } heldId)
+                TryAssignItemOwner(itemStorage, heldId, character.Id);
+        }
+    }
+
+    private static void TryAssignItemOwner(ItemStorageService itemStorage, EntityId itemId, EntityId characterId)
+    {
+        if (itemStorage.GetItem(itemId) is ItemInstance item)
+            item.OwnerCharacterId = characterId;
     }
 
     private static void HydrateOwnedItems(Character character, ItemStorageService itemStorage)

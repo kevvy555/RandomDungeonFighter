@@ -162,13 +162,29 @@ public sealed class ArenaCharacterFactory
     }
 
     /// <summary>
-    /// Removes all worn and held items from the creature and deletes those items from
-    /// <see cref="ItemStorageService"/> so arena equipment can be layered without slot conflicts.
+    /// Removes all worn and held items from the creature for an arena loadout swap.
+    /// Strips those item IDs from <see cref="CreatureEntity.OwnedItemIds"/> so they do not appear
+    /// as a duplicate unequipped set next to newly generated arena gear, while keeping the
+    /// <see cref="ItemInstance"/> rows in <see cref="ItemStorageService"/> (clearing
+    /// <see cref="ItemInstance.OwnerCharacterId"/>) so a pre-fight roster snapshot can restore
+    /// them after the match.
     /// </summary>
     private void StripCreatureLoadoutForArenaReplace(CreatureEntity creature)
     {
-        // Unequip and release only — items stay in <see cref="ItemStorageService"/> and owned so a
-        // pre-fight DTO snapshot can be restored after the match without duplicating or losing gear.
+        var replacedItemIds = new HashSet<EntityId>();
+
+        foreach (var bp in creature.BodyParts)
+        {
+            foreach (var w in bp.WornItems)
+                replacedItemIds.Add(w.ItemId);
+        }
+
+        foreach (var bp in creature.BodyParts)
+        {
+            if (bp.PartType == BodyPartType.Hand && bp.HeldItemId is { } heldId)
+                replacedItemIds.Add(heldId);
+        }
+
         foreach (var bp in creature.BodyParts)
         {
             var worn = bp.WornItems.ToList();
@@ -180,6 +196,13 @@ public sealed class ArenaCharacterFactory
         {
             if (bp.PartType == BodyPartType.Hand && bp.HeldItemId is { } heldId)
                 creature.TryReleaseItem(heldId);
+        }
+
+        foreach (var itemId in replacedItemIds)
+        {
+            creature.RemoveOwnedItem(itemId);
+            if (_itemStorage.GetItem(itemId) is { } item)
+                item.OwnerCharacterId = null;
         }
     }
 

@@ -203,4 +203,15 @@ public sealed class CreatureAnimationControllerTest
 
         Assert.That(ctrl.WalkBobScale, Is.EqualTo(1f));
     }
+
+    [Test]
+    public void ParticipatingHandSideIndexes_AfterUpdateGrip_ReturnsSameList()
+    {
+        var ctrl = new CreatureAnimationController();
+        var indexes = new[] { 1, 2 };
+        var grip = new GripAssessment { Style = GripStyle.DualWield, ParticipatingHandSideIndexes = indexes };
+        ctrl.UpdateGrip(grip);
+
+        Assert.That(ctrl.ParticipatingHandSideIndexes, Is.SameAs(indexes));
+    }
 }

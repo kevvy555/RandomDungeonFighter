@@ -235,7 +235,8 @@ public sealed class CreatureLimbRenderer
 
         var pose = _animController.GetCurrentPose();
         LimbInspectorState?.ApplyToPose(pose);
-        DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes);
+        DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes,
+            weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null);
     }
 
     /// <summary>
@@ -254,6 +255,15 @@ public sealed class CreatureLimbRenderer
     /// <param name="hiddenTypes">Set of body part types to skip drawing entirely (debug panel). Null = draw all.</param>
     /// <param name="weaponTexture">Optional held-item texture to render at hand positions.</param>
     /// <param name="weaponScale">Relative to torso width (see <c>ILimbDrawStrategy.DrawHeldItem</c>), not texture pixels.</param>
+    /// <param name="heldItemHandSideIndexes">
+    /// When set, the held item is drawn only on <see cref="BodyPartType.Hand"/> parts whose
+    /// <see cref="BodyPartComponent.SideIndex"/> is in this list. When <see langword="null"/>,
+    /// uses this renderer's <see cref="CreatureAnimationController.ParticipatingHandSideIndexes"/>.
+    /// Callers that use a shared <see cref="CreatureLimbRenderer"/> with an external pose (e.g. monsters)
+    /// should pass the same hand indexes as their grip assessment. When that list is empty but a
+    /// weapon texture is present, the first drawable hand in layout order is used so a single item
+    /// is not duplicated on every hand.
+    /// </param>
     public void DrawWithPose(
         SpriteBatch sb,
         Vector2 screenCentre,
@@ -265,7 +275,8 @@ public sealed class CreatureLimbRenderer
         bool isDebugMode = true,
         HashSet<BodyPartType>? hiddenTypes = null,
         Texture2D? weaponTexture = null,
-        float weaponScale = 1f)
+        float weaponScale = 1f,
+        IReadOnlyList<int>? heldItemHandSideIndexes = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -304,7 +315,19 @@ public sealed class CreatureLimbRenderer
             .ThenByDescending(e => Vector2.Dot(e.RestOffset, facingDir))
             .ToList();
 
-        // Pre-pass: draw held weapon at each hand position BEFORE any limbs so that
+        IReadOnlyList<int>? weaponHandSides = heldItemHandSideIndexes;
+        if (weaponHandSides is null && effectiveWeaponTex is not null)
+            weaponHandSides = _animController.ParticipatingHandSideIndexes;
+
+        if (effectiveWeaponTex is not null && weaponHandSides is { Count: 0 })
+        {
+            var firstHandEntry = sortedEntries.FirstOrDefault(e => !e.IsOrgan
+                && e.Part.PartType == BodyPartType.Hand
+                && (hiddenTypes is null || !hiddenTypes.Contains(e.Part.PartType)));
+            weaponHandSides = firstHandEntry is null ? null : new[] { firstHandEntry.Part.SideIndex };
+        }
+
+        // Pre-pass: draw held weapon at each participating hand BEFORE any limbs so that
         // UpperArm, LowerArm, Hand, Shoulder, and Finger all render on top of the weapon.
         if (effectiveWeaponTex != null)
         {
@@ -313,6 +336,8 @@ public sealed class CreatureLimbRenderer
                 if (entry.IsOrgan || entry.Part.PartType != BodyPartType.Hand)
                     continue;
                 if (hiddenTypes != null && hiddenTypes.Contains(entry.Part.PartType))
+                    continue;
+                if (weaponHandSides is { Count: > 0 } sides && !sides.Contains(entry.Part.SideIndex))
                     continue;
 
                 var key = (entry.Part.PartType, entry.SideIndex);

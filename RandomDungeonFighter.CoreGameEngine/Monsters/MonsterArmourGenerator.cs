@@ -23,17 +23,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 /// </summary>
 public sealed class MonsterArmourGenerator
 {
-    /// <summary>
-    /// Maps armour part definition IDs to the body part type they are worn on.
-    /// </summary>
-    private static readonly (string PartId, BodyPartType BodyPart)[] ArmourSlots =
+    /// <summary>Armour part definition ids (body slot resolved via <see cref="ArmourPartEquipBinding"/>).</summary>
+    private static readonly string[] ArmourPartIds =
     [
-        ("armour_chestplate", BodyPartType.Torso),
-        ("armour_helmet", BodyPartType.Head),
-        ("armour_pauldron", BodyPartType.UpperArm),
-        ("armour_gauntlet", BodyPartType.LowerArm),
-        ("armour_greave", BodyPartType.UpperLeg),
-        ("armour_boot", BodyPartType.Foot),
+        "armour_chestplate",
+        "armour_helmet",
+        "armour_pauldron",
+        "armour_gauntlet",
+        "armour_greave",
+        "armour_boot",
     ];
 
     private static readonly string[] ArmourMaterials =
@@ -73,7 +71,7 @@ public sealed class MonsterArmourGenerator
     {
         var wearCaps = speciesDef?.WearCapabilities;
 
-        foreach (var (partId, bodyPartType) in ArmourSlots)
+        foreach (var partId in ArmourPartIds)
         {
             // 50% chance per slot — monsters don't always have full armour
             if (_rng.NextDouble() > 0.5)
@@ -81,6 +79,9 @@ public sealed class MonsterArmourGenerator
 
             var armourItem = GenerateArmourPiece(partId, monster.Id);
             if (armourItem is null)
+                continue;
+
+            if (!ArmourPartEquipBinding.TryResolveBodyPartType(new DefinitionId(partId), out var bodyPartType))
                 continue;
 
             // Find the first matching body part of this type

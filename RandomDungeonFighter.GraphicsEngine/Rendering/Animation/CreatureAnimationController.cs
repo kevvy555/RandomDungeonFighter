@@ -146,6 +146,12 @@ public sealed class CreatureAnimationController
     }
 
     /// <summary>
+    /// Side indexes of hands used for the current weapon grip (from the last
+    /// <see cref="Initialize"/> / <see cref="UpdateGrip"/>). Empty when unarmed or no grip.
+    /// </summary>
+    public IReadOnlyList<int> ParticipatingHandSideIndexes => _context.ParticipatingHandSideIndexes;
+
+    /// <summary>
     /// Creates a controller with default clip factories.
     /// Call <see cref="Initialize"/> before using.
     /// </summary>

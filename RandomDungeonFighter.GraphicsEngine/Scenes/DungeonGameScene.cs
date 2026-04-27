@@ -2681,7 +2681,20 @@ public sealed partial class DungeonGameScene : BaseScene
         if (character is null)
             return Task.FromResult(false);
 
-        if (!item.IsWearable || item.ArmourCoverage is null || item.ArmourCoverage.Count == 0)
+        var hasCoverageRows = item.ArmourCoverage is { Count: > 0 };
+        BodyPartType? boundBodyPartType = null;
+        if (_definitionStore is not null &&
+            item.Parts.TryGetValue(item.RootPartId, out var rootPartForBinding) &&
+            ArmourPartEquipBinding.TryResolveBodyPartType(rootPartForBinding.DefinitionId, out var resolvedType))
+        {
+            boundBodyPartType = resolvedType;
+        }
+
+        // Wearable armour uses body-part slots; anything else uses main-hand hold.
+        // Crafted armour may omit IsWearable / ArmourCoverage until first equip — infer from root part def.
+        var useBodyPartArmourPath = hasCoverageRows || boundBodyPartType.HasValue;
+
+        if (!useBodyPartArmourPath)
         {
             if (character.MainHandItemId.HasValue)
             {
@@ -2702,26 +2715,55 @@ public sealed partial class DungeonGameScene : BaseScene
         var speciesDef = _speciesDefinitionService?.GetDefinition(character.SpeciesId);
         var wearCapabilities = speciesDef?.WearCapabilities;
         var equipService = new EquipService();
+        ArmourPartEquipBinding.ApplyStandardWearLayerResolver(equipService);
         var coverageBuilder = _definitionStore is not null ? new ArmourCoverageBuilder(_definitionStore) : null;
-        // Snapshot coverage rows — BuildCoverage mutates item.ArmourCoverage while iterating.
-        var coverageRows = item.ArmourCoverage.ToList();
-        foreach (var coverage in coverageRows)
-        {
-            var target = character.BodyParts.FirstOrDefault(bp => bp.ComponentId == coverage.BodyPartId);
-            if (target is null || target.IsSevered)
-                continue;
 
-            var result = equipService.Equip(
-                target,
-                item.ItemId,
-                coverage.ItemPartId,
-                materialCategory,
-                wearCapabilities);
-            if (result.Success)
+        if (hasCoverageRows)
+        {
+            // Snapshot coverage rows — BuildCoverage mutates item.ArmourCoverage while iterating.
+            var coverageRows = item.ArmourCoverage!.ToList();
+            foreach (var coverage in coverageRows)
             {
-                if (coverageBuilder is not null)
-                    coverageBuilder.BuildCoverage(item, target);
-                successCount++;
+                var target = character.BodyParts.FirstOrDefault(bp => bp.ComponentId == coverage.BodyPartId);
+                if (target is null || target.IsSevered)
+                    continue;
+
+                var result = equipService.Equip(
+                    target,
+                    item.ItemId,
+                    coverage.ItemPartId,
+                    materialCategory,
+                    wearCapabilities);
+                if (result.Success)
+                {
+                    if (coverageBuilder is not null)
+                        coverageBuilder.BuildCoverage(item, target);
+                    successCount++;
+                }
+            }
+        }
+        else if (boundBodyPartType.HasValue &&
+                 item.Parts.TryGetValue(item.RootPartId, out var rootPart))
+        {
+            var target = character.BodyParts.FirstOrDefault(bp =>
+                bp.PartType == boundBodyPartType.Value &&
+                !bp.IsSevered &&
+                bp.ParentBodyPartId is null);
+            if (target is not null)
+            {
+                var result = equipService.Equip(
+                    target,
+                    item.ItemId,
+                    rootPart.ComponentId,
+                    materialCategory,
+                    wearCapabilities);
+                if (result.Success)
+                {
+                    if (coverageBuilder is not null)
+                        coverageBuilder.BuildCoverage(item, target);
+                    item.IsWearable = true;
+                    successCount++;
+                }
             }
         }
 

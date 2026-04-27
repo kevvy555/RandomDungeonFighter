@@ -324,6 +324,29 @@ public sealed class MonsterRenderer
     }
 
     /// <summary>
+    /// Hand <see cref="BodyPartComponent.SideIndex"/> values where the main-hand weapon should be drawn.
+    /// Shared per-species <see cref="CreatureLimbRenderer"/> instances do not use this creature's
+    /// animation controller for grip, so this must be computed per monster.
+    /// </summary>
+    private IReadOnlyList<int>? GetHeldItemHandSidesForMonsterDraw(MonsterInstance monster)
+    {
+        if (monster.MainHandItemId is null)
+            return null;
+
+        var grip = ComputeMonsterGrip(monster);
+        if (grip is not null)
+            return grip.ParticipatingHandSideIndexes;
+
+        foreach (var p in monster.BodyParts)
+        {
+            if (p.PartType == BodyPartType.Hand && !p.IsSevered)
+                return new[] { p.SideIndex };
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Draws a single living monster at the given screen position.
     /// </summary>
     /// <param name="sb">Active SpriteBatch.</param>
@@ -361,10 +384,13 @@ public sealed class MonsterRenderer
             // Resolve weapon texture for held-item rendering (scale matches player limb path).
             var weaponTex = GetOrRenderMonsterWeapon(sb.GraphicsDevice, monster);
             var weaponScale = GetWeaponLimbScaleForMonster(monster);
+            var weaponHandSides = weaponTex is not null
+                ? GetHeldItemHandSidesForMonsterDraw(monster)
+                : null;
 
             limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
                 monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
-                weaponTex, weaponScale);
+                weaponTex, weaponScale, weaponHandSides);
         }
         else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {

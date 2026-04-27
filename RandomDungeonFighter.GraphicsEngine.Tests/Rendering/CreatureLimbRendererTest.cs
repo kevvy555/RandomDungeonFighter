@@ -354,6 +354,74 @@ public sealed class CreatureLimbRendererTest
     }
 
     [Test]
+    public void Draw_TwoHandsWithOneHandedGrip_DoesNotThrow()
+    {
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0), LowerArm(0), Hand(0),
+            UpperArm(1), LowerArm(1), Hand(1),
+        };
+        var grip = new GripAssessment
+        {
+            Style = GripStyle.OneHandMedium,
+            ParticipatingHandSideIndexes = new[] { 0 },
+        };
+        renderer.InitializeAnimation(parts, grip);
+        renderer.SetHeldItemTexture(_weapon, 1f);
+        BeginDraw();
+        try
+        {
+            Assert.DoesNotThrow(() => renderer.Draw(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                0f,
+                parts,
+                "S",
+                isDebugMode: true));
+        }
+        finally
+        {
+            EndDraw();
+        }
+    }
+
+    [Test]
+    public void DrawWithPose_ExplicitHeldItemHandSideIndexes_DoesNotThrow()
+    {
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0), LowerArm(0), Hand(0),
+            UpperArm(1), LowerArm(1), Hand(1),
+        };
+        BeginDraw();
+        try
+        {
+            Assert.DoesNotThrow(() => renderer.DrawWithPose(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                0f,
+                parts,
+                "S",
+                new AnimationPose(),
+                isDebugMode: true,
+                hiddenTypes: null,
+                weaponTexture: _weapon,
+                weaponScale: 0.5f,
+                heldItemHandSideIndexes: new[] { 1 }));
+        }
+        finally
+        {
+            EndDraw();
+        }
+    }
+
+    [Test]
     public void SetHeldItemTexture_NullClears_DrawWithPose_DoesNotThrow()
     {
         var renderer = new CreatureLimbRenderer(_pixel!);

@@ -1,8 +1,12 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -69,5 +73,52 @@ public sealed class ArenaCharacterFactoryTest
             .ToList();
 
         Assert.That(worn, Is.Not.Empty);
+    }
+
+    [Test]
+    public void ApplyRosterPlayerArenaLoadout_ReplacesArmourWithoutDuplicateOwnedWearables()
+    {
+        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        var speciesStore = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(speciesStore);
+        var storage = new ItemStorageService();
+        var equip = new EquipService();
+        var factory = new ArenaCharacterFactory(speciesStore, defs, storage, equip);
+
+        var torsoOnlyArmour = new ArenaArmourConfig(LayerSelections: new Dictionary<string, ArenaArmourLayerSelection>(StringComparer.Ordinal)
+        {
+            [ArenaArmourConfig.BuildSelectionKey(BodyPartType.Torso, null)] = new ArenaArmourLayerSelection(
+                Cloth: true,
+                Leather: true,
+                Metal: true)
+        });
+
+        var config = new ArenaConfig(
+            Seed: 101,
+            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: torsoOnlyArmour),
+            MonsterCount: 0);
+
+        var player = factory.CreatePlayer(config, EntityId.New());
+
+        static int CountWearableOwnedIds(Character character, ItemStorageService s) =>
+            character.OwnedItemIds.Count(id => s.GetItem(id) is { IsWearable: true });
+
+        var afterCreate = CountWearableOwnedIds(player, storage);
+        Assert.That(afterCreate, Is.EqualTo(3), "Torso cloth + leather + metal should be three wearable item IDs.");
+
+        factory.ApplyRosterPlayerArenaLoadout(player, config);
+
+        var afterReapply = CountWearableOwnedIds(player, storage);
+        Assert.That(
+            afterReapply,
+            Is.EqualTo(afterCreate),
+            "Re-applying the same arena loadout must not leave the old armour in OwnedItemIds alongside new pieces.");
+
+        foreach (var id in player.OwnedItemIds)
+        {
+            var item = storage.GetItem(id);
+            if (item is { IsWearable: true })
+                Assert.That(item.OwnerCharacterId, Is.EqualTo(player.Id));
+        }
     }
 }
