@@ -76,7 +76,7 @@ internal sealed class LimbInspectorPanel
         panel.Add(header).Left().SetColspan(2).SetPadBottom(2);
         panel.Row();
 
-        var hint = new Label("Sel = select | Vis = visible | Arrows = rot/pitch | PgDn/RShift = roll | Ins = row | Back = all");
+        var hint = new Label("Del toggles this panel | Sel = select | Vis = visible | Arrows = rot/pitch | PgDn/RShift = roll | Ins = row | Back = all");
         hint.SetFontColor(Color.LightGray);
         panel.Add(hint).Left().SetColspan(2).SetPadBottom(4);
         panel.Row();
@@ -185,8 +185,8 @@ internal sealed class LimbInspectorPanel
     }
 
     /// <summary>
-    /// Updates panel visibility. Pass <c>true</c> when the panel should be shown
-    /// (whenever creatures are drawn: debug shapes or full graphics).
+    /// Updates panel visibility. The scene passes <c>true</c> only when creatures are drawn
+    /// and the user has toggled the panel UI on.
     /// </summary>
     public void UpdateVisibility(bool isVisible)
     {

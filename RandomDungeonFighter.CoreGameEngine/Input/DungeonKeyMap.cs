@@ -76,6 +76,7 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.DebugCamReset] = [GameKey.R],
 
             // Debug limb inspection (see LimbInspectorPanel)
+            [InputAction.ToggleLimbInspectorPanel]   = [GameKey.Delete],
             [InputAction.ToggleHeadTorsoVisibility] = [GameKey.F10],
             [InputAction.LimbInspectorPitchUp]                  = [GameKey.Up],
             [InputAction.LimbInspectorPitchDown]                = [GameKey.Down],

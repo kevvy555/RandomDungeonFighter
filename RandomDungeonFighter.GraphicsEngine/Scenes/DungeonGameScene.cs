@@ -848,7 +848,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         UpdateHudLabels();
         UpdateFloatingTexts();
-        var showLimbPanel = _renderState.ShowLimbInspectorPanel;
+        var showLimbPanel = _renderState.ShowLimbInspectorPanel && _renderState.ShowLimbInspectorPanelUi;
         _limbInspectorPanel?.UpdateVisibility(showLimbPanel);
         _limbInspectorPanel?.RefreshPyrLabels(_limbInspectorRuntime);
         if (_tileRenderer is not null)
@@ -886,6 +886,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
         if (_input.WasPressed(InputAction.ToggleCollisionDiagnostics))
             _renderState.ShowCollisionDiagnostics = !_renderState.ShowCollisionDiagnostics;
+        if (_input.WasPressed(InputAction.ToggleLimbInspectorPanel))
+            _renderState.ShowLimbInspectorPanelUi = !_renderState.ShowLimbInspectorPanelUi;
 
         // Debug limb inspection: toggle head + torso visibility (same hidden set as limb inspector panel)
         if (_input.WasPressed(InputAction.ToggleHeadTorsoVisibility) && _limbInspectorPanel is not null)
@@ -1996,7 +1998,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // ===== DEBUG WINDOW (hidden by default) =====
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
 
-        // ===== LIMB INSPECTOR PANEL (hidden until creatures are visible: debug or full graphics) =====
+        // ===== LIMB INSPECTOR PANEL (hidden until Delete toggles UI; hotkeys still when creatures drawn) =====
         _limbInspectorPanel = new Rendering.LimbInspectorPanel();
         _limbInspectorPanel.AddToStage(_hudStage!, checkBoxStyle);
 

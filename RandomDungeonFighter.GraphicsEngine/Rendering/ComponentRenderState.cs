@@ -58,10 +58,17 @@ public sealed class ComponentRenderState
     public bool IsCreatureDebugMode => Creatures == ComponentRenderMode.Debug;
 
     /// <summary>
-    /// Limb inspector panel and hotkeys apply whenever creatures are drawn (debug or full graphics),
-    /// independent of environment/blood/etc. modes.
+    /// Limb inspector hotkeys apply whenever creatures are drawn (debug or full graphics),
+    /// independent of environment/blood/etc. modes. The panel UI is separate; see
+    /// <see cref="ShowLimbInspectorPanelUi"/>.
     /// </summary>
     public bool ShowLimbInspectorPanel => Creatures != ComponentRenderMode.Invisible;
+
+    /// <summary>
+    /// When true (and <see cref="ShowLimbInspectorPanel"/>), the limb inspector HUD panel is shown.
+    /// Default off so the panel does not cover normal gameplay until toggled.
+    /// </summary>
+    public bool ShowLimbInspectorPanelUi { get; set; } = false;
 
     /// <summary>
     /// Advances a <see cref="ComponentRenderMode"/> one step through the cycle:
