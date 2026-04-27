@@ -7,14 +7,20 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
+using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -28,6 +34,9 @@ public sealed class ArenaSetupScene : BaseScene
     private readonly Action _onCancel;
     private readonly IDefinitionStore _definitionStore;
     private readonly IDerivedStatsService _derivedStatsService;
+    private readonly ICharacterStore _characterStore;
+    private readonly CharacterService _characterService;
+    private readonly SpeciesDefinitionStore _speciesStore;
 
     private SpriteAtlas _forgeAtlas;
     private LabelStyle _font22Style;
@@ -81,6 +90,12 @@ public sealed class ArenaSetupScene : BaseScene
     private Label _playerWeaponStatsLabel;
     private Label _monsterWeaponStatsLabel;
 
+    // Roster (shared character store)
+    private CharacterSelectionController? _rosterController;
+    private string _rosterFilterSpeciesId = "human";
+    private SelectBox<string>? _rosterCharacterSelect;
+    private readonly List<(string Label, EntityId? Id)> _rosterDropdownEntries = new();
+
     // Species options
     private static readonly string[] SpeciesOptions = { "human", "elf", "dwarf", "orc", "orc_boss", "orc_spider" };
     private static readonly string[] WeaponArchetypeOptions;
@@ -101,12 +116,18 @@ public sealed class ArenaSetupScene : BaseScene
         Action<ArenaConfig> onFight,
         Action onCancel,
         IDefinitionStore definitionStore,
-        IDerivedStatsService derivedStatsService)
+        IDerivedStatsService derivedStatsService,
+        ICharacterStore characterStore,
+        CharacterService characterService,
+        SpeciesDefinitionStore speciesStore)
     {
         _onFight = onFight ?? throw new ArgumentNullException(nameof(onFight));
         _onCancel = onCancel ?? throw new ArgumentNullException(nameof(onCancel));
         _definitionStore = definitionStore ?? throw new ArgumentNullException(nameof(definitionStore));
         _derivedStatsService = derivedStatsService ?? throw new ArgumentNullException(nameof(derivedStatsService));
+        _characterStore = characterStore ?? throw new ArgumentNullException(nameof(characterStore));
+        _characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        _speciesStore = speciesStore ?? throw new ArgumentNullException(nameof(speciesStore));
         _seed = new System.Random().Next(0, 99999);
         InitialiseDefaultArmourSelections(_playerArmourToggles);
         InitialiseDefaultArmourSelections(_monsterArmourToggles);
@@ -144,7 +165,23 @@ public sealed class ArenaSetupScene : BaseScene
             _font48Style = new LabelStyle();
         }
 
+        _rosterController = new CharacterSelectionController(_characterStore, _characterService, _definitionStore, _speciesStore);
         SetupUI();
+        _ = LoadRosterUiAsync();
+    }
+
+    private async Task LoadRosterUiAsync()
+    {
+        if (_rosterController is null) return;
+        try
+        {
+            await _rosterController.LoadCharactersAsync().ConfigureAwait(true);
+            RefreshRosterCharacterDropdown();
+        }
+        catch (Exception ex)
+        {
+            Debug.Error($"Arena roster load failed: {ex.Message}");
+        }
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -171,6 +208,43 @@ public sealed class ArenaSetupScene : BaseScene
         titleRow.Add(new Label("ARENA SETUP", _font48Style)).SetExpandX();
         mainTable.Add(titleRow).SetExpandX().Fill();
         mainTable.Row().SetPadTop(4);
+
+        var rosterBorder = UIDrawableManager.GetNineSlice(
+            "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
+        var rosterPanel = new Table();
+        rosterPanel.Pad(8).Top().Left();
+        if (rosterBorder != null) rosterPanel.SetBackground(rosterBorder);
+
+        var rosterTitle = new Label("Roster fighter", _font28Style);
+        rosterTitle.SetColor(Color.Gold);
+        rosterPanel.Add(rosterTitle).Left();
+        rosterPanel.Row().SetPadTop(4);
+
+        AddSelectRow(rosterPanel, skin, "Species filter", SpeciesOptions, _rosterFilterSpeciesId, v =>
+        {
+            _rosterFilterSpeciesId = v;
+            RefreshRosterCharacterDropdown();
+        });
+
+        var charPickRow = new Table();
+        var charLabel = new Label("Character:", _font22Style);
+        charLabel.SetColor(Color.LightGray);
+        charPickRow.Add(charLabel).Width(100).Right().SetPadRight(8);
+        _rosterCharacterSelect = new SelectBox<string>(skin);
+        charPickRow.Add(_rosterCharacterSelect).SetMinWidth(220).Left();
+        rosterPanel.Add(charPickRow).SetExpandX().Fill().Left();
+        rosterPanel.Row().SetPadTop(4);
+
+        if (_forgeAtlas is not null)
+        {
+            var createBtn = new AtlasTextButton("Create", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            createBtn.SetTextPadding(8f, 2f);
+            createBtn.OnClicked += _ => StartCreateRosterCharacterFromPanel();
+            rosterPanel.Add(createBtn).SetMinHeight(36).Left();
+        }
+
+        mainTable.Add(rosterPanel).SetExpandX().Fill().Left();
+        mainTable.Row().SetPadTop(6);
 
         // ===== CONTENT ROW: 3 columns =====
         var contentRow = new Table();
@@ -686,18 +760,20 @@ public sealed class ArenaSetupScene : BaseScene
 
     private void LaunchFight()
     {
+        EntityId? rosterId = null;
+        if (_rosterCharacterSelect is not null && _rosterDropdownEntries.Count > 0)
+        {
+            var idx = _rosterCharacterSelect.GetSelectedIndex();
+            if (idx >= 0 && idx < _rosterDropdownEntries.Count)
+                rosterId = _rosterDropdownEntries[idx].Id;
+        }
+
         var config = new ArenaConfig(
             Seed: _seed,
             SeedMode: _seedMode,
             RoomSize: _roomSize,
-            PlayerSpeciesId: _playerSpeciesId,
-            PlayerStrength: _playerStrength,
-            PlayerDexterity: _playerDexterity,
-            PlayerMaxBloodVolume: _playerMaxBloodVolume,
-            PlayerStaminaMax: _playerStaminaMax,
-            PlayerWeaponArchetype: _playerWeaponArchetype,
-            PlayerWeaponMaterial: _playerWeaponMaterial,
-            PlayerArmour: BuildPlayerArmourConfig(),
+            PlayerLoadout: BuildPlayerLoadoutBlueprint(),
+            PlayerRosterCharacterId: rosterId,
             MonsterSpeciesId: _monsterSpeciesId,
             MonsterTier: _monsterTier,
             MonsterSpeed: _monsterSpeed,
@@ -714,5 +790,65 @@ public sealed class ArenaSetupScene : BaseScene
         );
 
         _onFight(config);
+    }
+
+    private PlayerLoadoutBlueprint BuildPlayerLoadoutBlueprint() =>
+        new(
+            SpeciesId: _playerSpeciesId,
+            Strength: _playerStrength,
+            Dexterity: _playerDexterity,
+            MaxBloodVolume: _playerMaxBloodVolume,
+            StaminaMax: _playerStaminaMax,
+            WeaponArchetypeDisplayName: _playerWeaponArchetype,
+            WeaponMaterialId: _playerWeaponMaterial,
+            Armour: BuildPlayerArmourConfig());
+
+    private void RefreshRosterCharacterDropdown()
+    {
+        if (_rosterCharacterSelect is null || _rosterController is null)
+            return;
+
+        _rosterDropdownEntries.Clear();
+        foreach (var c in _rosterController.Characters)
+        {
+            if (!string.Equals(c.SpeciesId, _rosterFilterSpeciesId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            _rosterDropdownEntries.Add((c.Name, c.Id));
+        }
+
+        if (_rosterDropdownEntries.Count == 0)
+            _rosterDropdownEntries.Add(("(none)", null));
+
+        _rosterCharacterSelect.SetItems(_rosterDropdownEntries.ConvertAll(e => e.Label).ToArray());
+        _rosterCharacterSelect.SetSelectedIndex(0);
+    }
+
+    private void StartCreateRosterCharacterFromPanel()
+    {
+        _ = CreateRosterCharacterFromPanelAsync();
+    }
+
+    private async Task CreateRosterCharacterFromPanelAsync()
+    {
+        if (_rosterController is null) return;
+
+        try
+        {
+            var blueprint = BuildPlayerLoadoutBlueprint();
+            var existing = _rosterController.Characters.Select(c => c.Name).ToList();
+            var name = TrainingCharacterNameGenerator.GenerateUnique(_playerSpeciesId, new System.Random(), existing);
+            var ok = await _rosterController.CreateCharacterFromLoadoutBlueprintAsync(
+                name,
+                blueprint,
+                _seed,
+                CharacterClass.Warrior,
+                startWithMaterials: false).ConfigureAwait(true);
+            if (ok)
+                RefreshRosterCharacterDropdown();
+        }
+        catch (Exception ex)
+        {
+            Debug.Error($"Create roster character failed: {ex.Message}");
+        }
     }
 }

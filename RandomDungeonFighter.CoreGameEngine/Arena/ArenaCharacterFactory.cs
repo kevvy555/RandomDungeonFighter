@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -52,59 +53,62 @@ public sealed class ArenaCharacterFactory
     /// </summary>
     public Character CreatePlayer(ArenaConfig config, EntityId characterId)
     {
-        var speciesDef = _speciesStore.GetSpecies(config.PlayerSpeciesId);
-        var rng = new Random(config.Seed);
+        var loadout = config.PlayerLoadout ?? new PlayerLoadoutBlueprint();
+        return CreatePlayer(loadout, config.Seed, characterId);
+    }
+
+    /// <summary>
+    /// Creates a player character from a neutral loadout blueprint (roster quick-create or arena temp fighter).
+    /// </summary>
+    public Character CreatePlayer(PlayerLoadoutBlueprint loadout, int seed, EntityId characterId)
+    {
+        var speciesDef = _speciesStore.GetSpecies(loadout.SpeciesId);
+        var rng = new Random(seed);
 
         var player = new Character
         {
             Id = characterId,
-            SpeciesId = config.PlayerSpeciesId,
+            SpeciesId = loadout.SpeciesId,
             Name = "Arena Fighter",
             Kind = CharacterKind.Player,
             BodyMaterialId = speciesDef.DefaultBodyMaterialId,
 
-            // Stats from config
-            Strength = config.PlayerStrength,
-            Dexterity = config.PlayerDexterity,
-            StaminaCurrent = config.PlayerStaminaMax,
-            StaminaMax = config.PlayerStaminaMax,
+            Strength = loadout.Strength,
+            Dexterity = loadout.Dexterity,
+            StaminaCurrent = loadout.StaminaMax,
+            StaminaMax = loadout.StaminaMax,
         };
 
-        // Generate body parts
         var bodySeed = rng.Next();
         Func<DefinitionId, double>? densityResolver = CreateDensityResolver();
         var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
         player.SetBodyParts(bodyParts);
         player.InitialiseHandSlots(speciesDef.HandCount);
 
-        // Override blood volume if specified
-        if (config.PlayerMaxBloodVolume > 0.0)
+        if (loadout.MaxBloodVolume > 0.0)
         {
             player.Blood = new BloodState
             {
-                TotalVolume = config.PlayerMaxBloodVolume,
-                CurrentVolume = config.PlayerMaxBloodVolume,
+                TotalVolume = loadout.MaxBloodVolume,
+                CurrentVolume = loadout.MaxBloodVolume,
                 Type = player.Blood.Type,
                 BloodColorPacked = player.Blood.BloodColorPacked
             };
         }
 
-        // Resolve surface hardness
         player.ResolveSurfaceHardness(_defs);
 
-        // Weapon
         GenerateAndEquipCatalogWeapon(
             player,
-            config.PlayerWeaponArchetype,
-            config.PlayerWeaponMaterial);
+            loadout.WeaponArchetypeDisplayName,
+            loadout.WeaponMaterialId);
 
-        // Armour
-        var playerArmour = config.PlayerArmour ?? ArenaArmourConfig.None;
+        var playerArmour = loadout.Armour ?? ArenaArmourConfig.None;
         GenerateAndEquipLayeredArmour(
             player,
             playerArmour,
             speciesDef,
-            config.Seed);
+            seed);
 
         return player;
     }

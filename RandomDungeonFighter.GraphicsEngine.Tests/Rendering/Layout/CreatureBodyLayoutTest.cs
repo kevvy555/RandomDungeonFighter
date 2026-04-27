@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Rendering.Layout;
@@ -66,5 +68,18 @@ public sealed class CreatureBodyLayoutTest
         Assert.That(toe0.RestOffset.Y, Is.GreaterThan(ft0.RestOffset.Y));
         Assert.That(ft0.RestOffset.Y, Is.GreaterThan(ll0.RestOffset.Y));
         Assert.That(ll0.RestOffset.Y, Is.GreaterThan(ul0.RestOffset.Y));
+    }
+
+    [Test]
+    public void ComputeLayout_OrcSpiderBody_DoesNotThrow_OnOrganDeferredLayout()
+    {
+        var speciesStore = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(speciesStore);
+        var speciesDef = speciesStore.GetSpecies("orc_spider");
+        var bodyGen = new SpeciesBodyGenerator();
+        Func<DefinitionId, double> density = _ => 1000.0;
+        var parts = bodyGen.Generate(speciesDef, seed: 4242, density);
+
+        Assert.That(() => _ = new CreatureBodyLayout().ComputeLayout(parts), Throws.Nothing);
     }
 }

@@ -206,11 +206,44 @@ namespace RandomDungeonFighter.GraphicsEngine
                 onFight: config => GoToArenaFight(config),
                 onCancel: GoToMainMenu,
                 definitionStore: _definitionStore,
-                derivedStatsService: _derivedStatsService);
+                derivedStatsService: _derivedStatsService,
+                characterStore: _characterStore,
+                characterService: _characterService,
+                speciesStore: _speciesStore);
         }
 
-        private void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)
+        private async void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)
         {
+            var characterBeforeArenaSession = _characterService.GetCurrentCharacter();
+            try
+            {
+                await _characterService.ItemStorage.LoadAsync().ConfigureAwait(true);
+                if (config.PlayerRosterCharacterId is { } rid)
+                {
+                    var rosterController = new CharacterSelectionController(
+                        _characterStore,
+                        _characterService,
+                        _definitionStore,
+                        _speciesStore);
+                    await rosterController.LoadCharactersAsync().ConfigureAwait(true);
+                    var found = rosterController.Characters.FirstOrDefault(c => c.Id == rid);
+                    if (found is null)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"GoToArenaFight: roster character {rid} not found");
+                        GoToArenaSetup();
+                        return;
+                    }
+
+                    _characterService.SetCurrentCharacterLocal(found);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"GoToArenaFight: failed to prepare roster character: {ex.Message}");
+                GoToArenaSetup();
+                return;
+            }
+
             var scene = DungeonGameScene.CreateForArena(
                 config,
                 _characterService,
@@ -218,7 +251,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _derivedStatsService,
                 _gameSettings,
                 onReturnToSetup: GoToArenaSetup,
-                onBackToMenu: GoToMainMenu);
+                onBackToMenu: GoToMainMenu,
+                characterBeforeArenaSession: characterBeforeArenaSession);
 
             Scene = scene;
         }

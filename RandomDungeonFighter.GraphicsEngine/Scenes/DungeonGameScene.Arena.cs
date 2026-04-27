@@ -2,8 +2,10 @@ using Microsoft.Xna.Framework;
 using Nez;
 using Nez.UI;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
@@ -41,8 +43,11 @@ public sealed partial class DungeonGameScene
     /// <summary>Monsters created for the arena fight.</summary>
     private List<MonsterInstance>? _arenaMonsters;
 
-    /// <summary>The real persisted character, saved/restored around arena mode.</summary>
-    private Character? _savedCharacterBeforeArena;
+    /// <summary>Character that was current before this arena session (restored when leaving to main menu).</summary>
+    private Character? _characterBeforeArenaSession;
+
+    /// <summary>True when the fight uses a roster character instead of a temporary arena fighter.</summary>
+    private bool _arenaUsesRosterCharacter;
 
     /// <summary>Action to return to the arena setup scene for reconfiguration.</summary>
     private Action? _onReturnToArenaSetup;
@@ -67,39 +72,50 @@ public sealed partial class DungeonGameScene
         IDerivedStatsService? derivedStatsService,
         GameSettings? audioSettings,
         Action onReturnToSetup,
-        Action onBackToMenu)
+        Action onBackToMenu,
+        Character? characterBeforeArenaSession)
     {
-        // 1. Build minimal GameSession (flat room, walls, single layer)
-        var tempCharacterId = CoreGameEngine.Items.Common.EntityId.New();
-        ArenaSessionBuilder.Build(config, tempCharacterId);
-
-        // 2. Build temp character + monsters
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
         var equipService = new CoreGameEngine.Physical.Equipment.EquipService();
-
-        // Use the shared item storage so weapons are visible to MonsterService and rendering
         var factory = new ArenaCharacterFactory(speciesStore, definitionStore, characterService.ItemStorage, equipService);
-        var arenaChar = factory.CreatePlayer(config, tempCharacterId);
+
+        Character arenaChar;
+        EntityId sessionCharacterId;
+
+        if (config.PlayerRosterCharacterId is { } rosterId)
+        {
+            var current = characterService.GetCurrentCharacter();
+            if (current is null || current.Id != rosterId)
+                throw new InvalidOperationException("Roster arena requires current character to match PlayerRosterCharacterId before CreateForArena.");
+
+            sessionCharacterId = rosterId;
+            ArenaSessionBuilder.Build(config, sessionCharacterId);
+            arenaChar = current;
+        }
+        else
+        {
+            sessionCharacterId = EntityId.New();
+            ArenaSessionBuilder.Build(config, sessionCharacterId);
+            arenaChar = factory.CreatePlayer(config, sessionCharacterId);
+            characterService.SetCurrentCharacterLocal(arenaChar);
+        }
 
         var (centerX, centerY) = ArenaSessionBuilder.GetRoomCenter(config.RoomSize);
         var roomRadius = ArenaSessionBuilder.GetRoomRadius(config.RoomSize);
         var monsters = factory.CreateMonsters(config, centerX, centerY, roomRadius);
 
-        // 3. Temporarily set the arena character as the "current" character
-        var savedChar = characterService.GetCurrentCharacter();
-        characterService.SetCurrentCharacterLocal(arenaChar);
+        var usesRoster = config.PlayerRosterCharacterId.HasValue;
 
-        // 4. Create the scene using the standard constructor
-        //    Wrap callbacks to restore character before scene transitions
         var wrappedBack = () =>
         {
-            characterService.SetCurrentCharacterLocal(savedChar);
+            characterService.SetCurrentCharacterLocal(characterBeforeArenaSession);
             onBackToMenu();
         };
         var wrappedSetup = () =>
         {
-            characterService.SetCurrentCharacterLocal(savedChar);
+            if (!usesRoster)
+                characterService.SetCurrentCharacterLocal(characterBeforeArenaSession);
             onReturnToSetup();
         };
 
@@ -111,12 +127,12 @@ public sealed partial class DungeonGameScene
             derivedStatsService,
             audioSettings: audioSettings);
 
-        // 5. Set arena state
         scene.IsArenaMode = true;
         scene._arenaConfig = config;
         scene._arenaCharacter = arenaChar;
         scene._arenaMonsters = monsters;
-        scene._savedCharacterBeforeArena = savedChar;
+        scene._characterBeforeArenaSession = characterBeforeArenaSession;
+        scene._arenaUsesRosterCharacter = usesRoster;
         scene._onReturnToArenaSetup = wrappedSetup;
 
         return scene;
@@ -267,6 +283,9 @@ public sealed partial class DungeonGameScene
             }
         }
 
+        if (_arenaUsesRosterCharacter && (_arenaOutcome == "VICTORY" || _arenaOutcome == "DEFEAT"))
+            Core.StartCoroutine(PersistRosterCharacterAfterArenaFightCoroutine());
+
         // Build overlay UI
         if (_hudStage is null) return;
 
@@ -343,12 +362,35 @@ public sealed partial class DungeonGameScene
     /// </summary>
     private void RestoreCharacterAndExit()
     {
-        // Restore the real character
-        if (_savedCharacterBeforeArena is not null)
-            _characterService.SetCurrentCharacterLocal(_savedCharacterBeforeArena);
+        if (_characterBeforeArenaSession is not null)
+            _characterService.SetCurrentCharacterLocal(_characterBeforeArenaSession);
 
         _combatLogger?.Stop();
         _arenaOverlayVisible = false;
+    }
+
+    private IEnumerator PersistRosterCharacterAfterArenaFightCoroutine()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            yield break;
+
+        PostCombatRosterNormalization.Apply(character);
+
+        var saveTask = _characterService.SaveCurrentCharacterAsync();
+        while (!saveTask.IsCompleted)
+            yield return null;
+
+        if (saveTask.IsFaulted)
+        {
+            CoreGameEngine.Debugging.DebugLog.Log(
+                $"[Arena] Failed to save roster character: {saveTask.Exception?.GetBaseException().Message}",
+                CoreGameEngine.Debugging.DebugLogSeverity.Warning);
+            yield break;
+        }
+
+        _characterService.ItemStorage.FlushToDisk();
+        _characterService.SetCurrentCharacter(character);
     }
 
     // ── Arena monster update (simplified, no dig state) ─────────────

@@ -1,3 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
@@ -27,9 +29,8 @@ public enum ArenaWeaponMode
 }
 
 /// <summary>
-/// Complete configuration for an arena fight — player setup, monster setup,
-/// room parameters, and seed control. Passed from <c>ArenaSetupScene</c> to
-/// <c>DungeonGameScene</c> in arena mode.
+/// Complete configuration for an arena fight — player loadout, monster setup,
+/// room parameters, seed control, and optional roster character binding.
 /// </summary>
 public sealed record ArenaConfig(
     // ── Fight Settings ──────────────────────────────────────────────
@@ -38,14 +39,10 @@ public sealed record ArenaConfig(
     int RoomSize = 20,
 
     // ── Player Setup ────────────────────────────────────────────────
-    string PlayerSpeciesId = "human",
-    double PlayerStrength = 10.0,
-    double PlayerDexterity = 10.0,
-    double PlayerMaxBloodVolume = 0.0,
-    double PlayerStaminaMax = 100.0,
-    string PlayerWeaponArchetype = "Short Sword",
-    string PlayerWeaponMaterial = "mat_iron",
-    ArenaArmourConfig? PlayerArmour = null,
+    /// <summary>When null, defaults to a standard human short-sword loadout.</summary>
+    PlayerLoadoutBlueprint? PlayerLoadout = null,
+    /// <summary>When set, the fight uses this persisted character instead of a temporary arena fighter.</summary>
+    EntityId? PlayerRosterCharacterId = null,
 
     // ── Monster Setup ───────────────────────────────────────────────
     string MonsterSpeciesId = "orc",
@@ -60,5 +57,4 @@ public sealed record ArenaConfig(
     ArenaWeaponMode MonsterWeaponMode = ArenaWeaponMode.Random,
     string MonsterWeaponArchetype = "Short Sword",
     string MonsterWeaponMaterial = "mat_iron",
-    ArenaArmourConfig? MonsterArmour = null
-);
+    ArenaArmourConfig? MonsterArmour = null);

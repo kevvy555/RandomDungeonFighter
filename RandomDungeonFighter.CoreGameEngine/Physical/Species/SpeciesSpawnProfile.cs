@@ -44,7 +44,7 @@ public sealed record SpeciesSpawnProfile(
     float SpeedTilesPerSecond = 3f,
 
     // ── Sprites ─────────────────────────────────────────────────────
-    /// <summary>Content path prefix for living body-part sprites (e.g. "Images/Monsters/Orc/Orc").</summary>
+    /// <summary>Content path prefix for legacy composite sprites (e.g. "Images/Creatures/Orc/Limbs/Orc" maps to OrcHeadAndShoulders).</summary>
     string SpritePrefix = "",
 
     /// <summary>Content path for the single dead/corpse sprite.</summary>

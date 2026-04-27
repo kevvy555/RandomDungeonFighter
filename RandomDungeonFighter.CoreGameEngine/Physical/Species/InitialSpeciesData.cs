@@ -253,8 +253,8 @@ public static class InitialSpeciesData
             BaseHealth:            80.0,
             HealthRegenPerSecond:  0.5f,
             SpeedTilesPerSecond:   2.5f,
-            SpritePrefix:          "Images/Monsters/Orc/Orc",
-            DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
+            SpritePrefix:          "Images/Creatures/Orc/Limbs/Orc",
+            DeadSpritePath:        "Images/Creatures/Orc/Limbs/DeadOrc",
             CollisionRadius:       0.4f);
     }
 
@@ -304,8 +304,8 @@ public static class InitialSpeciesData
             BaseHealth:            240.0,  // 80 × 3
             HealthRegenPerSecond:  1.0f,
             SpeedTilesPerSecond:   2.0f,
-            SpritePrefix:          "Images/Monsters/Orc/Orc",
-            DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
+            SpritePrefix:          "Images/Creatures/Orc/Limbs/Orc",
+            DeadSpritePath:        "Images/Creatures/Orc/Limbs/DeadOrc",
             CollisionRadius:       0.5f);  // fallback; overridden by body-derived radius
     }
 
@@ -355,8 +355,8 @@ public static class InitialSpeciesData
             BaseHealth:            140.0,
             HealthRegenPerSecond:  0.8f,
             SpeedTilesPerSecond:   3.0f,
-            SpritePrefix:          "Images/Monsters/Orc/Orc",
-            DeadSpritePath:        "Images/Monsters/Orc/DeadOrc",
+            SpritePrefix:          "Images/Creatures/Orc_Spider/Limbs/Orc",
+            DeadSpritePath:        "Images/Creatures/Orc_Spider/Limbs/DeadOrc",
             CollisionRadius:       0.5f);
     }
 

@@ -800,7 +800,11 @@ public sealed class CreatureBodyLayout
         float torsoW,
         List<LimbLayoutEntry> result)
     {
-        var layoutByPartId = result.ToDictionary(e => e.Part.ComponentId.Value);
+        // Same body part can appear more than once in result (e.g. mirrored placement passes);
+        // ToDictionary would throw — last entry wins for organ parent lookup.
+        var layoutByPartId = new Dictionary<Guid, LimbLayoutEntry>();
+        foreach (var e in result)
+            layoutByPartId[e.Part.ComponentId.Value] = e;
 
         foreach (var part in allParts)
         {

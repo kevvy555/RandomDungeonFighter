@@ -1,5 +1,6 @@
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -23,8 +24,7 @@ public sealed class ArenaCharacterFactoryTest
 
         var config = new ArenaConfig(
             Seed: 42,
-            PlayerSpeciesId: "human",
-            PlayerArmour: ArenaArmourConfig.FullPlate,
+            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.FullPlate),
             MonsterCount: 0);
 
         var player = factory.CreatePlayer(config, EntityId.New());

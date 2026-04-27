@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -9,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -67,21 +69,113 @@ public sealed class CharacterSelectionController
     }
 
     /// <summary>
-    /// Rebuilds each character's in-memory Inventory from persisted items
+    /// Rebuilds each character's in-memory inventory from persisted items
     /// that have a matching OwnerCharacterId.
     /// </summary>
     private void HydrateInventories()
     {
-        var itemStorage = _characterService.ItemStorage;
         foreach (var character in _characters)
-        {
-            var ownedItems = itemStorage.GetItemsForCharacter(character.Id);
-            foreach (var item in ownedItems)
-                character.AddOwnedItem(item.ItemId);
+            HydrateOwnedItemsForCharacter(character);
+    }
 
-            if (ownedItems.Count > 0)
-                System.Diagnostics.Debug.WriteLine($"Hydrated {ownedItems.Count} inventory items for {character.Name}");
+    /// <summary>
+    /// Adds <see cref="Character.OwnedItemIds"/> entries for every item in storage
+    /// owned by <paramref name="character"/>.
+    /// </summary>
+    public void HydrateOwnedItemsForCharacter(Character character)
+    {
+        if (character is null) throw new ArgumentNullException(nameof(character));
+
+        var itemStorage = _characterService.ItemStorage;
+        var ownedItems = itemStorage.GetItemsForCharacter(character.Id);
+        foreach (var item in ownedItems)
+            character.AddOwnedItem(item.ItemId);
+
+        if (ownedItems.Count > 0)
+            System.Diagnostics.Debug.WriteLine($"Hydrated {ownedItems.Count} inventory items for {character.Name}");
+    }
+
+    /// <summary>
+    /// Creates a roster character from a combat loadout blueprint (same persistence path as <see cref="CreateCharacterAsync"/>).
+    /// </summary>
+    public async Task<bool> CreateCharacterFromLoadoutBlueprintAsync(
+        string name,
+        PlayerLoadoutBlueprint blueprint,
+        int seed,
+        CharacterClass charClass = CharacterClass.Warrior,
+        bool startWithMaterials = false)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            System.Diagnostics.Debug.WriteLine("CreateCharacterFromLoadoutBlueprintAsync: name is empty");
+            return false;
         }
+
+        var rng = new Random();
+        var maxHealth = rng.Next(800, 1001);
+        var newId = EntityId.New();
+        var equipService = new EquipService();
+        var factory = new ArenaCharacterFactory(_speciesStore, _definitionStore, _characterService.ItemStorage, equipService);
+        var newChar = factory.CreatePlayer(blueprint, seed, newId);
+
+        newChar.Name = name.Trim();
+        newChar.Class = charClass;
+        newChar.Race = SpeciesIdToCharacterRace(blueprint.SpeciesId);
+        newChar.MaxHealth = maxHealth;
+        newChar.Health = maxHealth;
+
+        _characters.Add(newChar);
+        System.Diagnostics.Debug.WriteLine($"Created character from blueprint: {newChar.Name}");
+
+        try
+        {
+            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
+            await _characterStore.SaveAsync(doc);
+            System.Diagnostics.Debug.WriteLine("Character saved");
+
+            SelectCharacter(_characters.Count - 1);
+
+            if (_selectedCharacter is not null)
+                _characterService.SetCurrentCharacterLocal(_selectedCharacter);
+
+            if (startWithMaterials)
+                SeedStartingMaterials();
+            SeedStartingWeapon();
+
+            var updatedDoc = new CharactersDocument
+            {
+                CurrentCharacterId = _selectedCharacter?.Id.Value,
+                Characters = _characters.Select(c => c.ToDto()).ToList()
+            };
+            await _characterStore.SaveAsync(updatedDoc);
+            System.Diagnostics.Debug.WriteLine("Character saved with starting materials and weapon");
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving blueprint character: {ex.Message}");
+            _characters.RemoveAt(_characters.Count - 1);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Maps persisted species id to a <see cref="CharacterRace"/> for DTO compatibility when species has no enum value.
+    /// </summary>
+    public static CharacterRace SpeciesIdToCharacterRace(string speciesId)
+    {
+        if (string.IsNullOrWhiteSpace(speciesId))
+            return CharacterRace.Human;
+
+        if (speciesId.Equals(InitialSpeciesData.Human.Id, StringComparison.OrdinalIgnoreCase))
+            return CharacterRace.Human;
+        if (speciesId.Equals(InitialSpeciesData.Elf.Id, StringComparison.OrdinalIgnoreCase))
+            return CharacterRace.Elf;
+        if (speciesId.Equals(InitialSpeciesData.Dwarf.Id, StringComparison.OrdinalIgnoreCase))
+            return CharacterRace.Dwarf;
+
+        return CharacterRace.Human;
     }
 
     public CharacterDraft CreateNewCharacter()
