@@ -19,6 +19,7 @@ public static class WeaponMaterialCandidates
     {
         return defs.GetAllMaterials()
             .Where(m => m.Category == MaterialCategory.RefinedMetal)
+            .Where(m => m.StructuralSwatchSprites is { Count: > 0 })
             .Select(m => m.Id)
             .OrderBy(id => id.Value, System.StringComparer.Ordinal)
             .ToList();

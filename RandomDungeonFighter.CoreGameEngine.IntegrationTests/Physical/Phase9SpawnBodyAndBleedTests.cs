@@ -63,6 +63,7 @@ file sealed class MinimalDefinitionStore : IDefinitionStore
     public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
     public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
     public IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
     public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessingRecipeDef>();
     public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new NotImplementedException();
     public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessType>();

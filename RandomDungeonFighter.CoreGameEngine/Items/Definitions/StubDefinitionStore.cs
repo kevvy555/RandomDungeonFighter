@@ -249,6 +249,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             return _materialService.GetAllMaterials();
         }
 
+        public IReadOnlyList<PartDef> GetAllParts()
+        {
+            return _partDefs.Values.ToList();
+        }
+
         private static MaterialDef CreateDefaultMaterial()
         {
             // Placeholder material for parts without materials assigned

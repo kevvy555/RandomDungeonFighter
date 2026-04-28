@@ -529,6 +529,7 @@ file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
     public bool TryGetProcessingRecipe(DefinitionId id, out Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
     public bool TryGetProcessingStation(DefinitionId id, out Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
     public System.Collections.Generic.IReadOnlyList<Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<Items.Definitions.MaterialDef>();
+    public System.Collections.Generic.IReadOnlyList<Items.Definitions.PartDef> GetAllParts() => Array.Empty<Items.Definitions.PartDef>();
     public System.Collections.Generic.IEnumerable<Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Definitions.ProcessingRecipeDef>();
     public Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, Items.Processing.Enums.ProcessType processType) => throw new NotImplementedException();
     public System.Collections.Generic.IEnumerable<Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Enums.ProcessType>();

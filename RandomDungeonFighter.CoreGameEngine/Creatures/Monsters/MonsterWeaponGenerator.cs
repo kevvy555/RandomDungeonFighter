@@ -26,6 +26,8 @@ public sealed class MonsterWeaponGenerator
     private readonly ItemStorageService _itemStorage;
     private readonly Random _rng;
     private readonly IReadOnlyList<DefinitionId> _weaponMaterialCandidates;
+    private readonly IReadOnlyList<DefinitionId> _structuralPartCandidates;
+    private readonly IReadOnlyList<DefinitionId> _finishingPartCandidates;
 
     /// <param name="weaponMaterialCandidates">
     /// Materials to pick from (e.g. from <see cref="WeaponMaterialCandidates"/>).
@@ -35,11 +37,15 @@ public sealed class MonsterWeaponGenerator
         IDefinitionStore defs,
         ItemStorageService itemStorage,
         int seed,
+        IReadOnlyList<DefinitionId> structuralPartCandidates,
+        IReadOnlyList<DefinitionId> finishingPartCandidates,
         IReadOnlyList<DefinitionId> weaponMaterialCandidates)
     {
         _defs = defs;
         _itemStorage = itemStorage;
         _rng = new Random(seed);
+        _structuralPartCandidates = structuralPartCandidates ?? Array.Empty<DefinitionId>();
+        _finishingPartCandidates = finishingPartCandidates ?? Array.Empty<DefinitionId>();
         _weaponMaterialCandidates = weaponMaterialCandidates ?? Array.Empty<DefinitionId>();
     }
 
@@ -64,15 +70,16 @@ public sealed class MonsterWeaponGenerator
     /// </summary>
     private ItemInstance? GenerateWeapon(EntityId ownerId)
     {
-        if (_weaponMaterialCandidates.Count == 0)
+        if (_weaponMaterialCandidates.Count == 0 ||
+            _structuralPartCandidates.Count == 0 ||
+            _finishingPartCandidates.Count == 0)
             return null;
 
         var materialId = PickMaterial();
         if (materialId is null)
             return null;
 
-        var structId = WeaponPartPools.StructuralPartIds[_rng.Next(WeaponPartPools.StructuralPartIds.Count)];
-        var structDefId = new DefinitionId(structId);
+        var structDefId = _structuralPartCandidates[_rng.Next(_structuralPartCandidates.Count)];
 
         if (!_defs.TryGetPart(structDefId, out var structDef))
             return null;
@@ -89,16 +96,14 @@ public sealed class MonsterWeaponGenerator
 
         var dualHead = majorAnchors.Count >= 2 && _rng.NextDouble() < DualHeadChance;
 
-        var finishId1 = WeaponPartPools.FinishingPartIds[_rng.Next(WeaponPartPools.FinishingPartIds.Count)];
-        var finishDefId1 = new DefinitionId(finishId1);
+        var finishDefId1 = _finishingPartCandidates[_rng.Next(_finishingPartCandidates.Count)];
         if (!_defs.TryGetPart(finishDefId1, out _))
             return null;
 
         DefinitionId? finishDefId2 = null;
         if (dualHead)
         {
-            var finishId2 = WeaponPartPools.FinishingPartIds[_rng.Next(WeaponPartPools.FinishingPartIds.Count)];
-            finishDefId2 = new DefinitionId(finishId2);
+            finishDefId2 = _finishingPartCandidates[_rng.Next(_finishingPartCandidates.Count)];
             if (!_defs.TryGetPart(finishDefId2.Value, out _))
                 dualHead = false;
         }

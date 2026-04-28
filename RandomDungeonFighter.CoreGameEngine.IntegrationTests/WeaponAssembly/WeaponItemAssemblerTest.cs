@@ -10,12 +10,20 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.WeaponAssembly;
 
 [TestFixture]
 public sealed class WeaponItemAssemblerTest
 {
+    private static readonly DefinitionId StructHandle = new("struct_handle");
+    private static readonly DefinitionId StructPoleLong = new("struct_pole_long");
+    private static readonly DefinitionId FinishBladeShort = new("finish_blade_short");
+    private static readonly DefinitionId FinishAxeHead = new("finish_axe_head");
+    private static readonly DefinitionId FinishSpearPoint = new("finish_spear_point");
+
     private static StubDefinitionStore CreateStubDefinitions()
     {
         var dir = Path.Combine(Path.GetTempPath(), "rdf-weapon-asm-" + System.Guid.NewGuid().ToString("N"));
@@ -36,8 +44,8 @@ public sealed class WeaponItemAssemblerTest
         var ok = WeaponItemAssembler.TryBuildSingleHead(
             defs,
             owner,
-            new DefinitionId(WeaponPartPools.StructHandle),
-            new DefinitionId(WeaponPartPools.FinishBladeShort),
+            StructHandle,
+            FinishBladeShort,
             mat,
             mq: 60,
             aq: 50,
@@ -65,9 +73,9 @@ public sealed class WeaponItemAssemblerTest
         var ok = WeaponItemAssembler.TryBuildDualHead(
             defs,
             owner,
-            new DefinitionId(WeaponPartPools.StructPoleLong),
-            new DefinitionId(WeaponPartPools.FinishAxeHead),
-            new DefinitionId(WeaponPartPools.FinishSpearPoint),
+            StructPoleLong,
+            FinishAxeHead,
+            FinishSpearPoint,
             mat,
             mq: 55,
             aq: 50,
@@ -90,7 +98,7 @@ public sealed class WeaponItemAssemblerTest
             defs,
             owner,
             new DefinitionId("armour_chestplate"),
-            new DefinitionId(WeaponPartPools.FinishBladeShort),
+            FinishBladeShort,
             new DefinitionId("mat_iron"),
             mq: 60,
             aq: 50,
@@ -112,6 +120,64 @@ public sealed class WeaponItemAssemblerTest
     }
 
     [Test]
+    public void WeaponMaterialCandidates_FromDefinitionStore_RequiresStructuralSwatch()
+    {
+        var defs = new CandidateOnlyDefinitionStore(System.Array.Empty<PartDef>());
+        var ids = WeaponMaterialCandidates.FromDefinitionStore(defs);
+        Assert.That(ids.Any(i => i.Value == "mat_iron"), Is.True);
+        Assert.That(ids.Any(i => i.Value == "mat_nosprite"), Is.False);
+    }
+
+    [Test]
+    public void WeaponPartCandidates_FromDefinitionStore_UsesAssemblyRoles()
+    {
+        var defs = CreateStubDefinitions();
+        var candidates = WeaponPartCandidates.FromDefinitionStore(defs);
+
+        Assert.That(candidates.StructuralWeaponFrames, Is.Not.Empty);
+        Assert.That(candidates.FinishingWeaponStriking, Is.Not.Empty);
+        Assert.That(candidates.StructuralWeaponFrames.Any(i => i.Value == "struct_handle"), Is.True);
+        Assert.That(candidates.StructuralWeaponFrames.Any(i => i.Value == "armour_helmet"), Is.False);
+        Assert.That(candidates.FinishingWeaponStriking.Any(i => i.Value == "finish_blade_short"), Is.True);
+    }
+
+    [Test]
+    public void WeaponPartCandidates_FromDefinitionStore_ExcludesLegacyUnspecifiedRoles()
+    {
+        var legacyStruct = new PartDef(
+            Id: new DefinitionId("struct_handle"),
+            DisplayName: "Handle",
+            Category: PartCategory.Structural,
+            DefaultWidth: 0.03,
+            DefaultHeight: 0.25,
+            DefaultDepth: 0.03,
+            Anchors: new[] { new AnchorDef("major_0", AnchorKind.Major, false, 1) },
+            Effects: System.Array.Empty<EffectBinding>(),
+            DefaultSprite: null,
+            AllowedMaterialCategories: null,
+            StructuralAssemblyRole: StructuralAssemblyRole.Unspecified);
+
+        var legacyFinish = new PartDef(
+            Id: new DefinitionId("finish_blade_short"),
+            DisplayName: "Short Blade",
+            Category: PartCategory.Finishing,
+            DefaultWidth: 0.03,
+            DefaultHeight: 0.25,
+            DefaultDepth: 0.03,
+            Anchors: new[] { new AnchorDef("major_0", AnchorKind.Major, false, 1) },
+            Effects: System.Array.Empty<EffectBinding>(),
+            DefaultSprite: null,
+            AllowedMaterialCategories: null,
+            FinishingAssemblyRole: FinishingAssemblyRole.Unspecified);
+
+        var defs = new CandidateOnlyDefinitionStore(new[] { legacyStruct, legacyFinish });
+        var candidates = WeaponPartCandidates.FromDefinitionStore(defs);
+
+        Assert.That(candidates.StructuralWeaponFrames.Any(i => i.Value == "struct_handle"), Is.False);
+        Assert.That(candidates.FinishingWeaponStriking.Any(i => i.Value == "finish_blade_short"), Is.False);
+    }
+
+    [Test]
     public void DefaultWeaponCatalog_BuildShortSword_MatchesAssemblerTopology()
     {
         var defs = CreateStubDefinitions();
@@ -122,8 +188,8 @@ public sealed class WeaponItemAssemblerTest
         var asmOk = WeaponItemAssembler.TryBuildSingleHead(
             defs,
             owner,
-            new DefinitionId(WeaponPartPools.StructHandle),
-            new DefinitionId(WeaponPartPools.FinishBladeShort),
+            StructHandle,
+            FinishBladeShort,
             mat,
             mq: 60,
             aq: 50,
@@ -142,7 +208,14 @@ public sealed class WeaponItemAssemblerTest
         var defs = CreateStubDefinitions();
         var storage = new ItemStorageService();
         var monster = new MonsterInstance { Id = EntityId.New() };
-        var gen = new MonsterWeaponGenerator(defs, storage, seed: 42, weaponMaterialCandidates: new List<DefinitionId>());
+        var partCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
+        var gen = new MonsterWeaponGenerator(
+            defs,
+            storage,
+            seed: 42,
+            partCandidates.StructuralWeaponFrames,
+            partCandidates.FinishingWeaponStriking,
+            weaponMaterialCandidates: new List<DefinitionId>());
         gen.GenerateAndEquip(monster);
         Assert.That(storage.GetItemsForCharacter(monster.Id), Is.Empty);
     }
@@ -153,14 +226,64 @@ public sealed class WeaponItemAssemblerTest
         var defs = CreateStubDefinitions();
         var storage = new ItemStorageService();
         var monster = new MonsterInstance { Id = EntityId.New() };
-        var candidates = WeaponMaterialCandidates.FromDefinitionStore(defs);
-        var gen = new MonsterWeaponGenerator(defs, storage, seed: 12345, candidates);
+        var partCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
+        var materialCandidates = WeaponMaterialCandidates.FromDefinitionStore(defs);
+        var gen = new MonsterWeaponGenerator(
+            defs,
+            storage,
+            seed: 12345,
+            partCandidates.StructuralWeaponFrames,
+            partCandidates.FinishingWeaponStriking,
+            materialCandidates);
         gen.GenerateAndEquip(monster);
 
         var items = storage.GetItemsForCharacter(monster.Id).ToList();
         Assert.That(items, Is.Not.Empty);
         var weapon = items[0];
         var rootMat = weapon.Parts[weapon.RootPartId].MaterialId;
-        Assert.That(candidates.Any(c => c == rootMat), Is.True);
+        Assert.That(materialCandidates.Any(c => c == rootMat), Is.True);
+    }
+
+    private sealed class CandidateOnlyDefinitionStore : IDefinitionStore
+    {
+        private readonly IReadOnlyList<PartDef> _parts;
+
+        public CandidateOnlyDefinitionStore(IReadOnlyList<PartDef> parts)
+        {
+            _parts = parts;
+        }
+
+        public DefinitionVersion DefinitionVersion => new("test");
+        public HardLimitsDef Limits => DefaultHardLimits.Create();
+        public MaterialDef GetMaterial(DefinitionId id) => throw new System.NotImplementedException();
+        public PartDef GetPart(DefinitionId id) => throw new System.NotImplementedException();
+        public EffectDef GetEffect(DefinitionId id) => throw new System.NotImplementedException();
+        public SkillDef GetSkill(DefinitionId id) => throw new System.NotImplementedException();
+        public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new System.NotImplementedException();
+        public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new System.NotImplementedException();
+        public bool TryGetMaterial(DefinitionId id, out MaterialDef material) { material = default!; return false; }
+        public bool TryGetPart(DefinitionId id, out PartDef part) { part = default!; return false; }
+        public bool TryGetEffect(DefinitionId id, out EffectDef effect) { effect = default!; return false; }
+        public bool TryGetSkill(DefinitionId id, out SkillDef skill) { skill = default!; return false; }
+        public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
+        public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
+        public IReadOnlyList<MaterialDef> GetAllMaterials() => new[]
+        {
+            new MaterialDef(
+                Id: new DefinitionId("mat_nosprite"),
+                DisplayName: "NoSprite Metal",
+                Category: MaterialCategory.RefinedMetal,
+                BaseProps: new MaterialProps(7.0, 1.0, 1.0, 1.0, 0, 0, 1.0, 0)),
+            new MaterialDef(
+                Id: new DefinitionId("mat_iron"),
+                DisplayName: "Iron",
+                Category: MaterialCategory.RefinedMetal,
+                BaseProps: new MaterialProps(7.8, 1.0, 1.0, 1.0, 0, 0, 1.0, 0),
+                StructuralSwatchSprites: new[] { new SpriteRef("Images/Items/Parts/Structural/Iron") })
+        };
+        public IReadOnlyList<PartDef> GetAllParts() => _parts;
+        public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => System.Linq.Enumerable.Empty<ProcessingRecipeDef>();
+        public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new System.NotImplementedException();
+        public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => System.Linq.Enumerable.Empty<ProcessType>();
     }
 }

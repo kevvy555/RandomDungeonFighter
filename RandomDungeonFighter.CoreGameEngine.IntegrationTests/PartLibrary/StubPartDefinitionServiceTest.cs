@@ -30,6 +30,14 @@ public sealed class StubPartDefinitionServiceTest
         Assert.That(
             helmet.GetProperty("SpriteAssetPath").GetString(),
             Is.EqualTo("Images/Items/Parts/Structural/Iron"));
-    }
+        Assert.That(
+            helmet.GetProperty("StructuralAssemblyRole").GetString(),
+            Is.EqualTo("WearableArmour"));
 
+        var shortBlade = parts.EnumerateArray().First(p =>
+            p.GetProperty("Id").GetString() == "finish_blade_short");
+        Assert.That(
+            shortBlade.GetProperty("FinishingAssemblyRole").GetString(),
+            Is.EqualTo("WeaponStriking"));
+    }
 }

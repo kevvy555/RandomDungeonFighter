@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items;
 
@@ -22,72 +22,81 @@ public static class DefaultWeaponCatalog
     private const int DefaultAQ = 50;
 
     private static readonly DefinitionId DefaultMaterial = new("mat_iron");
+    private const string StructPoleShort = "struct_pole_short";
+    private const string StructPoleLong = "struct_pole_long";
+    private const string StructHandle = "struct_handle";
+    private const string FinishBladeShort = "finish_blade_short";
+    private const string FinishBladeLong = "finish_blade_long";
+    private const string FinishAxeHead = "finish_axe_head";
+    private const string FinishSpearPoint = "finish_spear_point";
+    private const string FinishHammerHead = "finish_hammer_head";
+    private const string FinishMaceHead = "finish_mace_head";
 
     // ── Weapon archetypes ──────────────────────────────────────────────
 
     /// <summary>Short sword: Handle + Short Blade (Slashing, short range).</summary>
     public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishBladeShort);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishBladeShort);
 
     /// <summary>Short sword with material override.</summary>
     public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishBladeShort, materialId);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishBladeShort, materialId);
 
     /// <summary>Long sword: Short Pole + Long Blade (Slashing, medium range).</summary>
     public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishBladeLong);
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishBladeLong);
 
     /// <summary>Long sword with material override.</summary>
     public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishBladeLong, materialId);
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishBladeLong, materialId);
 
     /// <summary>Axe: Handle + Axe Head (Slashing, short range).</summary>
     public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishAxeHead);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishAxeHead);
 
     /// <summary>Axe with material override.</summary>
     public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishAxeHead, materialId);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishAxeHead, materialId);
 
     /// <summary>Spear: Long Pole + Spear Point (Piercing, long range).</summary>
     public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishSpearPoint);
+        => BuildWeapon(defs, ownerId, StructPoleLong, FinishSpearPoint);
 
     /// <summary>Spear with material override.</summary>
     public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishSpearPoint, materialId);
+        => BuildWeapon(defs, ownerId, StructPoleLong, FinishSpearPoint, materialId);
 
     /// <summary>Hammer: Handle + Hammer Head (Blunt, short range).</summary>
     public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishHammerHead);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishHammerHead);
 
     /// <summary>Hammer with material override.</summary>
     public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishHammerHead, materialId);
+        => BuildWeapon(defs, ownerId, StructHandle, FinishHammerHead, materialId);
 
     /// <summary>Mace: Short Pole + Mace Head (Blunt, medium range).</summary>
     public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishMaceHead);
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishMaceHead);
 
     /// <summary>Mace with material override.</summary>
     public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishMaceHead, materialId);
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishMaceHead, materialId);
 
     /// <summary>Halberd: Long Pole + Axe Head &amp; Spear Point (dual-head, long range).</summary>
     public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId)
-        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishAxeHead, WeaponPartPools.FinishSpearPoint);
+        => BuildDualHeadWeapon(defs, ownerId, StructPoleLong, FinishAxeHead, FinishSpearPoint);
 
     /// <summary>Halberd with material override.</summary>
     public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishAxeHead, WeaponPartPools.FinishSpearPoint, materialId);
+        => BuildDualHeadWeapon(defs, ownerId, StructPoleLong, FinishAxeHead, FinishSpearPoint, materialId);
 
     /// <summary>War Hammer: Short Pole + Hammer Head &amp; Mace Head (dual-head Blunt).</summary>
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId)
-        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishHammerHead, WeaponPartPools.FinishMaceHead);
+        => BuildDualHeadWeapon(defs, ownerId, StructPoleShort, FinishHammerHead, FinishMaceHead);
 
     /// <summary>War Hammer with material override.</summary>
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishHammerHead, WeaponPartPools.FinishMaceHead, materialId);
+        => BuildDualHeadWeapon(defs, ownerId, StructPoleShort, FinishHammerHead, FinishMaceHead, materialId);
 
     // ── Default starter weapon ──────────────────────────────────────────
 

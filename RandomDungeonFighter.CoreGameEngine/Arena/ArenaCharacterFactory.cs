@@ -309,10 +309,13 @@ public sealed class ArenaCharacterFactory
             }
             else
             {
+                var weaponPartCandidates = WeaponPartCandidates.FromDefinitionStore(_defs);
                 var weaponGen = new MonsterWeaponGenerator(
                     _defs,
                     _itemStorage,
                     config.Seed + i + 2000,
+                    weaponPartCandidates.StructuralWeaponFrames,
+                    weaponPartCandidates.FinishingWeaponStriking,
                     WeaponMaterialCandidates.FromDefinitionStore(_defs));
                 weaponGen.GenerateAndEquip(monster);
             }

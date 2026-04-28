@@ -16,6 +16,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         IReadOnlyList<AnchorAuthoringDef> Anchors,
         SpriteRef? DefaultSprite,
         IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
+        StructuralAssemblyRole StructuralAssemblyRole = StructuralAssemblyRole.Unspecified,
+        FinishingAssemblyRole FinishingAssemblyRole = FinishingAssemblyRole.Unspecified,
         WeaponType CombatDamageType = WeaponType.Blunt,
         double ContactWeight = 0.2,
         double Thickness = 0.0)
@@ -48,6 +50,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Effects: Array.Empty<EffectBinding>(),
                 DefaultSprite: DefaultSprite,
                 AllowedMaterialCategories: AllowedMaterialCategories,
+                StructuralAssemblyRole: StructuralAssemblyRole,
+                FinishingAssemblyRole: FinishingAssemblyRole,
                 CombatDamageType: CombatDamageType,
                 ContactWeight: ContactWeight,
                 Thickness: Thickness);

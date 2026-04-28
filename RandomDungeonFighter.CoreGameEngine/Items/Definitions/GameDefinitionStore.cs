@@ -130,6 +130,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         public IReadOnlyList<MaterialDef> GetAllMaterials()
             => _materials.Values.ToList();
 
+        public IReadOnlyList<PartDef> GetAllParts()
+            => _partDefs.Values.ToList();
+
         public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId)
             => _recipes.Values.Where(r => r.InputMaterialId == materialId);
 

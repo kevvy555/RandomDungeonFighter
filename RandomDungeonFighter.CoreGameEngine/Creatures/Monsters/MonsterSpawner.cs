@@ -41,8 +41,16 @@ public sealed class MonsterSpawner
         _speciesStore = speciesStore;
         _defs = defs;
         _rng = new Random(seed);
+        var weaponPartCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
+        var weaponMaterialCandidates = WeaponMaterialCandidates.FromDefinitionStore(defs);
         _weaponGen = itemStorage is not null
-            ? new MonsterWeaponGenerator(defs, itemStorage, seed, WeaponMaterialCandidates.FromDefinitionStore(defs))
+            ? new MonsterWeaponGenerator(
+                defs,
+                itemStorage,
+                seed,
+                weaponPartCandidates.StructuralWeaponFrames,
+                weaponPartCandidates.FinishingWeaponStriking,
+                weaponMaterialCandidates)
             : null;
         _armourGen = itemStorage is not null && equipService is not null
             ? new MonsterArmourGenerator(defs, itemStorage, equipService, seed)

@@ -30,6 +30,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         IReadOnlyList<MaterialDef> GetAllMaterials();
 
         /// <summary>
+        /// Gets all registered part definitions.
+        /// </summary>
+        IReadOnlyList<PartDef> GetAllParts();
+
+        /// <summary>
         /// Gets all recipes that can process the specified material.
         /// </summary>
         IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId);

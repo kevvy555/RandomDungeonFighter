@@ -18,6 +18,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public double DefaultDepth { get; set; } = 1.0;
         public string? SpriteAssetPath { get; set; }
         public List<string>? AllowedMaterialCategories { get; set; }
+        public string StructuralAssemblyRole { get; set; } = "Unspecified";
+        public string FinishingAssemblyRole { get; set; } = "Unspecified";
         public List<AnchorDefinitionDto> Anchors { get; set; } = new();
         public string CombatDamageType { get; set; } = "Blunt";
         public double ContactWeight { get; set; } = 0.2;

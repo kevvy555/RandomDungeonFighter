@@ -6,6 +6,32 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
 
     public enum PartCategory { Structural, Finishing, Augment }
 
+    /// <summary>
+    /// Semantic assembly role for structural parts.
+    /// Lets data define whether a structural part is a weapon frame,
+    /// armour shell, or a generic/furniture structure.
+    /// </summary>
+    public enum StructuralAssemblyRole
+    {
+        Unspecified,
+        WeaponFrame,
+        WearableArmour,
+        FurnitureFrame,
+        GeneralFrame
+    }
+
+    /// <summary>
+    /// Semantic assembly role for finishing parts.
+    /// Distinguishes weapon striking heads from decorative or generic finishing.
+    /// </summary>
+    public enum FinishingAssemblyRole
+    {
+        Unspecified,
+        WeaponStriking,
+        SurfaceOrnament,
+        GeneralFinishing
+    }
+
     public enum ItemLifecycleState
     {
         Draft,

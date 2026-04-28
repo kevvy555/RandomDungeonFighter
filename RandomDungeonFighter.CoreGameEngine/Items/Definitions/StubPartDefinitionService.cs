@@ -79,7 +79,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         /// <summary>
         /// Detects stale/migrated JSON where finishing parts were saved with a null
         /// CombatDamageType (which <see cref="PartLibraryStorage"/> silently maps to Blunt).
-        /// Blade and spear-point finishing parts must never be Blunt — if any of the known
+        /// Blade and spear-point finishing parts must never be Blunt ÔÇö if any of the known
         /// blade/piercing IDs resolve to Blunt the JSON was written by an old schema and
         /// must be re-seeded from the hardcoded defaults.
         /// </summary>
@@ -160,6 +160,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
 
             _parts.Add(CreateDefaultPart(
@@ -172,6 +174,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 2,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
 
             _parts.Add(CreateDefaultPart(
@@ -184,6 +188,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.25,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
 
             // Finishing parts
@@ -197,6 +203,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 2,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade2")));
 
             _parts.Add(CreateDefaultPart(
@@ -209,6 +217,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 3,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade6")));
 
             _parts.Add(CreateDefaultPart(
@@ -221,6 +231,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead")));
 
             _parts.Add(CreateDefaultPart(
@@ -233,6 +245,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Piercing,
                 contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2")));
 
             _parts.Add(CreateDefaultPart(
@@ -245,6 +259,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead2")));
 
             _parts.Add(CreateDefaultPart(
@@ -257,6 +273,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
 
             // Augment parts (each needs at least 1 augment anchor as its attach point)
@@ -268,6 +286,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 8,
                 majorAnchors: 0,
                 augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Augment/BlueGem")));
 
             _parts.Add(CreateDefaultPart(
@@ -278,6 +298,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 15,
                 majorAnchors: 0,
                 augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Augment/RedGem")));
 
             _parts.Add(CreateDefaultPart(
@@ -288,6 +310,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 height: 10,
                 majorAnchors: 0,
                 augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Augment/Rune1")));
 
             // Armour structural parts (single-part items worn on body parts)
@@ -301,6 +325,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.45,
                 thickness: 4.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Steel")));
 
             _parts.Add(CreateDefaultPart(
@@ -313,6 +339,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.33,
                 thickness: 3.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Iron")));
 
             _parts.Add(CreateDefaultPart(
@@ -325,6 +353,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Bronze")));
 
             _parts.Add(CreateDefaultPart(
@@ -337,6 +367,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Iron")));
 
             _parts.Add(CreateDefaultPart(
@@ -349,6 +381,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.21,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Tin")));
 
             _parts.Add(CreateDefaultPart(
@@ -361,6 +395,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.40,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
 
             // Cloth / leather armour (layer-specific parts; MGCB Structural/Cloth or Leather)
@@ -374,6 +410,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.45,
                 thickness: 4.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_helmet",
@@ -385,6 +423,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.33,
                 thickness: 3.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_pauldron",
@@ -396,6 +436,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_gauntlet",
@@ -407,6 +449,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_greave",
@@ -418,6 +462,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.21,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_boot",
@@ -429,6 +475,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.40,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_mantle",
@@ -440,6 +488,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.15,
                 thickness: 1.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_greave_lower",
@@ -451,6 +501,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.19,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_hand_wrap",
@@ -462,6 +514,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.12,
                 thickness: 1.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_cloth_finger_wrap",
@@ -473,6 +527,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.05,
                 thickness: 0.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
 
             _parts.Add(CreateDefaultPart(
@@ -485,6 +541,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.45,
                 thickness: 4.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_helmet",
@@ -496,6 +554,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 1,
                 depth: 0.33,
                 thickness: 3.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_pauldron",
@@ -507,6 +567,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_gauntlet",
@@ -518,6 +580,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.18,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_greave",
@@ -529,6 +593,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.21,
                 thickness: 2.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_boot",
@@ -540,6 +606,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.40,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_mantle",
@@ -551,6 +619,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.15,
                 thickness: 1.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_greave_lower",
@@ -562,6 +632,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.19,
                 thickness: 2.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_hand_wrap",
@@ -573,6 +645,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.12,
                 thickness: 1.0,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
                 id: "armour_leather_finger_wrap",
@@ -584,6 +658,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 augmentAnchors: 0,
                 depth: 0.05,
                 thickness: 0.5,
+                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
         }
 
@@ -602,6 +678,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             double height,
             int majorAnchors,
             int augmentAnchors,
+            StructuralAssemblyRole structuralAssemblyRole,
+            FinishingAssemblyRole finishingAssemblyRole,
             double depth = 1.0,
             WeaponType combatDamageType = WeaponType.Blunt,
             double contactWeight = 0.2,
@@ -656,6 +734,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Anchors: anchors,
                 DefaultSprite: defaultSprite,
                 AllowedMaterialCategories: allowedCategories,
+                StructuralAssemblyRole: structuralAssemblyRole,
+                FinishingAssemblyRole: finishingAssemblyRole,
                 CombatDamageType: combatDamageType,
                 ContactWeight: contactWeight,
                 Thickness: thickness);

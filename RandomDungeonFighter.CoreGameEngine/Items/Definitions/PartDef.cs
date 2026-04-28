@@ -18,6 +18,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         IReadOnlyList<EffectBinding> Effects,
         SpriteRef? DefaultSprite,
         IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
+        StructuralAssemblyRole StructuralAssemblyRole = StructuralAssemblyRole.Unspecified,
+        FinishingAssemblyRole FinishingAssemblyRole = FinishingAssemblyRole.Unspecified,
         /// <summary>
         /// Damage type this part inflicts when selected as the striking contact part.
         /// Defaults to <see cref="WeaponType.Blunt"/> (handles, poles, untagged parts).

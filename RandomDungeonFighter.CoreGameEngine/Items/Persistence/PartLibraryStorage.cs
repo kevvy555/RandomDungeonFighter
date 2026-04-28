@@ -94,6 +94,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 Anchors: anchors,
                 DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
                 AllowedMaterialCategories: allowedCategories,
+                StructuralAssemblyRole: Enum.TryParse<StructuralAssemblyRole>(dto.StructuralAssemblyRole, out var structuralRole)
+                    ? structuralRole
+                    : StructuralAssemblyRole.Unspecified,
+                FinishingAssemblyRole: Enum.TryParse<FinishingAssemblyRole>(dto.FinishingAssemblyRole, out var finishingRole)
+                    ? finishingRole
+                    : FinishingAssemblyRole.Unspecified,
                 CombatDamageType: Enum.TryParse<WeaponType>(dto.CombatDamageType, out var wt) ? wt : WeaponType.Blunt,
                 ContactWeight: dto.ContactWeight);
         }
@@ -110,6 +116,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultDepth = def.DefaultDepth,
                 SpriteAssetPath = def.DefaultSprite?.AssetPath,
                 AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
+                StructuralAssemblyRole = def.StructuralAssemblyRole.ToString(),
+                FinishingAssemblyRole = def.FinishingAssemblyRole.ToString(),
                 CombatDamageType = def.CombatDamageType.ToString(),
                 ContactWeight = def.ContactWeight,
                 Anchors = def.Anchors.Select(a => new AnchorDefinitionDto

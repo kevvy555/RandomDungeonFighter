@@ -512,6 +512,7 @@ file sealed class ArmourSpriteTestDefinitionStore : IDefinitionStore
     }
 
     public IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
 
     public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) =>
         Enumerable.Empty<ProcessingRecipeDef>();
