@@ -25,12 +25,24 @@ public static class DefaultWeaponCatalog
     private const string StructPoleShort = "struct_pole_short";
     private const string StructPoleLong = "struct_pole_long";
     private const string StructHandle = "struct_handle";
+    private const string StructGripDagger = "struct_grip_dagger";
+    private const string StructHaftSmall = "struct_haft_small";
+    private const string StructHaftGreat = "struct_haft_great";
+    private const string StructStaff = "struct_staff";
     private const string FinishBladeShort = "finish_blade_short";
     private const string FinishBladeLong = "finish_blade_long";
+    private const string FinishBladeDagger = "finish_blade_dagger";
+    private const string FinishBladeGreat = "finish_blade_great";
     private const string FinishAxeHead = "finish_axe_head";
+    private const string FinishAxeSmall = "finish_axe_small";
+    private const string FinishAxeLarge = "finish_axe_large";
     private const string FinishSpearPoint = "finish_spear_point";
     private const string FinishHammerHead = "finish_hammer_head";
+    private const string FinishHammerLarge = "finish_hammer_large";
     private const string FinishMaceHead = "finish_mace_head";
+    private const string FinishMaceSmall = "finish_mace_small";
+    private const string FinishFlailHead = "finish_flail_head";
+    private const string FinishPickHead = "finish_pick_head";
 
     // ── Weapon archetypes ──────────────────────────────────────────────
 
@@ -98,6 +110,70 @@ public static class DefaultWeaponCatalog
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
         => BuildDualHeadWeapon(defs, ownerId, StructPoleShort, FinishHammerHead, FinishMaceHead, materialId);
 
+    /// <summary>Dagger: Dagger Grip + Dagger Blade (Slashing/Piercing, very short range).</summary>
+    public static ItemInstance? BuildDagger(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructGripDagger, FinishBladeDagger);
+
+    /// <summary>Dagger with material override.</summary>
+    public static ItemInstance? BuildDagger(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructGripDagger, FinishBladeDagger, materialId);
+
+    /// <summary>Greatsword: Great Haft + Greatsword Blade (Slashing, very long range).</summary>
+    public static ItemInstance? BuildGreatsword(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishBladeGreat);
+
+    /// <summary>Greatsword with material override.</summary>
+    public static ItemInstance? BuildGreatsword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishBladeGreat, materialId);
+
+    /// <summary>Hatchet: Small Haft + Small Axe Head (Slashing, short range).</summary>
+    public static ItemInstance? BuildHatchet(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructHaftSmall, FinishAxeSmall);
+
+    /// <summary>Hatchet with material override.</summary>
+    public static ItemInstance? BuildHatchet(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructHaftSmall, FinishAxeSmall, materialId);
+
+    /// <summary>Greataxe: Great Haft + Large Axe Head (Slashing, high impact).</summary>
+    public static ItemInstance? BuildGreataxe(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishAxeLarge);
+
+    /// <summary>Greataxe with material override.</summary>
+    public static ItemInstance? BuildGreataxe(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishAxeLarge, materialId);
+
+    /// <summary>Flail: Short Pole + Flail Head (Blunt, swinging impact).</summary>
+    public static ItemInstance? BuildFlail(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishFlailHead);
+
+    /// <summary>Flail with material override.</summary>
+    public static ItemInstance? BuildFlail(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructPoleShort, FinishFlailHead, materialId);
+
+    /// <summary>War Pick: Handle + War Pick Head (Piercing anti-armour).</summary>
+    public static ItemInstance? BuildWarPick(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructHandle, FinishPickHead);
+
+    /// <summary>War Pick with material override.</summary>
+    public static ItemInstance? BuildWarPick(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructHandle, FinishPickHead, materialId);
+
+    /// <summary>Maul: Great Haft + Large Hammer Head (Blunt, two-handed).</summary>
+    public static ItemInstance? BuildMaul(IDefinitionStore defs, EntityId ownerId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishHammerLarge);
+
+    /// <summary>Maul with material override.</summary>
+    public static ItemInstance? BuildMaul(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildWeapon(defs, ownerId, StructHaftGreat, FinishHammerLarge, materialId);
+
+    /// <summary>Quarterstaff: Staff + two Small Mace Heads (dual-head blunt).</summary>
+    public static ItemInstance? BuildQuarterstaff(IDefinitionStore defs, EntityId ownerId)
+        => BuildDualHeadWeapon(defs, ownerId, StructStaff, FinishMaceSmall, FinishMaceSmall);
+
+    /// <summary>Quarterstaff with material override.</summary>
+    public static ItemInstance? BuildQuarterstaff(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
+        => BuildDualHeadWeapon(defs, ownerId, StructStaff, FinishMaceSmall, FinishMaceSmall, materialId);
+
     // ── Default starter weapon ──────────────────────────────────────────
 
     /// <summary>
@@ -124,6 +200,14 @@ public static class DefaultWeaponCatalog
             "Mace" => BuildMace(defs, ownerId, mat),
             "Halberd" => BuildHalberd(defs, ownerId, mat),
             "War Hammer" => BuildWarHammer(defs, ownerId, mat),
+            "Dagger" => BuildDagger(defs, ownerId, mat),
+            "Greatsword" => BuildGreatsword(defs, ownerId, mat),
+            "Hatchet" => BuildHatchet(defs, ownerId, mat),
+            "Greataxe" => BuildGreataxe(defs, ownerId, mat),
+            "Flail" => BuildFlail(defs, ownerId, mat),
+            "War Pick" => BuildWarPick(defs, ownerId, mat),
+            "Maul" => BuildMaul(defs, ownerId, mat),
+            "Quarterstaff" => BuildQuarterstaff(defs, ownerId, mat),
             _ => null,
         };
     }
@@ -141,6 +225,14 @@ public static class DefaultWeaponCatalog
         new("Mace", nameof(BuildMace)),
         new("Halberd", nameof(BuildHalberd)),
         new("War Hammer", nameof(BuildWarHammer)),
+        new("Dagger", nameof(BuildDagger)),
+        new("Greatsword", nameof(BuildGreatsword)),
+        new("Hatchet", nameof(BuildHatchet)),
+        new("Greataxe", nameof(BuildGreataxe)),
+        new("Flail", nameof(BuildFlail)),
+        new("War Pick", nameof(BuildWarPick)),
+        new("Maul", nameof(BuildMaul)),
+        new("Quarterstaff", nameof(BuildQuarterstaff)),
     ];
 
     // ── Core builders ───────────────────────────────────────────────────

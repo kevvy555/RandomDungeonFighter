@@ -127,6 +127,76 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
 
+            _parts.Add(CreateDefaultPart(
+                id: "struct_grip_dagger",
+                name: "Dagger Grip",
+                category: PartCategory.Structural,
+                width: 12,
+                height: 35,
+                majorAnchors: 1,
+                augmentAnchors: 0,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.25,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_haft_small",
+                name: "Small Haft",
+                category: PartCategory.Structural,
+                width: 12,
+                height: 80,
+                majorAnchors: 2,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.22,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_haft_medium",
+                name: "Medium Haft",
+                category: PartCategory.Structural,
+                width: 14,
+                height: 140,
+                majorAnchors: 2,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.2,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_haft_great",
+                name: "Great Haft",
+                category: PartCategory.Structural,
+                width: 16,
+                height: 260,
+                majorAnchors: 2,
+                augmentAnchors: 3,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.18,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "struct_staff",
+                name: "Staff",
+                category: PartCategory.Structural,
+                width: 10,
+                height: 300,
+                majorAnchors: 2,
+                augmentAnchors: 2,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.2,
+                structuralAssemblyRole: StructuralAssemblyRole.WeaponFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+
             // Finishing parts
             _parts.Add(CreateDefaultPart(
                 id: "finish_blade_short",
@@ -211,6 +281,207 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
                 finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_blade_dagger",
+                name: "Dagger Blade",
+                category: PartCategory.Finishing,
+                width: 18,
+                height: 40,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade2")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_blade_great",
+                name: "Greatsword Blade",
+                category: PartCategory.Finishing,
+                width: 45,
+                height: 220,
+                majorAnchors: 1,
+                augmentAnchors: 3,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade6")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_axe_small",
+                name: "Small Axe Head",
+                category: PartCategory.Finishing,
+                width: 35,
+                height: 40,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_axe_large",
+                name: "Large Axe Head",
+                category: PartCategory.Finishing,
+                width: 70,
+                height: 80,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Slashing,
+                contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_mace_small",
+                name: "Small Mace Head",
+                category: PartCategory.Finishing,
+                width: 25,
+                height: 25,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_mace_large",
+                name: "Large Mace Head",
+                category: PartCategory.Finishing,
+                width: 55,
+                height: 55,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_hammer_small",
+                name: "Small Hammer Head",
+                category: PartCategory.Finishing,
+                width: 30,
+                height: 25,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead2")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_hammer_large",
+                name: "Large Hammer Head",
+                category: PartCategory.Finishing,
+                width: 60,
+                height: 50,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead2")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_flail_head",
+                name: "Flail Head",
+                category: PartCategory.Finishing,
+                width: 35,
+                height: 35,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.85,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_pick_head",
+                name: "War Pick Head",
+                category: PartCategory.Finishing,
+                width: 15,
+                height: 55,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                combatDamageType: WeaponType.Piercing,
+                contactWeight: 0.9,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2")));
+
+            // Container parts
+            _parts.Add(CreateDefaultPart(
+                id: "container_pouch",
+                name: "Small Pouch",
+                category: PartCategory.Structural,
+                width: 0.15,
+                height: 0.10,
+                depth: 0.05,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                structuralAssemblyRole: StructuralAssemblyRole.ContainerFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                compartmentMaxVolume: 2.0,
+                compartmentMaxWeight: 3.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "container_bag",
+                name: "Leather Bag",
+                category: PartCategory.Structural,
+                width: 0.25,
+                height: 0.30,
+                depth: 0.15,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                structuralAssemblyRole: StructuralAssemblyRole.ContainerFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                compartmentMaxVolume: 10.0,
+                compartmentMaxWeight: 15.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "container_sack",
+                name: "Large Sack",
+                category: PartCategory.Structural,
+                width: 0.35,
+                height: 0.50,
+                depth: 0.25,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                structuralAssemblyRole: StructuralAssemblyRole.ContainerFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                compartmentMaxVolume: 30.0,
+                compartmentMaxWeight: 40.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "container_backpack",
+                name: "Backpack",
+                category: PartCategory.Structural,
+                width: 0.30,
+                height: 0.45,
+                depth: 0.20,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                structuralAssemblyRole: StructuralAssemblyRole.ContainerFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                compartmentMaxVolume: 25.0,
+                compartmentMaxWeight: 30.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
 
             // Augment parts (each needs at least 1 augment anchor as its attach point)
             _parts.Add(CreateDefaultPart(
@@ -409,6 +680,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             WeaponType combatDamageType = WeaponType.Blunt,
             double contactWeight = 0.2,
             double thickness = 0.0,
+            double? compartmentMaxVolume = null,
+            double? compartmentMaxWeight = null,
             SpriteRef? defaultSprite = null)
         {
             var anchors = new List<AnchorAuthoringDef>();
@@ -463,7 +736,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 FinishingAssemblyRole: finishingAssemblyRole,
                 CombatDamageType: combatDamageType,
                 ContactWeight: contactWeight,
-                Thickness: thickness);
+                Thickness: thickness,
+                CompartmentMaxVolume: compartmentMaxVolume,
+                CompartmentMaxWeight: compartmentMaxWeight);
         }
     }
 }

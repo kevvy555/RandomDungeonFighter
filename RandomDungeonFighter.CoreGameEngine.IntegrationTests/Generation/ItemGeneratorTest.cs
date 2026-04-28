@@ -133,4 +133,76 @@ public sealed class ItemGeneratorTest
             Assert.That(generated.Item.OwnerCharacterId, Is.EqualTo(ownerId));
         }
     }
+
+    [Test]
+    public void WeaponPartCandidates_IncludeExpandedWeaponFramesAndHeads()
+    {
+        var defs = CreateStubDefinitions();
+        var parts = WeaponPartCandidates.FromDefinitionStore(defs);
+
+        Assert.That(parts.StructuralWeaponFrames, Does.Contain(new DefinitionId("struct_grip_dagger")));
+        Assert.That(parts.StructuralWeaponFrames, Does.Contain(new DefinitionId("struct_haft_great")));
+        Assert.That(parts.StructuralWeaponFrames, Does.Contain(new DefinitionId("struct_staff")));
+        Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_blade_great")));
+        Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_flail_head")));
+        Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_pick_head")));
+    }
+
+    [Test]
+    public void Generate_WithExpandedWeaponPool_ProducesMultipleWeaponFamilies()
+    {
+        var defs = CreateStubDefinitions();
+        var parts = WeaponPartCandidates.FromDefinitionStore(defs);
+        var materials = WeaponMaterialCandidates.FromDefinitionStore(defs);
+        var profile = new WeaponGenerationProfile(
+            parts.StructuralWeaponFrames,
+            parts.FinishingWeaponStriking,
+            materials);
+
+        var rootIds = new HashSet<string>(StringComparer.Ordinal);
+        var finishIds = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < 60; i++)
+        {
+            var generator = new ItemGenerator(defs, seed: 1000 + i);
+            var generated = generator.Generate(EntityId.New(), profile);
+            if (generated.Count == 0)
+                continue;
+
+            var request = generated[0].Request;
+            rootIds.Add(request.RootPartDefinitionId.Value);
+            if (request.FinishingPartId1 is not null)
+                finishIds.Add(request.FinishingPartId1.Value.Value);
+        }
+
+        Assert.That(rootIds.Count, Is.GreaterThanOrEqualTo(4));
+        Assert.That(finishIds.Count, Is.GreaterThanOrEqualTo(6));
+    }
+
+    [Test]
+    public void Generate_WithContainerProfile_BuildsItemWithCompartment()
+    {
+        var defs = CreateStubDefinitions();
+        var generator = new ItemGenerator(defs, seed: 333);
+        var profile = new ContainerGenerationProfile(
+            ContainerPartCandidates.FromDefinitionStore(defs),
+            ContainerMaterialCandidates.FromDefinitionStore(defs))
+        {
+            GenerationChance = 1.0
+        };
+
+        var generated = generator.Generate(EntityId.New(), profile);
+
+        Assert.That(generated, Is.Not.Empty);
+        var item = generated[0].Item;
+        var request = generated[0].Request;
+        Assert.That(request.AssemblyMode, Is.EqualTo(ItemAssemblyMode.SinglePart));
+        Assert.That(request.TargetBodyPartType, Is.Null);
+        Assert.That(request.IsWearable, Is.False);
+
+        var rootPart = item.Parts[item.RootPartId];
+        Assert.That(rootPart.Compartment, Is.Not.Null);
+        Assert.That(rootPart.Compartment!.MaxVolume, Is.GreaterThan(0.0));
+        Assert.That(rootPart.Compartment.MaxWeight, Is.GreaterThan(0.0));
+    }
 }

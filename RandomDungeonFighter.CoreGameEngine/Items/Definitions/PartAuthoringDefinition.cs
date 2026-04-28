@@ -20,7 +20,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         FinishingAssemblyRole FinishingAssemblyRole = FinishingAssemblyRole.Unspecified,
         WeaponType CombatDamageType = WeaponType.Blunt,
         double ContactWeight = 0.2,
-        double Thickness = 0.0)
+        double Thickness = 0.0,
+        double? CompartmentMaxVolume = null,
+        double? CompartmentMaxWeight = null)
     {
         public PartDef ToPartDef()
         {
@@ -54,7 +56,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 FinishingAssemblyRole: FinishingAssemblyRole,
                 CombatDamageType: CombatDamageType,
                 ContactWeight: ContactWeight,
-                Thickness: Thickness);
+                Thickness: Thickness,
+                CompartmentMaxVolume: CompartmentMaxVolume,
+                CompartmentMaxWeight: CompartmentMaxWeight);
         }
 
         public override string ToString() => DisplayName;

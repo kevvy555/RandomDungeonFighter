@@ -118,6 +118,33 @@ public sealed class CreatureEquipmentServiceTest
         Assert.That(storedItems, Is.Empty);
     }
 
+    [Test]
+    public void EquipGeneratedItems_ContainerStrategy_AddsOwnedContainer()
+    {
+        var defs = CreateStubDefinitions();
+        var storage = new ItemStorageService();
+        var equipService = new CreatureEquipmentService(storage, new ContainerEquipStrategy());
+        var generator = new ItemGenerator(defs, seed: 1234);
+        var profile = new ContainerGenerationProfile(
+            ContainerPartCandidates.FromDefinitionStore(defs),
+            ContainerMaterialCandidates.FromDefinitionStore(defs))
+        {
+            GenerationChance = 1.0
+        };
+
+        var monster = CreateMonsterWithHands();
+        var containers = generator.Generate(monster.Id, profile);
+        equipService.EquipGeneratedItems(monster, containers);
+
+        Assert.That(containers, Is.Not.Empty);
+        var containerId = containers[0].Item.ItemId;
+        Assert.That(monster.OwnsItem(containerId), Is.True);
+
+        var stored = storage.GetItemsForCharacter(monster.Id).FirstOrDefault(i => i.ItemId == containerId);
+        Assert.That(stored, Is.Not.Null);
+        Assert.That(stored!.Parts[stored.RootPartId].Compartment, Is.Not.Null);
+    }
+
     private static BodyPartComponent MakePart(BodyPartType type, double width = 0.1, double height = 0.1, double depth = 0.1)
     {
         return new BodyPartComponent(

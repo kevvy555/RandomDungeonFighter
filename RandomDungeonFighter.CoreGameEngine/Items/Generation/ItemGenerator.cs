@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -68,6 +69,17 @@ public sealed class ItemGenerator
         var rootPartId = EntityId.New();
         var rootPart = CreatePart(rootPartId, request.RootPartDefinitionId, request.MaterialId,
             request.MQ, request.AQ, partDef, 0, 0);
+
+        if (partDef.CompartmentMaxVolume is not null)
+        {
+            rootPart.Compartment = new Compartment
+            {
+                SourcePartId = rootPartId,
+                DisplayName = partDef.DisplayName,
+                MaxVolume = partDef.CompartmentMaxVolume.Value,
+                MaxWeight = partDef.CompartmentMaxWeight ?? partDef.CompartmentMaxVolume.Value * 2.0
+            };
+        }
 
         var itemId = EntityId.New();
         var item = new ItemInstance(new SchemaVersion(1), _defs.DefinitionVersion, itemId, rootPartId);

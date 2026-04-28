@@ -16,6 +16,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
         Unspecified,
         WeaponFrame,
         WearableArmour,
+        ContainerFrame,
         FurnitureFrame,
         GeneralFrame
     }

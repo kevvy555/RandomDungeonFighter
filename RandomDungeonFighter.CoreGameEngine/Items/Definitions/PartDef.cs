@@ -37,7 +37,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         /// Drives damage reduction: thicker armour absorbs more damage.
         /// Non-armour parts (weapons, handles) default to 0.0.
         /// </summary>
-        double Thickness = 0.0);
+        double Thickness = 0.0,
+        /// <summary>
+        /// Optional container capacity in litres for parts that provide storage.
+        /// Null for non-container parts.
+        /// </summary>
+        double? CompartmentMaxVolume = null,
+        /// <summary>
+        /// Optional max supported weight in kilograms for container parts.
+        /// Null for non-container parts.
+        /// </summary>
+        double? CompartmentMaxWeight = null);
 
     /// <summary>
     /// Defines an attachment slot on a part.

@@ -32,6 +32,7 @@ public sealed class MonsterSpawner
     private readonly CreatureEquipmentService? _creatureEquipment;
     private readonly WeaponGenerationProfile? _weaponProfile;
     private readonly ArmourGenerationProfile? _armourProfile;
+    private readonly ContainerGenerationProfile? _containerProfile;
     private readonly Random _rng;
     private readonly SpeciesBodyGenerator _bodyGenerator = new();
     private readonly HashSet<string> _usedMonsterNames = new();
@@ -56,7 +57,15 @@ public sealed class MonsterSpawner
                 weaponParts.FinishingWeaponStriking,
                 weaponMaterials);
 
-            var strategies = new List<IEquipStrategy> { new WeaponEquipStrategy() };
+            var containerParts = ContainerPartCandidates.FromDefinitionStore(defs);
+            var containerMaterials = ContainerMaterialCandidates.FromDefinitionStore(defs);
+            _containerProfile = new ContainerGenerationProfile(containerParts, containerMaterials);
+
+            var strategies = new List<IEquipStrategy>
+            {
+                new WeaponEquipStrategy(),
+                new ContainerEquipStrategy()
+            };
 
             if (equipService is not null)
             {
@@ -423,6 +432,12 @@ public sealed class MonsterSpawner
         {
             var armour = _itemGenerator.Generate(creature.Id, _armourProfile);
             _creatureEquipment.EquipGeneratedItems(creature, armour, speciesDef);
+        }
+
+        if (_containerProfile is not null)
+        {
+            var containers = _itemGenerator.Generate(creature.Id, _containerProfile);
+            _creatureEquipment.EquipGeneratedItems(creature, containers, speciesDef);
         }
     }
 
