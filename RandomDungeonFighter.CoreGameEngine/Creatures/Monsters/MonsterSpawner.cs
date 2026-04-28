@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Generation;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -27,8 +28,10 @@ public sealed class MonsterSpawner
 
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly IDefinitionStore _defs;
-    private readonly MonsterWeaponGenerator? _weaponGen;
-    private readonly MonsterArmourGenerator? _armourGen;
+    private readonly ItemGenerator? _itemGenerator;
+    private readonly CreatureEquipmentService? _creatureEquipment;
+    private readonly WeaponGenerationProfile? _weaponProfile;
+    private readonly ArmourGenerationProfile? _armourProfile;
     private readonly Random _rng;
     private readonly SpeciesBodyGenerator _bodyGenerator = new();
     private readonly HashSet<string> _usedMonsterNames = new();
@@ -41,20 +44,30 @@ public sealed class MonsterSpawner
         _speciesStore = speciesStore;
         _defs = defs;
         _rng = new Random(seed);
-        var weaponPartCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
-        var weaponMaterialCandidates = WeaponMaterialCandidates.FromDefinitionStore(defs);
-        _weaponGen = itemStorage is not null
-            ? new MonsterWeaponGenerator(
-                defs,
-                itemStorage,
-                seed,
-                weaponPartCandidates.StructuralWeaponFrames,
-                weaponPartCandidates.FinishingWeaponStriking,
-                weaponMaterialCandidates)
-            : null;
-        _armourGen = itemStorage is not null && equipService is not null
-            ? new MonsterArmourGenerator(defs, itemStorage, equipService, seed)
-            : null;
+
+        if (itemStorage is not null)
+        {
+            _itemGenerator = new ItemGenerator(defs, seed);
+
+            var weaponParts = WeaponPartCandidates.FromDefinitionStore(defs);
+            var weaponMaterials = WeaponMaterialCandidates.FromDefinitionStore(defs);
+            _weaponProfile = new WeaponGenerationProfile(
+                weaponParts.StructuralWeaponFrames,
+                weaponParts.FinishingWeaponStriking,
+                weaponMaterials);
+
+            var strategies = new List<IEquipStrategy> { new WeaponEquipStrategy() };
+
+            if (equipService is not null)
+            {
+                _armourProfile = new ArmourGenerationProfile();
+                ArmourPartEquipBinding.ApplyStandardWearLayerResolver(equipService);
+                strategies.Add(new ArmourEquipStrategy(defs, equipService));
+            }
+
+            _creatureEquipment = new CreatureEquipmentService(itemStorage, strategies);
+        }
+
         _maxMonstersPerRoom = maxMonstersPerRoom;
         _maxMonstersPerCorridor = maxMonstersPerCorridor;
         _baseBudget = baseBudget;
@@ -127,8 +140,7 @@ public sealed class MonsterSpawner
                     break;
 
                 monster.ResolveSurfaceHardness(_defs);
-                _weaponGen?.GenerateAndEquip(monster);
-                _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
+                EquipCreature(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -168,8 +180,7 @@ public sealed class MonsterSpawner
                     break;
 
                 monster.ResolveSurfaceHardness(_defs);
-                _weaponGen?.GenerateAndEquip(monster);
-                _armourGen?.GenerateAndEquip(monster, _speciesStore.GetSpecies(speciesId));
+                EquipCreature(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -388,10 +399,31 @@ public sealed class MonsterSpawner
 
         boss.DungeonIndex = bossRoom.DungeonIndex;
         boss.ResolveSurfaceHardness(_defs);
-        _weaponGen?.GenerateAndEquip(boss);
-        _armourGen?.GenerateAndEquip(boss, speciesDef);
+        EquipCreature(boss, speciesDef);
 
         return boss;
+    }
+
+    /// <summary>
+    /// Generates and equips weapons and armour on the creature using the
+    /// unified <see cref="ItemGenerator"/> and <see cref="CreatureEquipmentService"/>.
+    /// </summary>
+    private void EquipCreature(MonsterInstance creature, SpeciesDefinition? speciesDef)
+    {
+        if (_itemGenerator is null || _creatureEquipment is null)
+            return;
+
+        if (_weaponProfile is not null)
+        {
+            var weapons = _itemGenerator.Generate(creature.Id, _weaponProfile);
+            _creatureEquipment.EquipGeneratedItems(creature, weapons, speciesDef);
+        }
+
+        if (_armourProfile is not null)
+        {
+            var armour = _itemGenerator.Generate(creature.Id, _armourProfile);
+            _creatureEquipment.EquipGeneratedItems(creature, armour, speciesDef);
+        }
     }
 
     /// <summary>Computes placement cost for budget tracking.</summary>

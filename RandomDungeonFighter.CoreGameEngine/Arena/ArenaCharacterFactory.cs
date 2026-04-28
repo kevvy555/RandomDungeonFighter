@@ -17,6 +17,7 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Items.Generation;
 
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
 
@@ -309,15 +310,15 @@ public sealed class ArenaCharacterFactory
             }
             else
             {
-                var weaponPartCandidates = WeaponPartCandidates.FromDefinitionStore(_defs);
-                var weaponGen = new MonsterWeaponGenerator(
-                    _defs,
-                    _itemStorage,
-                    config.Seed + i + 2000,
-                    weaponPartCandidates.StructuralWeaponFrames,
-                    weaponPartCandidates.FinishingWeaponStriking,
+                var weaponParts = WeaponPartCandidates.FromDefinitionStore(_defs);
+                var weaponProfile = new WeaponGenerationProfile(
+                    weaponParts.StructuralWeaponFrames,
+                    weaponParts.FinishingWeaponStriking,
                     WeaponMaterialCandidates.FromDefinitionStore(_defs));
-                weaponGen.GenerateAndEquip(monster);
+                var itemGen = new ItemGenerator(_defs, config.Seed + i + 2000);
+                var weapons = itemGen.Generate(monster.Id, weaponProfile);
+                var equipService = new CreatureEquipmentService(_itemStorage, new WeaponEquipStrategy());
+                equipService.EquipGeneratedItems(monster, weapons);
             }
 
             // Armour

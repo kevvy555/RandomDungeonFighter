@@ -7,8 +7,10 @@ using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Generation;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
@@ -203,43 +205,38 @@ public sealed class WeaponItemAssemblerTest
     }
 
     [Test]
-    public void MonsterWeaponGenerator_WithEmptyMaterialCandidates_DoesNotStoreWeapon()
+    public void ItemGenerator_WeaponProfile_WithEmptyMaterialCandidates_GeneratesNothing()
     {
         var defs = CreateStubDefinitions();
         var storage = new ItemStorageService();
-        var monster = new MonsterInstance { Id = EntityId.New() };
+        var ownerId = EntityId.New();
         var partCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
-        var gen = new MonsterWeaponGenerator(
-            defs,
-            storage,
-            seed: 42,
+        var profile = new WeaponGenerationProfile(
             partCandidates.StructuralWeaponFrames,
             partCandidates.FinishingWeaponStriking,
-            weaponMaterialCandidates: new List<DefinitionId>());
-        gen.GenerateAndEquip(monster);
-        Assert.That(storage.GetItemsForCharacter(monster.Id), Is.Empty);
+            new List<DefinitionId>());
+        var generator = new ItemGenerator(defs, seed: 42);
+        var items = generator.Generate(ownerId, profile);
+        Assert.That(items, Is.Empty);
     }
 
     [Test]
-    public void MonsterWeaponGenerator_WithRefinedMetalPool_StoresWeaponUsingCandidateMaterial()
+    public void ItemGenerator_WeaponProfile_WithRefinedMetalPool_GeneratesWeaponWithCandidateMaterial()
     {
         var defs = CreateStubDefinitions();
         var storage = new ItemStorageService();
-        var monster = new MonsterInstance { Id = EntityId.New() };
+        var ownerId = EntityId.New();
         var partCandidates = WeaponPartCandidates.FromDefinitionStore(defs);
         var materialCandidates = WeaponMaterialCandidates.FromDefinitionStore(defs);
-        var gen = new MonsterWeaponGenerator(
-            defs,
-            storage,
-            seed: 12345,
+        var profile = new WeaponGenerationProfile(
             partCandidates.StructuralWeaponFrames,
             partCandidates.FinishingWeaponStriking,
             materialCandidates);
-        gen.GenerateAndEquip(monster);
+        var generator = new ItemGenerator(defs, seed: 12345);
+        var generated = generator.Generate(ownerId, profile);
 
-        var items = storage.GetItemsForCharacter(monster.Id).ToList();
-        Assert.That(items, Is.Not.Empty);
-        var weapon = items[0];
+        Assert.That(generated, Is.Not.Empty);
+        var weapon = generated[0].Item;
         var rootMat = weapon.Parts[weapon.RootPartId].MaterialId;
         Assert.That(materialCandidates.Any(c => c == rootMat), Is.True);
     }

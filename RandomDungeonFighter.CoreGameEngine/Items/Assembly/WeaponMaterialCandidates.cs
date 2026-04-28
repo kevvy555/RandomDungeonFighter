@@ -13,7 +13,7 @@ public static class WeaponMaterialCandidates
 {
     /// <summary>
     /// Returns material ids for all materials in the store with category <see cref="MaterialCategory.RefinedMetal"/>,
-    /// ordered by id for stable behavior. Pass the result to <c>MonsterWeaponGenerator</c>.
+    /// ordered by id for stable behavior. Pass the result to <see cref="Generation.WeaponGenerationProfile"/>.
     /// </summary>
     public static IReadOnlyList<DefinitionId> FromDefinitionStore(IDefinitionStore defs)
     {
