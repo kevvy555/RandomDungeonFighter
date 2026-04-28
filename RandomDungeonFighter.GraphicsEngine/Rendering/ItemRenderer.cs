@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -17,34 +18,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
     /// </summary>
     public sealed class ItemRenderer : IDisposable
     {
-        // ── Shared material-texture map (mirrors CanvasElement._materialTextureMap) ──
         private static readonly System.Random _rng = new();
-        private static readonly Dictionary<string, string[]> MaterialTextureMap = new(StringComparer.OrdinalIgnoreCase)
-        {
-
-            { "mat_iron",               new[] { "Iron" } },
-            { "mat_iron_ingot",         new[] { "Iron" } },
-            { "mat_refined_iron_ingot", new[] { "Iron" } },
-            { "mat_pure_iron",          new[] { "Iron" } },
-            { "mat_steel",              new[] { "Steel" } },
-            { "mat_copper_ingot",       new[] { "Copper" } },
-            { "mat_gold_ingot",         new[] { "Gold1", "Gold2", "Gold3", "Gold4" } },
-            { "mat_mithril",            new[] { "Mithril" } },
-            { "mat_bronze",             new[] { "Bronze" } },
-            { "mat_silver",             new[] { "Silver" } },
-            { "mat_platinum",           new[] { "Platinum" } },
-            { "mat_orichalcum",         new[] { "Orichalcum" } },
-            { "mat_blacksteel",         new[] { "Blacksteel" } },
-            { "mat_tin",                new[] { "Tin" } },
-            { "mat_wood_oak",           new[] { "OakWood" } },
-            { "mat_wood_ash",           new[] { "AshWood" } },
-            { "mat_wood_yew",           new[] { "Yew" } },
-            { "mat_wood_ebony",         new[] { "Ebony" } },
-            { "mat_leather",            new[] { "Leather" } },
-            { "mat_ogre_bone",          new[] { "Bone" } },
-            { "mat_dragonbone",         new[] { "Bone" } },
-            { "mat_ground_bone",        new[] { "Bone" } },
-        };
 
         // ── Finishing part texture map (keyed by PartDef definition id) ──────────────
         private static readonly Dictionary<string, string[]> FinishingTextureMap = new(StringComparer.OrdinalIgnoreCase)
@@ -297,24 +271,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
 
         private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
         {
-            var materialId = part.MaterialId.Value;
-            if (string.IsNullOrEmpty(materialId))
-                return null;
-
-            if (!_partTextureAssignment.TryGetValue(part.PartId.Value, out var textureName))
-            {
-                if (!MaterialTextureMap.TryGetValue(materialId, out var textureNames))
-                    return null;
-
-                textureName = textureNames.Length == 1
-                    ? textureNames[0]
-                    : textureNames[_rng.Next(textureNames.Length)];
-
-                _partTextureAssignment[part.PartId.Value] = textureName;
-            }
-
-            var assetPath = $"Images/Items/Parts/Structural/{textureName}";
-            return LoadSprite(assetPath);
+            var assetPath = ItemPartFlatSpritePathResolver.ResolveStructuralMaterialSpriteAssetPath(
+                part.MaterialId.Value,
+                part.PartId.Value,
+                _definitionStore);
+            return string.IsNullOrEmpty(assetPath) ? null : LoadSprite(assetPath);
         }
 
         private Texture2D LoadSprite(string assetPath)

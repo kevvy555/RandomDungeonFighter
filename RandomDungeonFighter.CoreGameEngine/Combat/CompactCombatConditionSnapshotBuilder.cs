@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -330,7 +331,7 @@ public sealed class CompactCombatConditionSnapshotBuilder
                 _definitionStore.TryGetPart(partInst.DefinitionId, out var partDef))
             {
                 partName = partDef.DisplayName;
-                spritePath = partDef.DefaultSprite?.AssetPath;
+                spritePath = ItemPartFlatSpritePathResolver.ResolveSpriteAssetPath(partDef, partInst, _definitionStore);
             }
 
             var maxD = Math.Max(coverage.MaxDurability, 0f);

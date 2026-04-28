@@ -7,7 +7,7 @@ using Nez.UI;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
-/// <summary>Nez UI drawable: armour texture (or bright green fallback), linear black damage tint, optional recent-hit tint, border.</summary>
+/// <summary>Nez UI drawable: armour texture stretched to the cell (or bright green fallback), linear black damage tint, optional recent-hit tint, border.</summary>
 internal sealed class CompactArmourRegionDrawable : Nez.UI.IDrawable
 {
     private static readonly Dictionary<string, Texture2D?> TextureCache = new(StringComparer.Ordinal);
@@ -77,14 +77,12 @@ internal sealed class CompactArmourRegionDrawable : Nez.UI.IDrawable
         }
         else
         {
-            var tw = tex.Width;
-            var th = tex.Height;
-            var scale = Math.Min(innerW / tw, innerH / th);
-            var dw = tw * scale;
-            var dh = th * scale;
-            var ox = innerX + (innerW - dw) * 0.5f;
-            var oy = innerY + (innerH - dh) * 0.5f;
-            var dest = new Rectangle((int)Math.Floor(ox), (int)Math.Floor(oy), Math.Max(1, (int)Math.Ceiling(dw)), Math.Max(1, (int)Math.Ceiling(dh)));
+            // Stretch texture to fill the inner cell (non-uniform scale; aspect ratio not preserved).
+            var dest = new Rectangle(
+                (int)Math.Floor(innerX),
+                (int)Math.Floor(innerY),
+                Math.Max(1, (int)Math.Ceiling(innerW)),
+                Math.Max(1, (int)Math.Ceiling(innerH)));
             var tint = new Color(color.R, color.G, color.B, color.A);
             batcher.Draw(tex, dest, null, Color.White * tint);
 

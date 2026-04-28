@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -23,6 +24,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 HardLimits = DefaultHardLimits.Create()
             };
         }
+
+        /// <summary>Single structural UI / item swatch under <c>Images/Items/Parts/Structural/</c>.</summary>
+        private static IReadOnlyList<SpriteRef> StructuralSwatch(string fileBaseName) =>
+            new[] { new SpriteRef($"Images/Items/Parts/Structural/{fileBaseName}") };
+
+        private static IReadOnlyList<SpriteRef> StructuralSwatchGold() =>
+        [
+            new SpriteRef("Images/Items/Parts/Structural/Gold1"),
+            new SpriteRef("Images/Items/Parts/Structural/Gold2"),
+            new SpriteRef("Images/Items/Parts/Structural/Gold3"),
+            new SpriteRef("Images/Items/Parts/Structural/Gold4"),
+        ];
 
         private static List<MaterialDef> SeedMaterials()
         {
@@ -48,7 +61,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 2.2, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.3,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 55.0, InherentEssence: 28.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "OgreBone"),
+                    IconPath: "OgreBone",
+                    StructuralSwatchSprites: StructuralSwatch("Bone")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_sand"),
@@ -66,7 +80,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.8, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 5.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Iron")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_steel"),
@@ -75,7 +90,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.9, StructuralStrength: 0.9, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.3, Stability: 70.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "07_Steel_Ingot"),
+                    IconPath: "07_Steel_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Steel")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_mithril"),
@@ -84,7 +100,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 3.5, StructuralStrength: 1.0, Durability: 1.0, Flexibility: 0.6,
                         MagicalAffinity: 0.8, MagicalConductivity: 0.9, Stability: 80.0, InherentEssence: 25.0),
                     Category: MaterialCategory.Exotic,
-                    IconPath: "Mithril"),
+                    IconPath: "Mithril",
+                    StructuralSwatchSprites: StructuralSwatch("Mithril")),
 
                 // Organic
                 new MaterialDef(
@@ -94,7 +111,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 0.7, StructuralStrength: 0.4, Durability: 0.5, Flexibility: 0.5,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 8.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "Oakwood"),
+                    IconPath: "Oakwood",
+                    StructuralSwatchSprites: StructuralSwatch("OakWood")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_wood_ash"),
@@ -103,7 +121,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 0.65, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.7,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 45.0, InherentEssence: 10.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "AshWood"),
+                    IconPath: "AshWood",
+                    StructuralSwatchSprites: StructuralSwatch("AshWood")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_leather"),
@@ -112,7 +131,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 0.9, StructuralStrength: 0.3, Durability: 0.6, Flexibility: 0.8,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.1, Stability: 35.0, InherentEssence: 2.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "Leather"),
+                    IconPath: "Leather",
+                    StructuralSwatchSprites: StructuralSwatch("Leather")),
 
                 // Exotic
                 new MaterialDef(
@@ -122,7 +142,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 2.5, StructuralStrength: 0.8, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.7, MagicalConductivity: 0.6, Stability: 75.0, InherentEssence: 50.0),
                     Category: MaterialCategory.Exotic,
-                    IconPath: "DragonBone"),
+                    IconPath: "DragonBone",
+                    StructuralSwatchSprites: StructuralSwatch("Bone")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_crystal"),
@@ -159,7 +180,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.8, StructuralStrength: 0.75, Durability: 0.85, Flexibility: 0.35,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 62.0, InherentEssence: 4.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Iron")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_refined_iron_ingot"),
@@ -168,7 +190,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.85, StructuralStrength: 0.82, Durability: 0.9, Flexibility: 0.38,
                         MagicalAffinity: 0.22, MagicalConductivity: 0.42, Stability: 68.0, InherentEssence: 3.5),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "06_Refined_Iron_Ingot"),
+                    IconPath: "06_Refined_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Iron")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_slag"),
@@ -195,7 +218,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.9, StructuralStrength: 0.9, Durability: 0.95, Flexibility: 0.4,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.45, Stability: 75.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "06_Refined_Iron_Ingot"),
+                    IconPath: "06_Refined_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Iron")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_iron_impurities"),
@@ -346,7 +370,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Copper")),
+
+                // Gameplay shorthand id (e.g. weapons/monsters); same stats/swatches as ingot.
+                new MaterialDef(
+                    Id: new DefinitionId("mat_copper"),
+                    DisplayName: "Copper",
+                    BaseProps: new MaterialProps(
+                        Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
+                        MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
+                    Category: MaterialCategory.RefinedMetal,
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Copper")),
 
                 // Gold processing outputs
                 new MaterialDef(
@@ -374,7 +410,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 19.3, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.6,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.55, Stability: 60.0, InherentEssence: 22.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatchGold()),
 
                 // Coal processing output
                 new MaterialDef(
@@ -394,7 +431,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 1.5, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.45, MagicalConductivity: 0.35, Stability: 48.0, InherentEssence: 24.0),
                     Category: MaterialCategory.Intermediate,
-                    IconPath: "OgreBone"),
+                    IconPath: "OgreBone",
+                    StructuralSwatchSprites: StructuralSwatch("Bone")),
 
                 // ── New Alloy / Metal Materials ────────────────────────────────────
                 new MaterialDef(
@@ -404,7 +442,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 8.7, StructuralStrength: 0.65, Durability: 0.7, Flexibility: 0.3,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.35, Stability: 58.0, InherentEssence: 4.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Bronze")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_silver"),
@@ -413,7 +452,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 10.5, StructuralStrength: 0.45, Durability: 0.5, Flexibility: 0.55,
                         MagicalAffinity: 0.6, MagicalConductivity: 0.8, Stability: 52.0, InherentEssence: 15.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Silver")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_platinum"),
@@ -422,7 +462,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 21.45, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.45,
                         MagicalAffinity: 0.5, MagicalConductivity: 0.6, Stability: 72.0, InherentEssence: 30.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Platinum")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_orichalcum"),
@@ -431,7 +472,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 6.5, StructuralStrength: 0.95, Durability: 0.95, Flexibility: 0.5,
                         MagicalAffinity: 0.85, MagicalConductivity: 0.85, Stability: 85.0, InherentEssence: 40.0),
                     Category: MaterialCategory.Exotic,
-                    IconPath: "Mithril"),
+                    IconPath: "Mithril",
+                    StructuralSwatchSprites: StructuralSwatch("Orichalcum")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_blacksteel"),
@@ -440,7 +482,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 8.2, StructuralStrength: 0.92, Durability: 0.93, Flexibility: 0.3,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.25, Stability: 78.0, InherentEssence: 8.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "07_Steel_Ingot"),
+                    IconPath: "07_Steel_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Blacksteel")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_tin"),
@@ -449,7 +492,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 7.3, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.5,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
-                    IconPath: "05_Iron_Ingot"),
+                    IconPath: "05_Iron_Ingot",
+                    StructuralSwatchSprites: StructuralSwatch("Tin")),
 
                 // ── New Wood Materials ────────────────────────────────────────────────
                 new MaterialDef(
@@ -459,7 +503,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 0.67, StructuralStrength: 0.55, Durability: 0.6, Flexibility: 0.75,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.25, Stability: 48.0, InherentEssence: 12.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "Oakwood"),
+                    IconPath: "Oakwood",
+                    StructuralSwatchSprites: StructuralSwatch("Yew")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_wood_ebony"),
@@ -468,7 +513,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                         Density: 1.1, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.3,
                         MagicalAffinity: 0.5, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 18.0),
                     Category: MaterialCategory.Organic,
-                    IconPath: "Oakwood"),
+                    IconPath: "Oakwood",
+                    StructuralSwatchSprites: StructuralSwatch("Ebony")),
 
                 // Crushed Rock Materials (outputs from mechanical crushing)
                 new MaterialDef(
@@ -512,6 +558,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     IconPath: "03_Iron_Ore_Powder"),
 
                 // ── Biological Materials (character body, corpse drops) ──────────────
+
+                new MaterialDef(
+                    Id: new DefinitionId("mat_cloth"),
+                    DisplayName: "Cloth",
+                    BaseProps: new MaterialProps(
+                        Density: 0.3, StructuralStrength: 0.05, Durability: 0.3, Flexibility: 0.95,
+                        MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 1.0),
+                    Category: MaterialCategory.Organic,
+                    IconPath: "Leather",
+                    CategoryGroup: MaterialCategoryGroup.LightLayer,
+                    SlotsConsumed: 1,
+                    LayerOrder: 1,
+                    StructuralSwatchSprites: StructuralSwatch("Cloth")),
 
                 new MaterialDef(
                     Id: new DefinitionId("mat_flesh"),

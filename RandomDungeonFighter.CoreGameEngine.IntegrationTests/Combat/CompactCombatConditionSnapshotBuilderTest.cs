@@ -4,7 +4,11 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
@@ -335,6 +339,85 @@ public sealed class CompactCombatConditionSnapshotBuilderTest
         });
     }
 
+    [Test]
+    public void Build_ArmourLayerSpritePath_StructuralUsesMaterialMappedTexture()
+    {
+        var torso = Part(BodyPartType.Torso, sideIndex: 0, guid: "82000000-0000-0000-0000-000000000001");
+        var itemId = new EntityId(Guid.Parse("82000000-0000-0000-0000-000000000002"));
+        var rootPartId = new EntityId(Guid.Parse("82000000-0000-0000-0000-000000000003"));
+        var defId = new DefinitionId("armour_struct_layer_test");
+
+        torso.WornItems.Add(new WornItemEntry
+        {
+            ItemId = itemId,
+            ItemPartId = rootPartId,
+            LayerIndex = 0,
+            MaterialCategory = "Metal"
+        });
+
+        var partInst = new ItemPartComponent(
+            rootPartId,
+            defId,
+            new DefinitionId("mat_iron"),
+            mq: 50,
+            aq: 50,
+            Transform3D.From2D(new Transform2D(0, 0, 0, 1, 1)),
+            new DurabilityState(1.0),
+            new InstabilityState(0),
+            width: 0.5,
+            height: 0.5,
+            depth: 0.1);
+
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, rootPartId)
+        {
+            IsWearable = true,
+            ArmourCoverage =
+            [
+                new ArmourPartCoverage
+                {
+                    ItemPartId = rootPartId,
+                    BodyPartId = torso.ComponentId,
+                    CoveragePercent = 1f,
+                    ThicknessAtPart = 2f,
+                    ArmourVolumeAtPart = 0.001,
+                    ArmourMassAtPart = 1.0,
+                    MaterialStructuralStrength = 0.7,
+                    MaterialDurability = 0.8,
+                    MaterialDensity = 7800,
+                    ProtectionRating = 1,
+                    WearResistance = 1,
+                    Durability = 400f,
+                    MaxDurability = 1000f
+                }
+            ]
+        };
+        item.Parts[rootPartId] = partInst;
+
+        var storage = new ItemStorageService();
+        storage.StoreItem(item);
+
+        var partDef = new PartDef(
+            defId,
+            "Metal test",
+            PartCategory.Structural,
+            0.5,
+            0.5,
+            0.1,
+            Array.Empty<AnchorDef>(),
+            Array.Empty<EffectBinding>(),
+            DefaultSprite: new SpriteRef("Images/Items/Parts/Structural/WrongShouldNotUse"));
+
+        var defs = new ArmourSpriteTestDefinitionStore(defId, partDef);
+        var creature = new CreatureEntity { SpeciesId = InitialSpeciesData.Human.Id };
+        creature.SetBodyParts(new[] { torso });
+
+        var builder = new CompactCombatConditionSnapshotBuilder(storage, definitionStore: defs);
+        var snapshot = builder.Build(creature, recentHit: null, InitialSpeciesData.Human.Definition);
+
+        var layer = snapshot.BodyPartStates.Single().ArmourLayers.Single();
+        Assert.That(layer.SpriteAssetPath, Is.EqualTo("Images/Items/Parts/Structural/Iron"));
+    }
+
     private static BodyPartComponent Part(BodyPartType type, int sideIndex, string guid)
     {
         return new BodyPartComponent(
@@ -348,4 +431,94 @@ public sealed class CompactCombatConditionSnapshotBuilderTest
             SideIndex = sideIndex
         };
     }
+}
+
+/// <summary>Minimal <see cref="IDefinitionStore"/> for armour sprite snapshot tests.</summary>
+file sealed class ArmourSpriteTestDefinitionStore : IDefinitionStore
+{
+    private readonly DefinitionId _partId;
+    private readonly PartDef _part;
+
+    public ArmourSpriteTestDefinitionStore(DefinitionId partId, PartDef part)
+    {
+        _partId = partId;
+        _part = part;
+    }
+
+    public DefinitionVersion DefinitionVersion => new("t");
+    public HardLimitsDef Limits => DefaultHardLimits.Create();
+
+    public MaterialDef GetMaterial(DefinitionId id) =>
+        TryGetMaterial(id, out var m) ? m : throw new KeyNotFoundException(id.Value);
+    public PartDef GetPart(DefinitionId id) => TryGetPart(id, out var p) ? p : throw new KeyNotFoundException(id.Value);
+    public EffectDef GetEffect(DefinitionId id) => throw new NotSupportedException();
+    public SkillDef GetSkill(DefinitionId id) => throw new NotSupportedException();
+    public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotSupportedException();
+    public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotSupportedException();
+
+    public bool TryGetMaterial(DefinitionId id, out MaterialDef material)
+    {
+        if (id.Value == "mat_iron")
+        {
+            material = new MaterialDef(
+                Id: id,
+                DisplayName: "Iron",
+                BaseProps: new MaterialProps(
+                    Density: 7.8, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
+                    MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 5.0),
+                Category: MaterialCategory.RefinedMetal,
+                StructuralSwatchSprites: new[] { new SpriteRef("Images/Items/Parts/Structural/Iron") });
+            return true;
+        }
+
+        material = default!;
+        return false;
+    }
+
+    public bool TryGetPart(DefinitionId id, out PartDef part)
+    {
+        if (id == _partId)
+        {
+            part = _part;
+            return true;
+        }
+
+        part = default!;
+        return false;
+    }
+
+    public bool TryGetEffect(DefinitionId id, out EffectDef effect)
+    {
+        effect = default!;
+        return false;
+    }
+
+    public bool TryGetSkill(DefinitionId id, out SkillDef skill)
+    {
+        skill = default!;
+        return false;
+    }
+
+    public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe)
+    {
+        recipe = default!;
+        return false;
+    }
+
+    public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station)
+    {
+        station = default!;
+        return false;
+    }
+
+    public IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+
+    public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) =>
+        Enumerable.Empty<ProcessingRecipeDef>();
+
+    public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) =>
+        throw new NotSupportedException();
+
+    public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) =>
+        Enumerable.Empty<ProcessType>();
 }

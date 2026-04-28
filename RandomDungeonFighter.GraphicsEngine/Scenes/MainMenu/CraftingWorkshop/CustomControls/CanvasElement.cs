@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using Nez.UI;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -29,41 +30,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
 
         // Sprite texture cache
         private readonly Dictionary<string, Texture2D> _spriteCache = new Dictionary<string, Texture2D>();
-
-        // Material → structural texture name mapping
-        // Maps material ID prefixes/names to texture filenames under Images/Items/Parts/Structural/
-        private static readonly System.Random _textureRng = new System.Random();
-        private static readonly Dictionary<string, string[]> _materialTextureMap = new(StringComparer.OrdinalIgnoreCase)
-        {
-            // Metals
-            { "mat_iron",               new[] { "Iron" } },
-            { "mat_iron_ingot",         new[] { "Iron" } },
-            { "mat_refined_iron_ingot", new[] { "Iron" } },
-            { "mat_pure_iron",          new[] { "Iron" } },
-            { "mat_steel",              new[] { "Steel" } },
-            { "mat_copper_ingot",       new[] { "Copper" } },
-            { "mat_gold_ingot",         new[] { "Gold1", "Gold2", "Gold3", "Gold4" } },
-            { "mat_mithril",            new[] { "Mithril" } },
-            { "mat_bronze",             new[] { "Bronze" } },
-            { "mat_silver",             new[] { "Silver" } },
-            { "mat_platinum",           new[] { "Platinum" } },
-            { "mat_orichalcum",         new[] { "Orichalcum" } },
-            { "mat_blacksteel",         new[] { "Blacksteel" } },
-            { "mat_tin",                new[] { "Tin" } },
-            // Woods
-            { "mat_wood_oak",           new[] { "OakWood" } },
-            { "mat_wood_ash",           new[] { "AshWood" } },
-            { "mat_wood_yew",           new[] { "Yew" } },
-            { "mat_wood_ebony",         new[] { "Ebony" } },
-            // Organic
-            { "mat_leather",            new[] { "Leather" } },
-            { "mat_ogre_bone",          new[] { "Bone" } },
-            { "mat_dragonbone",         new[] { "Bone" } },
-            { "mat_ground_bone",        new[] { "Bone" } },
-        };
-
-        // Per-part texture assignment cache (so Gold doesn't flicker each frame)
-        private readonly Dictionary<Guid, string> _partTextureAssignment = new();
 
         // Visibility flags
         private bool _showAnchors = true;
@@ -274,30 +240,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.C
         }
 
         /// <summary>
-        /// Resolves the correct structural texture for a part based on its MaterialId.
-        /// Uses a stable per-part random choice for materials with multiple texture variants (e.g. Gold).
+        /// Resolves the correct structural texture for a part based on its MaterialId
+        /// (shared rules with <see cref="ItemPartFlatSpritePathResolver"/>).
         /// </summary>
         private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
         {
-            var materialId = part.MaterialId.Value;
-            if (string.IsNullOrEmpty(materialId))
-                return null;
-
-            // Check if we already assigned a texture name for this part instance
-            if (!_partTextureAssignment.TryGetValue(part.PartId.Value, out var textureName))
-            {
-                if (!_materialTextureMap.TryGetValue(materialId, out var textureNames))
-                    return null;
-
-                textureName = textureNames.Length == 1
-                    ? textureNames[0]
-                    : textureNames[_textureRng.Next(textureNames.Length)];
-
-                _partTextureAssignment[part.PartId.Value] = textureName;
-            }
-
-            var assetPath = $"Images/Items/Parts/Structural/{textureName}";
-            return LoadSprite(assetPath);
+            var assetPath = ItemPartFlatSpritePathResolver.ResolveStructuralMaterialSpriteAssetPath(
+                part.MaterialId.Value,
+                part.PartId.Value,
+                _definitionStore);
+            return string.IsNullOrEmpty(assetPath) ? null : LoadSprite(assetPath);
         }
 
         private Texture2D LoadSprite(string assetPath)

@@ -64,11 +64,27 @@ The architecture keeps **Core** portable so it can survive a future engine chang
 
 14. When implemeting a new service make sure we arent duplicating existing systems to avoid multiple legacy and new systems doing the same work.
 
+## Definitions and presentation (avoid tactical debt)
+
+15. **Authoritative data over hardcoded maps**
+    - Gameplay-facing identifiers (`DefinitionId`, material ids, part ids) and anything players or content authors can extend (materials, parts, recipes, visuals) must be driven by **definitions** (`MaterialDef`, `PartDef`, JSON under DAL, seeded documents), not by **static dictionaries in Core** keyed by magic strings.
+    - Do not add or grow long-lived `Dictionary<string, …>` / switch-on-id tables in Core for content that belongs in definition data. If a map is the only short-term option, it must be **tiny**, **documented as temporary**, and replaced by definition fields or loaded data in the same change series.
+
+16. **When consolidating duplicated logic, upgrade the model — do not only centralize strings**
+    - If the same mapping (e.g. material id to asset path, part id to texture) appears in more than one project or file, the fix is: **extend the definition model or persistence layer**, then **delete** the duplicates. Centralizing the same strings into a new Core static class counts as DRY but still fails this rule unless definitions are updated in the same effort.
+
+17. **Separation of "what exists" vs "how it draws"**
+    - Core may hold **engine-agnostic presentation hints** that are stable across engines (e.g. optional `SpriteRef`, swatch id, or logical "material family") if they are part of the definition contract.
+    - Arbitrary MonoGame content paths may live in definitions or Graphics-side registries that **read** definitions; do not treat ad hoc path strings in Core services as the long-term source of truth without an explicit rule exception from the user.
+
+18. **Pause and propose before tactical shortcuts**
+    - Before introducing a new cross-cutting static map, hidden defaults, or "resolver" that encodes content policy in code, **stop** and either: extend `MaterialDef` / `PartDef` / game definitions JSON, or add a short note in `RandomDungeonFighter.Specification/` explaining why data cannot move yet and a follow-up to remove the map. Prefer the data move unless the user explicitly asks for the smallest possible patch only.
+
 ## How the agent should work
 
 When implementing a change:
 
-1. Identify which project the change belongs to.
+1. Identify which project the change belongs to. If the change would add more than a handful (roughly more than five) of new entries to a static id-to-artifact map, extend definitions or DAL instead unless the user explicitly requests a minimal patch only.
 2. Preserve separation between rendering, game logic, and persistence.
 3. Keep `Core` independent from MonoGame and Nez.
 4. Prefer Nez-based solutions inside `GraphicsEngine` where appropriate.
