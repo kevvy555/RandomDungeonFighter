@@ -10,7 +10,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Snapshots
         long Tick,
         CharacterSnapshotDto Attacker,
         CharacterSnapshotDto Defender,
-        ItemInstanceDto AttackerItem,
-        ItemInstanceDto DefenderItem,
+        ItemDto AttackerItem,
+        ItemDto DefenderItem,
         List<StatusEffectInstanceDto> ActiveStatuses);
 }

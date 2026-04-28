@@ -54,8 +54,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         EffectsResult ApplyEffects(EffectsContext ctx, IDefinitionStore defs);
 
         // Persistence
-        ItemInstanceDto SaveItem(ItemInstance item);
-        ItemInstance LoadItem(ItemInstanceDto dto);
+        ItemDto SaveItem(ItemInstance item);
+        ItemInstance LoadItem(ItemDto dto);
         string SaveItemJson(ItemInstance item, bool indented = true);
         ItemInstance LoadItemJson(string json);
 

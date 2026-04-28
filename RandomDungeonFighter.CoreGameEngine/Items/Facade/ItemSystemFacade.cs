@@ -95,15 +95,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         public EffectsResult ApplyEffects(EffectsContext ctx, IDefinitionStore defs)
             => _effects.ApplyEffects(ctx, defs);
 
-        public ItemInstanceDto SaveItem(ItemInstance item) => _serializer.ToDto(item);
-        public ItemInstance LoadItem(ItemInstanceDto dto) => _serializer.FromDto(dto);
+        public ItemDto SaveItem(ItemInstance item) => _serializer.ToDto(item);
+        public ItemInstance LoadItem(ItemDto dto) => _serializer.FromDto(dto);
 
         public string SaveItemJson(ItemInstance item, bool indented = true)
             => _serializer.ToJson(_serializer.ToDto(item), indented);
 
         public ItemInstance LoadItemJson(string json)
         {
-            var dto = _serializer.FromJson<ItemInstanceDto>(json);
+            var dto = _serializer.FromJson<ItemDto>(json);
             return _serializer.FromDto(dto);
         }
 

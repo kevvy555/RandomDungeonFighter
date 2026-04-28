@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 {
@@ -31,7 +33,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     .ThenBy(c => c.AnchorKind)
                     .ThenBy(c => c.AnchorSlotId ?? string.Empty, StringComparer.Ordinal)
                     .Select(c => c.ToDto())
-                    .ToList()
+                    .ToList(),
+                IsPlaceable = item.IsPlaceable,
+                IsWearable = item.IsWearable,
+                EquipMode = item.EquipMode.ToString(),
+                IsScrap = item.IsScrap,
+                ArmourCoverage = item.ArmourCoverage is { Count: > 0 }
+                    ? item.ArmourCoverage.Select(ac => new ArmourPartCoverageDto
+                    {
+                        ItemPartId = ac.ItemPartId.Value.ToString("D"),
+                        BodyPartId = ac.BodyPartId.Value.ToString("D"),
+                        CoveragePercent = ac.CoveragePercent,
+                        ThicknessAtPart = ac.ThicknessAtPart,
+                        ArmourVolumeAtPart = ac.ArmourVolumeAtPart,
+                        ArmourMassAtPart = ac.ArmourMassAtPart,
+                        MaterialStructuralStrength = ac.MaterialStructuralStrength,
+                        MaterialDurability = ac.MaterialDurability,
+                        MaterialDensity = ac.MaterialDensity,
+                        ProtectionRating = ac.ProtectionRating,
+                        WearResistance = ac.WearResistance,
+                        CurrentDurability = ac.Durability,
+                        MaxDurability = ac.MaxDurability,
+                    }).ToList()
+                    : null,
             };
         }
 
@@ -58,7 +82,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     ScaleZ = part.Transform.ScaleZ
                 },
                 Durability = new DurabilityDto { Current01 = part.Durability.Current01 },
-                Instability = new InstabilityDto { Current = part.Instability.Current }
+                Instability = new InstabilityDto { Current = part.Instability.Current },
+                Compartment = part.Compartment is { } c
+                    ? new CompartmentDto
+                    {
+                        MaxVolume = c.MaxVolume,
+                        MaxWeight = c.MaxWeight,
+                        CurrentVolume = c.CurrentVolume,
+                        CurrentWeight = c.CurrentWeight,
+                        AccessSpeed = c.AccessSpeed,
+                        IsDetachable = c.IsDetachable,
+                        ContentIds = c.Contents.Select(id => id.Value.ToString("D")).ToList(),
+                    }
+                    : null,
             };
         }
 
@@ -101,12 +137,47 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             foreach (var cDto in dto.Connections ?? new List<ConnectionDto>())
                 item.Connections.Add(cDto.ToDomain());
 
+            item.IsScrap = dto.IsScrap;
+            item.IsPlaceable = dto.IsPlaceable;
+            item.IsWearable = dto.IsWearable;
+            if (!string.IsNullOrWhiteSpace(dto.EquipMode)
+                && Enum.TryParse<EquipMode>(dto.EquipMode, ignoreCase: true, out var equipMode))
+                item.EquipMode = equipMode;
+
+            if (dto.ArmourCoverage is { Count: > 0 })
+            {
+                item.ArmourCoverage = new List<ArmourPartCoverage>(dto.ArmourCoverage.Count);
+                foreach (var ac in dto.ArmourCoverage)
+                {
+                    if (Guid.TryParse(ac.ItemPartId, out var ipGuid)
+                        && Guid.TryParse(ac.BodyPartId, out var bpGuid))
+                    {
+                        item.ArmourCoverage.Add(new ArmourPartCoverage
+                        {
+                            ItemPartId = new EntityId(ipGuid),
+                            BodyPartId = new EntityId(bpGuid),
+                            CoveragePercent = ac.CoveragePercent,
+                            ThicknessAtPart = ac.ThicknessAtPart,
+                            ArmourVolumeAtPart = ac.ArmourVolumeAtPart,
+                            ArmourMassAtPart = ac.ArmourMassAtPart,
+                            MaterialStructuralStrength = ac.MaterialStructuralStrength,
+                            MaterialDurability = ac.MaterialDurability,
+                            MaterialDensity = ac.MaterialDensity,
+                            ProtectionRating = ac.ProtectionRating,
+                            WearResistance = ac.WearResistance,
+                            Durability = ac.CurrentDurability,
+                            MaxDurability = ac.MaxDurability,
+                        });
+                    }
+                }
+            }
+
             return item;
         }
 
         public static ItemPartComponent ToDomain(this PartDto dto)
         {
-            return new ItemPartComponent(
+            var part = new ItemPartComponent(
                 new EntityId(Guid.Parse(dto.PartId)),
                 new DefinitionId(dto.DefinitionId),
                 new DefinitionId(dto.MaterialId),
@@ -115,12 +186,35 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 new Transform3D(dto.Transform.X, dto.Transform.Y, dto.Transform.Z,
                                 dto.Transform.RotationDeg,
                                 dto.Transform.ScaleX, dto.Transform.ScaleY, dto.Transform.ScaleZ),
-                new DurabilityState(dto.Durability.Current01),
-                new InstabilityState(dto.Instability.Current),
+                new DurabilityState(dto.Durability?.Current01 ?? 1.0),
+                new InstabilityState(dto.Instability?.Current ?? 0),
                 width: dto.Width,
                 height: dto.Height,
                 depth: dto.Depth
             );
+
+            if (dto.Compartment is { } cd)
+            {
+                var compartment = new Compartment
+                {
+                    SourcePartId = part.PartId,
+                    MaxVolume = cd.MaxVolume,
+                    MaxWeight = cd.MaxWeight,
+                    CurrentVolume = cd.CurrentVolume,
+                    CurrentWeight = cd.CurrentWeight,
+                    AccessSpeed = cd.AccessSpeed,
+                    IsDetachable = cd.IsDetachable,
+                };
+                foreach (var idStr in cd.ContentIds ?? new List<string>())
+                {
+                    if (Guid.TryParse(idStr, out var g))
+                        compartment.Contents.Add(new EntityId(g));
+                }
+
+                part.Compartment = compartment;
+            }
+
+            return part;
         }
 
         public static ConnectionInstance ToDomain(this ConnectionDto dto)

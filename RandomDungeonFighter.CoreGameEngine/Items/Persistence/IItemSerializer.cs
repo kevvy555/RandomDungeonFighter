@@ -7,8 +7,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 {
     public interface IItemSerializer
     {
-        ItemInstanceDto ToDto(ItemInstance item);
-        ItemInstance FromDto(ItemInstanceDto dto);
+        ItemDto ToDto(ItemInstance item);
+        ItemInstance FromDto(ItemDto dto);
 
         StatusEffectInstanceDto ToDto(StatusEffectInstance status);
         StatusEffectInstance FromDto(StatusEffectInstanceDto dto);
