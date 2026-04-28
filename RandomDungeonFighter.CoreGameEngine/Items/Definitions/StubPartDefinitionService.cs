@@ -68,77 +68,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             _parts.Clear();
             _parts.AddRange(_storage.Load());
 
-            if (_parts.Count == 0 || HasStaleFinishingPartTypes() || HasLegacyArmourScale())
+            if (_parts.Count == 0)
             {
                 _parts.Clear();
                 InitializeSampleParts();
                 Persist();
             }
-        }
-
-        /// <summary>
-        /// Detects stale/migrated JSON where finishing parts were saved with a null
-        /// CombatDamageType (which <see cref="PartLibraryStorage"/> silently maps to Blunt).
-        /// Blade and spear-point finishing parts must never be Blunt ÔÇö if any of the known
-        /// blade/piercing IDs resolve to Blunt the JSON was written by an old schema and
-        /// must be re-seeded from the hardcoded defaults.
-        /// </summary>
-        private bool HasStaleFinishingPartTypes()
-        {
-            // These finishing part IDs must never be Blunt by design.
-            // If any of them are Blunt the JSON is from a pre-CombatDamageType schema.
-            var mustBeNonBlunt = new HashSet<string>
-            {
-                "finish_blade_short",
-                "finish_blade_long",
-                "finish_axe_head",
-                "finish_spear_point"
-            };
-
-            return _parts.Any(p => mustBeNonBlunt.Contains(p.Id.Value)
-                                   && p.CombatDamageType == WeaponType.Blunt);
-        }
-
-        /// <summary>
-        /// Detects legacy armour dimensions authored in oversized pseudo-units
-        /// (e.g. chestplate 40x60x5) instead of metres.
-        /// When detected, the sample library is re-seeded with metre-scale defaults.
-        /// </summary>
-        private bool HasLegacyArmourScale()
-        {
-            var armourIds = new HashSet<string>(StringComparer.Ordinal)
-            {
-                "armour_chestplate",
-                "armour_helmet",
-                "armour_pauldron",
-                "armour_gauntlet",
-                "armour_greave",
-                "armour_boot",
-                "armour_cloth_chestplate",
-                "armour_cloth_helmet",
-                "armour_cloth_pauldron",
-                "armour_cloth_gauntlet",
-                "armour_cloth_greave",
-                "armour_cloth_boot",
-                "armour_cloth_mantle",
-                "armour_cloth_greave_lower",
-                "armour_cloth_hand_wrap",
-                "armour_cloth_finger_wrap",
-                "armour_leather_chestplate",
-                "armour_leather_helmet",
-                "armour_leather_pauldron",
-                "armour_leather_gauntlet",
-                "armour_leather_greave",
-                "armour_leather_boot",
-                "armour_leather_mantle",
-                "armour_leather_greave_lower",
-                "armour_leather_hand_wrap",
-                "armour_leather_finger_wrap"
-            };
-
-            return _parts.Any(p =>
-                armourIds.Contains(p.Id.Value)
-                && (p.DefaultWidth > 2.0 || p.DefaultHeight > 2.0 || p.DefaultDepth > 2.0));
         }
 
         private void Persist()
@@ -399,219 +334,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
 
-            // Cloth / leather armour (layer-specific parts; MGCB Structural/Cloth or Leather)
             _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_chestplate",
-                name: "Cloth chest wrap",
-                category: PartCategory.Structural,
-                width: 0.85,
-                height: 0.88,
-                majorAnchors: 0,
-                augmentAnchors: 1,
-                depth: 0.45,
-                thickness: 4.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_helmet",
-                name: "Cloth hood",
-                category: PartCategory.Structural,
-                width: 0.34,
-                height: 0.35,
-                majorAnchors: 0,
-                augmentAnchors: 1,
-                depth: 0.33,
-                thickness: 3.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_pauldron",
-                name: "Cloth shoulder wrap",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.48,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.18,
-                thickness: 2.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_gauntlet",
-                name: "Cloth bracers",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.43,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.18,
-                thickness: 2.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_greave",
-                name: "Cloth leg wraps",
-                category: PartCategory.Structural,
-                width: 0.21,
-                height: 0.60,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.21,
-                thickness: 2.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_boot",
-                name: "Cloth foot wraps",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.11,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.40,
-                thickness: 2.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_mantle",
-                name: "Cloth mantle",
-                category: PartCategory.Structural,
-                width: 0.24,
-                height: 0.40,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.15,
-                thickness: 1.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_greave_lower",
-                name: "Cloth shin wraps",
-                category: PartCategory.Structural,
-                width: 0.19,
-                height: 0.55,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.19,
-                thickness: 2.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_hand_wrap",
-                name: "Cloth hand wrap",
-                category: PartCategory.Structural,
-                width: 0.14,
-                height: 0.20,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.12,
-                thickness: 1.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_cloth_finger_wrap",
-                name: "Cloth finger wrap",
-                category: PartCategory.Structural,
-                width: 0.05,
-                height: 0.07,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.05,
-                thickness: 0.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Cloth")));
-
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_chestplate",
-                name: "Leather jerkin",
-                category: PartCategory.Structural,
-                width: 0.85,
-                height: 0.88,
-                majorAnchors: 0,
-                augmentAnchors: 1,
-                depth: 0.45,
-                thickness: 4.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_helmet",
-                name: "Leather cap",
-                category: PartCategory.Structural,
-                width: 0.34,
-                height: 0.35,
-                majorAnchors: 0,
-                augmentAnchors: 1,
-                depth: 0.33,
-                thickness: 3.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_pauldron",
-                name: "Leather spaulders",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.48,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.18,
-                thickness: 2.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_gauntlet",
-                name: "Leather gloves",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.43,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.18,
-                thickness: 2.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_greave",
-                name: "Leather chausses",
-                category: PartCategory.Structural,
-                width: 0.21,
-                height: 0.60,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.21,
-                thickness: 2.5,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_boot",
-                name: "Leather boots",
-                category: PartCategory.Structural,
-                width: 0.18,
-                height: 0.11,
-                majorAnchors: 0,
-                augmentAnchors: 0,
-                depth: 0.40,
-                thickness: 2.0,
-                structuralAssemblyRole: StructuralAssemblyRole.WearableArmour,
-                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
-            _parts.Add(CreateDefaultPart(
-                id: "armour_leather_mantle",
-                name: "Leather mantle",
+                id: "armour_mantle",
+                name: "Mantle",
                 category: PartCategory.Structural,
                 width: 0.24,
                 height: 0.40,
@@ -623,8 +348,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
-                id: "armour_leather_greave_lower",
-                name: "Leather greaves (lower)",
+                id: "armour_greave_lower",
+                name: "Greave (Lower)",
                 category: PartCategory.Structural,
                 width: 0.19,
                 height: 0.55,
@@ -636,8 +361,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
-                id: "armour_leather_hand_wrap",
-                name: "Leather hand wrap",
+                id: "armour_hand_wrap",
+                name: "Hand Wrap",
                 category: PartCategory.Structural,
                 width: 0.14,
                 height: 0.20,
@@ -649,8 +374,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
-                id: "armour_leather_finger_wrap",
-                name: "Leather finger wrap",
+                id: "armour_finger_wrap",
+                name: "Finger Wrap",
                 category: PartCategory.Structural,
                 width: 0.05,
                 height: 0.07,

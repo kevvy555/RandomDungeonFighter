@@ -13,8 +13,8 @@ public sealed class ArmourPartEquipBindingTest
 {
     [TestCase("armour_chestplate", BodyPartType.Torso)]
     [TestCase("armour_helmet", BodyPartType.Head)]
-    [TestCase("armour_cloth_mantle", BodyPartType.Shoulder)]
-    [TestCase("armour_leather_finger_wrap", BodyPartType.Finger)]
+    [TestCase("armour_mantle", BodyPartType.Shoulder)]
+    [TestCase("armour_finger_wrap", BodyPartType.Finger)]
     public void TryResolveBodyPartType_MapsKnownArmourParts(string partId, BodyPartType expected)
     {
         var id = new DefinitionId(partId);
@@ -30,11 +30,11 @@ public sealed class ArmourPartEquipBindingTest
         Assert.That(ok, Is.False);
     }
 
-    [TestCase(BodyPartType.Torso, "Cloth", "armour_cloth_chestplate")]
-    [TestCase(BodyPartType.Torso, "Leather", "armour_leather_chestplate")]
+    [TestCase(BodyPartType.Torso, "Cloth", "armour_chestplate")]
+    [TestCase(BodyPartType.Torso, "Leather", "armour_chestplate")]
     [TestCase(BodyPartType.Torso, "Metal", "armour_chestplate")]
-    [TestCase(BodyPartType.LowerLeg, "Cloth", "armour_cloth_greave_lower")]
-    [TestCase(BodyPartType.Shoulder, "Metal", "armour_pauldron")]
+    [TestCase(BodyPartType.LowerLeg, "Cloth", "armour_greave_lower")]
+    [TestCase(BodyPartType.Shoulder, "Metal", "armour_mantle")]
     public void ResolveArmourPartDefinitionId_MatchesLayerAndSlot(
         BodyPartType slot,
         string layer,
