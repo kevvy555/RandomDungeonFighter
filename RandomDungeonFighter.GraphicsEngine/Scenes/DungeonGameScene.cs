@@ -3018,7 +3018,9 @@ public sealed partial class DungeonGameScene : BaseScene
                     mass,
                     new DefinitionId("orc"),
                     new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, "ballistic"),
-                    DropPlacementMode.BallisticLanding);
+                    // worldX/worldY are already the resolved landing coordinates from SeveredLimbManager.
+                    // Use ImmediatePoint to avoid a second ballistic resolver offset.
+                    DropPlacementMode.ImmediatePoint);
             }
             else
             {
