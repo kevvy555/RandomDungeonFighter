@@ -1049,9 +1049,6 @@ internal sealed class DungeonTileRenderer
                 _monsterRenderer.DrawCorpseDebug(sb, corpse, screenPos, bodySize);
         }
 
-        _pickupHandler?.DrawDroppedParts(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel, renderDungeonIndex);
-        _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture);
-
         if (showBlood)
         {
             var segXOffset = seg.SegX * segSize;
@@ -1077,6 +1074,10 @@ internal sealed class DungeonTileRenderer
                 _monsterRenderer.DrawCombatBloodSplatter(sb, splatter, screenPos, tileSize);
             }
         }
+
+        // Draw dropped world objects after floor blood so severed limbs sit above the pool.
+        _pickupHandler?.DrawDroppedParts(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel, renderDungeonIndex);
+        _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture);
 
         foreach (var monster in _monsterService.Monsters)
         {

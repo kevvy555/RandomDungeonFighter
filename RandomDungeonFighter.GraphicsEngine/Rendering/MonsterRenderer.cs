@@ -371,6 +371,11 @@ public sealed class MonsterRenderer
         if (_limbRenderers.TryGetValue(monster.SpeciesId, out var limbRenderer)
             && monster.BodyParts.Count > 0)
         {
+            // This renderer instance is shared per species across many monsters.
+            // Ensure layout is rebuilt from this monster's current body parts so
+            // severed state from one instance cannot leak into another.
+            limbRenderer.InvalidateLayout();
+
             // Get the per-monster animation pose.
             AnimationPose pose;
             if (_perMonsterAnimControllers.TryGetValue(monster.Id, out var controller))

@@ -1219,9 +1219,9 @@ public sealed partial class DungeonGameScene : BaseScene
                 var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                     (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
-                _pickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 _tileRenderer?.DrawMonsters(sb, origin);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
+                _pickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 sb.End();
             }
 
@@ -1612,19 +1612,19 @@ public sealed partial class DungeonGameScene : BaseScene
                 }
             }
 
-            var limbSeg = _world.Player.Position.Segment;
-            var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
-            var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
-                (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
-            _pickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
-            _pickupHandler?.DrawFloorChunks(sb, origin);
-
             if (_renderState.ShowPlayer)
             {
                 _tileRenderer?.DrawMonsters(sb, origin);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
                 _tileRenderer?.DrawRemotePlayers(sb, origin);
             }
+
+            var limbSeg = _world.Player.Position.Segment;
+            var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
+            _pickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
+            _pickupHandler?.DrawFloorChunks(sb, origin);
         }
 
         sb.End();
