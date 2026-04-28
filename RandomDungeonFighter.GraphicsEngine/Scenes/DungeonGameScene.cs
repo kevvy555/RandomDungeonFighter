@@ -3011,7 +3011,7 @@ public sealed partial class DungeonGameScene : BaseScene
         _bloodPoolMgr.Init(_px);
         _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass, bloodVolumeLitres, bloodColorPacked) =>
         {
-            if (_worldDropService is not null)
+            if (_sessionController.CurrentDigState is not null && _worldDropService is not null)
             {
                 _worldDropService.DropBodyPart(
                     partType,
@@ -3019,6 +3019,21 @@ public sealed partial class DungeonGameScene : BaseScene
                     new DefinitionId("orc"),
                     new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, "ballistic"),
                     DropPlacementMode.BallisticLanding);
+            }
+            else
+            {
+                // Fallback storage for modes without a dungeon PlacedObject sink (e.g. arena).
+                _droppedLimbs.Add(new DroppedLimb
+                {
+                    PartType = partType,
+                    Mass = mass,
+                    WorldX = worldX,
+                    WorldY = worldY,
+                    DepthLevel = depthLevel,
+                    DungeonIndex = dungeonIndex,
+                    Texture = _severedLimbMgr.GetTexture(partType),
+                    DrawSize = SeveredLimbManager.PartTypeToSize(partType)
+                });
             }
 
             if (bloodVolumeLitres <= 0.0)

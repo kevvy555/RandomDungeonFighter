@@ -610,72 +610,110 @@ internal sealed class ItemPickupHandler
 
     public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel)
     {
-        var digState = _sessionController.CurrentDigState;
-        if (digState is null || digState.PlacedObjects.Count == 0) return;
         var px = _getPx();
         if (px is null) return;
 
         var tileSize = _getTileSize();
 
-        foreach (var limb in digState.PlacedObjects)
+        var digState = _sessionController.CurrentDigState;
+        if (digState is not null)
         {
-            if (!limb.IsActive || limb.DepthLevel != depthLevel) continue;
-            if (!limb.Category.HasFlag(PlacedObjectCategory.BodyPart)) continue;
+            foreach (var limb in digState.PlacedObjects)
+            {
+                if (!limb.IsActive || limb.DepthLevel != depthLevel) continue;
+                if (!limb.Category.HasFlag(PlacedObjectCategory.BodyPart)) continue;
 
-            // Convert absolute world coords to local segment-relative tile coords
-            var localX = limb.Position.X - segX * segSize;
-            var localY = limb.Position.Y - segY * segSize;
+                // Convert absolute world coords to local segment-relative tile coords
+                var localX = limb.Position.X - segX * segSize;
+                var localY = limb.Position.Y - segY * segSize;
 
-            var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
-                ? parsed
-                : BodyPartType.Head;
-            var drawSize = SeveredLimbManager.PartTypeToSize(partType);
+                var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
+                    ? parsed
+                    : BodyPartType.Head;
+                var drawSize = SeveredLimbManager.PartTypeToSize(partType);
+                var halfSize = drawSize * 0.5f;
+                var screenX = origin.X + localX * tileSize - halfSize;
+                var screenY = origin.Y + localY * tileSize - halfSize;
+                var rect = new Rectangle((int)screenX, (int)screenY, (int)drawSize, (int)drawSize);
+
+                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
+            }
+        }
+
+        // Fallback floor limbs used when gameplay mode has no dungeon PlacedObject sink (e.g. arena).
+        foreach (var limb in _droppedLimbs)
+        {
+            if (limb.DepthLevel != depthLevel) continue;
+
+            var localX = limb.WorldX - segX * segSize;
+            var localY = limb.WorldY - segY * segSize;
+            var drawSize = limb.DrawSize > 0f ? limb.DrawSize : SeveredLimbManager.PartTypeToSize(limb.PartType);
             var halfSize = drawSize * 0.5f;
             var screenX = origin.X + localX * tileSize - halfSize;
             var screenY = origin.Y + localY * tileSize - halfSize;
-            var rect = new Rectangle((int)screenX, (int)screenY, (int)drawSize, (int)drawSize);
+            var rect = new Rectangle((int)screenX, (int)screenY, Math.Max(1, (int)drawSize), Math.Max(1, (int)drawSize));
 
-            sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
+            if (limb.Texture is not null)
+                sb.Draw(limb.Texture, rect, Color.White);
+            else
+                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(limb.PartType));
         }
     }
 
     public bool TryPickupDroppedLimb(Vector2 localClickPos)
     {
         var digState = _sessionController.CurrentDigState;
-        if (digState is null || digState.PlacedObjects.Count == 0) return false;
 
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         const float pickupRadius = 1.2f;
 
-        for (var i = digState.PlacedObjects.Count - 1; i >= 0; i--)
+        if (digState is not null)
         {
-            var limb = digState.PlacedObjects[i];
-            if (!limb.IsActive || !limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
-                continue;
-            // Convert absolute world coords to segment-local tile coords
-            var localX = (float)(limb.Position.X - seg.SegX * segSize);
-            var localY = (float)(limb.Position.Y - seg.SegY * segSize);
+            for (var i = digState.PlacedObjects.Count - 1; i >= 0; i--)
+            {
+                var limb = digState.PlacedObjects[i];
+                if (!limb.IsActive || !limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
+                    continue;
+                // Convert absolute world coords to segment-local tile coords
+                var localX = (float)(limb.Position.X - seg.SegX * segSize);
+                var localY = (float)(limb.Position.Y - seg.SegY * segSize);
+                var dx = localClickPos.X - localX;
+                var dy = localClickPos.Y - localY;
+                if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
+
+                var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
+                    ? parsed
+                    : BodyPartType.Head;
+                SpawnMsg($"Picked up severed {partType}!");
+                _pickedUpLimbs.Add(new DroppedLimb
+                {
+                    PartType = partType,
+                    Mass = limb.Mass,
+                    WorldX = limb.Position.X,
+                    WorldY = limb.Position.Y,
+                    DepthLevel = limb.DepthLevel,
+                    DungeonIndex = limb.DungeonIndex,
+                    DrawSize = SeveredLimbManager.PartTypeToSize(partType)
+                });
+                digState.PlacedObjects.RemoveAt(i);
+                return true;
+            }
+        }
+
+        for (var i = _droppedLimbs.Count - 1; i >= 0; i--)
+        {
+            var limb = _droppedLimbs[i];
+            var localX = limb.WorldX - seg.SegX * segSize;
+            var localY = limb.WorldY - seg.SegY * segSize;
             var dx = localClickPos.X - localX;
             var dy = localClickPos.Y - localY;
             if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
 
-            var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
-                ? parsed
-                : BodyPartType.Head;
-            SpawnMsg($"Picked up severed {partType}!");
-            _pickedUpLimbs.Add(new DroppedLimb
-            {
-                PartType = partType,
-                Mass = limb.Mass,
-                WorldX = limb.Position.X,
-                WorldY = limb.Position.Y,
-                DepthLevel = limb.DepthLevel,
-                DungeonIndex = limb.DungeonIndex,
-                DrawSize = SeveredLimbManager.PartTypeToSize(partType)
-            });
-            digState.PlacedObjects.RemoveAt(i);
+            SpawnMsg($"Picked up severed {limb.PartType}!");
+            _pickedUpLimbs.Add(limb);
+            _droppedLimbs.RemoveAt(i);
             return true;
         }
 
