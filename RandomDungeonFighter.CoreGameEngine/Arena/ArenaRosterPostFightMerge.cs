@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 

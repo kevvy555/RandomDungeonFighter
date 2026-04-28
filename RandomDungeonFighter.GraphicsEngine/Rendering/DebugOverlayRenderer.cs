@@ -6,8 +6,8 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 

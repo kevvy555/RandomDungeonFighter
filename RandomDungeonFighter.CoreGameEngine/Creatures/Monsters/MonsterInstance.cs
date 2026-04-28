@@ -1,9 +1,9 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Lifecycle state of an individual monster instance.

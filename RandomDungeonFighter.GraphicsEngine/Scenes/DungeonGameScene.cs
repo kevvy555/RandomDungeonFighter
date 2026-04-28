@@ -24,7 +24,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -47,6 +46,7 @@ using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 

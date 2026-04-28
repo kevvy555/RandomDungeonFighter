@@ -6,19 +6,20 @@ using System.Collections;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 

@@ -7,7 +7,6 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -17,6 +16,8 @@ using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using ResourceChunkEntity = RandomDungeonFighter.CoreGameEngine.WorldObjects.ResourceChunkEntity;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 

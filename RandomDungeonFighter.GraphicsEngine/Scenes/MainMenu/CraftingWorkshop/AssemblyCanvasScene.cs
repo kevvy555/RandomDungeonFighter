@@ -15,7 +15,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -23,6 +22,7 @@ using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop.CustomControls;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 {

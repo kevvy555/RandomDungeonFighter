@@ -1,4 +1,3 @@
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.WorldObjects;

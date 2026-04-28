@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 
 /// <summary>
 /// Serialisable representation of a <see cref="Combat.DeathTimer"/>

@@ -12,7 +12,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -20,6 +19,7 @@ using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 

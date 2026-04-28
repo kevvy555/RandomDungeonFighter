@@ -1,5 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical;
 

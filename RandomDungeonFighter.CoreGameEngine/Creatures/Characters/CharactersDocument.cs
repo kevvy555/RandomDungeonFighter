@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 
-namespace RandomDungeonFighter.CoreGameEngine.Models;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
 public sealed class CharactersDocument
 {

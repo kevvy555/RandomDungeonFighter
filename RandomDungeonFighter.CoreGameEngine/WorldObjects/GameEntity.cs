@@ -1,13 +1,13 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 
-namespace RandomDungeonFighter.CoreGameEngine.Models;
+namespace RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 /// <summary>
 /// Lean base class for identity + gameplay properties.
 /// Extends <see cref="PhysicalBase"/> so all game entities have dimensions, material, and mass.
 /// Contains no spatial (X/Y/Z) or rendering/presentation data.
-/// Spatial objects should inherit from <see cref="WorldObjects.WorldEntity"/> instead.
+/// Spatial objects should inherit from <see cref="WorldEntity"/> instead.
 /// </summary>
 public abstract class GameEntity : PhysicalBase
 {

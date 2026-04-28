@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Dungeon;
 
 /// <summary>
 /// A persistent blood splatter left on the floor at the site of a combat hit.

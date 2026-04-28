@@ -1,5 +1,5 @@
 using System;
-using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 

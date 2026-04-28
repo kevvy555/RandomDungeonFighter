@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Generates orc-themed names for dungeon monsters and bosses.

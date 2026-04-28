@@ -5,7 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 
-namespace RandomDungeonFighter.CoreGameEngine.Models;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
 public enum CharacterRace
 {

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 
-namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Snapshots
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots
 {
     /// <summary>
     /// Canonical host-authoritative snapshot used for PvP combat synchronization.

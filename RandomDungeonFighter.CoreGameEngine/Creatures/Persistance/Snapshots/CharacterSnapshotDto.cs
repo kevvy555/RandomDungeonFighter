@@ -1,11 +1,5 @@
-namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots
 {
-    public sealed record StatusEffectInstanceDto(
-        string StatusId,
-        string SourceItemId,
-        string TargetId,
-        int Stacks,
-        double RemainingSeconds);
 
     public sealed record CharacterSnapshotDto(
         string CharacterId,

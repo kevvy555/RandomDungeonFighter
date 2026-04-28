@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Doors;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 

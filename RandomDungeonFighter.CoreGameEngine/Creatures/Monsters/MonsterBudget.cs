@@ -1,6 +1,6 @@
 using System;
 
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Budget curve and cost calculation for monster placement (spec 2.6 / 2.7).

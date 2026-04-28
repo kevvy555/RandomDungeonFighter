@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Spawns monsters in dungeon rooms and corridors using a budget system (spec 2.6–2.8).

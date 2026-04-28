@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Gameplay tier that distinguishes boss-rank monsters from normal ones.

@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 {

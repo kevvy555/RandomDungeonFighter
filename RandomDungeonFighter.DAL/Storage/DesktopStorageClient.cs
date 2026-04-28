@@ -5,6 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 
 namespace RandomDungeonFighter.DAL.Storage;
 

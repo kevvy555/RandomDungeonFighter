@@ -1,4 +1,4 @@
-namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 /// <summary>
 /// Simulation tier determines how much CPU is spent on a monster

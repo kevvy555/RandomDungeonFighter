@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 

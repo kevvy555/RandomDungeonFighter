@@ -5,7 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 namespace RandomDungeonFighter.CoreGameEngine.World;
 
 /// <summary>
-/// Maps between data models (<see cref="Models.Character"/>) and simulation entities.
+/// Maps between data models (<see cref="Creatures.Characters.Character"/>) and simulation entities.
 /// Used when entering or leaving a dungeon.
 /// </summary>
 public static class WorldAdapter

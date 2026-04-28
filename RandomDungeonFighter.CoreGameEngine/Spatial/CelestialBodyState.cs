@@ -3,8 +3,8 @@ using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -50,7 +50,7 @@ public sealed class CelestialBodyState
     public SphereDungeonLayout? DungeonLayout { get; set; }
 
     /// <summary>
-    /// Transient monster list used as a bridge between <see cref="Monsters.MonsterService"/>
+    /// Transient monster list used as a bridge between <see cref="Creatures.Monsters.MonsterService"/>
     /// and the save/load flow. Populated before save, consumed on load.
     /// </summary>
     public List<MonsterInstance> Monsters { get; } = [];

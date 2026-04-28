@@ -1,7 +1,8 @@
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 
-namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
+namespace RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto
 {
     public sealed class CharacterDto
     {
@@ -56,68 +57,5 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
         // Dungeon completion records
         public List<DungeonCompletionRecordDto> CompletedDungeons { get; set; } = new();
-    }
-
-    public sealed class AttributesDto
-    {
-        public double Strength { get; set; }
-        public double MagicalAttribute { get; set; }
-    }
-
-    public sealed class CraftingDto
-    {
-        public Dictionary<string, double> Skills { get; set; } = new();
-        public AptitudesDto Aptitudes { get; set; } = new();
-    }
-
-    public sealed class AptitudesDto
-    {
-        public double Physical { get; set; }
-        public double Precision { get; set; }
-        public double Arcane { get; set; }
-    }
-
-    public sealed class LifeforceDto
-    {
-        public double Current { get; set; }
-        public double Max { get; set; }
-        public double RegenPerSecond { get; set; }
-        public bool IsExhausted { get; set; }
-        public double ExhaustionCooldownSecondsRemaining { get; set; }
-    }
-
-    public sealed class StaminaDto
-    {
-        public double Current { get; set; }
-        public double Max { get; set; }
-    }
-
-    public sealed class InventoryDto
-    {
-        public List<string> ItemIds { get; set; } = new();
-        public List<MaterialStackDto> Materials { get; set; } = new();
-        public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = new();
-    }
-
-    public sealed class MaterialStackDto
-    {
-        public string MaterialId { get; set; } = string.Empty;
-        public int MQ { get; set; }
-        public double Quantity { get; set; }
-        public int Yield { get; set; } = 100;
-    }
-
-    public sealed class EquipmentDto
-    {
-        public Dictionary<string, string> Slots { get; set; } = new();
-    }
-
-    public sealed class DungeonCompletionRecordDto
-    {
-        public string DungeonName { get; set; } = "";
-        public string CompletedAtUtc { get; set; } = "";
-        public int Difficulty { get; set; }
-        public string BossName { get; set; } = "";
-        public double BossStrength { get; set; }
     }
 }
