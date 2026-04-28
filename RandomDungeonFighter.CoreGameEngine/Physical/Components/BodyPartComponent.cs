@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -21,6 +22,12 @@ public sealed class BodyPartComponent : ComponentObject
 
     /// <summary>How this part attaches to its parent in the skeleton.</summary>
     public JointType JointType { get; init; } = JointType.Fixed;
+
+    /// <summary>
+    /// Blood volume contained in this body part (litres), derived from part mass.
+    /// Used to subtract from creature blood on severance and to drive severed-limb drain effects.
+    /// </summary>
+    public double BloodVolumeLitres => Mass * BloodState.BloodVolumePerKg;
 
     /// <summary>Tissue layers present in this part (skin/flesh/bone). Used in future wound-depth logic.</summary>
     public IReadOnlyList<BodyPartTissue> Tissues { get; init; } = new List<BodyPartTissue> { BodyPartTissue.Skin, BodyPartTissue.Flesh };

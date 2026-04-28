@@ -33,6 +33,12 @@ public sealed class SeveranceReport
     /// <summary>The placed object created for the severed limb on the floor.</summary>
     public PlacedObject? CreatedPlacedObject { get; init; }
 
+    /// <summary>Blood volume removed from the creature when this limb was severed (litres).</summary>
+    public double BloodVolumeRemovedLitres { get; init; }
+
+    /// <summary>Packed RGBA blood colour of the creature at severance time.</summary>
+    public uint BloodColorPacked { get; init; } = 0xFF0000FF;
+
     /// <summary>
     /// Bridges the pipeline's <see cref="SeveranceReport"/> to the rendering layer's
     /// <see cref="SeveredLimbInfo"/> record for limb-projectile VFX.
@@ -40,5 +46,6 @@ public sealed class SeveranceReport
     /// <param name="damageDealt">Effective damage that caused the severing (drives arc intensity).</param>
     /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
     public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt, string speciesId = "") =>
-        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt, speciesId);
+        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt, speciesId,
+            BloodVolumeRemovedLitres, BloodColorPacked);
 }

@@ -283,6 +283,11 @@ public sealed partial class DungeonGameScene : BaseScene
     private const float FootstepDistanceThreshold = 0.55f;
     private readonly FloatingTextManager _floatingTextMgr = new();
     private readonly SeveredLimbManager _severedLimbMgr = new();
+
+    // ── Severed limb blood drain ─────────────────────────────────────────
+    private readonly SeveredLimbBloodDrainService _limbDrainService = new();
+    private readonly BloodPoolManager _bloodPoolMgr = new();
+    private readonly Dictionary<Guid, (Nez.Particles.ParticleEmitter Emitter, Nez.Particles.ParticleEmitterConfig Config, double InitialBlood)> _bloodDripEmitters = new();
     private SpaceRenderer? _spaceRenderer;
     private DebugOverlayRenderer? _debugOverlay;
     private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures = new();
@@ -857,6 +862,7 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_monsterRenderer is not null)
             _monsterRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         _severedLimbMgr.Update(Time.DeltaTime);
+        TickLimbBloodDrain(Time.DeltaTime);
 
         if (_completionOverlayTimer > 0f)
             _completionOverlayTimer -= Time.DeltaTime;
@@ -3002,7 +3008,8 @@ public sealed partial class DungeonGameScene : BaseScene
             foreach (var m in _monsterService.Monsters)
                 _severedLimbMgr.LoadTextures(TryLoadTexture, m.SpeciesId);
         }
-        _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass) =>
+        _bloodPoolMgr.Init(_px);
+        _severedLimbMgr.OnLanded ??= (worldX, worldY, depthLevel, dungeonIndex, partType, mass, bloodVolumeLitres, bloodColorPacked) =>
         {
             if (_worldDropService is not null)
             {
@@ -3013,6 +3020,33 @@ public sealed partial class DungeonGameScene : BaseScene
                     new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, "ballistic"),
                     DropPlacementMode.BallisticLanding);
             }
+
+            if (bloodVolumeLitres <= 0.0)
+                return;
+
+            var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(worldX, worldY, dungeonIndex);
+            var limbId = Guid.NewGuid();
+
+            _limbDrainService.AddDrain(new SeveredLimbBloodDrain
+            {
+                LimbObjectId = limbId,
+                InitialBloodLitres = bloodVolumeLitres,
+                RemainingBloodLitres = bloodVolumeLitres,
+                WorldX = worldX,
+                WorldY = worldY,
+                DepthLevel = depthLevel,
+                DungeonIndex = dungeonIndex,
+                BloodColorPacked = bloodColorPacked
+            });
+
+            _bloodPoolMgr.SpawnPool(limbId, worldX, worldY, depthLevel, dungeonIndex,
+                bloodVolumeLitres, bloodColorPacked, flowDirX, flowDirY);
+
+            var (emitter, config) = BloodDripEmitterFactory.Create(bloodColorPacked, flowDirX, flowDirY, bloodVolumeLitres);
+            var emitterEntity = CreateEntity($"blood-drip-{limbId:N}");
+            emitterEntity.AddComponent(emitter);
+            emitter.Play();
+            _bloodDripEmitters[limbId] = (emitter, config, bloodVolumeLitres);
         };
 
         _grassTex ??= TryLoadTexture("Images/Tiles/Grass");
@@ -3058,6 +3092,7 @@ public sealed partial class DungeonGameScene : BaseScene
         _tileRenderer.SetTextures(
             _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
             _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
+        _tileRenderer.BloodPoolManager = _bloodPoolMgr;
 
         _contentLoaded = true;
     }
@@ -3614,6 +3649,33 @@ public sealed partial class DungeonGameScene : BaseScene
         base.Unload();
     }
 
+
+    /// <summary>
+    /// Ticks severed limb blood drain, updates pool sizes, and adjusts particle emitter rates.
+    /// </summary>
+    private void TickLimbBloodDrain(float deltaTime)
+    {
+        var drainResults = _limbDrainService.Update(deltaTime);
+        _bloodPoolMgr.Update(drainResults);
+
+        foreach (var result in drainResults)
+        {
+            if (!_bloodDripEmitters.TryGetValue(result.LimbObjectId, out var entry))
+                continue;
+
+            BloodDripEmitterFactory.UpdateDrainRate(entry.Config, result.RemainingRatio, entry.InitialBlood);
+
+            if (result.RemainingRatio <= 0.0)
+            {
+                entry.Emitter.PauseEmission();
+                entry.Emitter.OnAllParticlesExpired += e =>
+                {
+                    e.Entity?.Destroy();
+                };
+                _bloodDripEmitters.Remove(result.LimbObjectId);
+            }
+        }
+    }
 
     /// <summary>
     /// Per-frame wound bleed drain and optional blood trail (shared by dungeon and arena combat).
@@ -4205,7 +4267,9 @@ public sealed partial class DungeonGameScene : BaseScene
                     result.Value.WorldX, result.Value.WorldY,
                     ctx.DepthLevel, result.Value.Monster.DungeonIndex,
                     _tileSize,
-                    limb.SpeciesId);
+                    limb.SpeciesId,
+                    limb.BloodVolumeLitres,
+                    limb.BloodColorPacked);
 
                 _floatingTextMgr.Spawn($"{limb.PartType} severed!",
                     new Vector2(screenX, screenY - 20f), lifetime: 1.5f);

@@ -47,6 +47,10 @@ internal sealed class DungeonTileRenderer
     private readonly Texture2D?[] _tileVariants;
     private readonly MaterialColorLookup? _materialColors;
     private DungeonTileTextureManager? _dungeonTextures;
+
+    /// <summary>Optional blood pool manager for severed limb drain visuals.</summary>
+    public BloodPoolManager? BloodPoolManager { get; set; }
+
     private MonsterRenderer? _monsterRenderer;
     private CharacterBodyRenderer? _bodyRenderer;
     private CreatureLimbRenderer? _limbRenderer;
@@ -1050,13 +1054,22 @@ internal sealed class DungeonTileRenderer
 
         if (showBlood)
         {
+            var segXOffset = seg.SegX * segSize;
+            var segYOffset = seg.SegY * segSize;
+
+            BloodPoolManager?.Draw(sb, depthLevel, renderDungeonIndex,
+                (wx, wy) => new Vector2(
+                    origin.X + (wx - segXOffset) * tileSize,
+                    origin.Y + (wy - segYOffset) * tileSize),
+                tileSize);
+
             foreach (var splatter in _monsterService.BloodSplatters)
             {
                 if (splatter.DepthLevel != depthLevel || splatter.DungeonIndex != renderDungeonIndex)
                     continue;
 
-                var localX = splatter.X - seg.SegX * segSize;
-                var localY = splatter.Y - seg.SegY * segSize;
+                var localX = splatter.X - segXOffset;
+                var localY = splatter.Y - segYOffset;
                 var screenPos = new Vector2(
                     origin.X + localX * tileSize,
                     origin.Y + localY * tileSize);

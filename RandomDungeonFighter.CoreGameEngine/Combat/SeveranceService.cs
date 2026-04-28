@@ -56,7 +56,13 @@ public sealed class SeveranceService
         // Step 3: Commit species severance bleed into body state (BleedService sums BodyPartComponent.ActiveBleedRate)
         var bleedRate = CommitSeveranceBleedToPart(severedPart, speciesDefinition);
 
-        // Step 4: Create PlacedObject for severed limb
+        // Step 4: Subtract severed limb's blood from creature (that blood is now in the detached limb)
+        var limbBlood = severedPart.BloodVolumeLitres;
+        var bloodColor = target.Blood.BloodColorPacked;
+        if (limbBlood > 0.0)
+            target.Blood.CurrentVolume = Math.Max(0.0, target.Blood.CurrentVolume - limbBlood);
+
+        // Step 5: Create PlacedObject for severed limb
         var placedObject = CreateSeveredLimbPlacedObject(severedPart, target);
 
         // Authoritative commit: pipeline may classify Severed earlier without setting this flag.
@@ -69,7 +75,9 @@ public sealed class SeveranceService
             WornItemsAsScrap = scrapEntries,
             SurvivingItems = survivedEntries,
             BleedRateApplied = bleedRate,
-            CreatedPlacedObject = placedObject
+            CreatedPlacedObject = placedObject,
+            BloodVolumeRemovedLitres = limbBlood,
+            BloodColorPacked = bloodColor
         };
     }
 

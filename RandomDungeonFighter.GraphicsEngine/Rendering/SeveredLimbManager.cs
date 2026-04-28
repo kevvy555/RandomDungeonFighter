@@ -71,6 +71,12 @@ internal struct SeveredLimbProjectile
 
     /// <summary>Species identifier for per-species texture lookup.</summary>
     public string SpeciesId;
+
+    /// <summary>Blood volume contained in the severed limb (litres) for drain effects on landing.</summary>
+    public double BloodVolumeLitres;
+
+    /// <summary>Packed RGBA blood colour (0xRRGGBBAA) for drain visuals.</summary>
+    public uint BloodColorPacked;
 }
 
 /// <summary>
@@ -96,8 +102,11 @@ internal sealed class SeveredLimbManager
     /// <summary>Maximum physics time-step to prevent projectiles skipping their entire arc.</summary>
     private const float MaxDeltaTime = 0.05f;
 
-    /// <summary>Callback invoked when a projectile lands, providing world position and part info.</summary>
-    public Action<float, float, int, int, BodyPartType, double>? OnLanded { get; set; }
+    /// <summary>
+    /// Callback invoked when a projectile lands, providing world position, part info, and blood data.
+    /// Parameters: worldX, worldY, depthLevel, dungeonIndex, partType, mass, bloodVolumeLitres, bloodColorPacked.
+    /// </summary>
+    public Action<float, float, int, int, BodyPartType, double, double, uint>? OnLanded { get; set; }
 
     /// <summary>Active projectiles that are still in flight.</summary>
     public IReadOnlyList<SeveredLimbProjectile> Projectiles => _projectiles;
@@ -169,13 +178,17 @@ internal sealed class SeveredLimbManager
     /// <param name="dungeonIndex">Dungeon index.</param>
     /// <param name="tileSize">Current tile size in pixels (for screen-to-world conversion at landing).</param>
     /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
+    /// <param name="bloodVolumeLitres">Blood volume in the severed limb (litres) for drain effects.</param>
+    /// <param name="bloodColorPacked">Packed RGBA blood colour for drain visuals.</param>
     public void Spawn(float screenX, float screenY,
         BodyPartType partType, double mass, double damageDealt,
         float directionX, float directionY,
         float worldX, float worldY,
         int depthLevel, int dungeonIndex,
         float tileSize,
-        string speciesId = "")
+        string speciesId = "",
+        double bloodVolumeLitres = 0.0,
+        uint bloodColorPacked = 0xFF0000FF)
     {
         var rng = new Random();
 
@@ -217,7 +230,9 @@ internal sealed class SeveredLimbManager
             HasLanded = false,
             DepthLevel = depthLevel,
             DungeonIndex = dungeonIndex,
-            SpeciesId = speciesId
+            SpeciesId = speciesId,
+            BloodVolumeLitres = bloodVolumeLitres,
+            BloodColorPacked = bloodColorPacked
         };
 
         _projectiles.Add(proj);
@@ -275,7 +290,8 @@ internal sealed class SeveredLimbManager
                     : p.WorldOriginY;
 
                 OnLanded?.Invoke(landingWorldX, landingWorldY,
-                    p.DepthLevel, p.DungeonIndex, p.PartType, p.Mass);
+                    p.DepthLevel, p.DungeonIndex, p.PartType, p.Mass,
+                    p.BloodVolumeLitres, p.BloodColorPacked);
 
                 _projectiles.RemoveAt(i);
                 continue;
