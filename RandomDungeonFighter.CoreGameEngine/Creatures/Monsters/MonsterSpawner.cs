@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -40,7 +41,9 @@ public sealed class MonsterSpawner
         _speciesStore = speciesStore;
         _defs = defs;
         _rng = new Random(seed);
-        _weaponGen = itemStorage is not null ? new MonsterWeaponGenerator(defs, itemStorage, seed) : null;
+        _weaponGen = itemStorage is not null
+            ? new MonsterWeaponGenerator(defs, itemStorage, seed, WeaponMaterialCandidates.FromDefinitionStore(defs))
+            : null;
         _armourGen = itemStorage is not null && equipService is not null
             ? new MonsterArmourGenerator(defs, itemStorage, equipService, seed)
             : null;

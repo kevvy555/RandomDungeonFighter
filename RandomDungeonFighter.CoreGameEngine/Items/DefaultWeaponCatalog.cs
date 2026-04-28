@@ -1,9 +1,8 @@
-using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items;
 
@@ -28,67 +27,67 @@ public static class DefaultWeaponCatalog
 
     /// <summary>Short sword: Handle + Short Blade (Slashing, short range).</summary>
     public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_blade_short");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishBladeShort);
 
     /// <summary>Short sword with material override.</summary>
     public static ItemInstance? BuildShortSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_blade_short", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishBladeShort, materialId);
 
     /// <summary>Long sword: Short Pole + Long Blade (Slashing, medium range).</summary>
     public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_blade_long");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishBladeLong);
 
     /// <summary>Long sword with material override.</summary>
     public static ItemInstance? BuildLongSword(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_blade_long", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishBladeLong, materialId);
 
     /// <summary>Axe: Handle + Axe Head (Slashing, short range).</summary>
     public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_axe_head");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishAxeHead);
 
     /// <summary>Axe with material override.</summary>
     public static ItemInstance? BuildAxe(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_axe_head", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishAxeHead, materialId);
 
     /// <summary>Spear: Long Pole + Spear Point (Piercing, long range).</summary>
     public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_pole_long", "finish_spear_point");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishSpearPoint);
 
     /// <summary>Spear with material override.</summary>
     public static ItemInstance? BuildSpear(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_pole_long", "finish_spear_point", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishSpearPoint, materialId);
 
     /// <summary>Hammer: Handle + Hammer Head (Blunt, short range).</summary>
     public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_hammer_head");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishHammerHead);
 
     /// <summary>Hammer with material override.</summary>
     public static ItemInstance? BuildHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_handle", "finish_hammer_head", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructHandle, WeaponPartPools.FinishHammerHead, materialId);
 
     /// <summary>Mace: Short Pole + Mace Head (Blunt, medium range).</summary>
     public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId)
-        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_mace_head");
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishMaceHead);
 
     /// <summary>Mace with material override.</summary>
     public static ItemInstance? BuildMace(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildWeapon(defs, ownerId, "struct_pole_short", "finish_mace_head", materialId);
+        => BuildWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishMaceHead, materialId);
 
     /// <summary>Halberd: Long Pole + Axe Head &amp; Spear Point (dual-head, long range).</summary>
     public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId)
-        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_long", "finish_axe_head", "finish_spear_point");
+        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishAxeHead, WeaponPartPools.FinishSpearPoint);
 
     /// <summary>Halberd with material override.</summary>
     public static ItemInstance? BuildHalberd(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_long", "finish_axe_head", "finish_spear_point", materialId);
+        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleLong, WeaponPartPools.FinishAxeHead, WeaponPartPools.FinishSpearPoint, materialId);
 
     /// <summary>War Hammer: Short Pole + Hammer Head &amp; Mace Head (dual-head Blunt).</summary>
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId)
-        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_short", "finish_hammer_head", "finish_mace_head");
+        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishHammerHead, WeaponPartPools.FinishMaceHead);
 
     /// <summary>War Hammer with material override.</summary>
     public static ItemInstance? BuildWarHammer(IDefinitionStore defs, EntityId ownerId, DefinitionId materialId)
-        => BuildDualHeadWeapon(defs, ownerId, "struct_pole_short", "finish_hammer_head", "finish_mace_head", materialId);
+        => BuildDualHeadWeapon(defs, ownerId, WeaponPartPools.StructPoleShort, WeaponPartPools.FinishHammerHead, WeaponPartPools.FinishMaceHead, materialId);
 
     // ── Default starter weapon ──────────────────────────────────────────
 
@@ -137,9 +136,6 @@ public static class DefaultWeaponCatalog
 
     // ── Core builders ───────────────────────────────────────────────────
 
-    /// <summary>
-    /// Builds a single-head weapon from a structural root and one finishing part.
-    /// </summary>
     private static ItemInstance? BuildWeapon(
         IDefinitionStore defs,
         EntityId ownerId,
@@ -151,36 +147,19 @@ public static class DefaultWeaponCatalog
         var finishDefId = new DefinitionId(finishingId);
         var materialId = materialOverride ?? DefaultMaterial;
 
-        if (!defs.TryGetPart(structDefId, out var structDef) ||
-            !defs.TryGetPart(finishDefId, out var finishDef))
-        {
-            return null;
-        }
-
-        string? anchorSlot = FindFirstMajorAnchor(structDef);
-
-        var rootPartId = EntityId.New();
-        var rootPart = CreatePart(rootPartId, structDefId, materialId, DefaultMQ, structDef, 0, 0);
-
-        var finishPartId = EntityId.New();
-        double finishY = -(structDef.DefaultHeight * 0.5 + finishDef.DefaultHeight * 0.3);
-        var finishPart = CreatePart(finishPartId, finishDefId, materialId, DefaultMQ, finishDef, 0, finishY);
-
-        var itemId = EntityId.New();
-        var item = new ItemInstance(new SchemaVersion(1), defs.DefinitionVersion, itemId, rootPartId);
-        item.Parts[rootPartId] = rootPart;
-        item.Parts[finishPartId] = finishPart;
-        item.Connections.Add(new ConnectionInstance(rootPartId, finishPartId, AnchorKind.Major, anchorSlot));
-        item.OwnerCharacterId = ownerId;
-        item.LifecycleState = ItemLifecycleState.Finalized;
-        item.Name = $"{finishDef.DisplayName} on {structDef.DisplayName}";
-
-        return item;
+        return WeaponItemAssembler.TryBuildSingleHead(
+            defs,
+            ownerId,
+            structDefId,
+            finishDefId,
+            materialId,
+            DefaultMQ,
+            DefaultAQ,
+            out var item)
+            ? item
+            : null;
     }
 
-    /// <summary>
-    /// Builds a dual-head weapon with two finishing parts attached to the first two Major anchors.
-    /// </summary>
     private static ItemInstance? BuildDualHeadWeapon(
         IDefinitionStore defs,
         EntityId ownerId,
@@ -194,81 +173,18 @@ public static class DefaultWeaponCatalog
         var finishDefId2 = new DefinitionId(finishingId2);
         var materialId = materialOverride ?? DefaultMaterial;
 
-        if (!defs.TryGetPart(structDefId, out var structDef) ||
-            !defs.TryGetPart(finishDefId1, out var finishDef1) ||
-            !defs.TryGetPart(finishDefId2, out var finishDef2))
-        {
-            return null;
-        }
-
-        var majorAnchors = new List<string>();
-        foreach (var anchor in structDef.Anchors)
-        {
-            if (anchor.Kind == AnchorKind.Major)
-                majorAnchors.Add(anchor.AnchorSlotId);
-        }
-
-        if (majorAnchors.Count < 2)
-            return null;
-
-        var rootPartId = EntityId.New();
-        var rootPart = CreatePart(rootPartId, structDefId, materialId, DefaultMQ, structDef, 0, 0);
-
-        var finishPartId1 = EntityId.New();
-        double finishY1 = -(structDef.DefaultHeight * 0.5 + finishDef1.DefaultHeight * 0.3);
-        var finishPart1 = CreatePart(finishPartId1, finishDefId1, materialId, DefaultMQ, finishDef1, 0, finishY1);
-
-        var finishPartId2 = EntityId.New();
-        double finishY2 = structDef.DefaultHeight * 0.5 + finishDef2.DefaultHeight * 0.3;
-        var finishPart2 = CreatePart(finishPartId2, finishDefId2, materialId, DefaultMQ, finishDef2, 0, finishY2);
-
-        var itemId = EntityId.New();
-        var item = new ItemInstance(new SchemaVersion(1), defs.DefinitionVersion, itemId, rootPartId);
-        item.Parts[rootPartId] = rootPart;
-        item.Parts[finishPartId1] = finishPart1;
-        item.Parts[finishPartId2] = finishPart2;
-        item.Connections.Add(new ConnectionInstance(rootPartId, finishPartId1, AnchorKind.Major, majorAnchors[0]));
-        item.Connections.Add(new ConnectionInstance(rootPartId, finishPartId2, AnchorKind.Major, majorAnchors[1]));
-        item.OwnerCharacterId = ownerId;
-        item.LifecycleState = ItemLifecycleState.Finalized;
-        item.Name = $"{finishDef1.DisplayName} & {finishDef2.DisplayName} on {structDef.DisplayName}";
-
-        return item;
-    }
-
-    // ── Helpers ──────────────────────────────────────────────────────────
-
-    private static string? FindFirstMajorAnchor(PartDef def)
-    {
-        foreach (var anchor in def.Anchors)
-        {
-            if (anchor.Kind == AnchorKind.Major)
-                return anchor.AnchorSlotId;
-        }
-        return null;
-    }
-
-    private static ItemPartComponent CreatePart(
-        EntityId partId,
-        DefinitionId defId,
-        DefinitionId materialId,
-        int mq,
-        PartDef def,
-        double offsetX,
-        double offsetY)
-    {
-        return new ItemPartComponent(
-            partId,
-            defId,
+        return WeaponItemAssembler.TryBuildDualHead(
+            defs,
+            ownerId,
+            structDefId,
+            finishDefId1,
+            finishDefId2,
             materialId,
-            mq,
-            aq: DefaultAQ,
-            Transform3D.From2D(new Transform2D(offsetX, offsetY, 0, 1, 1)),
-            new DurabilityState(1.0),
-            new InstabilityState(0),
-            width: def.DefaultWidth,
-            height: def.DefaultHeight,
-            depth: def.DefaultDepth);
+            DefaultMQ,
+            DefaultAQ,
+            out var item)
+            ? item
+            : null;
     }
 }
 

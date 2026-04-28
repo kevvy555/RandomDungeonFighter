@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -308,7 +309,11 @@ public sealed class ArenaCharacterFactory
             }
             else
             {
-                var weaponGen = new MonsterWeaponGenerator(_defs, _itemStorage, config.Seed + i + 2000);
+                var weaponGen = new MonsterWeaponGenerator(
+                    _defs,
+                    _itemStorage,
+                    config.Seed + i + 2000,
+                    WeaponMaterialCandidates.FromDefinitionStore(_defs));
                 weaponGen.GenerateAndEquip(monster);
             }
 
