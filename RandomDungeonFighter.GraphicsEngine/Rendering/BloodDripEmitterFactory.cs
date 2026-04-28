@@ -58,9 +58,9 @@ internal static class BloodDripEmitterFactory
             Gravity = new Vector2(flowDirX * 20f, flowDirY * 20f),
 
             StartColor = startColor,
-            StartColorVariance = new Color(10, 5, 5, 30),
+            StartColorVariance = new Color(20, 12, 12, 40),
             FinishColor = finishColor,
-            FinishColorVariance = new Color(5, 3, 3, 10),
+            FinishColorVariance = new Color(10, 6, 6, 15),
 
             StartParticleSize = StartSize * intensityScale,
             StartParticleSizeVariance = 1f,
@@ -93,5 +93,98 @@ internal static class BloodDripEmitterFactory
 
         config.EmissionRate = BaseEmissionRate * intensityScale * ratioF;
         config.Speed = BaseSpeed * intensityScale * (0.3f + 0.7f * ratioF);
+    }
+
+    // ── Wound-based drip emitters (smaller than severed-limb drips) ──
+
+    private const float WoundBaseEmissionRate = 8f;
+    private const float WoundBaseSpeed = 15f;
+    private const float WoundLifespanSec = 0.6f;
+    private const float WoundStartSize = 1.5f;
+    private const float WoundFinishSize = 2.5f;
+    private const uint WoundMaxParticles = 40;
+
+    /// <summary>
+    /// Creates a drip emitter for wound bleeding on a living creature.
+    /// Produces fewer, smaller particles than the severed-limb version.
+    /// </summary>
+    public static (ParticleEmitter Emitter, ParticleEmitterConfig Config) CreateForWounds(
+        uint bloodColorPacked,
+        float flowDirX, float flowDirY,
+        double bleedRateLitresPerSec,
+        int cutCount, int deepWoundCount)
+    {
+        var r = (int)((bloodColorPacked >> 24) & 0xFF);
+        var g = (int)((bloodColorPacked >> 16) & 0xFF);
+        var b = (int)((bloodColorPacked >> 8) & 0xFF);
+
+        var startColor = new Color(r, g, b, 180);
+        var finishColor = new Color(r, g, b, 0);
+
+        var flowAngle = MathF.Atan2(flowDirY, flowDirX);
+        var angleDeg = MathHelper.ToDegrees(flowAngle);
+
+        var intensity = ComputeWoundIntensity(bleedRateLitresPerSec, cutCount, deepWoundCount);
+
+        var config = new ParticleEmitterConfig
+        {
+            EmitterType = ParticleEmitterType.Gravity,
+            Duration = -1f,
+            MaxParticles = WoundMaxParticles,
+            EmissionRate = WoundBaseEmissionRate * intensity,
+
+            Speed = WoundBaseSpeed * intensity,
+            SpeedVariance = WoundBaseSpeed * 0.3f,
+
+            Angle = angleDeg,
+            AngleVariance = 30f,
+
+            Gravity = new Vector2(0f, 10f),
+
+            StartColor = startColor,
+            StartColorVariance = new Color(15, 8, 8, 40),
+            FinishColor = finishColor,
+            FinishColorVariance = new Color(8, 4, 4, 15),
+
+            StartParticleSize = WoundStartSize * intensity,
+            StartParticleSizeVariance = 0.6f,
+            FinishParticleSize = WoundFinishSize * intensity,
+            FinishParticleSizeVariance = 0.8f,
+
+            ParticleLifespan = WoundLifespanSec,
+            ParticleLifespanVariance = 0.15f,
+
+            SourcePositionVariance = new Vector2(6f, 6f),
+
+            SimulateInWorldSpace = true,
+
+            BlendFuncSource = Blend.SourceAlpha,
+            BlendFuncDestination = Blend.InverseSourceAlpha
+        };
+
+        var emitter = new ParticleEmitter(config, playOnAwake: false);
+        return (emitter, config);
+    }
+
+    /// <summary>
+    /// Updates a wound drip emitter each frame based on current bleed rate and wound counts.
+    /// </summary>
+    public static void UpdateForWounds(
+        ParticleEmitterConfig config,
+        double bleedRateLitresPerSec,
+        int cutCount, int deepWoundCount)
+    {
+        var intensity = ComputeWoundIntensity(bleedRateLitresPerSec, cutCount, deepWoundCount);
+        config.EmissionRate = WoundBaseEmissionRate * intensity;
+        config.Speed = WoundBaseSpeed * intensity;
+        config.StartParticleSize = WoundStartSize * intensity;
+        config.FinishParticleSize = WoundFinishSize * intensity;
+    }
+
+    private static float ComputeWoundIntensity(double bleedRate, int cuts, int deepWounds)
+    {
+        var woundFactor = cuts * 0.15f + deepWounds * 0.5f;
+        var rateFactor = (float)Math.Clamp(bleedRate / 0.03, 0.1, 1.0);
+        return Math.Clamp(woundFactor + rateFactor, 0.1f, 3.0f);
     }
 }

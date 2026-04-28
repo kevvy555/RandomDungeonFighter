@@ -318,9 +318,9 @@ public sealed class MonsterSpawner
         var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
         monster.SetBodyParts(bodyParts);
 
-        // Set species-specific blood colour (green for orcs)
+        // Set species-specific blood colour (dark olive-green for orcs)
         if (speciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
-            monster.Blood.BloodColorPacked = 0x00FF00FF;
+            monster.Blood.BloodColorPacked = 0x2D5A1EFF;
 
         TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, bodyParts, spawnProfile.CollisionRadius);
 
@@ -401,8 +401,8 @@ public sealed class MonsterSpawner
         var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
         boss.SetBodyParts(bodyParts);
 
-        // Boss orcs bleed green
-        boss.Blood.BloodColorPacked = 0x00FF00FF;
+        // Boss orcs bleed dark olive-green
+        boss.Blood.BloodColorPacked = 0x2D5A1EFF;
 
         TorsoCollisionBounds.ApplyToEntityFromBodyParts(boss, bodyParts, spawnProfile.CollisionRadius);
 

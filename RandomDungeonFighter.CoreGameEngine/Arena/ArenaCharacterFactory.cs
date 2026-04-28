@@ -292,9 +292,9 @@ public sealed class ArenaCharacterFactory
                 };
             }
 
-            // Green blood for orcs
+            // Dark olive-green blood for orcs
             if (config.MonsterSpeciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
-                monster.Blood.BloodColorPacked = 0x00FF00FF;
+                monster.Blood.BloodColorPacked = 0x2D5A1EFF;
 
             TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, bodyParts, spawnProfile.CollisionRadius);
 

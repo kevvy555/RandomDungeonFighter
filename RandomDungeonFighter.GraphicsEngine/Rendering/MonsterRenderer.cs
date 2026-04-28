@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -597,55 +597,6 @@ public sealed class MonsterRenderer
         sb.Draw(_pixel,
             new Rectangle((int)barX, (int)barY, (int)fillWidth, (int)barHeight),
             fillColor);
-    }
-
-    /// <summary>
-    /// Draws a single combat blood splatter at the given screen position.
-    /// Each splat is drawn as a cluster of overlapping circles at varying
-    /// sizes and offsets, producing irregular rounded shapes.
-    /// </summary>
-    public void DrawCombatBloodSplatter(SpriteBatch sb, BloodSplatter splatter, Vector2 screenPos, float tileSize)
-    {
-        if (_pixel is null || splatter.SplatCount <= 0)
-            return;
-
-        // Unpack RGBA from BloodColorPacked (0xRRGGBBAA)
-        var baseR = (int)((splatter.BloodColorPacked >> 24) & 0xFF);
-        var baseG = (int)((splatter.BloodColorPacked >> 16) & 0xFF);
-        var baseB = (int)((splatter.BloodColorPacked >> 8) & 0xFF);
-
-        var tex = _circleTexture ?? _pixel;
-        var rng = new Random(splatter.Seed);
-        var halfSize = tileSize * 0.5f;
-        var baseSize = Math.Max(3, (int)(tileSize * 0.08f));
-
-        for (var i = 0; i < splatter.SplatCount; i++)
-        {
-            var ox = (float)(rng.NextDouble() * 2 - 1) * halfSize;
-            var oy = (float)(rng.NextDouble() * 2 - 1) * halfSize;
-
-            // Vary brightness by scaling each channel proportionally
-            var brightness = 0.4 + rng.NextDouble() * 0.6;
-            var r = Math.Clamp((int)(baseR * brightness), 0, 255);
-            var g = Math.Clamp((int)(baseG * brightness), 0, 255);
-            var b = Math.Clamp((int)(baseB * brightness), 0, 255);
-            var bloodColor = new Color(r, g, b, 180 + rng.Next(0, 76));
-
-            // Draw a cluster of 2–4 overlapping circles for an irregular rounded blob
-            var clusterCount = 2 + rng.Next(3);
-            var blobRadius = baseSize * 0.8f;
-            for (var j = 0; j < clusterCount; j++)
-            {
-                var blobOx = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
-                var blobOy = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
-                var w = baseSize + rng.Next(0, baseSize);
-                var h = baseSize + rng.Next(0, baseSize);
-                sb.Draw(tex, new Rectangle(
-                    (int)(screenPos.X + ox + blobOx),
-                    (int)(screenPos.Y + oy + blobOy),
-                    w, h), bloodColor);
-            }
-        }
     }
 
     /// <summary>

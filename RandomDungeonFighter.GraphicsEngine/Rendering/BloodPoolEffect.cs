@@ -11,11 +11,11 @@ internal sealed class BloodPoolEffect
     /// <summary>Links to the <see cref="CoreGameEngine.WorldObjects.PlacedObject.ObjectId"/>.</summary>
     public Guid LimbObjectId { get; init; }
 
-    /// <summary>World-space X position of the pool centre (tiles).</summary>
-    public float WorldX { get; init; }
+    /// <summary>World-space X position of the pool centre (tiles). Shifts on merge.</summary>
+    public float WorldX { get; set; }
 
-    /// <summary>World-space Y position of the pool centre (tiles).</summary>
-    public float WorldY { get; init; }
+    /// <summary>World-space Y position of the pool centre (tiles). Shifts on merge.</summary>
+    public float WorldY { get; set; }
 
     /// <summary>Dungeon depth level.</summary>
     public int DepthLevel { get; init; }
@@ -32,8 +32,8 @@ internal sealed class BloodPoolEffect
     /// <summary>Packed RGBA blood colour (0xRRGGBBAA).</summary>
     public uint BloodColorPacked { get; init; } = 0xFF0000FF;
 
-    /// <summary>Total blood this pool was seeded with (litres). Drives maximum area.</summary>
-    public double InitialBloodLitres { get; init; }
+    /// <summary>Total blood this pool was seeded with (litres). Grows on merge.</summary>
+    public double InitialBloodLitres { get; set; }
 
     /// <summary>Cumulative blood drained into the pool so far (litres).</summary>
     public double TotalDrainedLitres { get; set; }
@@ -56,8 +56,8 @@ internal sealed class BloodPoolEffect
     public int ShapeSeed { get; init; }
 
     /// <summary>
-    /// Maximum radius this pool can reach (tiles), computed once at spawn from
-    /// <see cref="InitialBloodLitres"/> to cap the growth formula.
+    /// Maximum radius this pool can reach (tiles), recomputed on merge from
+    /// combined <see cref="InitialBloodLitres"/>.
     /// </summary>
-    public float MaxRadiusTiles { get; init; }
+    public float MaxRadiusTiles { get; set; }
 }

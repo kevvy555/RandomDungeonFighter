@@ -1059,20 +1059,6 @@ internal sealed class DungeonTileRenderer
                     origin.X + (wx - segXOffset) * tileSize,
                     origin.Y + (wy - segYOffset) * tileSize),
                 tileSize);
-
-            foreach (var splatter in _monsterService.BloodSplatters)
-            {
-                if (splatter.DepthLevel != depthLevel || splatter.DungeonIndex != renderDungeonIndex)
-                    continue;
-
-                var localX = splatter.X - segXOffset;
-                var localY = splatter.Y - segYOffset;
-                var screenPos = new Vector2(
-                    origin.X + localX * tileSize,
-                    origin.Y + localY * tileSize);
-
-                _monsterRenderer.DrawCombatBloodSplatter(sb, splatter, screenPos, tileSize);
-            }
         }
 
         // Draw dropped world objects after floor blood so severed limbs sit above the pool.

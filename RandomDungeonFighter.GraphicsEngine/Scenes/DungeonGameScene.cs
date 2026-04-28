@@ -158,8 +158,11 @@ public sealed partial class DungeonGameScene : BaseScene
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
 
-    /// <summary>Accumulates time between player bleeding trail drips.</summary>
-    private float _playerBleedTrailAccumulator;
+    /// <summary>Manages wound-based drip particle emitters for bleeding creatures.</summary>
+    private readonly CreatureDripManager _creatureDripMgr = new() { RenderLayer = ParticleRenderLayer };
+
+    /// <summary>Player bleed snapshot built during <see cref="TickPlayerBleed"/>, consumed by <see cref="TickCreatureDrips"/>.</summary>
+    private CreatureBleedSnapshot? _playerBleedSnapshot;
 
     private readonly GameSessionController _sessionController;
     private SegmentWorld _world;
@@ -221,6 +224,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private bool _showCellDebug;
 
     private const int HudRenderLayer = 999;
+    private const int ParticleRenderLayer = 998;
     private Stage? _hudStage;
     private SpriteAtlas? _forgeAtlas;
     private LabelStyle _fontSmallStyle;
@@ -540,7 +544,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         ClearColor = Color.Black;
         AddRenderer(new DungeonRenderer(this));
-        AddRenderer(new ScreenSpaceRenderer(1, HudRenderLayer));
+        AddRenderer(new ScreenSpaceRenderer(1, HudRenderLayer, ParticleRenderLayer));
     }
 
     public override void OnStart()
@@ -863,6 +867,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _monsterRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         _severedLimbMgr.Update(Time.DeltaTime);
         TickLimbBloodDrain(Time.DeltaTime);
+        TickCreatureDrips(Time.DeltaTime);
+        ConsumeHitBursts();
 
         if (_completionOverlayTimer > 0f)
             _completionOverlayTimer -= Time.DeltaTime;
@@ -3062,6 +3068,7 @@ public sealed partial class DungeonGameScene : BaseScene
             var (emitter, config) = BloodDripEmitterFactory.Create(bloodColorPacked, flowDirX, flowDirY, bloodVolumeLitres);
             var emitterEntity = CreateEntity($"blood-drip-{limbId:N}");
             emitterEntity.AddComponent(emitter);
+            emitter.RenderLayer = ParticleRenderLayer;
             emitter.Play();
             _bloodDripEmitters[limbId] = (emitter, config, bloodVolumeLitres);
         };
@@ -3695,6 +3702,72 @@ public sealed partial class DungeonGameScene : BaseScene
     }
 
     /// <summary>
+    /// Updates wound-based drip emitters for all bleeding creatures (monsters + player).
+    /// Combines <see cref="MonsterService.BleedSnapshots"/> with the player snapshot
+    /// built during <see cref="TickPlayerBleed"/>.
+    /// </summary>
+    private void TickCreatureDrips(float deltaTime)
+    {
+        if (_monsterService is null) return;
+
+        var snapshots = new List<CreatureBleedSnapshot>(_monsterService.BleedSnapshots);
+        if (_playerBleedSnapshot.HasValue)
+            snapshots.Add(_playerBleedSnapshot.Value);
+
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+
+        _creatureDripMgr.Update(
+            snapshots, deltaTime,
+            (wx, wy) =>
+            {
+                var seg = _world.Player.Position.Segment;
+                var screenCenterX = Screen.Width * 0.5f;
+                var screenCenterY = Screen.Height * 0.5f;
+                var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+                var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+                return new Vector2(
+                    screenCenterX + (wx - playerAbsX) * _tileSize,
+                    screenCenterY + (wy - playerAbsY) * _tileSize);
+            },
+            name => CreateEntity(name),
+            _bloodPoolMgr);
+    }
+
+    /// <summary>
+    /// Consumes pending hit burst requests from <see cref="MonsterService"/> and spawns
+    /// one-shot particle burst emitter entities for each. Entities self-destroy on completion.
+    /// </summary>
+    private void ConsumeHitBursts()
+    {
+        if (_monsterService is null) return;
+
+        var bursts = _monsterService.PendingHitBursts;
+        for (var i = 0; i < bursts.Count; i++)
+        {
+            var burst = bursts[i];
+            var (emitter, _) = BloodHitBurstFactory.Create(
+                burst.BloodColorPacked, burst.DamageRatio, burst.WoundType);
+
+            var seg = _world.Player.Position.Segment;
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
+            var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
+            var screenX = Screen.Width * 0.5f + (burst.WorldX - playerAbsX) * _tileSize;
+            var screenY = Screen.Height * 0.5f + (burst.WorldY - playerAbsY) * _tileSize;
+
+            var entity = CreateEntity($"blood-burst-{i}");
+            entity.Position = new Vector2(screenX, screenY);
+            entity.AddComponent(emitter);
+            emitter.RenderLayer = ParticleRenderLayer;
+            emitter.Play();
+
+            emitter.OnAllParticlesExpired += e => e.Entity?.Destroy();
+        }
+
+        _monsterService.ClearPendingHitBursts();
+    }
+
+    /// <summary>
     /// Per-frame wound bleed drain and optional blood trail (shared by dungeon and arena combat).
     /// </summary>
     /// <returns><see langword="true"/> when death was handled and the caller should stop its monster update path.</returns>
@@ -3716,18 +3789,25 @@ public sealed partial class DungeonGameScene : BaseScene
             return true;
         }
 
-        _playerBleedTrailAccumulator += deltaTime;
-        if (_playerBleedTrailAccumulator >= 0.25f)
+        _playerBleedSnapshot = null;
+        var playerBleedRate = character.TotalBleedRate;
+        if (playerBleedRate > 0.0)
         {
-            _playerBleedTrailAccumulator = 0f;
-            var playerBleedRate = character.TotalBleedRate;
-            if (playerBleedRate > 0.0 && _monsterService is not null)
+            var totalCuts = 0;
+            var totalDeep = 0;
+            var hasSeveredStump = false;
+            foreach (var part in character.BodyParts)
             {
-                var trailIntensity = System.Math.Clamp((int)(playerBleedRate * 40.0), 2, 10);
-                _monsterService.AddBloodSplatter(
-                    playerAbsX, playerAbsY, depthLevel, currentDungeonIndex,
-                    trailIntensity, character.Blood.BloodColorPacked);
+                totalCuts += part.CutCount;
+                totalDeep += part.DeepWoundCount;
+                if (part.IsSevered) hasSeveredStump = true;
             }
+
+            _playerBleedSnapshot = new CreatureBleedSnapshot(
+                character.Id, playerAbsX, playerAbsY,
+                depthLevel, currentDungeonIndex,
+                playerBleedRate, totalCuts, totalDeep, hasSeveredStump,
+                character.Blood.BloodColorPacked);
         }
 
         return false;
@@ -4214,10 +4294,9 @@ public sealed partial class DungeonGameScene : BaseScene
                 new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
                 lifetime: 1.2f, driftLeft: false);
 
-            _monsterService!.AddBloodSplatter(
+            _monsterService!.AddHitBurst(
                 ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, ctx.DungeonIndex,
-                MonsterService.SplatIntensityForDamage(feedbackDamage, character.MaxHealth),
-                playerBloodColor);
+                feedbackDamage, character.MaxHealth, playerBloodColor);
         }
     }
 

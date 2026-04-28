@@ -59,13 +59,11 @@ public sealed class MonsterService
     /// <summary>Corpse stack heights per tile (spec 2.17: max 3 high). Key: (tileX, tileY, depthLevel).</summary>
     private readonly Dictionary<(int, int, int), int> _corpseStackGrid = new();
 
-    /// <summary>Active blood splatters from combat hits.</summary>
-    private readonly List<BloodSplatter> _bloodSplatters = [];
+    /// <summary>One-shot blood burst requests from combat hits, consumed each frame by the renderer.</summary>
+    private readonly List<HitBloodBurstRequest> _hitBurstRequests = [];
 
-    private int _splatSeedCounter;
-
-    /// <summary>Accumulates time between bleeding trail drips (seconds).</summary>
-    private float _bleedTrailAccumulator;
+    /// <summary>Per-frame bleed snapshots for all actively bleeding creatures.</summary>
+    private readonly List<CreatureBleedSnapshot> _bleedSnapshots = [];
 
     /// <summary>Fired when a boss kill completes a dungeon objective.</summary>
     public event Action<DungeonScenario>? DungeonObjectiveCompleted;
@@ -127,8 +125,14 @@ public sealed class MonsterService
     /// </summary>
     public IList<DroppedItemEntity> DroppedItemSink => _droppedItems;
 
-    /// <summary>Active blood splatters from combat hits.</summary>
-    public IReadOnlyList<BloodSplatter> BloodSplatters => _bloodSplatters;
+    /// <summary>One-shot blood burst requests from combat hits, consumed each frame by the renderer.</summary>
+    public IReadOnlyList<HitBloodBurstRequest> PendingHitBursts => _hitBurstRequests;
+
+    /// <summary>Per-frame bleed snapshots for all actively bleeding creatures.</summary>
+    public IReadOnlyList<CreatureBleedSnapshot> BleedSnapshots => _bleedSnapshots;
+
+    /// <summary>Clears consumed hit burst requests. Call after the renderer has processed them.</summary>
+    public void ClearPendingHitBursts() => _hitBurstRequests.Clear();
 
     /// <summary>Backing item storage for monster weapons (may be null if not available).</summary>
     public ItemStorageService? ItemStorage => _itemStorage;
@@ -385,24 +389,30 @@ public sealed class MonsterService
                 m.State = MonsterState.Dead;
         }
 
-        // ── Phase 3c: Bleeding trail — wounded monsters drip blood as they move ──
-        _bleedTrailAccumulator += deltaTime;
-        if (_bleedTrailAccumulator >= 0.25f)
+        // ── Phase 3c: Build bleed snapshots for all wounded monsters ──
+        _bleedSnapshots.Clear();
+        for (var i = 0; i < _monsters.Count; i++)
         {
-            _bleedTrailAccumulator = 0f;
-            for (var i = 0; i < _monsters.Count; i++)
+            var m = _monsters[i];
+            if (m.State != MonsterState.Alive) continue;
+
+            var bleedRate = m.TotalBleedRate;
+            if (bleedRate <= 0.0) continue;
+
+            var totalCuts = 0;
+            var totalDeep = 0;
+            var hasSeveredStump = false;
+            foreach (var part in m.BodyParts)
             {
-                var m = _monsters[i];
-                if (m.State != MonsterState.Alive) continue;
-
-                var bleedRate = m.TotalBleedRate;
-                if (bleedRate <= 0.0) continue;
-
-                // Scale splat count by bleed severity: tiny drip (2) to heavy flow (10)
-                var trailIntensity = Math.Clamp((int)(bleedRate * 40.0), 2, 10);
-                AddBloodSplatter(m.X, m.Y, m.DepthLevel, m.DungeonIndex,
-                    trailIntensity, m.Blood.BloodColorPacked);
+                totalCuts += part.CutCount;
+                totalDeep += part.DeepWoundCount;
+                if (part.IsSevered) hasSeveredStump = true;
             }
+
+            _bleedSnapshots.Add(new CreatureBleedSnapshot(
+                m.Id, m.X, m.Y, m.DepthLevel, m.DungeonIndex,
+                bleedRate, totalCuts, totalDeep, hasSeveredStump,
+                m.Blood.BloodColorPacked));
         }
 
         // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──
@@ -557,8 +567,7 @@ public sealed class MonsterService
             }
         }
 
-        // ── Phase 6: Age and clean up blood splatters ──
-        UpdateBloodSplatters(deltaTime);
+        // ── Phase 6: (reserved) ──
 
         return attackers;
     }
@@ -843,51 +852,24 @@ public sealed class MonsterService
         };
     }
 
-    // ── Blood splatters from combat ───────────────────────────────────
+    // ── Blood burst requests from combat ──────────────────────────────
 
     /// <summary>
-    /// Adds a blood splatter at the given position (called on any successful combat hit).
+    /// Queues a blood burst particle request at the given position.
+    /// Called on any successful combat hit; the rendering layer consumes these each frame.
     /// </summary>
-    public void AddBloodSplatter(float x, float y, int depthLevel, int dungeonIndex,
-        int intensity = 8, uint bloodColorPacked = 0xFF0000FF)
+    public void AddHitBurst(float x, float y, int depthLevel, int dungeonIndex,
+        double damageDealt, float targetMaxHealth, uint bloodColorPacked = 0xFF0000FF)
     {
-        _bloodSplatters.Add(new BloodSplatter
-        {
-            X = x,
-            Y = y,
-            DepthLevel = depthLevel,
-            DungeonIndex = dungeonIndex,
-            SplatCount = Math.Clamp(intensity, 4, 20),
-            Seed = _splatSeedCounter++,
-            TimeRemaining = 8f,
-            TotalLifetime = 8f,
-            BloodColorPacked = bloodColorPacked
-        });
-    }
+        var ratio = targetMaxHealth > 0f ? damageDealt / targetMaxHealth : 0.5;
+        var woundType = ratio >= 0.30
+            ? WoundSeverity.DeepWound
+            : ratio >= 0.10
+                ? WoundSeverity.Cut
+                : WoundSeverity.Scratch;
 
-    /// <summary>
-    /// Computes blood splatter intensity based on damage dealt relative to target max health.
-    /// Mirrors wound severity thresholds: Scratch ≈ 2-4, Cut ≈ 6-8, DeepWound ≈ 12-16.
-    /// </summary>
-    public static int SplatIntensityForDamage(double damageDealt, float targetMaxHealth)
-    {
-        if (targetMaxHealth <= 0f) return 8;
-        var ratio = damageDealt / targetMaxHealth;
-        if (ratio >= 0.30) return 16; // DeepWound-level
-        if (ratio >= 0.10) return 8;  // Cut-level
-        return 4;                     // Scratch-level
-    }
-
-    /// <summary>
-    /// Ages blood splatters and removes expired ones. Called once per frame from Update.
-    /// </summary>
-    /// <summary>
-    /// Blood splatters persist for the duration of the dungeon session.
-    /// This method is a no-op placeholder; splatters are never removed.
-    /// </summary>
-    private void UpdateBloodSplatters(float deltaTime)
-    {
-        // Splatters are permanent while in the dungeon — no aging or cleanup.
+        _hitBurstRequests.Add(new HitBloodBurstRequest(
+            x, y, depthLevel, dungeonIndex, ratio, woundType, bloodColorPacked));
     }
 
     // ── Corpse placement with stacking (spec 2.17) ──────────────────
@@ -1132,8 +1114,8 @@ public sealed class MonsterService
             monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
         }
 
-        AddBloodSplatter(monster.X, monster.Y, depthLevel, monster.DungeonIndex,
-            SplatIntensityForDamage(dealt, monster.MaxHealth), monster.Blood.BloodColorPacked);
+        AddHitBurst(monster.X, monster.Y, depthLevel, monster.DungeonIndex,
+            dealt, monster.MaxHealth, monster.Blood.BloodColorPacked);
 
         // Collect any body parts that were just severed by this hit
         IReadOnlyList<SeveredLimbInfo>? severed = null;
@@ -1161,8 +1143,8 @@ public sealed class MonsterService
 
         var (corpse, dealt) = hit.Value;
 
-        AddBloodSplatter(corpse.X, corpse.Y, depthLevel, corpse.DungeonIndex,
-            SplatIntensityForDamage(dealt, corpse.MaxHealth), corpse.Blood.BloodColorPacked);
+        AddHitBurst(corpse.X, corpse.Y, depthLevel, corpse.DungeonIndex,
+            dealt, corpse.MaxHealth, corpse.Blood.BloodColorPacked);
 
         return new AttackCorpseResult(corpse, dealt, corpse.X, corpse.Y, !corpse.IsActive);
     }

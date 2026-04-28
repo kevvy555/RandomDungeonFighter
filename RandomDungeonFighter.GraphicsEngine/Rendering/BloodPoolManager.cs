@@ -20,11 +20,17 @@ internal sealed class BloodPoolManager
     /// <summary>World-to-radius conversion: <c>sqrt(litres) * factor</c> gives tiles.</summary>
     private const float RadiusPerSqrtLitre = 0.6f;
 
-    /// <summary>Flow extension grows at this multiple of the perpendicular radius.</summary>
-    private const float FlowExtensionRatio = 2.0f;
+    /// <summary>Flow extension base ratio (small pools). Scales up with volume.</summary>
+    private const float FlowExtensionRatioMin = 1.5f;
+
+    /// <summary>Flow extension max ratio (large/merged pools).</summary>
+    private const float FlowExtensionRatioMax = 3.0f;
+
+    /// <summary>Volume (litres) at which flow extension reaches max ratio.</summary>
+    private const double FlowVolumeMaxLitres = 2.0;
 
     /// <summary>Number of overlapping blobs used to create organic irregular edges.</summary>
-    private const int BlobCount = 5;
+    private const int BlobCount = 7;
 
     public IReadOnlyList<BloodPoolEffect> Pools => _pools;
 
@@ -37,17 +43,20 @@ internal sealed class BloodPoolManager
 
         if (pixel?.GraphicsDevice is not null && _circleTexture is null)
         {
-            const int size = 16;
+            const int size = 64;
             _circleTexture = new Texture2D(pixel.GraphicsDevice, size, size);
             var data = new Color[size * size];
             var center = (size - 1) / 2f;
-            var rSq = center * center;
+            var radius = center;
+            const float feather = 10f;
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
                 var dx = x - center;
                 var dy = y - center;
-                data[y * size + x] = (dx * dx + dy * dy <= rSq) ? Color.White : Color.Transparent;
+                var dist = MathF.Sqrt(dx * dx + dy * dy);
+                var alpha = Math.Clamp((int)((1f - Math.Clamp((dist - radius + feather) / feather, 0f, 1f)) * 255), 0, 255);
+                data[y * size + x] = new Color(alpha, alpha, alpha, alpha);
             }
             _circleTexture.SetData(data);
         }
@@ -87,7 +96,7 @@ internal sealed class BloodPoolManager
     }
 
     /// <summary>
-    /// Updates pool sizes from the latest drain tick results.
+    /// Updates pool sizes from the latest drain tick results, then merges overlapping pools.
     /// </summary>
     public void Update(IReadOnlyList<DrainTickResult> drainResults)
     {
@@ -98,14 +107,77 @@ internal sealed class BloodPoolManager
                 continue;
 
             pool.TotalDrainedLitres = result.TotalDrainedLitres;
-
-            var sqrtDrained = (float)Math.Sqrt(Math.Max(pool.TotalDrainedLitres, 0.0));
-            pool.CurrentRadiusTiles = Math.Min(sqrtDrained * RadiusPerSqrtLitre, pool.MaxRadiusTiles);
-            pool.FlowExtensionTiles = pool.CurrentRadiusTiles * FlowExtensionRatio;
+            RecalcPoolGeometry(pool);
 
             if (result.RemainingRatio <= 0.0)
                 pool.IsDrainComplete = true;
         }
+
+        MergeOverlappingPools();
+    }
+
+    private static void RecalcPoolGeometry(BloodPoolEffect pool)
+    {
+        var sqrtDrained = (float)Math.Sqrt(Math.Max(pool.TotalDrainedLitres, 0.0));
+        pool.CurrentRadiusTiles = Math.Min(sqrtDrained * RadiusPerSqrtLitre, pool.MaxRadiusTiles);
+
+        var volumeT = (float)Math.Clamp(pool.TotalDrainedLitres / FlowVolumeMaxLitres, 0.0, 1.0);
+        var flowRatio = FlowExtensionRatioMin + (FlowExtensionRatioMax - FlowExtensionRatioMin) * volumeT;
+        pool.FlowExtensionTiles = pool.CurrentRadiusTiles * flowRatio;
+    }
+
+    private void MergeOverlappingPools()
+    {
+        for (var i = 0; i < _pools.Count; i++)
+        {
+            var a = _pools[i];
+            if (a.CurrentRadiusTiles <= 0f) continue;
+
+            for (var j = i + 1; j < _pools.Count; j++)
+            {
+                var b = _pools[j];
+                if (b.CurrentRadiusTiles <= 0f) continue;
+                if (a.DepthLevel != b.DepthLevel || a.DungeonIndex != b.DungeonIndex) continue;
+
+                var dx = a.WorldX - b.WorldX;
+                var dy = a.WorldY - b.WorldY;
+                var dist = MathF.Sqrt(dx * dx + dy * dy);
+                var sumRadii = a.CurrentRadiusTiles + b.CurrentRadiusTiles;
+
+                if (dist >= sumRadii) continue;
+
+                var (big, small) = a.TotalDrainedLitres >= b.TotalDrainedLitres ? (a, b) : (b, a);
+                AbsorbPool(big, small);
+
+                _poolLookup.Remove(small.LimbObjectId);
+                _poolLookup[big.LimbObjectId] = big;
+
+                _pools.RemoveAt(j);
+                j--;
+
+                if (big == b)
+                {
+                    _pools[i] = big;
+                    a = big;
+                }
+            }
+        }
+    }
+
+    private static void AbsorbPool(BloodPoolEffect target, BloodPoolEffect source)
+    {
+        var totalVol = target.TotalDrainedLitres + source.TotalDrainedLitres;
+        var tw = totalVol > 0.0 ? target.TotalDrainedLitres / totalVol : 0.5;
+
+        target.WorldX = (float)(target.WorldX * tw + source.WorldX * (1.0 - tw));
+        target.WorldY = (float)(target.WorldY * tw + source.WorldY * (1.0 - tw));
+
+        target.InitialBloodLitres += source.InitialBloodLitres;
+        target.TotalDrainedLitres = totalVol;
+        target.MaxRadiusTiles = (float)Math.Sqrt(Math.Max(target.InitialBloodLitres, 0.001)) * RadiusPerSqrtLitre;
+        target.IsDrainComplete = target.IsDrainComplete && source.IsDrainComplete;
+
+        RecalcPoolGeometry(target);
     }
 
     /// <summary>
@@ -122,6 +194,23 @@ internal sealed class BloodPoolManager
         if (tex is null)
             return;
 
+        bool any = false;
+        for (var i = 0; i < _pools.Count; i++)
+        {
+            var pool = _pools[i];
+            if (pool.DepthLevel == depthLevel && pool.DungeonIndex == dungeonIndex && pool.CurrentRadiusTiles > 0f)
+            { any = true; break; }
+        }
+        if (!any) return;
+
+        sb.End();
+        sb.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            DepthStencilState.None,
+            RasterizerState.CullCounterClockwise);
+
         for (var i = 0; i < _pools.Count; i++)
         {
             var pool = _pools[i];
@@ -133,6 +222,9 @@ internal sealed class BloodPoolManager
 
             DrawPool(sb, tex, pool, worldToScreen, tileSize);
         }
+
+        sb.End();
+        sb.Begin(samplerState: SamplerState.PointClamp);
     }
 
     private static void DrawPool(
@@ -146,6 +238,12 @@ internal sealed class BloodPoolManager
         var baseG = (int)((pool.BloodColorPacked >> 16) & 0xFF);
         var baseB = (int)((pool.BloodColorPacked >> 8) & 0xFF);
 
+        var fillRatio = pool.InitialBloodLitres > 0.0
+            ? (float)Math.Clamp(pool.TotalDrainedLitres / pool.InitialBloodLitres, 0.0, 1.0)
+            : 0f;
+
+        var darkenFactor = 1.0f - fillRatio * 0.4f;
+
         var rng = new Random(pool.ShapeSeed);
         var radiusPx = pool.CurrentRadiusTiles * tileSize;
         var flowExtPx = pool.FlowExtensionTiles * tileSize;
@@ -153,6 +251,8 @@ internal sealed class BloodPoolManager
         var center = worldToScreen(pool.WorldX, pool.WorldY);
         var perpX = -pool.FlowDirY;
         var perpY = pool.FlowDirX;
+        var angle = MathF.Atan2(pool.FlowDirY, pool.FlowDirX);
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
 
         for (var b = 0; b < BlobCount; b++)
         {
@@ -167,18 +267,19 @@ internal sealed class BloodPoolManager
             var blobRadiusX = radiusPx * sizeMul;
             var blobRadiusY = radiusPx * sizeMul * 0.7f;
 
-            var colorVariance = rng.Next(-15, 5);
-            var r = Math.Clamp(baseR + colorVariance, 0, 255);
-            var g = Math.Clamp(baseG + colorVariance / 2, 0, 255);
-            var bVal = Math.Clamp(baseB + colorVariance / 3, 0, 255);
-            var alpha = Math.Clamp(180 + rng.Next(-30, 20), 60, 220);
-            var color = new Color(r, g, bVal, alpha);
+            var distFromCenter = MathF.Sqrt(offsetX * offsetX + offsetY * offsetY);
+            var maxDist = MathF.Max(radiusPx + flowExtPx, 1f);
+            var edgeFactor = Math.Clamp(distFromCenter / maxDist, 0f, 1f);
+            var blobDarken = darkenFactor * (1.0f - edgeFactor * 0.2f);
 
-            var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
+            var colorVariance = rng.Next(-15, 5);
+            var r = Math.Clamp((int)(baseR * blobDarken) + colorVariance, 0, 255);
+            var g = Math.Clamp((int)(baseG * blobDarken) + colorVariance / 2, 0, 255);
+            var bVal = Math.Clamp((int)(baseB * blobDarken) + colorVariance / 3, 0, 255);
+            var color = new Color(r, g, bVal);
+
             var scaleX = blobRadiusX * 2f / tex.Width;
             var scaleY = blobRadiusY * 2f / tex.Height;
-
-            var angle = MathF.Atan2(pool.FlowDirY, pool.FlowDirX);
 
             sb.Draw(tex, blobCenter, null, color,
                 angle, origin, new Vector2(scaleX, scaleY),
