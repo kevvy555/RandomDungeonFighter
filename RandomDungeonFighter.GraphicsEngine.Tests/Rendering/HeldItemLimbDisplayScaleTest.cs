@@ -14,16 +14,23 @@ public sealed class HeldItemLimbDisplayScaleTest
     }
 
     [Test]
-    public void FromPartScreenBounds_100Square_ClampsToPointSevenVsTorso()
+    public void FromPartScreenBounds_100Square_MapsToOne()
     {
         var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 100f, 100f);
-        Assert.That(s, Is.EqualTo(0.7f).Within(1e-5f));
+        Assert.That(s, Is.EqualTo(1f).Within(1e-5f));
     }
 
     [Test]
-    public void FromPartScreenBounds_LargeBounds_ClampsToPointSeven()
+    public void FromPartScreenBounds_LargeBounds_IsNotClamped()
     {
         var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 500f, 500f);
-        Assert.That(s, Is.EqualTo(0.7f).Within(1e-5f));
+        Assert.That(s, Is.EqualTo(5f).Within(1e-5f));
+    }
+
+    [Test]
+    public void FromPartScreenBounds_TinyBounds_IsNotClamped()
+    {
+        var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 10f, 10f);
+        Assert.That(s, Is.EqualTo(0.1f).Within(1e-5f));
     }
 }

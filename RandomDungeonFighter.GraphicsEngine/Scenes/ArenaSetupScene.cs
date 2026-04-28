@@ -284,7 +284,7 @@ public sealed class ArenaSetupScene : BaseScene
             box.Row().SetPadTop(4);
         }
 
-        AddSliderRow(box, sliderStyle, "Strength", (int)_playerStrength, 1, 100, v => _playerStrength = v);
+        AddSliderRow(box, sliderStyle, "Strength", (int)_playerStrength, 1, 2000, v => _playerStrength = v);
         AddSliderRow(box, sliderStyle, "Dexterity", (int)_playerDexterity, 1, 100, v => _playerDexterity = v);
         AddSliderRow(box, sliderStyle, "Blood Vol", (int)_playerMaxBloodVolume, 0, 200, v => _playerMaxBloodVolume = v);
         AddSliderRow(box, sliderStyle, "Stamina", (int)_playerStaminaMax, 10, 1000, v => _playerStaminaMax = v);

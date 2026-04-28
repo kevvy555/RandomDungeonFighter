@@ -10,7 +10,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 /// </summary>
 public static class HeldItemLimbDisplayScale
 {
-    /// <summary>Part-space span that maps to a typical weapon; same order of magnitude as <see cref="ItemRenderer"/> item bounds.</summary>
+    /// <summary>
+    /// Part-space span to torso-relative held-item scale conversion.
+    /// The mapping is linear and intentionally unclamped so authored/generated
+    /// dimensions drive final on-hand weapon size directly.
+    /// </summary>
     private const float ReferenceWeaponSize = 100f;
 
     /// <summary>
@@ -22,7 +26,7 @@ public static class HeldItemLimbDisplayScale
         if (minX >= maxX || minY >= maxY)
             return 1f;
         var boundsMax = MathF.Max(maxX - minX, maxY - minY);
-        return Math.Clamp(boundsMax / ReferenceWeaponSize, 0.3f, 0.7f);
+        return boundsMax / ReferenceWeaponSize;
     }
 
     public static float Compute(IDefinitionStore? definitionStore, ItemInstance? item)
