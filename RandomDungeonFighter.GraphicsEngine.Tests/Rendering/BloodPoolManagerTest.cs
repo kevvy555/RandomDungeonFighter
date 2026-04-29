@@ -87,6 +87,42 @@ public class BloodPoolManagerTest
         Assert.That(pool.IsDrainComplete, Is.True);
     }
 
+    /// <summary>
+    /// <see cref="BloodPoolManager.Update"/> assigns <see cref="BloodPoolEffect.TotalDrainedLitres"/>
+    /// from <see cref="DrainTickResult.TotalDrainedLitres"/> (cumulative). Feeds that repeat the same
+    /// per-tick volume as the total (creature wound drip bug) must not grow the pool.
+    /// </summary>
+    [Test]
+    public void Update_monotonic_cumulative_TotalDrainedLitres_grows_pool_repeated_same_total_does_not()
+    {
+        var mgr = new BloodPoolManager();
+        var id = Guid.NewGuid();
+        var pool = mgr.SpawnPool(id, 10f, 20f, 0, 0, 10.0, 0xFF0000FF, 1f, 0f);
+
+        const double tickLitres = 0.02;
+        mgr.Update(new List<DrainTickResult>
+        {
+            new(id, 10f, 20f, 0, 0, tickLitres, tickLitres, 1.0, 0xFF0000FF)
+        });
+        var radiusAfterFirstFeed = pool.CurrentRadiusTiles;
+
+        mgr.Update(new List<DrainTickResult>
+        {
+            new(id, 10f, 20f, 0, 0, tickLitres, tickLitres, 1.0, 0xFF0000FF)
+        });
+
+        Assert.That(pool.CurrentRadiusTiles, Is.EqualTo(radiusAfterFirstFeed).Within(1e-5f),
+            "Non-cumulative TotalDrainedLitres must not increase pool radius");
+
+        mgr.Update(new List<DrainTickResult>
+        {
+            new(id, 10f, 20f, 0, 0, tickLitres, tickLitres * 2, 1.0, 0xFF0000FF)
+        });
+
+        Assert.That(pool.CurrentRadiusTiles, Is.GreaterThan(radiusAfterFirstFeed),
+            "Cumulative TotalDrainedLitres must increase pool radius");
+    }
+
     [Test]
     public void Clear_removes_all_pools()
     {

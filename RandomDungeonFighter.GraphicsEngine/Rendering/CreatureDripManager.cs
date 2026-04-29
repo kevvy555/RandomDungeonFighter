@@ -19,11 +19,17 @@ internal sealed class CreatureDripManager
 {
     private readonly record struct CreaturePartEmitterKey(EntityId CreatureId, EntityId BodyPartId);
 
-    private readonly struct EmitterEntry
+    private sealed class EmitterEntry
     {
-        public ParticleEmitter Emitter { get; init; }
-        public ParticleEmitterConfig Config { get; init; }
-        public Guid PoolId { get; init; }
+        public required ParticleEmitter Emitter { get; init; }
+        public required ParticleEmitterConfig Config { get; init; }
+        public required Guid PoolId { get; init; }
+
+        /// <summary>
+        /// Running total fed into <see cref="BloodPoolManager"/> for this drip source.
+        /// Must match <see cref="DrainTickResult.TotalDrainedLitres"/> semantics (cumulative).
+        /// </summary>
+        public double CumulativeLitresFed;
     }
 
     private readonly Dictionary<CreaturePartEmitterKey, EmitterEntry> _emitters = new();
@@ -35,6 +41,26 @@ internal sealed class CreatureDripManager
     /// <summary>Volume of blood dripped per creature per second, accumulated for pool feeding.</summary>
     private const float PoolFeedIntervalSec = 0.25f;
     private float _poolFeedAccumulator;
+
+    /// <summary>
+    /// Max litres used for pool radius cap (<see cref="BloodPoolManager.SpawnPool"/> initial blood).
+    /// Severed-limb pools use actual part blood volume (often under ~1 L). Stump bleed rates can be
+    /// very high L/s; <c>bleedRate * 10</c> made wound pools enormous. Keep wound puddles limb-like.
+    /// </summary>
+    private const double PoolInitialBloodLitresMax = 0.75;
+
+    /// <summary>Seconds of bleed at current rate used to budget default pool capacity (before max clamp).</summary>
+    private const double PoolInitialBloodBleedWindowSec = 2.5;
+
+    /// <summary>Floor so tiny bleed rates still produce a visible speck.</summary>
+    private const double PoolInitialBloodLitresMin = 0.04;
+
+    /// <summary>Exposed for tests. Limb-scale cap for wound drip pool <see cref="BloodPoolEffect.InitialBloodLitres"/>.</summary>
+    internal static double GetCreatureDripPoolInitialBloodLitres(double bleedRateLitresPerSec)
+    {
+        var fromBleedWindow = bleedRateLitresPerSec * PoolInitialBloodBleedWindowSec;
+        return Math.Clamp(fromBleedWindow, PoolInitialBloodLitresMin, PoolInitialBloodLitresMax);
+    }
 
     /// <summary>
     /// Updates all creature drip emitters from the latest bleed snapshots.
@@ -90,7 +116,10 @@ internal sealed class CreatureDripManager
                 {
                     var litresThisPeriod = part.BleedRateLitresPerSec * PoolFeedIntervalSec;
                     if (litresThisPeriod > 0.0)
-                        FeedPool(bloodPoolMgr, entry.PoolId, snap, part, litresThisPeriod);
+                    {
+                        entry.CumulativeLitresFed += litresThisPeriod;
+                        FeedPool(bloodPoolMgr, entry.PoolId, snap, part, litresThisPeriod, entry.CumulativeLitresFed);
+                    }
                 }
             }
         }
@@ -123,10 +152,10 @@ internal sealed class CreatureDripManager
         var poolId = Guid.NewGuid();
         bloodPoolMgr.SpawnPool(poolId, worldX, worldY,
             snap.DepthLevel, snap.DungeonIndex,
-            part.BleedRateLitresPerSec * 10.0,
+            GetCreatureDripPoolInitialBloodLitres(part.BleedRateLitresPerSec),
             snap.BloodColorPacked, flowDirX, flowDirY);
 
-        return new EmitterEntry { Emitter = emitter, Config = config, PoolId = poolId };
+        return new EmitterEntry { Emitter = emitter, Config = config, PoolId = poolId, CumulativeLitresFed = 0.0 };
     }
 
     private static void FeedPool(
@@ -134,14 +163,15 @@ internal sealed class CreatureDripManager
         Guid poolId,
         CreatureBleedSnapshot snap,
         CreatureBodyPartBleedSnapshot part,
-        double litres)
+        double litresThisTick,
+        double cumulativeTotalDrainedLitres)
     {
         var worldX = part.WorldX + GetPartOffsetX(part.SourcePartType, part.SourceSideIndex);
         var worldY = part.WorldY + GetPartOffsetY(part.SourcePartType);
         var result = new DrainTickResult(
             poolId, worldX, worldY,
             snap.DepthLevel, snap.DungeonIndex,
-            litres, litres, 1.0, snap.BloodColorPacked);
+            litresThisTick, cumulativeTotalDrainedLitres, 1.0, snap.BloodColorPacked);
         mgr.Update(new[] { result });
     }
 
