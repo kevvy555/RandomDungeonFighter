@@ -745,6 +745,16 @@
 /processorParam:TextureFormat=Color
 /build:Images/UI/Icons/blood_icon.png
 
+#begin Images/Particles/Blood.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Images/Particles/Blood.png
+
 #begin Images/UI/Icons/recent_hit_icon.png
 /importer:TextureImporter
 /processor:TextureProcessor

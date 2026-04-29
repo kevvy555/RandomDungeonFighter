@@ -29,6 +29,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private readonly Action _createSelectCharacter;
         private readonly Action _openSettings;
         private readonly Action _openControlTesting;
+        private readonly Action _openGraphicsTester;
         private readonly Action? _openArena;
         private readonly Action _quit;
         private SpriteAtlas _forgeAtlas;
@@ -41,6 +42,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             Action createSelectCharacter,
             Action openSettings,
             Action openControlTesting,
+            Action openGraphicsTester,
             Action quit,
             Action? openArena = null)
         {
@@ -51,6 +53,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             _createSelectCharacter = createSelectCharacter;
             _openSettings = openSettings;
             _openControlTesting = openControlTesting;
+            _openGraphicsTester = openGraphicsTester;
             _quit = quit;
             _openArena = openArena;
         }
@@ -134,6 +137,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             controlTestingButton.SetTextPadding(24f, 0f);
             controlTestingButton.OnClicked += _ => _openControlTesting();
             backgroundContainer.Add(controlTestingButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Row().SetPadTop(rowGap);
+
+            var graphicsTesterButton = new AtlasTextButton("Graphics tester", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            graphicsTesterButton.SetTextPadding(24f, 0f);
+            graphicsTesterButton.OnClicked += _ => _openGraphicsTester();
+            backgroundContainer.Add(graphicsTesterButton).Center().Pad(btnPad).Fill(false);
             backgroundContainer.Row().SetPadTop(rowGap);
 
             if (_openArena is not null)

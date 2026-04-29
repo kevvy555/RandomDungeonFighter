@@ -26,6 +26,7 @@
   <ItemGroup>
     <Folder Include="Content\Images\Creatures\Orc\Organs\" />
     <Folder Include="Content\Images\Items\DungeonFurniture\" />
+    <Folder Include="Content\Images\Particles\" />
     <Folder Include="Content\Images\WorldMaterials\" />
     <Folder Include="Content\Images\Tiles\NewFolder\" />
     <Folder Include="Scenes\MainMenu\Multiplayer\" />

@@ -57,6 +57,7 @@ public enum InputAction
     ToggleTileCoords,
     ToggleDebugPanel,
     ToggleCollisionDiagnostics,
+    ToggleArenaParticleProbe,
 
     // Underground debug camera
     DebugZUp,

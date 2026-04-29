@@ -65,6 +65,7 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.ToggleTileCoords]  = [GameKey.F9],
             [InputAction.ToggleDebugPanel]  = [GameKey.F12],
             [InputAction.ToggleCollisionDiagnostics] = [GameKey.F11],
+            [InputAction.ToggleArenaParticleProbe] = [GameKey.D9],
 
             // Underground debug camera
             [InputAction.DebugZUp]      = [GameKey.Y],

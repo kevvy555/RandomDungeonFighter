@@ -222,6 +222,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private bool _showDebugErrors;
     private int _debugViewLayer = -1;
     private bool _showCellDebug;
+    private bool _arenaParticleProbeEnabled;
 
     private const int HudRenderLayer = 999;
     private const int ParticleRenderLayer = 998;
@@ -720,6 +721,16 @@ public sealed partial class DungeonGameScene : BaseScene
                 ProcessFreeRoamPlayerMelee();
         }
 
+        if (IsArenaMode
+            && _arenaParticleProbeEnabled
+            && !popupOpen
+            && mouse.LeftButton == ButtonState.Pressed
+            && _prevMouse.LeftButton == ButtonState.Released
+            && !IsMouseOverHud())
+        {
+            SpawnArenaParticleProbe(mouse.X, mouse.Y);
+        }
+
         // Right-click: pick up dropped parts, weapons, limbs, or loot keys from corpses
         // Skip if a door was already interacted with on this frame
         if (!popupOpen && !doorClickedThisFrame && mouse.RightButton == ButtonState.Pressed && _prevMouse.RightButton == ButtonState.Released
@@ -899,6 +910,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
         if (_input.WasPressed(InputAction.ToggleCollisionDiagnostics))
             _renderState.ShowCollisionDiagnostics = !_renderState.ShowCollisionDiagnostics;
+        if (IsArenaMode && _input.WasPressed(InputAction.ToggleArenaParticleProbe))
+            _arenaParticleProbeEnabled = !_arenaParticleProbeEnabled;
         if (_input.WasPressed(InputAction.ToggleLimbInspectorPanel))
             _renderState.ShowLimbInspectorPanelUi = !_renderState.ShowLimbInspectorPanelUi;
 
@@ -1992,6 +2005,7 @@ public sealed partial class DungeonGameScene : BaseScene
         AddStatusInfo(_debugStatusPanel, "F10 - Toggle graphics");
         AddStatusInfo(_debugStatusPanel, "F11 - Collision diag (needs F6 collision on)");
         AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
+        AddStatusInfo(_debugStatusPanel, "D9 (arena) - Toggle particle probe");
         AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
 
         // Debug panel is NOT added to statusPanel initially — F12 toggle handles add/remove.
@@ -3765,6 +3779,30 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         _monsterService.ClearPendingHitBursts();
+    }
+
+    /// <summary>
+    /// Arena-only particle pipeline probe. Spawns a short wound-drip emitter at the mouse
+    /// cursor so blood drip rendering can be verified independently from combat/wound state.
+    /// </summary>
+    private void SpawnArenaParticleProbe(int mouseX, int mouseY)
+    {
+        const uint testBloodPacked = 0xA81818FF;
+        var (emitter, config) = BloodDripEmitterFactory.CreateForWounds(
+            testBloodPacked,
+            flowDirX: 0f,
+            flowDirY: 1f,
+            bleedRateLitresPerSec: 0.12,
+            cutCount: 4,
+            deepWoundCount: 3);
+        // Make the probe finite so repeated clicks don't leave always-on emitters.
+        config.Duration = 0.45f;
+        var entity = CreateEntity($"arena-particle-probe-{Guid.NewGuid():N}");
+        entity.Position = new Vector2(mouseX, mouseY);
+        entity.AddComponent(emitter);
+        emitter.RenderLayer = ParticleRenderLayer;
+        emitter.Play();
+        emitter.OnAllParticlesExpired += e => e.Entity?.Destroy();
     }
 
     /// <summary>

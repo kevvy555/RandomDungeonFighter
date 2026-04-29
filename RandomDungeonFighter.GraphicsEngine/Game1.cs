@@ -32,6 +32,7 @@ using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.GraphicsTesting;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
 using RandomDungeonFighter.GraphicsEngine.Services;
@@ -194,6 +195,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 createSelectCharacter: OnCreateSelectCharacter,
                 openSettings: OnOpenSettings,
                 openControlTesting: OnOpenControlTesting,
+                openGraphicsTester: OnOpenParticleGraphicsTest,
                 quit: Exit,
                 openArena: GoToArenaSetup
             );
@@ -676,6 +678,11 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             System.Diagnostics.Debug.WriteLine("Opening Control Testing");
             GoToControlTesting();
+        }
+
+        private void OnOpenParticleGraphicsTest()
+        {
+            Scene = new ParticleGraphicsTestScene(onBack: GoToMainMenu);
         }
 
         private void GoToSettings()
