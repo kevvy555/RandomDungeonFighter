@@ -19,6 +19,8 @@ public class CreatureBleedSnapshotTest
                 BodyPartId: EntityId.New(),
                 PartType: BodyPartType.UpperArm,
                 SideIndex: 0,
+                SourcePartType: BodyPartType.UpperArm,
+                SourceSideIndex: 0,
                 WorldX: 5f,
                 WorldY: 10f,
                 BleedRateLitresPerSec: 0.02,
@@ -51,7 +53,7 @@ public class CreatureBleedSnapshotTest
         var partId = EntityId.New();
         var parts = new List<CreatureBodyPartBleedSnapshot>
         {
-            new(partId, BodyPartType.Hand, 1, 1f, 2f, 0.01, 1, 0, false)
+            new(partId, BodyPartType.Hand, 1, BodyPartType.Hand, 1, 1f, 2f, 0.01, 1, 0, false)
         };
         var a = new CreatureBleedSnapshot(id, 1f, 2f, 0, 0, 0.01, 1, 0, false, 0xFF0000FF, parts);
         var b = new CreatureBleedSnapshot(id, 1f, 2f, 0, 0, 0.01, 1, 0, false, 0xFF0000FF, parts);

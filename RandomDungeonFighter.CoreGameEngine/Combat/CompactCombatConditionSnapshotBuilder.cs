@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -118,6 +119,7 @@ public sealed class CompactCombatConditionSnapshotBuilder
                 var armour = EvaluateBodyPartArmour(part);
                 var hasArmour = armourLayers.Count > 0 && armourLayers.Any(l => !l.IsDestroyed);
                 var linkedOrgans = BuildLinkedOrganStates(creature, part, speciesDefinition);
+                var isDetachedByChain = IsDetachedBySeveranceChain(creature.BodyParts, part);
                 entries.Add(new CompactBodyPartStateSnapshot
                 {
                     BodyPartId = part.ComponentId,
@@ -125,8 +127,8 @@ public sealed class CompactCombatConditionSnapshotBuilder
                     SideIndex = part.SideIndex,
                     InstanceOrdinalWithinType = i,
                     DisplayName = BuildDisplayName(part, group.Count, externalParts),
-                    IsPresent = !part.IsSevered,
-                    IsSevered = part.IsSevered,
+                    IsPresent = !isDetachedByChain,
+                    IsSevered = isDetachedByChain,
                     HasArmour = hasArmour,
                     ArmourState = armour.State,
                     ArmourDurabilityRemaining = armour.Remaining,
@@ -278,6 +280,30 @@ public sealed class CompactCombatConditionSnapshotBuilder
             WoundSeverity.Severed => CompactBodyPartVisibleState.Severed,
             _ => CompactBodyPartVisibleState.Healthy
         };
+    }
+
+    private static bool IsDetachedBySeveranceChain(
+        IReadOnlyList<BodyPartComponent> allParts,
+        BodyPartComponent part)
+    {
+        if (part.IsSevered)
+            return true;
+
+        var parentType = BodyPartHierarchyRules.GetParentType(part.PartType);
+        while (parentType.HasValue)
+        {
+            for (var i = 0; i < allParts.Count; i++)
+            {
+                var parent = allParts[i];
+                if (parent.IsOrgan)
+                    continue;
+                if (parent.PartType == parentType.Value && parent.SideIndex == part.SideIndex && parent.IsSevered)
+                    return true;
+            }
+            parentType = BodyPartHierarchyRules.GetParentType(parentType.Value);
+        }
+
+        return false;
     }
 
     private readonly record struct BodyPartArmourEvaluation(

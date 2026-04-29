@@ -30,6 +30,7 @@ public sealed class CreatureLimbRenderer
     private readonly JointPoseApplier _poseApplier = new();
 
     private List<LimbLayoutEntry>? _cachedLayout;
+    private readonly Dictionary<(BodyPartType PartType, int SideIndex), Vector2> _lastScreenAnchors = new();
     private bool _initialized;
 
     /// <summary>
@@ -290,6 +291,8 @@ public sealed class CreatureLimbRenderer
         if (_cachedLayout.Count == 0)
             return;
 
+        _lastScreenAnchors.Clear();
+
         // Select active strategy.
         ILimbDrawStrategy strategy = isDebugMode ? _debugStrategy : _textureStrategy;
         _textureStrategy.SetSpecies(speciesId);
@@ -395,6 +398,8 @@ public sealed class CreatureLimbRenderer
             var localOffset = entry.RestOffset + animOffset;
             var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
             var screenPos = effectiveCentre + rotatedOffset;
+            if (!entry.IsOrgan)
+                _lastScreenAnchors[(entry.Part.PartType, entry.SideIndex)] = screenPos;
 
             // Apply 3px overlap toward the parent joint to blend limbs together.
             if (!LimbHierarchyRules.IsRootPart(entry.Part.PartType) && !entry.IsOrgan
@@ -441,6 +446,9 @@ public sealed class CreatureLimbRenderer
             }
         }
     }
+
+    public bool TryGetLastScreenAnchor(BodyPartType partType, int sideIndex, out Vector2 screenPos)
+        => _lastScreenAnchors.TryGetValue((partType, sideIndex), out screenPos);
 
     private static Vector2 RotateVector(Vector2 v, float angle)
     {

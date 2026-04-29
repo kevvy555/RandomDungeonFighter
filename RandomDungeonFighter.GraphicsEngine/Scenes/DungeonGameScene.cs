@@ -3815,6 +3815,14 @@ public sealed partial class DungeonGameScene : BaseScene
                     screenCenterX + (wx - playerAbsX) * _tileSize,
                     screenCenterY + (wy - playerAbsY) * _tileSize);
             },
+            (creatureId, partType, sideIndex) =>
+            {
+                if (_tileRenderer is null)
+                    return null;
+                return _tileRenderer.TryGetCreaturePartScreenAnchor(creatureId, partType, sideIndex, out var screenPos)
+                    ? screenPos
+                    : null;
+            },
             name => CreateEntity(name),
             _bloodPoolMgr);
     }
@@ -3917,10 +3925,13 @@ public sealed partial class DungeonGameScene : BaseScene
                 if (partBleedRate <= 0.0)
                     continue;
 
+                var sourcePart = ResolveBleedSourcePart(character.BodyParts, part);
                 partBleeds.Add(new CreatureBodyPartBleedSnapshot(
                     part.ComponentId,
                     part.PartType,
                     part.SideIndex,
+                    sourcePart.PartType,
+                    sourcePart.SideIndex,
                     playerAbsX,
                     playerAbsY,
                     partBleedRate,
@@ -3937,6 +3948,35 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         return false;
+    }
+
+    private static BodyPartComponent ResolveBleedSourcePart(
+        IReadOnlyList<BodyPartComponent> allParts,
+        BodyPartComponent bleedingPart)
+    {
+        if (!bleedingPart.IsSevered)
+            return bleedingPart;
+
+        var parentType = BodyPartHierarchyRules.GetParentType(bleedingPart.PartType);
+        while (parentType.HasValue)
+        {
+            for (var i = 0; i < allParts.Count; i++)
+            {
+                var candidate = allParts[i];
+                if (candidate.IsOrgan)
+                    continue;
+                if (candidate.SideIndex == bleedingPart.SideIndex
+                    && candidate.PartType == parentType.Value
+                    && !candidate.IsSevered)
+                {
+                    return candidate;
+                }
+            }
+
+            parentType = BodyPartHierarchyRules.GetParentType(parentType.Value);
+        }
+
+        return bleedingPart;
     }
 
     /// <summary>

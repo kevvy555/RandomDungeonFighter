@@ -69,6 +69,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:       1.9)
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -120,6 +121,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:        2.1)
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -171,6 +173,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:        1.3)
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -222,6 +225,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:        2.2)
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -273,6 +277,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:        2.75)    // 2.2 × 1.25
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 1, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -324,6 +329,7 @@ public static class InitialSpeciesData
             MaxTotalHeight:        2.2)
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
+            DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
             Organs = new List<OrganDefinition>
             {
                 new() { OrganType = BodyPartType.Brain, Count = 2, ContainedIn = BodyPartType.Head, IsVital = true, DeathTimerSeconds = null, FailureOrganHealthMax = 0.35f },
@@ -930,6 +936,43 @@ public static class InitialSpeciesData
             [BodyPartType.UpperLeg] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 3, MaxRings = 0 },
             [BodyPartType.LowerLeg] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 3, MaxRings = 0 },
             [BodyPartType.Foot] = new BodyPartWearCapability { CanWear = true, CanHold = false, MaxWearSlots = 2, MaxRings = 0 },
+        };
+    }
+
+    private static IReadOnlyList<DetachedLimbGroupDefinition> BuildHumanoidDetachedLimbGroups()
+    {
+        return new List<DetachedLimbGroupDefinition>
+        {
+            new(
+                GroupId: "full_arm",
+                DisplayName: "Full Arm",
+                RootPartType: BodyPartType.UpperArm,
+                IncludedPartTypes: new[] { BodyPartType.UpperArm, BodyPartType.LowerArm, BodyPartType.Hand, BodyPartType.Finger }),
+            new(
+                GroupId: "partial_arm",
+                DisplayName: "Part Arm",
+                RootPartType: BodyPartType.LowerArm,
+                IncludedPartTypes: new[] { BodyPartType.LowerArm, BodyPartType.Hand, BodyPartType.Finger }),
+            new(
+                GroupId: "hand",
+                DisplayName: "Hand",
+                RootPartType: BodyPartType.Hand,
+                IncludedPartTypes: new[] { BodyPartType.Hand, BodyPartType.Finger }),
+            new(
+                GroupId: "full_leg",
+                DisplayName: "Full Leg",
+                RootPartType: BodyPartType.UpperLeg,
+                IncludedPartTypes: new[] { BodyPartType.UpperLeg, BodyPartType.LowerLeg, BodyPartType.Foot, BodyPartType.Toe }),
+            new(
+                GroupId: "partial_leg",
+                DisplayName: "Part Leg",
+                RootPartType: BodyPartType.LowerLeg,
+                IncludedPartTypes: new[] { BodyPartType.LowerLeg, BodyPartType.Foot, BodyPartType.Toe }),
+            new(
+                GroupId: "foot",
+                DisplayName: "Foot",
+                RootPartType: BodyPartType.Foot,
+                IncludedPartTypes: new[] { BodyPartType.Foot, BodyPartType.Toe }),
         };
     }
 

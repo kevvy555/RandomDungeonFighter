@@ -42,4 +42,9 @@ public sealed record SpeciesDefinition(
 
     /// <summary>Per-body-part aimed-strike accuracy penalties.</summary>
     public Dictionary<BodyPartType, float>? AimedStrikePenalties { get; init; }
+
+    /// <summary>
+    /// Data-driven detached limb group naming rules used when composite limb chains are severed.
+    /// </summary>
+    public IReadOnlyList<DetachedLimbGroupDefinition>? DetachedLimbGroups { get; init; }
 }

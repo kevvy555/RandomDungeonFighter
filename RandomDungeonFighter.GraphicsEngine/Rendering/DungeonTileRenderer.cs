@@ -859,6 +859,8 @@ internal sealed class DungeonTileRenderer
         if (_limbRenderer is not null && character is not null && character.BodyParts.Count > 0)
         {
             var speciesId = string.IsNullOrEmpty(character.SpeciesId) ? "generic" : character.SpeciesId;
+            // Body parts can change at runtime (sever/regrow). Ensure layout reflects current severed state.
+            _limbRenderer.InvalidateLayout();
 
             // Pass held-weapon texture to the articulated renderer.
             _limbRenderer.SetHeldItemTexture(weaponTex, _weaponDisplayScale);
@@ -900,6 +902,27 @@ internal sealed class DungeonTileRenderer
             else if (_px is not null)
                 sb.Draw(_px, playerRect, Color.Orange);
         }
+    }
+
+    public bool TryGetCreaturePartScreenAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, out Vector2 screenPos)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is not null
+            && character.Id == creatureId
+            && _limbRenderer is not null
+            && _limbRenderer.TryGetLastScreenAnchor(partType, sideIndex, out screenPos))
+        {
+            return true;
+        }
+
+        if (_monsterRenderer is not null
+            && _monsterRenderer.TryGetMonsterPartAnchor(creatureId, partType, sideIndex, out screenPos))
+        {
+            return true;
+        }
+
+        screenPos = default;
+        return false;
     }
 
     private RenderTarget2D? GetOrRenderWeaponTexture()

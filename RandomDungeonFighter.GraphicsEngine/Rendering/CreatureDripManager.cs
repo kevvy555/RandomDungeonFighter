@@ -50,6 +50,7 @@ internal sealed class CreatureDripManager
         IReadOnlyList<CreatureBleedSnapshot> snapshots,
         float deltaTime,
         Func<float, float, Vector2> worldToScreen,
+        Func<EntityId, BodyPartType, int, Vector2?>? getPartScreenAnchor,
         Func<string, Entity> createEntity,
         BloodPoolManager bloodPoolMgr)
     {
@@ -69,13 +70,14 @@ internal sealed class CreatureDripManager
 
                 if (!_emitters.TryGetValue(key, out var entry))
                 {
-                    entry = SpawnEmitter(snap, part, createEntity, bloodPoolMgr);
+                    entry = SpawnEmitter(snap, part, getPartScreenAnchor, createEntity, bloodPoolMgr);
                     _emitters[key] = entry;
                 }
 
-                var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
-                var worldY = part.WorldY + GetPartOffsetY(part.PartType);
-                var screenPos = worldToScreen(worldX, worldY);
+                var worldX = part.WorldX + GetPartOffsetX(part.SourcePartType, part.SourceSideIndex);
+                var worldY = part.WorldY + GetPartOffsetY(part.SourcePartType);
+                var screenPos = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex)
+                    ?? worldToScreen(worldX, worldY);
                 entry.Emitter.Entity.Position = screenPos;
 
                 BloodDripEmitterFactory.UpdateForWounds(
@@ -99,17 +101,20 @@ internal sealed class CreatureDripManager
     private EmitterEntry SpawnEmitter(
         CreatureBleedSnapshot snap,
         CreatureBodyPartBleedSnapshot part,
+        Func<EntityId, BodyPartType, int, Vector2?>? getPartScreenAnchor,
         Func<string, Entity> createEntity,
         BloodPoolManager bloodPoolMgr)
     {
-        var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
-        var worldY = part.WorldY + GetPartOffsetY(part.PartType);
+        var worldX = part.WorldX + GetPartOffsetX(part.SourcePartType, part.SourceSideIndex);
+        var worldY = part.WorldY + GetPartOffsetY(part.SourcePartType);
         var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(worldX, worldY, snap.DungeonIndex);
         var (emitter, config) = BloodDripEmitterFactory.CreateForWounds(
             snap.BloodColorPacked, flowDirX, flowDirY,
             part.BleedRateLitresPerSec, part.CutCount, part.DeepWoundCount);
 
         var entity = createEntity($"creature-drip-{snap.CreatureId.Value:N}-{part.BodyPartId.Value:N}");
+        entity.Position = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex)
+            ?? Vector2.Zero;
         entity.AddComponent(emitter);
         emitter.RenderLayer = RenderLayer;
         emitter.Play();
@@ -130,8 +135,8 @@ internal sealed class CreatureDripManager
         CreatureBodyPartBleedSnapshot part,
         double litres)
     {
-        var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
-        var worldY = part.WorldY + GetPartOffsetY(part.PartType);
+        var worldX = part.WorldX + GetPartOffsetX(part.SourcePartType, part.SourceSideIndex);
+        var worldY = part.WorldY + GetPartOffsetY(part.SourcePartType);
         var result = new DrainTickResult(
             poolId, worldX, worldY,
             snap.DepthLevel, snap.DungeonIndex,
@@ -165,7 +170,11 @@ internal sealed class CreatureDripManager
         var sideScale = 0.14f + 0.04f * Math.Min(sideIndex, 2);
         return partType switch
         {
-            BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger => sideSign * sideScale,
+            BodyPartType.Shoulder => sideSign * (sideScale * 0.85f),
+            BodyPartType.UpperArm => sideSign * (sideScale * 1.00f),
+            BodyPartType.LowerArm => sideSign * (sideScale * 1.10f),
+            BodyPartType.Hand => sideSign * (sideScale * 1.25f),
+            BodyPartType.Finger => sideSign * (sideScale * 1.35f),
             BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe => sideSign * (sideScale * 0.8f),
             BodyPartType.Wing => sideSign * (sideScale * 1.3f),
             BodyPartType.Ear or BodyPartType.Eye => sideSign * 0.08f,
@@ -178,7 +187,11 @@ internal sealed class CreatureDripManager
         {
             BodyPartType.Head or BodyPartType.Ear or BodyPartType.Eye or BodyPartType.Nose or BodyPartType.Antenna => -0.20f,
             BodyPartType.Torso => 0f,
-            BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger => 0.04f,
+            BodyPartType.Shoulder => -0.04f,
+            BodyPartType.UpperArm => 0.06f,
+            BodyPartType.LowerArm => 0.12f,
+            BodyPartType.Hand => 0.18f,
+            BodyPartType.Finger => 0.21f,
             BodyPartType.UpperLeg or BodyPartType.LowerLeg => 0.16f,
             BodyPartType.Foot or BodyPartType.Toe => 0.24f,
             BodyPartType.Tail => 0.18f,

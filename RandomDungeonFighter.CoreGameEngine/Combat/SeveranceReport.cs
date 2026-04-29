@@ -15,6 +15,9 @@ public sealed class SeveranceReport
     /// <summary>The body part that was severed.</summary>
     public BodyPartComponent SeveredPart { get; init; } = null!;
 
+    /// <summary>All external body parts detached by this severance event (root + dependent child chain).</summary>
+    public List<BodyPartComponent> DetachedParts { get; init; } = new();
+
     /// <summary>Organs destroyed during the severance cascade.</summary>
     public List<OrganDestroyedEntry> OrgansDestroyed { get; init; } = new();
 
@@ -46,6 +49,22 @@ public sealed class SeveranceReport
     /// <param name="damageDealt">Effective damage that caused the severing (drives arc intensity).</param>
     /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
     public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt, string speciesId = "") =>
-        new(SeveredPart.PartType, SeveredPart.Mass, damageDealt, speciesId,
-            BloodVolumeRemovedLitres, BloodColorPacked);
+        new(
+            SeveredPart.PartType,
+            DetachedParts.Count > 0 ? SumDetachedMass(DetachedParts) : SeveredPart.Mass,
+            damageDealt,
+            speciesId,
+            BloodVolumeRemovedLitres,
+            BloodColorPacked,
+            SeveredPart.ComponentId,
+            SeveredPart.SideIndex,
+            DetachedParts.Count > 0 ? DetachedParts.ConvertAll(p => p.PartType.ToString()) : new List<string> { SeveredPart.PartType.ToString() });
+
+    private static double SumDetachedMass(IReadOnlyList<BodyPartComponent> detachedParts)
+    {
+        var total = 0.0;
+        for (var i = 0; i < detachedParts.Count; i++)
+            total += detachedParts[i].Mass;
+        return total;
+    }
 }

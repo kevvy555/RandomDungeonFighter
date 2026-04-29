@@ -27,6 +27,7 @@ public sealed class MonsterRenderer
     private readonly Dictionary<string, CreatureLimbRenderer> _limbRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
     private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
+    private readonly Dictionary<(EntityId CreatureId, BodyPartType PartType, int SideIndex), Vector2> _lastPartAnchors = [];
 
     /// <summary>Per-monster animation controllers so each monster animates independently.</summary>
     private readonly Dictionary<EntityId, CreatureAnimationController> _perMonsterAnimControllers = [];
@@ -397,6 +398,8 @@ public sealed class MonsterRenderer
             limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
                 monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
                 weaponTex, weaponScale, weaponHandSides);
+
+            CacheMonsterPartAnchors(monster, limbRenderer);
         }
         else if (_bodyRenderers.TryGetValue(monster.SpeciesId, out var renderer))
         {
@@ -665,5 +668,20 @@ public sealed class MonsterRenderer
             screenPos.Y - bodySize * 0.75f);
         sb.DrawString(_font, text, pos + Vector2.One, Color.Black, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         sb.DrawString(_font, text, pos, Color.Cyan, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+    }
+
+    public bool TryGetMonsterPartAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, out Vector2 screenPos)
+        => _lastPartAnchors.TryGetValue((creatureId, partType, sideIndex), out screenPos);
+
+    private void CacheMonsterPartAnchors(MonsterInstance monster, CreatureLimbRenderer renderer)
+    {
+        for (var i = 0; i < monster.BodyParts.Count; i++)
+        {
+            var part = monster.BodyParts[i];
+            if (part.IsOrgan)
+                continue;
+            if (renderer.TryGetLastScreenAnchor(part.PartType, part.SideIndex, out var screenPos))
+                _lastPartAnchors[(monster.Id, part.PartType, part.SideIndex)] = screenPos;
+        }
     }
 }

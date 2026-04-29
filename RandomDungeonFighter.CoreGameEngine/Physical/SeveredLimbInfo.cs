@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical;
@@ -12,10 +14,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Physical;
 /// <param name="SpeciesId">Species identifier for per-species texture lookup in the rendering layer.</param>
 /// <param name="BloodVolumeLitres">Blood contained in the severed limb (litres), drives drain effect duration and pool size.</param>
 /// <param name="BloodColorPacked">Packed RGBA colour of the blood (0xRRGGBBAA) for species-specific drain visuals.</param>
+/// <param name="SeveredComponentId">Identity of the directly severed root component.</param>
+/// <param name="SideIndex">Side index of the severed root component.</param>
+/// <param name="DetachedPartTypes">Flattened detached chain part types for composite-limb VFX/examine naming.</param>
 public readonly record struct SeveredLimbInfo(
     BodyPartType PartType,
     double Mass,
     double DamageDealt,
     string SpeciesId = "",
     double BloodVolumeLitres = 0.0,
-    uint BloodColorPacked = 0xFF0000FF);
+    uint BloodColorPacked = 0xFF0000FF,
+    EntityId? SeveredComponentId = null,
+    int SideIndex = 0,
+    IReadOnlyList<string>? DetachedPartTypes = null);

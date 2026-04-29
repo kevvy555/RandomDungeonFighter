@@ -413,10 +413,13 @@ public sealed class MonsterService
                 if (partBleedRate <= 0.0)
                     continue;
 
+                var sourcePart = ResolveBleedSourcePart(m.BodyParts, part);
                 partBleeds.Add(new CreatureBodyPartBleedSnapshot(
                     part.ComponentId,
                     part.PartType,
                     part.SideIndex,
+                    sourcePart.PartType,
+                    sourcePart.SideIndex,
                     m.X,
                     m.Y,
                     partBleedRate,
@@ -1428,5 +1431,34 @@ public sealed class MonsterService
         var derived = _attackBuilder.ComputeDerivedOnly(weapon, monster, _defs);
         var reach = derived?.WeaponReachTiles ?? 0.0;
         return reach > 0.0 ? (float)reach : monster.AttackRange;
+    }
+
+    private static BodyPartComponent ResolveBleedSourcePart(
+        IReadOnlyList<BodyPartComponent> allParts,
+        BodyPartComponent bleedingPart)
+    {
+        if (!bleedingPart.IsSevered)
+            return bleedingPart;
+
+        var parentType = BodyPartHierarchyRules.GetParentType(bleedingPart.PartType);
+        while (parentType.HasValue)
+        {
+            for (var i = 0; i < allParts.Count; i++)
+            {
+                var candidate = allParts[i];
+                if (candidate.IsOrgan)
+                    continue;
+                if (candidate.SideIndex == bleedingPart.SideIndex
+                    && candidate.PartType == parentType.Value
+                    && !candidate.IsSevered)
+                {
+                    return candidate;
+                }
+            }
+
+            parentType = BodyPartHierarchyRules.GetParentType(parentType.Value);
+        }
+
+        return bleedingPart;
     }
 }

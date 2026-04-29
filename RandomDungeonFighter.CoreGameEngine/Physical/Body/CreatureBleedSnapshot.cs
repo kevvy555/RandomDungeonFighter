@@ -12,6 +12,8 @@ public readonly record struct CreatureBodyPartBleedSnapshot(
     EntityId BodyPartId,
     BodyPartType PartType,
     int SideIndex,
+    BodyPartType SourcePartType,
+    int SourceSideIndex,
     float WorldX,
     float WorldY,
     double BleedRateLitresPerSec,

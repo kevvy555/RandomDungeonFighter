@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -43,27 +45,32 @@ public sealed class SeveranceService
         if (severedPart.IsSevered)
             return null;
 
+        var detachedParts = ResolveDetachedChainParts(target.BodyParts, severedPart);
         var scrapEntries = new List<ScrapEntry>();
         var survivedEntries = new List<WornItemSurvivedEntry>();
         var organsDestroyed = new List<OrganDestroyedEntry>();
 
-        // Step 1: Detach worn items
-        DetachWornItems(severedPart, scrapEntries, survivedEntries);
+        // Step 1: Detach worn items from the full detached chain.
+        for (var i = 0; i < detachedParts.Count; i++)
+            DetachWornItems(detachedParts[i], scrapEntries, survivedEntries);
 
-        // Step 2: Destroy child organs
-        DestroyChildOrgans(severedPart, target.BodyParts, speciesDefinition, organsDestroyed);
+        // Step 2: Destroy child organs for all detached external parts.
+        for (var i = 0; i < detachedParts.Count; i++)
+            DestroyChildOrgans(detachedParts[i], target.BodyParts, speciesDefinition, organsDestroyed);
 
-        // Step 3: Commit species severance bleed into body state (BleedService sums BodyPartComponent.ActiveBleedRate)
+        // Step 3: Commit species severance bleed only on the primary severed stump.
         var bleedRate = CommitSeveranceBleedToPart(severedPart, speciesDefinition);
 
-        // Step 4: Subtract severed limb's blood from creature (that blood is now in the detached limb)
-        var limbBlood = severedPart.BloodVolumeLitres;
+        // Step 4: Subtract detached chain blood from creature (that blood is now in detached assembly).
+        var limbBlood = 0.0;
+        for (var i = 0; i < detachedParts.Count; i++)
+            limbBlood += detachedParts[i].BloodVolumeLitres;
         var bloodColor = target.Blood.BloodColorPacked;
         if (limbBlood > 0.0)
             target.Blood.CurrentVolume = Math.Max(0.0, target.Blood.CurrentVolume - limbBlood);
 
         // Step 5: Create PlacedObject for severed limb
-        var placedObject = CreateSeveredLimbPlacedObject(severedPart, target);
+        var placedObject = CreateSeveredLimbPlacedObject(severedPart, detachedParts, target, speciesDefinition);
 
         // Authoritative commit: pipeline may classify Severed earlier without setting this flag.
         severedPart.IsSevered = true;
@@ -71,6 +78,7 @@ public sealed class SeveranceService
         return new SeveranceReport
         {
             SeveredPart = severedPart,
+            DetachedParts = detachedParts,
             OrgansDestroyed = organsDestroyed,
             WornItemsAsScrap = scrapEntries,
             SurvivingItems = survivedEntries,
@@ -79,6 +87,41 @@ public sealed class SeveranceService
             BloodVolumeRemovedLitres = limbBlood,
             BloodColorPacked = bloodColor
         };
+    }
+
+    private static List<BodyPartComponent> ResolveDetachedChainParts(
+        IReadOnlyList<BodyPartComponent> allParts,
+        BodyPartComponent root)
+    {
+        var detached = new List<BodyPartComponent> { root };
+        var pending = new Queue<BodyPartType>();
+        pending.Enqueue(root.PartType);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Dequeue();
+            var children = BodyPartHierarchyRules.GetChildTypes(current);
+            for (var i = 0; i < children.Count; i++)
+            {
+                var childType = children[i];
+                for (var p = 0; p < allParts.Count; p++)
+                {
+                    var part = allParts[p];
+                    if (part.IsOrgan || part.IsSevered)
+                        continue;
+                    if (part.SideIndex != root.SideIndex || part.PartType != childType)
+                        continue;
+                    if (detached.Any(d => d.ComponentId == part.ComponentId))
+                        continue;
+
+                    detached.Add(part);
+                }
+
+                pending.Enqueue(childType);
+            }
+        }
+
+        return detached;
     }
 
     private void DetachWornItems(
@@ -183,12 +226,17 @@ public sealed class SeveranceService
 
     private static PlacedObject CreateSeveredLimbPlacedObject(
         BodyPartComponent severedPart,
-        CreatureEntity target)
+        IReadOnlyList<BodyPartComponent> detachedParts,
+        CreatureEntity target,
+        SpeciesDefinition? speciesDefinition)
     {
         var depthLevel = target is MonsterInstance monster
             ? monster.DepthLevel
             : (int)MathF.Round(target.Z);
         var dungeonIndex = target is MonsterInstance m ? m.DungeonIndex : 0;
+        var detachedMass = 0.0;
+        for (var i = 0; i < detachedParts.Count; i++)
+            detachedMass += detachedParts[i].Mass;
 
         return new PlacedObject
         {
@@ -198,12 +246,33 @@ public sealed class SeveranceService
             Position = new LocalPosition(target.X, target.Y, target.Z),
             DepthLevel = depthLevel,
             DungeonIndex = dungeonIndex,
-            Mass = (float)severedPart.Mass,
-            DisplayName = $"Severed {severedPart.PartType}",
+            Mass = (float)(detachedMass > 0.0 ? detachedMass : severedPart.Mass),
+            DisplayName = ResolveDetachedDisplayName(severedPart, detachedParts, speciesDefinition),
             IsActive = true,
             IsScrap = false,
             PartType = severedPart.PartType.ToString(),
             SpeciesId = new DefinitionId(target.SpeciesId)
         };
+    }
+
+    private static string ResolveDetachedDisplayName(
+        BodyPartComponent severedPart,
+        IReadOnlyList<BodyPartComponent> detachedParts,
+        SpeciesDefinition? speciesDefinition)
+    {
+        if (speciesDefinition?.DetachedLimbGroups is not null && detachedParts.Count > 0)
+        {
+            var detachedTypes = detachedParts.Select(p => p.PartType).ToHashSet();
+            for (var i = 0; i < speciesDefinition.DetachedLimbGroups.Count; i++)
+            {
+                var group = speciesDefinition.DetachedLimbGroups[i];
+                if (group.RootPartType != severedPart.PartType)
+                    continue;
+                if (group.IncludedPartTypes.All(detachedTypes.Contains))
+                    return $"Severed {group.DisplayName}";
+            }
+        }
+
+        return $"Severed {severedPart.PartType}";
     }
 }
