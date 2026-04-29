@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -14,14 +15,16 @@ public sealed class MultiplayerLobbyController
 {
     private readonly ICharacterStore _characterStore;
     private readonly MultiplayerManager _multiplayer;
+    private readonly IDefinitionStore? _definitionStore;
 
     private Task? _loadTask;
     private List<Character>? _characters;
 
-    public MultiplayerLobbyController(ICharacterStore characterStore, MultiplayerManager multiplayer)
+    public MultiplayerLobbyController(ICharacterStore characterStore, MultiplayerManager multiplayer, IDefinitionStore? definitionStore = null)
     {
         _characterStore = characterStore;
         _multiplayer = multiplayer;
+        _definitionStore = definitionStore;
         Status = "Loading characters...";
         _loadTask = LoadCharactersAsync();
     }
@@ -112,7 +115,7 @@ public sealed class MultiplayerLobbyController
         try
         {
             var doc = await _characterStore.GetAsync();
-            _characters = doc.Characters.Select(dto => dto.ToDomain()).ToList();
+            _characters = doc.Characters.Select(dto => dto.ToDomain(_definitionStore)).ToList();
             Status = _characters.Count > 0 ? "Ready" : "No characters found - create one in Character Selection";
             UpdateSelectedCharacter();
         }

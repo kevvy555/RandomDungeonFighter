@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -20,13 +21,14 @@ public static class ArenaRosterPostFightMerge
     public static Character RestoreSnapshotThenMergeCombatState(
         CharacterDto preLoadoutSnapshot,
         Character afterFight,
-        ItemStorageService itemStorage)
+        ItemStorageService itemStorage,
+        IDefinitionStore? definitionStore = null)
     {
         ArgumentNullException.ThrowIfNull(preLoadoutSnapshot);
         ArgumentNullException.ThrowIfNull(afterFight);
         ArgumentNullException.ThrowIfNull(itemStorage);
 
-        var restored = preLoadoutSnapshot.ToDomain();
+        var restored = preLoadoutSnapshot.ToDomain(definitionStore);
         RebindRestoredItemOwners(restored, itemStorage);
         HydrateOwnedItems(restored, itemStorage);
 

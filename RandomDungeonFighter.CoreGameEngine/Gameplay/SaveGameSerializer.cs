@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
@@ -122,7 +123,7 @@ public static class SaveGameSerializer
     /// <summary>
     /// Reconstructs a full <see cref="GameSession"/> from split save documents.
     /// </summary>
-    public static GameSession FromDocuments(SessionSaveDocument session, WorldSaveDocument world)
+    public static GameSession FromDocuments(SessionSaveDocument session, WorldSaveDocument world, IDefinitionStore? definitionStore = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(world);
@@ -139,7 +140,7 @@ public static class SaveGameSerializer
             SphereDigStates = world.CelestialBodyStates,
         };
 
-        return FromDocument(combined);
+        return FromDocument(combined, definitionStore);
     }
 
     // ───────────────────────── LOAD ─────────────────────────
@@ -149,7 +150,7 @@ public static class SaveGameSerializer
     /// Re-creates the SpatialManager, region tree, content providers, and
     /// restores all dig states, then activates the player's segment.
     /// </summary>
-    public static GameSession FromDocument(SaveGameDocument doc)
+    public static GameSession FromDocument(SaveGameDocument doc, IDefinitionStore? definitionStore = null)
     {
         ArgumentNullException.ThrowIfNull(doc);
 
@@ -178,7 +179,7 @@ public static class SaveGameSerializer
         foreach (var (idStr, bodyDto) in doc.SphereDigStates)
         {
             var id = Guid.Parse(idStr);
-            digStates[id] = DeserializeCelestialBodyState(bodyDto);
+            digStates[id] = DeserializeCelestialBodyState(bodyDto, definitionStore);
         }
 
         // Activate the player's segment
@@ -301,7 +302,7 @@ public static class SaveGameSerializer
         };
     }
 
-    private static CelestialBodyState DeserializeCelestialBodyState(CelestialBodyStateDto dto)
+    private static CelestialBodyState DeserializeCelestialBodyState(CelestialBodyStateDto dto, IDefinitionStore? definitionStore)
     {
         var state = new CelestialBodyState();
 
@@ -320,13 +321,13 @@ public static class SaveGameSerializer
 
         // Monsters
         foreach (var mDto in dto.Monsters)
-            state.Monsters.Add(DeserializeMonster(mDto));
+            state.Monsters.Add(DeserializeMonster(mDto, definitionStore));
 
         // Dead monsters
         if (dto.DeadMonsters is not null)
         {
             foreach (var mDto in dto.DeadMonsters)
-                state.DeadMonsters.Add(DeserializeMonster(mDto));
+                state.DeadMonsters.Add(DeserializeMonster(mDto, definitionStore));
         }
         // Legacy corpse data ignored (Q8=B complete save reset)
 
@@ -683,7 +684,7 @@ public static class SaveGameSerializer
         return dto;
     }
 
-    private static MonsterInstance DeserializeMonster(MonsterInstanceDto dto)
+    private static MonsterInstance DeserializeMonster(MonsterInstanceDto dto, IDefinitionStore? definitionStore)
     {
         var monster = new MonsterInstance
         {
@@ -812,6 +813,7 @@ public static class SaveGameSerializer
             BodyPartSideIndexMigration.ApplyLegacyPairedPartFix(parts);
 
             monster.SetBodyParts(parts);
+            monster.AttachBodyPartDensityResolvers(BodyPartDensityResolverFactory.Create(definitionStore));
 
             // Restore blood state (SetBodyParts recalculates to full — override with saved values)
                 if (dto.Blood is not null)

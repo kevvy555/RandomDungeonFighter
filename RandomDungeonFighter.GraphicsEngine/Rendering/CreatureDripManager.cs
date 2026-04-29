@@ -6,16 +6,19 @@ using Nez.Particles;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 /// <summary>
 /// Manages wound-based drip particle emitters for actively bleeding creatures (player and monsters).
-/// Each bleeding creature gets a single emitter whose intensity scales with total bleed rate.
+/// Each bleeding body part gets its own emitter keyed by creature + body-part identity.
 /// Dripped blood accumulates into floor pools via <see cref="BloodPoolManager"/>.
 /// </summary>
 internal sealed class CreatureDripManager
 {
+    private readonly record struct CreaturePartEmitterKey(EntityId CreatureId, EntityId BodyPartId);
+
     private readonly struct EmitterEntry
     {
         public ParticleEmitter Emitter { get; init; }
@@ -23,8 +26,8 @@ internal sealed class CreatureDripManager
         public Guid PoolId { get; init; }
     }
 
-    private readonly Dictionary<EntityId, EmitterEntry> _emitters = new();
-    private readonly HashSet<EntityId> _seenThisFrame = new();
+    private readonly Dictionary<CreaturePartEmitterKey, EmitterEntry> _emitters = new();
+    private readonly HashSet<CreaturePartEmitterKey> _seenThisFrame = new();
 
     /// <summary>Render layer assigned to particle emitter components so they are picked up by the scene's renderer.</summary>
     public int RenderLayer { get; set; }
@@ -58,25 +61,35 @@ internal sealed class CreatureDripManager
         for (var i = 0; i < snapshots.Count; i++)
         {
             var snap = snapshots[i];
-            _seenThisFrame.Add(snap.CreatureId);
-
-            if (!_emitters.TryGetValue(snap.CreatureId, out var entry))
+            for (var p = 0; p < snap.BodyPartBleeds.Count; p++)
             {
-                entry = SpawnEmitter(snap, createEntity, bloodPoolMgr);
-                _emitters[snap.CreatureId] = entry;
-            }
+                var part = snap.BodyPartBleeds[p];
+                var key = new CreaturePartEmitterKey(snap.CreatureId, part.BodyPartId);
+                _seenThisFrame.Add(key);
 
-            var screenPos = worldToScreen(snap.WorldX, snap.WorldY);
-            entry.Emitter.Entity.Position = screenPos;
+                if (!_emitters.TryGetValue(key, out var entry))
+                {
+                    entry = SpawnEmitter(snap, part, createEntity, bloodPoolMgr);
+                    _emitters[key] = entry;
+                }
 
-            BloodDripEmitterFactory.UpdateForWounds(
-                entry.Config, snap.TotalBleedRateLitresPerSec, snap.TotalCutCount, snap.TotalDeepWoundCount);
+                var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
+                var worldY = part.WorldY + GetPartOffsetY(part.PartType);
+                var screenPos = worldToScreen(worldX, worldY);
+                entry.Emitter.Entity.Position = screenPos;
 
-            if (feedPools)
-            {
-                var litresThisPeriod = snap.TotalBleedRateLitresPerSec * PoolFeedIntervalSec;
-                if (litresThisPeriod > 0.0)
-                    FeedPool(bloodPoolMgr, entry.PoolId, snap, litresThisPeriod);
+                BloodDripEmitterFactory.UpdateForWounds(
+                    entry.Config,
+                    part.BleedRateLitresPerSec,
+                    part.CutCount,
+                    part.DeepWoundCount);
+
+                if (feedPools)
+                {
+                    var litresThisPeriod = part.BleedRateLitresPerSec * PoolFeedIntervalSec;
+                    if (litresThisPeriod > 0.0)
+                        FeedPool(bloodPoolMgr, entry.PoolId, snap, part, litresThisPeriod);
+                }
             }
         }
 
@@ -85,32 +98,42 @@ internal sealed class CreatureDripManager
 
     private EmitterEntry SpawnEmitter(
         CreatureBleedSnapshot snap,
+        CreatureBodyPartBleedSnapshot part,
         Func<string, Entity> createEntity,
         BloodPoolManager bloodPoolMgr)
     {
-        var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(snap.WorldX, snap.WorldY, snap.DungeonIndex);
+        var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
+        var worldY = part.WorldY + GetPartOffsetY(part.PartType);
+        var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(worldX, worldY, snap.DungeonIndex);
         var (emitter, config) = BloodDripEmitterFactory.CreateForWounds(
             snap.BloodColorPacked, flowDirX, flowDirY,
-            snap.TotalBleedRateLitresPerSec, snap.TotalCutCount, snap.TotalDeepWoundCount);
+            part.BleedRateLitresPerSec, part.CutCount, part.DeepWoundCount);
 
-        var entity = createEntity($"creature-drip-{snap.CreatureId.Value:N}");
+        var entity = createEntity($"creature-drip-{snap.CreatureId.Value:N}-{part.BodyPartId.Value:N}");
         entity.AddComponent(emitter);
         emitter.RenderLayer = RenderLayer;
         emitter.Play();
 
         var poolId = Guid.NewGuid();
-        bloodPoolMgr.SpawnPool(poolId, snap.WorldX, snap.WorldY,
+        bloodPoolMgr.SpawnPool(poolId, worldX, worldY,
             snap.DepthLevel, snap.DungeonIndex,
-            snap.TotalBleedRateLitresPerSec * 10.0,
+            part.BleedRateLitresPerSec * 10.0,
             snap.BloodColorPacked, flowDirX, flowDirY);
 
         return new EmitterEntry { Emitter = emitter, Config = config, PoolId = poolId };
     }
 
-    private static void FeedPool(BloodPoolManager mgr, Guid poolId, CreatureBleedSnapshot snap, double litres)
+    private static void FeedPool(
+        BloodPoolManager mgr,
+        Guid poolId,
+        CreatureBleedSnapshot snap,
+        CreatureBodyPartBleedSnapshot part,
+        double litres)
     {
+        var worldX = part.WorldX + GetPartOffsetX(part.PartType, part.SideIndex);
+        var worldY = part.WorldY + GetPartOffsetY(part.PartType);
         var result = new DrainTickResult(
-            poolId, snap.WorldX, snap.WorldY,
+            poolId, worldX, worldY,
             snap.DepthLevel, snap.DungeonIndex,
             litres, litres, 1.0, snap.BloodColorPacked);
         mgr.Update(new[] { result });
@@ -118,11 +141,11 @@ internal sealed class CreatureDripManager
 
     private void RemoveStaleEmitters()
     {
-        List<EntityId>? toRemove = null;
+        List<CreaturePartEmitterKey>? toRemove = null;
         foreach (var kvp in _emitters)
         {
             if (_seenThisFrame.Contains(kvp.Key)) continue;
-            toRemove ??= new List<EntityId>();
+            toRemove ??= new List<CreaturePartEmitterKey>();
             toRemove.Add(kvp.Key);
         }
 
@@ -135,6 +158,33 @@ internal sealed class CreatureDripManager
             _emitters.Remove(id);
         }
     }
+
+    private static float GetPartOffsetX(BodyPartType partType, int sideIndex)
+    {
+        var sideSign = sideIndex <= 0 ? -1f : 1f;
+        var sideScale = 0.14f + 0.04f * Math.Min(sideIndex, 2);
+        return partType switch
+        {
+            BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger => sideSign * sideScale,
+            BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe => sideSign * (sideScale * 0.8f),
+            BodyPartType.Wing => sideSign * (sideScale * 1.3f),
+            BodyPartType.Ear or BodyPartType.Eye => sideSign * 0.08f,
+            _ => 0f
+        };
+    }
+
+    private static float GetPartOffsetY(BodyPartType partType)
+        => partType switch
+        {
+            BodyPartType.Head or BodyPartType.Ear or BodyPartType.Eye or BodyPartType.Nose or BodyPartType.Antenna => -0.20f,
+            BodyPartType.Torso => 0f,
+            BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger => 0.04f,
+            BodyPartType.UpperLeg or BodyPartType.LowerLeg => 0.16f,
+            BodyPartType.Foot or BodyPartType.Toe => 0.24f,
+            BodyPartType.Tail => 0.18f,
+            BodyPartType.Wing => -0.06f,
+            _ => 0f
+        };
 
     /// <summary>Removes all emitters (e.g. on room/level transition).</summary>
     public void Clear()

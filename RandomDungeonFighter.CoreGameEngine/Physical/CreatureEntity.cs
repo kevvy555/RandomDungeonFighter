@@ -80,6 +80,17 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         RecalculateBlood();
     }
 
+    /// <summary>
+    /// Attaches the same material density resolver to every body part (e.g. after loading from persistence).
+    /// Without this, deserialised parts have no <see cref="PhysicalBase.DensityResolver"/> and <see cref="PhysicalBase.Mass"/> is zero.
+    /// </summary>
+    public void AttachBodyPartDensityResolvers(Func<DefinitionId, double> densityResolver)
+    {
+        ArgumentNullException.ThrowIfNull(densityResolver);
+        foreach (var part in _bodyParts)
+            part.AttachDensityResolver(densityResolver);
+    }
+
     // ── Mass (composite override) ───────────────────────────────────
     /// <summary>
     /// Total creature mass is the sum of all body-part masses (kg).

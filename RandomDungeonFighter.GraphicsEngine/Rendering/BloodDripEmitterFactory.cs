@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Nez;
 using Nez.Particles;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
@@ -12,13 +13,24 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 /// </summary>
 internal static class BloodDripEmitterFactory
 {
-    private const float BaseEmissionRate = 30f;
-    private const float BaseSpeed = 40f;
-    private const float LifespanSec = 0.8f;
-    private const float StartSize = 2.5f;
-    private const float FinishSize = 4f;
-    private const uint DefaultMaxParticles = 80;
-    private const float AngleVarianceDeg = 15f;
+    private const uint DefaultMaxParticles = 500;
+    private const float AngleVarianceDeg = 30f;
+    private const float ParticleLifespanSec = 5f;
+    private const float VisualScaleCap = 3.04f;
+    private const float BaseStartParticleSize = 0.2f;
+    private const float BaseStartParticleSizeVariance = 0f;
+    private const float BaseFinishParticleSizeMin = 2.4f;
+    private const float BaseFinishParticleSizeMax = 36.8f;
+    private const float BaseFinishParticleSizeVariance = 0f;
+    private const float EmissionRateMin = 6f;
+    private const float EmissionRateMax = 64f;
+    private const float SpeedMin = 8f;
+    private const float SpeedMax = 80f;
+    private const float SpawnSpreadXMin = 1.2f;
+    private const float SpawnSpreadXMax = 11.5f;
+    private const float SpawnSpreadYMin = 1.2f;
+    private const float SpawnSpreadYMax = 10f;
+    private const float MaxExpectedFlowRateLitresPerSec = 0.12f;
 
     /// <summary>
     /// Creates a configured <see cref="ParticleEmitter"/> and its config for blood drip particles.
@@ -28,7 +40,7 @@ internal static class BloodDripEmitterFactory
     public static (ParticleEmitter Emitter, ParticleEmitterConfig Config) Create(
         uint bloodColorPacked,
         float flowDirX, float flowDirY,
-        double initialBloodLitres)
+        double initialFlowRateLitresPerSec)
     {
         var r = (int)((bloodColorPacked >> 24) & 0xFF);
         var g = (int)((bloodColorPacked >> 16) & 0xFF);
@@ -40,37 +52,34 @@ internal static class BloodDripEmitterFactory
         var flowAngle = MathF.Atan2(flowDirY, flowDirX);
         var angleDeg = MathHelper.ToDegrees(flowAngle);
 
-        var intensityScale = (float)Math.Clamp(initialBloodLitres / 0.5, 0.2, 3.0);
-
         var config = new ParticleEmitterConfig
         {
             EmitterType = ParticleEmitterType.Gravity,
             Duration = -1f,
             MaxParticles = DefaultMaxParticles,
-            EmissionRate = BaseEmissionRate * intensityScale,
-
-            Speed = BaseSpeed * intensityScale,
-            SpeedVariance = BaseSpeed * 0.3f,
+            EmissionRate = EmissionRateMin,
+            Speed = SpeedMin,
+            SpeedVariance = 0f,
 
             Angle = angleDeg,
             AngleVariance = AngleVarianceDeg,
 
-            Gravity = new Vector2(flowDirX * 20f, flowDirY * 20f),
+            Gravity = new Vector2(0f, 10f),
 
             StartColor = startColor,
-            StartColorVariance = new Color(20, 12, 12, 40),
+            StartColorVariance = new Color(15, 8, 8, 40),
             FinishColor = finishColor,
-            FinishColorVariance = new Color(10, 6, 6, 15),
+            FinishColorVariance = new Color(8, 4, 4, 15),
 
-            StartParticleSize = StartSize * intensityScale,
-            StartParticleSizeVariance = 1f,
-            FinishParticleSize = FinishSize * intensityScale,
-            FinishParticleSizeVariance = 1.5f,
+            StartParticleSize = BaseStartParticleSize,
+            StartParticleSizeVariance = BaseStartParticleSizeVariance,
+            FinishParticleSize = BaseFinishParticleSizeMin,
+            FinishParticleSizeVariance = BaseFinishParticleSizeVariance,
 
-            ParticleLifespan = LifespanSec,
-            ParticleLifespanVariance = 0.2f,
+            ParticleLifespan = ParticleLifespanSec,
+            ParticleLifespanVariance = 0f,
 
-            SourcePositionVariance = new Vector2(4f, 4f),
+            SourcePositionVariance = new Vector2(SpawnSpreadXMin, SpawnSpreadYMin),
 
             SimulateInWorldSpace = true,
 
@@ -78,7 +87,11 @@ internal static class BloodDripEmitterFactory
             BlendFuncDestination = Blend.InverseSourceAlpha
         };
 
+        ApplyFlowDrivenTuning(config, initialFlowRateLitresPerSec, 0, 0);
+
         var emitter = new ParticleEmitter(config, playOnAwake: false);
+        ApplyCollisionDefaults(ref emitter.CollisionConfig);
+        emitter.CollisionConfig.Enabled = true;
         return (emitter, config);
     }
 
@@ -86,23 +99,12 @@ internal static class BloodDripEmitterFactory
     /// Adjusts the emission rate and speed of an emitter's config based on the
     /// current drain ratio (1.0 = full, 0.0 = empty). Call each frame.
     /// </summary>
-    public static void UpdateDrainRate(ParticleEmitterConfig config, double remainingRatio, double initialBloodLitres)
+    public static void UpdateDrainRate(ParticleEmitterConfig config, double flowRateLitresPerSec)
     {
-        var intensityScale = (float)Math.Clamp(initialBloodLitres / 0.5, 0.2, 3.0);
-        var ratioF = (float)Math.Max(remainingRatio, 0.0);
-
-        config.EmissionRate = BaseEmissionRate * intensityScale * ratioF;
-        config.Speed = BaseSpeed * intensityScale * (0.3f + 0.7f * ratioF);
+        ApplyFlowDrivenTuning(config, flowRateLitresPerSec, 0, 0);
     }
 
     // ── Wound-based drip emitters (smaller than severed-limb drips) ──
-
-    private const float WoundBaseEmissionRate = 8f;
-    private const float WoundBaseSpeed = 15f;
-    private const float WoundLifespanSec = 0.6f;
-    private const float WoundStartSize = 1.5f;
-    private const float WoundFinishSize = 2.5f;
-    private const uint WoundMaxParticles = 40;
 
     /// <summary>
     /// Creates a drip emitter for wound bleeding on a living creature.
@@ -124,17 +126,15 @@ internal static class BloodDripEmitterFactory
         var flowAngle = MathF.Atan2(flowDirY, flowDirX);
         var angleDeg = MathHelper.ToDegrees(flowAngle);
 
-        var intensity = ComputeWoundIntensity(bleedRateLitresPerSec, cutCount, deepWoundCount);
-
         var config = new ParticleEmitterConfig
         {
             EmitterType = ParticleEmitterType.Gravity,
             Duration = -1f,
-            MaxParticles = WoundMaxParticles,
-            EmissionRate = WoundBaseEmissionRate * intensity,
+            MaxParticles = DefaultMaxParticles,
+            EmissionRate = EmissionRateMin,
 
-            Speed = WoundBaseSpeed * intensity,
-            SpeedVariance = WoundBaseSpeed * 0.3f,
+            Speed = SpeedMin,
+            SpeedVariance = 0f,
 
             Angle = angleDeg,
             AngleVariance = 30f,
@@ -146,15 +146,15 @@ internal static class BloodDripEmitterFactory
             FinishColor = finishColor,
             FinishColorVariance = new Color(8, 4, 4, 15),
 
-            StartParticleSize = WoundStartSize * intensity,
-            StartParticleSizeVariance = 0.6f,
-            FinishParticleSize = WoundFinishSize * intensity,
-            FinishParticleSizeVariance = 0.8f,
+            StartParticleSize = BaseStartParticleSize,
+            StartParticleSizeVariance = BaseStartParticleSizeVariance,
+            FinishParticleSize = BaseFinishParticleSizeMin,
+            FinishParticleSizeVariance = BaseFinishParticleSizeVariance,
 
-            ParticleLifespan = WoundLifespanSec,
-            ParticleLifespanVariance = 0.15f,
+            ParticleLifespan = ParticleLifespanSec,
+            ParticleLifespanVariance = 0f,
 
-            SourcePositionVariance = new Vector2(6f, 6f),
+            SourcePositionVariance = new Vector2(SpawnSpreadXMin, SpawnSpreadYMin),
 
             SimulateInWorldSpace = true,
 
@@ -162,7 +162,11 @@ internal static class BloodDripEmitterFactory
             BlendFuncDestination = Blend.InverseSourceAlpha
         };
 
+        ApplyFlowDrivenTuning(config, bleedRateLitresPerSec, cutCount, deepWoundCount);
+
         var emitter = new ParticleEmitter(config, playOnAwake: false);
+        ApplyCollisionDefaults(ref emitter.CollisionConfig);
+        emitter.CollisionConfig.Enabled = true;
         return (emitter, config);
     }
 
@@ -174,17 +178,44 @@ internal static class BloodDripEmitterFactory
         double bleedRateLitresPerSec,
         int cutCount, int deepWoundCount)
     {
-        var intensity = ComputeWoundIntensity(bleedRateLitresPerSec, cutCount, deepWoundCount);
-        config.EmissionRate = WoundBaseEmissionRate * intensity;
-        config.Speed = WoundBaseSpeed * intensity;
-        config.StartParticleSize = WoundStartSize * intensity;
-        config.FinishParticleSize = WoundFinishSize * intensity;
+        ApplyFlowDrivenTuning(config, bleedRateLitresPerSec, cutCount, deepWoundCount);
     }
 
-    private static float ComputeWoundIntensity(double bleedRate, int cuts, int deepWounds)
+    private static void ApplyFlowDrivenTuning(ParticleEmitterConfig config, double bleedRate, int cuts, int deepWounds)
     {
-        var woundFactor = cuts * 0.15f + deepWounds * 0.5f;
-        var rateFactor = (float)Math.Clamp(bleedRate / 0.03, 0.1, 1.0);
-        return Math.Clamp(woundFactor + rateFactor, 0.1f, 3.0f);
+        var visualScale = VisualScaleCap;
+        var flowT = ComputeFlowT(bleedRate, cuts, deepWounds);
+        var baseFinish = MathHelper.Lerp(BaseFinishParticleSizeMin, BaseFinishParticleSizeMax, flowT);
+        var speed = MathHelper.Lerp(SpeedMin, SpeedMax, flowT);
+        var spreadX = MathHelper.Lerp(SpawnSpreadXMin, SpawnSpreadXMax, flowT);
+        var spreadY = MathHelper.Lerp(SpawnSpreadYMin, SpawnSpreadYMax, flowT);
+        var emission = MathHelper.Lerp(EmissionRateMin, EmissionRateMax, flowT);
+
+        config.EmissionRate = emission;
+        config.Speed = speed;
+        config.SpeedVariance = speed * 0.1f;
+        config.SourcePositionVariance = new Vector2(spreadX, spreadY);
+        config.StartParticleSize = BaseStartParticleSize * visualScale;
+        config.StartParticleSizeVariance = BaseStartParticleSizeVariance * visualScale;
+        config.FinishParticleSize = baseFinish * visualScale;
+        config.FinishParticleSizeVariance = BaseFinishParticleSizeVariance * visualScale;
+    }
+
+    private static float ComputeFlowT(double bleedRate, int cuts, int deepWounds)
+    {
+        var rateT = (float)Math.Clamp(bleedRate / MaxExpectedFlowRateLitresPerSec, 0.0, 1.0);
+        var woundAmplifier = 1f + cuts * 0.04f + deepWounds * 0.12f;
+        return Math.Clamp(rateT * woundAmplifier, 0f, 1f);
+    }
+
+    private static void ApplyCollisionDefaults(ref ParticleCollisionConfig collision)
+    {
+        collision.RadiusScale = 0.8f;
+        collision.Elasticity = 0.55f;
+        collision.Friction = 0.45f;
+        collision.LifetimeLoss = 0f;
+        collision.MinKillSpeedSquared = 0f;
+        collision.Gravity = new Vector2(294f, 522f);
+        collision.CollidesWithLayers = -1;
     }
 }

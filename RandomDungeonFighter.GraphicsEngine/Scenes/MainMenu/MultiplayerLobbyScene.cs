@@ -4,6 +4,7 @@ using Nez.Sprites;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
@@ -20,6 +21,7 @@ public sealed class MultiplayerLobbyScene : BaseScene
     private readonly MultiplayerManager _multiplayer;
     private readonly Action<EntityId> _startDungeonGeneration;
     private readonly Action _onCancel;
+    private readonly IDefinitionStore? _definitionStore;
 
     private MultiplayerLobbyController _controller;
     private SpriteAtlas _forgeAtlas;
@@ -43,12 +45,18 @@ public sealed class MultiplayerLobbyScene : BaseScene
     private float _refreshTimer;
     private const float RefreshInterval = 2f;
 
-    public MultiplayerLobbyScene(ICharacterStore characterStore, MultiplayerManager multiplayer, Action<EntityId> startDungeonGeneration, Action onCancel)
+    public MultiplayerLobbyScene(
+        ICharacterStore characterStore,
+        MultiplayerManager multiplayer,
+        Action<EntityId> startDungeonGeneration,
+        Action onCancel,
+        IDefinitionStore? definitionStore = null)
     {
         _characterStore = characterStore;
         _multiplayer = multiplayer;
         _startDungeonGeneration = startDungeonGeneration;
         _onCancel = onCancel;
+        _definitionStore = definitionStore;
     }
 
     public override void Initialize()
@@ -61,7 +69,7 @@ public sealed class MultiplayerLobbyScene : BaseScene
         base.OnStart();
         InitializeMenuScene();
 
-        _controller = new MultiplayerLobbyController(_characterStore, _multiplayer);
+        _controller = new MultiplayerLobbyController(_characterStore, _multiplayer, _definitionStore);
 
         try
         {

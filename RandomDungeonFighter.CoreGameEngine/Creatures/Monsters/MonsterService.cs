@@ -402,17 +402,33 @@ public sealed class MonsterService
             var totalCuts = 0;
             var totalDeep = 0;
             var hasSeveredStump = false;
+            var partBleeds = new List<CreatureBodyPartBleedSnapshot>();
             foreach (var part in m.BodyParts)
             {
                 totalCuts += part.CutCount;
                 totalDeep += part.DeepWoundCount;
                 if (part.IsSevered) hasSeveredStump = true;
+
+                var partBleedRate = part.ActiveBleedRate;
+                if (partBleedRate <= 0.0)
+                    continue;
+
+                partBleeds.Add(new CreatureBodyPartBleedSnapshot(
+                    part.ComponentId,
+                    part.PartType,
+                    part.SideIndex,
+                    m.X,
+                    m.Y,
+                    partBleedRate,
+                    part.CutCount,
+                    part.DeepWoundCount,
+                    part.IsSevered));
             }
 
             _bleedSnapshots.Add(new CreatureBleedSnapshot(
                 m.Id, m.X, m.Y, m.DepthLevel, m.DungeonIndex,
                 bleedRate, totalCuts, totalDeep, hasSeveredStump,
-                m.Blood.BloodColorPacked));
+                m.Blood.BloodColorPacked, partBleeds));
         }
 
         // ── Phase 4: Death → corpse transitions (spec 2.17 stacking) ──

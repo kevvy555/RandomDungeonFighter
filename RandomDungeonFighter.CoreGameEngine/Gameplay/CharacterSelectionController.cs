@@ -57,7 +57,7 @@ public sealed class CharacterSelectionController
             var doc = await _characterStore.GetAsync();
             _characters.Clear();
             if (doc.Characters is not null)
-                _characters.AddRange(doc.Characters.Select(dto => dto.ToDomain()));
+                _characters.AddRange(doc.Characters.Select(dto => dto.ToDomain(_definitionStore)));
             System.Diagnostics.Debug.WriteLine($"Loaded {_characters.Count} characters");
 
             HydrateInventories();

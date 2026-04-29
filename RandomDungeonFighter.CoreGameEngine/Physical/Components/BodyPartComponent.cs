@@ -244,4 +244,14 @@ public sealed class BodyPartComponent : ComponentObject
         Depth = depth;
         DensityResolver = densityResolver;
     }
+
+    /// <summary>
+    /// Attaches or replaces the material density resolver used for <see cref="Physical.PhysicalBase.Mass"/>.
+    /// Call after deserialising body parts without a resolver (otherwise <see cref="Physical.PhysicalBase.Density"/> is zero and mass is zero).
+    /// </summary>
+    public void AttachDensityResolver(Func<DefinitionId, double> densityResolver)
+    {
+        ArgumentNullException.ThrowIfNull(densityResolver);
+        DensityResolver = densityResolver;
+    }
 }

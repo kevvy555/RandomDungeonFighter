@@ -151,7 +151,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _characterStore = new LocalCharacterStore(_desktopStorage);
                 var itemStore = new LocalItemStore(_desktopStorage);
                 var itemStorage = new ItemStorageService(itemStore);
-                _characterService = new CharacterService(_characterStore, itemStorage);
+                _characterService = new CharacterService(_characterStore, itemStorage, _definitionStore);
                 _multiplayer = new MultiplayerManager();
                 _saveService = new GameSaveService(
                     _characterService,
@@ -392,7 +392,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                         return;
                     }
 
-                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc);
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
                     GameSessionStore.Current = session;
                     characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
 
@@ -408,7 +408,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                         return;
                     }
 
-                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc);
+                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc, _definitionStore);
                     GameSessionStore.Current = session;
                     characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
 
@@ -459,7 +459,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 characterStore: _characterStore,
                 multiplayer: _multiplayer,
                 startDungeonGeneration: GoToDungeonGeneration,
-                onCancel: GoToMainMenu);
+                onCancel: GoToMainMenu,
+                definitionStore: _definitionStore);
         }
 
         private void GoToDungeonGeneration(CoreGameEngine.Items.Common.EntityId characterId)

@@ -2070,7 +2070,8 @@ public sealed partial class DungeonGameScene : BaseScene
             warningsIconTexture,
             penaltiesIconTexture,
             checkBoxStyle,
-            TryLoadTexture);
+            TryLoadTexture,
+            OnApplyBodyPartWoundAction);
         _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
 
@@ -3064,7 +3065,7 @@ public sealed partial class DungeonGameScene : BaseScene
             var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(worldX, worldY, dungeonIndex);
             var limbId = Guid.NewGuid();
 
-            _limbDrainService.AddDrain(new SeveredLimbBloodDrain
+            var limbDrain = new SeveredLimbBloodDrain
             {
                 LimbObjectId = limbId,
                 InitialBloodLitres = bloodVolumeLitres,
@@ -3074,12 +3075,14 @@ public sealed partial class DungeonGameScene : BaseScene
                 DepthLevel = depthLevel,
                 DungeonIndex = dungeonIndex,
                 BloodColorPacked = bloodColorPacked
-            });
+            };
+            _limbDrainService.AddDrain(limbDrain);
 
             _bloodPoolMgr.SpawnPool(limbId, worldX, worldY, depthLevel, dungeonIndex,
                 bloodVolumeLitres, bloodColorPacked, flowDirX, flowDirY);
 
-            var (emitter, config) = BloodDripEmitterFactory.Create(bloodColorPacked, flowDirX, flowDirY, bloodVolumeLitres);
+            var initialFlowRate = limbDrain.DecayConstant * limbDrain.InitialBloodLitres;
+            var (emitter, config) = BloodDripEmitterFactory.Create(bloodColorPacked, flowDirX, flowDirY, initialFlowRate);
             var emitterEntity = CreateEntity($"blood-drip-{limbId:N}");
             emitterEntity.AddComponent(emitter);
             emitter.RenderLayer = ParticleRenderLayer;
@@ -3181,6 +3184,74 @@ public sealed partial class DungeonGameScene : BaseScene
             _lastPlayerCombatOutcome,
             speciesDefinition);
         _compactCombatConditionPanel.UpdateSnapshot(snapshot, Time.DeltaTime);
+    }
+
+    private void OnApplyBodyPartWoundAction(EntityId bodyPartId, CompactCombatConditionPanel.WoundAction action)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || character.IsDead || !character.IsActive || character.BodyParts.Count == 0)
+            return;
+
+        var part = character.BodyParts.FirstOrDefault(p => p.ComponentId == bodyPartId);
+        if (part is null || _combatService is null)
+            return;
+
+        var partMass = Math.Max(part.Mass, 0.01);
+        AttackDefinition attack;
+        switch (action)
+        {
+            case CompactCombatConditionPanel.WoundAction.Cut:
+                attack = new AttackDefinition
+                {
+                    RawDamage = partMass * 0.2,
+                    StrikeIntensity = partMass * 0.25,
+                    WeaponSurfaceHardness = 2.0,
+                    WeaponType = WeaponType.Slashing,
+                    WeaponMass = 0.9,
+                    WeaponContactVolume = 0.00002
+                };
+                break;
+            case CompactCombatConditionPanel.WoundAction.Wound:
+                attack = new AttackDefinition
+                {
+                    RawDamage = partMass * 0.7,
+                    StrikeIntensity = partMass * 0.75,
+                    WeaponSurfaceHardness = 2.6,
+                    WeaponType = WeaponType.Slashing,
+                    WeaponMass = 1.2,
+                    WeaponContactVolume = 0.00002
+                };
+                break;
+            case CompactCombatConditionPanel.WoundAction.Severe:
+                // Uses very high slashing force so this follows normal severance processing
+                // while still reliably crossing sever thresholds after armour reduction.
+                attack = new AttackDefinition
+                {
+                    RawDamage = 100,
+                    StrikeIntensity = partMass * 20.0,
+                    WeaponSurfaceHardness = 4.0,
+                    WeaponType = WeaponType.Slashing,
+                    WeaponMass = 2.0,
+                    WeaponContactVolume = 0.00001
+                };
+                break;
+            default:
+                return;
+        }
+
+        SpeciesDefinition? speciesDefinition = null;
+        if (!string.IsNullOrWhiteSpace(character.SpeciesId))
+            speciesDefinition = _speciesDefinitionService?.GetDefinition(character.SpeciesId);
+
+        var target = new CombatTarget
+        {
+            Target = character,
+            Attack = attack,
+            ForcedHitLocation = part
+        };
+        var source = CombatSource.FromCreature(character.Id, "Debug Wound Action");
+        _combatService.ResolveCombat(target, source, speciesDefinition);
+        UpdateCompactCombatConditionHud();
     }
 
 
@@ -3701,7 +3772,8 @@ public sealed partial class DungeonGameScene : BaseScene
             if (!_bloodDripEmitters.TryGetValue(result.LimbObjectId, out var entry))
                 continue;
 
-            BloodDripEmitterFactory.UpdateDrainRate(entry.Config, result.RemainingRatio, entry.InitialBlood);
+            var currentFlowRate = result.LitresLostThisTick / Math.Max(deltaTime, 0.0001f);
+            BloodDripEmitterFactory.UpdateDrainRate(entry.Config, currentFlowRate);
 
             if (result.RemainingRatio <= 0.0)
             {
@@ -3834,18 +3906,34 @@ public sealed partial class DungeonGameScene : BaseScene
             var totalCuts = 0;
             var totalDeep = 0;
             var hasSeveredStump = false;
+            var partBleeds = new List<CreatureBodyPartBleedSnapshot>();
             foreach (var part in character.BodyParts)
             {
                 totalCuts += part.CutCount;
                 totalDeep += part.DeepWoundCount;
                 if (part.IsSevered) hasSeveredStump = true;
+
+                var partBleedRate = part.ActiveBleedRate;
+                if (partBleedRate <= 0.0)
+                    continue;
+
+                partBleeds.Add(new CreatureBodyPartBleedSnapshot(
+                    part.ComponentId,
+                    part.PartType,
+                    part.SideIndex,
+                    playerAbsX,
+                    playerAbsY,
+                    partBleedRate,
+                    part.CutCount,
+                    part.DeepWoundCount,
+                    part.IsSevered));
             }
 
             _playerBleedSnapshot = new CreatureBleedSnapshot(
                 character.Id, playerAbsX, playerAbsY,
                 depthLevel, currentDungeonIndex,
                 playerBleedRate, totalCuts, totalDeep, hasSeveredStump,
-                character.Blood.BloodColorPacked);
+                character.Blood.BloodColorPacked, partBleeds);
         }
 
         return false;

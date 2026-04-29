@@ -140,7 +140,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             };
         }
 
-        public static Character ToDomain(this CharacterDto dto)
+        public static Character ToDomain(this CharacterDto dto, IDefinitionStore? definitionStore = null)
         {
             var character = new Character
             {
@@ -251,6 +251,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 BodyPartSideIndexMigration.ApplyLegacyPairedPartFix(parts);
 
                 character.SetBodyParts(parts);
+                character.AttachBodyPartDensityResolvers(BodyPartDensityResolverFactory.Create(definitionStore));
 
                 // Restore blood state (overrides the auto-calculated values from SetBodyParts)
                 if (dto.Blood is not null)

@@ -12,6 +12,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
 internal sealed class CompactCombatConditionPanel
 {
+    public enum WoundAction
+    {
+        Cut,
+        Wound,
+        Severe
+    }
+
     private enum DetailKind
     {
         None,
@@ -29,6 +36,7 @@ internal sealed class CompactCombatConditionPanel
     private readonly Nez.UI.IDrawable? _penaltiesIconDrawable;
     private readonly CheckBoxStyle _checkBoxStyle;
     private readonly Func<string, Texture2D?> _loadTexture;
+    private readonly Action<EntityId, WoundAction>? _onApplyWoundAction;
 
     private Table? _root;
     private CompactSegmentedBodyView? _bodySilhouetteView;
@@ -59,13 +67,15 @@ internal sealed class CompactCombatConditionPanel
         Texture2D? warningsIconTexture,
         Texture2D? penaltiesIconTexture,
         CheckBoxStyle checkBoxStyle,
-        Func<string, Texture2D?> loadTexture)
+        Func<string, Texture2D?> loadTexture,
+        Action<EntityId, WoundAction>? onApplyWoundAction)
     {
         _smallStyle = smallStyle;
         _mediumStyle = mediumStyle;
         _buttonStyle = buttonStyle;
         _checkBoxStyle = checkBoxStyle;
         _loadTexture = loadTexture ?? (_ => null);
+        _onApplyWoundAction = onApplyWoundAction;
         _detailIconDrawable = BuildIconDrawable(detailIconTexture);
         _bloodIconDrawable = BuildIconDrawable(bloodIconTexture);
         _recentHitIconDrawable = BuildIconDrawable(recentHitIconTexture);
@@ -442,7 +452,39 @@ internal sealed class CompactCombatConditionPanel
         AddArmourLayerDetailRows(_contextContentTable, selected);
         AddKeyValueRow(_contextContentTable, "Bleed", $"{selected.BleedRate:F3} L/s", InfoValueColor);
         AddLinkedOrganRows(_contextContentTable, selected.LinkedOrgans);
+        AddWoundActionButtons(_contextContentTable, selected.BodyPartId);
         _bloodMeter?.SetDetailSelected(false);
+    }
+
+    private void AddWoundActionButtons(Table table, EntityId bodyPartId)
+    {
+        if (_onApplyWoundAction is null)
+            return;
+
+        table.Row().SetPadTop(6f);
+        table.Add(CreateSmallLabel("Apply wound:", MutedLabelColor)).Left();
+        table.Row().SetPadTop(3f);
+
+        var row = new Table();
+        row.Left().Top();
+        row.Add(CreateWoundActionButton("Cut", bodyPartId, WoundAction.Cut)).Width(100f).Left().SetPadRight(4f);
+        row.Add(CreateWoundActionButton("Wound", bodyPartId, WoundAction.Wound)).Width(100f).Left().SetPadRight(4f);
+        row.Add(CreateWoundActionButton("Severe", bodyPartId, WoundAction.Severe)).Width(100f).Left();
+        table.Add(row).Width(330f).Left();
+        table.Row().SetPadTop(2f);
+    }
+
+    private TextButton CreateWoundActionButton(string text, EntityId bodyPartId, WoundAction action)
+    {
+        var style = _buttonStyle.Clone();
+        style.FontColor = Color.White;
+        style.DownFontColor = Color.White;
+        style.OverFontColor = Color.White;
+
+        var button = new TextButton(text, style);
+        button.SetColor(new Color(190, 45, 45));
+        button.OnClicked += _ => _onApplyWoundAction?.Invoke(bodyPartId, action);
+        return button;
     }
 
     private static Color ColorForWarning(CompactInternalWarningSeverity severity)

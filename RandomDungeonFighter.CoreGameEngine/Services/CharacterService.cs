@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -20,6 +21,7 @@ public sealed class CharacterService
 {
     private readonly ICharacterStore _store;
     private readonly ItemStorageService _itemStorage;
+    private readonly IDefinitionStore? _definitionStore;
     private readonly CommandDispatcher _dispatcher;
     private Character? _currentCharacter;
 
@@ -27,10 +29,11 @@ public sealed class CharacterService
     public ItemStorageService ItemStorage => _itemStorage;
     public CommandDispatcher Dispatcher => _dispatcher;
 
-    public CharacterService(ICharacterStore store, ItemStorageService itemStorage)
+    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, IDefinitionStore? definitionStore = null)
     {
         _store = store;
         _itemStorage = itemStorage;
+        _definitionStore = definitionStore;
 
         var containerService = new ContainerService(itemStorage);
         var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, containerService);
@@ -56,7 +59,7 @@ public sealed class CharacterService
     public async Task<List<Character>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var doc = await _store.GetAsync(cancellationToken);
-        return doc.Characters.Select(dto => dto.ToDomain()).ToList();
+        return doc.Characters.Select(dto => dto.ToDomain(_definitionStore)).ToList();
     }
 
     public async Task<Character> CreateAsync(string name, CancellationToken cancellationToken = default)
@@ -113,7 +116,7 @@ public sealed class CharacterService
         {
             if (doc.Characters.Count > 0)
             {
-                var first = doc.Characters[0].ToDomain();
+                var first = doc.Characters[0].ToDomain(_definitionStore);
                 _currentCharacter = first;
                 doc.CurrentCharacterId = first.Id.Value;
                 await _store.SaveAsync(doc, cancellationToken);
@@ -126,12 +129,12 @@ public sealed class CharacterService
         var dto = doc.Characters.FirstOrDefault(c => c.CharacterId == idStr);
         if (dto is not null)
         {
-            _currentCharacter = dto.ToDomain();
+            _currentCharacter = dto.ToDomain(_definitionStore);
             System.Diagnostics.Debug.WriteLine($"CharacterService: Restored current character '{_currentCharacter.Name}'");
         }
         else if (doc.Characters.Count > 0)
         {
-            var first = doc.Characters[0].ToDomain();
+            var first = doc.Characters[0].ToDomain(_definitionStore);
             _currentCharacter = first;
             doc.CurrentCharacterId = first.Id.Value;
             await _store.SaveAsync(doc, cancellationToken);

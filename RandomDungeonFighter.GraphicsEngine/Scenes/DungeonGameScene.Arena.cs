@@ -390,7 +390,8 @@ public sealed partial class DungeonGameScene
             character = ArenaRosterPostFightMerge.RestoreSnapshotThenMergeCombatState(
                 preDto,
                 character,
-                _characterService.ItemStorage);
+                _characterService.ItemStorage,
+                _definitionStore);
             _characterService.SetCurrentCharacterLocal(character);
         }
 
