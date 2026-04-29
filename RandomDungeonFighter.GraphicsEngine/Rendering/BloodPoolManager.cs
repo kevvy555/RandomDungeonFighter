@@ -184,7 +184,8 @@ internal sealed class BloodPoolManager
     /// Draws all pools that match the current depth level and dungeon index.
     /// Call during the manual SpriteBatch floor pass, below creatures and placed objects.
     /// </summary>
-    public void Draw(
+    /// <returns><see langword="true"/> if anything was drawn (caller must resume <see cref="SpriteBatch"/> with <see cref="SamplerState.PointClamp"/>).</returns>
+    public bool Draw(
         SpriteBatch sb,
         int depthLevel, int dungeonIndex,
         Func<float, float, Vector2> worldToScreen,
@@ -192,7 +193,7 @@ internal sealed class BloodPoolManager
     {
         var tex = _circleTexture ?? _pixel;
         if (tex is null)
-            return;
+            return false;
 
         bool any = false;
         for (var i = 0; i < _pools.Count; i++)
@@ -201,7 +202,7 @@ internal sealed class BloodPoolManager
             if (pool.DepthLevel == depthLevel && pool.DungeonIndex == dungeonIndex && pool.CurrentRadiusTiles > 0f)
             { any = true; break; }
         }
-        if (!any) return;
+        if (!any) return false;
 
         sb.End();
         sb.Begin(
@@ -225,6 +226,7 @@ internal sealed class BloodPoolManager
 
         sb.End();
         sb.Begin(samplerState: SamplerState.PointClamp);
+        return true;
     }
 
     private static void DrawPool(

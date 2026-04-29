@@ -241,6 +241,53 @@ internal sealed class CreatureDripManager
             : BodyPartAnchorPoint.DistalEnd;
     }
 
+    public bool HasActiveEmitters => _emitters.Count > 0;
+
+    /// <summary>
+    /// Renders wound drip particles in the dungeon sprite pass so they draw above floor blood pools
+    /// but below the player and monsters. Emitters use screen-pixel positions (see <see cref="Update"/>).
+    /// </summary>
+    public void RenderBloodDripsBelowSpritePass(Batcher batcher, Camera camera)
+    {
+        if (_emitters.Count == 0)
+            return;
+
+        var matrix = (Matrix)camera.TransformMatrix;
+        var currentMaterial = Material.DefaultMaterial;
+        var batchBegun = false;
+
+        foreach (var kv in _emitters)
+        {
+            var emitter = kv.Value.Emitter;
+            if (!emitter.Enabled)
+                continue;
+
+            var nextMaterial = emitter.Material ?? Material.DefaultMaterial;
+            if (!batchBegun)
+            {
+                batcher.End();
+                batcher.Begin(nextMaterial, matrix);
+                if (nextMaterial.Effect != null)
+                    nextMaterial.OnPreRender(camera);
+                currentMaterial = nextMaterial;
+                batchBegun = true;
+            }
+            else if (nextMaterial != currentMaterial)
+            {
+                currentMaterial = nextMaterial;
+                if (currentMaterial.Effect != null)
+                    currentMaterial.OnPreRender(camera);
+                batcher.End();
+                batcher.Begin(currentMaterial, matrix);
+            }
+
+            emitter.Render(batcher, camera);
+        }
+
+        if (batchBegun)
+            batcher.End();
+    }
+
     /// <summary>Removes all emitters (e.g. on room/level transition).</summary>
     public void Clear()
     {

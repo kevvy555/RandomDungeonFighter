@@ -51,6 +51,12 @@ internal sealed class DungeonTileRenderer
     /// <summary>Optional blood pool manager for severed limb drain visuals.</summary>
     public BloodPoolManager? BloodPoolManager { get; set; }
 
+    /// <summary>Wound drip emitters; drawn manually in <see cref="DrawMonsters"/> under the player.</summary>
+    public CreatureDripManager? CreatureDripManager { get; set; }
+
+    /// <summary>Screen-aligned camera for creature bleed particles (identity-style transform).</summary>
+    public Camera? CreatureBleedScreenCamera { get; set; }
+
     private MonsterRenderer? _monsterRenderer;
     private CharacterBodyRenderer? _bodyRenderer;
     private CreatureLimbRenderer? _limbRenderer;
@@ -1061,7 +1067,11 @@ internal sealed class DungeonTileRenderer
     /// Draws all visible monsters, corpses, blood splatters, and dropped weapons.
     /// Must be called inside an active SpriteBatch.Begin/End block.
     /// </summary>
-    public void DrawMonsters(SpriteBatch sb, Vector2 origin)
+    /// <param name="resumeParentSpriteSampler">
+    /// Sampler to restore on <see cref="SpriteBatch"/> after drawing creature bleed particles when no floor blood pools were drawn
+    /// (the outer batch is still open with that sampler).
+    /// </param>
+    public void DrawMonsters(SpriteBatch sb, Vector2 origin, SamplerState resumeParentSpriteSampler)
     {
         if (_monsterService is null || _monsterRenderer is null)
             return;
@@ -1118,16 +1128,29 @@ internal sealed class DungeonTileRenderer
                 _monsterRenderer.DrawCorpseDebug(sb, corpse, screenPos, bodySize);
         }
 
+        var drewBloodPools = false;
         if (showBlood)
         {
             var segXOffset = seg.SegX * segSize;
             var segYOffset = seg.SegY * segSize;
 
-            BloodPoolManager?.Draw(sb, depthLevel, renderDungeonIndex,
-                (wx, wy) => new Vector2(
-                    origin.X + (wx - segXOffset) * tileSize,
-                    origin.Y + (wy - segYOffset) * tileSize),
-                tileSize);
+            if (BloodPoolManager is not null)
+            {
+                drewBloodPools = BloodPoolManager.Draw(sb, depthLevel, renderDungeonIndex,
+                    (wx, wy) => new Vector2(
+                        origin.X + (wx - segXOffset) * tileSize,
+                        origin.Y + (wy - segYOffset) * tileSize),
+                    tileSize);
+            }
+        }
+
+        if (showBlood && CreatureDripManager is not null && CreatureBleedScreenCamera is not null
+            && CreatureDripManager.HasActiveEmitters)
+        {
+            sb.End();
+            CreatureDripManager.RenderBloodDripsBelowSpritePass(Graphics.Instance.Batcher, CreatureBleedScreenCamera);
+            var resumeSampler = drewBloodPools ? SamplerState.PointClamp : resumeParentSpriteSampler;
+            sb.Begin(samplerState: resumeSampler);
         }
 
         // Draw dropped world objects after floor blood so severed limbs sit above the pool.

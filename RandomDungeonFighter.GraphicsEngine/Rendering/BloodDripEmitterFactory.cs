@@ -15,7 +15,7 @@ internal static class BloodDripEmitterFactory
 {
     private const uint DefaultMaxParticles = 500;
     private const float AngleVarianceDeg = 30f;
-    private const float ParticleLifespanSec = 5f;
+    private const float ParticleLifespanSec = 1f;
     private const float VisualScaleCap = 3.04f;
     private const float BaseStartParticleSize = 0.2f;
     private const float BaseStartParticleSizeVariance = 0f;
@@ -25,7 +25,7 @@ internal static class BloodDripEmitterFactory
     private const float EmissionRateMin = 6f;
     private const float EmissionRateMax = 64f;
     private const float SpeedMin = 8f;
-    private const float SpeedMax = 80f;
+    private const float SpeedMax = 20f;
     private const float SpawnSpreadXMin = 1.2f;
     private const float SpawnSpreadXMax = 11.5f;
     private const float SpawnSpreadYMin = 1.2f;
@@ -64,7 +64,7 @@ internal static class BloodDripEmitterFactory
             Angle = angleDeg,
             AngleVariance = AngleVarianceDeg,
 
-            Gravity = new Vector2(0f, 10f),
+            Gravity = new Vector2(7f, 368f),
 
             StartColor = startColor,
             StartColorVariance = new Color(15, 8, 8, 40),

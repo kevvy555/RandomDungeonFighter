@@ -158,8 +158,16 @@ public sealed partial class DungeonGameScene : BaseScene
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
 
+    /// <summary>
+    /// Wound drip particles are drawn manually in the dungeon sprite batch (under the player), not by <see cref="ScreenSpaceRenderer"/>.
+    /// </summary>
+    private const int CreatureBleedFloorParticleRenderLayer = -100;
+
     /// <summary>Manages wound-based drip particle emitters for bleeding creatures.</summary>
-    private readonly CreatureDripManager _creatureDripMgr = new() { RenderLayer = ParticleRenderLayer };
+    private readonly CreatureDripManager _creatureDripMgr = new() { RenderLayer = CreatureBleedFloorParticleRenderLayer };
+
+    /// <summary>Camera used only for screen-pixel creature bleed particle rendering in the dungeon pass.</summary>
+    private Camera? _creatureBleedScreenCamera;
 
     /// <summary>Player bleed snapshot built during <see cref="TickPlayerBleed"/>, consumed from <see cref="RenderDungeon"/> by <see cref="TickCreatureDrips"/>.</summary>
     private CreatureBleedSnapshot? _playerBleedSnapshot;
@@ -546,6 +554,9 @@ public sealed partial class DungeonGameScene : BaseScene
         ClearColor = Color.Black;
         AddRenderer(new DungeonRenderer(this));
         AddRenderer(new ScreenSpaceRenderer(1, HudRenderLayer, ParticleRenderLayer));
+
+        var bleedCamEntity = CreateEntity("creature-bleed-screen-cam");
+        _creatureBleedScreenCamera = bleedCamEntity.AddComponent<Camera>();
     }
 
     public override void OnStart()
@@ -1239,7 +1250,7 @@ public sealed partial class DungeonGameScene : BaseScene
                 var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                     (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
-                _tileRenderer?.DrawMonsters(sb, origin);
+                _tileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
                 _pickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 sb.End();
@@ -1426,7 +1437,7 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_renderState.ShowPlayer)
         {
             sb.Begin(samplerState: SamplerState.PointClamp);
-            _tileRenderer?.DrawMonsters(sb, origin);
+            _tileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
             _tileRenderer?.DrawPlayerSprite(sb, origin);
             _tileRenderer?.DrawRemotePlayers(sb, origin);
             sb.End();
@@ -1634,7 +1645,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
             if (_renderState.ShowPlayer)
             {
-                _tileRenderer?.DrawMonsters(sb, origin);
+                _tileRenderer?.DrawMonsters(sb, origin, TileSamplerState);
                 _tileRenderer?.DrawPlayerSprite(sb, origin);
                 _tileRenderer?.DrawRemotePlayers(sb, origin);
             }
@@ -3135,6 +3146,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _px, _wallTex, _floorTex, _stairsTex, _font, _playerTex,
             _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
         _tileRenderer.BloodPoolManager = _bloodPoolMgr;
+        _tileRenderer.CreatureDripManager = _creatureDripMgr;
+        _tileRenderer.CreatureBleedScreenCamera = _creatureBleedScreenCamera;
 
         _contentLoaded = true;
     }
