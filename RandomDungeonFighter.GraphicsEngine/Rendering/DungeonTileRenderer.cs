@@ -904,21 +904,67 @@ internal sealed class DungeonTileRenderer
         }
     }
 
-    public bool TryGetCreaturePartScreenAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, out Vector2 screenPos)
+    public bool TryGetCreaturePartScreenAnchor(
+        EntityId creatureId,
+        BodyPartType partType,
+        int sideIndex,
+        BodyPartAnchorPoint anchorPoint,
+        Func<float, float, Vector2> worldToScreen,
+        out Vector2 screenPos)
     {
         var character = _characterService.GetCurrentCharacter();
-        if (character is not null
-            && character.Id == creatureId
-            && _limbRenderer is not null
-            && _limbRenderer.TryGetLastScreenAnchor(partType, sideIndex, out screenPos))
+        if (character is not null && character.Id == creatureId && _limbRenderer is not null)
         {
-            return true;
+            var tileSize = _getTileSize();
+            var creatureScale = _getCreatureSpriteScale();
+            var walkBob = _limbRenderer.WalkBobScale;
+            var bodySize = CreatureSpriteSizing.PlayerLimbBodyPixelSize(
+                tileSize, creatureScale, _smoothCorpseScale, walkBob);
+            var seg = _getWorld().Player.Position.Segment;
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var absX = seg.SegX * segSize + _getWorld().Player.X;
+            var absY = seg.SegY * segSize + _getWorld().Player.Y;
+            var centre = worldToScreen(absX, absY);
+
+            if (_limbRenderer.TryGetCurrentScreenAnchor(
+                centre,
+                bodySize,
+                _sessionController.FacingAngle,
+                character.BodyParts,
+                partType,
+                sideIndex,
+                anchorPoint,
+                out screenPos,
+                HiddenPartTypes))
+            {
+                return true;
+            }
         }
 
-        if (_monsterRenderer is not null
-            && _monsterRenderer.TryGetMonsterPartAnchor(creatureId, partType, sideIndex, out screenPos))
+        if (_monsterService is not null && _monsterRenderer is not null)
         {
-            return true;
+            var bodySize = CreatureSpriteSizing.BaseBodyPixelSize(_getTileSize(), _getCreatureSpriteScale());
+            foreach (var monster in _monsterService.Monsters)
+            {
+                if (monster.Id != creatureId || monster.State != MonsterState.Alive)
+                    continue;
+
+                var monsterScreenPos = worldToScreen(monster.X, monster.Y);
+                if (_monsterRenderer.TryGetLiveMonsterPartAnchor(
+                    monster,
+                    monsterScreenPos,
+                    bodySize,
+                    partType,
+                    sideIndex,
+                    anchorPoint,
+                    out screenPos))
+                {
+                    return true;
+                }
+
+                if (_monsterRenderer.TryGetMonsterPartAnchor(creatureId, partType, sideIndex, anchorPoint, out screenPos))
+                    return true;
+            }
         }
 
         screenPos = default;

@@ -27,7 +27,7 @@ public sealed class MonsterRenderer
     private readonly Dictionary<string, CreatureLimbRenderer> _limbRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
     private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
-    private readonly Dictionary<(EntityId CreatureId, BodyPartType PartType, int SideIndex), Vector2> _lastPartAnchors = [];
+    private readonly Dictionary<(EntityId CreatureId, BodyPartType PartType, int SideIndex, BodyPartAnchorPoint AnchorPoint), Vector2> _lastPartAnchors = [];
 
     /// <summary>Per-monster animation controllers so each monster animates independently.</summary>
     private readonly Dictionary<EntityId, CreatureAnimationController> _perMonsterAnimControllers = [];
@@ -670,8 +670,39 @@ public sealed class MonsterRenderer
         sb.DrawString(_font, text, pos, Color.Cyan, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 
-    public bool TryGetMonsterPartAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, out Vector2 screenPos)
-        => _lastPartAnchors.TryGetValue((creatureId, partType, sideIndex), out screenPos);
+    public bool TryGetMonsterPartAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, BodyPartAnchorPoint anchorPoint, out Vector2 screenPos)
+        => _lastPartAnchors.TryGetValue((creatureId, partType, sideIndex, anchorPoint), out screenPos);
+
+    public bool TryGetLiveMonsterPartAnchor(
+        MonsterInstance monster,
+        Vector2 screenPos,
+        float bodySize,
+        BodyPartType partType,
+        int sideIndex,
+        BodyPartAnchorPoint anchorPoint,
+        out Vector2 anchorScreenPos)
+    {
+        anchorScreenPos = default;
+        if (!_limbRenderers.TryGetValue(monster.SpeciesId, out var limbRenderer) || monster.BodyParts.Count == 0)
+            return false;
+
+        limbRenderer.InvalidateLayout();
+        var pose = _perMonsterAnimControllers.TryGetValue(monster.Id, out var controller)
+            ? controller.GetCurrentPose()
+            : new AnimationPose();
+
+        return limbRenderer.TryGetCurrentScreenAnchor(
+            screenPos,
+            bodySize,
+            monster.FacingAngle,
+            monster.BodyParts,
+            partType,
+            sideIndex,
+            anchorPoint,
+            out anchorScreenPos,
+            HiddenPartTypes,
+            pose);
+    }
 
     private void CacheMonsterPartAnchors(MonsterInstance monster, CreatureLimbRenderer renderer)
     {
@@ -680,8 +711,11 @@ public sealed class MonsterRenderer
             var part = monster.BodyParts[i];
             if (part.IsOrgan)
                 continue;
-            if (renderer.TryGetLastScreenAnchor(part.PartType, part.SideIndex, out var screenPos))
-                _lastPartAnchors[(monster.Id, part.PartType, part.SideIndex)] = screenPos;
+            foreach (BodyPartAnchorPoint anchorPoint in Enum.GetValues<BodyPartAnchorPoint>())
+            {
+                if (renderer.TryGetLastScreenAnchor(part.PartType, part.SideIndex, anchorPoint, out var screenPos))
+                    _lastPartAnchors[(monster.Id, part.PartType, part.SideIndex, anchorPoint)] = screenPos;
+            }
         }
     }
 }

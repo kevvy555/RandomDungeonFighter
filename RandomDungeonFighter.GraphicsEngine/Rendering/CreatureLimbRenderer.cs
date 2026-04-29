@@ -30,7 +30,7 @@ public sealed class CreatureLimbRenderer
     private readonly JointPoseApplier _poseApplier = new();
 
     private List<LimbLayoutEntry>? _cachedLayout;
-    private readonly Dictionary<(BodyPartType PartType, int SideIndex), Vector2> _lastScreenAnchors = new();
+    private readonly Dictionary<(BodyPartType PartType, int SideIndex, BodyPartAnchorPoint AnchorPoint), Vector2> _lastScreenAnchors = new();
     private bool _initialized;
 
     /// <summary>
@@ -398,8 +398,6 @@ public sealed class CreatureLimbRenderer
             var localOffset = entry.RestOffset + animOffset;
             var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
             var screenPos = effectiveCentre + rotatedOffset;
-            if (!entry.IsOrgan)
-                _lastScreenAnchors[(entry.Part.PartType, entry.SideIndex)] = screenPos;
 
             // Apply 3px overlap toward the parent joint to blend limbs together.
             if (!LimbHierarchyRules.IsRootPart(entry.Part.PartType) && !entry.IsOrgan
@@ -427,6 +425,9 @@ public sealed class CreatureLimbRenderer
             if (isBackFacing && !entry.IsOrgan)
                 totalRotation += MathF.PI;
 
+            if (!entry.IsOrgan)
+                CacheAnchors(entry.Part.PartType, entry.SideIndex, screenPos, pixelHeight, totalRotation);
+
             if (entry.IsOrgan)
             {
                 strategy.DrawOrgan(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, transparency, animPitch, animYaw, animRoll);
@@ -448,7 +449,119 @@ public sealed class CreatureLimbRenderer
     }
 
     public bool TryGetLastScreenAnchor(BodyPartType partType, int sideIndex, out Vector2 screenPos)
-        => _lastScreenAnchors.TryGetValue((partType, sideIndex), out screenPos);
+        => TryGetLastScreenAnchor(partType, sideIndex, BodyPartAnchorPoint.Center, out screenPos);
+
+    public bool TryGetLastScreenAnchor(
+        BodyPartType partType,
+        int sideIndex,
+        BodyPartAnchorPoint anchorPoint,
+        out Vector2 screenPos)
+        => _lastScreenAnchors.TryGetValue((partType, sideIndex, anchorPoint), out screenPos);
+
+    public bool TryGetCurrentScreenAnchor(
+        Vector2 screenCentre,
+        float bodyPixelWidth,
+        float facingAngle,
+        IReadOnlyList<BodyPartComponent> parts,
+        BodyPartType partType,
+        int sideIndex,
+        BodyPartAnchorPoint anchorPoint,
+        out Vector2 screenPos,
+        HashSet<BodyPartType>? hiddenTypes = null,
+        AnimationPose? externalPose = null)
+    {
+        screenPos = default;
+        if (parts is null || parts.Count == 0)
+            return false;
+
+        if (hiddenTypes is not null && hiddenTypes.Contains(partType))
+            return false;
+
+        if (_cachedLayout == null)
+            _cachedLayout = _layout.ComputeLayout(parts);
+        if (_cachedLayout.Count == 0)
+            return false;
+
+        var pose = externalPose ?? _animController.GetCurrentPose();
+        if (externalPose is null)
+            LimbInspectorState?.ApplyToPose(pose);
+
+        var poseResult = _poseApplier.Apply(pose, _cachedLayout, GroundContactProvider, JointConstraints);
+        var appliedPoses = poseResult.Poses;
+        var effectiveCentre = screenCentre;
+        if (poseResult.BodyOffset != Vector2.Zero)
+            effectiveCentre += RotateVector(poseResult.BodyOffset * bodyPixelWidth, facingAngle);
+
+        var facingDir = new Vector2(MathF.Sin(facingAngle), -MathF.Cos(facingAngle));
+        var sortedEntries = _cachedLayout
+            .OrderBy(e => e.DrawOrder)
+            .ThenByDescending(e => Vector2.Dot(e.RestOffset, facingDir));
+
+        foreach (var entry in sortedEntries)
+        {
+            if (entry.IsOrgan)
+                continue;
+            if (entry.Part.PartType != partType || entry.SideIndex != sideIndex)
+                continue;
+
+            var key = (entry.Part.PartType, entry.SideIndex);
+            var animOffset = Vector2.Zero;
+            float animRotation = 0f;
+            float animPitch = 0f;
+            if (appliedPoses.TryGetValue(key, out var applied))
+            {
+                animOffset = applied.AnimOffset;
+                animRotation = applied.AnimRotation;
+                animPitch = applied.AnimPitch;
+            }
+
+            var localOffset = entry.RestOffset + animOffset;
+            var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
+            var anchorCentre = effectiveCentre + rotatedOffset;
+
+            if (!LimbHierarchyRules.IsRootPart(entry.Part.PartType) && entry.PivotOffset != Vector2.Zero)
+            {
+                const float JointOverlapPx = 3f;
+                var pivotDir = Vector2.Normalize(entry.PivotOffset);
+                anchorCentre += RotateVector(pivotDir * JointOverlapPx, facingAngle + animRotation);
+            }
+
+            var pixelHeight = entry.NormSize.Y * bodyPixelWidth;
+            if (animPitch != 0f && entry.Part.PartType != BodyPartType.Head && entry.Part.PartType != BodyPartType.Torso)
+            {
+                var pitchScale = MathF.Cos(MathF.Abs(animPitch));
+                pixelHeight *= Math.Max(pitchScale, 0.1f);
+            }
+
+            var totalRotation = facingAngle + animRotation;
+            if (appliedPoses.TryGetValue(key, out var ap) && ap.IsBackFacing)
+                totalRotation += MathF.PI;
+
+            screenPos = ResolveAnchor(anchorPoint, anchorCentre, pixelHeight, totalRotation);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void CacheAnchors(BodyPartType partType, int sideIndex, Vector2 centre, float pixelHeight, float totalRotation)
+    {
+        _lastScreenAnchors[(partType, sideIndex, BodyPartAnchorPoint.Center)] = centre;
+        _lastScreenAnchors[(partType, sideIndex, BodyPartAnchorPoint.ProximalEnd)] =
+            ResolveAnchor(BodyPartAnchorPoint.ProximalEnd, centre, pixelHeight, totalRotation);
+        _lastScreenAnchors[(partType, sideIndex, BodyPartAnchorPoint.DistalEnd)] =
+            ResolveAnchor(BodyPartAnchorPoint.DistalEnd, centre, pixelHeight, totalRotation);
+    }
+
+    private static Vector2 ResolveAnchor(BodyPartAnchorPoint anchorPoint, Vector2 centre, float pixelHeight, float totalRotation)
+    {
+        return anchorPoint switch
+        {
+            BodyPartAnchorPoint.ProximalEnd => centre + RotateVector(new Vector2(0f, -pixelHeight * 0.5f), totalRotation),
+            BodyPartAnchorPoint.DistalEnd => centre + RotateVector(new Vector2(0f, pixelHeight * 0.5f), totalRotation),
+            _ => centre
+        };
+    }
 
     private static Vector2 RotateVector(Vector2 v, float angle)
     {

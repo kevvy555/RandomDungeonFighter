@@ -161,7 +161,7 @@ public sealed partial class DungeonGameScene : BaseScene
     /// <summary>Manages wound-based drip particle emitters for bleeding creatures.</summary>
     private readonly CreatureDripManager _creatureDripMgr = new() { RenderLayer = ParticleRenderLayer };
 
-    /// <summary>Player bleed snapshot built during <see cref="TickPlayerBleed"/>, consumed by <see cref="TickCreatureDrips"/>.</summary>
+    /// <summary>Player bleed snapshot built during <see cref="TickPlayerBleed"/>, consumed from <see cref="RenderDungeon"/> by <see cref="TickCreatureDrips"/>.</summary>
     private CreatureBleedSnapshot? _playerBleedSnapshot;
 
     private readonly GameSessionController _sessionController;
@@ -878,8 +878,6 @@ public sealed partial class DungeonGameScene : BaseScene
             _monsterRenderer.HiddenPartTypes = _limbInspectorPanel?.HiddenTypes;
         _severedLimbMgr.Update(Time.DeltaTime);
         TickLimbBloodDrain(Time.DeltaTime);
-        TickCreatureDrips(Time.DeltaTime);
-        ConsumeHitBursts();
 
         if (_completionOverlayTimer > 0f)
             _completionOverlayTimer -= Time.DeltaTime;
@@ -1200,6 +1198,9 @@ public sealed partial class DungeonGameScene : BaseScene
         _cameraPx = new Vector2(MathF.Round(_cameraPx.X), MathF.Round(_cameraPx.Y));
 
         var origin = -_cameraPx - _debugCameraOffsetTiles * _tileSize;
+
+        TickCreatureDrips(Time.DeltaTime, origin);
+        ConsumeHitBursts(origin);
 
         if (_sessionController.IsSpaceMode)
         {
@@ -3790,9 +3791,10 @@ public sealed partial class DungeonGameScene : BaseScene
     /// <summary>
     /// Updates wound-based drip emitters for all bleeding creatures (monsters + player).
     /// Combines <see cref="MonsterService.BleedSnapshots"/> with the player snapshot
-    /// built during <see cref="TickPlayerBleed"/>.
+    /// built during <see cref="TickPlayerBleed"/>. Called from <see cref="RenderDungeon"/>
+    /// after the follow camera and draw origin are computed so screen positions match the frame draw.
     /// </summary>
-    private void TickCreatureDrips(float deltaTime)
+    private void TickCreatureDrips(float deltaTime, Vector2 renderOrigin)
     {
         if (_monsterService is null) return;
 
@@ -3800,26 +3802,21 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_playerBleedSnapshot.HasValue)
             snapshots.Add(_playerBleedSnapshot.Value);
 
+        var seg = _world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        Func<float, float, Vector2> worldToScreen = (wx, wy) =>
+            DungeonTileScreenMath.WorldTileToScreenPixel(
+                wx, wy, seg.SegX, seg.SegY, segSize, _tileSize, renderOrigin);
 
         _creatureDripMgr.Update(
             snapshots, deltaTime,
-            (wx, wy) =>
-            {
-                var seg = _world.Player.Position.Segment;
-                var screenCenterX = Screen.Width * 0.5f;
-                var screenCenterY = Screen.Height * 0.5f;
-                var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
-                var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
-                return new Vector2(
-                    screenCenterX + (wx - playerAbsX) * _tileSize,
-                    screenCenterY + (wy - playerAbsY) * _tileSize);
-            },
-            (creatureId, partType, sideIndex) =>
+            worldToScreen,
+            (creatureId, partType, sideIndex, anchorPoint) =>
             {
                 if (_tileRenderer is null)
                     return null;
-                return _tileRenderer.TryGetCreaturePartScreenAnchor(creatureId, partType, sideIndex, out var screenPos)
+                return _tileRenderer.TryGetCreaturePartScreenAnchor(
+                    creatureId, partType, sideIndex, anchorPoint, worldToScreen, out var screenPos)
                     ? screenPos
                     : null;
             },
@@ -3831,26 +3828,24 @@ public sealed partial class DungeonGameScene : BaseScene
     /// Consumes pending hit burst requests from <see cref="MonsterService"/> and spawns
     /// one-shot particle burst emitter entities for each. Entities self-destroy on completion.
     /// </summary>
-    private void ConsumeHitBursts()
+    private void ConsumeHitBursts(Vector2 renderOrigin)
     {
         if (_monsterService is null) return;
 
         var bursts = _monsterService.PendingHitBursts;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         for (var i = 0; i < bursts.Count; i++)
         {
             var burst = bursts[i];
             var (emitter, _) = BloodHitBurstFactory.Create(
                 burst.BloodColorPacked, burst.DamageRatio, burst.WoundType);
 
-            var seg = _world.Player.Position.Segment;
-            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-            var playerAbsX = (float)(seg.SegX * segSize + _world.Player.X);
-            var playerAbsY = (float)(seg.SegY * segSize + _world.Player.Y);
-            var screenX = Screen.Width * 0.5f + (burst.WorldX - playerAbsX) * _tileSize;
-            var screenY = Screen.Height * 0.5f + (burst.WorldY - playerAbsY) * _tileSize;
+            var screen = DungeonTileScreenMath.WorldTileToScreenPixel(
+                burst.WorldX, burst.WorldY, seg.SegX, seg.SegY, segSize, _tileSize, renderOrigin);
 
             var entity = CreateEntity($"blood-burst-{i}");
-            entity.Position = new Vector2(screenX, screenY);
+            entity.Position = screen;
             entity.AddComponent(emitter);
             emitter.RenderLayer = ParticleRenderLayer;
             emitter.Play();

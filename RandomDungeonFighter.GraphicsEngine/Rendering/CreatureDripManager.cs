@@ -50,7 +50,7 @@ internal sealed class CreatureDripManager
         IReadOnlyList<CreatureBleedSnapshot> snapshots,
         float deltaTime,
         Func<float, float, Vector2> worldToScreen,
-        Func<EntityId, BodyPartType, int, Vector2?>? getPartScreenAnchor,
+        Func<EntityId, BodyPartType, int, BodyPartAnchorPoint, Vector2?>? getPartScreenAnchor,
         Func<string, Entity> createEntity,
         BloodPoolManager bloodPoolMgr)
     {
@@ -70,13 +70,13 @@ internal sealed class CreatureDripManager
 
                 if (!_emitters.TryGetValue(key, out var entry))
                 {
-                    entry = SpawnEmitter(snap, part, getPartScreenAnchor, createEntity, bloodPoolMgr);
+                    entry = SpawnEmitter(snap, part, ResolveAnchorPoint(part), getPartScreenAnchor, createEntity, bloodPoolMgr);
                     _emitters[key] = entry;
                 }
 
                 var worldX = part.WorldX + GetPartOffsetX(part.SourcePartType, part.SourceSideIndex);
                 var worldY = part.WorldY + GetPartOffsetY(part.SourcePartType);
-                var screenPos = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex)
+                var screenPos = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex, ResolveAnchorPoint(part))
                     ?? worldToScreen(worldX, worldY);
                 entry.Emitter.Entity.Position = screenPos;
 
@@ -101,7 +101,8 @@ internal sealed class CreatureDripManager
     private EmitterEntry SpawnEmitter(
         CreatureBleedSnapshot snap,
         CreatureBodyPartBleedSnapshot part,
-        Func<EntityId, BodyPartType, int, Vector2?>? getPartScreenAnchor,
+        BodyPartAnchorPoint anchorPoint,
+        Func<EntityId, BodyPartType, int, BodyPartAnchorPoint, Vector2?>? getPartScreenAnchor,
         Func<string, Entity> createEntity,
         BloodPoolManager bloodPoolMgr)
     {
@@ -113,7 +114,7 @@ internal sealed class CreatureDripManager
             part.BleedRateLitresPerSec, part.CutCount, part.DeepWoundCount);
 
         var entity = createEntity($"creature-drip-{snap.CreatureId.Value:N}-{part.BodyPartId.Value:N}");
-        entity.Position = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex)
+        entity.Position = getPartScreenAnchor?.Invoke(snap.CreatureId, part.SourcePartType, part.SourceSideIndex, anchorPoint)
             ?? Vector2.Zero;
         entity.AddComponent(emitter);
         emitter.RenderLayer = RenderLayer;
@@ -198,6 +199,17 @@ internal sealed class CreatureDripManager
             BodyPartType.Wing => -0.06f,
             _ => 0f
         };
+
+    private static BodyPartAnchorPoint ResolveAnchorPoint(CreatureBodyPartBleedSnapshot part)
+    {
+        if (!part.IsSevered)
+            return BodyPartAnchorPoint.Center;
+
+        // Severed bleed source should come from the cut face, not the center.
+        return part.SourcePartType == part.PartType
+            ? BodyPartAnchorPoint.ProximalEnd
+            : BodyPartAnchorPoint.DistalEnd;
+    }
 
     /// <summary>Removes all emitters (e.g. on room/level transition).</summary>
     public void Clear()
