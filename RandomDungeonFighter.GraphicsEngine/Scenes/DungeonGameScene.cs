@@ -33,6 +33,8 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -147,6 +149,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
     // ?? Combat pipeline services ??
     private CombatService? _combatService;
+    private CreatureMeleeCombatService? _creatureMeleeCombat;
     private ISpeciesDefinitionService? _speciesDefinitionService;
     private CompactCombatConditionSnapshotBuilder? _compactConditionSnapshotBuilder;
     private CombatHitOutcome? _lastPlayerCombatOutcome;
@@ -424,7 +427,14 @@ public sealed partial class DungeonGameScene : BaseScene
             var severanceService = new SeveranceService(equipService);
             combatOutcomeProcessor = new CombatOutcomeProcessor(
                 severanceService, equipService, criticalInjuryService, _characterService.ItemStorage);
-            _combatService = new CombatService(damagePipelineService, combatOutcomeProcessor);
+            var materialAggregation = new MaterialAggregationService();
+            var durabilityService = new DurabilityService(materialAggregation);
+            _combatService = new CombatService(
+                damagePipelineService,
+                combatOutcomeProcessor,
+                durabilityService: durabilityService,
+                defs: definitionStore,
+                itemStorage: _characterService.ItemStorage);
             _combatService.CombatResolved += OnCombatResolved;
 
             // Wire the pipeline into all CreatureEntity instances
@@ -453,10 +463,10 @@ public sealed partial class DungeonGameScene : BaseScene
                 maxMonstersPerCorridor: GameSessionStore.Current?.Config.MaxMonstersPerCorridor ?? 5,
                 baseBudget: GameSessionStore.Current?.Config.MonsterBaseBudget ?? MonsterBudget.BaseBudget,
                 maxPerLevelOverride: GameSessionStore.Current?.Config.MonsterMaxPerLevel ?? 0,
-                combatService: _combatService,
                 attackBuilder: attackBuilder,
                 injuryEffectService: injuryEffectService,
                 injuryDefService: injuryDefService);
+            _creatureMeleeCombat = new CreatureMeleeCombatService(_combatService, _monsterService, speciesStore);
             _monsterRenderer = new MonsterRenderer();
             _monsterRenderer.OnMonsterAnimationEvent += HandleMonsterAnimationEvent;
         }
@@ -2567,11 +2577,6 @@ public sealed partial class DungeonGameScene : BaseScene
         if (target.Target.Id == character.Id)
         {
             _lastPlayerCombatOutcome = outcome;
-            if (outcome.Severance?.CreatedPlacedObject is { } placedObject
-                && _sessionController.CurrentDigState is { } digState)
-            {
-                digState.PlacedObjects.Add(placedObject);
-            }
         }
     }
 
@@ -4143,8 +4148,7 @@ public sealed partial class DungeonGameScene : BaseScene
             depthLevel, currentDungeonIndex,
             seg.SegX * segSize, seg.SegY * segSize,
             digState.Geometry, digState.Doors, digState);
-        ApplyMonsterAttacksToPlayer(attackers, dungeonCtx,
-            getSurfaceHardness: m => m.SurfaceHardness);
+        ApplyMonsterAttacksToPlayer(attackers, dungeonCtx);
 
         if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex))
             return;
@@ -4350,29 +4354,9 @@ public sealed partial class DungeonGameScene : BaseScene
 
     // ── Shared combat methods ───────────────────────────────────────────
 
-    private static CombatAttackResult? ScaleWeaponAttackForInjury(CombatAttackResult? weaponAttack, double strengthMul)
-    {
-        if (weaponAttack is null || strengthMul == 1.0)
-            return weaponAttack;
-        var a = weaponAttack.Attack;
-        var scaledAttack = new AttackDefinition
-        {
-            RawDamage = a.RawDamage * strengthMul,
-            StrikeIntensity = a.StrikeIntensity * strengthMul,
-            WeaponSurfaceHardness = a.WeaponSurfaceHardness,
-            WeaponType = a.WeaponType,
-            WeaponMass = a.WeaponMass,
-            WeaponContactVolume = a.WeaponContactVolume
-        };
-        return weaponAttack with { Attack = scaledAttack };
-    }
-
     /// <summary>
     /// Applies all pending monster attacks to the player: combat pipeline, sounds,
     /// knockback, floating text, blood splatter.
-    /// <paramref name="getSurfaceHardness"/> resolves the weapon surface hardness for armour
-    /// wear calculations per attacker. Dungeon passes <c>m => m.SurfaceHardness</c>;
-    /// arena passes <c>_ => 0.0</c>.
     /// <paramref name="onDeathIntercepted"/> is called (and returns true) when the player
     /// dies and the caller wants to intercept (arena death handling). When it returns true
     /// the loop is aborted.
@@ -4380,7 +4364,6 @@ public sealed partial class DungeonGameScene : BaseScene
     private void ApplyMonsterAttacksToPlayer(
         System.Collections.Generic.IList<MonsterInstance> attackers,
         in PlayerContext ctx,
-        Func<MonsterInstance, double> getSurfaceHardness,
         Func<bool>? onDeathIntercepted = null)
     {
         if (attackers.Count == 0) return;
@@ -4388,75 +4371,60 @@ public sealed partial class DungeonGameScene : BaseScene
         var character = _characterService.GetCurrentCharacter();
         if (character is null || !character.IsActive) return;
 
-        var playerBloodColor = character.Blood.BloodColorPacked;
+        if (_creatureMeleeCombat is null || _monsterService is null)
+            return;
 
         foreach (var attacker in attackers)
         {
-            // W09/W20: Build weapon-based attack via CombatAttackBuilder when available,
-            // falling back to legacy ComputeAttackDamage for unarmed/no-builder scenarios.
-            var weaponAttack = _monsterService!.BuildCreatureAttack(attacker);
-            double damage;
-            double feedbackDamage;
-
-            if (_combatService is not null)
-            {
-                AttackDefinition attack;
-                if (weaponAttack is not null)
-                {
-                    attack = weaponAttack.Attack;
-                    damage = attack.RawDamage;
-                }
-                else
-                {
-                    damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-                    var fbMass = WeaponImpactFallbacks.MassKgForWeaponType(WeaponType.Blunt);
-                    var fbVol = WeaponImpactFallbacks.ContactVolumeM3ForWeaponType(WeaponType.Blunt);
-                    attack = new AttackDefinition
-                    {
-                        RawDamage = damage,
-                        StrikeIntensity = Math.Sqrt(Math.Max(damage, 0.0)) * 1.0 * Math.Max(fbMass, 0.25),
-                        WeaponSurfaceHardness = getSurfaceHardness(attacker),
-                        WeaponType = WeaponType.Blunt,
-                        WeaponMass = fbMass,
-                        WeaponContactVolume = fbVol
-                    };
-                }
-                var combatTarget = new CombatTarget { Target = character, Attack = attack };
-                var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
-                // W12: pass weapon + contact part for post-pipeline durability wear
-                var weaponId = weaponAttack is not null ? (EntityId?)weaponAttack.WeaponId : null;
-                var contactPart = weaponAttack is not null ? (EntityId?)weaponAttack.ContactPartId : null;
-                var hitOutcome = _combatService.ResolveCombat(
-                    combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
-                feedbackDamage = hitOutcome.DamageForFeedback;
-                _monsterService!.ApplyInjuryDropEffectsFromHit(
-                    hitOutcome, character, ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel);
-                if (hitOutcome.Severance?.CreatedPlacedObject is not null)
-                    ctx.DigState?.PlacedObjects.Add(hitOutcome.Severance.CreatedPlacedObject);
-
-                if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
-                    return;
-            }
-            else
-            {
-                damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-                character.ApplyDamage(damage);
-                feedbackDamage = damage;
-            }
-
             _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
-            _soundService?.Play(GameSoundId.WeaponHit);
-            _soundService?.Play(GameSoundId.PlayerDamage);
 
-            var kbDirX = (float)(ctx.PlayerAbsX - attacker.X);
-            var kbDirY = (float)(ctx.PlayerAbsY - attacker.Y);
-            var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
-            if (kbDist > 0.01f)
+            var meleeResult = _creatureMeleeCombat.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
             {
-                var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
-                var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
-                var newPx = _world.Player.X + kbX;
-                var newPy = _world.Player.Y + kbY;
+                Attacker = attacker,
+                Player = character,
+                PlayerAbsX = ctx.PlayerAbsX,
+                PlayerAbsY = ctx.PlayerAbsY,
+                PlayerAbsZ = ctx.PlayerAbsZ,
+                DepthLevel = ctx.DepthLevel,
+                PlayerDungeonIndex = ctx.DungeonIndex,
+                Geometry = ctx.Geometry,
+                Doors = ctx.Doors
+            });
+
+            var (screenX, screenY) = ctx.WorldToScreen(meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY,
+                _tileSize, _cameraPx);
+
+            switch (meleeResult.Kind)
+            {
+                case MeleeStrikeOutcomeKind.PreRollMiss:
+                case MeleeStrikeOutcomeKind.StrikeResolvedNoContact:
+                    _soundService?.PlayAt(GameSoundId.WeaponMiss, meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY);
+                    _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                    break;
+                case MeleeStrikeOutcomeKind.LineOfSightBlocked:
+                    break;
+                case MeleeStrikeOutcomeKind.NoTargetInRange:
+                    break;
+                case MeleeStrikeOutcomeKind.LandedNoDamage:
+                    _soundService?.PlayAt(GameSoundId.WeaponHit, meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY);
+                    _floatingTextMgr.Spawn("Blocked!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                    break;
+                default:
+                    _soundService?.PlayAt(GameSoundId.WeaponHit, meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY);
+                    _soundService?.PlayAt(GameSoundId.PlayerDamage, meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY);
+                    if (meleeResult.FeedbackDamage > 0)
+                        _floatingTextMgr.Spawn($"-{meleeResult.FeedbackDamage:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
+                    else if (meleeResult.Kind == MeleeStrikeOutcomeKind.Severed)
+                        _floatingTextMgr.Spawn("Severed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                    else if (meleeResult.Kind == MeleeStrikeOutcomeKind.Killed)
+                        _floatingTextMgr.Spawn("Killed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                    break;
+            }
+
+            if (MathF.Abs(meleeResult.KnockbackDeltaX) > 0.0001f || MathF.Abs(meleeResult.KnockbackDeltaY) > 0.0001f)
+            {
+                var newPx = _world.Player.X + meleeResult.KnockbackDeltaX;
+                var newPy = _world.Player.Y + meleeResult.KnockbackDeltaY;
                 if (_world.IsWalkable(newPx, newPy))
                 {
                     _world.Player.X = newPx;
@@ -4464,13 +4432,33 @@ public sealed partial class DungeonGameScene : BaseScene
                 }
             }
 
-            _floatingTextMgr.Spawn($"-{feedbackDamage:F0}",
-                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
-                lifetime: 1.2f, driftLeft: false);
+            if (meleeResult.SeveredParts is { Count: > 0 } severed)
+            {
+                var dirX = meleeResult.FeedbackWorldX - attacker.X;
+                var dirY = meleeResult.FeedbackWorldY - attacker.Y;
+                var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+                if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
+                else { dirX = 1f; dirY = 0f; }
 
-            _monsterService!.AddHitBurst(
-                ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.DepthLevel, ctx.DungeonIndex,
-                feedbackDamage, character.MaxHealth, playerBloodColor);
+                foreach (var limb in severed)
+                {
+                    _severedLimbMgr.Spawn(
+                        screenX, screenY,
+                        limb.PartType, limb.Mass, limb.DamageDealt,
+                        dirX, dirY,
+                        meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY,
+                        ctx.DepthLevel, ctx.DungeonIndex,
+                        _tileSize,
+                        limb.SpeciesId,
+                        limb.BloodVolumeLitres,
+                        limb.BloodColorPacked);
+                    _floatingTextMgr.Spawn($"{limb.PartType} severed!",
+                        new Vector2(screenX, screenY - 20f), lifetime: 1.5f);
+                }
+            }
+
+            if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
+                return;
         }
     }
 
@@ -4480,50 +4468,63 @@ public sealed partial class DungeonGameScene : BaseScene
     /// </summary>
     private bool TryPlayerAttackMonsterCore(double damage, in PlayerContext ctx)
     {
-        if (_monsterService is null) return false;
+        if (_monsterService is null || _creatureMeleeCombat is null) return false;
 
         var character = _characterService.GetCurrentCharacter();
         if (character is null || !character.IsActive) return false;
 
-        var injuryMods = _sessionController.GetPlayerInjuryModifiers();
-
-        // W09/W20: Build weapon-based attack for the player via CombatAttackBuilder
-        var weaponAttack = _monsterService.BuildCreatureAttack(character);
-        var scaledWeaponAttack = ScaleWeaponAttackForInjury(weaponAttack, injuryMods.StrengthMultiplier);
-        var effectiveDamage = scaledWeaponAttack?.Attack.RawDamage ?? (damage * injuryMods.StrengthMultiplier);
-        if (effectiveDamage <= 0 && scaledWeaponAttack is null) return false;
-
-        var playerStrength = character.Strength;
-        var playerDexterity = character.Dexterity;
-        var playerBloodMul = character.BloodStrengthMultiplier;
-        var handlingDemand = scaledWeaponAttack?.DerivedStats.HandlingDemand ?? weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
-
-        var result = _monsterService.TryPlayerAttackMonster(
-            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
-            effectiveDamage, playerStrength, playerDexterity,
-            playerBloodMul, handlingDemand,
-            (float)injuryMods.AccuracyMultiplier, injuryMods.StrengthMultiplier,
-            scaledWeaponAttack,
-            ctx.Geometry, ctx.Doors);
-        if (result is null) return false;
-
-        var (screenX, screenY) = ctx.WorldToScreen(result.Value.WorldX, result.Value.WorldY, _tileSize, _cameraPx);
-
-        if (result.Value.Dealt <= 0.0)
+        var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
-            _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
-            _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
-            return true;
+            Attacker = character,
+            PlayerAbsX = ctx.PlayerAbsX,
+            PlayerAbsY = ctx.PlayerAbsY,
+            PlayerAbsZ = ctx.PlayerAbsZ,
+            DepthLevel = ctx.DepthLevel,
+            PlayerDungeonIndex = ctx.DungeonIndex,
+            Geometry = ctx.Geometry,
+            Doors = ctx.Doors
+        });
+
+        if (!melee.ConsumedSwingAtTarget &&
+            melee.Kind is MeleeStrikeOutcomeKind.NoTargetInRange or MeleeStrikeOutcomeKind.LineOfSightBlocked)
+            return false;
+
+        if (melee.Monster is null)
+            return melee.ConsumedSwingAtTarget;
+
+        var (screenX, screenY) = ctx.WorldToScreen(melee.FeedbackWorldX, melee.FeedbackWorldY, _tileSize, _cameraPx);
+
+        switch (melee.Kind)
+        {
+            case MeleeStrikeOutcomeKind.PreRollMiss:
+            case MeleeStrikeOutcomeKind.StrikeResolvedNoContact:
+                _soundService?.PlayAt(GameSoundId.WeaponMiss, melee.FeedbackWorldX, melee.FeedbackWorldY);
+                _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                return true;
+            case MeleeStrikeOutcomeKind.LandedNoDamage:
+                _soundService?.PlayAt(GameSoundId.WeaponHit, melee.FeedbackWorldX, melee.FeedbackWorldY);
+                _floatingTextMgr.Spawn("Blocked!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                return true;
+            case MeleeStrikeOutcomeKind.Damaged:
+            case MeleeStrikeOutcomeKind.Severed:
+            case MeleeStrikeOutcomeKind.Killed:
+                _soundService?.PlayAt(GameSoundId.WeaponHit, melee.FeedbackWorldX, melee.FeedbackWorldY);
+                _soundService?.PlayAt(GameSoundId.MonsterDamage, melee.FeedbackWorldX, melee.FeedbackWorldY);
+                if (melee.FeedbackDamage > 0)
+                    _floatingTextMgr.Spawn($"Hit! -{melee.FeedbackDamage:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
+                else if (melee.Kind == MeleeStrikeOutcomeKind.Severed)
+                    _floatingTextMgr.Spawn("Severed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                else if (melee.Kind == MeleeStrikeOutcomeKind.Killed)
+                    _floatingTextMgr.Spawn("Killed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                break;
+            default:
+                return melee.ConsumedSwingAtTarget;
         }
 
-        _soundService?.PlayAt(GameSoundId.WeaponHit, result.Value.WorldX, result.Value.WorldY);
-        _soundService?.PlayAt(GameSoundId.MonsterDamage, result.Value.WorldX, result.Value.WorldY);
-        _floatingTextMgr.Spawn($"Hit! -{result.Value.Dealt:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
-
-        if (result.Value.SeveredParts is { Count: > 0 } severed)
+        if (melee.SeveredParts is { Count: > 0 } severed)
         {
-            var dirX = result.Value.WorldX - ctx.PlayerAbsX;
-            var dirY = result.Value.WorldY - ctx.PlayerAbsY;
+            var dirX = melee.FeedbackWorldX - ctx.PlayerAbsX;
+            var dirY = melee.FeedbackWorldY - ctx.PlayerAbsY;
             var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
             if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
             else { dirX = 1f; dirY = 0f; }
@@ -4534,8 +4535,8 @@ public sealed partial class DungeonGameScene : BaseScene
                     screenX, screenY,
                     limb.PartType, limb.Mass, limb.DamageDealt,
                     dirX, dirY,
-                    result.Value.WorldX, result.Value.WorldY,
-                    ctx.DepthLevel, result.Value.Monster.DungeonIndex,
+                    melee.FeedbackWorldX, melee.FeedbackWorldY,
+                    ctx.DepthLevel, melee.Monster.DungeonIndex,
                     _tileSize,
                     limb.SpeciesId,
                     limb.BloodVolumeLitres,

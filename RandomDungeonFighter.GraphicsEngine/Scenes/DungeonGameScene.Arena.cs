@@ -471,7 +471,6 @@ public sealed partial class DungeonGameScene
 
         // Apply attack damage to player via shared logic; intercept death for arena overlay
         ApplyMonsterAttacksToPlayer(attackers, GetArenaContext(),
-            getSurfaceHardness: _ => 0.0,
             onDeathIntercepted: ArenaInterceptDeath);
 
         if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex: 0))

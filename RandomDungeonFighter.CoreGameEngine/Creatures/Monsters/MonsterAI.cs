@@ -477,7 +477,9 @@ public static class MonsterAI
         CelestialBodyState? digState = null,
         float injuryMoveSpeedMultiplier = 1f,
         bool injuryCannotWalk = false,
-        float injuryAttackSpeedMultiplier = 1f)
+        float injuryAttackSpeedMultiplier = 1f,
+        float meleeReachTiles = 2f,
+        VoxelGeometryState? meleeLosGeometry = null)
     {
         if (monster.State != MonsterState.Alive)
             return false;
@@ -659,7 +661,8 @@ public static class MonsterAI
             var aDy = playerY - monster.Y;
             var attackDistSq = aDx * aDx + aDy * aDy;
 
-            if (attackDistSq <= monster.AttackRange * monster.AttackRange &&
+            var reach = MathF.Max(0.1f, meleeReachTiles);
+            if (attackDistSq <= reach * reach &&
                 monster.SwingTimer <= 0 &&
                 monster.AttackCooldownRemaining <= 0 &&
                 monster.StaminaCurrent >= AttackStaminaCost)
@@ -675,6 +678,13 @@ public static class MonsterAI
                 if (!blocked && doors is not null)
                 {
                     blocked = IsDoorBlockingAttack(monster.X, monster.Y, playerX, playerY, doors, absZ);
+                }
+
+                // Terrain / door LOS (same semantics as player swings) when geometry is available
+                if (!blocked && meleeLosGeometry is not null)
+                {
+                    blocked = IsLosBlocked(monster.X, monster.Y, playerX, playerY, meleeLosGeometry, absZ,
+                        isExtraBlocked: null, doors);
                 }
 
                 if (!blocked)
@@ -762,6 +772,7 @@ public static class MonsterAI
             if (ReferenceEquals(other, attacker)) continue;
             if (other.State != MonsterState.Alive) continue;
             if (other.DepthLevel != attacker.DepthLevel) continue;
+            if (other.DungeonIndex != attacker.DungeonIndex) continue;
 
             // Project the other monster onto the line from attacker to player
             var ox = other.X - attacker.X;

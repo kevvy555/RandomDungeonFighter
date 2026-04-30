@@ -38,7 +38,6 @@ public sealed class MonsterService
     private readonly Random _rng;
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly BleedService _bleedService = new();
-    private readonly CombatService? _combatService;
     private readonly CombatAttackBuilder? _attackBuilder;
     private readonly InjuryEffectService? _injuryEffectService;
     private readonly IInjuryEffectDefinitionService? _injuryDefService;
@@ -78,7 +77,6 @@ public sealed class MonsterService
         ItemStorageService? itemStorage = null, EquipService? equipService = null,
         int maxMonstersPerRoom = 10, int maxMonstersPerCorridor = 3,
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0,
-        CombatService? combatService = null,
         CombatAttackBuilder? attackBuilder = null,
         InjuryEffectService? injuryEffectService = null,
         IInjuryEffectDefinitionService? injuryDefService = null)
@@ -87,7 +85,6 @@ public sealed class MonsterService
         _itemStorage = itemStorage;
         _rng = new Random(seed);
         _speciesStore = speciesStore;
-        _combatService = combatService;
         _attackBuilder = attackBuilder;
         _injuryEffectService = injuryEffectService;
         _injuryDefService = injuryDefService;
@@ -150,6 +147,12 @@ public sealed class MonsterService
             return new StatModifierSet();
         return _injuryEffectService.ComputeEffects(creature, _injuryDefService);
     }
+
+    /// <summary>
+    /// Injury modifiers for combat (hit chance, strength scaling). Used by shared melee orchestration.
+    /// </summary>
+    public StatModifierSet GetCombatInjuryModifiers(CreatureEntity creature) =>
+        GetCreatureInjuryModifiers(creature);
 
     /// <summary>
     /// Applies reactive injury special effects (e.g. forced weapon drop) from a combat outcome.
@@ -304,18 +307,15 @@ public sealed class MonsterService
                 deltaTime, _monsters, doors, absZ, digState,
                 injuryMoveSpeedMultiplier: (float)injuryMods.SpeedMultiplier,
                 injuryCannotWalk: cannotWalk,
-                injuryAttackSpeedMultiplier: (float)injuryMods.AttackSpeedMultiplier);
+                injuryAttackSpeedMultiplier: (float)injuryMods.AttackSpeedMultiplier,
+                meleeReachTiles: GetWeaponReach(m),
+                meleeLosGeometry: geometry);
 
             if (wantsAttack)
             {
-                // Hit/miss roll for monster→player (W09: includes HandlingDemand + BloodStrengthMultiplier)
-                var handlingDemand = GetWeaponHandlingDemand(m);
-                var monsterHitChance = HitChanceCalculator.Compute(
-                    m.Strength, m.Dexterity, playerDexterity,
-                    m.BloodStrengthMultiplier, handlingDemand,
-                    injuryMods.AccuracyMultiplier, injuryMods.StrengthMultiplier);
-                if (s_combatRng.NextDouble() <= monsterHitChance)
-                    attackers.Add(m);
+                // Hit/miss is resolved in <see cref="Combat.CreatureMeleeCombatService.ResolveMonsterVsPlayer"/>
+                // so misses still produce explicit feedback (sounds, floating text).
+                attackers.Add(m);
             }
         }
 
@@ -630,112 +630,6 @@ public sealed class MonsterService
     {
         if (index >= 0 && index < _droppedItems.Count)
             _droppedItems.RemoveAt(index);
-    }
-
-    /// <summary>
-    /// Tries to hit the nearest alive monster within melee range of the player.
-    /// Returns the monster and pipeline <see cref="CombatHitOutcome.DamageForFeedback"/> (post-armour on a hit), or null if no monster was in range.
-    /// When <see cref="_combatService"/> is available, routes through the full combat pipeline.
-    /// </summary>
-    /// <param name="playerX">Player world X.</param>
-    /// <param name="playerY">Player world Y.</param>
-    /// <param name="playerDepthLevel">Player's current depth level index.</param>
-    /// <param name="damage">Raw damage to apply.</param>
-    /// <param name="meleeRange">Maximum range in tiles for melee attack.</param>
-    /// <summary>Shared RNG for hit/miss rolls.</summary>
-    private static readonly Random s_combatRng = new();
-
-    public (MonsterInstance Monster, double Dealt)? TryAttackNearest(
-        float playerX, float playerY, int playerDepthLevel,
-        double damage, double attackerStrength, double attackerDexterity,
-        double attackerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
-        CombatAttackResult? prebuiltAttack = null, float meleeRange = 2.0f,
-        float attackerInjuryAccuracyMultiplier = 1f,
-        double attackerInjuryStrengthMultiplier = 1.0)
-    {
-        MonsterInstance? best = null;
-        float bestDistSq = meleeRange * meleeRange;
-
-        for (var i = 0; i < _monsters.Count; i++)
-        {
-            var m = _monsters[i];
-            if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel)
-                continue;
-
-            var dx = m.X - playerX;
-            var dy = m.Y - playerY;
-            var distSq = dx * dx + dy * dy;
-
-            if (distSq < bestDistSq)
-            {
-                bestDistSq = distSq;
-                best = m;
-            }
-        }
-
-        if (best is null)
-            return null;
-
-        // Hit/miss roll (W09): includes HandlingDemand, blood, and injury accuracy/strength.
-        var hitChance = HitChanceCalculator.Compute(
-            attackerStrength, attackerDexterity, best.Dexterity,
-            attackerBloodStrengthMul, weaponHandlingDemand,
-            attackerInjuryAccuracyMultiplier, attackerInjuryStrengthMultiplier);
-        if (s_combatRng.NextDouble() > hitChance)
-            return (best, 0.0); // miss -- still return monster for "miss" feedback
-
-        // Full pipeline path
-        if (_combatService is not null)
-        {
-            var speciesDef = _speciesStore.HasSpecies(best.SpeciesId)
-                ? _speciesStore.GetSpecies(best.SpeciesId)
-                : null;
-
-            // Use prebuilt weapon attack or fall back to raw damage
-            var fallbackMass = WeaponImpactFallbacks.MassKgForWeaponType(WeaponType.Blunt);
-            var fallbackVol = WeaponImpactFallbacks.ContactVolumeM3ForWeaponType(WeaponType.Blunt);
-            var attack = prebuiltAttack?.Attack ?? new AttackDefinition
-            {
-                RawDamage = damage,
-                StrikeIntensity = Math.Sqrt(Math.Max(damage, 0.0)) * 1.0 * Math.Max(fallbackMass, 0.25),
-                WeaponSurfaceHardness = 0.0,
-                WeaponType = WeaponType.Blunt,
-                WeaponMass = fallbackMass,
-                WeaponContactVolume = fallbackVol
-            };
-            var target = new CombatTarget { Target = best, Attack = attack };
-            var source = CombatSource.FromCreature(default, "Player");
-            // W12: pass weapon + contact part for post-pipeline durability wear
-            var weaponId = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.WeaponId : null;
-            var contactPart = prebuiltAttack is not null ? (EntityId?)prebuiltAttack.ContactPartId : null;
-            var outcome = _combatService.ResolveCombat(
-                target, source, speciesDef, weaponId, contactPart);
-
-            ApplyInjuryDropEffectsFromHit(outcome, best, best.X, best.Y, best.DepthLevel);
-
-            // Sync State from IsDead — the pipeline sets IsDead on the CreatureEntity
-            // but the monster loop transitions on MonsterState.Dead
-            if (best.IsDead && best.State == MonsterState.Alive)
-                best.State = MonsterState.Dead;
-
-            // Bridge severance to the existing SeveredLimbInfo system for VFX
-            if (outcome.Severance is { } severanceReport)
-            {
-                best.ClearRecentlySeveredParts();
-                var limbInfo = severanceReport.ToSeveredLimbInfo(
-                    outcome.DamageAfterArmour, best.SpeciesId);
-                best.InjectSeveredPart(limbInfo);
-
-                if (severanceReport.CreatedPlacedObject is not null)
-                    PlacedObjectSink?.Add(severanceReport.CreatedPlacedObject);
-            }
-
-            return (best, outcome.DamageForFeedback);
-        }
-
-        // Fallback: old direct path
-        var dealtOld = best.ApplyDamage(damage);
-        return (best, dealtOld);
     }
 
     /// <summary>
@@ -1058,16 +952,6 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Result of a player-initiated melee attack on a monster.
-    /// </summary>
-    public readonly record struct AttackMonsterResult(
-        MonsterInstance Monster,
-        double Dealt,
-        float WorldX,
-        float WorldY,
-        IReadOnlyList<SeveredLimbInfo>? SeveredParts);
-
-    /// <summary>
     /// Result of a player-initiated melee attack on a dead monster (corpse).
     /// </summary>
     public readonly record struct AttackCorpseResult(
@@ -1076,76 +960,6 @@ public sealed class MonsterService
         float WorldX,
         float WorldY,
         bool WasDestroyed);
-
-    /// <summary>
-    /// Attempts a player melee attack against the nearest alive monster.
-    /// Returns a result with hit position for the caller to apply GFX/sound,
-    /// or null if no monster was in range or the attack missed.
-    /// Performs LOS door-block check when <paramref name="doors"/> and
-    /// <paramref name="geometry"/> are provided.
-    /// </summary>
-    /// <param name="prebuiltAttack">
-    /// Optional weapon-derived attack from <see cref="CombatAttackBuilder"/>. When provided,
-    /// replaces the hardcoded AttackDefinition and supplies WeaponType + SurfaceHardness
-    /// from the actual weapon part.
-    /// </param>
-    public AttackMonsterResult? TryPlayerAttackMonster(
-        float playerAbsX, float playerAbsY, long playerAbsZ,
-        int depthLevel, double damage,
-        double playerStrength, double playerDexterity,
-        double playerBloodStrengthMul = 1.0, double weaponHandlingDemand = 0.0,
-        float playerInjuryAccuracyMultiplier = 1f,
-        double playerInjuryStrengthMultiplier = 1.0,
-        CombatAttackResult? prebuiltAttack = null,
-        VoxelGeometryState? geometry = null, DoorManager? doors = null)
-    {
-        if (damage <= 0 && prebuiltAttack is null) return null;
-
-        var meleeRange = prebuiltAttack is not null && prebuiltAttack.DerivedStats.WeaponReachTiles > 0.0
-            ? (float)prebuiltAttack.DerivedStats.WeaponReachTiles
-            : 2.0f;
-
-        var hit = TryAttackNearest(playerAbsX, playerAbsY, depthLevel, damage,
-            playerStrength, playerDexterity, playerBloodStrengthMul, weaponHandlingDemand,
-            prebuiltAttack, meleeRange,
-            playerInjuryAccuracyMultiplier, playerInjuryStrengthMultiplier);
-        if (hit is null) return null;
-
-        var (monster, dealt) = hit.Value;
-
-        if (doors is not null && geometry is not null &&
-            MonsterAI.IsLosBlocked(playerAbsX, playerAbsY, monster.X, monster.Y,
-                geometry, playerAbsZ, doors: doors))
-            return null;
-
-        // Miss: return result with 0 dealt so caller can show "Miss!" text
-        if (dealt <= 0.0)
-            return new AttackMonsterResult(monster, 0.0, monster.X, monster.Y, null);
-
-        monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
-
-        var kbDx = monster.X - playerAbsX;
-        var kbDy = monster.Y - playerAbsY;
-        var kbDist = MathF.Sqrt(kbDx * kbDx + kbDy * kbDy);
-        if (kbDist > 0.01f)
-        {
-            monster.X += kbDx / kbDist * MonsterAI.KnockbackDistance;
-            monster.Y += kbDy / kbDist * MonsterAI.KnockbackDistance;
-        }
-
-        AddHitBurst(monster.X, monster.Y, depthLevel, monster.DungeonIndex,
-            dealt, monster.MaxHealth, monster.Blood.BloodColorPacked);
-
-        // Collect any body parts that were just severed by this hit
-        IReadOnlyList<SeveredLimbInfo>? severed = null;
-        if (monster.RecentlySeveredParts.Count > 0)
-        {
-            severed = new List<SeveredLimbInfo>(monster.RecentlySeveredParts);
-            monster.ClearRecentlySeveredParts();
-        }
-
-        return new AttackMonsterResult(monster, dealt, monster.X, monster.Y, severed);
-    }
 
     /// <summary>
     /// Attempts a player melee attack against the nearest attackable dead monster.
@@ -1351,41 +1165,6 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Computes the attack damage a monster deals based on its equipped weapon (spec 2.15.1).
-    /// Falls back to <see cref="MonsterInstance.BaseDamage"/> if no weapon is equipped or
-    /// <paramref name="combatDamage"/> is null.
-    /// Damage is scaled by <see cref="CreatureEntity.BloodStrengthMultiplier"/> — wounded
-    /// monsters deal less damage proportional to blood loss.
-    /// </summary>
-    public double ComputeAttackDamage(MonsterInstance attacker, MiningDamageService? combatDamage)
-    {
-        var injury = GetCreatureInjuryModifiers(attacker);
-        double raw;
-        if (combatDamage is null || _itemStorage is null)
-        {
-            raw = attacker.BaseDamage * injury.StrengthMultiplier;
-        }
-        else
-        {
-            var weaponId = attacker.MainHandItemId;
-            if (!weaponId.HasValue)
-            {
-                raw = attacker.BaseDamage * injury.StrengthMultiplier;
-            }
-            else
-            {
-                var weapon = _itemStorage.GetItem(weaponId.Value);
-                raw = weapon is not null
-                    ? combatDamage.ComputeSwingDamage(weapon, attacker, injury.StrengthMultiplier)
-                    : attacker.BaseDamage * injury.StrengthMultiplier;
-            }
-        }
-
-        // Scale damage by blood loss — at 50% blood, deal 50% damage
-        return raw * attacker.BloodStrengthMultiplier;
-    }
-
-    /// <summary>
     /// Builds a weapon-based <see cref="CombatAttackResult"/> for a creature using
     /// <see cref="CombatAttackBuilder"/>. Returns null if the creature has no weapon
     /// or the builder is not available.
@@ -1405,7 +1184,7 @@ public sealed class MonsterService
     /// Returns the <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> for the
     /// creature's equipped weapon, or 0.0 if unarmed / services unavailable.
     /// </summary>
-    internal double GetWeaponHandlingDemand(Physical.CreatureEntity creature)
+    public double GetWeaponHandlingDemand(Physical.CreatureEntity creature)
     {
         if (_attackBuilder is null || _itemStorage is null) return 0.0;
         var weaponId = creature.MainHandItemId;
@@ -1418,19 +1197,21 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Returns the weapon reach in tiles for the creature's equipped weapon,
-    /// or the creature's default <see cref="MonsterInstance.AttackRange"/> if unavailable.
+    /// Returns the weapon reach in tiles for the creature's equipped weapon.
+    /// Falls back to <see cref="MonsterInstance.AttackRange"/> for monsters, or <c>2f</c> tiles
+    /// for other creatures (e.g. player) when no weapon or derived reach is unavailable.
     /// </summary>
-    internal float GetWeaponReach(MonsterInstance monster)
+    public float GetWeaponReach(Physical.CreatureEntity creature)
     {
-        if (_attackBuilder is null || _itemStorage is null) return monster.AttackRange;
-        var weaponId = monster.MainHandItemId;
-        if (!weaponId.HasValue) return monster.AttackRange;
+        var fallback = creature is MonsterInstance mi ? mi.AttackRange : 2f;
+        if (_attackBuilder is null || _itemStorage is null) return fallback;
+        var weaponId = creature.MainHandItemId;
+        if (!weaponId.HasValue) return fallback;
         var weapon = _itemStorage.GetItem(weaponId.Value);
-        if (weapon is null) return monster.AttackRange;
-        var derived = _attackBuilder.ComputeDerivedOnly(weapon, monster, _defs);
+        if (weapon is null) return fallback;
+        var derived = _attackBuilder.ComputeDerivedOnly(weapon, creature, _defs);
         var reach = derived?.WeaponReachTiles ?? 0.0;
-        return reach > 0.0 ? (float)reach : monster.AttackRange;
+        return reach > 0.0 ? (float)reach : fallback;
     }
 
     private static BodyPartComponent ResolveBleedSourcePart(
