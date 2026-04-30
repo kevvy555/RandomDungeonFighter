@@ -34,7 +34,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat
         {
             var derived = _derivedStats.ComputeItem(weapon, attacker, defs);
             var contactPartId = _contactSelector.SelectContactPart(weapon, defs, contactRoll);
+            return BuildForResolvedContactPart(weapon, attacker, defs, derived, contactPartId);
+        }
 
+        /// <summary>
+        /// Builds an attack for an explicit contacting part chosen by external collision logic.
+        /// </summary>
+        public CombatAttackResult BuildForContactPart(
+            ItemInstance weapon,
+            ICreatureStats attacker,
+            IDefinitionStore defs,
+            EntityId contactPartId)
+        {
+            var derived = _derivedStats.ComputeItem(weapon, attacker, defs);
+            return BuildForResolvedContactPart(weapon, attacker, defs, derived, contactPartId);
+        }
+
+        private static CombatAttackResult BuildForResolvedContactPart(
+            ItemInstance weapon,
+            ICreatureStats attacker,
+            IDefinitionStore defs,
+            ItemDerivedStats derived,
+            EntityId contactPartId)
+        {
             double rawDamage;
             double surfaceHardness;
             WeaponType weaponType;

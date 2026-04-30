@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -67,11 +69,13 @@ public sealed class PlayerMeleeAttackResult
 {
     public MeleeStrikeOutcomeKind Kind { get; init; }
     public MonsterInstance? Monster { get; init; }
+    public EntityId ContactedWeaponPartId { get; init; }
     public double FeedbackDamage { get; init; }
     public float FeedbackWorldX { get; init; }
     public float FeedbackWorldY { get; init; }
     public CombatHitOutcome? HitOutcome { get; init; }
     public IReadOnlyList<SeveredLimbInfo>? SeveredParts { get; init; }
+    public IReadOnlyList<PlayerMeleeTargetOutcome> TargetOutcomes { get; init; } = Array.Empty<PlayerMeleeTargetOutcome>();
 
     /// <summary>True when a monster was in range and LOS allowed a strike attempt (hit or pre-roll miss).</summary>
     public bool ConsumedSwingAtTarget { get; init; }
@@ -86,7 +90,9 @@ public sealed class MonsterMeleeAttackRequest
 {
     public MonsterInstance Attacker { get; init; } = null!;
     public MeleeSwingType SwingType { get; init; } = MeleeSwingType.Forward;
+    public float AttackerFacingRadians { get; init; } = float.NaN;
     public Character Player { get; init; } = null!;
+    public float DefenderFacingRadians { get; init; } = float.NaN;
     public float PlayerAbsX { get; init; }
     public float PlayerAbsY { get; init; }
     public long PlayerAbsZ { get; init; }
@@ -103,6 +109,7 @@ public sealed class MonsterMeleeAttackResult
 {
     public MeleeStrikeOutcomeKind Kind { get; init; }
     public CombatHitOutcome? HitOutcome { get; init; }
+    public EntityId ContactedWeaponPartId { get; init; }
     public double FeedbackDamage { get; init; }
     public float FeedbackWorldX { get; init; }
     public float FeedbackWorldY { get; init; }
@@ -111,4 +118,19 @@ public sealed class MonsterMeleeAttackResult
     /// <summary>Normalized knockback from attacker toward player, scaled by <see cref="MonsterAI.KnockbackDistance"/>.</summary>
     public float KnockbackDeltaX { get; init; }
     public float KnockbackDeltaY { get; init; }
+}
+
+/// <summary>
+/// Per-defender outcome when a player swing contacts multiple monsters in one resolve step.
+/// </summary>
+public sealed class PlayerMeleeTargetOutcome
+{
+    public MonsterInstance Monster { get; init; } = null!;
+    public MeleeStrikeOutcomeKind Kind { get; init; }
+    public EntityId ContactedWeaponPartId { get; init; }
+    public double FeedbackDamage { get; init; }
+    public float FeedbackWorldX { get; init; }
+    public float FeedbackWorldY { get; init; }
+    public CombatHitOutcome? HitOutcome { get; init; }
+    public IReadOnlyList<SeveredLimbInfo>? SeveredParts { get; init; }
 }

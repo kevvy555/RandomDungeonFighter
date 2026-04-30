@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
@@ -20,7 +21,8 @@ public sealed class WalkClipFactoryTest
         HeadCount = 1,
         HandCount = 2,
         Grip = GripStyle.None,
-        ParticipatingHandSideIndexes = []
+        ParticipatingHandSideIndexes = [],
+        SwingType = MeleeSwingType.Forward
     };
 
     [Test]

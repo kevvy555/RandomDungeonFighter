@@ -13,6 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -21,13 +22,12 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 
-/// <summary>Minimal store for combat stack tests (flesh density only).</summary>
 file sealed class MeleeTestDefinitionStore : IDefinitionStore
 {
     private const double FleshDensity = 985.0;
 
     public DefinitionVersion DefinitionVersion => new("v1.0-test");
-    public HardLimitsDef Limits => throw new NotImplementedException();
+    public HardLimitsDef Limits { get; } = DefaultHardLimits.Create();
 
     public MaterialDef GetMaterial(DefinitionId id) =>
         TryGetMaterial(id, out var mat) ? mat : throw new KeyNotFoundException(id.Value);
@@ -51,6 +51,7 @@ file sealed class MeleeTestDefinitionStore : IDefinitionStore
                     InherentEssence: 0.0));
             return true;
         }
+
         material = default!;
         return false;
     }
@@ -106,7 +107,6 @@ public sealed class CreatureMeleeCombatServiceTest
         var car = new CombatAttackResult(attack, EntityId.New(), derived, EntityId.New());
 
         var scaled = CreatureMeleeCombatService.ScaleWeaponAttackForInjury(car, 0.5);
-
         Assert.That(scaled, Is.Not.Null);
         Assert.That(scaled!.Attack.RawDamage, Is.EqualTo(5.0));
         Assert.That(scaled.Attack.StrikeIntensity, Is.EqualTo(10.0));
@@ -115,7 +115,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolvePlayerVsNearestMonster_unarmed_no_monsters_returns_NoTargetInRange()
     {
-        var (melee, _, _) = CreateMeleeStack();
+        var (melee, _, _, _) = CreateMeleeStack();
         var character = CreateMinimalHumanCharacter();
 
         var r = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
@@ -135,7 +135,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolveMonsterVsPlayer_dungeon_index_mismatch_returns_NoTargetInRange_without_resolving_combat()
     {
-        var (melee, combat, _) = CreateMeleeStack();
+        var (melee, combat, _, storage) = CreateMeleeStack();
         var fired = false;
         combat.CombatResolved += (_, _, _) => fired = true;
 
@@ -145,6 +145,7 @@ public sealed class CreatureMeleeCombatServiceTest
             Name = "Orc",
             SpeciesId = InitialSpeciesData.Human.Id
         };
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 80);
         var player = CreateMinimalHumanCharacter();
 
         var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
@@ -165,7 +166,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolveMonsterVsPlayer_forward_swing_out_of_contact_returns_NoTargetInRange()
     {
-        var (melee, _, _) = CreateMeleeStack();
+        var (melee, _, _, storage) = CreateMeleeStack();
         var attacker = new MonsterInstance
         {
             DungeonIndex = 1,
@@ -176,6 +177,7 @@ public sealed class CreatureMeleeCombatServiceTest
             Name = "Orc",
             SpeciesId = InitialSpeciesData.Human.Id
         };
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 60);
         var player = CreateMinimalHumanCharacter();
         var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
         {
@@ -195,7 +197,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolvePlayerVsNearestMonster_side_swing_without_contact_returns_NoTargetInRange()
     {
-        var (melee, _, monsterService) = CreateMeleeStack();
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
         var target = new MonsterInstance
         {
             State = MonsterState.Alive,
@@ -211,6 +213,9 @@ public sealed class CreatureMeleeCombatServiceTest
         var attacker = CreateMinimalHumanCharacter();
         attacker.X = 0f;
         attacker.Y = 0f;
+        attacker.FacingAngle = 0f;
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 70);
+
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
@@ -226,7 +231,192 @@ public sealed class CreatureMeleeCombatServiceTest
         Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
     }
 
-    private static (CreatureMeleeCombatService Melee, CombatService Combat, MonsterService MonsterService) CreateMeleeStack()
+    [Test]
+    public void ResolvePlayerVsNearestMonster_multi_contact_resolves_all_contacted_monsters()
+    {
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
+        var m1 = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 1.2f,
+            Y = -0.1f,
+            Name = "M1",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        var m2 = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 1.7f,
+            Y = 0.25f,
+            Name = "M2",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        monsterService.LoadMonsters(new[] { m1, m2 });
+
+        var attacker = CreateMinimalHumanCharacter();
+        attacker.X = 0f;
+        attacker.Y = 0f;
+        attacker.FacingAngle = 0f;
+        attacker.Strength = 40;
+        attacker.Dexterity = 35;
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 140, partWidthPx: 40);
+
+        var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+
+        Assert.That(result.TargetOutcomes.Count, Is.EqualTo(2));
+        Assert.That(result.TargetOutcomes.Select(o => o.Monster.Id).Distinct().Count(), Is.EqualTo(2));
+        Assert.That(result.ConsumedSwingAtTarget, Is.True);
+    }
+
+    [Test]
+    public void ResolvePlayerVsNearestMonster_multi_overlap_uses_deterministic_contacted_part()
+    {
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
+        var target = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 1.2f,
+            Y = 0f,
+            Name = "Target",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        monsterService.LoadMonsters(new[] { target });
+
+        var attacker = CreateMinimalHumanCharacter();
+        attacker.FacingAngle = 0f;
+
+        var partA = new EntityId(Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        var partB = new EntityId(Guid.Parse("00000000-0000-0000-0000-000000000002"));
+        EquipWeaponWithParts(attacker, storage, new[]
+        {
+            (partA, 35.0, 60.0, 0.0, 60.0),
+            (partB, 35.0, 60.0, 0.0, 60.0)
+        });
+
+        var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+
+        Assert.That(result.TargetOutcomes.Count, Is.EqualTo(1));
+        Assert.That(result.TargetOutcomes[0].ContactedWeaponPartId, Is.EqualTo(partA));
+    }
+
+    [Test]
+    public void RefreshPlayerMeleeHitboxDebugPreview_moves_hitboxes_when_attacker_position_changes()
+    {
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
+        monsterService.LoadMonsters(Array.Empty<MonsterInstance>());
+        var attacker = CreateMinimalHumanCharacter();
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 80);
+
+        melee.RefreshPlayerMeleeHitboxDebugPreview(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+        var snap0 = melee.LastMeleeHitboxDebugSnapshot;
+        Assert.That(snap0, Is.Not.Null);
+        Assert.That(snap0!.WeaponPartHitboxes.Count, Is.GreaterThan(0));
+        var cx0 = snap0.WeaponPartHitboxes[0].CenterX;
+
+        melee.RefreshPlayerMeleeHitboxDebugPreview(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 3f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+        var cx1 = melee.LastMeleeHitboxDebugSnapshot!.WeaponPartHitboxes[0].CenterX;
+        Assert.That(cx1, Is.EqualTo(cx0 + 3f).Within(0.001f));
+
+        melee.ClearMeleeHitboxDebugSnapshot();
+        Assert.That(melee.LastMeleeHitboxDebugSnapshot, Is.Null);
+    }
+
+    [Test]
+    public void ResolvePlayerVsNearestMonster_weapon_size_changes_contact_reach()
+    {
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
+        var target = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 1.6f,
+            Y = 0f,
+            Name = "Target",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        monsterService.LoadMonsters(new[] { target });
+
+        var attacker = CreateMinimalHumanCharacter();
+        attacker.FacingAngle = 0f;
+
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 20);
+        var shortResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+        Assert.That(shortResult.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
+
+        EquipSimpleWeapon(attacker, storage, partHeightPx: 180);
+        var longResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+
+        Assert.That(longResult.TargetOutcomes.Count, Is.EqualTo(1));
+    }
+
+    private static (CreatureMeleeCombatService Melee, CombatService Combat, MonsterService MonsterService, ItemStorageService Storage) CreateMeleeStack()
     {
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
@@ -247,13 +437,22 @@ public sealed class CreatureMeleeCombatServiceTest
         IInjuryEffectDefinitionService injuryDefs = new InjuryEffectDefinitionService(injuryDefPath);
         var speciesDataPath = Path.Combine(AppContext.BaseDirectory, "Data", "species");
         var speciesDefService = new SpeciesDefinitionService(speciesStore, speciesDataPath);
+        var attackBuilder = new CombatAttackBuilder(new CombatContactPartSelector(), new DerivedStatsService(materials));
         var pipeline = new DamagePipelineService(
             hitLocation, wound, injuryEffect, injuryDefs, critical, speciesDefService, damageReportPool, storage);
         var combat = new CombatService(pipeline, outcomeProcessor,
             durabilityService: durability, defs: defs, itemStorage: storage);
-        var monsterService = new MonsterService(speciesStore, defs, seed: 1, storage, equip);
+        var monsterService = new MonsterService(
+            speciesStore,
+            defs,
+            seed: 1,
+            storage,
+            equip,
+            attackBuilder: attackBuilder,
+            injuryEffectService: injuryEffect,
+            injuryDefService: injuryDefs);
         var melee = new CreatureMeleeCombatService(combat, monsterService, speciesStore, new Random(12345));
-        return (melee, combat, monsterService);
+        return (melee, combat, monsterService, storage);
     }
 
     private static Character CreateMinimalHumanCharacter()
@@ -276,5 +475,62 @@ public sealed class CreatureMeleeCombatServiceTest
         };
         character.SetBodyParts(new[] { torso });
         return character;
+    }
+
+    private static void EquipSimpleWeapon(CreatureEntity creature, ItemStorageService storage, double partHeightPx, double partWidthPx = 30.0)
+    {
+        var partId = EntityId.New();
+        EquipWeaponWithParts(creature, storage, new[] { (partId, partWidthPx, partHeightPx, 0.0, partHeightPx * 0.5) });
+    }
+
+    private static void EquipWeaponWithParts(
+        CreatureEntity creature,
+        ItemStorageService storage,
+        IReadOnlyList<(EntityId PartId, double WidthPx, double HeightPx, double XOffsetPx, double YOffsetPx)> parts)
+    {
+        var itemId = EntityId.New();
+        var root = parts[0].PartId;
+        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, root)
+        {
+            Name = "TestWeapon"
+        };
+
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var p = parts[i];
+            item.Parts[p.PartId] = new ItemPartComponent(
+                p.PartId,
+                new DefinitionId($"part_{i}"),
+                new DefinitionId("mat_flesh"),
+                mq: 100,
+                aq: 100,
+                transform: new Transform3D(p.XOffsetPx, p.YOffsetPx, 0, 0, 1, 1, 1),
+                durability: new DurabilityState(1.0),
+                instability: new InstabilityState(0),
+                width: p.WidthPx,
+                height: p.HeightPx,
+                depth: 12.0,
+                densityResolver: _ => 1000.0);
+        }
+
+        storage.StoreItem(item);
+        creature.AddOwnedItem(item.ItemId);
+        if (creature.MainHandItemId.HasValue)
+            creature.TryReleaseItem(creature.MainHandItemId.Value);
+        if (!creature.TryHoldItem(item.ItemId))
+        {
+            var bodyParts = creature.BodyParts.ToList();
+            bodyParts.Add(new BodyPartComponent(
+                EntityId.New(),
+                new DefinitionId("mat_flesh"),
+                BodyPartType.Hand,
+                width: 0.4,
+                height: 0.7,
+                depth: 0.4,
+                _ => 50.0));
+            creature.SetBodyParts(bodyParts);
+            if (!creature.TryHoldItem(item.ItemId))
+                throw new InvalidOperationException("Failed to equip test weapon to creature hand.");
+        }
     }
 }

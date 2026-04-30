@@ -1,23 +1,17 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
-using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
-/// <summary>
-/// Shared creature-vs-creature melee orchestration: range, dungeon index, LOS, hit chance,
-/// <see cref="CombatService.ResolveCombat"/>, knockback (monster defender), injury drops, and
-/// severance bridges for presentation.
-/// </summary>
 public sealed class CreatureMeleeCombatService
 {
     private static readonly Random s_sharedRng = new();
@@ -26,6 +20,8 @@ public sealed class CreatureMeleeCombatService
     private readonly MonsterService _monsterService;
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly Random _rng;
+
+    public MeleeHitboxDebugSnapshot? LastMeleeHitboxDebugSnapshot { get; private set; }
 
     public CreatureMeleeCombatService(
         CombatService combatService,
@@ -39,9 +35,19 @@ public sealed class CreatureMeleeCombatService
         _rng = rng ?? s_sharedRng;
     }
 
+    /// <summary>Clears the last melee hitbox debug snapshot (e.g. when collision overlay is off).</summary>
+    public void ClearMeleeHitboxDebugSnapshot() => LastMeleeHitboxDebugSnapshot = null;
+
     /// <summary>
-    /// Scales weapon-derived raw damage and strike intensity by injury strength multiplier.
+    /// Recomputes <see cref="LastMeleeHitboxDebugSnapshot"/> from the current request pose without
+    /// resolving combat. Intended for debug overlay while the player swing animation is active.
     /// </summary>
+    public void RefreshPlayerMeleeHitboxDebugPreview(PlayerMeleeAttackRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        UpdatePlayerMeleeHitboxDebugSnapshot(request, CollectPlayerCandidates(request));
+    }
+
     public static CombatAttackResult? ScaleWeaponAttackForInjury(CombatAttackResult? weaponAttack, double strengthMul)
     {
         if (weaponAttack is null || strengthMul == 1.0)
@@ -59,13 +65,13 @@ public sealed class CreatureMeleeCombatService
         return weaponAttack with { Attack = scaledAttack };
     }
 
-    /// <summary>
-    /// Player attacks the nearest valid monster (depth + optional dungeon index, LOS, then hit roll).
-    /// </summary>
     public PlayerMeleeAttackResult ResolvePlayerVsNearestMonster(PlayerMeleeAttackRequest request)
     {
         var attacker = request.Attacker;
-        if (!TryFindContactedMonster(request, out var contactedMonster))
+        var candidates = CollectPlayerCandidates(request);
+        UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates);
+
+        if (candidates.Count == 0)
         {
             return new PlayerMeleeAttackResult
             {
@@ -74,65 +80,134 @@ public sealed class CreatureMeleeCombatService
             };
         }
 
-        if (IsMeleeLineOfSightBlocked(
-                request.PlayerAbsX, request.PlayerAbsY, contactedMonster.X, contactedMonster.Y,
-                request.Geometry, request.PlayerAbsZ, request.Doors))
+        var weapon = GetRequiredWeapon(attacker);
+        var hitboxes = BuildWeaponHitboxes(
+            attacker,
+            weapon,
+            request.PlayerAbsX,
+            request.PlayerAbsY,
+            request.AttackerFacingRadians,
+            request.SwingType);
+
+        var contacts = new List<ContactedMonster>(candidates.Count);
+        foreach (var monster in candidates)
+        {
+            var body = BuildCreatureBodyHitbox(monster, monster.X, monster.Y, monster.FacingAngle);
+            var contactedPart = TrySelectContactedWeaponPart(hitboxes, body);
+            if (contactedPart.HasValue)
+                contacts.Add(new ContactedMonster(monster, contactedPart.Value));
+        }
+
+        if (contacts.Count == 0)
         {
             return new PlayerMeleeAttackResult
             {
-                Kind = MeleeStrikeOutcomeKind.LineOfSightBlocked,
-                Monster = contactedMonster,
-                FeedbackWorldX = contactedMonster.X,
-                FeedbackWorldY = contactedMonster.Y,
+                Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
                 ConsumedSwingAtTarget = false
             };
         }
 
+        contacts.Sort((a, b) => CompareDefenderOrder(
+            request.PlayerAbsX,
+            request.PlayerAbsY,
+            a.Monster.Id,
+            a.Monster.X,
+            a.Monster.Y,
+            b.Monster.Id,
+            b.Monster.X,
+            b.Monster.Y));
+
         var injuryMods = _monsterService.GetCombatInjuryModifiers(attacker);
-        if (!RollMeleeHitSucceeded(attacker, contactedMonster, injuryMods))
+        var outcomes = new List<PlayerMeleeTargetOutcome>(contacts.Count);
+        var consumedSwing = false;
+
+        foreach (var contact in contacts)
         {
-            return new PlayerMeleeAttackResult
+            var monster = contact.Monster;
+            if (IsMeleeLineOfSightBlocked(
+                    request.PlayerAbsX,
+                    request.PlayerAbsY,
+                    monster.X,
+                    monster.Y,
+                    request.Geometry,
+                    request.PlayerAbsZ,
+                    request.Doors))
             {
-                Kind = MeleeStrikeOutcomeKind.PreRollMiss,
-                Monster = contactedMonster,
-                FeedbackWorldX = contactedMonster.X,
-                FeedbackWorldY = contactedMonster.Y,
-                ConsumedSwingAtTarget = true
-            };
+                outcomes.Add(new PlayerMeleeTargetOutcome
+                {
+                    Monster = monster,
+                    ContactedWeaponPartId = contact.ContactedWeaponPartId,
+                    Kind = MeleeStrikeOutcomeKind.LineOfSightBlocked,
+                    FeedbackWorldX = monster.X,
+                    FeedbackWorldY = monster.Y
+                });
+                continue;
+            }
+
+            consumedSwing = true;
+
+            if (!RollMeleeHitSucceeded(attacker, monster, injuryMods))
+            {
+                outcomes.Add(new PlayerMeleeTargetOutcome
+                {
+                    Monster = monster,
+                    ContactedWeaponPartId = contact.ContactedWeaponPartId,
+                    Kind = MeleeStrikeOutcomeKind.PreRollMiss,
+                    FeedbackWorldX = monster.X,
+                    FeedbackWorldY = monster.Y
+                });
+                continue;
+            }
+
+            var scaledAttack = BuildAndScaleAttack(attacker, injuryMods, contact.ContactedWeaponPartId);
+            var hitOutcome = ExecuteMeleeCombatPipeline(attacker, monster, scaledAttack);
+            var postPipeline = ApplyPostPipelineEffects(
+                attacker,
+                monster,
+                hitOutcome,
+                monster.X,
+                monster.Y,
+                monster.DepthLevel,
+                monster.DungeonIndex,
+                request.PlayerAbsX,
+                request.PlayerAbsY);
+
+            if (postPipeline.ApplyKnockback)
+            {
+                monster.AttackCooldownRemaining = MathF.Max(monster.AttackCooldownRemaining, 0.15f);
+                monster.X += postPipeline.KnockbackDeltaX;
+                monster.Y += postPipeline.KnockbackDeltaY;
+            }
+
+            outcomes.Add(new PlayerMeleeTargetOutcome
+            {
+                Monster = monster,
+                ContactedWeaponPartId = contact.ContactedWeaponPartId,
+                Kind = postPipeline.Kind,
+                FeedbackDamage = postPipeline.FeedbackDamage,
+                FeedbackWorldX = monster.X,
+                FeedbackWorldY = monster.Y,
+                HitOutcome = hitOutcome,
+                SeveredParts = postPipeline.SeveredParts
+            });
         }
 
-        var (scaledAttack, _) = BuildAndScaleAttack(attacker, injuryMods);
-
-        var outcome = ExecuteMeleeCombatPipeline(attacker, contactedMonster, scaledAttack);
-
-        var postPipeline = ApplyPostPipelineEffects(
-            attacker, contactedMonster, outcome,
-            contactedMonster.X, contactedMonster.Y, contactedMonster.DepthLevel, contactedMonster.DungeonIndex,
-            request.PlayerAbsX, request.PlayerAbsY);
-
-        if (postPipeline.ApplyKnockback)
-        {
-            contactedMonster.AttackCooldownRemaining = MathF.Max(contactedMonster.AttackCooldownRemaining, 0.15f);
-            contactedMonster.X += postPipeline.KnockbackDeltaX;
-            contactedMonster.Y += postPipeline.KnockbackDeltaY;
-        }
-
+        var primary = outcomes.Count > 0 ? outcomes[0] : null;
         return new PlayerMeleeAttackResult
         {
-            Kind = postPipeline.Kind,
-            Monster = contactedMonster,
-            FeedbackDamage = postPipeline.FeedbackDamage,
-            FeedbackWorldX = contactedMonster.X,
-            FeedbackWorldY = contactedMonster.Y,
-            HitOutcome = outcome,
-            SeveredParts = postPipeline.SeveredParts,
-            ConsumedSwingAtTarget = true
+            Kind = primary?.Kind ?? MeleeStrikeOutcomeKind.NoTargetInRange,
+            Monster = primary?.Monster,
+            ContactedWeaponPartId = primary?.ContactedWeaponPartId ?? default,
+            FeedbackDamage = primary?.FeedbackDamage ?? 0.0,
+            FeedbackWorldX = primary?.FeedbackWorldX ?? 0f,
+            FeedbackWorldY = primary?.FeedbackWorldY ?? 0f,
+            HitOutcome = primary?.HitOutcome,
+            SeveredParts = primary?.SeveredParts,
+            TargetOutcomes = outcomes,
+            ConsumedSwingAtTarget = consumedSwing
         };
     }
 
-    /// <summary>
-    /// One monster melee attempt vs the player (LOS, hit roll, pipeline, knockback intent).
-    /// </summary>
     public MonsterMeleeAttackResult ResolveMonsterVsPlayer(MonsterMeleeAttackRequest request)
     {
         var attacker = request.Attacker;
@@ -140,17 +215,30 @@ public sealed class CreatureMeleeCombatService
 
         if (request.PlayerDungeonIndex >= 0 && attacker.DungeonIndex != request.PlayerDungeonIndex)
         {
+            LastMeleeHitboxDebugSnapshot = BuildSnapshot(
+                request.DepthLevel,
+                request.PlayerDungeonIndex,
+                Array.Empty<MeleeWeaponPartHitbox>(),
+                Array.Empty<MeleeBodyHitbox>(),
+                Array.Empty<EntityId>());
             return new MonsterMeleeAttackResult { Kind = MeleeStrikeOutcomeKind.NoTargetInRange };
         }
 
-        if (!SwingContactsTarget(
-                attackerX: attacker.X,
-                attackerY: attacker.Y,
-                attackerFacingRadians: attacker.FacingAngle,
-                defenderX: request.PlayerAbsX,
-                defenderY: request.PlayerAbsY,
-                weaponReachTiles: _monsterService.GetWeaponReach(attacker),
-                swingType: request.SwingType))
+        var attackerFacing = float.IsNaN(request.AttackerFacingRadians) ? attacker.FacingAngle : request.AttackerFacingRadians;
+        var defenderFacing = float.IsNaN(request.DefenderFacingRadians) ? player.FacingAngle : request.DefenderFacingRadians;
+
+        var weapon = GetRequiredWeapon(attacker);
+        var hitboxes = BuildWeaponHitboxes(attacker, weapon, attacker.X, attacker.Y, attackerFacing, request.SwingType);
+        var body = BuildCreatureBodyHitbox(player, request.PlayerAbsX, request.PlayerAbsY, defenderFacing);
+        var contactedPart = TrySelectContactedWeaponPart(hitboxes, body);
+        LastMeleeHitboxDebugSnapshot = BuildSnapshot(
+            request.DepthLevel,
+            request.PlayerDungeonIndex,
+            hitboxes,
+            new[] { body },
+            contactedPart.HasValue ? new[] { player.Id } : Array.Empty<EntityId>());
+
+        if (!contactedPart.HasValue)
         {
             return new MonsterMeleeAttackResult
             {
@@ -167,6 +255,7 @@ public sealed class CreatureMeleeCombatService
             return new MonsterMeleeAttackResult
             {
                 Kind = MeleeStrikeOutcomeKind.LineOfSightBlocked,
+                ContactedWeaponPartId = contactedPart.Value,
                 FeedbackWorldX = request.PlayerAbsX,
                 FeedbackWorldY = request.PlayerAbsY
             };
@@ -178,12 +267,13 @@ public sealed class CreatureMeleeCombatService
             return new MonsterMeleeAttackResult
             {
                 Kind = MeleeStrikeOutcomeKind.PreRollMiss,
+                ContactedWeaponPartId = contactedPart.Value,
                 FeedbackWorldX = request.PlayerAbsX,
                 FeedbackWorldY = request.PlayerAbsY
             };
         }
 
-        var (scaledAttack, _) = BuildAndScaleAttack(attacker, injuryMods);
+        var scaledAttack = BuildAndScaleAttack(attacker, injuryMods, contactedPart.Value);
 
         var hitOutcome = ExecuteMeleeCombatPipeline(attacker, player, scaledAttack);
 
@@ -195,6 +285,7 @@ public sealed class CreatureMeleeCombatService
         return new MonsterMeleeAttackResult
         {
             Kind = postPipeline.Kind,
+            ContactedWeaponPartId = contactedPart.Value,
             HitOutcome = hitOutcome,
             FeedbackDamage = postPipeline.FeedbackDamage,
             FeedbackWorldX = request.PlayerAbsX,
@@ -205,28 +296,161 @@ public sealed class CreatureMeleeCombatService
         };
     }
 
-    /// <summary>
-    /// Builds the attack from the wielded weapon and scales it by <paramref name="injuryMods"/> strength.
-    /// Pass the same <paramref name="injuryMods"/> instance used for the pre-pipeline hit roll.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">No weapon or attack profile (BuildCreatureAttack returned null).</exception>
-    private (CombatAttackResult scaledAttack, StatModifierSet injuryMods) BuildAndScaleAttack(
-        CreatureEntity attacker,
-        StatModifierSet injuryMods)
+    private List<MonsterInstance> CollectPlayerCandidates(PlayerMeleeAttackRequest request)
     {
-        var built = _monsterService.BuildCreatureAttack(attacker)
-            ?? throw new InvalidOperationException(
-                $"Creature '{attacker.Name}' (Id={attacker.Id}) has no weapon or attack profile. " +
-                "BuildCreatureAttack returned null — ensure the creature has a valid equipped weapon.");
-        var scaled = ScaleWeaponAttackForInjury(built, injuryMods.StrengthMultiplier)
-            ?? throw new InvalidOperationException(
-                $"Creature '{attacker.Name}' (Id={attacker.Id}) produced a null scaled attack after injury scaling.");
-        return (scaled, injuryMods);
+        var candidates = new List<MonsterInstance>();
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.State != MonsterState.Alive || m.DepthLevel != request.DepthLevel)
+                continue;
+            if (request.PlayerDungeonIndex >= 0 && m.DungeonIndex != request.PlayerDungeonIndex)
+                continue;
+            candidates.Add(m);
+        }
+        return candidates;
     }
 
     /// <summary>
-    /// True when terrain or doors block a straight line from attacker to defender at the given Z slice.
+    /// Updates <see cref="LastMeleeHitboxDebugSnapshot"/> from live monster positions and optional
+    /// equipped weapon geometry (no LOS or combat rolls).
     /// </summary>
+    private void UpdatePlayerMeleeHitboxDebugSnapshot(PlayerMeleeAttackRequest request, List<MonsterInstance> candidates)
+    {
+        var attacker = request.Attacker;
+        var weapon = _monsterService.GetEquippedWeapon(attacker);
+        IReadOnlyList<MeleeWeaponPartHitbox> hitboxes;
+        if (weapon is null)
+            hitboxes = Array.Empty<MeleeWeaponPartHitbox>();
+        else
+            hitboxes = BuildWeaponHitboxes(
+                attacker,
+                weapon,
+                request.PlayerAbsX,
+                request.PlayerAbsY,
+                request.AttackerFacingRadians,
+                request.SwingType);
+
+        var bodyBoxes = new List<MeleeBodyHitbox>(candidates.Count);
+        var contactedIds = new List<EntityId>();
+        foreach (var monster in candidates)
+        {
+            var body = BuildCreatureBodyHitbox(monster, monster.X, monster.Y, monster.FacingAngle);
+            bodyBoxes.Add(body);
+            if (hitboxes.Count > 0 && TrySelectContactedWeaponPart(hitboxes, body).HasValue)
+                contactedIds.Add(monster.Id);
+        }
+
+        LastMeleeHitboxDebugSnapshot = BuildSnapshot(
+            request.DepthLevel,
+            request.PlayerDungeonIndex,
+            hitboxes,
+            bodyBoxes,
+            contactedIds);
+    }
+
+    private ItemInstance GetRequiredWeapon(CreatureEntity attacker)
+    {
+        return _monsterService.GetEquippedWeapon(attacker)
+            ?? throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) has no equipped weapon in ItemStorage.");
+    }
+
+    private IReadOnlyList<MeleeWeaponPartHitbox> BuildWeaponHitboxes(
+        CreatureEntity attacker,
+        ItemInstance weapon,
+        float attackerX,
+        float attackerY,
+        float attackerFacingRadians,
+        MeleeSwingType swingType)
+    {
+        var reach = _monsterService.GetWeaponReach(attacker);
+        if (reach <= 0f)
+            throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) produced invalid weapon reach '{reach}'.");
+        return WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon,
+            attackerX,
+            attackerY,
+            attackerFacingRadians,
+            reach,
+            swingType);
+    }
+
+    private static MeleeBodyHitbox BuildCreatureBodyHitbox(CreatureEntity creature, float centerX, float centerY, float facingRadians)
+    {
+        var (halfW, halfD) = TorsoCollisionBounds.GetHalfExtentsOrFallback(creature);
+        return new MeleeBodyHitbox(creature.Id, centerX, centerY, halfW, halfD, facingRadians);
+    }
+
+    private static EntityId? TrySelectContactedWeaponPart(IReadOnlyList<MeleeWeaponPartHitbox> weaponHitboxes, MeleeBodyHitbox defenderBody)
+    {
+        EntityId? bestPart = null;
+        var bestImpact = float.MinValue;
+        var bestDistSq = float.MaxValue;
+        for (var i = 0; i < weaponHitboxes.Count; i++)
+        {
+            var part = weaponHitboxes[i];
+            if (!ObbCollision2D.Intersects(
+                    part.CenterX,
+                    part.CenterY,
+                    part.HalfWidth,
+                    part.HalfDepth,
+                    part.RotationRadians,
+                    defenderBody.CenterX,
+                    defenderBody.CenterY,
+                    defenderBody.HalfWidth,
+                    defenderBody.HalfDepth,
+                    defenderBody.RotationRadians))
+                continue;
+
+            var dx = defenderBody.CenterX - part.CenterX;
+            var dy = defenderBody.CenterY - part.CenterY;
+            var distSq = dx * dx + dy * dy;
+
+            if (part.ImpactScore > bestImpact ||
+                (MathF.Abs(part.ImpactScore - bestImpact) < 0.0001f && distSq < bestDistSq) ||
+                (MathF.Abs(part.ImpactScore - bestImpact) < 0.0001f &&
+                 MathF.Abs(distSq - bestDistSq) < 0.0001f &&
+                 (!bestPart.HasValue || part.PartId.Value.CompareTo(bestPart.Value.Value) < 0)))
+            {
+                bestPart = part.PartId;
+                bestImpact = part.ImpactScore;
+                bestDistSq = distSq;
+            }
+        }
+
+        return bestPart;
+    }
+
+    private static int CompareDefenderOrder(
+        float attackerX,
+        float attackerY,
+        EntityId aId,
+        float ax,
+        float ay,
+        EntityId bId,
+        float bx,
+        float by)
+    {
+        var adx = ax - attackerX;
+        var ady = ay - attackerY;
+        var bdx = bx - attackerX;
+        var bdy = by - attackerY;
+        var aDistSq = adx * adx + ady * ady;
+        var bDistSq = bdx * bdx + bdy * bdy;
+        var cmp = aDistSq.CompareTo(bDistSq);
+        if (cmp != 0)
+            return cmp;
+        return aId.Value.CompareTo(bId.Value);
+    }
+
+    private CombatAttackResult BuildAndScaleAttack(CreatureEntity attacker, StatModifierSet injuryMods, EntityId contactedPartId)
+    {
+        var built = _monsterService.BuildCreatureAttackForContactPart(attacker, contactedPartId)
+            ?? throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) has no valid attack for contacted part '{contactedPartId}'.");
+        var scaled = ScaleWeaponAttackForInjury(built, injuryMods.StrengthMultiplier)
+            ?? throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) produced a null scaled attack after injury scaling.");
+        return scaled;
+    }
+
     private static bool IsMeleeLineOfSightBlocked(
         float attackerX,
         float attackerY,
@@ -238,18 +462,10 @@ public sealed class CreatureMeleeCombatService
     {
         if (geometry is null)
             return false;
-        return MonsterAI.IsLosBlocked(
-            attackerX, attackerY, defenderX, defenderY,
-            geometry, attackerAbsZ, doors: doors);
+        return MonsterAI.IsLosBlocked(attackerX, attackerY, defenderX, defenderY, geometry, attackerAbsZ, doors: doors);
     }
 
-    /// <summary>
-    /// Pre-pipeline hit chance roll (W09).
-    /// </summary>
-    private bool RollMeleeHitSucceeded(
-        CreatureEntity attacker,
-        CreatureEntity defender,
-        StatModifierSet injuryMods)
+    private bool RollMeleeHitSucceeded(CreatureEntity attacker, CreatureEntity defender, StatModifierSet injuryMods)
     {
         var handlingDemand = _monsterService.GetWeaponHandlingDemand(attacker);
         var hitChance = HitChanceCalculator.Compute(
@@ -263,13 +479,7 @@ public sealed class CreatureMeleeCombatService
         return !(_rng.NextDouble() > hitChance);
     }
 
-    /// <summary>
-    /// Runs <see cref="CombatService.ResolveCombat"/> for a scaled weapon attack.
-    /// </summary>
-    private CombatHitOutcome ExecuteMeleeCombatPipeline(
-        CreatureEntity attacker,
-        CreatureEntity defender,
-        CombatAttackResult scaledAttack)
+    private CombatHitOutcome ExecuteMeleeCombatPipeline(CreatureEntity attacker, CreatureEntity defender, CombatAttackResult scaledAttack)
     {
         var speciesDef = ResolveDefenderSpecies(defender);
         var target = new CombatTarget { Target = defender, Attack = scaledAttack.Attack };
@@ -286,18 +496,19 @@ public sealed class CreatureMeleeCombatService
     {
         if (string.IsNullOrEmpty(defender.SpeciesId))
             return null;
-        return _speciesStore.HasSpecies(defender.SpeciesId)
-            ? _speciesStore.GetSpecies(defender.SpeciesId)
-            : null;
+        return _speciesStore.HasSpecies(defender.SpeciesId) ? _speciesStore.GetSpecies(defender.SpeciesId) : null;
     }
 
     private PostPipelineResult ApplyPostPipelineEffects(
         CreatureEntity attacker,
         CreatureEntity defender,
         CombatHitOutcome outcome,
-        float defenderWorldX, float defenderWorldY,
-        int depthLevel, int dungeonIndex,
-        float attackerX, float attackerY)
+        float defenderWorldX,
+        float defenderWorldY,
+        int depthLevel,
+        int dungeonIndex,
+        float attackerX,
+        float attackerY)
     {
         _monsterService.ApplyInjuryDropEffectsFromHit(outcome, defender, defenderWorldX, defenderWorldY, depthLevel);
 
@@ -352,78 +563,6 @@ public sealed class CreatureMeleeCombatService
         };
     }
 
-    private bool TryFindContactedMonster(PlayerMeleeAttackRequest request, out MonsterInstance contactedMonster)
-    {
-        contactedMonster = null!;
-        var bestDistSq = float.MaxValue;
-        var weaponReach = _monsterService.GetWeaponReach(request.Attacker);
-
-        foreach (var m in _monsterService.Monsters)
-        {
-            if (m.State != MonsterState.Alive || m.DepthLevel != request.DepthLevel)
-                continue;
-            if (request.PlayerDungeonIndex >= 0 && m.DungeonIndex != request.PlayerDungeonIndex)
-                continue;
-            if (!SwingContactsTarget(
-                    attackerX: request.PlayerAbsX,
-                    attackerY: request.PlayerAbsY,
-                    attackerFacingRadians: request.AttackerFacingRadians,
-                    defenderX: m.X,
-                    defenderY: m.Y,
-                    weaponReachTiles: weaponReach,
-                    swingType: request.SwingType))
-            {
-                continue;
-            }
-
-            var dx = m.X - request.PlayerAbsX;
-            var dy = m.Y - request.PlayerAbsY;
-            var distSq = dx * dx + dy * dy;
-            if (distSq < bestDistSq)
-            {
-                bestDistSq = distSq;
-                contactedMonster = m;
-            }
-        }
-
-        return bestDistSq < float.MaxValue;
-    }
-
-    private static bool SwingContactsTarget(
-        float attackerX,
-        float attackerY,
-        float attackerFacingRadians,
-        float defenderX,
-        float defenderY,
-        float weaponReachTiles,
-        MeleeSwingType swingType)
-    {
-        var spec = MeleeSwingModel.GetSpec(swingType);
-        var maxReach = MathF.Max(0.01f, weaponReachTiles * (float)spec.ReachMultiplier);
-        var dx = defenderX - attackerX;
-        var dy = defenderY - attackerY;
-        var distSq = dx * dx + dy * dy;
-        var minReach = spec.MinDistanceTiles;
-        if (distSq > maxReach * maxReach || distSq < minReach * minReach)
-            return false;
-
-        var dist = MathF.Sqrt(distSq);
-        if (dist <= 0.0001f)
-            return true;
-
-        var nx = dx / dist;
-        var ny = dy / dist;
-        var fx = MathF.Cos(attackerFacingRadians);
-        var fy = MathF.Sin(attackerFacingRadians);
-        var dot = Math.Clamp(nx * fx + ny * fy, -1f, 1f);
-        var halfAngleCos = MathF.Cos(MathF.PI / 180f * spec.HalfAngleDegrees);
-        if (dot < halfAngleCos)
-            return false;
-
-        var perp = MathF.Abs(nx * (-fy) + ny * fx) * dist;
-        return perp <= spec.ThicknessTiles;
-    }
-
     private void BridgeSeveranceForDefender(CreatureEntity defender, CombatHitOutcome outcome)
     {
         if (outcome.Severance is not { } severanceReport)
@@ -455,6 +594,25 @@ public sealed class CreatureMeleeCombatService
 
         return MeleeStrikeOutcomeKind.StrikeResolvedNoContact;
     }
+
+    private static MeleeHitboxDebugSnapshot BuildSnapshot(
+        int depthLevel,
+        int dungeonIndex,
+        IReadOnlyList<MeleeWeaponPartHitbox> weaponHitboxes,
+        IReadOnlyList<MeleeBodyHitbox> defenderHitboxes,
+        IReadOnlyList<EntityId> contactedDefenders)
+    {
+        return new MeleeHitboxDebugSnapshot
+        {
+            DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
+            WeaponPartHitboxes = weaponHitboxes,
+            DefenderBodyHitboxes = defenderHitboxes,
+            ContactedDefenderIds = contactedDefenders
+        };
+    }
+
+    private readonly record struct ContactedMonster(MonsterInstance Monster, EntityId ContactedWeaponPartId);
 
     private struct PostPipelineResult
     {

@@ -1181,6 +1181,34 @@ public sealed class MonsterService
     }
 
     /// <summary>
+    /// Builds a weapon-based attack using an explicit contacting weapon part selected by
+    /// external hitbox overlap resolution. Returns null if the creature has no equipped weapon
+    /// or attack builder dependencies are unavailable.
+    /// </summary>
+    public CombatAttackResult? BuildCreatureAttackForContactPart(Physical.CreatureEntity creature, EntityId contactPartId)
+    {
+        if (_attackBuilder is null || _itemStorage is null) return null;
+        var weaponId = creature.MainHandItemId;
+        if (!weaponId.HasValue) return null;
+        var weapon = _itemStorage.GetItem(weaponId.Value);
+        if (weapon is null) return null;
+        return _attackBuilder.BuildForContactPart(weapon, creature, _defs, contactPartId);
+    }
+
+    /// <summary>
+    /// Returns the currently equipped main-hand weapon item, or null when unavailable.
+    /// </summary>
+    public Items.Instances.ItemInstance? GetEquippedWeapon(Physical.CreatureEntity creature)
+    {
+        if (_itemStorage is null)
+            return null;
+        var weaponId = creature.MainHandItemId;
+        if (!weaponId.HasValue)
+            return null;
+        return _itemStorage.GetItem(weaponId.Value);
+    }
+
+    /// <summary>
     /// Returns the <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> for the
     /// creature's equipped weapon, or 0.0 if unarmed / services unavailable.
     /// </summary>

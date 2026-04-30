@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
@@ -25,6 +26,7 @@ internal sealed class DebugOverlayRenderer
     private readonly GameSessionController _sessionController;
     private readonly Func<SegmentWorld> _getWorld;
     private readonly MonsterService? _monsterService;
+    private readonly CreatureMeleeCombatService? _creatureMeleeCombat;
     private readonly MaterialColorLookup? _materialColors;
 
     // Delegate so the scene's GetDoorHingeScreen stays in the scene
@@ -37,6 +39,7 @@ internal sealed class DebugOverlayRenderer
         GameSessionController sessionController,
         Func<SegmentWorld> getWorld,
         MonsterService? monsterService,
+        CreatureMeleeCombatService? creatureMeleeCombat,
         MaterialColorLookup? materialColors,
         Func<DoorInstance, Vector2, long, long, Vector2> getDoorHingeScreen)
     {
@@ -46,6 +49,7 @@ internal sealed class DebugOverlayRenderer
         _sessionController = sessionController;
         _getWorld = getWorld;
         _monsterService = monsterService;
+        _creatureMeleeCombat = creatureMeleeCombat;
         _materialColors = materialColors;
         _getDoorHingeScreen = getDoorHingeScreen;
     }
@@ -138,6 +142,8 @@ internal sealed class DebugOverlayRenderer
 
         if (showCollisionDiagnostics)
             DrawCollisionDiagnosticsContent(sb, origin, tileSize, world, digState, segSize, segOffsetX, segOffsetY);
+
+        DrawMeleeWeaponHitboxes(sb, origin, tileSize, segOffsetX, segOffsetY, digState, segSize);
 
         sb.End();
     }
@@ -307,6 +313,66 @@ internal sealed class DebugOverlayRenderer
         }
     }
 
+    private void DrawMeleeWeaponHitboxes(
+        SpriteBatch sb,
+        Vector2 origin,
+        float tileSize,
+        long segOffsetX,
+        long segOffsetY,
+        CelestialBodyState? digState,
+        int segSize)
+    {
+        var snapshot = _creatureMeleeCombat?.LastMeleeHitboxDebugSnapshot;
+        if (snapshot is null)
+            return;
+
+        if (digState?.DungeonLayout is not null
+            && TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var renderDepth, out var renderDungeonIndex))
+        {
+            if (snapshot.DepthLevel != renderDepth)
+                return;
+            if (snapshot.DungeonIndex >= 0 && snapshot.DungeonIndex != renderDungeonIndex)
+                return;
+        }
+
+        var contacted = new HashSet<Guid>();
+        for (var i = 0; i < snapshot.ContactedDefenderIds.Count; i++)
+            contacted.Add(snapshot.ContactedDefenderIds[i].Value);
+
+        for (var i = 0; i < snapshot.WeaponPartHitboxes.Count; i++)
+        {
+            var part = snapshot.WeaponPartHitboxes[i];
+            var x = origin.X + (part.CenterX - segOffsetX) * tileSize;
+            var y = origin.Y + (part.CenterY - segOffsetY) * tileSize;
+            DrawTorsoCollisionOutline(
+                sb,
+                new Vector2(x, y),
+                part.HalfWidth * tileSize,
+                part.HalfDepth * tileSize,
+                part.RotationRadians,
+                new Color(255, 215, 0, 165),
+                thickness: 1.8f);
+        }
+
+        for (var i = 0; i < snapshot.DefenderBodyHitboxes.Count; i++)
+        {
+            var body = snapshot.DefenderBodyHitboxes[i];
+            var x = origin.X + (body.CenterX - segOffsetX) * tileSize;
+            var y = origin.Y + (body.CenterY - segOffsetY) * tileSize;
+            var color = contacted.Contains(body.CreatureId.Value)
+                ? new Color(255, 70, 220, 180)
+                : new Color(120, 70, 220, 120);
+            DrawTorsoCollisionOutline(
+                sb,
+                new Vector2(x, y),
+                body.HalfWidth * tileSize,
+                body.HalfDepth * tileSize,
+                body.RotationRadians,
+                color,
+                thickness: 1.6f);
+        }
+    }
+
     private static void DrawDashedLineHorizontal(SpriteBatch sb, float x0, float x1, float y, Color color, float thickness)
     {
         if (x0 > x1) (x0, x1) = (x1, x0);
@@ -403,8 +469,13 @@ internal sealed class DebugOverlayRenderer
         Color color, float thickness)
     {
         if (halfWPx < 0.5f || halfDPx < 0.5f) return;
-        var r = MathF.Min(halfWPx, halfDPx) * 0.1f;
-        r = System.Math.Clamp(r, 1f, MathF.Min(halfWPx, halfDPx) * 0.45f);
+        var minHalf = MathF.Min(halfWPx, halfDPx);
+        var maxR = minHalf * 0.45f;
+        var r = minHalf * 0.1f;
+        // Fillet radius: prefer at least 1px on large OBBs, but never clamp with min > max
+        // (narrow weapon hitboxes in px can make maxR < 1).
+        var lo = maxR < 1f ? 0f : 1f;
+        r = MathHelper.Clamp(r, lo, maxR);
         var c = MathF.Cos(bodyAngleRad);
         var s = MathF.Sin(bodyAngleRad);
 
