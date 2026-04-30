@@ -199,9 +199,9 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         }
         else
         {
-            // Placeholder: a thin cyan rectangle extending forward (negative Y) from the hand
-            float weaponWidth = pixelWidth * 0.4f;
-            float weaponHeight = pixelHeight * 2.5f;
+            // Placeholder: span matches computed weapon scale vs torso (no arbitrary shrink factors).
+            float weaponWidth = pixelWidth;
+            float weaponHeight = bodyPixelWidth * weaponScale;
             var weaponFill = new Color(0, 200, 255, 200);
             var weaponOutline = new Color(0, 120, 180);
 

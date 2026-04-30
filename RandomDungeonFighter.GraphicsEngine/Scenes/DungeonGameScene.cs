@@ -945,8 +945,28 @@ public sealed partial class DungeonGameScene : BaseScene
             _creatureMeleeCombat.RefreshPlayerMeleeHitboxDebugPreview(BuildPlayerMeleeDebugRequest(character, dungeonCtx));
     }
 
-    private PlayerMeleeAttackRequest BuildPlayerMeleeDebugRequest(Character character, in PlayerContext ctx) =>
-        new()
+    private PlayerMeleeAttackRequest BuildPlayerMeleeCombatRequest(Character character, in PlayerContext ctx)
+    {
+        float? weaponOx = null;
+        float? weaponOy = null;
+        if (_tileRenderer is not null &&
+            _tileRenderer.TryGetPlayerWeaponGripWorldTiles(
+                character,
+                ctx.PlayerAbsX,
+                ctx.PlayerAbsY,
+                ctx.SegOffsetX,
+                ctx.SegOffsetY,
+                _sessionController.FacingAngle,
+                _tileSize,
+                _cameraPx,
+                out var gx,
+                out var gy))
+        {
+            weaponOx = gx;
+            weaponOy = gy;
+        }
+
+        return new PlayerMeleeAttackRequest
         {
             Attacker = character,
             SwingType = _playerSelectedSwingType,
@@ -957,8 +977,14 @@ public sealed partial class DungeonGameScene : BaseScene
             DepthLevel = ctx.DepthLevel,
             PlayerDungeonIndex = ctx.DungeonIndex,
             Geometry = ctx.Geometry,
-            Doors = ctx.Doors
+            Doors = ctx.Doors,
+            WeaponOriginWorldX = weaponOx,
+            WeaponOriginWorldY = weaponOy
         };
+    }
+
+    private PlayerMeleeAttackRequest BuildPlayerMeleeDebugRequest(Character character, in PlayerContext ctx) =>
+        BuildPlayerMeleeCombatRequest(character, ctx);
 
     private void ProcessKeyboardToggles()
     {
@@ -4567,19 +4593,7 @@ public sealed partial class DungeonGameScene : BaseScene
         var character = _characterService.GetCurrentCharacter();
         if (character is null || !character.IsActive) return false;
 
-        var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
-        {
-            Attacker = character,
-            SwingType = _playerSelectedSwingType,
-            AttackerFacingRadians = _sessionController.FacingAngle,
-            PlayerAbsX = ctx.PlayerAbsX,
-            PlayerAbsY = ctx.PlayerAbsY,
-            PlayerAbsZ = ctx.PlayerAbsZ,
-            DepthLevel = ctx.DepthLevel,
-            PlayerDungeonIndex = ctx.DungeonIndex,
-            Geometry = ctx.Geometry,
-            Doors = ctx.Doors
-        });
+        var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(BuildPlayerMeleeCombatRequest(character, ctx));
 
         if (!melee.ConsumedSwingAtTarget &&
             melee.Kind is MeleeStrikeOutcomeKind.NoTargetInRange or MeleeStrikeOutcomeKind.LineOfSightBlocked)

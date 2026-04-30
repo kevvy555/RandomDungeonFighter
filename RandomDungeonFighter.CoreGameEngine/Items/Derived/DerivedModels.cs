@@ -20,7 +20,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
         double OverallCondition01,
         string ConditionLabel,
         /// <summary>
-        /// Weapon reach in tiles. Computed as the sum of all part heights (pixels) / 50.0.
+        /// Weapon reach in tiles. Sum of non-augment part heights in metres, divided by <c>WorldLayoutConstants.DefinitionMetresPerWorldTile</c> (same factor as melee hitboxes).
         /// Used for attack range checks in creature combat.
         /// </summary>
         double WeaponReachTiles = 0.0,

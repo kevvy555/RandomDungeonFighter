@@ -145,7 +145,7 @@ public sealed class CreatureMeleeCombatServiceTest
             Name = "Orc",
             SpeciesId = InitialSpeciesData.Human.Id
         };
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 80);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 0.8);
         var player = CreateMinimalHumanCharacter();
 
         var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
@@ -177,7 +177,7 @@ public sealed class CreatureMeleeCombatServiceTest
             Name = "Orc",
             SpeciesId = InitialSpeciesData.Human.Id
         };
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 60);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 0.6);
         var player = CreateMinimalHumanCharacter();
         var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
         {
@@ -214,7 +214,7 @@ public sealed class CreatureMeleeCombatServiceTest
         attacker.X = 0f;
         attacker.Y = 0f;
         attacker.FacingAngle = 0f;
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 70);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 0.7);
 
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
@@ -263,7 +263,7 @@ public sealed class CreatureMeleeCombatServiceTest
         attacker.FacingAngle = 0f;
         attacker.Strength = 40;
         attacker.Dexterity = 35;
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 140, partWidthPx: 40);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 1.4, partWidthMetres: 0.4);
 
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
@@ -331,7 +331,7 @@ public sealed class CreatureMeleeCombatServiceTest
         var (melee, _, monsterService, storage) = CreateMeleeStack();
         monsterService.LoadMonsters(Array.Empty<MonsterInstance>());
         var attacker = CreateMinimalHumanCharacter();
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 80);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 0.8);
 
         melee.RefreshPlayerMeleeHitboxDebugPreview(new PlayerMeleeAttackRequest
         {
@@ -386,7 +386,7 @@ public sealed class CreatureMeleeCombatServiceTest
         var attacker = CreateMinimalHumanCharacter();
         attacker.FacingAngle = 0f;
 
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 20);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 0.2);
         var shortResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
@@ -400,7 +400,7 @@ public sealed class CreatureMeleeCombatServiceTest
         });
         Assert.That(shortResult.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
 
-        EquipSimpleWeapon(attacker, storage, partHeightPx: 180);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 1.8);
         var longResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
@@ -414,6 +414,36 @@ public sealed class CreatureMeleeCombatServiceTest
         });
 
         Assert.That(longResult.TargetOutcomes.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void WeaponMeleeHitboxBuilder_weapon_origin_offsets_centers()
+    {
+        var partId = EntityId.New();
+        var itemId = EntityId.New();
+        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
+        item.Parts[partId] = new ItemPartComponent(
+            partId,
+            new DefinitionId("part_0"),
+            new DefinitionId("mat_flesh"),
+            mq: 100,
+            aq: 100,
+            transform: new Transform3D(0, 0.2, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(1.0),
+            instability: new InstabilityState(0),
+            width: 0.03,
+            height: 0.4,
+            depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        var facing = 0f;
+        var reach = 5f;
+        var a = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, facing, reach, MeleeSwingType.Forward);
+        var b = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 2f, 1f, facing, reach, MeleeSwingType.Forward);
+
+        Assert.That(a.Count, Is.EqualTo(1));
+        Assert.That(b[0].CenterX - a[0].CenterX, Is.EqualTo(2f).Within(1e-3f));
+        Assert.That(b[0].CenterY - a[0].CenterY, Is.EqualTo(1f).Within(1e-3f));
     }
 
     private static (CreatureMeleeCombatService Melee, CombatService Combat, MonsterService MonsterService, ItemStorageService Storage) CreateMeleeStack()
@@ -477,16 +507,16 @@ public sealed class CreatureMeleeCombatServiceTest
         return character;
     }
 
-    private static void EquipSimpleWeapon(CreatureEntity creature, ItemStorageService storage, double partHeightPx, double partWidthPx = 30.0)
+    private static void EquipSimpleWeapon(CreatureEntity creature, ItemStorageService storage, double partHeightMetres, double partWidthMetres = 0.03)
     {
         var partId = EntityId.New();
-        EquipWeaponWithParts(creature, storage, new[] { (partId, partWidthPx, partHeightPx, 0.0, partHeightPx * 0.5) });
+        EquipWeaponWithParts(creature, storage, new[] { (partId, partWidthMetres, partHeightMetres, 0.0, partHeightMetres * 0.5) });
     }
 
     private static void EquipWeaponWithParts(
         CreatureEntity creature,
         ItemStorageService storage,
-        IReadOnlyList<(EntityId PartId, double WidthPx, double HeightPx, double XOffsetPx, double YOffsetPx)> parts)
+        IReadOnlyList<(EntityId PartId, double WidthMetres, double HeightMetres, double XOffsetMetres, double YOffsetMetres)> parts)
     {
         var itemId = EntityId.New();
         var root = parts[0].PartId;
@@ -504,12 +534,12 @@ public sealed class CreatureMeleeCombatServiceTest
                 new DefinitionId("mat_flesh"),
                 mq: 100,
                 aq: 100,
-                transform: new Transform3D(p.XOffsetPx, p.YOffsetPx, 0, 0, 1, 1, 1),
+                transform: new Transform3D(p.XOffsetMetres, p.YOffsetMetres, 0, 0, 1, 1, 1),
                 durability: new DurabilityState(1.0),
                 instability: new InstabilityState(0),
-                width: p.WidthPx,
-                height: p.HeightPx,
-                depth: 12.0,
+                width: p.WidthMetres,
+                height: p.HeightMetres,
+                depth: 0.12,
                 densityResolver: _ => 1000.0);
         }
 

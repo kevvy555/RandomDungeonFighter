@@ -81,11 +81,13 @@ public sealed class CreatureMeleeCombatService
         }
 
         var weapon = GetRequiredWeapon(attacker);
+        var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
+        var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
         var hitboxes = BuildWeaponHitboxes(
             attacker,
             weapon,
-            request.PlayerAbsX,
-            request.PlayerAbsY,
+            originX,
+            originY,
             request.AttackerFacingRadians,
             request.SwingType);
 
@@ -322,13 +324,17 @@ public sealed class CreatureMeleeCombatService
         if (weapon is null)
             hitboxes = Array.Empty<MeleeWeaponPartHitbox>();
         else
+        {
+            var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
+            var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
             hitboxes = BuildWeaponHitboxes(
                 attacker,
                 weapon,
-                request.PlayerAbsX,
-                request.PlayerAbsY,
+                originX,
+                originY,
                 request.AttackerFacingRadians,
                 request.SwingType);
+        }
 
         var bodyBoxes = new List<MeleeBodyHitbox>(candidates.Count);
         var contactedIds = new List<EntityId>();

@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 {
@@ -97,8 +98,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 10_000);
 
             // Handling demand: mass * leverage-ish * complexity factor, then AQ reduction
-            // Normalize maxRadius from pixel-space (~50-200) to a sane 0-3 range
-            var leverage = Math.Max(0.25, maxRadius / 100.0);
+            // Normalize maxRadius from COM offset space (metres, typical sub-2) to a sane 0-3 range
+            var leverage = Math.Max(0.25, maxRadius);
             var complexityFactor = 1.0 + (complexity / 100.0);
             var handling = totalMass * leverage * complexityFactor;
             handling *= (1.0 - aqHandlingReduction); // AQ makes weapons easier to handle
@@ -133,15 +134,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             // ── Per-part combat profiles and weapon reach ───────────────
             var perPartProfiles = ComputePerPartCombatProfiles(item, defs, partMass, strength, leverage, aqEdgePrecisionBonus);
 
-            // Weapon reach: sum of all part heights (pixel-space) / 50.0 to get tiles.
+            // Weapon reach: sum of all part heights (metres) / metres-per-world-tile.
             // Only non-augment parts contribute to physical reach.
-            double reachPixels = 0.0;
+            double reachMetres = 0.0;
             foreach (var p in item.Parts.Values)
             {
                 if (defs.TryGetPart(p.DefinitionId, out var rPartDef) && rPartDef.Category != PartCategory.Augment)
-                    reachPixels += p.Height;
+                    reachMetres += p.Height;
             }
-            var weaponReachTiles = reachPixels / 50.0;
+            var weaponReachTiles = reachMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
 
             return new ItemDerivedStats(
                 TotalMass: totalMass,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -34,18 +35,10 @@ public sealed class MeleeHitboxDebugSnapshot
 
 public static class WeaponMeleeHitboxBuilder
 {
-    private const float PixelsPerTile = 50f;
-
-    /// <summary>
-    /// Multiplier on sprite-derived part width/height before converting to tiles. Values below 1
-    /// tighten strike volumes when art includes transparent padding (tune with gameplay feel).
-    /// </summary>
-    private const float PartVisualExtentScale = 0.78f;
-
     public static IReadOnlyList<MeleeWeaponPartHitbox> BuildFromWeaponParts(
         ItemInstance weapon,
-        float attackerX,
-        float attackerY,
+        float weaponOriginWorldX,
+        float weaponOriginWorldY,
         float attackerFacingRadians,
         float weaponReachTiles,
         MeleeSwingType swingType)
@@ -73,20 +66,22 @@ public static class WeaponMeleeHitboxBuilder
         var rotation = MathF.Atan2(longAxisY, longAxisX);
 
         var hitboxes = new List<MeleeWeaponPartHitbox>(weapon.Parts.Count);
+        var metresPerTile = WorldLayoutConstants.DefinitionMetresPerWorldTile;
+
         foreach (var part in weapon.Parts.Values.OrderBy(p => p.PartId.Value))
         {
-            var lengthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Height * part.Transform.ScaleY) / PixelsPerTile) * PartVisualExtentScale);
-            var widthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Width * part.Transform.ScaleX) / PixelsPerTile) * PartVisualExtentScale);
+            var lengthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Height * part.Transform.ScaleY) / metresPerTile));
+            var widthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Width * part.Transform.ScaleX) / metresPerTile));
 
-            var localForwardTiles = (float)(part.Transform.Y / PixelsPerTile);
-            var localSideTiles = (float)(part.Transform.X / PixelsPerTile);
+            var localForwardTiles = (float)(part.Transform.Y / metresPerTile);
+            var localSideTiles = (float)(part.Transform.X / metresPerTile);
 
             var centerDistance = Math.Clamp(localForwardTiles + (lengthTiles * 0.5f), spec.MinDistanceTiles, maxReach);
-            var centerX = attackerX + longAxisX * centerDistance + crossAxisX * localSideTiles;
-            var centerY = attackerY + longAxisY * centerDistance + crossAxisY * localSideTiles;
+            var centerX = weaponOriginWorldX + longAxisX * centerDistance + crossAxisX * localSideTiles;
+            var centerY = weaponOriginWorldY + longAxisY * centerDistance + crossAxisY * localSideTiles;
 
             var halfLong = MathF.Max(0.015f, lengthTiles * 0.5f);
-            var halfCross = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.28f));
+            var halfCross = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
             var impactScore = centerDistance + halfLong;
 
             hitboxes.Add(new MeleeWeaponPartHitbox(

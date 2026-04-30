@@ -7,30 +7,30 @@ namespace RandomDungeonFighter.GraphicsEngine.Tests.Rendering;
 public sealed class HeldItemLimbDisplayScaleTest
 {
     [Test]
-    public void FromPartScreenBounds_InvalidBounds_ReturnsOne()
+    public void FromAssemblySpanAndTorsoWidth_InvalidInputs_ReturnsOne()
     {
-        Assert.That(HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 0f, 1f), Is.EqualTo(1f));
-        Assert.That(HeldItemLimbDisplayScale.FromPartScreenBounds(1f, 1f, 0f, 0f), Is.EqualTo(1f));
+        Assert.That(HeldItemLimbDisplayScale.FromAssemblySpanAndTorsoWidth(10f, 0f), Is.EqualTo(1f));
+        Assert.That(HeldItemLimbDisplayScale.FromAssemblySpanAndTorsoWidth(0f, 100f), Is.EqualTo(1f));
     }
 
     [Test]
-    public void FromPartScreenBounds_100Square_MapsToOne()
+    public void FromAssemblySpanAndTorsoWidth_same_span_as_torso_is_one()
     {
-        var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 100f, 100f);
+        var s = HeldItemLimbDisplayScale.FromAssemblySpanAndTorsoWidth(100f, 100f);
         Assert.That(s, Is.EqualTo(1f).Within(1e-5f));
     }
 
     [Test]
-    public void FromPartScreenBounds_LargeBounds_IsNotClamped()
+    public void FromAssemblySpanAndTorsoWidth_larger_assembly_scales_linearly()
     {
-        var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 500f, 500f);
-        Assert.That(s, Is.EqualTo(5f).Within(1e-5f));
+        var s = HeldItemLimbDisplayScale.FromAssemblySpanAndTorsoWidth(200f, 100f);
+        Assert.That(s, Is.EqualTo(2f).Within(1e-5f));
     }
 
     [Test]
-    public void FromPartScreenBounds_TinyBounds_IsNotClamped()
+    public void FromAssemblySpanAndTorsoWidth_smaller_assembly_below_one()
     {
-        var s = HeldItemLimbDisplayScale.FromPartScreenBounds(0f, 0f, 10f, 10f);
-        Assert.That(s, Is.EqualTo(0.1f).Within(1e-5f));
+        var s = HeldItemLimbDisplayScale.FromAssemblySpanAndTorsoWidth(50f, 100f);
+        Assert.That(s, Is.EqualTo(0.5f).Within(1e-5f));
     }
 }

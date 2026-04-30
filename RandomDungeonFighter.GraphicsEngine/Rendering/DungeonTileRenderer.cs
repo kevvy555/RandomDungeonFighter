@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -977,6 +978,58 @@ internal sealed class DungeonTileRenderer
         return false;
     }
 
+    /// <summary>
+    /// World tile position of the main-hand grip (hand centre), derived from the same limb layout as drawing.
+    /// </summary>
+    public bool TryGetPlayerWeaponGripWorldTiles(
+        CreatureEntity character,
+        float playerAbsX,
+        float playerAbsY,
+        double segOffsetX,
+        double segOffsetY,
+        float facingRadians,
+        float tileSize,
+        Vector2 cameraPx,
+        out float gripWorldX,
+        out float gripWorldY)
+    {
+        gripWorldX = playerAbsX;
+        gripWorldY = playerAbsY;
+        if (_limbRenderer is null || character.BodyParts.Count == 0)
+            return false;
+
+        var creatureScale = _getCreatureSpriteScale();
+        var walkBob = _limbRenderer.WalkBobScale;
+        var bodySize = CreatureSpriteSizing.PlayerLimbBodyPixelSize(
+            tileSize, creatureScale, _smoothCorpseScale, walkBob);
+
+        var centreScreen = new Vector2(
+            (float)((playerAbsX - segOffsetX) * tileSize - cameraPx.X),
+            (float)((playerAbsY - segOffsetY) * tileSize - cameraPx.Y - tileSize * 0.5f));
+
+        var sides = _limbRenderer.ParticipatingHandSideIndexes;
+        var handSide = sides.Count > 0 ? sides[0] : 0;
+
+        _limbRenderer.InvalidateLayout();
+        if (!_limbRenderer.TryGetCurrentScreenAnchor(
+                centreScreen,
+                bodySize,
+                facingRadians,
+                character.BodyParts,
+                BodyPartType.Hand,
+                handSide,
+                BodyPartAnchorPoint.Center,
+                out var handScreen,
+                HiddenPartTypes))
+            return false;
+
+        var dpx = handScreen.X - centreScreen.X;
+        var dpy = handScreen.Y - centreScreen.Y;
+        gripWorldX = playerAbsX + dpx / tileSize;
+        gripWorldY = playerAbsY + dpy / tileSize;
+        return true;
+    }
+
     private RenderTarget2D? GetOrRenderWeaponTexture()
     {
         if (_definitionStore is null)
@@ -1017,7 +1070,8 @@ internal sealed class DungeonTileRenderer
 
         if (_weaponScaleLockedId != weaponId.Value)
         {
-            _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(_definitionStore, weapon);
+            var torsoW = CreatureBodyDimensions.GetTorsoWidthPx(character.BodyParts);
+            _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(_definitionStore, weapon, torsoW);
             _weaponScaleLockedId = weaponId.Value;
         }
 

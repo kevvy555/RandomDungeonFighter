@@ -55,6 +55,14 @@ public sealed class PlayerMeleeAttackRequest
     public long PlayerAbsZ { get; init; }
     public int DepthLevel { get; init; }
 
+    /// <summary>
+    /// Optional world tile position of the weapon root (grip / item origin). When unset, <see cref="PlayerAbsX"/> / <see cref="PlayerAbsY"/> are used for melee volumes.
+    /// </summary>
+    public float? WeaponOriginWorldX { get; init; }
+
+    /// <summary>See <see cref="WeaponOriginWorldX"/>.</summary>
+    public float? WeaponOriginWorldY { get; init; }
+
     /// <summary>When &gt;= 0, only monsters with this <see cref="MonsterInstance.DungeonIndex"/> are valid.</summary>
     public int PlayerDungeonIndex { get; init; } = -1;
 

@@ -5,8 +5,8 @@ using Microsoft.Xna.Framework.Graphics;
 using Nez;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering
@@ -54,30 +54,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
 
             EnsurePixelTexture();
 
-            // ── 1. Compute bounding box of all parts in canvas space ──
-            float minX = float.MaxValue, minY = float.MaxValue;
-            float maxX = float.MinValue, maxY = float.MinValue;
-
-            foreach (var (partId, part) in item.Parts)
-            {
-                if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
-                    continue;
-
-                var cx = (float)part.Transform.X;
-                var cy = (float)part.Transform.Y;
-                var pw = (float)(partDef.DefaultWidth * part.Transform.ScaleX);
-                var ph = (float)(partDef.DefaultHeight * part.Transform.ScaleY);
-
-                // Account for rotation: use the bounding circle radius
-                var radius = MathF.Sqrt(pw * pw + ph * ph) / 2f;
-
-                minX = MathF.Min(minX, cx - radius);
-                minY = MathF.Min(minY, cy - radius);
-                maxX = MathF.Max(maxX, cx + radius);
-                maxY = MathF.Max(maxY, cy + radius);
-            }
-
-            if (minX >= maxX || minY >= maxY)
+            // ── 1. Axis-aligned union of all parts in item definition space (metres) ──
+            if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, _definitionStore, out var minX, out var minY, out var maxX, out var maxY))
                 return null;
 
             var boundsW = maxX - minX;
@@ -85,8 +63,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
             var centreX = (minX + maxX) / 2f;
             var centreY = (minY + maxY) / 2f;
 
-            // ── 2. Compute scale to fit within the render target with 10% padding ──
-            var padded = 0.9f;
+            // ── 2. Scale to fit render target (no arbitrary shrink; full span uses RT size) ──
+            const float padded = 1f;
             var scale = MathF.Min(width * padded / boundsW, height * padded / boundsH);
 
             // ── 3. Render into a RenderTarget2D ──

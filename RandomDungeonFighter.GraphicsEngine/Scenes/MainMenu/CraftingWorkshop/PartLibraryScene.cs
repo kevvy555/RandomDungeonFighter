@@ -257,7 +257,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 
                 var majorAnchors = part.Anchors.Count(a => a.Kind == AnchorKind.Major);
                 var augmentAnchors = part.Anchors.Count(a => a.Kind == AnchorKind.Augment);
-                var infoText = $"{part.DefaultWidth:F0}x{part.DefaultHeight:F0} | Anchors: {majorAnchors}M / {augmentAnchors}A";
+                var infoText = $"{part.DefaultWidth:F2}x{part.DefaultHeight:F2} m | Anchors: {majorAnchors}M / {augmentAnchors}A";
                 var infoLabel = new Label(infoText, _skin);
                 infoLabel.SetFontScale(1.3f);
                 infoLabel.SetColor(Color.LightGray);
@@ -296,7 +296,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
 
             _previewTitleLabel.SetText($"Preview: {_selectedPart.DisplayName}");
             _previewCategoryLabel.SetText($"Category: {_selectedPart.Category}");
-            _previewSizeLabel.SetText($"Size: {_selectedPart.DefaultWidth:F0} x {_selectedPart.DefaultHeight:F0}");
+            _previewSizeLabel.SetText($"Size: {_selectedPart.DefaultWidth:F2} x {_selectedPart.DefaultHeight:F2} m");
             _previewMajorAnchorsLabel.SetText($"Major Anchors: {majorAnchors}");
             _previewAugmentAnchorsLabel.SetText($"Augment Anchors: {augmentAnchors}");
         }

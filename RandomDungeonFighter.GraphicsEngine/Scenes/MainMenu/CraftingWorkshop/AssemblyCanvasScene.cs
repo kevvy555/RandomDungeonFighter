@@ -310,7 +310,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             {
                 if (_definitionStore.TryGetPart(partToDelete.DefinitionId, out var partDef))
                 {
-                    var cost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                    var cost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight * 100.0);
                     var density = _definitionStore.TryGetMaterial(partToDelete.MaterialId, out var matDef)
                         ? matDef.BaseProps.Density : 1.0;
                     var refundChunk = ResourceChunkService.CreateFromMass(
@@ -742,7 +742,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
             // Material consumption — deduct mass from character's resource chunks
             if (_character != null && materialSummary != null && !string.IsNullOrEmpty(materialId.Value))
             {
-                var materialCost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                var materialCost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight * 100.0);
                 if (materialSummary.TotalMass < materialCost)
                 {
                     UpdateStatusLabel($"Insufficient material (need {materialCost:F1}, have {materialSummary.TotalMass:F1})");
@@ -800,7 +800,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 // Refund material on fabrication failure
                 if (_character != null && materialSummary != null && !string.IsNullOrEmpty(materialId.Value))
                 {
-                    var materialCostRefund = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight / 100.0);
+                    var materialCostRefund = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight * 100.0);
                     var density = _definitionStore.TryGetMaterial(materialId, out var rMatDef)
                         ? rMatDef.BaseProps.Density : 1.0;
                     var refundChunk = ResourceChunkService.CreateFromMass(
@@ -1200,8 +1200,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop
                 if (_partPickerLookup.TryGetValue(selectedPartName ?? "", out var selectedDef))
                 {
                     _selectedPickerPartDef = selectedDef;
-                    var materialCost = Math.Max(1.0, selectedDef.DefaultWidth * selectedDef.DefaultHeight / 100.0);
-                    var previewText = $"{selectedDef.DisplayName}\nCategory: {selectedDef.Category}\nSize: {selectedDef.DefaultWidth:F0}x{selectedDef.DefaultHeight:F0}\nAnchors: {selectedDef.Anchors.Count}\nMaterial Cost: {materialCost:F1}";
+                    var materialCost = Math.Max(1.0, selectedDef.DefaultWidth * selectedDef.DefaultHeight * 100.0);
+                    var previewText = $"{selectedDef.DisplayName}\nCategory: {selectedDef.Category}\nSize: {selectedDef.DefaultWidth:F2}x{selectedDef.DefaultHeight:F2} m\nAnchors: {selectedDef.Anchors.Count}\nMaterial Cost: {materialCost:F1}";
                     _partPreviewLabel?.SetText(previewText);
 
                     // Filter material list by allowed categories for this part

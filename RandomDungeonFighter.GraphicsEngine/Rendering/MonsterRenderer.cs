@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -302,7 +303,10 @@ public sealed class MonsterRenderer
             || monster.MainHandItemId is not { } id)
             return 1f;
         var w = _itemStorage.GetItem(id);
-        return w is null ? 1f : HeldItemLimbDisplayScale.Compute(_definitionStore, w);
+        if (w is null)
+            return 1f;
+        var torsoW = CreatureBodyDimensions.GetTorsoWidthPx(monster.BodyParts);
+        return HeldItemLimbDisplayScale.Compute(_definitionStore, w, torsoW);
     }
 
     /// <summary>

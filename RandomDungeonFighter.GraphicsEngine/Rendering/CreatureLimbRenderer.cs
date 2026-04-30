@@ -70,6 +70,9 @@ public sealed class CreatureLimbRenderer
     /// </summary>
     public float WalkBobScale => _animController.WalkBobScale;
 
+    /// <summary>Hand side indexes used for main-hand weapon rendering and grip queries.</summary>
+    public IReadOnlyList<int> ParticipatingHandSideIndexes => _animController.ParticipatingHandSideIndexes;
+
     // ── Held-item rendering state ────────────────────────────────────────
     private Texture2D? _heldItemTexture;
     private float _heldItemScale = 1f;
@@ -442,7 +445,7 @@ public sealed class CreatureLimbRenderer
                 {
                     foreach (var worn in entry.Part.WornItems)
                     {
-                        strategy.DrawEquipment(sb, entry, screenPos, pixelWidth * 0.9f, pixelHeight * 0.9f, totalRotation, worn);
+                        strategy.DrawEquipment(sb, entry, screenPos, pixelWidth, pixelHeight, totalRotation, worn);
                     }
                 }
             }
