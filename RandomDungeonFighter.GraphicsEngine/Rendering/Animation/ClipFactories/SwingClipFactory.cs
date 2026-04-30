@@ -40,6 +40,10 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         };
 
         float arcRad = MathHelper.ToRadians(profile.ArcDeg);
+        if (ctx.SwingType == CoreGameEngine.Combat.MeleeSwingType.Side)
+            arcRad *= 1.35f;
+        else
+            arcRad *= 0.9f;
         float windupEnd = profile.Duration * profile.WindupRatio;
         float strikeEnd = profile.Duration * (profile.WindupRatio + 0.20f);
 

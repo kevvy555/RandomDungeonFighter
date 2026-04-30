@@ -65,13 +65,7 @@ public sealed class CreatureMeleeCombatService
     public PlayerMeleeAttackResult ResolvePlayerVsNearestMonster(PlayerMeleeAttackRequest request)
     {
         var attacker = request.Attacker;
-
-        var meleeRange = _monsterService.GetWeaponReach(attacker);
-
-        var best = FindNearestAliveMonster(
-            request.PlayerAbsX, request.PlayerAbsY, request.DepthLevel,
-            request.PlayerDungeonIndex, meleeRange);
-        if (best is null)
+        if (!TryFindContactedMonster(request, out var contactedMonster))
         {
             return new PlayerMeleeAttackResult
             {
@@ -81,55 +75,55 @@ public sealed class CreatureMeleeCombatService
         }
 
         if (IsMeleeLineOfSightBlocked(
-                request.PlayerAbsX, request.PlayerAbsY, best.X, best.Y,
+                request.PlayerAbsX, request.PlayerAbsY, contactedMonster.X, contactedMonster.Y,
                 request.Geometry, request.PlayerAbsZ, request.Doors))
         {
             return new PlayerMeleeAttackResult
             {
                 Kind = MeleeStrikeOutcomeKind.LineOfSightBlocked,
-                Monster = best,
-                FeedbackWorldX = best.X,
-                FeedbackWorldY = best.Y,
+                Monster = contactedMonster,
+                FeedbackWorldX = contactedMonster.X,
+                FeedbackWorldY = contactedMonster.Y,
                 ConsumedSwingAtTarget = false
             };
         }
 
         var injuryMods = _monsterService.GetCombatInjuryModifiers(attacker);
-        if (!RollMeleeHitSucceeded(attacker, best, injuryMods))
+        if (!RollMeleeHitSucceeded(attacker, contactedMonster, injuryMods))
         {
             return new PlayerMeleeAttackResult
             {
                 Kind = MeleeStrikeOutcomeKind.PreRollMiss,
-                Monster = best,
-                FeedbackWorldX = best.X,
-                FeedbackWorldY = best.Y,
+                Monster = contactedMonster,
+                FeedbackWorldX = contactedMonster.X,
+                FeedbackWorldY = contactedMonster.Y,
                 ConsumedSwingAtTarget = true
             };
         }
 
         var (scaledAttack, _) = BuildAndScaleAttack(attacker, injuryMods);
 
-        var outcome = ExecuteMeleeCombatPipeline(attacker, best, scaledAttack);
+        var outcome = ExecuteMeleeCombatPipeline(attacker, contactedMonster, scaledAttack);
 
         var postPipeline = ApplyPostPipelineEffects(
-            attacker, best, outcome,
-            best.X, best.Y, best.DepthLevel, best.DungeonIndex,
+            attacker, contactedMonster, outcome,
+            contactedMonster.X, contactedMonster.Y, contactedMonster.DepthLevel, contactedMonster.DungeonIndex,
             request.PlayerAbsX, request.PlayerAbsY);
 
         if (postPipeline.ApplyKnockback)
         {
-            best.AttackCooldownRemaining = MathF.Max(best.AttackCooldownRemaining, 0.15f);
-            best.X += postPipeline.KnockbackDeltaX;
-            best.Y += postPipeline.KnockbackDeltaY;
+            contactedMonster.AttackCooldownRemaining = MathF.Max(contactedMonster.AttackCooldownRemaining, 0.15f);
+            contactedMonster.X += postPipeline.KnockbackDeltaX;
+            contactedMonster.Y += postPipeline.KnockbackDeltaY;
         }
 
         return new PlayerMeleeAttackResult
         {
             Kind = postPipeline.Kind,
-            Monster = best,
+            Monster = contactedMonster,
             FeedbackDamage = postPipeline.FeedbackDamage,
-            FeedbackWorldX = best.X,
-            FeedbackWorldY = best.Y,
+            FeedbackWorldX = contactedMonster.X,
+            FeedbackWorldY = contactedMonster.Y,
             HitOutcome = outcome,
             SeveredParts = postPipeline.SeveredParts,
             ConsumedSwingAtTarget = true
@@ -147,6 +141,23 @@ public sealed class CreatureMeleeCombatService
         if (request.PlayerDungeonIndex >= 0 && attacker.DungeonIndex != request.PlayerDungeonIndex)
         {
             return new MonsterMeleeAttackResult { Kind = MeleeStrikeOutcomeKind.NoTargetInRange };
+        }
+
+        if (!SwingContactsTarget(
+                attackerX: attacker.X,
+                attackerY: attacker.Y,
+                attackerFacingRadians: attacker.FacingAngle,
+                defenderX: request.PlayerAbsX,
+                defenderY: request.PlayerAbsY,
+                weaponReachTiles: _monsterService.GetWeaponReach(attacker),
+                swingType: request.SwingType))
+        {
+            return new MonsterMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
+                FeedbackWorldX = request.PlayerAbsX,
+                FeedbackWorldY = request.PlayerAbsY
+            };
         }
 
         if (IsMeleeLineOfSightBlocked(
@@ -341,31 +352,76 @@ public sealed class CreatureMeleeCombatService
         };
     }
 
-    private MonsterInstance? FindNearestAliveMonster(
-        float playerX, float playerY, int playerDepthLevel, int playerDungeonIndex, float meleeRange)
+    private bool TryFindContactedMonster(PlayerMeleeAttackRequest request, out MonsterInstance contactedMonster)
     {
-        MonsterInstance? best = null;
-        var bestDistSq = meleeRange * meleeRange;
+        contactedMonster = null!;
+        var bestDistSq = float.MaxValue;
+        var weaponReach = _monsterService.GetWeaponReach(request.Attacker);
 
         foreach (var m in _monsterService.Monsters)
         {
-            if (m.State != MonsterState.Alive || m.DepthLevel != playerDepthLevel)
+            if (m.State != MonsterState.Alive || m.DepthLevel != request.DepthLevel)
                 continue;
-            if (playerDungeonIndex >= 0 && m.DungeonIndex != playerDungeonIndex)
+            if (request.PlayerDungeonIndex >= 0 && m.DungeonIndex != request.PlayerDungeonIndex)
                 continue;
+            if (!SwingContactsTarget(
+                    attackerX: request.PlayerAbsX,
+                    attackerY: request.PlayerAbsY,
+                    attackerFacingRadians: request.AttackerFacingRadians,
+                    defenderX: m.X,
+                    defenderY: m.Y,
+                    weaponReachTiles: weaponReach,
+                    swingType: request.SwingType))
+            {
+                continue;
+            }
 
-            var dx = m.X - playerX;
-            var dy = m.Y - playerY;
+            var dx = m.X - request.PlayerAbsX;
+            var dy = m.Y - request.PlayerAbsY;
             var distSq = dx * dx + dy * dy;
-
             if (distSq < bestDistSq)
             {
                 bestDistSq = distSq;
-                best = m;
+                contactedMonster = m;
             }
         }
 
-        return best;
+        return bestDistSq < float.MaxValue;
+    }
+
+    private static bool SwingContactsTarget(
+        float attackerX,
+        float attackerY,
+        float attackerFacingRadians,
+        float defenderX,
+        float defenderY,
+        float weaponReachTiles,
+        MeleeSwingType swingType)
+    {
+        var spec = MeleeSwingModel.GetSpec(swingType);
+        var maxReach = MathF.Max(0.01f, weaponReachTiles * (float)spec.ReachMultiplier);
+        var dx = defenderX - attackerX;
+        var dy = defenderY - attackerY;
+        var distSq = dx * dx + dy * dy;
+        var minReach = spec.MinDistanceTiles;
+        if (distSq > maxReach * maxReach || distSq < minReach * minReach)
+            return false;
+
+        var dist = MathF.Sqrt(distSq);
+        if (dist <= 0.0001f)
+            return true;
+
+        var nx = dx / dist;
+        var ny = dy / dist;
+        var fx = MathF.Cos(attackerFacingRadians);
+        var fy = MathF.Sin(attackerFacingRadians);
+        var dot = Math.Clamp(nx * fx + ny * fy, -1f, 1f);
+        var halfAngleCos = MathF.Cos(MathF.PI / 180f * spec.HalfAngleDegrees);
+        if (dot < halfAngleCos)
+            return false;
+
+        var perp = MathF.Abs(nx * (-fy) + ny * fx) * dist;
+        return perp <= spec.ThicknessTiles;
     }
 
     private void BridgeSeveranceForDefender(CreatureEntity defender, CombatHitOutcome outcome)

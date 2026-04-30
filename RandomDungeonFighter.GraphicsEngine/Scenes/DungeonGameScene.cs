@@ -284,6 +284,9 @@ public sealed partial class DungeonGameScene : BaseScene
     private readonly List<PlacedObject> _fallbackPlacedObjects = new();
     private Rendering.DungeonTileRenderer? _tileRenderer;
     private readonly SwingAnimState _swingAnim = new();
+    private MeleeSwingType _playerSelectedSwingType = MeleeSwingType.Forward;
+    private readonly System.Random _monsterSwingRng = new();
+    private readonly MonsterSwingWeights _monsterSwingWeights = MonsterSwingWeights.Default;
     /// <summary>Countdown after a free-roam melee click; must hit 0 before the next player melee (matches mining cadence intent).</summary>
     private float _playerMeleeRecoveryRemaining;
     /// <summary>Base seconds between free-roam melee attempts at injury attack speed 1.0; injury slows by lengthening recovery.</summary>
@@ -676,6 +679,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         ProcessCameraAndZoom(keyboard, mouse, scrollDelta, popupOpen, blockScrollZoomForGameView: _compactCombatConditionPanel?.IsMouseOverCombatPanel(new Vector2(mouse.X, mouse.Y)) ?? false);
+        TryCyclePlayerSwingType(scrollDelta, popupOpen);
 
         if (!popupOpen)
             UpdateHoverTile(mouse);
@@ -3613,6 +3617,8 @@ public sealed partial class DungeonGameScene : BaseScene
 
     private void DrawCompletionOverlay(SpriteBatch sb)
     {
+        DrawSwingModeOverlay(sb);
+
         if (_completionOverlayTimer <= 0f || _font is null)
             return;
 
@@ -3634,6 +3640,42 @@ public sealed partial class DungeonGameScene : BaseScene
         sb.DrawString(_font, text, pos, Color.LimeGreen * alpha,
             0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         sb.End();
+    }
+
+    private void DrawSwingModeOverlay(SpriteBatch sb)
+    {
+        if (_font is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        var weaponName = "Unarmed";
+        if (character?.MainHandItemId is { } weaponId)
+        {
+            var item = _characterService.GetItem(weaponId);
+            if (!string.IsNullOrWhiteSpace(item?.Name))
+                weaponName = item.Name;
+        }
+
+        var swingText = _playerSelectedSwingType == MeleeSwingType.Side ? "Side" : "Forward";
+        var text = $"Weapon: {weaponName}  Swing: {swingText}";
+        var pos = new Vector2(20f, 20f);
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        sb.DrawString(_font, text, pos + Vector2.One, Color.Black * 0.6f);
+        sb.DrawString(_font, text, pos, Color.LightCyan);
+        sb.End();
+    }
+
+    private void TryCyclePlayerSwingType(int scrollDelta, bool popupOpen)
+    {
+        if (popupOpen || scrollDelta == 0 || IsMouseOverHud())
+            return;
+        if (_sessionController.IsUndergroundMode || _sessionController.IsSurfaceMode)
+            return;
+
+        _playerSelectedSwingType = scrollDelta > 0
+            ? (_playerSelectedSwingType == MeleeSwingType.Forward ? MeleeSwingType.Side : MeleeSwingType.Forward)
+            : (_playerSelectedSwingType == MeleeSwingType.Side ? MeleeSwingType.Forward : MeleeSwingType.Side);
     }
 
     private void UpdateHoverTile(MouseState mouse)
@@ -4216,7 +4258,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         var swingVis = SwingAnimState.Duration / MathF.Max(atkSpd, 0.1f);
         _swingAnim.Activate(swingVis);
-        _playerLimbRenderer?.PlaySwing();
+        _playerLimbRenderer?.PlaySwing(_playerSelectedSwingType);
     }
 
     /// <summary>
@@ -4381,6 +4423,7 @@ public sealed partial class DungeonGameScene : BaseScene
             var meleeResult = _creatureMeleeCombat.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
             {
                 Attacker = attacker,
+                SwingType = attacker.CurrentMeleeSwingType = MeleeSwingModel.SelectMonsterSwingType(_monsterSwingRng, _monsterSwingWeights),
                 Player = character,
                 PlayerAbsX = ctx.PlayerAbsX,
                 PlayerAbsY = ctx.PlayerAbsY,
@@ -4476,6 +4519,8 @@ public sealed partial class DungeonGameScene : BaseScene
         var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = character,
+            SwingType = _playerSelectedSwingType,
+            AttackerFacingRadians = _sessionController.FacingAngle,
             PlayerAbsX = ctx.PlayerAbsX,
             PlayerAbsY = ctx.PlayerAbsY,
             PlayerAbsZ = ctx.PlayerAbsZ,

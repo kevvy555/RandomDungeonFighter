@@ -45,6 +45,8 @@ public enum MeleeStrikeOutcomeKind
 public sealed class PlayerMeleeAttackRequest
 {
     public CreatureEntity Attacker { get; init; } = null!;
+    public MeleeSwingType SwingType { get; init; } = MeleeSwingType.Forward;
+    public float AttackerFacingRadians { get; init; }
 
     public float PlayerAbsX { get; init; }
     public float PlayerAbsY { get; init; }
@@ -83,6 +85,7 @@ public sealed class PlayerMeleeAttackResult
 public sealed class MonsterMeleeAttackRequest
 {
     public MonsterInstance Attacker { get; init; } = null!;
+    public MeleeSwingType SwingType { get; init; } = MeleeSwingType.Forward;
     public Character Player { get; init; } = null!;
     public float PlayerAbsX { get; init; }
     public float PlayerAbsY { get; init; }

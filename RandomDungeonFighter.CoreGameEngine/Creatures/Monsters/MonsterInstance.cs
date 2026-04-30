@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -65,6 +66,12 @@ public enum AiBehavior
 /// </summary>
 public sealed class MonsterInstance : Character
 {
+    /// <summary>
+    /// Swing type chosen for the current melee wind-up.
+    /// Set by attack logic before the strike resolves.
+    /// </summary>
+    public MeleeSwingType CurrentMeleeSwingType { get; set; } = MeleeSwingType.Forward;
+
     public MonsterInstance()
     {
         // Every monster gets a state controller auto-created for AI use.

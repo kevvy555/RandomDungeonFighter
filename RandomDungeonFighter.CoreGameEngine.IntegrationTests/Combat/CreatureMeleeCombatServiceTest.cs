@@ -115,7 +115,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolvePlayerVsNearestMonster_unarmed_no_monsters_returns_NoTargetInRange()
     {
-        var (melee, _) = CreateMeleeStack();
+        var (melee, _, _) = CreateMeleeStack();
         var character = CreateMinimalHumanCharacter();
 
         var r = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
@@ -135,7 +135,7 @@ public sealed class CreatureMeleeCombatServiceTest
     [Test]
     public void ResolveMonsterVsPlayer_dungeon_index_mismatch_returns_NoTargetInRange_without_resolving_combat()
     {
-        var (melee, combat) = CreateMeleeStack();
+        var (melee, combat, _) = CreateMeleeStack();
         var fired = false;
         combat.CombatResolved += (_, _, _) => fired = true;
 
@@ -162,7 +162,71 @@ public sealed class CreatureMeleeCombatServiceTest
         Assert.That(fired, Is.False);
     }
 
-    private static (CreatureMeleeCombatService Melee, CombatService Combat) CreateMeleeStack()
+    [Test]
+    public void ResolveMonsterVsPlayer_forward_swing_out_of_contact_returns_NoTargetInRange()
+    {
+        var (melee, _, _) = CreateMeleeStack();
+        var attacker = new MonsterInstance
+        {
+            DungeonIndex = 1,
+            DepthLevel = 0,
+            X = 0f,
+            Y = 0f,
+            FacingAngle = 0f,
+            Name = "Orc",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        var player = CreateMinimalHumanCharacter();
+        var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Forward,
+            Player = player,
+            PlayerAbsX = 6f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 1
+        });
+
+        Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
+    }
+
+    [Test]
+    public void ResolvePlayerVsNearestMonster_side_swing_without_contact_returns_NoTargetInRange()
+    {
+        var (melee, _, monsterService) = CreateMeleeStack();
+        var target = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 6f,
+            Y = 0f,
+            Name = "Target",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        monsterService.LoadMonsters(new[] { target });
+
+        var attacker = CreateMinimalHumanCharacter();
+        attacker.X = 0f;
+        attacker.Y = 0f;
+        var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            SwingType = MeleeSwingType.Side,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0
+        });
+
+        Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
+    }
+
+    private static (CreatureMeleeCombatService Melee, CombatService Combat, MonsterService MonsterService) CreateMeleeStack()
     {
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
@@ -189,7 +253,7 @@ public sealed class CreatureMeleeCombatServiceTest
             durabilityService: durability, defs: defs, itemStorage: storage);
         var monsterService = new MonsterService(speciesStore, defs, seed: 1, storage, equip);
         var melee = new CreatureMeleeCombatService(combat, monsterService, speciesStore, new Random(12345));
-        return (melee, combat);
+        return (melee, combat, monsterService);
     }
 
     private static Character CreateMinimalHumanCharacter()

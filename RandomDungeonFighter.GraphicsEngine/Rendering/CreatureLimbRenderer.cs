@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
@@ -149,9 +150,9 @@ public sealed class CreatureLimbRenderer
     /// Triggers a weapon swing animation via the articulated animation system.
     /// The swing style is determined by the current grip context.
     /// </summary>
-    public void PlaySwing()
+    public void PlaySwing(MeleeSwingType swingType = MeleeSwingType.Forward)
     {
-        _animController.PlaySwing();
+        _animController.PlaySwing(swingType);
     }
 
     /// <summary>
