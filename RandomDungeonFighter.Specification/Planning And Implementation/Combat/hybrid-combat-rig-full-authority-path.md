@@ -6,8 +6,8 @@ Document the migration gates and thresholds for moving from hybrid combat channe
 
 ## Hybrid Model (Current)
 
-- Core owns deterministic combat channel sampling (`CombatPoseSampler`, `CombatMotionTimeline`) and hitbox placement that follows sampled weapon rotation around the grip.
-- Graphics owns layered animation; side swing clips may mirror forward (`CombatVisualParitySettings`) so visuals align with gameplay channels.
+- Core owns deterministic combat channel sampling (`CombatPoseSampler`, `CombatMotionTimeline`) and hitbox placement that follows sampled weapon rotation around the grip. Per-part weapon OBB rotation aligns with the vector from grip to each part so multi-part weapons stay coherent for forward and side swings.
+- Graphics owns layered animation; side swings use the horizontal sweep clip from `SwingClipFactory`.
 - Player and monster melee resolve at impact phase (fraction of swing duration), not at click/AI trigger frame.
 
 ## Migration Gate Checklist (Run After Each Phase)
@@ -30,7 +30,5 @@ See `CombatFullAuthorityMigrationCriteria` in Core:
 ## Feature Flags
 
 - `CombatMotionSettings.UseCombatChannelForWeapon`
-- `CombatMotionSettings.UnifySideSwingWeaponChannelWithForward`
-- `CombatVisualParitySettings.UnifySideSwingAnimationWithForward`
 
-Toggle flags in diagnostics when isolating regressions.
+Toggle in diagnostics when isolating regressions.

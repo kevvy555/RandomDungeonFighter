@@ -70,9 +70,6 @@ public static class WeaponMeleeHitboxBuilder
 
         var longAxisX = swingType == MeleeSwingType.Forward ? forwardX : sideX;
         var longAxisY = swingType == MeleeSwingType.Forward ? forwardY : sideY;
-        var crossAxisX = swingType == MeleeSwingType.Forward ? sideX : forwardX;
-        var crossAxisY = swingType == MeleeSwingType.Forward ? sideY : forwardY;
-        var baseSwingRotation = MathF.Atan2(longAxisY, longAxisX);
 
         WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(weapon, defs, out var gripX, out var gripY);
 
@@ -110,23 +107,37 @@ public static class WeaponMeleeHitboxBuilder
                 centerY = weaponOriginWorldY + rdx * sinW + rdy * cosW;
             }
 
-            var halfLong = MathF.Max(0.015f, lengthTiles * 0.5f);
-            var halfCross = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
-            var partRotRad = (float)(part.Transform.RotationDeg * (Math.PI / 180.0));
-            var rotation = NormalizeAngleRadians(baseSwingRotation + partRotRad + weaponChannelDelta);
+            var halfExtentA = MathF.Max(0.015f, lengthTiles * 0.5f);
+            var halfExtentB = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
+            var halfAlong = MathF.Max(halfExtentA, halfExtentB);
+            var halfAcross = MathF.Min(halfExtentA, halfExtentB);
+
+            var radDx = centerX - weaponOriginWorldX;
+            var radDy = centerY - weaponOriginWorldY;
+            var rLenSq = radDx * radDx + radDy * radDy;
+            float rotation;
+            // Centers already include channel rotation around the grip; do not add weaponChannelDelta again here.
+            if (rLenSq > 1e-8f)
+                rotation = NormalizeAngleRadians(MathF.Atan2(radDy, radDx));
+            else
+            {
+                var baseSwingRotation = MathF.Atan2(longAxisY, longAxisX);
+                var partRotRad = (float)(part.Transform.RotationDeg * (Math.PI / 180.0));
+                rotation = NormalizeAngleRadians(baseSwingRotation + partRotRad + weaponChannelDelta);
+            }
 
             var wdx = centerX - weaponOriginWorldX;
             var wdy = centerY - weaponOriginWorldY;
-            var forwardComp = wdx * forwardX + wdy * forwardY;
-            var centerDistance = Math.Clamp(forwardComp, spec.MinDistanceTiles - halfLong, maxReach - halfLong);
-            var impactScore = centerDistance + halfLong;
+            var reachComp = wdx * longAxisX + wdy * longAxisY;
+            var centerDistance = Math.Clamp(reachComp, spec.MinDistanceTiles - halfAlong, maxReach - halfAlong);
+            var impactScore = centerDistance + halfAlong;
 
             hitboxes.Add(new MeleeWeaponPartHitbox(
                 part.PartId,
                 centerX,
                 centerY,
-                halfLong,
-                halfCross,
+                halfAlong,
+                halfAcross,
                 rotation,
                 impactScore));
         }

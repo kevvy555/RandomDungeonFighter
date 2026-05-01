@@ -66,24 +66,12 @@ public static class CombatMotionTimeline
 }
 
 /// <summary>
-/// Feature flags and tuning for hybrid combat rig rollout. Safe defaults preserve legacy hitbox math when disabled.
+/// Feature flags and tuning for hybrid combat rig rollout.
 /// </summary>
 public static class CombatMotionSettings
 {
     /// <summary>When true and <see cref="PlayerMeleeAttackRequest.SwingTimelinePhase01"/> is set, weapon OBBs use channel rotation around grip.</summary>
     public static bool UseCombatChannelForWeapon { get; set; } = true;
-
-    /// <summary>When true, side swing uses the same weapon rotation curve as forward (visual + hitbox parity).</summary>
-    public static bool UnifySideSwingWeaponChannelWithForward { get; set; } = true;
-}
-
-/// <summary>
-/// Visual presentation parity (Graphics reads this; lives in Core so headless tests can assert the same contract).
-/// </summary>
-public static class CombatVisualParitySettings
-{
-    /// <summary>When true, side melee clips use the same upper-body weapon arc as forward (torso/head/arms).</summary>
-    public static bool UnifySideSwingAnimationWithForward { get; set; } = true;
 }
 
 /// <summary>
@@ -96,25 +84,27 @@ public static class CombatPoseSampler
 
     /// <summary>
     /// Extra rotation (radians) applied around the weapon grip in the XY plane for assembled part OBBs.
-    /// Side and forward share the same curve when <see cref="CombatMotionSettings.UnifySideSwingWeaponChannelWithForward"/> is true.
+    /// Forward uses a linear sweep; side uses a separate envelope aligned with the side swing clip.
     /// </summary>
     public static float SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType swingType, float phase01)
     {
         var t = phase01;
         if (t < 0f) t = 0f;
         else if (t > 1f) t = 1f;
-        var useForwardCurve = swingType == MeleeSwingType.Forward
-            || CombatMotionSettings.UnifySideSwingWeaponChannelWithForward;
-        if (!useForwardCurve)
-            return SampleSideLegacyWeaponRotationDeltaRadians(t);
+        return swingType == MeleeSwingType.Forward
+            ? SampleForwardWeaponRotationDeltaRadians(t)
+            : SampleSideWeaponRotationDeltaRadians(t);
+    }
 
-        // Match legacy DungeonTileRenderer swing: linear -halfArc .. +halfArc over the clip.
+    /// <summary>Linear -halfArc .. +halfArc over the clip (overhead cleave).</summary>
+    private static float SampleForwardWeaponRotationDeltaRadians(float t)
+    {
         var half = DefaultWeaponArcHalfRadians;
         return -half + 2f * half * t;
     }
 
-    /// <summary>Legacy side envelope (approximate peak near mid-swing); only used when unification is off.</summary>
-    private static float SampleSideLegacyWeaponRotationDeltaRadians(float t)
+    /// <summary>Side horizontal sweep envelope (peak near impact ~0.52).</summary>
+    private static float SampleSideWeaponRotationDeltaRadians(float t)
     {
         var half = DefaultWeaponArcHalfRadians * 0.85f;
         if (t < 0.52f)

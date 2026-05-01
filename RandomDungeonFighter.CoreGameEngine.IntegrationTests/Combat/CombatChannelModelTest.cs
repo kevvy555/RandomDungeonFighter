@@ -14,15 +14,12 @@ public sealed class CombatChannelModelTest
     }
 
     [Test]
-    public void CombatPoseSampler_side_unified_matches_forward()
+    public void CombatPoseSampler_side_uses_distinct_curve_from_forward()
     {
-        Assert.That(CombatMotionSettings.UnifySideSwingWeaponChannelWithForward, Is.True);
-        for (var p = 0f; p <= 1f; p += 0.1f)
-        {
-            var f = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType.Forward, p);
-            var s = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType.Side, p);
-            Assert.That(s, Is.EqualTo(f).Within(1e-5f));
-        }
+        var fMid = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType.Forward, 0.5f);
+        var sMid = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType.Side, 0.5f);
+        Assert.That(fMid, Is.EqualTo(0f).Within(1e-3f));
+        Assert.That(MathF.Abs(sMid), Is.GreaterThan(0.02f));
     }
 
     [Test]

@@ -29,34 +29,15 @@ public sealed class SwingClipFactoryTest
         clip.Tracks.Any(t => t.PartType == partType && t.SideIndex == sideIndex);
 
     [Test]
-    public void Create_Forward_IsLongerThanSide_SameGrip_LegacySideClipOnly()
+    public void Create_Forward_IsLongerThanSide_SameGrip()
     {
-        var prev = CombatVisualParitySettings.UnifySideSwingAnimationWithForward;
-        try
-        {
-            CombatVisualParitySettings.UnifySideSwingAnimationWithForward = false;
-            var factory = new SwingClipFactory();
-            var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
-            var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-
-            Assert.That(forward.DurationSeconds, Is.GreaterThan(side.DurationSeconds));
-            float ratio = SwingClipFactory.ForwardDurationMultiplier / SwingClipFactory.SideDurationMultiplier;
-            Assert.That(forward.DurationSeconds, Is.EqualTo(side.DurationSeconds * ratio).Within(1e-4f));
-        }
-        finally
-        {
-            CombatVisualParitySettings.UnifySideSwingAnimationWithForward = prev;
-        }
-    }
-
-    [Test]
-    public void Create_WhenUnifySideWithForward_SideClipMatchesForwardClipDuration()
-    {
-        Assert.That(CombatVisualParitySettings.UnifySideSwingAnimationWithForward, Is.True);
         var factory = new SwingClipFactory();
         var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
         var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-        Assert.That(side.DurationSeconds, Is.EqualTo(forward.DurationSeconds).Within(1e-4f));
+
+        Assert.That(forward.DurationSeconds, Is.GreaterThan(side.DurationSeconds));
+        float ratio = SwingClipFactory.ForwardDurationMultiplier / SwingClipFactory.SideDurationMultiplier;
+        Assert.That(forward.DurationSeconds, Is.EqualTo(side.DurationSeconds * ratio).Within(1e-4f));
     }
 
     [Test]
@@ -199,26 +180,6 @@ public sealed class SwingClipFactoryTest
         var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
 
         Assert.That(forward.ClipId, Does.EndWith("_forward"));
-        if (CombatVisualParitySettings.UnifySideSwingAnimationWithForward)
-            Assert.That(side.ClipId, Is.EqualTo(forward.ClipId), "Side clip delegates to forward for channel parity.");
-        else
-            Assert.That(side.ClipId, Does.EndWith("_side"));
-    }
-
-    [Test]
-    public void Create_ClipIdIncludesSwingShape_LegacySideClipIdWhenNotUnified()
-    {
-        var prev = CombatVisualParitySettings.UnifySideSwingAnimationWithForward;
-        try
-        {
-            CombatVisualParitySettings.UnifySideSwingAnimationWithForward = false;
-            var factory = new SwingClipFactory();
-            var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-            Assert.That(side.ClipId, Does.EndWith("_side"));
-        }
-        finally
-        {
-            CombatVisualParitySettings.UnifySideSwingAnimationWithForward = prev;
-        }
+        Assert.That(side.ClipId, Does.EndWith("_side"));
     }
 }

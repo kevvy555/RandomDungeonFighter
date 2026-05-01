@@ -52,10 +52,6 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
     private static AnimationClip BuildSideHorizontalSweepClip(CreatureAnimationContext ctx, SwingProfile profile)
     {
-        // Hybrid combat rig: same upper-body weapon arc as forward so gameplay channels and visuals stay aligned.
-        if (CombatVisualParitySettings.UnifySideSwingAnimationWithForward)
-            return BuildForwardOverheadCleaveClip(ctx, profile);
-
         float baseDuration = profile.Duration * SideDurationMultiplier;
         var hands = ctx.ParticipatingHandSideIndexes;
 
