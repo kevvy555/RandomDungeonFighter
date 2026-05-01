@@ -2,7 +2,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Common
 {
     public enum GameMode { PvE, PvP }
 
-    public enum AnchorKind { Major, Augment }
+    public enum AnchorKind { Major, Augment, Grip }
 
     public enum PartCategory { Structural, Finishing, Augment }
 

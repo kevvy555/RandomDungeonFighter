@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -35,13 +37,19 @@ public sealed class MeleeHitboxDebugSnapshot
 
 public static class WeaponMeleeHitboxBuilder
 {
+    /// <summary>
+    /// Builds per-part melee OBBs from assembly layout: union-centred part positions relative to primary grip,
+    /// rotated into world tiles by <paramref name="attackerFacingRadians"/> (same convention as <see cref="CreatureEntity.FacingAngle"/>).
+    /// </summary>
+    /// <param name="defs">Optional definition store for part extents and grip anchors; when null, extents fall back to instance dimensions and grip falls back to union bottom-centre.</param>
     public static IReadOnlyList<MeleeWeaponPartHitbox> BuildFromWeaponParts(
         ItemInstance weapon,
         float weaponOriginWorldX,
         float weaponOriginWorldY,
         float attackerFacingRadians,
         float weaponReachTiles,
-        MeleeSwingType swingType)
+        MeleeSwingType swingType,
+        IDefinitionStore? defs = null)
     {
         if (weapon is null)
             throw new ArgumentNullException(nameof(weapon));
@@ -53,37 +61,43 @@ public static class WeaponMeleeHitboxBuilder
         var contactBand = MathF.Max(0.03f, spec.ThicknessTiles);
 
         // Match CreatureEntity.FacingAngle / GameSessionController: 0 = up (-world Y), clockwise.
-        // Forward unit vector is (Sin(theta), -Cos(theta)); right/strafe is (Cos(theta), Sin(theta)).
         var forwardX = MathF.Sin(attackerFacingRadians);
         var forwardY = -MathF.Cos(attackerFacingRadians);
         var sideX = -forwardY;
         var sideY = forwardX;
 
-        // Forward swing: long axis follows facing.
-        // Side swing: long axis follows lateral slash direction.
         var longAxisX = swingType == MeleeSwingType.Forward ? forwardX : sideX;
         var longAxisY = swingType == MeleeSwingType.Forward ? forwardY : sideY;
         var crossAxisX = swingType == MeleeSwingType.Forward ? sideX : forwardX;
         var crossAxisY = swingType == MeleeSwingType.Forward ? sideY : forwardY;
-        var rotation = MathF.Atan2(longAxisY, longAxisX);
+        var baseSwingRotation = MathF.Atan2(longAxisY, longAxisX);
 
-        var hitboxes = new List<MeleeWeaponPartHitbox>(weapon.Parts.Count);
+        WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(weapon, defs, out var gripX, out var gripY);
+
         var metresPerTile = WorldLayoutConstants.DefinitionMetresPerWorldTile;
+        var hitboxes = new List<MeleeWeaponPartHitbox>(weapon.Parts.Count);
 
         foreach (var part in weapon.Parts.Values.OrderBy(p => p.PartId.Value))
         {
             var lengthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Height * part.Transform.ScaleY) / metresPerTile));
             var widthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Width * part.Transform.ScaleX) / metresPerTile));
 
-            var localForwardTiles = (float)(part.Transform.Y / metresPerTile);
-            var localSideTiles = (float)(part.Transform.X / metresPerTile);
+            var dmx = part.Transform.X - gripX;
+            var dmy = part.Transform.Y - gripY;
+            var dTilesX = (float)(dmx / metresPerTile);
+            var dTilesY = (float)(dmy / metresPerTile);
+            WeaponAssemblyLayout.RotateItemDeltaToWorldTiles(dTilesX, dTilesY, attackerFacingRadians, out var worldDx, out var worldDy);
 
-            var centerDistance = Math.Clamp(localForwardTiles + (lengthTiles * 0.5f), spec.MinDistanceTiles, maxReach);
-            var centerX = weaponOriginWorldX + longAxisX * centerDistance + crossAxisX * localSideTiles;
-            var centerY = weaponOriginWorldY + longAxisY * centerDistance + crossAxisY * localSideTiles;
+            var centerX = weaponOriginWorldX + worldDx;
+            var centerY = weaponOriginWorldY + worldDy;
 
             var halfLong = MathF.Max(0.015f, lengthTiles * 0.5f);
             var halfCross = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
+            var partRotRad = (float)(part.Transform.RotationDeg * (Math.PI / 180.0));
+            var rotation = NormalizeAngleRadians(baseSwingRotation + partRotRad);
+
+            var forwardComp = worldDx * forwardX + worldDy * forwardY;
+            var centerDistance = Math.Clamp(forwardComp, spec.MinDistanceTiles - halfLong, maxReach - halfLong);
             var impactScore = centerDistance + halfLong;
 
             hitboxes.Add(new MeleeWeaponPartHitbox(
@@ -100,5 +114,14 @@ public static class WeaponMeleeHitboxBuilder
             throw new InvalidOperationException($"Weapon '{weapon.Name}' (Id={weapon.ItemId}) produced no melee hitboxes.");
 
         return hitboxes;
+    }
+
+    private static float NormalizeAngleRadians(float a)
+    {
+        const float twoPi = MathF.PI * 2f;
+        a %= twoPi;
+        if (a < -MathF.PI) a += twoPi;
+        if (a > MathF.PI) a -= twoPi;
+        return a;
     }
 }

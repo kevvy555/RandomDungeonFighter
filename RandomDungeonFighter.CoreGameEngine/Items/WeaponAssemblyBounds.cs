@@ -22,7 +22,7 @@ public static class WeaponAssemblyBounds
         out float maxY)
     {
         minX = minY = maxX = maxY = 0f;
-        if (item is null || item.Parts.Count == 0 || defs is null)
+        if (item is null || item.Parts.Count == 0)
             return false;
 
         var hasAny = false;
@@ -33,13 +33,20 @@ public static class WeaponAssemblyBounds
 
         foreach (var part in item.Parts.Values)
         {
-            if (!defs.TryGetPart(part.DefinitionId, out var def))
-                continue;
-
             var cx = (float)part.Transform.X;
             var cy = (float)part.Transform.Y;
-            var hw = (float)(Math.Abs(def.DefaultWidth * part.Transform.ScaleX) * 0.5);
-            var hh = (float)(Math.Abs(def.DefaultHeight * part.Transform.ScaleY) * 0.5);
+            float hw;
+            float hh;
+            if (defs is not null && defs.TryGetPart(part.DefinitionId, out var def))
+            {
+                hw = (float)(Math.Abs(def.DefaultWidth * part.Transform.ScaleX) * 0.5);
+                hh = (float)(Math.Abs(def.DefaultHeight * part.Transform.ScaleY) * 0.5);
+            }
+            else
+            {
+                hw = (float)(Math.Abs(part.Width * part.Transform.ScaleX) * 0.5);
+                hh = (float)(Math.Abs(part.Height * part.Transform.ScaleY) * 0.5);
+            }
 
             minXv = MathF.Min(minXv, cx - hw);
             minYv = MathF.Min(minYv, cy - hh);

@@ -325,7 +325,8 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
 
     public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
-        Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth)
+        Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth,
+        Vector2? weaponGripOriginPixels = null)
     {
         if (weaponTexture == null)
             return;
@@ -338,7 +339,8 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         int drawW = (int)Math.Max(weaponTexture.Width * uniform, 2f);
         int drawH = (int)Math.Max(weaponTexture.Height * uniform, 2f);
 
-        var origin = new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f); // Pivot near handle
+        var origin = weaponGripOriginPixels
+            ?? new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f);
         var destRect = new Rectangle((int)screenPos.X, (int)screenPos.Y, drawW, drawH);
 
         sb.Draw(weaponTexture, destRect, null, Color.White, totalRotation, origin, SpriteEffects.None, 0f);

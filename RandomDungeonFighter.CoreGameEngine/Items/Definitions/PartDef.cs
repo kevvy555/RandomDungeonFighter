@@ -57,7 +57,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         AnchorKind Kind,
         bool AllowsMultipleChildren,
         int MaxChildren,
-        AnchorVisualDef? Visual = null
+        AnchorVisualDef? Visual = null,
+        /// <summary>When <see cref="Kind"/> is <see cref="AnchorKind.Grip"/>: X offset in metres from this part's layout centre (same frame as item part transforms).</summary>
+        double GripLocalXMetres = 0,
+        /// <summary>When <see cref="Kind"/> is <see cref="AnchorKind.Grip"/>: Y offset in metres from this part's layout centre.</summary>
+        double GripLocalYMetres = 0,
+        /// <summary>When multiple grip anchors exist, marks the one used for combat hitboxes and held-item draw pivot.</summary>
+        bool IsPrimaryGrip = false
     );
 
     public sealed record SpriteRef(string AssetPath);

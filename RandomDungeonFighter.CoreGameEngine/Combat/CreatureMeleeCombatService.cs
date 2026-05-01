@@ -377,7 +377,8 @@ public sealed class CreatureMeleeCombatService
             attackerY,
             attackerFacingRadians,
             reach,
-            swingType);
+            swingType,
+            _monsterService.Definitions);
     }
 
     private static MeleeBodyHitbox BuildCreatureBodyHitbox(CreatureEntity creature, float centerX, float centerY, float facingRadians)

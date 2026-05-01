@@ -92,6 +92,9 @@ public sealed class MonsterService
             maxMonstersPerRoom, maxMonstersPerCorridor, baseBudget, maxPerLevelOverride);
     }
 
+    /// <summary>Item and part definitions used by this service (combat, equipment, AI).</summary>
+    public IDefinitionStore Definitions => _defs;
+
     /// <summary>All currently tracked monsters (alive and dead).</summary>
     public IReadOnlyList<MonsterInstance> Monsters => _monsters;
 

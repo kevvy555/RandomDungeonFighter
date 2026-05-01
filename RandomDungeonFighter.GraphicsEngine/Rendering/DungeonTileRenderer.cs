@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -869,8 +870,18 @@ internal sealed class DungeonTileRenderer
             // Body parts can change at runtime (sever/regrow). Ensure layout reflects current severed state.
             _limbRenderer.InvalidateLayout();
 
+            Vector2? gripOriginPx = null;
+            if (weaponTex is not null && _definitionStore is not null && character.MainHandItemId is { } wId)
+            {
+                var wItem = _characterService.GetItem(wId);
+                if (wItem is not null
+                    && WeaponAssemblyLayout.TryResolvePrimaryGripTexturePixels(
+                        wItem, _definitionStore, weaponTex.Width, weaponTex.Height, out var gx, out var gy))
+                    gripOriginPx = new Vector2(gx, gy);
+            }
+
             // Pass held-weapon texture to the articulated renderer.
-            _limbRenderer.SetHeldItemTexture(weaponTex, _weaponDisplayScale);
+            _limbRenderer.SetHeldItemTexture(weaponTex, _weaponDisplayScale, gripOriginPx);
 
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
                 character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes);

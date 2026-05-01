@@ -101,7 +101,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.045,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_pole_long",
@@ -116,7 +117,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.048,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_handle",
@@ -131,7 +133,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.042,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.25,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_grip_dagger",
@@ -146,7 +149,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.038,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.25,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_haft_small",
@@ -161,7 +165,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.044,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.22,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_haft_medium",
@@ -176,7 +181,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.048,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_haft_great",
@@ -191,7 +197,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.052,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.18,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew"),
+                addPrimaryGripAnchor: true));
 
             _parts.Add(CreateDefaultPart(
                 id: "struct_staff",
@@ -206,7 +213,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.045,
                 combatDamageType: WeaponType.Blunt,
                 contactWeight: 0.2,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew"),
+                addPrimaryGripAnchor: true));
 
             // Finishing parts (striking surfaces)
             _parts.Add(CreateDefaultPart(
@@ -710,9 +718,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
             WeaponType combatDamageType = WeaponType.Blunt,
             double contactWeight = 0.2,
             double thickness = 0.0,
-            double? compartmentMaxVolume = null,
-            double? compartmentMaxWeight = null,
-            SpriteRef? defaultSprite = null)
+        double? compartmentMaxVolume = null,
+        double? compartmentMaxWeight = null,
+        SpriteRef? defaultSprite = null,
+        bool addPrimaryGripAnchor = false)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -742,6 +751,25 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     AllowsMultipleChildren: false,
                     MaxChildren: 1,
                     SnapRadiusLocal: 30.0));
+            }
+
+            if (addPrimaryGripAnchor
+                && category == PartCategory.Structural
+                && structuralAssemblyRole == StructuralAssemblyRole.WeaponFrame)
+            {
+                anchors.Add(new AnchorAuthoringDef(
+                    AnchorSlotId: "grip_primary",
+                    Kind: AnchorKind.Grip,
+                    NormalizedX: 0.5,
+                    NormalizedY: 0.88,
+                    AllowsMultipleChildren: false,
+                    MaxChildren: 0,
+                    SnapRotationDeg: 0.0,
+                    SnapRadiusLocal: 20.0,
+                    Label: "Grip",
+                    ChildLocalSnapX: null,
+                    ChildLocalSnapY: null,
+                    IsPrimaryGrip: true));
             }
 
             var allowedCategories = category switch

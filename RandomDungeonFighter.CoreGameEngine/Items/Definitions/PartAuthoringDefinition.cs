@@ -26,20 +26,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
     {
         public PartDef ToPartDef()
         {
-            var anchors = Anchors.Select(a => new AnchorDef(
-                AnchorSlotId: a.AnchorSlotId,
-                Kind: a.Kind,
-                AllowsMultipleChildren: a.AllowsMultipleChildren,
-                MaxChildren: a.MaxChildren,
-                Visual: new AnchorVisualDef(
-                    LocalX: (a.NormalizedX - 0.5) * DefaultWidth,
-                    LocalY: (a.NormalizedY - 0.5) * DefaultHeight,
-                    SnapRotationDeg: a.SnapRotationDeg,
-                    SnapRadiusLocal: a.SnapRadiusLocal,
-                    Label: a.Label,
-                    ChildLocalSnapX: a.ChildLocalSnapX,
-                    ChildLocalSnapY: a.ChildLocalSnapY)))
-                .ToList();
+            var anchors = Anchors.Select(a =>
+            {
+                var gripX = a.Kind == AnchorKind.Grip ? (a.NormalizedX - 0.5) * DefaultWidth : 0.0;
+                var gripY = a.Kind == AnchorKind.Grip ? (a.NormalizedY - 0.5) * DefaultHeight : 0.0;
+                return new AnchorDef(
+                    AnchorSlotId: a.AnchorSlotId,
+                    Kind: a.Kind,
+                    AllowsMultipleChildren: a.AllowsMultipleChildren,
+                    MaxChildren: a.MaxChildren,
+                    Visual: a.Kind == AnchorKind.Grip
+                        ? null
+                        : new AnchorVisualDef(
+                            LocalX: (a.NormalizedX - 0.5) * DefaultWidth,
+                            LocalY: (a.NormalizedY - 0.5) * DefaultHeight,
+                            SnapRotationDeg: a.SnapRotationDeg,
+                            SnapRadiusLocal: a.SnapRadiusLocal,
+                            Label: a.Label,
+                            ChildLocalSnapX: a.ChildLocalSnapX,
+                            ChildLocalSnapY: a.ChildLocalSnapY),
+                    GripLocalXMetres: gripX,
+                    GripLocalYMetres: gripY,
+                    IsPrimaryGrip: a.IsPrimaryGrip);
+            }).ToList();
 
             return new PartDef(
                 Id: Id,
@@ -75,5 +84,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double SnapRadiusLocal = 20.0,
         string? Label = null,
         double? ChildLocalSnapX = null,
-        double? ChildLocalSnapY = null);
+        double? ChildLocalSnapY = null,
+        /// <summary>When <see cref="Kind"/> is <see cref="AnchorKind.Grip"/>: marks the pivot used for melee and held-weapon rendering.</summary>
+        bool IsPrimaryGrip = false);
 }

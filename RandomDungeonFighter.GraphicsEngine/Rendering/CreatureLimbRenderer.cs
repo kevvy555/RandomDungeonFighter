@@ -76,6 +76,7 @@ public sealed class CreatureLimbRenderer
     // ── Held-item rendering state ────────────────────────────────────────
     private Texture2D? _heldItemTexture;
     private float _heldItemScale = 1f;
+    private Vector2? _heldItemGripOriginPx;
 
     /// <summary>
     /// Raised whenever an animation event fires (e.g., "impact", "footstep").
@@ -141,12 +142,14 @@ public sealed class CreatureLimbRenderer
     /// <summary>
     /// Sets the held-item (weapon) texture and scale for rendering at the hand position.
     /// <paramref name="scale"/> is relative to torso width (same as <see cref="DrawWithPose"/> weapon scale), not raw texture pixels.
-    /// Pass null to clear the held item.
+    /// <paramref name="gripOriginPixels"/> when set is the primary grip in source texture pixels (Core <c>WeaponAssemblyLayout</c>).
+    /// Pass null texture to clear the held item.
     /// </summary>
-    public void SetHeldItemTexture(Texture2D? texture, float scale = 1f)
+    public void SetHeldItemTexture(Texture2D? texture, float scale = 1f, Vector2? gripOriginPixels = null)
     {
         _heldItemTexture = texture;
         _heldItemScale = scale;
+        _heldItemGripOriginPx = texture is null ? null : gripOriginPixels;
     }
 
     /// <summary>
@@ -241,7 +244,7 @@ public sealed class CreatureLimbRenderer
         var pose = _animController.GetCurrentPose();
         LimbInspectorState?.ApplyToPose(pose);
         DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes,
-            weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null);
+            weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null, weaponGripOriginPixels: null);
     }
 
     /// <summary>
@@ -269,6 +272,7 @@ public sealed class CreatureLimbRenderer
     /// weapon texture is present, the first drawable hand in layout order is used so a single item
     /// is not duplicated on every hand.
     /// </param>
+    /// <param name="weaponGripOriginPixels">Draw pivot in texture pixels; when null, uses value from <see cref="SetHeldItemTexture"/> if the effective texture matches the stored held texture.</param>
     public void DrawWithPose(
         SpriteBatch sb,
         Vector2 screenCentre,
@@ -281,7 +285,8 @@ public sealed class CreatureLimbRenderer
         HashSet<BodyPartType>? hiddenTypes = null,
         Texture2D? weaponTexture = null,
         float weaponScale = 1f,
-        IReadOnlyList<int>? heldItemHandSideIndexes = null)
+        IReadOnlyList<int>? heldItemHandSideIndexes = null,
+        Vector2? weaponGripOriginPixels = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -314,6 +319,8 @@ public sealed class CreatureLimbRenderer
         // Determine the effective held-item texture (explicit parameter overrides instance state).
         var effectiveWeaponTex = weaponTexture ?? _heldItemTexture;
         var effectiveWeaponScale = weaponTexture != null ? weaponScale : _heldItemScale;
+        var effectiveGripOrigin = weaponGripOriginPixels
+            ?? (weaponTexture is null ? _heldItemGripOriginPx : null);
 
         // Sort by Z-order: prioritize logical draw order, then use depth for similar parts.
         var facingDir = new Vector2(MathF.Sin(facingAngle), -MathF.Cos(facingAngle));
@@ -369,7 +376,7 @@ public sealed class CreatureLimbRenderer
 
                 float totalRotation = facingAngle + animRotation;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth);
+                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth, effectiveGripOrigin);
             }
         }
 

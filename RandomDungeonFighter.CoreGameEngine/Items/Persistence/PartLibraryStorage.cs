@@ -69,7 +69,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 SnapRadiusLocal: a.SnapRadiusLocal,
                 Label: a.Label,
                 ChildLocalSnapX: a.ChildLocalSnapX,
-                ChildLocalSnapY: a.ChildLocalSnapY)).ToList();
+                ChildLocalSnapY: a.ChildLocalSnapY,
+                IsPrimaryGrip: a.IsPrimaryGrip)).ToList();
 
             IReadOnlySet<MaterialCategory> allowedCategories = null;
             if (dto.AllowedMaterialCategories is { Count: > 0 })
@@ -132,7 +133,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                     SnapRadiusLocal = a.SnapRadiusLocal,
                     Label = a.Label,
                     ChildLocalSnapX = a.ChildLocalSnapX,
-                    ChildLocalSnapY = a.ChildLocalSnapY
+                    ChildLocalSnapY = a.ChildLocalSnapY,
+                    IsPrimaryGrip = a.IsPrimaryGrip
                 }).ToList()
             };
         }

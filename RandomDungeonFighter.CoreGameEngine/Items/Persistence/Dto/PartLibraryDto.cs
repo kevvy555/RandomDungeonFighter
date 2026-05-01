@@ -38,5 +38,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string? Label { get; set; }
         public double? ChildLocalSnapX { get; set; }
         public double? ChildLocalSnapY { get; set; }
+        public bool IsPrimaryGrip { get; set; }
     }
 }

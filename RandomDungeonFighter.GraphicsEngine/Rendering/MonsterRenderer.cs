@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -399,9 +400,20 @@ public sealed class MonsterRenderer
                 ? GetHeldItemHandSidesForMonsterDraw(monster)
                 : null;
 
+            Vector2? gripPx = null;
+            if (weaponTex is not null && _definitionStore is not null && _itemStorage is not null
+                && monster.MainHandItemId is { } mwId)
+            {
+                var wItem = _itemStorage.GetItem(mwId);
+                if (wItem is not null
+                    && WeaponAssemblyLayout.TryResolvePrimaryGripTexturePixels(
+                        wItem, _definitionStore, weaponTex.Width, weaponTex.Height, out var gx, out var gy))
+                    gripPx = new Vector2(gx, gy);
+            }
+
             limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
                 monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
-                weaponTex, weaponScale, weaponHandSides);
+                weaponTex, weaponScale, weaponHandSides, gripPx);
 
             CacheMonsterPartAnchors(monster, limbRenderer);
         }
