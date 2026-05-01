@@ -52,8 +52,10 @@ public static class WeaponMeleeHitboxBuilder
         var maxReach = MathF.Max(0.05f, weaponReachTiles * (float)spec.ReachMultiplier);
         var contactBand = MathF.Max(0.03f, spec.ThicknessTiles);
 
-        var forwardX = MathF.Cos(attackerFacingRadians);
-        var forwardY = MathF.Sin(attackerFacingRadians);
+        // Match CreatureEntity.FacingAngle / GameSessionController: 0 = up (-world Y), clockwise.
+        // Forward unit vector is (Sin(theta), -Cos(theta)); right/strafe is (Cos(theta), Sin(theta)).
+        var forwardX = MathF.Sin(attackerFacingRadians);
+        var forwardY = -MathF.Cos(attackerFacingRadians);
         var sideX = -forwardY;
         var sideY = forwardX;
 

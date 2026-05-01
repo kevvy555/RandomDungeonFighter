@@ -240,8 +240,8 @@ public sealed class CreatureMeleeCombatServiceTest
             State = MonsterState.Alive,
             DungeonIndex = 0,
             DepthLevel = 0,
-            X = 1.2f,
-            Y = -0.1f,
+            X = -0.1f,
+            Y = -1.2f,
             Name = "M1",
             SpeciesId = InitialSpeciesData.Human.Id
         };
@@ -250,8 +250,8 @@ public sealed class CreatureMeleeCombatServiceTest
             State = MonsterState.Alive,
             DungeonIndex = 0,
             DepthLevel = 0,
-            X = 1.7f,
-            Y = 0.25f,
+            X = 0.25f,
+            Y = -1.7f,
             Name = "M2",
             SpeciesId = InitialSpeciesData.Human.Id
         };
@@ -291,8 +291,8 @@ public sealed class CreatureMeleeCombatServiceTest
             State = MonsterState.Alive,
             DungeonIndex = 0,
             DepthLevel = 0,
-            X = 1.2f,
-            Y = 0f,
+            X = 0f,
+            Y = -1.2f,
             Name = "Target",
             SpeciesId = InitialSpeciesData.Human.Id
         };
@@ -376,8 +376,8 @@ public sealed class CreatureMeleeCombatServiceTest
             State = MonsterState.Alive,
             DungeonIndex = 0,
             DepthLevel = 0,
-            X = 1.6f,
-            Y = 0f,
+            X = 0f,
+            Y = -1.6f,
             Name = "Target",
             SpeciesId = InitialSpeciesData.Human.Id
         };
@@ -444,6 +444,34 @@ public sealed class CreatureMeleeCombatServiceTest
         Assert.That(a.Count, Is.EqualTo(1));
         Assert.That(b[0].CenterX - a[0].CenterX, Is.EqualTo(2f).Within(1e-3f));
         Assert.That(b[0].CenterY - a[0].CenterY, Is.EqualTo(1f).Within(1e-3f));
+    }
+
+    [Test]
+    public void WeaponMeleeHitboxBuilder_forward_at_facing_zero_extends_along_negative_world_Y()
+    {
+        var partId = EntityId.New();
+        var itemId = EntityId.New();
+        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
+        item.Parts[partId] = new ItemPartComponent(
+            partId,
+            new DefinitionId("part_0"),
+            new DefinitionId("mat_flesh"),
+            mq: 100,
+            aq: 100,
+            transform: new Transform3D(0, 0.2, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(1.0),
+            instability: new InstabilityState(0),
+            width: 0.03,
+            height: 0.4,
+            depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, 0f, 5f, MeleeSwingType.Forward);
+        Assert.That(boxes.Count, Is.EqualTo(1));
+        var h = boxes[0];
+        Assert.That(h.CenterX, Is.EqualTo(0f).Within(1e-3f));
+        Assert.That(h.CenterY, Is.LessThan(0f));
+        Assert.That(h.RotationRadians, Is.EqualTo(-MathF.PI * 0.5f).Within(1e-3f));
     }
 
     private static (CreatureMeleeCombatService Melee, CombatService Combat, MonsterService MonsterService, ItemStorageService Storage) CreateMeleeStack()

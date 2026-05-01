@@ -446,6 +446,7 @@ public sealed class CreatureAnimationController
         return HashCode.Combine(
             ctx.ArmCount, ctx.LegCount, ctx.TailCount,
             ctx.WingCount, ctx.HeadCount, ctx.HandCount,
-            ctx.Grip);
+            ctx.Grip,
+            (int)ctx.SwingType);
     }
 }
