@@ -42,6 +42,7 @@ public static class WeaponMeleeHitboxBuilder
     /// rotated into world tiles by <paramref name="attackerFacingRadians"/> (same convention as <see cref="CreatureEntity.FacingAngle"/>).
     /// </summary>
     /// <param name="defs">Optional definition store for part extents and grip anchors; when null, extents fall back to instance dimensions and grip falls back to union bottom-centre.</param>
+    /// <param name="swingTimelinePhase01">When set with <see cref="CombatMotionSettings.UseCombatChannelForWeapon"/>, applies sampled weapon assembly rotation around the grip.</param>
     public static IReadOnlyList<MeleeWeaponPartHitbox> BuildFromWeaponParts(
         ItemInstance weapon,
         float weaponOriginWorldX,
@@ -49,7 +50,8 @@ public static class WeaponMeleeHitboxBuilder
         float attackerFacingRadians,
         float weaponReachTiles,
         MeleeSwingType swingType,
-        IDefinitionStore? defs = null)
+        IDefinitionStore? defs = null,
+        float? swingTimelinePhase01 = null)
     {
         if (weapon is null)
             throw new ArgumentNullException(nameof(weapon));
@@ -74,8 +76,17 @@ public static class WeaponMeleeHitboxBuilder
 
         WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(weapon, defs, out var gripX, out var gripY);
 
+        var weaponChannelDelta = 0f;
+        if (CombatMotionSettings.UseCombatChannelForWeapon && swingTimelinePhase01 is { } phase)
+        {
+            weaponChannelDelta = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(swingType, phase);
+            CombatMotionTelemetry.RecordWeaponChannelSampleApplied(weaponChannelDelta);
+        }
+
         var metresPerTile = WorldLayoutConstants.DefinitionMetresPerWorldTile;
         var hitboxes = new List<MeleeWeaponPartHitbox>(weapon.Parts.Count);
+        var cosW = MathF.Cos(weaponChannelDelta);
+        var sinW = MathF.Sin(weaponChannelDelta);
 
         foreach (var part in weapon.Parts.Values.OrderBy(p => p.PartId.Value))
         {
@@ -91,12 +102,22 @@ public static class WeaponMeleeHitboxBuilder
             var centerX = weaponOriginWorldX + worldDx;
             var centerY = weaponOriginWorldY + worldDy;
 
+            if (weaponChannelDelta != 0f)
+            {
+                var rdx = centerX - weaponOriginWorldX;
+                var rdy = centerY - weaponOriginWorldY;
+                centerX = weaponOriginWorldX + rdx * cosW - rdy * sinW;
+                centerY = weaponOriginWorldY + rdx * sinW + rdy * cosW;
+            }
+
             var halfLong = MathF.Max(0.015f, lengthTiles * 0.5f);
             var halfCross = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
             var partRotRad = (float)(part.Transform.RotationDeg * (Math.PI / 180.0));
-            var rotation = NormalizeAngleRadians(baseSwingRotation + partRotRad);
+            var rotation = NormalizeAngleRadians(baseSwingRotation + partRotRad + weaponChannelDelta);
 
-            var forwardComp = worldDx * forwardX + worldDy * forwardY;
+            var wdx = centerX - weaponOriginWorldX;
+            var wdy = centerY - weaponOriginWorldY;
+            var forwardComp = wdx * forwardX + wdy * forwardY;
             var centerDistance = Math.Clamp(forwardComp, spec.MinDistanceTiles - halfLong, maxReach - halfLong);
             var impactScore = centerDistance + halfLong;
 

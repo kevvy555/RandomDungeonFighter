@@ -68,6 +68,12 @@ public sealed class PlayerMeleeAttackRequest
 
     public VoxelGeometryState? Geometry { get; init; }
     public DoorManager? Doors { get; init; }
+
+    /// <summary>
+    /// Normalized time along the swing clip (0..1) for combat channel sampling. When null and channels are enabled,
+    /// hitboxes use legacy weapon orientation (integration tests and non-animated resolves).
+    /// </summary>
+    public float? SwingTimelinePhase01 { get; init; }
 }
 
 /// <summary>
@@ -108,6 +114,9 @@ public sealed class MonsterMeleeAttackRequest
     public int PlayerDungeonIndex { get; init; } = -1;
     public VoxelGeometryState? Geometry { get; init; }
     public DoorManager? Doors { get; init; }
+
+    /// <summary>Normalized swing clip time (0..1) for weapon channel sampling; null uses legacy orientation.</summary>
+    public float? SwingTimelinePhase01 { get; init; }
 }
 
 /// <summary>

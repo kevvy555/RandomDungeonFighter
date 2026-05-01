@@ -855,7 +855,7 @@ internal sealed class DungeonTileRenderer
         float swingRot = 0f;
         if (_swingAnim.IsActive)
         {
-            var t = 1f - (_swingAnim.Timer / SwingAnimState.Duration);
+            var t = _swingAnim.NormalizedTime01;
             var halfArc = MathHelper.ToRadians(SwingAnimState.ArcDeg * 0.5f);
             swingRot = MathHelper.Lerp(-halfArc, halfArc, t);
         }

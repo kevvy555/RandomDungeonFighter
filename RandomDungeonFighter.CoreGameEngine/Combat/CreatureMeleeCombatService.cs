@@ -89,7 +89,8 @@ public sealed class CreatureMeleeCombatService
             originX,
             originY,
             request.AttackerFacingRadians,
-            request.SwingType);
+            request.SwingType,
+            request.SwingTimelinePhase01);
 
         var contacts = new List<ContactedMonster>(candidates.Count);
         foreach (var monster in candidates)
@@ -230,7 +231,14 @@ public sealed class CreatureMeleeCombatService
         var defenderFacing = float.IsNaN(request.DefenderFacingRadians) ? player.FacingAngle : request.DefenderFacingRadians;
 
         var weapon = GetRequiredWeapon(attacker);
-        var hitboxes = BuildWeaponHitboxes(attacker, weapon, attacker.X, attacker.Y, attackerFacing, request.SwingType);
+        var hitboxes = BuildWeaponHitboxes(
+            attacker,
+            weapon,
+            attacker.X,
+            attacker.Y,
+            attackerFacing,
+            request.SwingType,
+            request.SwingTimelinePhase01);
         var body = BuildCreatureBodyHitbox(player, request.PlayerAbsX, request.PlayerAbsY, defenderFacing);
         var contactedPart = TrySelectContactedWeaponPart(hitboxes, body);
         LastMeleeHitboxDebugSnapshot = BuildSnapshot(
@@ -333,7 +341,8 @@ public sealed class CreatureMeleeCombatService
                 originX,
                 originY,
                 request.AttackerFacingRadians,
-                request.SwingType);
+                request.SwingType,
+                request.SwingTimelinePhase01);
         }
 
         var bodyBoxes = new List<MeleeBodyHitbox>(candidates.Count);
@@ -366,7 +375,8 @@ public sealed class CreatureMeleeCombatService
         float attackerX,
         float attackerY,
         float attackerFacingRadians,
-        MeleeSwingType swingType)
+        MeleeSwingType swingType,
+        float? swingTimelinePhase01)
     {
         var reach = _monsterService.GetWeaponReach(attacker);
         if (reach <= 0f)
@@ -378,7 +388,8 @@ public sealed class CreatureMeleeCombatService
             attackerFacingRadians,
             reach,
             swingType,
-            _monsterService.Definitions);
+            _monsterService.Definitions,
+            swingTimelinePhase01);
     }
 
     private static MeleeBodyHitbox BuildCreatureBodyHitbox(CreatureEntity creature, float centerX, float centerY, float facingRadians)
