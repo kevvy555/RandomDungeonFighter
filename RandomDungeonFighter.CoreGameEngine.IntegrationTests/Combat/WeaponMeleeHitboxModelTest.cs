@@ -38,6 +38,16 @@ public sealed class WeaponMeleeHitboxModelTest
     }
 
     [Test]
+    public void AttackMotionScripts_forward_side_whirl_share_standard_contact_geometry()
+    {
+        var f = AttackMotionScripts.Forward.Phases[0].Geometry;
+        var s = AttackMotionScripts.Side.Phases[0].Geometry;
+        var w = AttackMotionScripts.Whirl.Phases[1].Geometry;
+        Assert.That(f, Is.EqualTo(s));
+        Assert.That(s, Is.EqualTo(w));
+    }
+
+    [Test]
     public void BuildFromWeaponParts_produces_one_hitbox_per_part()
     {
         var weapon = BuildSinglePartWeapon();

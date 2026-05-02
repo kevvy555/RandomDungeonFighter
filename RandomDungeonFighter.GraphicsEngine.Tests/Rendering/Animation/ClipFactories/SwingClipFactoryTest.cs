@@ -148,6 +148,26 @@ public sealed class SwingClipFactoryTest
     }
 
     [Test]
+    public void Create_Side_WeaponUpperArmPlaneRotationSpansAtLeastHalfCircle()
+    {
+        var factory = new SwingClipFactory();
+        const int weaponSide = 1;
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Side, weaponSide));
+        var track = clip.Tracks.First(t => t.PartType == BodyPartType.UpperArm && t.SideIndex == weaponSide);
+
+        float minR = float.MaxValue;
+        float maxR = float.MinValue;
+        for (var i = 0; i <= 48; i++)
+        {
+            var k = track.Evaluate(i / 48f * clip.DurationSeconds);
+            minR = MathF.Min(minR, k.PlaneRotationRadians);
+            maxR = MathF.Max(maxR, k.PlaneRotationRadians);
+        }
+
+        Assert.That(maxR - minR, Is.GreaterThanOrEqualTo(MathF.PI * 0.88f));
+    }
+
+    [Test]
     public void Create_Side_SamplePoseAtImpact_WeaponUpperArmIsEngaged()
     {
         var factory = new SwingClipFactory();

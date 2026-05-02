@@ -6,9 +6,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 /// <summary>Built-in attack motion script catalog.</summary>
 public static class AttackMotionScripts
 {
-    private static readonly MeleeShapeGeometry ForwardGeo = new(1.0, 22f, 0.35f, 0.0f);
-    private static readonly MeleeShapeGeometry SideGeo = new(0.85, 75f, 0.55f, 0.15f);
-    private static readonly MeleeShapeGeometry WhirlGeo = new(0.70, 160f, 0.60f, 0.0f);
+    /// <summary>
+    /// Shared reach/contact tuning for all built-in melee scripts. Forward vs side vs whirl only changes
+    /// <see cref="MeleeSwingShape"/> (long-axis and pose), not band thickness or reach scale.
+    /// </summary>
+    private static readonly MeleeShapeGeometry StandardMeleeContact = new(0.85, 90f, 0.55f, 0.10f);
 
     public static readonly AttackMotionScript Forward = new()
     {
@@ -26,7 +28,7 @@ public static class AttackMotionScripts
                 HeightAim: AttackHeightAim.Neutral,
                 HitPolicy: HitPolicy.SingleAtPhaseMid,
                 Shape: MeleeSwingShape.Forward,
-                Geometry: ForwardGeo)
+                Geometry: StandardMeleeContact)
         }
     };
 
@@ -46,7 +48,7 @@ public static class AttackMotionScripts
                 HeightAim: AttackHeightAim.Neutral,
                 HitPolicy: HitPolicy.SingleAtPhaseMid,
                 Shape: MeleeSwingShape.Side,
-                Geometry: SideGeo)
+                Geometry: StandardMeleeContact)
         }
     };
 
@@ -67,7 +69,7 @@ public static class AttackMotionScripts
                 HeightAim: AttackHeightAim.Neutral,
                 HitPolicy: HitPolicy.None,
                 Shape: MeleeSwingShape.Whirl,
-                Geometry: WhirlGeo),
+                Geometry: StandardMeleeContact),
             new AttackMotionPhase(
                 PhaseId: "spin",
                 DurationFraction: 0.60f,
@@ -78,7 +80,7 @@ public static class AttackMotionScripts
                 HeightAim: AttackHeightAim.Neutral,
                 HitPolicy: HitPolicy.ContinuousOncePerTarget,
                 Shape: MeleeSwingShape.Whirl,
-                Geometry: WhirlGeo),
+                Geometry: StandardMeleeContact),
             new AttackMotionPhase(
                 PhaseId: "recover",
                 DurationFraction: 0.22f,
@@ -89,7 +91,7 @@ public static class AttackMotionScripts
                 HeightAim: AttackHeightAim.Neutral,
                 HitPolicy: HitPolicy.None,
                 Shape: MeleeSwingShape.Whirl,
-                Geometry: WhirlGeo)
+                Geometry: StandardMeleeContact)
         }
     };
 

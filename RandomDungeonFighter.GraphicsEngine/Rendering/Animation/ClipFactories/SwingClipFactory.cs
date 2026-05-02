@@ -361,7 +361,9 @@ public sealed class SwingClipFactory : IAnimationClipFactory
             IsLooping = false
         };
 
-        float arcRad = MathHelper.ToRadians(profile.ArcDeg) * 1.38f;
+        // Horizontal sweep: ensure ~180° arc so wind-up to follow-through reads as a full half-turn (Core facing owns strike plane).
+        float profileArcRad = MathHelper.ToRadians(profile.ArcDeg) * 1.38f;
+        float arcRad = MathF.Max(profileArcRad, MathF.PI);
         float sweepSign = GetPrimaryWeaponSweepSign(ctx);
 
         AddTorsoSideSweepTrack(clip, clipDuration, impactTime, sweepSign);
