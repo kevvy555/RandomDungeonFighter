@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
@@ -12,6 +13,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 {
     public sealed class ItemSerializer : IItemSerializer
     {
+        private readonly IDefinitionStore? _definitionStore;
+
+        public ItemSerializer(IDefinitionStore? definitionStore = null)
+        {
+            _definitionStore = definitionStore;
+        }
+
         private static readonly JsonSerializerOptions Options = new()
         {
             WriteIndented = true,
@@ -22,7 +30,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 
         public ItemDto ToDto(ItemInstance item) => item.ToDto();
 
-        public ItemInstance FromDto(ItemDto dto) => dto.ToDomain();
+        public ItemInstance FromDto(ItemDto dto) => dto.ToDomain(_definitionStore);
 
         public StatusEffectInstanceDto ToDto(StatusEffectInstance status)
         {

@@ -1,5 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
@@ -17,13 +18,15 @@ public sealed class ItemStorageService
 {
     private readonly Dictionary<EntityId, ItemInstance> _items = new();
     private readonly IItemStore? _store;
+    private readonly IDefinitionStore? _definitions;
     private bool _loaded;
 
-    public ItemStorageService() : this(null) { }
+    public ItemStorageService() : this(null, null) { }
 
-    public ItemStorageService(IItemStore? store)
+    public ItemStorageService(IItemStore? store, IDefinitionStore? definitions = null)
     {
         _store = store;
+        _definitions = definitions;
     }
 
     /// <summary>
@@ -38,7 +41,7 @@ public sealed class ItemStorageService
         var doc = await _store.GetAsync(cancellationToken);
         foreach (var dto in doc.Items)
         {
-            var item = dto.ToDomain();
+            var item = dto.ToDomain(_definitions);
             _items[item.ItemId] = item;
         }
 

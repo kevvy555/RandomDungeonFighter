@@ -20,7 +20,7 @@ public static class WeaponAssemblyLayout
         out double centreY)
     {
         centreX = centreY = 0;
-        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, defs, out var minX, out var minY, out var maxX, out var maxY))
+        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
             return false;
         centreX = (minX + maxX) * 0.5;
         centreY = (minY + maxY) * 0.5;
@@ -86,7 +86,7 @@ public static class WeaponAssemblyLayout
         out float gripPixelY)
     {
         gripPixelX = gripPixelY = 0f;
-        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, defs, out var minX, out var minY, out var maxX, out var maxY))
+        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
             return false;
 
         var boundsW = maxX - minX;
@@ -116,7 +116,7 @@ public static class WeaponAssemblyLayout
         out double gripY)
     {
         gripX = gripY = 0;
-        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, defs, out var minX, out var minY, out var maxX, out var maxY))
+        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
             return false;
         gripX = (minX + maxX) * 0.5;
         gripY = maxY - Math.Max(1e-4f, (maxY - minY) * 0.02f);

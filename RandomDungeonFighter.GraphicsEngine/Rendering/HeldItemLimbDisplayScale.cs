@@ -25,12 +25,14 @@ public static class HeldItemLimbDisplayScale
     /// <summary>
     /// <paramref name="torsoWidthPx"/> is the live torso body part width in metres (same as <see cref="Physical.Components.BodyPartComponent"/> extents).
     /// </summary>
+    /// <remarks><paramref name="definitionStore"/> is unused; union span uses part instance extents only.</remarks>
     public static float Compute(IDefinitionStore? definitionStore, ItemInstance? item, float torsoWidthPx)
     {
-        if (definitionStore is null || item is null || item.Parts.Count == 0)
+        _ = definitionStore;
+        if (item is null || item.Parts.Count == 0)
             return 1f;
 
-        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, definitionStore, out var minX, out var minY, out var maxX, out var maxY))
+        if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
             return 1f;
 
         var span = WeaponAssemblyBounds.GetLargestSpanPx(minX, minY, maxX, maxY);

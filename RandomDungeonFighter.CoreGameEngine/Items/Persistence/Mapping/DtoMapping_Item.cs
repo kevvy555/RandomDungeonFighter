@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -109,7 +110,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             };
         }
 
-        public static ItemInstance ToDomain(this ItemDto dto)
+        public static ItemInstance ToDomain(this ItemDto dto, IDefinitionStore? definitionStore = null)
         {
             var schema = new SchemaVersion(dto.SchemaVersion);
             var defVer = new DefinitionVersion(dto.DefinitionVersion);
@@ -130,7 +131,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 
             foreach (var pDto in dto.Parts ?? new List<PartDto>())
             {
-                var p = pDto.ToDomain();
+                var p = pDto.ToDomain(definitionStore);
                 item.Parts[p.PartId] = p;
             }
 
@@ -175,7 +176,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             return item;
         }
 
-        public static ItemPartComponent ToDomain(this PartDto dto)
+        public static ItemPartComponent ToDomain(this PartDto dto, IDefinitionStore? definitionStore = null)
         {
             var part = new ItemPartComponent(
                 new EntityId(Guid.Parse(dto.PartId)),
@@ -192,6 +193,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 height: dto.Height,
                 depth: dto.Depth
             );
+
+            ItemPartLibraryExtents.TryApplyCanonicalExtents(part, definitionStore);
 
             if (dto.Compartment is { } cd)
             {

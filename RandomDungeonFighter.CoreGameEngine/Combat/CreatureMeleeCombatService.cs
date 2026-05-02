@@ -47,7 +47,7 @@ public sealed class CreatureMeleeCombatService
     public void RefreshPlayerMeleeHitboxDebugPreview(PlayerMeleeAttackRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        UpdatePlayerMeleeHitboxDebugSnapshot(request, CollectPlayerCandidates(request));
+        UpdatePlayerMeleeHitboxDebugSnapshot(request, CollectPlayerCandidates(request), null);
     }
 
     public static CombatAttackResult? ScaleWeaponAttackForInjury(CombatAttackResult? weaponAttack, double strengthMul)
@@ -71,10 +71,10 @@ public sealed class CreatureMeleeCombatService
     {
         var attacker = request.Attacker;
         var candidates = CollectPlayerCandidates(request);
-        UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates);
 
         if (candidates.Count == 0)
         {
+            UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates, null);
             return new PlayerMeleeAttackResult
             {
                 Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
@@ -97,6 +97,8 @@ public sealed class CreatureMeleeCombatService
             reachTiles,
             request.SwingShape,
             request.ShapeGeometry);
+
+        UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates, hitboxes);
 
         var contacts = new List<ContactedMonster>(candidates.Count);
         foreach (var monster in candidates)
@@ -379,33 +381,42 @@ public sealed class CreatureMeleeCombatService
     }
 
     /// <summary>
-    /// Updates <see cref="LastMeleeHitboxDebugSnapshot"/> from live monster positions and optional
-    /// equipped weapon geometry (no LOS or combat rolls).
+    /// Weapon hitboxes for the current player melee request when a weapon is equipped; otherwise empty.
     /// </summary>
-    private void UpdatePlayerMeleeHitboxDebugSnapshot(PlayerMeleeAttackRequest request, List<MonsterInstance> candidates)
+    private IReadOnlyList<MeleeWeaponPartHitbox> BuildPlayerRequestWeaponHitboxes(PlayerMeleeAttackRequest request)
     {
         var attacker = request.Attacker;
         var weapon = _monsterService.GetEquippedWeapon(attacker);
-        IReadOnlyList<MeleeWeaponPartHitbox> hitboxes;
         if (weapon is null)
-            hitboxes = Array.Empty<MeleeWeaponPartHitbox>();
-        else
-        {
-            var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
-            var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
-            var reachTiles = request.WeaponReachTiles > 0f
-                ? request.WeaponReachTiles
-                : _monsterService.GetWeaponReach(attacker);
-            hitboxes = BuildWeaponHitboxes(
-                attacker,
-                weapon,
-                originX,
-                originY,
-                request.AttackerFacingRadians,
-                reachTiles,
-                request.SwingShape,
-                request.ShapeGeometry);
-        }
+            return Array.Empty<MeleeWeaponPartHitbox>();
+
+        var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
+        var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
+        var reachTiles = request.WeaponReachTiles > 0f
+            ? request.WeaponReachTiles
+            : _monsterService.GetWeaponReach(attacker);
+        return BuildWeaponHitboxes(
+            attacker,
+            weapon,
+            originX,
+            originY,
+            request.AttackerFacingRadians,
+            reachTiles,
+            request.SwingShape,
+            request.ShapeGeometry);
+    }
+
+    /// <summary>
+    /// Updates <see cref="LastMeleeHitboxDebugSnapshot"/> from live monster positions and optional
+    /// equipped weapon geometry (no LOS or combat rolls).
+    /// </summary>
+    /// <param name="weaponHitboxes">When non-null, reused for the snapshot (same list as hit resolution).</param>
+    private void UpdatePlayerMeleeHitboxDebugSnapshot(
+        PlayerMeleeAttackRequest request,
+        List<MonsterInstance> candidates,
+        IReadOnlyList<MeleeWeaponPartHitbox>? weaponHitboxes)
+    {
+        var hitboxes = weaponHitboxes ?? BuildPlayerRequestWeaponHitboxes(request);
 
         var bodyBoxes = new List<MeleeBodyHitbox>(candidates.Count);
         var contactedIds = new List<EntityId>();

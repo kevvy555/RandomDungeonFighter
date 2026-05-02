@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -181,5 +187,59 @@ public sealed class DtoMapping_ItemTest
         Assert.That(again.Parts[rootId].Durability.Current01, Is.EqualTo(0.25).Within(1e-9));
         Assert.That(again.Parts[rootId].Instability.Current, Is.EqualTo(3));
         Assert.That(again.Parts[rootId].Width, Is.EqualTo(0.4));
+    }
+
+    [Test]
+    public void ToDomain_WithDefinitionStore_RehydratesPartExtentsFromLibrary()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "rdf-dto-rehydrate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var libPath = Path.Combine(dir, "part-library.json");
+        File.WriteAllText(libPath, """{"Version":1,"Parts":[]}""");
+        var partSvc = new StubPartDefinitionService(new PartLibraryStorage(libPath));
+        partSvc.SavePart(new PartAuthoringDefinition(
+            new DefinitionId("lib_ext_part"),
+            "Lib Ext Part",
+            PartCategory.Structural,
+            DefaultWidth: 0.88,
+            DefaultHeight: 0.77,
+            DefaultDepth: 0.066,
+            Anchors: Array.Empty<AnchorAuthoringDef>(),
+            DefaultSprite: null));
+
+        var defs = new GameDefinitionStore(new GameDefinitionsDocument(), partSvc);
+
+        var partId = new EntityId(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+        var itemId = new EntityId(Guid.Parse("44444444-4444-4444-4444-444444444444"));
+        var dto = new ItemDto
+        {
+            SchemaVersion = 1,
+            DefinitionVersion = "v1.0",
+            ItemId = itemId.Value.ToString("D"),
+            RootPartId = partId.Value.ToString("D"),
+            LifecycleState = ItemLifecycleState.Finalized.ToString(),
+            Parts =
+            [
+                new PartDto
+                {
+                    PartId = partId.Value.ToString("D"),
+                    DefinitionId = "lib_ext_part",
+                    MaterialId = "mat_iron",
+                    MQ = 1,
+                    AQ = 2,
+                    Width = 0.01,
+                    Height = 0.02,
+                    Depth = 0.03,
+                    Transform = new TransformDto(),
+                },
+            ],
+            Connections = [],
+        };
+
+        var item = dto.ToDomain(defs);
+        var p = item.Parts.Values.Single();
+        Assert.That(p.Width, Is.EqualTo(0.88).Within(1e-9));
+        Assert.That(p.Height, Is.EqualTo(0.77).Within(1e-9));
+        Assert.That(p.Depth, Is.EqualTo(0.066).Within(1e-9));
     }
 }

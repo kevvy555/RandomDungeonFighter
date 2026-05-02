@@ -55,7 +55,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
             EnsurePixelTexture();
 
             // ── 1. Axis-aligned union of all parts in item definition space (metres) ──
-            if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, _definitionStore, out var minX, out var minY, out var maxX, out var maxY))
+            if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
                 return null;
 
             var boundsW = maxX - minX;
@@ -90,8 +90,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
                 // Transform canvas coords → render-target coords
                 var screenX = halfW + (float)(part.Transform.X - centreX) * scale;
                 var screenY = halfH + (float)(part.Transform.Y - centreY) * scale;
-                var pw = MathF.Max((float)(partDef.DefaultWidth * part.Transform.ScaleX) * scale, 4f);
-                var ph = MathF.Max((float)(partDef.DefaultHeight * part.Transform.ScaleY) * scale, 4f);
+                var pw = MathF.Max((float)(part.Width * part.Transform.ScaleX) * scale, 4f);
+                var ph = MathF.Max((float)(part.Height * part.Transform.ScaleY) * scale, 4f);
 
                 var screenPos = new Vector2(screenX, screenY);
                 var rotDeg = (float)part.Transform.RotationDeg;
@@ -144,8 +144,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering
             batcher.Begin();
 
             var centre = new Vector2(width / 2f, height / 2f);
-            var pw = (float)(partDef.DefaultWidth * part.Transform.ScaleX);
-            var ph = (float)(partDef.DefaultHeight * part.Transform.ScaleY);
+            var pw = (float)(part.Width * part.Transform.ScaleX);
+            var ph = (float)(part.Height * part.Transform.ScaleY);
             var scale = MathF.Min(width * 0.85f / pw, height * 0.85f / ph);
             pw *= scale;
             ph *= scale;

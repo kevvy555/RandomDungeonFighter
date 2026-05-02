@@ -150,7 +150,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _desktopStorage = new DesktopStorageClient();
                 _characterStore = new LocalCharacterStore(_desktopStorage);
                 var itemStore = new LocalItemStore(_desktopStorage);
-                var itemStorage = new ItemStorageService(itemStore);
+                var itemStorage = new ItemStorageService(itemStore, _definitionStore);
                 _characterService = new CharacterService(_characterStore, itemStorage, _definitionStore);
                 _multiplayer = new MultiplayerManager();
                 _saveService = new GameSaveService(

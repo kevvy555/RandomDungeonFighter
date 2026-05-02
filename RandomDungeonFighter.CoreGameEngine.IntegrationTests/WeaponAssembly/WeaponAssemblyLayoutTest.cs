@@ -75,7 +75,7 @@ public sealed class WeaponAssemblyLayoutTest
             WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(item!, defs: null, out var gx, out var gy),
             Is.True);
 
-        Assert.That(WeaponAssemblyBounds.TryGetUnionAabbPx(item, defs: null, out var minX, out var minY, out var maxX, out var maxY), Is.True);
+        Assert.That(WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY), Is.True);
         var fallbackY = maxY - Math.Max(1e-4f, (maxY - minY) * 0.02f);
         var fallbackX = (minX + maxX) * 0.5;
         Assert.That(gx, Is.EqualTo(fallbackX).Within(1e-5));

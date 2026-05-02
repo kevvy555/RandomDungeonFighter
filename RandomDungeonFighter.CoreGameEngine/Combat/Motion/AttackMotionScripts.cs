@@ -10,7 +10,7 @@ public static class AttackMotionScripts
     /// Shared reach/contact tuning for all built-in melee scripts. Forward vs side vs whirl only changes
     /// <see cref="MeleeSwingShape"/> (long-axis and pose), not band thickness or reach scale.
     /// </summary>
-    private static readonly MeleeShapeGeometry StandardMeleeContact = new(0.85, 90f, 0.55f, 0.10f);
+    private static readonly MeleeShapeGeometry StandardMeleeContact = new(1, 90f, 0.01f, 0.01f);
 
     public static readonly AttackMotionScript Forward = new()
     {
