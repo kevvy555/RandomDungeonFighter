@@ -3753,7 +3753,12 @@ public sealed partial class DungeonGameScene : BaseScene
                 weaponName = item.Name;
         }
 
-        var swingText = _playerSelectedSwingType == MeleeSwingType.Side ? "Side" : "Forward";
+        var swingText = _playerSelectedSwingType switch
+        {
+            MeleeSwingType.Side => "Side",
+            MeleeSwingType.Whirl => "Whirl",
+            _ => "Forward"
+        };
         var text = $"Weapon: {weaponName}  Swing: {swingText}";
         var pos = new Vector2(20f, 20f);
 
@@ -3771,9 +3776,27 @@ public sealed partial class DungeonGameScene : BaseScene
             return;
 
         _playerSelectedSwingType = scrollDelta > 0
-            ? (_playerSelectedSwingType == MeleeSwingType.Forward ? MeleeSwingType.Side : MeleeSwingType.Forward)
-            : (_playerSelectedSwingType == MeleeSwingType.Side ? MeleeSwingType.Forward : MeleeSwingType.Side);
+            ? CycleSwingTypeForward(_playerSelectedSwingType)
+            : CycleSwingTypeBackward(_playerSelectedSwingType);
     }
+
+    /// <summary>Forward -&gt; Side -&gt; Whirl -&gt; Forward.</summary>
+    private static MeleeSwingType CycleSwingTypeForward(MeleeSwingType current) =>
+        current switch
+        {
+            MeleeSwingType.Forward => MeleeSwingType.Side,
+            MeleeSwingType.Side => MeleeSwingType.Whirl,
+            _ => MeleeSwingType.Forward
+        };
+
+    /// <summary>Reverse of <see cref="CycleSwingTypeForward"/>.</summary>
+    private static MeleeSwingType CycleSwingTypeBackward(MeleeSwingType current) =>
+        current switch
+        {
+            MeleeSwingType.Forward => MeleeSwingType.Whirl,
+            MeleeSwingType.Side => MeleeSwingType.Forward,
+            _ => MeleeSwingType.Side
+        };
 
     private void UpdateHoverTile(MouseState mouse)
     {

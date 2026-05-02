@@ -55,9 +55,21 @@ public static class CombatMotionTimeline
 {
     /// <summary>Normalized time along the swing clip (0 = start, 1 = end) at impact.</summary>
     public static float GetImpactPhase01(MeleeSwingType swingType) =>
-        swingType == MeleeSwingType.Side
-            ? 0.52f
-            : 0.52f;
+        swingType switch
+        {
+            MeleeSwingType.Side => 0.52f,
+            MeleeSwingType.Whirl => WhirlImpactPhase01,
+            _ => 0.52f
+        };
+
+    /// <summary>Mid-spin single resolve; Graphics whirl clips should place Impact at this normalized phase.</summary>
+    public const float WhirlImpactPhase01 = 0.55f;
+
+    /// <summary>Normalized whirl clip: extend ends, spin ends (matches pose sampler + SwingClipFactory).</summary>
+    public const float WhirlClipExtendEndPhase01 = 0.18f;
+
+    /// <summary>Normalized whirl clip: spin segment ends before recovery.</summary>
+    public const float WhirlClipSpinEndPhase01 = 0.78f;
 
     /// <summary>Authoring hint for default melee active window (seconds); gameplay uses live injury-scaled duration from Graphics.</summary>
     public static AttackTimelineDef GetAuthoringMeleeTimelineHint(MeleeSwingType swingType) =>
@@ -91,9 +103,34 @@ public static class CombatPoseSampler
         var t = phase01;
         if (t < 0f) t = 0f;
         else if (t > 1f) t = 1f;
-        return swingType == MeleeSwingType.Forward
-            ? SampleForwardWeaponRotationDeltaRadians(t)
-            : SampleSideWeaponRotationDeltaRadians(t);
+        return swingType switch
+        {
+            MeleeSwingType.Forward => SampleForwardWeaponRotationDeltaRadians(t),
+            MeleeSwingType.Side => SampleSideWeaponRotationDeltaRadians(t),
+            MeleeSwingType.Whirl => SampleWhirlWeaponRotationDeltaRadians(t),
+            _ => SampleForwardWeaponRotationDeltaRadians(t)
+        };
+    }
+
+    /// <summary>
+    /// Extend holds forward aim; spin maps 0..2pi; recovery returns to neutral.
+    /// </summary>
+    private static float SampleWhirlWeaponRotationDeltaRadians(float t)
+    {
+        var extendEnd = CombatMotionTimeline.WhirlClipExtendEndPhase01;
+        var spinEnd = CombatMotionTimeline.WhirlClipSpinEndPhase01;
+        if (t <= extendEnd)
+            return 0f;
+        if (t <= spinEnd)
+        {
+            var spinSpan = MathF.Max(1e-6f, spinEnd - extendEnd);
+            var u = (t - extendEnd) / spinSpan;
+            return u * MathF.PI * 2f;
+        }
+
+        var recoverSpan = MathF.Max(1e-6f, 1f - spinEnd);
+        var v = (t - spinEnd) / recoverSpan;
+        return MathF.PI * 2f * (1f - v);
     }
 
     /// <summary>Linear -halfArc .. +halfArc over the clip (overhead cleave).</summary>

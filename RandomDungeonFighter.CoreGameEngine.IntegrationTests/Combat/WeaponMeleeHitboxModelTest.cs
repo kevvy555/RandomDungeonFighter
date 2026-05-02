@@ -128,4 +128,18 @@ public sealed class WeaponMeleeHitboxModelTest
         d = MathF.Min(d, MathF.Abs(d - MathF.PI * 2f));
         Assert.That(d, Is.LessThan(0.05f), "OBB long axes should align with the same radial from grip.");
     }
+
+    [Test]
+    public void BuildFromWeaponParts_collinear_parts_share_hitbox_rotation_whirl_swing()
+    {
+        var weapon = BuildTwoPartCollinearWeapon();
+        var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 5f, 5f, 0f, 5f, MeleeSwingType.Whirl, defs: null, swingTimelinePhase01: null);
+        Assert.That(boxes.Count, Is.EqualTo(2));
+        var r0 = boxes[0].RotationRadians;
+        var r1 = boxes[1].RotationRadians;
+        var d = MathF.Abs(r0 - r1);
+        d = MathF.Min(d, MathF.Abs(d - MathF.PI * 2f));
+        Assert.That(d, Is.LessThan(0.05f), "OBB long axes should align with the same radial from grip.");
+    }
 }

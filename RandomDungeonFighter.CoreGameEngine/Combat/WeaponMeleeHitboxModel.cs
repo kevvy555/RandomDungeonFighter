@@ -68,8 +68,8 @@ public static class WeaponMeleeHitboxBuilder
         var sideX = -forwardY;
         var sideY = forwardX;
 
-        var longAxisX = swingType == MeleeSwingType.Forward ? forwardX : sideX;
-        var longAxisY = swingType == MeleeSwingType.Forward ? forwardY : sideY;
+        var longAxisX = swingType == MeleeSwingType.Forward || swingType == MeleeSwingType.Whirl ? forwardX : sideX;
+        var longAxisY = swingType == MeleeSwingType.Forward || swingType == MeleeSwingType.Whirl ? forwardY : sideY;
 
         WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(weapon, defs, out var gripX, out var gripY);
 
@@ -84,6 +84,13 @@ public static class WeaponMeleeHitboxBuilder
         var hitboxes = new List<MeleeWeaponPartHitbox>(weapon.Parts.Count);
         var cosW = MathF.Cos(weaponChannelDelta);
         var sinW = MathF.Sin(weaponChannelDelta);
+
+        // During whirl, reach clamps follow the weapon sweep direction (forward rotated by channel delta).
+        if (swingType == MeleeSwingType.Whirl)
+        {
+            longAxisX = forwardX * cosW - forwardY * sinW;
+            longAxisY = forwardX * sinW + forwardY * cosW;
+        }
 
         foreach (var part in weapon.Parts.Values.OrderBy(p => p.PartId.Value))
         {
