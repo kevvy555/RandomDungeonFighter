@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Animation;
-using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
@@ -36,8 +36,8 @@ public sealed record CreatureAnimationContext
     /// <summary>Side indexes of hands currently participating in the grip.</summary>
     public required IReadOnlyList<int> ParticipatingHandSideIndexes { get; init; }
 
-    /// <summary>Requested melee swing shape for the active swing clip.</summary>
-    public required MeleeSwingType SwingType { get; init; }
+    /// <summary>Requested attack id for the active swing clip (visual only; Core owns motion authority).</summary>
+    public required AttackId AttackId { get; init; }
 
     /// <summary>
     /// Builds a context from the creature's live body parts and an optional grip assessment.
@@ -59,7 +59,7 @@ public sealed record CreatureAnimationContext
             HandCount = external.Count(p => p.PartType == BodyPartType.Hand),
             Grip      = grip?.Style ?? GripStyle.None,
             ParticipatingHandSideIndexes = grip?.ParticipatingHandSideIndexes ?? [],
-            SwingType = MeleeSwingType.Forward
+            AttackId = AttackId.Forward
         };
     }
 }

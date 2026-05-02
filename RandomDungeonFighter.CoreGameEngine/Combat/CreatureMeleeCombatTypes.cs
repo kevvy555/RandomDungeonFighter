@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -41,13 +42,11 @@ public enum MeleeStrikeOutcomeKind
 }
 
 /// <summary>
-/// Player-initiated melee vs nearest monster (dungeon or arena).
-/// Attacker stats, injury modifiers, and combat source are read from <see cref="Attacker"/>.
+/// Player-initiated melee vs nearest monsters (dungeon or arena).
 /// </summary>
 public sealed class PlayerMeleeAttackRequest
 {
     public CreatureEntity Attacker { get; init; } = null!;
-    public MeleeSwingType SwingType { get; init; } = MeleeSwingType.Forward;
     public float AttackerFacingRadians { get; init; }
 
     public float PlayerAbsX { get; init; }
@@ -55,25 +54,25 @@ public sealed class PlayerMeleeAttackRequest
     public long PlayerAbsZ { get; init; }
     public int DepthLevel { get; init; }
 
-    /// <summary>
-    /// Optional world tile position of the weapon root (grip / item origin). When unset, <see cref="PlayerAbsX"/> / <see cref="PlayerAbsY"/> are used for melee volumes.
-    /// </summary>
     public float? WeaponOriginWorldX { get; init; }
-
-    /// <summary>See <see cref="WeaponOriginWorldX"/>.</summary>
     public float? WeaponOriginWorldY { get; init; }
 
-    /// <summary>When &gt;= 0, only monsters with this <see cref="MonsterInstance.DungeonIndex"/> are valid.</summary>
     public int PlayerDungeonIndex { get; init; } = -1;
 
     public VoxelGeometryState? Geometry { get; init; }
     public DoorManager? Doors { get; init; }
 
-    /// <summary>
-    /// Normalized time along the swing clip (0..1) for combat channel sampling. When null and channels are enabled,
-    /// hitboxes use legacy weapon orientation (integration tests and non-animated resolves).
-    /// </summary>
-    public float? SwingTimelinePhase01 { get; init; }
+    /// <summary>Weapon reach in world tiles (same as existing melee pipeline).</summary>
+    public float WeaponReachTiles { get; init; }
+
+    public MeleeSwingShape SwingShape { get; init; }
+    public MeleeShapeGeometry ShapeGeometry { get; init; }
+
+    public AttackHeightAim HeightAim { get; init; }
+    public PostureModifier Posture { get; init; }
+
+    /// <summary>Monsters already processed this attack window (e.g. whirl once-per-target).</summary>
+    public IReadOnlyCollection<EntityId>? ExcludedDefenderIds { get; init; }
 }
 
 /// <summary>
@@ -93,17 +92,17 @@ public sealed class PlayerMeleeAttackResult
 
     /// <summary>True when a monster was in range and LOS allowed a strike attempt (hit or pre-roll miss).</summary>
     public bool ConsumedSwingAtTarget { get; init; }
+
+    /// <summary>Monster ids that received a successful damaging pipeline this resolve (for exclusion tracking).</summary>
+    public IReadOnlyList<EntityId> NewlyHitDefenderIds { get; init; } = Array.Empty<EntityId>();
 }
 
 /// <summary>
 /// Monster-initiated melee vs the player character.
-/// The service builds and scales the attack internally via <c>BuildCreatureAttack</c>.
-/// Species definition for the defender is resolved internally via <c>SpeciesDefinitionStore</c>.
 /// </summary>
 public sealed class MonsterMeleeAttackRequest
 {
     public MonsterInstance Attacker { get; init; } = null!;
-    public MeleeSwingType SwingType { get; init; } = MeleeSwingType.Forward;
     public float AttackerFacingRadians { get; init; } = float.NaN;
     public Character Player { get; init; } = null!;
     public float DefenderFacingRadians { get; init; } = float.NaN;
@@ -115,8 +114,11 @@ public sealed class MonsterMeleeAttackRequest
     public VoxelGeometryState? Geometry { get; init; }
     public DoorManager? Doors { get; init; }
 
-    /// <summary>Normalized swing clip time (0..1) for weapon channel sampling; null uses legacy orientation.</summary>
-    public float? SwingTimelinePhase01 { get; init; }
+    public float WeaponReachTiles { get; init; }
+    public MeleeSwingShape SwingShape { get; init; }
+    public MeleeShapeGeometry ShapeGeometry { get; init; }
+    public AttackHeightAim HeightAim { get; init; }
+    public PostureModifier Posture { get; init; }
 }
 
 /// <summary>
@@ -132,7 +134,6 @@ public sealed class MonsterMeleeAttackResult
     public float FeedbackWorldY { get; init; }
     public IReadOnlyList<SeveredLimbInfo>? SeveredParts { get; init; }
 
-    /// <summary>Normalized knockback from attacker toward player, scaled by <see cref="MonsterAI.KnockbackDistance"/>.</summary>
     public float KnockbackDeltaX { get; init; }
     public float KnockbackDeltaY { get; init; }
 }

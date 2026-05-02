@@ -470,8 +470,8 @@ public sealed partial class DungeonGameScene
             playerDexterity: playerDex);
 
         // Apply attack damage to player via shared logic; intercept death for arena overlay
-        ApplyMonsterAttacksToPlayer(attackers, GetArenaContext(),
-            onDeathIntercepted: ArenaInterceptDeath);
+        ApplyMonsterAttacksToPlayer(attackers, GetArenaContext());
+        ProcessMonsterMeleeRunners(GetArenaContext(), ArenaInterceptDeath);
 
         if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex: 0))
             return;
@@ -482,6 +482,8 @@ public sealed partial class DungeonGameScene
         // Tick down per-monster swing timers (mirrors DungeonGameScene main update)
         foreach (var m in _monsterService.Monsters)
         {
+            if (m.ActiveMeleeAttack is not null)
+                continue;
             if (m.SwingTimer > 0f)
             {
                 m.SwingTimer -= deltaTime;

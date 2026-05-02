@@ -1,5 +1,6 @@
 using System;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -66,11 +67,11 @@ public enum AiBehavior
 /// </summary>
 public sealed class MonsterInstance : Character
 {
-    /// <summary>
-    /// Swing type chosen for the current melee wind-up.
-    /// Set by attack logic before the strike resolves.
-    /// </summary>
-    public MeleeSwingType CurrentMeleeSwingType { get; set; } = MeleeSwingType.Forward;
+    /// <summary>Attack id chosen for the current melee wind-up.</summary>
+    public AttackId CurrentAttackId { get; set; } = AttackId.Forward;
+
+    /// <summary>When set, core motion sample drives facing/position each frame until complete.</summary>
+    public AttackMotionRunner? ActiveMeleeAttack { get; set; }
 
     public MonsterInstance()
     {

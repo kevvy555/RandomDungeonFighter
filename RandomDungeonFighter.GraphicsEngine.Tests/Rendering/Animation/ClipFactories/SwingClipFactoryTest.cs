@@ -1,7 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
-using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
@@ -12,7 +12,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Tests.Rendering.Animation.ClipFact
 [TestFixture]
 public sealed class SwingClipFactoryTest
 {
-    private static CreatureAnimationContext OneHandWeaponContext(MeleeSwingType swingType, int weaponSideIndex = 1) => new()
+    private static CreatureAnimationContext OneHandWeaponContext(AttackId attackId, int weaponSideIndex = 1) => new()
     {
         ArmCount = 2,
         LegCount = 2,
@@ -22,7 +22,7 @@ public sealed class SwingClipFactoryTest
         HandCount = 2,
         Grip = GripStyle.OneHandMedium,
         ParticipatingHandSideIndexes = new[] { weaponSideIndex },
-        SwingType = swingType
+        AttackId = attackId
     };
 
     private static bool HasTrack(AnimationClip clip, BodyPartType partType, int sideIndex = 0) =>
@@ -32,8 +32,8 @@ public sealed class SwingClipFactoryTest
     public void Create_Forward_IsLongerThanSide_SameGrip()
     {
         var factory = new SwingClipFactory();
-        var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
-        var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
+        var forward = factory.Create(OneHandWeaponContext(AttackId.Forward));
+        var side = factory.Create(OneHandWeaponContext(AttackId.Side));
 
         Assert.That(forward.DurationSeconds, Is.GreaterThan(side.DurationSeconds));
         float ratio = SwingClipFactory.ForwardDurationMultiplier / SwingClipFactory.SideDurationMultiplier;
@@ -44,8 +44,8 @@ public sealed class SwingClipFactoryTest
     public void Create_Whirl_IsLongerThanForward_SameGrip()
     {
         var factory = new SwingClipFactory();
-        var whirl = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl));
-        var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
+        var whirl = factory.Create(OneHandWeaponContext(AttackId.Whirl));
+        var forward = factory.Create(OneHandWeaponContext(AttackId.Forward));
 
         Assert.That(whirl.DurationSeconds, Is.GreaterThan(forward.DurationSeconds));
         float ratio = SwingClipFactory.WhirlDurationMultiplier / SwingClipFactory.ForwardDurationMultiplier;
@@ -53,12 +53,21 @@ public sealed class SwingClipFactoryTest
     }
 
     [Test]
+    public void Create_Whirl_DurationMatchesCoreSwingMotionDuration()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Whirl));
+        var expected = SwingMotionDuration.ComputeTotalSeconds(AttackId.Whirl, 1, false);
+        Assert.That(clip.DurationSeconds, Is.EqualTo(expected).Within(1e-4f));
+    }
+
+    [Test]
     public void Create_ForwardAndSide_BothHaveTorsoAndHeadTracks()
     {
         var factory = new SwingClipFactory();
-        var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
-        var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-        var whirl = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl));
+        var forward = factory.Create(OneHandWeaponContext(AttackId.Forward));
+        var side = factory.Create(OneHandWeaponContext(AttackId.Side));
+        var whirl = factory.Create(OneHandWeaponContext(AttackId.Whirl));
 
         Assert.That(HasTrack(forward, BodyPartType.Torso, 0), Is.True);
         Assert.That(HasTrack(forward, BodyPartType.Head, 0), Is.True);
@@ -72,7 +81,7 @@ public sealed class SwingClipFactoryTest
     public void Create_Forward_EventOrderingAndImpactInsideClip()
     {
         var factory = new SwingClipFactory();
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Forward));
 
         float swingStart = clip.Events.Single(e => e.EventId == SwingStart).TimeSeconds;
         float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
@@ -89,7 +98,7 @@ public sealed class SwingClipFactoryTest
     public void Create_Side_EventOrderingAndImpactInsideClip()
     {
         var factory = new SwingClipFactory();
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Side));
 
         float swingStart = clip.Events.Single(e => e.EventId == SwingStart).TimeSeconds;
         float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
@@ -106,16 +115,20 @@ public sealed class SwingClipFactoryTest
     public void Create_Whirl_EventOrderingAndImpactInsideClip()
     {
         var factory = new SwingClipFactory();
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Whirl));
 
         float swingStart = clip.Events.Single(e => e.EventId == SwingStart).TimeSeconds;
+        float extendEnd = clip.Events.Single(e => e.EventId == WhirlExtendEnd).TimeSeconds;
         float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+        float spinEnd = clip.Events.Single(e => e.EventId == WhirlSpinEnd).TimeSeconds;
         float swingEnd = clip.Events.Single(e => e.EventId == SwingEnd).TimeSeconds;
 
         Assert.That(swingStart, Is.EqualTo(0f));
-        Assert.That(impact, Is.EqualTo(clip.DurationSeconds * SwingClipFactory.WhirlImpactPhase).Within(1e-4f));
-        Assert.That(impact, Is.GreaterThan(swingStart));
-        Assert.That(impact, Is.LessThan(swingEnd));
+        Assert.That(extendEnd, Is.LessThan(spinEnd));
+        Assert.That(impact, Is.EqualTo(clip.DurationSeconds * SwingClipFactory.WhirlImpactPhase01).Within(1e-4f));
+        Assert.That(impact, Is.GreaterThan(extendEnd));
+        Assert.That(impact, Is.LessThan(spinEnd));
+        Assert.That(spinEnd, Is.LessThan(swingEnd));
         Assert.That(swingEnd, Is.EqualTo(clip.DurationSeconds));
     }
 
@@ -124,7 +137,7 @@ public sealed class SwingClipFactoryTest
     {
         var factory = new SwingClipFactory();
         const int weaponSide = 1;
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward, weaponSide));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Forward, weaponSide));
         float impactTime = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
 
         var pose = clip.SamplePose(impactTime);
@@ -139,7 +152,7 @@ public sealed class SwingClipFactoryTest
     {
         var factory = new SwingClipFactory();
         const int weaponSide = 1;
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Side, weaponSide));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Side, weaponSide));
         float impactTime = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
 
         var pose = clip.SamplePose(impactTime);
@@ -154,7 +167,7 @@ public sealed class SwingClipFactoryTest
     {
         var factory = new SwingClipFactory();
         const int weaponSide = 1;
-        var clip = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl, weaponSide));
+        var clip = factory.Create(OneHandWeaponContext(AttackId.Whirl, weaponSide));
         float impactTime = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
 
         var pose = clip.SamplePose(impactTime);
@@ -168,9 +181,9 @@ public sealed class SwingClipFactoryTest
     public void Create_ForwardAndSide_ValidateWithoutThrowing()
     {
         var factory = new SwingClipFactory();
-        var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
-        var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-        var whirl = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl));
+        var forward = factory.Create(OneHandWeaponContext(AttackId.Forward));
+        var side = factory.Create(OneHandWeaponContext(AttackId.Side));
+        var whirl = factory.Create(OneHandWeaponContext(AttackId.Whirl));
 
         Assert.DoesNotThrow(() => forward.Validate());
         Assert.DoesNotThrow(() => side.Validate());
@@ -191,7 +204,7 @@ public sealed class SwingClipFactoryTest
             HandCount = 2,
             Grip = GripStyle.DualWield,
             ParticipatingHandSideIndexes = new[] { 0, 1 },
-            SwingType = MeleeSwingType.Forward
+            AttackId = AttackId.Forward
         };
 
         var clip = factory.Create(ctx);
@@ -213,7 +226,7 @@ public sealed class SwingClipFactoryTest
             HandCount = 2,
             Grip = GripStyle.DualWield,
             ParticipatingHandSideIndexes = new[] { 0, 1 },
-            SwingType = MeleeSwingType.Side
+            AttackId = AttackId.Side
         };
 
         var clip = factory.Create(ctx);
@@ -225,9 +238,9 @@ public sealed class SwingClipFactoryTest
     public void Create_ClipIdIncludesSwingShape()
     {
         var factory = new SwingClipFactory();
-        var forward = factory.Create(OneHandWeaponContext(MeleeSwingType.Forward));
-        var side = factory.Create(OneHandWeaponContext(MeleeSwingType.Side));
-        var whirl = factory.Create(OneHandWeaponContext(MeleeSwingType.Whirl));
+        var forward = factory.Create(OneHandWeaponContext(AttackId.Forward));
+        var side = factory.Create(OneHandWeaponContext(AttackId.Side));
+        var whirl = factory.Create(OneHandWeaponContext(AttackId.Whirl));
 
         Assert.That(forward.ClipId, Does.EndWith("_forward"));
         Assert.That(side.ClipId, Does.EndWith("_side"));

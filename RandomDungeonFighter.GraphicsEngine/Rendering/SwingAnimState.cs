@@ -1,6 +1,6 @@
 using System;
 using Nez;
-using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -15,11 +15,11 @@ internal sealed class SwingAnimState
     public const float Duration = 0.25f;
     public const float ArcDeg = 90f;
 
-    /// <summary>Duration passed to the last <see cref="Activate(float, MeleeSwingType)"/>; used for normalized phase.</summary>
+    /// <summary>Duration passed to the last <see cref="Activate(float, AttackId)"/>; used for normalized phase.</summary>
     public float TotalDurationSeconds { get; private set; } = Duration;
 
-    /// <summary>Swing style for this activation (combat channel + visual parity).</summary>
-    public MeleeSwingType ActiveSwingType { get; private set; } = MeleeSwingType.Forward;
+    /// <summary>Attack id for this activation (visual sync with Core motion).</summary>
+    public AttackId ActiveAttackId { get; private set; } = AttackId.Forward;
 
     /// <summary>0 at swing start, 1 at swing end (while active).</summary>
     public float NormalizedTime01 =>
@@ -27,15 +27,15 @@ internal sealed class SwingAnimState
             ? 0f
             : 1f - (Timer / TotalDurationSeconds);
 
-    public void Activate() => Activate(Duration, MeleeSwingType.Forward);
+    public void Activate() => Activate(Duration, AttackId.Forward);
 
     /// <param name="durationSeconds">Visible swing length; use longer when injury slows attack rate.</param>
-    public void Activate(float durationSeconds, MeleeSwingType swingType = MeleeSwingType.Forward)
+    public void Activate(float durationSeconds, AttackId attackId = AttackId.Forward)
     {
         IsActive = true;
         Timer = durationSeconds;
         TotalDurationSeconds = (float)Math.Max(durationSeconds, 1e-4);
-        ActiveSwingType = swingType;
+        ActiveAttackId = attackId;
     }
 
     public void Tick(float deltaTime)

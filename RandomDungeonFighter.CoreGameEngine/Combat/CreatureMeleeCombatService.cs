@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat.Height;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -83,22 +85,29 @@ public sealed class CreatureMeleeCombatService
         var weapon = GetRequiredWeapon(attacker);
         var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
         var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
+        var reachTiles = request.WeaponReachTiles > 0f
+            ? request.WeaponReachTiles
+            : _monsterService.GetWeaponReach(attacker);
         var hitboxes = BuildWeaponHitboxes(
             attacker,
             weapon,
             originX,
             originY,
             request.AttackerFacingRadians,
-            request.SwingType,
-            request.SwingTimelinePhase01);
+            reachTiles,
+            request.SwingShape,
+            request.ShapeGeometry);
 
         var contacts = new List<ContactedMonster>(candidates.Count);
         foreach (var monster in candidates)
         {
             var body = BuildCreatureBodyHitbox(monster, monster.X, monster.Y, monster.FacingAngle);
             var contactedPart = TrySelectContactedWeaponPart(hitboxes, body);
-            if (contactedPart.HasValue)
-                contacts.Add(new ContactedMonster(monster, contactedPart.Value));
+            if (!contactedPart.HasValue)
+                continue;
+            if (!VerticalContactPlayerAttack(attacker, monster, request))
+                continue;
+            contacts.Add(new ContactedMonster(monster, contactedPart.Value));
         }
 
         if (contacts.Count == 0)
@@ -123,6 +132,7 @@ public sealed class CreatureMeleeCombatService
         var injuryMods = _monsterService.GetCombatInjuryModifiers(attacker);
         var outcomes = new List<PlayerMeleeTargetOutcome>(contacts.Count);
         var consumedSwing = false;
+        var newlyHit = new List<EntityId>();
 
         foreach (var contact in contacts)
         {
@@ -193,6 +203,9 @@ public sealed class CreatureMeleeCombatService
                 HitOutcome = hitOutcome,
                 SeveredParts = postPipeline.SeveredParts
             });
+            if (postPipeline.Kind is MeleeStrikeOutcomeKind.Damaged or MeleeStrikeOutcomeKind.Severed
+                or MeleeStrikeOutcomeKind.Killed)
+                newlyHit.Add(monster.Id);
         }
 
         var primary = outcomes.Count > 0 ? outcomes[0] : null;
@@ -207,7 +220,8 @@ public sealed class CreatureMeleeCombatService
             HitOutcome = primary?.HitOutcome,
             SeveredParts = primary?.SeveredParts,
             TargetOutcomes = outcomes,
-            ConsumedSwingAtTarget = consumedSwing
+            ConsumedSwingAtTarget = consumedSwing,
+            NewlyHitDefenderIds = newlyHit
         };
     }
 
@@ -231,14 +245,18 @@ public sealed class CreatureMeleeCombatService
         var defenderFacing = float.IsNaN(request.DefenderFacingRadians) ? player.FacingAngle : request.DefenderFacingRadians;
 
         var weapon = GetRequiredWeapon(attacker);
+        var reachTiles = request.WeaponReachTiles > 0f
+            ? request.WeaponReachTiles
+            : _monsterService.GetWeaponReach(attacker);
         var hitboxes = BuildWeaponHitboxes(
             attacker,
             weapon,
             attacker.X,
             attacker.Y,
             attackerFacing,
-            request.SwingType,
-            request.SwingTimelinePhase01);
+            reachTiles,
+            request.SwingShape,
+            request.ShapeGeometry);
         var body = BuildCreatureBodyHitbox(player, request.PlayerAbsX, request.PlayerAbsY, defenderFacing);
         var contactedPart = TrySelectContactedWeaponPart(hitboxes, body);
         LastMeleeHitboxDebugSnapshot = BuildSnapshot(
@@ -249,6 +267,16 @@ public sealed class CreatureMeleeCombatService
             contactedPart.HasValue ? new[] { player.Id } : Array.Empty<EntityId>());
 
         if (!contactedPart.HasValue)
+        {
+            return new MonsterMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
+                FeedbackWorldX = request.PlayerAbsX,
+                FeedbackWorldY = request.PlayerAbsY
+            };
+        }
+
+        if (!VerticalContactMonsterAttack(attacker, player, reachTiles, request.HeightAim, request.Posture))
         {
             return new MonsterMeleeAttackResult
             {
@@ -308,6 +336,7 @@ public sealed class CreatureMeleeCombatService
 
     private List<MonsterInstance> CollectPlayerCandidates(PlayerMeleeAttackRequest request)
     {
+        var excluded = request.ExcludedDefenderIds;
         var candidates = new List<MonsterInstance>();
         foreach (var m in _monsterService.Monsters)
         {
@@ -315,9 +344,38 @@ public sealed class CreatureMeleeCombatService
                 continue;
             if (request.PlayerDungeonIndex >= 0 && m.DungeonIndex != request.PlayerDungeonIndex)
                 continue;
+            if (excluded != null && excluded.Contains(m.Id))
+                continue;
             candidates.Add(m);
         }
         return candidates;
+    }
+
+    private static bool VerticalContactPlayerAttack(
+        CreatureEntity attacker,
+        CreatureEntity defender,
+        PlayerMeleeAttackRequest request)
+    {
+        var atkProfile = CreatureHeightProfile.FromParts(attacker.BodyParts);
+        var defProfile = CreatureHeightProfile.FromParts(defender.BodyParts);
+        var reachM = request.WeaponReachTiles * WorldLayoutConstants.DefinitionMetresPerWorldTile;
+        var (aMin, aMax) = AttackVerticalRangeCalculator.ComputeAttackVerticalIntervalMetres(
+            atkProfile, reachM, request.HeightAim, request.Posture);
+        return AttackVerticalRangeCalculator.IntervalsOverlap(aMin, aMax, defProfile.BodyMinMetres, defProfile.BodyMaxMetres);
+    }
+
+    private static bool VerticalContactMonsterAttack(
+        CreatureEntity attacker,
+        CreatureEntity defender,
+        float weaponReachTiles,
+        AttackHeightAim aim,
+        PostureModifier posture)
+    {
+        var atkProfile = CreatureHeightProfile.FromParts(attacker.BodyParts);
+        var defProfile = CreatureHeightProfile.FromParts(defender.BodyParts);
+        var reachM = weaponReachTiles * WorldLayoutConstants.DefinitionMetresPerWorldTile;
+        var (aMin, aMax) = AttackVerticalRangeCalculator.ComputeAttackVerticalIntervalMetres(atkProfile, reachM, aim, posture);
+        return AttackVerticalRangeCalculator.IntervalsOverlap(aMin, aMax, defProfile.BodyMinMetres, defProfile.BodyMaxMetres);
     }
 
     /// <summary>
@@ -335,14 +393,18 @@ public sealed class CreatureMeleeCombatService
         {
             var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
             var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
+            var reachTiles = request.WeaponReachTiles > 0f
+                ? request.WeaponReachTiles
+                : _monsterService.GetWeaponReach(attacker);
             hitboxes = BuildWeaponHitboxes(
                 attacker,
                 weapon,
                 originX,
                 originY,
                 request.AttackerFacingRadians,
-                request.SwingType,
-                request.SwingTimelinePhase01);
+                reachTiles,
+                request.SwingShape,
+                request.ShapeGeometry);
         }
 
         var bodyBoxes = new List<MeleeBodyHitbox>(candidates.Count);
@@ -375,21 +437,21 @@ public sealed class CreatureMeleeCombatService
         float attackerX,
         float attackerY,
         float attackerFacingRadians,
-        MeleeSwingType swingType,
-        float? swingTimelinePhase01)
+        float weaponReachTiles,
+        MeleeSwingShape shape,
+        MeleeShapeGeometry geometry)
     {
-        var reach = _monsterService.GetWeaponReach(attacker);
-        if (reach <= 0f)
-            throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) produced invalid weapon reach '{reach}'.");
+        if (weaponReachTiles <= 0f)
+            throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) produced invalid weapon reach '{weaponReachTiles}'.");
         return WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
             weapon,
             attackerX,
             attackerY,
             attackerFacingRadians,
-            reach,
-            swingType,
-            _monsterService.Definitions,
-            swingTimelinePhase01);
+            weaponReachTiles,
+            shape,
+            geometry,
+            _monsterService.Definitions);
     }
 
     private static MeleeBodyHitbox BuildCreatureBodyHitbox(CreatureEntity creature, float centerX, float centerY, float facingRadians)

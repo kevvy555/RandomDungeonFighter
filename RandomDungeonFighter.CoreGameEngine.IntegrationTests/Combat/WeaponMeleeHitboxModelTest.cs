@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -11,6 +12,10 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 [TestFixture]
 public sealed class WeaponMeleeHitboxModelTest
 {
+    private static readonly AttackMotionPhase ForwardPhase = AttackMotionScripts.Forward.Phases[0];
+    private static readonly AttackMotionPhase SidePhase = AttackMotionScripts.Side.Phases[0];
+    private static readonly AttackMotionPhase WhirlSpinPhase = AttackMotionScripts.Whirl.Phases[1];
+
     private static ItemInstance BuildSinglePartWeapon()
     {
         var partId = EntityId.New();
@@ -33,51 +38,12 @@ public sealed class WeaponMeleeHitboxModelTest
     }
 
     [Test]
-    public void BuildFromWeaponParts_whenChannelEnabled_phaseChangesRotationVersusNoPhase()
+    public void BuildFromWeaponParts_produces_one_hitbox_per_part()
     {
-        var prevUse = CombatMotionSettings.UseCombatChannelForWeapon;
-        try
-        {
-            CombatMotionSettings.UseCombatChannelForWeapon = true;
-            var weapon = BuildSinglePartWeapon();
-            var noPhase = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-                weapon, 0f, 0f, 0f, 5f, MeleeSwingType.Forward, defs: null, swingTimelinePhase01: null);
-            var phaseStart = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-                weapon, 0f, 0f, 0f, 5f, MeleeSwingType.Forward, defs: null, swingTimelinePhase01: 0f);
-
-            Assert.That(noPhase.Count, Is.EqualTo(1));
-            Assert.That(phaseStart.Count, Is.EqualTo(1));
-
-            var expectedDelta = CombatPoseSampler.SampleWeaponAssemblyRotationDeltaRadians(MeleeSwingType.Forward, 0f);
-            Assert.That(MathF.Abs(expectedDelta), Is.GreaterThan(0.01f));
-            Assert.That(phaseStart[0].RotationRadians - noPhase[0].RotationRadians,
-                Is.EqualTo(expectedDelta).Within(1e-3f));
-        }
-        finally
-        {
-            CombatMotionSettings.UseCombatChannelForWeapon = prevUse;
-        }
-    }
-
-    [Test]
-    public void BuildFromWeaponParts_whenChannelDisabled_phaseIgnored()
-    {
-        var prevUse = CombatMotionSettings.UseCombatChannelForWeapon;
-        try
-        {
-            CombatMotionSettings.UseCombatChannelForWeapon = false;
-            var weapon = BuildSinglePartWeapon();
-            var noPhase = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-                weapon, 0f, 0f, 0f, 5f, MeleeSwingType.Forward, defs: null, swingTimelinePhase01: null);
-            var phaseStart = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-                weapon, 0f, 0f, 0f, 5f, MeleeSwingType.Forward, defs: null, swingTimelinePhase01: 0f);
-
-            Assert.That(phaseStart[0].RotationRadians, Is.EqualTo(noPhase[0].RotationRadians).Within(1e-5f));
-        }
-        finally
-        {
-            CombatMotionSettings.UseCombatChannelForWeapon = prevUse;
-        }
+        var weapon = BuildSinglePartWeapon();
+        var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry);
+        Assert.That(boxes.Count, Is.EqualTo(1));
     }
 
     private static ItemInstance BuildTwoPartCollinearWeapon()
@@ -120,7 +86,7 @@ public sealed class WeaponMeleeHitboxModelTest
     {
         var weapon = BuildTwoPartCollinearWeapon();
         var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-            weapon, 5f, 5f, 0f, 5f, MeleeSwingType.Side, defs: null, swingTimelinePhase01: null);
+            weapon, 5f, 5f, 0f, 5f, SidePhase.Shape, SidePhase.Geometry);
         Assert.That(boxes.Count, Is.EqualTo(2));
         var r0 = boxes[0].RotationRadians;
         var r1 = boxes[1].RotationRadians;
@@ -134,7 +100,7 @@ public sealed class WeaponMeleeHitboxModelTest
     {
         var weapon = BuildTwoPartCollinearWeapon();
         var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
-            weapon, 5f, 5f, 0f, 5f, MeleeSwingType.Whirl, defs: null, swingTimelinePhase01: null);
+            weapon, 5f, 5f, 0f, 5f, WhirlSpinPhase.Shape, WhirlSpinPhase.Geometry);
         Assert.That(boxes.Count, Is.EqualTo(2));
         var r0 = boxes[0].RotationRadians;
         var r1 = boxes[1].RotationRadians;

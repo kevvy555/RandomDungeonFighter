@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Animation;
-using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using static RandomDungeonFighter.CoreGameEngine.Animation.AnimationEventId;
 
@@ -10,7 +10,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 /// <summary>
 /// Generates a weapon-swing animation clip. The swing arc, duration, and
 /// participating body parts adapt to the current <see cref="GripStyle"/>,
-/// <see cref="MeleeSwingType"/>, and the number of arms on the creature.
+/// <see cref="AttackId"/>, and the number of arms on the creature.
 /// </summary>
 public sealed class SwingClipFactory : IAnimationClipFactory
 {
@@ -41,8 +41,15 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     /// <summary>Whirl is longer than forward cleave (extend + full spin + recover).</summary>
     public const float WhirlDurationMultiplier = 2.05f;
 
-    /// <summary>Normalized impact phase; matches <see cref="CombatMotionTimeline.WhirlImpactPhase01"/>.</summary>
-    public const float WhirlImpactPhase = CombatMotionTimeline.WhirlImpactPhase01;
+    /// <summary>Normalized whirl layout; matches Core <see cref="AttackMotionScripts"/> phase fractions.</summary>
+    public const float WhirlExtendEndPhase01 = 0.18f;
+
+    /// <summary>End of spin phase (extend + spin); recover follows.</summary>
+    public const float WhirlSpinEndPhase01 = 0.78f;
+
+    /// <summary>Primary impact cue during spin (mid-spin).</summary>
+    public const float WhirlImpactPhase01 =
+        WhirlExtendEndPhase01 + (WhirlSpinEndPhase01 - WhirlExtendEndPhase01) * 0.5f;
 
     private readonly record struct SwingProfile(float Duration, float ArcDeg, float WindupRatio);
 
@@ -51,11 +58,11 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         if (!Profiles.TryGetValue(ctx.Grip, out var profile))
             profile = Profiles[GripStyle.OneHandMedium];
 
-        return ctx.SwingType switch
+        return ctx.AttackId switch
         {
-            MeleeSwingType.Forward => BuildForwardOverheadCleaveClip(ctx, profile),
-            MeleeSwingType.Side => BuildSideHorizontalSweepClip(ctx, profile),
-            MeleeSwingType.Whirl => BuildWhirlClip(ctx, profile),
+            AttackId.Forward => BuildForwardOverheadCleaveClip(ctx, profile),
+            AttackId.Side => BuildSideHorizontalSweepClip(ctx, profile),
+            AttackId.Whirl => BuildWhirlClip(ctx, profile),
             _ => BuildForwardOverheadCleaveClip(ctx, profile)
         };
     }
@@ -69,9 +76,9 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         if (ctx.Grip == GripStyle.DualWield && hands.Count > 1)
             clipDuration = baseDuration + (hands.Count - 1) * profile.Duration * 0.45f;
 
-        float impactTime = clipDuration * WhirlImpactPhase;
+        float impactTime = clipDuration * WhirlImpactPhase01;
         if (impactTime >= clipDuration)
-            impactTime = clipDuration * WhirlImpactPhase;
+            impactTime = clipDuration * WhirlImpactPhase01;
 
         var clip = new AnimationClip
         {
@@ -82,8 +89,8 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
         float arcRad = MathHelper.ToRadians(profile.ArcDeg) * 1.2f;
         float sweepSign = GetPrimaryWeaponSweepSign(ctx);
-        float extendEnd = clipDuration * CombatMotionTimeline.WhirlClipExtendEndPhase01;
-        float spinEnd = clipDuration * CombatMotionTimeline.WhirlClipSpinEndPhase01;
+        float extendEnd = clipDuration * WhirlExtendEndPhase01;
+        float spinEnd = clipDuration * WhirlSpinEndPhase01;
 
         AddTorsoWhirlTrack(clip, clipDuration, extendEnd, spinEnd, impactTime, sweepSign);
         AddHeadWhirlTrack(clip, clipDuration, extendEnd, spinEnd, impactTime, sweepSign);
@@ -111,7 +118,9 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         TryAddFreeArmWhirlCounterpose(clip, ctx, baseDuration, clipDuration, extendEnd, spinEnd, impactTime, arcRad, sweepSign);
 
         clip.AddEvent(new AnimationEvent { EventId = SwingStart, TimeSeconds = 0f });
+        clip.AddEvent(new AnimationEvent { EventId = WhirlExtendEnd, TimeSeconds = extendEnd });
         clip.AddEvent(new AnimationEvent { EventId = Impact, TimeSeconds = impactTime });
+        clip.AddEvent(new AnimationEvent { EventId = WhirlSpinEnd, TimeSeconds = spinEnd });
         clip.AddEvent(new AnimationEvent { EventId = SwingEnd, TimeSeconds = clipDuration });
 
         return clip;
@@ -122,7 +131,6 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     {
         const int side = 0;
         var track = new AnimationTrack { PartType = BodyPartType.Torso, SideIndex = side };
-        float fullSpin = sweepSign * MathF.PI * 2f;
 
         void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
         {
@@ -141,16 +149,16 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         }
 
         float d8 = 8f * (MathF.PI / 180f);
-        float spinProgressImpact = (impactTime - extendEnd) / MathF.Max(1e-5f, spinEnd - extendEnd);
-        float planeImpact = spinProgressImpact * fullSpin;
+        float spinMid = extendEnd + (spinEnd - extendEnd) * 0.5f;
 
         K(0f, 0f, 0f, 0f, 0f, 0f, 0f);
         K(T * 0.08f, sweepSign * -d8 * 0.35f, sweepSign * -0.012f, -0.014f, 0f, sweepSign * -d8 * 0.25f, sweepSign * -d8 * 0.3f);
         K(extendEnd * 0.95f, sweepSign * -d8 * 0.45f, sweepSign * -0.022f, -0.018f, 0f, sweepSign * -d8 * 0.35f, sweepSign * -d8 * 0.42f);
         K(extendEnd, 0f, sweepSign * -0.028f, -0.012f, 0f, sweepSign * -d8 * 0.22f, sweepSign * -d8 * 0.28f);
-        K(impactTime, planeImpact, sweepSign * 0.028f, 0.010f, 0f, sweepSign * d8 * 0.38f, sweepSign * d8 * 0.35f);
-        K(spinEnd, fullSpin, sweepSign * 0.018f, 0.008f, 0f, sweepSign * d8 * 0.28f, sweepSign * d8 * 0.22f);
-        K(T * 0.88f, fullSpin * 0.18f, sweepSign * 0.010f, 0f, 0f, sweepSign * d8 * 0.12f, sweepSign * d8 * 0.1f);
+        K(spinMid, sweepSign * d8 * 0.25f, sweepSign * 0.015f, 0.008f, 0f, sweepSign * d8 * 0.18f, sweepSign * d8 * 0.15f);
+        K(impactTime, sweepSign * d8 * 0.22f, sweepSign * 0.020f, 0.008f, 0f, sweepSign * d8 * 0.20f, sweepSign * d8 * 0.18f);
+        K(spinEnd, sweepSign * d8 * 0.12f, sweepSign * 0.010f, 0.004f, 0f, sweepSign * d8 * 0.10f, sweepSign * d8 * 0.08f);
+        K(T * 0.88f, sweepSign * d8 * 0.06f, sweepSign * 0.004f, 0f, 0f, sweepSign * d8 * 0.05f, sweepSign * d8 * 0.04f);
         K(T, 0f, 0f, 0f, 0f, 0f, 0f);
 
         clip.AddTrack(track);
@@ -163,9 +171,6 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         var track = new AnimationTrack { PartType = BodyPartType.Head, SideIndex = side };
         const float f = 0.46f;
         float lag = T * 0.028f;
-        float fullSpin = sweepSign * MathF.PI * 2f * f;
-        float spinProgressImpact = (impactTime - extendEnd) / MathF.Max(1e-5f, spinEnd - extendEnd);
-        float planeImpact = spinProgressImpact * fullSpin;
 
         void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
         {
@@ -188,8 +193,8 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         K(0f, 0f, 0f, 0f, 0f, 0f, 0f);
         K(extendEnd * 0.85f + lag, sweepSign * -d6 * 0.4f, sweepSign * -0.010f * f, -0.008f * f, 0f, sweepSign * -d6 * 0.32f, sweepSign * -d6 * 0.38f);
         K(extendEnd + lag, 0f, sweepSign * -0.012f * f, -0.006f * f, 0f, sweepSign * -d6 * 0.22f, sweepSign * -d6 * 0.28f);
-        K(impactTime + lag * 0.4f, planeImpact * 0.98f, sweepSign * 0.014f * f, 0.006f * f, 0f, sweepSign * d6 * 0.28f, sweepSign * d6 * 0.24f);
-        K(spinEnd + lag * 0.2f, fullSpin * 0.95f, sweepSign * 0.010f * f, 0.004f * f, 0f, sweepSign * d6 * 0.18f, sweepSign * d6 * 0.15f);
+        K(impactTime + lag * 0.4f, sweepSign * d6 * 0.35f, sweepSign * 0.014f * f, 0.006f * f, 0f, sweepSign * d6 * 0.28f, sweepSign * d6 * 0.24f);
+        K(spinEnd + lag * 0.2f, sweepSign * d6 * 0.22f, sweepSign * 0.010f * f, 0.004f * f, 0f, sweepSign * d6 * 0.18f, sweepSign * d6 * 0.15f);
         K(T, 0f, 0f, 0f, 0f, 0f, 0f);
 
         clip.AddTrack(track);

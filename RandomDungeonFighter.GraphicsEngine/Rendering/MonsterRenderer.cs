@@ -285,7 +285,7 @@ public sealed class MonsterRenderer
             bool isSwinging = m.SwingTimer > 0f && m.SwingDuration > 0f;
             _perMonsterWasSwinging.TryGetValue(m.Id, out var wasSwinging);
             if (isSwinging && !wasSwinging)
-                controller.PlaySwing(m.CurrentMeleeSwingType);
+                controller.PlaySwing(m.CurrentAttackId);
             else if (!isSwinging && wasSwinging)
                 controller.StopSwing();
             _perMonsterWasSwinging[m.Id] = isSwinging;

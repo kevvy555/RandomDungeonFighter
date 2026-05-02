@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Animation;
-using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 
@@ -98,7 +98,7 @@ public sealed class CreatureAnimationController
     private bool _isMoving;
     private bool _baseLayerIsWalk;
     private float _walkPlaybackRatio = 1f;
-    private MeleeSwingType _currentSwingType = MeleeSwingType.Forward;
+    private AttackId _currentAttackId = AttackId.Forward;
 
     /// <summary>
     /// Raised whenever an animation event fires (e.g., "impact", "footstep").
@@ -169,7 +169,7 @@ public sealed class CreatureAnimationController
             HandCount = 2,
             Grip = GripStyle.None,
             ParticipatingHandSideIndexes = [],
-            SwingType = MeleeSwingType.Forward
+            AttackId = AttackId.Forward
         };
     }
 
@@ -243,15 +243,15 @@ public sealed class CreatureAnimationController
     /// Triggers a weapon swing animation. Replaces any existing action layer.
     /// The swing style is determined by the current grip context.
     /// </summary>
-    public void PlaySwing(MeleeSwingType swingType = MeleeSwingType.Forward)
+    public void PlaySwing(AttackId attackId = AttackId.Forward)
     {
         if (_context.Grip == GripStyle.None)
             return; // Nothing to swing
 
-        if (_currentSwingType != swingType)
+        if (_currentAttackId != attackId)
         {
-            _currentSwingType = swingType;
-            _context = _context with { SwingType = swingType };
+            _currentAttackId = attackId;
+            _context = _context with { AttackId = attackId };
             _contextSignature = ComputeContextSignature(_context);
             _clipCache.Clear();
         }
@@ -447,6 +447,6 @@ public sealed class CreatureAnimationController
             ctx.ArmCount, ctx.LegCount, ctx.TailCount,
             ctx.WingCount, ctx.HeadCount, ctx.HandCount,
             ctx.Grip,
-            (int)ctx.SwingType);
+            (int)ctx.AttackId);
     }
 }

@@ -31,6 +31,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
@@ -284,24 +285,10 @@ public sealed partial class DungeonGameScene : BaseScene
     private readonly List<PlacedObject> _fallbackPlacedObjects = new();
     private Rendering.DungeonTileRenderer? _tileRenderer;
     private readonly SwingAnimState _swingAnim = new();
-    private MeleeSwingType _playerSelectedSwingType = MeleeSwingType.Forward;
+    private AttackId _playerSelectedAttackId = AttackId.Forward;
     private readonly System.Random _monsterSwingRng = new();
-    private readonly MonsterSwingWeights _monsterSwingWeights = MonsterSwingWeights.Default;
-
-    /// <summary>Deferred player melee resolve at swing impact (aligned with <see cref="CombatMotionTimeline"/>).</summary>
-    private double _pendingPlayerMeleeDamage;
-    private float _pendingPlayerMeleeDelaySec;
-    private bool _pendingPlayerMeleeActive;
-
-    private sealed class PendingMonsterMeleeHit
-    {
-        public MonsterInstance Attacker = null!;
-        public PlayerContext Ctx;
-        public float DelaySec;
-        public Func<bool>? OnDeathIntercepted;
-    }
-
-    private readonly List<PendingMonsterMeleeHit> _pendingMonsterMeleeHits = new();
+    private AttackMotionRunner? _playerAttackRunner;
+    private AttackMotionTickResult _playerMeleeMotionSample;
     /// <summary>Countdown after a free-roam melee click; must hit 0 before the next player melee (matches mining cadence intent).</summary>
     private float _playerMeleeRecoveryRemaining;
     /// <summary>Base seconds between free-roam melee attempts at injury attack speed 1.0; injury slows by lengthening recovery.</summary>
@@ -706,8 +693,6 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Update weapon swing animation
         _swingAnim.Tick(Time.DeltaTime);
-        ProcessPendingPlayerMelee();
-        ProcessPendingMonsterMeleeHits();
         if (_playerMeleeRecoveryRemaining > 0f)
         {
             _playerMeleeRecoveryRemaining -= Time.DeltaTime;
@@ -796,8 +781,9 @@ public sealed partial class DungeonGameScene : BaseScene
             }
         }
 
-        var input = popupOpen
-            ? new InputState(false, false, false, false)
+        var blockMoveForAttackMotion = _playerAttackRunner is not null;
+        var input = popupOpen || blockMoveForAttackMotion
+            ? InputState.None
             : new InputState(
                 Up: _input.IsPressed(InputAction.MoveUp),
                 Down: _input.IsPressed(InputAction.MoveDown),
@@ -840,6 +826,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
         // Re-sync world reference after potential segment swap
         _world = _sessionController.World;
+        ProcessPlayerAttackMotion(Time.DeltaTime);
         _world.Player.Rotation = _sessionController.FacingAngle;
         var newSegment = _world.Player.Position.Segment;
 
@@ -983,13 +970,37 @@ public sealed partial class DungeonGameScene : BaseScene
             weaponOy = gy;
         }
 
+        var script = AttackMotionScripts.Get(_playerSelectedAttackId);
+        AttackMotionPhase phase;
+        float facing;
+        float originAbsX;
+        float originAbsY;
+        IReadOnlyCollection<EntityId>? excluded = null;
+
+        if (_playerAttackRunner is not null)
+        {
+            phase = _playerMeleeMotionSample.Phase;
+            facing = _playerMeleeMotionSample.FacingRadians;
+            originAbsX = _playerMeleeMotionSample.WorldXTiles;
+            originAbsY = _playerMeleeMotionSample.WorldYTiles;
+            excluded = _playerAttackRunner.AlreadyHitDefenderIds;
+        }
+        else
+        {
+            phase = script.Phases[0];
+            facing = _sessionController.FacingAngle;
+            originAbsX = ctx.PlayerAbsX;
+            originAbsY = ctx.PlayerAbsY;
+        }
+
+        var posture = LerpPosture(phase.PostureStart, phase.PostureEnd, 0.5f);
+
         return new PlayerMeleeAttackRequest
         {
             Attacker = character,
-            SwingType = _playerSelectedSwingType,
-            AttackerFacingRadians = _sessionController.FacingAngle,
-            PlayerAbsX = ctx.PlayerAbsX,
-            PlayerAbsY = ctx.PlayerAbsY,
+            AttackerFacingRadians = facing,
+            PlayerAbsX = originAbsX,
+            PlayerAbsY = originAbsY,
             PlayerAbsZ = ctx.PlayerAbsZ,
             DepthLevel = ctx.DepthLevel,
             PlayerDungeonIndex = ctx.DungeonIndex,
@@ -997,16 +1008,172 @@ public sealed partial class DungeonGameScene : BaseScene
             Doors = ctx.Doors,
             WeaponOriginWorldX = weaponOx,
             WeaponOriginWorldY = weaponOy,
-            SwingTimelinePhase01 = GetCurrentPlayerSwingTimelinePhase01()
+            WeaponReachTiles = 0f,
+            SwingShape = phase.Shape,
+            ShapeGeometry = phase.Geometry,
+            HeightAim = phase.HeightAim,
+            Posture = posture,
+            ExcludedDefenderIds = excluded
         };
     }
 
-    /// <summary>Normalized player swing phase for combat channel sampling; null when not swinging.</summary>
-    private float? GetCurrentPlayerSwingTimelinePhase01() =>
-        _swingAnim.IsActive ? _swingAnim.NormalizedTime01 : null;
+    private static PostureModifier LerpPosture(PostureModifier a, PostureModifier b, float u) =>
+        new(
+            a.HeightLiftMetres + (b.HeightLiftMetres - a.HeightLiftMetres) * u,
+            a.HeightScale + (b.HeightScale - a.HeightScale) * u);
 
     private PlayerMeleeAttackRequest BuildPlayerMeleeDebugRequest(Character character, in PlayerContext ctx) =>
         BuildPlayerMeleeCombatRequest(character, ctx);
+
+    private void ApplyPlayerWorldPositionFromAbsolute(float absX, float absY)
+    {
+        if (IsArenaMode || _sessionController.CurrentDigState?.DungeonLayout is null)
+        {
+            _world.Player.X = absX;
+            _world.Player.Y = absY;
+            return;
+        }
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        _world.Player.X = absX - seg.SegX * segSize;
+        _world.Player.Y = absY - seg.SegY * segSize;
+    }
+
+    private PlayerContext GetPlayerCombatContextResolved()
+    {
+        if (IsArenaMode)
+            return GetArenaContext();
+        if (TryGetDungeonContext(out var ctx))
+            return ctx;
+        return GetArenaContext();
+    }
+
+    private void ProcessPlayerAttackMotion(float dt)
+    {
+        if (_playerAttackRunner is null || _creatureMeleeCombat is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive)
+        {
+            _playerAttackRunner = null;
+            return;
+        }
+
+        var tick = _playerAttackRunner.Tick(dt);
+        _playerMeleeMotionSample = tick;
+
+        _sessionController.FacingAngle = tick.FacingRadians;
+        ApplyPlayerWorldPositionFromAbsolute(tick.WorldXTiles, tick.WorldYTiles);
+
+        var ctx = GetPlayerCombatContextResolved();
+
+        if (tick.ShouldResolveHits)
+        {
+            var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(
+                BuildPlayerMeleeCombatRequest(character, ctx));
+            foreach (var id in melee.NewlyHitDefenderIds)
+                _playerAttackRunner.AlreadyHitDefenderIds.Add(id);
+            ApplyPlayerMeleeResolveFeedback(melee, ctx);
+        }
+
+        if (tick.Completed)
+        {
+            _playerAttackRunner.GetCompletionFacingPosition(out var face, out var wx, out var wy);
+            _sessionController.FacingAngle = face;
+            ApplyPlayerWorldPositionFromAbsolute(wx, wy);
+            _playerAttackRunner = null;
+        }
+    }
+
+    /// <summary>Audio/VFX for player vs monsters resolve (also used by mining attacks).</summary>
+    private bool ApplyPlayerMeleeResolveFeedback(PlayerMeleeAttackResult melee, in PlayerContext ctx)
+    {
+        if (!melee.ConsumedSwingAtTarget &&
+            melee.Kind is MeleeStrikeOutcomeKind.NoTargetInRange or MeleeStrikeOutcomeKind.LineOfSightBlocked)
+            return false;
+
+        var outcomes = melee.TargetOutcomes;
+        if (outcomes.Count == 0 && melee.Monster is not null)
+        {
+            outcomes = new List<PlayerMeleeTargetOutcome>
+            {
+                new PlayerMeleeTargetOutcome
+                {
+                    Monster = melee.Monster,
+                    Kind = melee.Kind,
+                    ContactedWeaponPartId = melee.ContactedWeaponPartId,
+                    FeedbackDamage = melee.FeedbackDamage,
+                    FeedbackWorldX = melee.FeedbackWorldX,
+                    FeedbackWorldY = melee.FeedbackWorldY,
+                    HitOutcome = melee.HitOutcome,
+                    SeveredParts = melee.SeveredParts
+                }
+            };
+        }
+
+        for (var i = 0; i < outcomes.Count; i++)
+        {
+            var outcome = outcomes[i];
+            var (screenX, screenY) = ctx.WorldToScreen(outcome.FeedbackWorldX, outcome.FeedbackWorldY, _tileSize, _cameraPx);
+
+            switch (outcome.Kind)
+            {
+                case MeleeStrikeOutcomeKind.PreRollMiss:
+                case MeleeStrikeOutcomeKind.StrikeResolvedNoContact:
+                    _soundService?.PlayAt(GameSoundId.WeaponMiss, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
+                    _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                    break;
+                case MeleeStrikeOutcomeKind.LandedNoDamage:
+                    _soundService?.PlayAt(GameSoundId.WeaponHit, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
+                    _floatingTextMgr.Spawn("Blocked!", new Vector2(screenX, screenY), lifetime: 1.0f);
+                    break;
+                case MeleeStrikeOutcomeKind.Damaged:
+                case MeleeStrikeOutcomeKind.Severed:
+                case MeleeStrikeOutcomeKind.Killed:
+                    _soundService?.PlayAt(GameSoundId.WeaponHit, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
+                    _soundService?.PlayAt(GameSoundId.MonsterDamage, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
+                    if (outcome.FeedbackDamage > 0)
+                        _floatingTextMgr.Spawn($"Hit! -{outcome.FeedbackDamage:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
+                    else if (outcome.Kind == MeleeStrikeOutcomeKind.Severed)
+                        _floatingTextMgr.Spawn("Severed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                    else if (outcome.Kind == MeleeStrikeOutcomeKind.Killed)
+                        _floatingTextMgr.Spawn("Killed!", new Vector2(screenX, screenY), lifetime: 1.3f);
+                    break;
+                default:
+                    continue;
+            }
+
+            if (outcome.SeveredParts is not { Count: > 0 } severed)
+                continue;
+
+            var dirX = outcome.FeedbackWorldX - ctx.PlayerAbsX;
+            var dirY = outcome.FeedbackWorldY - ctx.PlayerAbsY;
+            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
+            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
+            else { dirX = 1f; dirY = 0f; }
+
+            foreach (var limb in severed)
+            {
+                _severedLimbMgr.Spawn(
+                    screenX, screenY,
+                    limb.PartType, limb.Mass, limb.DamageDealt,
+                    dirX, dirY,
+                    outcome.FeedbackWorldX, outcome.FeedbackWorldY,
+                    ctx.DepthLevel, outcome.Monster.DungeonIndex,
+                    _tileSize,
+                    limb.SpeciesId,
+                    limb.BloodVolumeLitres,
+                    limb.BloodColorPacked);
+
+                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
+                    new Vector2(screenX, screenY - 20f), lifetime: 1.5f);
+            }
+        }
+
+        return true;
+    }
 
     private void ProcessKeyboardToggles()
     {
@@ -3753,10 +3920,10 @@ public sealed partial class DungeonGameScene : BaseScene
                 weaponName = item.Name;
         }
 
-        var swingText = _playerSelectedSwingType switch
+        var swingText = _playerSelectedAttackId switch
         {
-            MeleeSwingType.Side => "Side",
-            MeleeSwingType.Whirl => "Whirl",
+            AttackId.Side => "Side",
+            AttackId.Whirl => "Whirl",
             _ => "Forward"
         };
         var text = $"Weapon: {weaponName}  Swing: {swingText}";
@@ -3775,27 +3942,27 @@ public sealed partial class DungeonGameScene : BaseScene
         if (_sessionController.IsUndergroundMode || _sessionController.IsSurfaceMode)
             return;
 
-        _playerSelectedSwingType = scrollDelta > 0
-            ? CycleSwingTypeForward(_playerSelectedSwingType)
-            : CycleSwingTypeBackward(_playerSelectedSwingType);
+        _playerSelectedAttackId = scrollDelta > 0
+            ? CycleAttackIdForward(_playerSelectedAttackId)
+            : CycleAttackIdBackward(_playerSelectedAttackId);
     }
 
     /// <summary>Forward -&gt; Side -&gt; Whirl -&gt; Forward.</summary>
-    private static MeleeSwingType CycleSwingTypeForward(MeleeSwingType current) =>
+    private static AttackId CycleAttackIdForward(AttackId current) =>
         current switch
         {
-            MeleeSwingType.Forward => MeleeSwingType.Side,
-            MeleeSwingType.Side => MeleeSwingType.Whirl,
-            _ => MeleeSwingType.Forward
+            AttackId.Forward => AttackId.Side,
+            AttackId.Side => AttackId.Whirl,
+            _ => AttackId.Forward
         };
 
-    /// <summary>Reverse of <see cref="CycleSwingTypeForward"/>.</summary>
-    private static MeleeSwingType CycleSwingTypeBackward(MeleeSwingType current) =>
+    /// <summary>Reverse of <see cref="CycleAttackIdForward"/>.</summary>
+    private static AttackId CycleAttackIdBackward(AttackId current) =>
         current switch
         {
-            MeleeSwingType.Forward => MeleeSwingType.Whirl,
-            MeleeSwingType.Side => MeleeSwingType.Forward,
-            _ => MeleeSwingType.Side
+            AttackId.Forward => AttackId.Whirl,
+            AttackId.Side => AttackId.Forward,
+            _ => AttackId.Side
         };
 
     private void UpdateHoverTile(MouseState mouse)
@@ -4311,6 +4478,7 @@ public sealed partial class DungeonGameScene : BaseScene
             seg.SegX * segSize, seg.SegY * segSize,
             digState.Geometry, digState.Doors, digState);
         ApplyMonsterAttacksToPlayer(attackers, dungeonCtx);
+        ProcessMonsterMeleeRunners(dungeonCtx);
 
         if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex))
             return;
@@ -4318,9 +4486,11 @@ public sealed partial class DungeonGameScene : BaseScene
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
-        // Tick down per-monster swing timers
+        // Tick down per-monster swing timers (motion runners sync SwingTimer themselves)
         foreach (var m in _monsterService.Monsters)
         {
+            if (m.ActiveMeleeAttack is not null)
+                continue;
             if (m.SwingTimer > 0f)
             {
                 m.SwingTimer -= deltaTime;
@@ -4373,62 +4543,48 @@ public sealed partial class DungeonGameScene : BaseScene
         else
             _sessionController.TryAttack(damage);
 
-        var swingVis = SwingAnimState.Duration / MathF.Max(atkSpd, 0.1f);
-        _swingAnim.Activate(swingVis, _playerSelectedSwingType);
-        _playerLimbRenderer?.PlaySwing(_playerSelectedSwingType);
+        var hands = Math.Max(1, _playerLimbRenderer?.ParticipatingHandSideIndexes.Count ?? 1);
+        var dualExtra = hands > 1;
+        var swingVis = SwingMotionDuration.ComputeTotalSeconds(_playerSelectedAttackId, hands, dualExtra)
+            / MathF.Max(atkSpd, 0.1f);
 
-        var impactDelay = swingVis * CombatMotionTimeline.GetImpactPhase01(_playerSelectedSwingType);
-        _pendingPlayerMeleeDamage = damage;
-        _pendingPlayerMeleeDelaySec = impactDelay;
-        _pendingPlayerMeleeActive = true;
-    }
-
-    private void ProcessPendingPlayerMelee()
-    {
-        if (!_pendingPlayerMeleeActive)
-            return;
-        _pendingPlayerMeleeDelaySec -= Time.DeltaTime;
-        if (_pendingPlayerMeleeDelaySec > 0f)
-            return;
-        _pendingPlayerMeleeActive = false;
-        var damage = _pendingPlayerMeleeDamage;
+        float startFacing = _sessionController.FacingAngle;
+        float startAbsX;
+        float startAbsY;
         if (IsArenaMode)
         {
-            var ctx = GetArenaContext();
-            if (!TryPlayerAttackMonsterCore(damage, ctx) && !TryPlayerAttackCorpseCore(damage, ctx))
-                _soundService?.Play(GameSoundId.WeaponMiss);
+            startAbsX = (float)_world.Player.X;
+            startAbsY = (float)_world.Player.Y;
         }
+        else if (TryGetDungeonContext(out var dctx))
+        {
+            startAbsX = dctx.PlayerAbsX;
+            startAbsY = dctx.PlayerAbsY;
+        }
+        else
+        {
+            startAbsX = (float)_world.Player.X;
+            startAbsY = (float)_world.Player.Y;
+        }
+
+        _playerAttackRunner = new AttackMotionRunner(
+            AttackMotionScripts.Get(_playerSelectedAttackId),
+            swingVis,
+            startFacing,
+            startAbsX,
+            startAbsY);
+        _playerMeleeMotionSample = _playerAttackRunner.Tick(0f);
+
+        _swingAnim.Activate(swingVis, _playerSelectedAttackId);
+        _playerLimbRenderer?.PlaySwing(_playerSelectedAttackId);
+
+        // Living targets resolve during AttackMotionRunner ticks; corpses stay instant.
+        if (IsArenaMode)
+            TryPlayerAttackCorpseCore(damage, GetArenaContext());
         else if (TryGetDungeonContext(out var dungeonCtx))
-        {
-            if (!TryPlayerAttackMonsterCore(damage, dungeonCtx) && !TryPlayerAttackCorpseCore(damage, dungeonCtx))
-                _soundService?.Play(GameSoundId.WeaponMiss);
-        }
-        else if (!TryPlayerAttackMonsterCore(damage, GetArenaContext()) && !TryPlayerAttackCorpseCore(damage, GetArenaContext()))
-        {
-            _soundService?.Play(GameSoundId.WeaponMiss);
-        }
-    }
-
-    private void ProcessPendingMonsterMeleeHits()
-    {
-        if (_pendingMonsterMeleeHits.Count == 0)
-            return;
-        var dt = Time.DeltaTime;
-        for (var i = _pendingMonsterMeleeHits.Count - 1; i >= 0; i--)
-        {
-            var hit = _pendingMonsterMeleeHits[i];
-            if (hit.Attacker.State != MonsterState.Alive)
-            {
-                _pendingMonsterMeleeHits.RemoveAt(i);
-                continue;
-            }
-
-            hit.DelaySec -= dt;
-            if (hit.DelaySec > 0f)
-                continue;
-            _pendingMonsterMeleeHits.RemoveAt(i);
-            ApplySingleMonsterMeleeToPlayer(hit);
-        }
+            TryPlayerAttackCorpseCore(damage, dungeonCtx);
+        else
+            TryPlayerAttackCorpseCore(damage, GetArenaContext());
     }
 
     /// <summary>
@@ -4567,16 +4723,12 @@ public sealed partial class DungeonGameScene : BaseScene
     // ── Shared combat methods ───────────────────────────────────────────
 
     /// <summary>
-    /// Applies all pending monster attacks to the player: combat pipeline, sounds,
-    /// knockback, floating text, blood splatter.
-    /// <paramref name="onDeathIntercepted"/> is called (and returns true) when the player
-    /// dies and the caller wants to intercept (arena death handling). When it returns true
-    /// the loop is aborted.
+    /// Starts Core-driven monster melee motion for AI-initiated attacks.
+    /// Per-frame resolve runs in <see cref="ProcessMonsterMeleeRunners"/>.
     /// </summary>
     private void ApplyMonsterAttacksToPlayer(
         System.Collections.Generic.IList<MonsterInstance> attackers,
-        in PlayerContext ctx,
-        Func<bool>? onDeathIntercepted = null)
+        in PlayerContext ctx)
     {
         if (attackers.Count == 0) return;
 
@@ -4589,44 +4741,29 @@ public sealed partial class DungeonGameScene : BaseScene
         foreach (var attacker in attackers)
         {
             _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
-            attacker.CurrentMeleeSwingType = MeleeSwingModel.SelectMonsterSwingType(_monsterSwingRng, _monsterSwingWeights);
-            var delay = attacker.SwingDuration * CombatMotionTimeline.GetImpactPhase01(attacker.CurrentMeleeSwingType);
-            _pendingMonsterMeleeHits.Add(new PendingMonsterMeleeHit
-            {
-                Attacker = attacker,
-                Ctx = ctx,
-                DelaySec = delay,
-                OnDeathIntercepted = onDeathIntercepted
-            });
+            attacker.CurrentAttackId = MonsterAttackPicker.Pick(_monsterSwingRng, MonsterAttackPicker.DefaultEntries);
+            attacker.ActiveMeleeAttack = new AttackMotionRunner(
+                AttackMotionScripts.Get(attacker.CurrentAttackId),
+                Math.Max(1e-4f, attacker.SwingDuration),
+                attacker.FacingAngle,
+                attacker.X,
+                attacker.Y);
         }
     }
 
-    private static float? ComputeMonsterSwingTimelinePhase01(MonsterInstance attacker)
+    private MonsterMeleeAttackRequest BuildMonsterMeleeAttackRequest(
+        MonsterInstance attacker,
+        Character player,
+        in PlayerContext ctx,
+        in AttackMotionTickResult tick)
     {
-        if (!CombatMotionSettings.UseCombatChannelForWeapon)
-            return null;
-        var d = attacker.SwingDuration;
-        if (d <= 1e-6f)
-            return null;
-        return 1f - (attacker.SwingTimer / d);
-    }
+        var posture = LerpPosture(tick.Phase.PostureStart, tick.Phase.PostureEnd, tick.PhaseLocalT);
 
-    private void ApplySingleMonsterMeleeToPlayer(PendingMonsterMeleeHit hit)
-    {
-        var attacker = hit.Attacker;
-        var ctx = hit.Ctx;
-        var onDeathIntercepted = hit.OnDeathIntercepted;
-
-        var character = _characterService.GetCurrentCharacter();
-        if (character is null || !character.IsActive || _creatureMeleeCombat is null)
-            return;
-
-        var meleeResult = _creatureMeleeCombat.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
+        return new MonsterMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = attacker.CurrentMeleeSwingType,
-            AttackerFacingRadians = attacker.FacingAngle,
-            Player = character,
+            AttackerFacingRadians = tick.FacingRadians,
+            Player = player,
             DefenderFacingRadians = _sessionController.FacingAngle,
             PlayerAbsX = ctx.PlayerAbsX,
             PlayerAbsY = ctx.PlayerAbsY,
@@ -4635,8 +4772,58 @@ public sealed partial class DungeonGameScene : BaseScene
             PlayerDungeonIndex = ctx.DungeonIndex,
             Geometry = ctx.Geometry,
             Doors = ctx.Doors,
-            SwingTimelinePhase01 = ComputeMonsterSwingTimelinePhase01(attacker)
-        });
+            WeaponReachTiles = 0f,
+            SwingShape = tick.SwingShape,
+            ShapeGeometry = tick.ShapeGeometry,
+            HeightAim = tick.Phase.HeightAim,
+            Posture = posture
+        };
+    }
+
+    private void ProcessMonsterMeleeRunners(in PlayerContext ctx, Func<bool>? onDeathIntercepted = null)
+    {
+        if (_monsterService is null || _creatureMeleeCombat is null)
+            return;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive)
+            return;
+
+        var dt = Time.DeltaTime;
+        foreach (var m in _monsterService.Monsters)
+        {
+            if (m.ActiveMeleeAttack is null)
+                continue;
+
+            var tick = m.ActiveMeleeAttack.Tick(dt);
+            m.FacingAngle = tick.FacingRadians;
+            m.X = tick.WorldXTiles;
+            m.Y = tick.WorldYTiles;
+            m.SwingDuration = m.ActiveMeleeAttack.TotalDurationSeconds;
+            m.SwingTimer = Math.Max(0f,
+                m.ActiveMeleeAttack.TotalDurationSeconds - m.ActiveMeleeAttack.ElapsedSeconds);
+
+            if (tick.ShouldResolveHits)
+            {
+                var meleeResult = _creatureMeleeCombat.ResolveMonsterVsPlayer(
+                    BuildMonsterMeleeAttackRequest(m, character, ctx, tick));
+                ApplyMonsterMeleeStrikeFeedback(meleeResult, m, ctx, onDeathIntercepted);
+            }
+
+            if (tick.Completed)
+                m.ActiveMeleeAttack = null;
+        }
+    }
+
+    private void ApplyMonsterMeleeStrikeFeedback(
+        MonsterMeleeAttackResult meleeResult,
+        MonsterInstance attacker,
+        in PlayerContext ctx,
+        Func<bool>? onDeathIntercepted)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive)
+            return;
 
         var (screenX, screenY) = ctx.WorldToScreen(meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY,
             _tileSize, _cameraPx);
@@ -4720,90 +4907,7 @@ public sealed partial class DungeonGameScene : BaseScene
         if (character is null || !character.IsActive) return false;
 
         var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(BuildPlayerMeleeCombatRequest(character, ctx));
-
-        if (!melee.ConsumedSwingAtTarget &&
-            melee.Kind is MeleeStrikeOutcomeKind.NoTargetInRange or MeleeStrikeOutcomeKind.LineOfSightBlocked)
-            return false;
-
-        var outcomes = melee.TargetOutcomes;
-        if (outcomes.Count == 0 && melee.Monster is not null)
-        {
-            outcomes = new List<PlayerMeleeTargetOutcome>
-            {
-                new PlayerMeleeTargetOutcome
-                {
-                    Monster = melee.Monster,
-                    Kind = melee.Kind,
-                    ContactedWeaponPartId = melee.ContactedWeaponPartId,
-                    FeedbackDamage = melee.FeedbackDamage,
-                    FeedbackWorldX = melee.FeedbackWorldX,
-                    FeedbackWorldY = melee.FeedbackWorldY,
-                    HitOutcome = melee.HitOutcome,
-                    SeveredParts = melee.SeveredParts
-                }
-            };
-        }
-
-        for (var i = 0; i < outcomes.Count; i++)
-        {
-            var outcome = outcomes[i];
-            var (screenX, screenY) = ctx.WorldToScreen(outcome.FeedbackWorldX, outcome.FeedbackWorldY, _tileSize, _cameraPx);
-
-            switch (outcome.Kind)
-            {
-                case MeleeStrikeOutcomeKind.PreRollMiss:
-                case MeleeStrikeOutcomeKind.StrikeResolvedNoContact:
-                    _soundService?.PlayAt(GameSoundId.WeaponMiss, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
-                    _floatingTextMgr.Spawn("Miss!", new Vector2(screenX, screenY), lifetime: 1.0f);
-                    break;
-                case MeleeStrikeOutcomeKind.LandedNoDamage:
-                    _soundService?.PlayAt(GameSoundId.WeaponHit, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
-                    _floatingTextMgr.Spawn("Blocked!", new Vector2(screenX, screenY), lifetime: 1.0f);
-                    break;
-                case MeleeStrikeOutcomeKind.Damaged:
-                case MeleeStrikeOutcomeKind.Severed:
-                case MeleeStrikeOutcomeKind.Killed:
-                    _soundService?.PlayAt(GameSoundId.WeaponHit, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
-                    _soundService?.PlayAt(GameSoundId.MonsterDamage, outcome.FeedbackWorldX, outcome.FeedbackWorldY);
-                    if (outcome.FeedbackDamage > 0)
-                        _floatingTextMgr.Spawn($"Hit! -{outcome.FeedbackDamage:F0}", new Vector2(screenX, screenY), lifetime: 1.2f);
-                    else if (outcome.Kind == MeleeStrikeOutcomeKind.Severed)
-                        _floatingTextMgr.Spawn("Severed!", new Vector2(screenX, screenY), lifetime: 1.3f);
-                    else if (outcome.Kind == MeleeStrikeOutcomeKind.Killed)
-                        _floatingTextMgr.Spawn("Killed!", new Vector2(screenX, screenY), lifetime: 1.3f);
-                    break;
-                default:
-                    continue;
-            }
-
-            if (outcome.SeveredParts is not { Count: > 0 } severed)
-                continue;
-
-            var dirX = outcome.FeedbackWorldX - ctx.PlayerAbsX;
-            var dirY = outcome.FeedbackWorldY - ctx.PlayerAbsY;
-            var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
-            if (dirLen > 0.01f) { dirX /= dirLen; dirY /= dirLen; }
-            else { dirX = 1f; dirY = 0f; }
-
-            foreach (var limb in severed)
-            {
-                _severedLimbMgr.Spawn(
-                    screenX, screenY,
-                    limb.PartType, limb.Mass, limb.DamageDealt,
-                    dirX, dirY,
-                    outcome.FeedbackWorldX, outcome.FeedbackWorldY,
-                    ctx.DepthLevel, outcome.Monster.DungeonIndex,
-                    _tileSize,
-                    limb.SpeciesId,
-                    limb.BloodVolumeLitres,
-                    limb.BloodColorPacked);
-
-                _floatingTextMgr.Spawn($"{limb.PartType} severed!",
-                    new Vector2(screenX, screenY - 20f), lifetime: 1.5f);
-            }
-        }
-
-        return true;
+        return ApplyPlayerMeleeResolveFeedback(melee, ctx);
     }
 
     /// <summary>

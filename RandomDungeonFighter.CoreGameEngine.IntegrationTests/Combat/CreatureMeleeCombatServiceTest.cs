@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
@@ -76,6 +77,9 @@ file sealed class MeleeTestDefinitionStore : IDefinitionStore
 [TestFixture]
 public sealed class CreatureMeleeCombatServiceTest
 {
+    private static readonly AttackMotionPhase ForwardPhase = AttackMotionScripts.Forward.Phases[0];
+    private static readonly AttackMotionPhase SidePhase = AttackMotionScripts.Side.Phases[0];
+
     [Test]
     public void ScaleWeaponAttackForInjury_scales_raw_damage_and_strike_intensity()
     {
@@ -182,13 +186,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var result = melee.ResolveMonsterVsPlayer(new MonsterMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             Player = player,
             PlayerAbsX = 6f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 1
+            PlayerDungeonIndex = 1,
+            WeaponReachTiles = 0f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
 
         Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
@@ -219,13 +227,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Side,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = SidePhase.Shape,
+            ShapeGeometry = SidePhase.Geometry,
+            HeightAim = SidePhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
 
         Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
@@ -268,13 +280,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
 
         Assert.That(result.TargetOutcomes.Count, Is.EqualTo(2));
@@ -312,13 +328,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
 
         Assert.That(result.TargetOutcomes.Count, Is.EqualTo(1));
@@ -336,13 +356,17 @@ public sealed class CreatureMeleeCombatServiceTest
         melee.RefreshPlayerMeleeHitboxDebugPreview(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
         var snap0 = melee.LastMeleeHitboxDebugSnapshot;
         Assert.That(snap0, Is.Not.Null);
@@ -352,13 +376,17 @@ public sealed class CreatureMeleeCombatServiceTest
         melee.RefreshPlayerMeleeHitboxDebugPreview(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 3f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
         var cx1 = melee.LastMeleeHitboxDebugSnapshot!.WeaponPartHitboxes[0].CenterX;
         Assert.That(cx1, Is.EqualTo(cx0 + 3f).Within(0.001f));
@@ -390,13 +418,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var shortResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
         Assert.That(shortResult.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.NoTargetInRange));
 
@@ -404,13 +436,17 @@ public sealed class CreatureMeleeCombatServiceTest
         var longResult = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
             Attacker = attacker,
-            SwingType = MeleeSwingType.Forward,
             AttackerFacingRadians = 0f,
             PlayerAbsX = 0f,
             PlayerAbsY = 0f,
             PlayerAbsZ = 0,
             DepthLevel = 0,
-            PlayerDungeonIndex = 0
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
         });
 
         Assert.That(longResult.TargetOutcomes.Count, Is.EqualTo(1));
@@ -438,8 +474,8 @@ public sealed class CreatureMeleeCombatServiceTest
 
         var facing = 0f;
         var reach = 5f;
-        var a = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, facing, reach, MeleeSwingType.Forward);
-        var b = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 2f, 1f, facing, reach, MeleeSwingType.Forward);
+        var a = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, facing, reach, ForwardPhase.Shape, ForwardPhase.Geometry);
+        var b = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 2f, 1f, facing, reach, ForwardPhase.Shape, ForwardPhase.Geometry);
 
         Assert.That(a.Count, Is.EqualTo(1));
         Assert.That(b[0].CenterX - a[0].CenterX, Is.EqualTo(2f).Within(1e-3f));
@@ -466,7 +502,7 @@ public sealed class CreatureMeleeCombatServiceTest
             depth: 0.1,
             densityResolver: _ => 1000.0);
 
-        var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, 0f, 5f, MeleeSwingType.Forward);
+        var boxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(item, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry);
         Assert.That(boxes.Count, Is.EqualTo(1));
         var h = boxes[0];
         Assert.That(h.CenterX, Is.EqualTo(0f).Within(1e-3f));
