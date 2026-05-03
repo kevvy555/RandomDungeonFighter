@@ -148,6 +148,8 @@ public sealed class MonsterRenderer
         {
             var limbRenderer = new CreatureLimbRenderer(_pixel);
             limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
+            limbRenderer.ProneJointConstraints = JointConstraint.HumanoidProneDefaults;
+            limbRenderer.SupineJointConstraints = JointConstraint.HumanoidSupineDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
             if (_ellipseClipEffect is not null) limbRenderer.SetEllipseClipEffect(_ellipseClipEffect);
             _limbRenderers[speciesId] = limbRenderer;
@@ -223,6 +225,8 @@ public sealed class MonsterRenderer
         {
             var limbRenderer = new CreatureLimbRenderer(_pixel);
             limbRenderer.JointConstraints = JointConstraint.HumanoidDefaults;
+            limbRenderer.ProneJointConstraints = JointConstraint.HumanoidProneDefaults;
+            limbRenderer.SupineJointConstraints = JointConstraint.HumanoidSupineDefaults;
             limbRenderer.LoadSpeciesTextures(speciesId, loadTexture);
             if (_ellipseClipEffect is not null) limbRenderer.SetEllipseClipEffect(_ellipseClipEffect);
             _limbRenderers[speciesId] = limbRenderer;
@@ -463,15 +467,17 @@ public sealed class MonsterRenderer
         if (stackHeight >= 2)
             scaledSize = bodySize * (1f + 0.15f * (stackHeight - 1));
 
-        // Per-limb corpse rendering: rest pose (no animation), facing at death angle
+        // Per-limb corpse rendering: death pose at the orientation chosen on death.
         if (_limbRenderers.TryGetValue(corpse.SpeciesId, out var limbRenderer)
             && corpse.BodyParts.Count > 0)
         {
             var facingAngle = deathState?.FacingAngleAtDeath ?? 0f;
-            var restPose = new AnimationPose(); // frozen rest pose
+            var orientation = corpse.Orientation;
+            var deathPose = DeathPoseFactory.Create(orientation);
             limbRenderer.InvalidateLayout();
             limbRenderer.DrawWithPose(sb, screenPos, scaledSize, facingAngle,
-                corpse.BodyParts, corpse.SpeciesId, restPose, isDebugMode, HiddenPartTypes);
+                corpse.BodyParts, corpse.SpeciesId, deathPose, isDebugMode, HiddenPartTypes,
+                orientation: orientation);
         }
         else
         {

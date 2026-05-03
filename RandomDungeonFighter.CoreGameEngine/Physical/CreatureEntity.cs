@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
@@ -51,6 +52,14 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         for (var i = 0; i < handCount; i++)
             _handSlots.Add(new HandSlot { SlotIndex = i });
     }
+
+    // ── Body Orientation ─────────────────────────────────────────────
+    /// <summary>
+    /// Current body orientation: Standing, Prone (face-down), or Supine (face-up).
+    /// Defaults to <see cref="BodyOrientation.Standing"/>.
+    /// Set to Prone or Supine (randomly) when the creature dies via <see cref="TryCommitDeath"/>.
+    /// </summary>
+    public BodyOrientation Orientation { get; private set; } = BodyOrientation.Standing;
 
     // ── Death State ─────────────────────────────────────────────────
     /// <summary>
@@ -160,6 +169,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             return false;
 
         IsDead = true;
+        Orientation = Random.Shared.Next(2) == 0 ? BodyOrientation.Prone : BodyOrientation.Supine;
         var state = DeathState ??= new DeathState();
         state.IsDead = true;
 

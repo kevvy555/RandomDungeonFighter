@@ -43,8 +43,23 @@ public sealed class CreatureLimbRenderer
     /// Optional joint constraints used to clamp animation rotations to
     /// anatomically realistic ranges. Sourced from species data or
     /// <see cref="JointConstraint.HumanoidDefaults"/>.
+    /// Applied when the creature is in <see cref="BodyOrientation.Standing"/> orientation.
     /// </summary>
     public IReadOnlyDictionary<BodyPartType, JointConstraint>? JointConstraints { get; set; }
+
+    /// <summary>
+    /// Joint constraints applied when the creature's orientation is
+    /// <see cref="BodyOrientation.Prone"/> (lying face-down).
+    /// Falls back to <see cref="JointConstraints"/> when null.
+    /// </summary>
+    public IReadOnlyDictionary<BodyPartType, JointConstraint>? ProneJointConstraints { get; set; }
+
+    /// <summary>
+    /// Joint constraints applied when the creature's orientation is
+    /// <see cref="BodyOrientation.Supine"/> (lying face-up).
+    /// Falls back to <see cref="JointConstraints"/> when null.
+    /// </summary>
+    public IReadOnlyDictionary<BodyPartType, JointConstraint>? SupineJointConstraints { get; set; }
 
     /// <summary>
     /// Optional ground-contact provider used by the leg foreshortening strategy
@@ -273,6 +288,7 @@ public sealed class CreatureLimbRenderer
     /// is not duplicated on every hand.
     /// </param>
     /// <param name="weaponGripOriginPixels">Draw pivot in texture pixels; when null, uses value from <see cref="SetHeldItemTexture"/> if the effective texture matches the stored held texture.</param>
+    /// <param name="orientation">Whole-body orientation used to select the correct joint constraints and foreshortening behaviour.</param>
     public void DrawWithPose(
         SpriteBatch sb,
         Vector2 screenCentre,
@@ -286,7 +302,8 @@ public sealed class CreatureLimbRenderer
         Texture2D? weaponTexture = null,
         float weaponScale = 1f,
         IReadOnlyList<int>? heldItemHandSideIndexes = null,
-        Vector2? weaponGripOriginPixels = null)
+        Vector2? weaponGripOriginPixels = null,
+        BodyOrientation orientation = BodyOrientation.Standing)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -306,8 +323,16 @@ public sealed class CreatureLimbRenderer
         ILimbDrawStrategy strategy = isDebugMode ? _debugStrategy : _textureStrategy;
         _textureStrategy.SetSpecies(speciesId);
 
+        // Select orientation-specific constraints, falling back to standing defaults.
+        var activeConstraints = orientation switch
+        {
+            BodyOrientation.Prone  => ProneJointConstraints ?? JointConstraints,
+            BodyOrientation.Supine => SupineJointConstraints ?? JointConstraints,
+            _                      => JointConstraints
+        };
+
         // Apply hierarchical pivot accumulation with optional joint constraint clamping.
-        var poseResult = _poseApplier.Apply(externalPose, _cachedLayout, GroundContactProvider, JointConstraints);
+        var poseResult = _poseApplier.Apply(externalPose, _cachedLayout, GroundContactProvider, activeConstraints, orientation);
         var appliedPoses = poseResult.Poses;
         LastBodyOffset = poseResult.BodyOffset;
 

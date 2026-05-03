@@ -2364,7 +2364,6 @@ public sealed partial class DungeonGameScene : BaseScene
             OnApplyBodyPartWoundAction);
         _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
-
     private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
     {
         _debugWindowRoot = _hudStage!.AddElement(new Table());

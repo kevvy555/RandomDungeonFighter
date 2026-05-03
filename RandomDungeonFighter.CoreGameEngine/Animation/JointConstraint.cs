@@ -216,4 +216,261 @@ public sealed record JointConstraint
             RestRotationRadians = 0f
         }
     };
+
+    /// <summary>
+    /// Joint constraints for a humanoid creature lying face-down (prone).
+    /// Allows the torso to reach full horizontal pitch (PI/2) and legs to fold freely upward.
+    /// Use in place of <see cref="HumanoidDefaults"/> when the creature's
+    /// <see cref="BodyOrientation"/> is <see cref="BodyOrientation.Prone"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<BodyPartType, JointConstraint> HumanoidProneDefaults { get; } = new Dictionary<BodyPartType, JointConstraint>
+    {
+        // Torso: lying flat face-down — pitch can reach PI/2, moderate lateral movement.
+        [BodyPartType.Torso] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians = MathF.PI,
+            RestRotationRadians = 0f,
+            MinYawRadians  = -MathF.PI / 4f,       // -45° lateral twist
+            MaxYawRadians  =  MathF.PI / 4f,        // +45° lateral twist
+            MinPitchRadians = 0f,                   //  0° (already flat, cannot tilt up)
+            MaxPitchRadians = MathF.PI / 2f,        // +90° (fully flat face-down)
+            MinRollRadians = -MathF.PI / 4f,        // -45° lean
+            MaxRollRadians =  MathF.PI / 4f         // +45° lean
+        },
+
+        // Head: resting face-down, can turn to either side.
+        [BodyPartType.Head] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f,
+            MinYawRadians  = -MathF.PI / 2f,        // -90° turn to left
+            MaxYawRadians  =  MathF.PI / 2f,        // +90° turn to right
+            MinPitchRadians = -MathF.PI / 4f,       // -45° tilt (face slightly lifted)
+            MaxPitchRadians =  MathF.PI / 4f,       // +45° tilt (face further into floor)
+            MinRollRadians = -MathF.PI / 2f,
+            MaxRollRadians =  MathF.PI / 2f
+        },
+
+        // Upper arm: full range — can spread wide on the ground.
+        [BodyPartType.UpperArm] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians =  MathF.PI,
+            RestRotationRadians = 0f,
+            MinPitchRadians = 0f,
+            MaxPitchRadians = MathF.PI / 2f,
+            MinRollRadians  = -MathF.PI / 2f,
+            MaxRollRadians  =  MathF.PI / 2f
+        },
+
+        // Lower arm: hinge — no independent swing (driven by arm-chain projection).
+        [BodyPartType.LowerArm] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Hand: moderate range in all axes.
+        [BodyPartType.Hand] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 3f,
+            MaxRotationRadians =  MathF.PI / 3f,
+            RestRotationRadians = 0f
+        },
+
+        // Fingers: locked to the hand.
+        [BodyPartType.Finger] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Upper leg: can spread apart on floor; pitch range limited to lying flat.
+        [BodyPartType.UpperLeg] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f,
+            MinPitchRadians = 0f,                   //  0° (already flat)
+            MaxPitchRadians = MathF.PI / 2f,        // +90° (fully flat)
+            MinYawRadians   = -MathF.PI / 3f,
+            MaxYawRadians   =  MathF.PI / 3f
+        },
+
+        // Lower leg: when prone, foot freely folds upward (toward ceiling).
+        // Positive rotation brings the foot up; negative locks into the ground.
+        [BodyPartType.LowerLeg] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,                //  0° (leg extended)
+            MaxRotationRadians = 2.4f,              // ~135° (foot raised toward ceiling)
+            RestRotationRadians = 0f
+        },
+
+        // Foot: full ankle range when flat on ground.
+        [BodyPartType.Foot] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f
+        },
+
+        // Toes: moderate hinge.
+        [BodyPartType.Toe] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = -0.5f,
+            MaxRotationRadians =  0.5f,
+            RestRotationRadians = 0f
+        },
+
+        // Tail: full range.
+        [BodyPartType.Tail] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians =  MathF.PI,
+            RestRotationRadians = 0f
+        }
+    };
+
+    /// <summary>
+    /// Joint constraints for a humanoid creature lying face-up (supine).
+    /// Allows the torso to reach full horizontal pitch (-PI/2) and legs to lift toward the sky.
+    /// Use in place of <see cref="HumanoidDefaults"/> when the creature's
+    /// <see cref="BodyOrientation"/> is <see cref="BodyOrientation.Supine"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<BodyPartType, JointConstraint> HumanoidSupineDefaults { get; } = new Dictionary<BodyPartType, JointConstraint>
+    {
+        // Torso: lying flat face-up — pitch can reach -PI/2, moderate lateral movement.
+        [BodyPartType.Torso] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians =  MathF.PI,
+            RestRotationRadians = 0f,
+            MinYawRadians  = -MathF.PI / 4f,
+            MaxYawRadians  =  MathF.PI / 4f,
+            MinPitchRadians = -MathF.PI / 2f,       // -90° (fully flat face-up)
+            MaxPitchRadians =  0f,                   //  0° (cannot tilt forward from supine)
+            MinRollRadians = -MathF.PI / 4f,
+            MaxRollRadians =  MathF.PI / 4f
+        },
+
+        // Head: resting face-up, can turn to either side or lift chin slightly.
+        [BodyPartType.Head] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f,
+            MinYawRadians  = -MathF.PI / 2f,
+            MaxYawRadians  =  MathF.PI / 2f,
+            MinPitchRadians = -MathF.PI / 4f,       // -45° (head tilted, chin toward chest)
+            MaxPitchRadians =  MathF.PI / 6f,       // +30° (chin slightly up)
+            MinRollRadians = -MathF.PI / 2f,
+            MaxRollRadians =  MathF.PI / 2f
+        },
+
+        // Upper arm: full range — can spread wide along the ground.
+        [BodyPartType.UpperArm] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians =  MathF.PI,
+            RestRotationRadians = 0f,
+            MinPitchRadians = -MathF.PI / 2f,
+            MaxPitchRadians =  0f,
+            MinRollRadians  = -MathF.PI / 2f,
+            MaxRollRadians  =  MathF.PI / 2f
+        },
+
+        // Lower arm: hinge — no independent swing.
+        [BodyPartType.LowerArm] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Hand: moderate range in all axes.
+        [BodyPartType.Hand] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 3f,
+            MaxRotationRadians =  MathF.PI / 3f,
+            RestRotationRadians = 0f
+        },
+
+        // Fingers: locked to the hand.
+        [BodyPartType.Finger] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = 0f,
+            MaxRotationRadians = 0f,
+            RestRotationRadians = 0f
+        },
+
+        // Upper leg: can spread apart and lift toward the sky.
+        [BodyPartType.UpperLeg] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f,
+            MinPitchRadians = -MathF.PI / 2f,       // -90° (legs raised toward ceiling)
+            MaxPitchRadians =  0f,                   //  0° (flat; cannot tip forward from supine)
+            MinYawRadians   = -MathF.PI / 3f,
+            MaxYawRadians   =  MathF.PI / 3f
+        },
+
+        // Lower leg: same as standing — bends toward the body (now the ceiling side).
+        [BodyPartType.LowerLeg] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = -2.4f,             // ~-135° (fully bent toward body)
+            MaxRotationRadians =  0.1f,             // slight hyperextension
+            RestRotationRadians = 0f
+        },
+
+        // Foot: full ankle range.
+        [BodyPartType.Foot] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI / 2f,
+            MaxRotationRadians =  MathF.PI / 2f,
+            RestRotationRadians = 0f
+        },
+
+        // Toes: moderate hinge.
+        [BodyPartType.Toe] = new JointConstraint
+        {
+            JointType = JointType.Hinge,
+            MinRotationRadians = -0.5f,
+            MaxRotationRadians =  0.5f,
+            RestRotationRadians = 0f
+        },
+
+        // Tail: full range.
+        [BodyPartType.Tail] = new JointConstraint
+        {
+            JointType = JointType.BallSocket,
+            MinRotationRadians = -MathF.PI,
+            MaxRotationRadians =  MathF.PI,
+            RestRotationRadians = 0f
+        }
+    };
 }

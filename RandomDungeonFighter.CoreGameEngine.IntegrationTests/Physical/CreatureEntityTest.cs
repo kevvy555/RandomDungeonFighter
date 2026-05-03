@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -47,5 +49,45 @@ public sealed class CreatureEntityTest
         Assert.That(creature.DeathState, Is.Not.Null);
         Assert.That(creature.DeathState!.IsDead, Is.True);
         Assert.That(creature.IsActive, Is.True);
+    }
+
+    [Test]
+    public void TryCommitDeath_SetsOrientation_ToProneOrSupineNeverStanding()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            var creature = new CreatureEntity { MaxHealth = 100f };
+            creature.TryCommitDeath("test");
+
+            Assert.That(creature.Orientation, Is.Not.EqualTo(BodyOrientation.Standing),
+                "Dead creature must never remain in Standing orientation.");
+            Assert.That(creature.Orientation,
+                Is.EqualTo(BodyOrientation.Prone).Or.EqualTo(BodyOrientation.Supine),
+                "Dead creature orientation must be Prone or Supine.");
+        }
+    }
+
+    [Test]
+    public void TryCommitDeath_OrientationRemainsStanding_WhileAlive()
+    {
+        var creature = new CreatureEntity { MaxHealth = 100f };
+        Assert.That(creature.Orientation, Is.EqualTo(BodyOrientation.Standing));
+    }
+
+    [Test]
+    public void TryCommitDeath_BothOrientationsOccur_OverManyDeaths()
+    {
+        var orientations = new HashSet<BodyOrientation>();
+        for (var i = 0; i < 200; i++)
+        {
+            var creature = new CreatureEntity { MaxHealth = 100f };
+            creature.TryCommitDeath("test");
+            orientations.Add(creature.Orientation);
+        }
+
+        Assert.That(orientations, Contains.Item(BodyOrientation.Prone),
+            "Prone should occur in a large sample.");
+        Assert.That(orientations, Contains.Item(BodyOrientation.Supine),
+            "Supine should occur in a large sample.");
     }
 }
