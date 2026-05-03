@@ -162,29 +162,18 @@ public sealed class MonsterService
     /// </summary>
     public void ApplyInjuryDropEffectsFromHit(CombatHitOutcome outcome, CreatureEntity victim, float atX, float atY, int depthLevel)
     {
-        if (WorldDropService is not null)
-        {
-            InjuryReactiveEffects.TryApplyDropHeldFromOutcome(
-                outcome.InjuryEffectsTriggered,
-                victim,
-                WorldDropService,
-                new DropActorContext(
-                    atX,
-                    atY,
-                    depthLevel,
-                    victim is MonsterInstance monsterVictim ? monsterVictim.DungeonIndex : 0,
-                    string.IsNullOrEmpty(victim.SpeciesId) ? "generic" : victim.SpeciesId));
-            return;
-        }
+        if (WorldDropService is null) return;
 
         InjuryReactiveEffects.TryApplyDropHeldFromOutcome(
             outcome.InjuryEffectsTriggered,
             victim,
-            _droppedItems,
-            atX,
-            atY,
-            depthLevel,
-            string.IsNullOrEmpty(victim.SpeciesId) ? "generic" : victim.SpeciesId);
+            WorldDropService,
+            new DropActorContext(
+                atX,
+                atY,
+                depthLevel,
+                victim is MonsterInstance monsterVictim ? monsterVictim.DungeonIndex : 0,
+                string.IsNullOrEmpty(victim.SpeciesId) ? "generic" : victim.SpeciesId));
     }
 
     /// <summary>
@@ -443,6 +432,10 @@ public sealed class MonsterService
             var m = _monsters[i];
             if (m.State != MonsterState.Dead) continue;
 
+            // Capture exact float death position before corpse snap overwrites m.X/m.Y
+            var deathX = m.X;
+            var deathY = m.Y;
+
             // Determine corpse placement tile (stacking: max 3 per tile, 4th slides)
             var (corpseX, corpseY) = FindCorpsePlacement(
                 (int)MathF.Round(m.X), (int)MathF.Round(m.Y), m.DepthLevel, geometry, absZ);
@@ -464,24 +457,11 @@ public sealed class MonsterService
             // CarriedKeyId stays on MonsterInstance — no transfer needed
             // Drop weapon on death (spec 2.18)
             var mainHandId = m.MainHandItemId;
-            if (mainHandId.HasValue)
+            if (mainHandId.HasValue && WorldDropService is not null)
             {
-                if (WorldDropService is not null)
-                {
-                    WorldDropService.DropItemById(mainHandId.Value,
-                        new DropActorContext(corpseX, corpseY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
-                }
-                else
-                {
-                    _droppedItems.Add(new DroppedItemEntity
-                    {
-                        X = corpseX,
-                        Y = corpseY,
-                        DepthLevel = m.DepthLevel,
-                        ItemId = mainHandId.Value,
-                        SourceSpeciesId = m.SpeciesId
-                    });
-                }
+                var weaponDrop = WorldDropService.DropItemById(mainHandId.Value,
+                    new DropActorContext(deathX, deathY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
+                weaponDrop.Rotation = (float)(_rng.NextDouble() * Math.PI * 2);
             }
 
             // Check if this dead monster is a boss that completes a dungeon objective
@@ -543,24 +523,11 @@ public sealed class MonsterService
             if (!c.IsActive) // Only remove when destroyed by player
             {
                 // Drop all carried items on the floor
-                if (c.CarriedKeyId.HasValue)
+                if (c.CarriedKeyId.HasValue && WorldDropService is not null)
                 {
-                    if (WorldDropService is not null)
-                    {
-                        WorldDropService.DropItemById(c.CarriedKeyId.Value,
-                            new DropActorContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
-                    }
-                    else
-                    {
-                        _droppedItems.Add(new DroppedItemEntity
-                        {
-                            X = c.X,
-                            Y = c.Y,
-                            DepthLevel = c.DepthLevel,
-                            ItemId = c.CarriedKeyId.Value,
-                            SourceSpeciesId = c.SpeciesId
-                        });
-                    }
+                    var keyDrop = WorldDropService.DropItemById(c.CarriedKeyId.Value,
+                        new DropActorContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
+                    keyDrop.Rotation = (float)(_rng.NextDouble() * Math.PI * 2);
                 }
 
                 // Spill all carried chunks onto the floor
@@ -1125,25 +1092,9 @@ public sealed class MonsterService
                 usedDropPositions.Add(tileKey);
 
                 if (WorldDropService is not null)
-                {
                     WorldDropService.DropItemById(
                         keyId,
                         new DropActorContext(dropX, dropY, depthLevel, 0, "key"));
-                }
-                else
-                {
-                    LoadDroppedItems(new[]
-                    {
-                        new DroppedItemEntity
-                        {
-                            X = dropX,
-                            Y = dropY,
-                            DepthLevel = depthLevel,
-                            ItemId = keyId,
-                            SourceSpeciesId = "key"
-                        }
-                    });
-                }
             }
         }
     }

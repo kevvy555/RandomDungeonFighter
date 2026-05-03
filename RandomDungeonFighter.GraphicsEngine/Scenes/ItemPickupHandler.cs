@@ -332,7 +332,12 @@ internal sealed class ItemPickupHandler
             var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
 
             if (tex is not null)
-                sb.Draw(tex, rect, Color.White);
+            {
+                var center = new Vector2(origin.X + localX * tileSize, origin.Y + localY * tileSize);
+                var texOrigin = new Vector2(tex.Width / 2f, tex.Height / 2f);
+                var scale = dropSize / (float)tex.Width;
+                sb.Draw(tex, center, null, Color.White, drop.Rotation, texOrigin, scale, SpriteEffects.None, 0f);
+            }
             else
             {
                 var font = _getFont();
