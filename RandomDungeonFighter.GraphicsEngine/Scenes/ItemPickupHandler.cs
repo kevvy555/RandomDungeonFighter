@@ -5,8 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -292,16 +294,20 @@ internal sealed class ItemPickupHandler
         _itemRenderer ??= new ItemRenderer(_definitionStore);
 
         var tileSize = _getTileSize();
+        // Fallback drop size for keys and items without parts.
         var dropSize = (int)(tileSize * 0.5f);
         var halfDrop = dropSize / 2;
+        // Texture resolution matches the held-weapon path in DungeonTileRenderer.
+        const int weaponTexSize = 128;
 
         foreach (var drop in _monsterService.DroppedItems)
         {
             if (drop.DepthLevel != depthLevel || !drop.IsActive) continue;
 
+            var item = _monsterService.ItemStorage?.GetItem(drop.ItemId);
+
             if (!_droppedWeaponTextures.TryGetValue(drop.ItemId, out var tex))
             {
-                var item = _monsterService.ItemStorage?.GetItem(drop.ItemId);
                 if (item is not null)
                 {
                     var keyGraphicTag = item.Tags.FirstOrDefault(t =>
@@ -319,7 +325,9 @@ internal sealed class ItemPickupHandler
                     }
                     else if (item.Parts.Count > 0)
                     {
-                        tex = _itemRenderer.RenderItem(item, 64, 64);
+                        // Use the same texture resolution as the held-weapon path so the
+                        // scaling formula below produces an identical visual result.
+                        tex = _itemRenderer.RenderItem(item, weaponTexSize, weaponTexSize);
                     }
                 }
                 _droppedWeaponTextures[drop.ItemId] = tex;
@@ -327,21 +335,31 @@ internal sealed class ItemPickupHandler
 
             var localX = drop.X - segX * segSize;
             var localY = drop.Y - segY * segSize;
-            var screenX = origin.X + localX * tileSize - halfDrop;
-            var screenY = origin.Y + localY * tileSize - halfDrop;
-            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
+            var center = new Vector2(origin.X + localX * tileSize, origin.Y + localY * tileSize);
 
             if (tex is not null)
             {
-                var center = new Vector2(origin.X + localX * tileSize, origin.Y + localY * tileSize);
+                // Mirror DrawHeldItem exactly:
+                //   targetMax = bodyPixelWidth * weaponScale
+                // where bodyPixelWidth = tileSize (creatureSpriteScale = 1)
+                // and weaponScale = assemblySpan / DefinitionMetresPerWorldTile.
+                var weaponScale = item is not null
+                    ? HeldItemLimbDisplayScale.Compute(_definitionStore, item, WorldLayoutConstants.DefinitionMetresPerWorldTile)
+                    : 1f;
+                var targetMax = tileSize * weaponScale;
+                var texMax = (float)Math.Max(tex.Width, tex.Height);
+                var uniform = targetMax / Math.Max(texMax, 1f);
+
                 var texOrigin = new Vector2(tex.Width / 2f, tex.Height / 2f);
-                var scale = dropSize / (float)tex.Width;
-                sb.Draw(tex, center, null, Color.White, drop.Rotation, texOrigin, scale, SpriteEffects.None, 0f);
+                sb.Draw(tex, center, null, Color.White, drop.Rotation, texOrigin, uniform, SpriteEffects.None, 0f);
             }
             else
             {
+                var screenX = center.X - halfDrop;
+                var screenY = center.Y - halfDrop;
+                var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
                 var font = _getFont();
-                var itemName = _monsterService.ItemStorage?.GetItem(drop.ItemId)?.Name ?? "item";
+                var itemName = item?.Name ?? "item";
                 if (font is not null)
                     MissingTextureRenderer.Draw(sb, px, font, itemName, rect);
                 else
