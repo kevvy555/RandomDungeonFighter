@@ -1081,8 +1081,11 @@ internal sealed class DungeonTileRenderer
 
         if (_weaponScaleLockedId != weaponId.Value)
         {
-            var torsoW = CreatureBodyDimensions.GetTorsoWidthPx(character.BodyParts);
-            _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(_definitionStore, weapon, torsoW);
+            // Use metresPerTile as the reference denominator so the rendered weapon
+            // spans the same tile-space as the melee hitbox geometry (both derived
+            // from part dimensions in metres divided by DefinitionMetresPerWorldTile).
+            _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(
+                _definitionStore, weapon, WorldLayoutConstants.DefinitionMetresPerWorldTile);
             _weaponScaleLockedId = weaponId.Value;
         }
 
