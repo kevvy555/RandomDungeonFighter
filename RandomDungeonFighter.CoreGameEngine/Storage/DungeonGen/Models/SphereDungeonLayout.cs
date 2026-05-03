@@ -81,11 +81,11 @@ public sealed class SphereDungeonLayout
         if (Levels.Count == 0) return null;
 
         var best = Levels[0];
-        var bestDist = Math.Abs(playerAbsZ - best.AbsZ);
+        var bestDist = AbsDistanceSafe(playerAbsZ, best.AbsZ);
 
         for (var i = 1; i < Levels.Count; i++)
         {
-            var dist = Math.Abs(playerAbsZ - Levels[i].AbsZ);
+            var dist = AbsDistanceSafe(playerAbsZ, Levels[i].AbsZ);
             if (dist < bestDist)
             {
                 bestDist = dist;
@@ -94,5 +94,20 @@ public sealed class SphereDungeonLayout
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// Returns the absolute distance between two <see cref="long"/> values without risking
+    /// <see cref="OverflowException"/> when the raw subtraction would overflow or when
+    /// the result equals <see cref="long.MinValue"/> (which has no positive representation).
+    /// </summary>
+    private static long AbsDistanceSafe(long a, long b)
+    {
+        // Use unsigned arithmetic to avoid both subtraction overflow and Math.Abs(long.MinValue).
+        ulong ua = (ulong)a;
+        ulong ub = (ulong)b;
+        ulong diff = ua >= ub ? ua - ub : ub - ua;
+        // Cap at long.MaxValue so callers can safely compare as signed longs.
+        return diff > (ulong)long.MaxValue ? long.MaxValue : (long)diff;
     }
 }
