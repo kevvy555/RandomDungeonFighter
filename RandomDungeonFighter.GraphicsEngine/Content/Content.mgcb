@@ -1909,7 +1909,7 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Images/Creatures/Orc/Limbs/UpperArm.png
+/build:Images/Creatures/Orc_boss/Limbs/UpperArm.png
 
 #begin Images/Creatures/Orc_boss/Limbs/UpperLeg.png
 /importer:TextureImporter
