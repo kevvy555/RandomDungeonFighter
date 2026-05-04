@@ -171,30 +171,30 @@ public sealed partial class DungeonGameScene
         }
 
         // Start combat logger
-        if (_combatService is not null)
+        if (_combatPipeline is not null)
         {
-            _combatLogger = new CombatLogger(_combatService);
+            _combatLogger = new CombatLogger(_combatPipeline.CombatService);
             _combatLogger.Start();
         }
 
         // Disable debug overlays for clean arena view
-        _showCellDebug = false;
+        _hud.ShowCellDebug = false;
 
         // Override the back button for arena mode
-        if (_backButton is not null)
+        if (_hud.BackButton is not null)
         {
-            _backButton.SetText("Back to Setup");
+            _hud.BackButton.SetText("Back to Setup");
         }
 
         // Add "Quit Fight" on the bottom-right HUD row, to the left of Back to Setup.
-        if (_hudStage is not null && !_arenaQuitFightButtonAdded && _bottomRightHud is not null && _backButton is not null)
+        if (_hud.HudStage is not null && !_hud.ArenaQuitFightButtonAdded && _hud.BottomRightHud is not null && _hud.BackButton is not null)
         {
-            _arenaQuitFightButtonAdded = true;
-            _backButton.Remove();
+            _hud.ArenaQuitFightButtonAdded = true;
+            _hud.BackButton.Remove();
 
             var skin = CustomSkinHelper.CreateGameSkin(Content);
-            if (_forgeAtlas is not null)
-                CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _forgeAtlas);
+            if (_hud.ForgeAtlas is not null)
+                CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _hud.ForgeAtlas);
             var btnStyle = skin.Get<TextButtonStyle>().Clone();
             btnStyle.Font = GetDefaultFont(1);
 
@@ -209,8 +209,8 @@ public sealed partial class DungeonGameScene
                 }
             };
 
-            _bottomRightHud.Add(quitBtn).SetMinWidth(180).SetMinHeight(40);
-            _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40).SetPadLeft(12);
+            _hud.BottomRightHud.Add(quitBtn).SetMinWidth(180).SetMinHeight(40);
+            _hud.BottomRightHud.Add(_hud.BackButton).SetMinWidth(180).SetMinHeight(40).SetPadLeft(12);
         }
     }
 
@@ -297,14 +297,14 @@ public sealed partial class DungeonGameScene
             Core.StartCoroutine(PersistRosterCharacterAfterArenaFightCoroutine());
 
         // Build overlay UI
-        if (_hudStage is null) return;
+        if (_hud.HudStage is null) return;
 
         var overlay = new Table();
         overlay.SetFillParent(true);
         overlay.Center();
         overlay.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
 
-        var resultLabel = new Label(_arenaOutcome, _fontMedStyle);
+        var resultLabel = new Label(_arenaOutcome, _hud.FontMedStyle);
         var resultColor = _arenaOutcome switch
         {
             "VICTORY" => Color.Gold,
@@ -318,7 +318,7 @@ public sealed partial class DungeonGameScene
 
         // Stats line
         var statsText = $"Hits: {_combatLogger?.EntryCount ?? 0}  |  Duration: {_combatLogger?.ElapsedSeconds ?? 0:F1}s";
-        var statsLabel = new Label(statsText, _fontSmallStyle);
+        var statsLabel = new Label(statsText, _hud.FontSmallStyle);
         statsLabel.SetColor(Color.LightGray);
         overlay.Add(statsLabel).Center();
         overlay.Row().SetPadTop(20);
@@ -326,10 +326,10 @@ public sealed partial class DungeonGameScene
         // Buttons
         var buttonRow = new Table();
 
-        if (_forgeAtlas is not null)
+        if (_hud.ForgeAtlas is not null)
         {
             var skin = CustomSkinHelper.CreateGameSkin(Content);
-            CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _forgeAtlas);
+            CustomSkinHelper.ConfigureDefaultAtlasButtonStyle(skin, _hud.ForgeAtlas);
             var btnStyle = skin.Get<TextButtonStyle>().Clone();
             btnStyle.Font = GetDefaultFont(1);
 
@@ -364,7 +364,7 @@ public sealed partial class DungeonGameScene
         }
 
         overlay.Add(buttonRow).Center();
-        _hudStage.AddElement(overlay);
+        _hud.HudStage.AddElement(overlay);
     }
 
     /// <summary>
@@ -411,86 +411,6 @@ public sealed partial class DungeonGameScene
 
         _characterService.ItemStorage.FlushToDisk();
         _characterService.SetCurrentCharacter(character);
-    }
-
-    // ── Arena monster update (simplified, no dig state) ─────────────
-
-    /// <summary>Lazily created geometry for the arena room — floor tiles are marked as dug.</summary>
-    private CoreGameEngine.Spatial.VoxelGeometryState? _arenaGeometry;
-
-    /// <summary>
-    /// Simplified monster update for arena mode.
-    /// Uses a flat VoxelGeometryState matching the arena room and no dungeon features.
-    /// </summary>
-    private void UpdateMonstersArena(float deltaTime)
-    {
-        if (_monsterService is null || _arenaConfig is null) return;
-
-        // Lazily build a VoxelGeometryState for the arena room
-        if (_arenaGeometry is null)
-        {
-            _arenaGeometry = new CoreGameEngine.Spatial.VoxelGeometryState();
-            var size = _arenaConfig.RoomSize;
-            for (int y = 1; y < size - 1; y++)
-            for (int x = 1; x < size - 1; x++)
-                _arenaGeometry.SetDug(x, y, 0);
-        }
-
-        var playerAbsX = _world.Player.X;
-        var playerAbsY = _world.Player.Y;
-        const int depthLevel = 0;
-        const long absZ = 0;
-
-        // Ensure monster sprites are loaded
-        if (_monsterRenderer is not null)
-        {
-            foreach (var m in _monsterService.Monsters)
-            {
-                _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
-            }
-        }
-
-        // Wire entity collision callback
-        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
-        _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
-            playerStrength, depthLevel, 0f, 0f,
-            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player),
-            getPlayerAngleRad: () => _sessionController.FacingAngle,
-            playerDungeonIndex: 0);
-
-        // Tick monster AI using the arena geometry
-        var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
-        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player);
-        var attackers = _monsterService.Update(
-            (float)playerAbsX, (float)playerAbsY, depthLevel,
-            deltaTime,
-            _arenaGeometry,
-            absZ,
-            playerHw, playerHd, _sessionController.FacingAngle, playerStrength: playerStrength,
-            playerDexterity: playerDex);
-
-        // Apply attack damage to player via shared logic; intercept death for arena overlay
-        ApplyMonsterAttacksToPlayer(attackers, GetArenaContext());
-        ProcessMonsterMeleeRunners(GetArenaContext(), ArenaInterceptDeath);
-
-        if (TickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex: 0))
-            return;
-
-        // Update monster renderer animations
-        _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
-
-        // Tick down per-monster swing timers (mirrors DungeonGameScene main update)
-        foreach (var m in _monsterService.Monsters)
-        {
-            if (m.ActiveMeleeAttack is not null)
-                continue;
-            if (m.SwingTimer > 0f)
-            {
-                m.SwingTimer -= deltaTime;
-                if (m.SwingTimer < 0f)
-                    m.SwingTimer = 0f;
-            }
-        }
     }
 
     // ── Arena player attacks ────────────────────────────────────────

@@ -1,4 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Commands;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -18,47 +20,41 @@ using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
-public sealed partial class DungeonGameScene
+/// <summary>
+/// Owns inventory and equipment operations: drop, equip, unequip, worn-items queries,
+/// and drop-service lazy wiring.
+/// </summary>
+internal sealed class DungeonInventoryController
 {
-    // -----------------------------------------------------------------------
-    //  Inventory, equipment, drops, and pickups
-    // -----------------------------------------------------------------------
+    private readonly CharacterService _characterService;
+    private readonly GameSessionController _sessionController;
+    private readonly MonsterService? _monsterService;
+    private readonly DungeonDropRuntime _drops;
+    private readonly Func<ItemPickupHandler?> _getPickupHandler;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly DungeonCombatPipeline? _combatPipeline;
 
-    private string ResolvePlayerSpeciesId()
+    internal DungeonInventoryController(
+        CharacterService characterService,
+        GameSessionController sessionController,
+        MonsterService? monsterService,
+        DungeonDropRuntime drops,
+        Func<ItemPickupHandler?> getPickupHandler,
+        IDefinitionStore? definitionStore,
+        DungeonCombatPipeline? combatPipeline)
     {
-        var character = _characterService.GetCurrentCharacter();
-        if (character is null || string.IsNullOrWhiteSpace(character.SpeciesId))
-            return string.Empty;
-        return character.SpeciesId;
+        _characterService = characterService;
+        _sessionController = sessionController;
+        _monsterService = monsterService;
+        _drops = drops;
+        _getPickupHandler = getPickupHandler;
+        _definitionStore = definitionStore;
+        _combatPipeline = combatPipeline;
     }
 
-    private DropActorContext GetPlayerDropContext(string sourceSpeciesId = "player")
-    {
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var playerSeg = _world.Player.Position.Segment;
-        var absX = (float)(playerSeg.SegX * segSize + _world.Player.X);
-        var absY = (float)(playerSeg.SegY * segSize + _world.Player.Y);
-        var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
-        var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
-        return new DropActorContext(absX, absY, depth, 0, sourceSpeciesId);
-    }
+    // ── Public API (passed as callbacks to DungeonHudController) ────────
 
-    private WorldDropService? GetOrCreateDropService()
-    {
-        if (_worldDropService is not null)
-            return _worldDropService;
-
-        if (_monsterService is null)
-            return null;
-
-        var resourceSink = _sessionController.CurrentDigState?.ResourceChunks ?? _fallbackDroppedResourceChunks;
-        var placedSink = _sessionController.CurrentDigState?.PlacedObjects ?? _fallbackPlacedObjects;
-        _worldDropService = new WorldDropService(_monsterService.DroppedItemSink, resourceSink, placedSink);
-        _monsterService.WorldDropService = _worldDropService;
-        return _worldDropService;
-    }
-
-    private IReadOnlyList<ItemInstance> GetWornInventoryItems()
+    internal IReadOnlyList<ItemInstance> GetWornInventoryItems()
     {
         var character = _characterService.GetCurrentCharacter();
         if (character is null || character.BodyParts.Count == 0)
@@ -83,7 +79,7 @@ public sealed partial class DungeonGameScene
         return wornItems;
     }
 
-    private Task<bool> DropInventoryItemAsync(ItemInstance item)
+    internal Task<bool> DropInventoryItemAsync(ItemInstance item)
     {
         var character = _characterService.GetCurrentCharacter();
         var dropService = GetOrCreateDropService();
@@ -99,14 +95,12 @@ public sealed partial class DungeonGameScene
         foreach (var bodyPart in character.BodyParts)
             bodyPart.RemoveWornItemsByItemId(item.ItemId);
 
-        // Remove from inventory ownership directly; these generated/equipped items are not
-        // guaranteed to be inside an item-compartment container.
         character.RemoveOwnedItem(item.ItemId);
         dropService.DropItem(item, GetPlayerDropContext(character.SpeciesId));
         return Task.FromResult(true);
     }
 
-    private Task<bool> DropInventoryMaterialAsync(MaterialSummary summary)
+    internal Task<bool> DropInventoryMaterialAsync(MaterialSummary summary)
     {
         var character = _characterService.GetCurrentCharacter();
         var dropService = GetOrCreateDropService();
@@ -123,12 +117,13 @@ public sealed partial class DungeonGameScene
         return Task.FromResult(chunks.Count > 0);
     }
 
-    private Task<bool> DropInventoryBodyPartAsync(DroppedLimb limb)
+    internal Task<bool> DropInventoryBodyPartAsync(DroppedLimb limb)
     {
-        if (_pickupHandler is null)
+        var pickupHandler = _getPickupHandler();
+        if (pickupHandler is null)
             return Task.FromResult(false);
 
-        var picked = _pickupHandler.PickedUpLimbs;
+        var picked = pickupHandler.PickedUpLimbs;
         for (var i = 0; i < picked.Count; i++)
         {
             var candidate = picked[i];
@@ -138,14 +133,14 @@ public sealed partial class DungeonGameScene
                 continue;
             }
 
-            var success = _pickupHandler.DropPickedUpLimb(i, GetPlayerDropContext("player"));
+            var success = pickupHandler.DropPickedUpLimb(i, GetPlayerDropContext("player"));
             return Task.FromResult(success);
         }
 
         return Task.FromResult(false);
     }
 
-    private bool IsInventoryItemEquipped(ItemInstance item)
+    internal bool IsInventoryItemEquipped(ItemInstance item)
     {
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
@@ -166,7 +161,7 @@ public sealed partial class DungeonGameScene
         return false;
     }
 
-    private Task<bool> EquipInventoryItemAsync(ItemInstance item)
+    internal Task<bool> EquipInventoryItemAsync(ItemInstance item)
     {
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
@@ -181,8 +176,6 @@ public sealed partial class DungeonGameScene
             boundBodyPartType = resolvedType;
         }
 
-        // Wearable armour uses body-part slots; anything else uses main-hand hold.
-        // Crafted armour may omit IsWearable / ArmourCoverage until first equip — infer from root part def.
         var useBodyPartArmourPath = hasCoverageRows || boundBodyPartType.HasValue;
 
         if (!useBodyPartArmourPath)
@@ -203,7 +196,7 @@ public sealed partial class DungeonGameScene
 
         var successCount = 0;
         var materialCategory = ResolveWearMaterialCategory(item);
-        var speciesDef = _speciesDefinitionService?.GetDefinition(character.SpeciesId);
+        var speciesDef = _combatPipeline?.SpeciesDefinitionService?.GetDefinition(character.SpeciesId);
         var wearCapabilities = speciesDef?.WearCapabilities;
         var equipService = new EquipService();
         ArmourPartEquipBinding.ApplyStandardWearLayerResolver(equipService);
@@ -211,7 +204,6 @@ public sealed partial class DungeonGameScene
 
         if (hasCoverageRows)
         {
-            // Snapshot coverage rows — BuildCoverage mutates item.ArmourCoverage while iterating.
             var coverageRows = item.ArmourCoverage!.ToList();
             foreach (var coverage in coverageRows)
             {
@@ -261,7 +253,7 @@ public sealed partial class DungeonGameScene
         return Task.FromResult(successCount > 0);
     }
 
-    private Task<bool> UnequipInventoryItemAsync(ItemInstance item)
+    internal Task<bool> UnequipInventoryItemAsync(ItemInstance item)
     {
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
@@ -283,6 +275,42 @@ public sealed partial class DungeonGameScene
         }
 
         return Task.FromResult(removed);
+    }
+
+    // ── Private helpers ──────────────────────────────────────────────────
+
+    private string ResolvePlayerSpeciesId()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || string.IsNullOrWhiteSpace(character.SpeciesId))
+            return string.Empty;
+        return character.SpeciesId;
+    }
+
+    private DropActorContext GetPlayerDropContext(string sourceSpeciesId = "player")
+    {
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerSeg = _sessionController.World.Player.Position.Segment;
+        var absX = (float)(playerSeg.SegX * segSize + _sessionController.World.Player.X);
+        var absY = (float)(playerSeg.SegY * segSize + _sessionController.World.Player.Y);
+        var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+        var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+        return new DropActorContext(absX, absY, depth, 0, sourceSpeciesId);
+    }
+
+    private WorldDropService? GetOrCreateDropService()
+    {
+        if (_drops.WorldDropService is not null)
+            return _drops.WorldDropService;
+
+        if (_monsterService is null)
+            return null;
+
+        var resourceSink = _sessionController.CurrentDigState?.ResourceChunks ?? _drops.FallbackDroppedResourceChunks;
+        var placedSink = _sessionController.CurrentDigState?.PlacedObjects ?? _drops.FallbackPlacedObjects;
+        _drops.WorldDropService = new WorldDropService(_monsterService.DroppedItemSink, resourceSink, placedSink);
+        _monsterService.WorldDropService = _drops.WorldDropService;
+        return _drops.WorldDropService;
     }
 
     private string ResolveWearMaterialCategory(ItemInstance item)

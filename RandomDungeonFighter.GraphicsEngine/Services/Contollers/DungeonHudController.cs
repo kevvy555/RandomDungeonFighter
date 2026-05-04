@@ -1,21 +1,26 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
+using Nez.Sprites;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -23,26 +28,244 @@ using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
-public sealed partial class DungeonGameScene
+/// <summary>
+/// Owns all HUD construction, update logic, state, and UI element references for
+/// <see cref="DungeonGameScene"/>. Created in <c>OnStart</c> after content loads.
+/// Other scene partials access HUD state through the internal properties exposed here.
+/// </summary>
+internal sealed class DungeonHudController
 {
-    // -----------------------------------------------------------------------
-    //  HUD setup
-    // -----------------------------------------------------------------------
+    // ── Constants ──────────────────────────────────────────────────────────
+    internal const float CompletionOverlayDuration = 5f;
+    internal const float CompletionFadeStart = 2f;
 
-    private void SetupHud()
+    // ── Injected stable services ───────────────────────────────────────────
+    private readonly CharacterService _characterService;
+    private readonly GameSessionController _sessionController;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly IDerivedStatsService? _derivedStatsService;
+    private readonly ISpeciesDefinitionService? _speciesDefinitionService;
+    private readonly CompactCombatConditionSnapshotBuilder? _compactConditionSnapshotBuilder;
+    private readonly CombatService? _combatService;
+    private readonly ComponentRenderState _renderState;
+    private readonly FloatingTextManager _floatingTextMgr;
+
+    // ── Mutable state/method delegates ────────────────────────────────────
+    private readonly IReadOnlyList<int> _enteredDungeonIndices;
+    private readonly Action _backToDungeonGen;
+    private readonly Func<int> _getPlayerLayer;
+    private readonly Func<IReadOnlyList<string>> _getDebugLayerInfo;
+    private readonly Func<float> _getTileSize;
+    private readonly Func<int> _getDebugZOffset;
+    private readonly Action _syncWorld;
+    private readonly Func<string, Texture2D?> _tryLoadTexture;
+    private readonly Func<IReadOnlyList<DroppedLimb>> _getPickedUpLimbs;
+    private readonly Func<IReadOnlyList<ItemInstance>> _getWornInventoryItems;
+    private readonly Func<ItemInstance, Task<bool>> _dropInventoryItem;
+    private readonly Func<MaterialSummary, Task<bool>> _dropInventoryMaterial;
+    private readonly Func<DroppedLimb, Task<bool>> _dropInventoryBodyPart;
+    private readonly Func<ItemInstance, Task<bool>> _equipInventoryItem;
+    private readonly Func<ItemInstance, Task<bool>> _unequipInventoryItem;
+    private readonly Func<ItemInstance, bool> _isInventoryItemEquipped;
+
+    // ── Shared state exposed to scene partials ─────────────────────────────
+    internal CombatHitOutcome? LastPlayerCombatOutcome { get; set; }
+    internal int DebugViewLayer { get; set; } = -1;
+    internal bool ShowDebugInfo { get; private set; }
+    internal bool ShowDebugWarnings { get; private set; }
+    internal bool ShowDebugErrors { get; private set; }
+    internal bool ShowCellDebug { get; set; }
+    internal float CompletionOverlayTimer { get; set; } = -1f;
+    internal int SurfaceInfoDungeonIndex { get; set; } = -1;
+    internal bool ArenaQuitFightButtonAdded { get; set; }
+
+    // ── UI element references exposed to scene partials ────────────────────
+    internal Stage? HudStage => _hudStage;
+    internal AtlasTextButton? BackButton => _backButton;
+    internal Table? BottomRightHud => _bottomRightHud;
+    internal InventoryPopupPanel? InventoryPopup => _inventoryPopup;
+    internal LimbInspectorPanel? LimbInspectorPanel => _limbInspectorPanel;
+    internal LimbInspectorRuntimeState LimbInspectorRuntime => _limbInspectorRuntime;
+    internal Table? DebugWindowRoot => _debugWindowRoot;
+    internal Table? DebugStatusPanel => _debugStatusPanel;
+    internal Table? StatusPanelTable => _statusPanelTable;
+    internal Label?[] DebugLogLabels => _debugLogLabels;
+    internal SpriteAtlas? ForgeAtlas => _forgeAtlas;
+    internal LabelStyle FontSmallStyle => _fontSmallStyle;
+    internal LabelStyle FontMedStyle => _fontMedStyle;
+
+    // ── Private HUD fields (owned by this controller) ──────────────────────
+    private Stage? _hudStage;
+    private SpriteAtlas? _forgeAtlas;
+    private LabelStyle _fontSmallStyle;
+    private LabelStyle _fontMedStyle;
+
+    private AtlasTextButton? _backButton;
+    private Table? _bottomRightHud;
+    private TextButtonStyle? _browserButtonStyle;
+
+    private Label? _mapInfoValue;
+    private Label? _contoursValue;
+    private Label? _maskValue;
+    private Label? _distFieldValue;
+    private Label? _floorValue;
+    private Label? _intWallsValue;
+    private Label? _extWallsValue;
+    private Label? _playerValue;
+    private Label? _debugLayerValue;
+    private Label? _zSliceValue;
+    private Label? _segmentValue;
+    private Label? _nearestBodyValue;
+
+    private Table? _debugWindowRoot;
+    private Table? _statusPanelTable;
+    private CompactCombatConditionPanel? _compactCombatConditionPanel;
+    private Label? _debugLayerInfoLabel;
+    private CheckBox? _debugInfoCheck;
+    private CheckBox? _debugWarnCheck;
+    private CheckBox? _debugErrorCheck;
+    private CheckBox? _debugCellCheck;
+    private readonly Label?[] _debugLogLabels = new Label?[50];
+    private LimbInspectorPanel? _limbInspectorPanel;
+    private readonly LimbInspectorRuntimeState _limbInspectorRuntime = new();
+
+    private InventoryPopupPanel? _inventoryPopup;
+
+    private FancyLabel? _modeValue;
+    private FancyLabel? _digCountValue;
+
+    private Label? _dungeonNameLabel;
+    private Label? _dungeonThemeLabel;
+    private Label? _dungeonDifficultyLabel;
+    private Label? _dungeonObjectiveLabel;
+    private Label? _dungeonStatusLabel;
+    private Table? _dungeonInfoPanel;
+    private TextButton? _dungeonEnterButton;
+    private Table? _objectivesPanel;
+    private readonly List<(Label Name, Label Detail)> _objectiveRows = new();
+
+    private Table? _leaveDungeonPopup;
+
+    private Table? _dungeonBrowserContainer;
+    private Table? _dungeonBrowserContent;
+    private readonly List<(TextButton Button, int DungeonIndex)> _dungeonBrowserButtons = new();
+    private int _lastBrowserDungeonCount = -1;
+
+    private StatusBar? _staminaBar;
+    private StatusBar? _bloodBar;
+    private StatusBar? _lifeforceBar;
+    private StatusBar? _encumbranceBar;
+    private StatusBar? _essenceBar;
+    private StatusBar? _weaponOverallBar;
+    private FancyLabel? _weaponNameLabel;
+    private Table? _weaponPartsContainer;
+    private readonly List<(StatusBar Bar, FancyLabel Label, EntityId PartId)> _weaponPartBars = new();
+
+    private Table? _debugStatusPanel;
+
+    private FancyLabel? _attrStrength;
+    private FancyLabel? _attrDexterity;
+    private FancyLabel? _attrIntelligence;
+    private FancyLabel? _attrCraftingSkill;
+    private FancyLabel? _attrSpeed;
+    private FancyLabel? _attrToughness;
+    private FancyLabel? _attrHealth;
+
+    // ── Constructor ────────────────────────────────────────────────────────
+
+    internal DungeonHudController(
+        CharacterService characterService,
+        GameSessionController sessionController,
+        IDefinitionStore? definitionStore,
+        IDerivedStatsService? derivedStatsService,
+        ISpeciesDefinitionService? speciesDefinitionService,
+        CombatService? combatService,
+        InjuryEffectService? injuryEffectService,
+        IInjuryEffectDefinitionService? injuryDefService,
+        ComponentRenderState renderState,
+        FloatingTextManager floatingTextMgr,
+        IReadOnlyList<int> enteredDungeonIndices,
+        Action backToDungeonGen,
+        Func<int> getPlayerLayer,
+        Func<IReadOnlyList<string>> getDebugLayerInfo,
+        Func<float> getTileSize,
+        Func<int> getDebugZOffset,
+        Action syncWorld,
+        Func<string, Texture2D?> tryLoadTexture,
+        Func<IReadOnlyList<DroppedLimb>> getPickedUpLimbs,
+        Func<IReadOnlyList<ItemInstance>> getWornInventoryItems,
+        Func<ItemInstance, Task<bool>> dropInventoryItem,
+        Func<MaterialSummary, Task<bool>> dropInventoryMaterial,
+        Func<DroppedLimb, Task<bool>> dropInventoryBodyPart,
+        Func<ItemInstance, Task<bool>> equipInventoryItem,
+        Func<ItemInstance, Task<bool>> unequipInventoryItem,
+        Func<ItemInstance, bool> isInventoryItemEquipped)
     {
-        var ui = CreateMenuUi(_forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
-        _hudStage = ui.Stage;
+        _characterService = characterService;
+        _sessionController = sessionController;
+        _definitionStore = definitionStore;
+        _derivedStatsService = derivedStatsService;
+        _speciesDefinitionService = speciesDefinitionService;
+        _combatService = combatService;
+        _renderState = renderState;
+        _floatingTextMgr = floatingTextMgr;
+        _enteredDungeonIndices = enteredDungeonIndices;
+        _backToDungeonGen = backToDungeonGen;
+        _getPlayerLayer = getPlayerLayer;
+        _getDebugLayerInfo = getDebugLayerInfo;
+        _getTileSize = getTileSize;
+        _getDebugZOffset = getDebugZOffset;
+        _syncWorld = syncWorld;
+        _tryLoadTexture = tryLoadTexture;
+        _getPickedUpLimbs = getPickedUpLimbs;
+        _getWornInventoryItems = getWornInventoryItems;
+        _dropInventoryItem = dropInventoryItem;
+        _dropInventoryMaterial = dropInventoryMaterial;
+        _dropInventoryBodyPart = dropInventoryBodyPart;
+        _equipInventoryItem = equipInventoryItem;
+        _unequipInventoryItem = unequipInventoryItem;
+        _isInventoryItemEquipped = isInventoryItemEquipped;
+
+        if (injuryEffectService is not null && injuryDefService is not null)
+        {
+            _compactConditionSnapshotBuilder = new CompactCombatConditionSnapshotBuilder(
+                characterService.ItemStorage,
+                injuryEffectService,
+                injuryDefService,
+                definitionStore);
+        }
+    }
+
+    // ── HUD setup ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Builds all HUD UI elements. Must be called from <c>OnStart</c> after content
+    /// has been loaded (fonts, atlas) and <see cref="CreateMenuUi"/> has been called
+    /// on the scene so that <paramref name="stage"/> is a valid Nez UI stage.
+    /// </summary>
+    internal void SetupHudUi(
+        Stage stage,
+        Skin skin,
+        TextButtonStyle buttonStyle,
+        SpriteAtlas? forgeAtlas,
+        LabelStyle fontSmall,
+        LabelStyle fontMed)
+    {
+        _hudStage = stage;
         _hudStage.KeyboardEmulatesGamepad = false;
-        var skin = ui.Skin;
-        var buttonStyle = ui.ButtonStyle;
+        _forgeAtlas = forgeAtlas;
+        _fontSmallStyle = fontSmall;
+        _fontMedStyle = fontMed;
+
         var checkBoxStyle = skin.Get<CheckBoxStyle>();
         var tbStyle = skin.Get<TextButtonStyle>();
         _browserButtonStyle = tbStyle;
 
+        // ── Walk tuning panel (top-centre) ──────────────────────────────
         var walkTuningPanel = new Table();
         walkTuningPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 140)));
         walkTuningPanel.Pad(8);
@@ -53,150 +276,120 @@ public sealed partial class DungeonGameScene
         var sliderStyle = skin.Get<SliderStyle>();
 
         AddWalkTuningSliderRow(
-            walkTuningPanel,
-            sliderStyle,
-            "RefSpeed",
-            1f,
-            20f,
-            0.1f,
+            walkTuningPanel, sliderStyle, "RefSpeed", 1f, 20f, 0.1f,
             Rendering.Animation.CreatureAnimationController.ReferenceSpeedTilesPerSecond,
             v => v.ToString("0.0"),
             value => Rendering.Animation.CreatureAnimationController.ReferenceSpeedTilesPerSecond = value,
             _ => { });
 
         AddWalkTuningSliderRow(
-            walkTuningPanel,
-            sliderStyle,
-            "StrideAmp",
-            0f,
-            1f,
-            0.01f,
+            walkTuningPanel, sliderStyle, "StrideAmp", 0f, 1f, 0.01f,
             Rendering.Animation.CreatureAnimationController.StrideAmplitude,
             v => v.ToString("0.00"),
             value => Rendering.Animation.CreatureAnimationController.StrideAmplitude = value,
             _ => { });
 
         AddWalkTuningSliderRow(
-            walkTuningPanel,
-            sliderStyle,
-            "BobAmp",
-            0f,
-            1f,
-            0.01f,
+            walkTuningPanel, sliderStyle, "BobAmp", 0f, 1f, 0.01f,
             Rendering.Animation.CreatureAnimationController.BobAmplitude,
             v => v.ToString("0.00"),
             value => Rendering.Animation.CreatureAnimationController.BobAmplitude = value,
             _ => { });
 
-        // ===== TOP-CENTRE: Walk tuning (always) =====
         var topCenterWalk = _hudStage.AddElement(new Table());
         topCenterWalk.SetFillParent(true);
         topCenterWalk.Top().Pad(20);
         topCenterWalk.SetTouchable(Touchable.ChildrenOnly);
         topCenterWalk.Add(walkTuningPanel).Center().SetMinWidth(300);
 
-        // ===== TOP-CENTRE: Dungeon Info Panel (Phase 11) =====
+        // ── Dungeon info panel (top-centre; surface + underground) ──────
         var session = _sessionController.Session;
         if (session.DungeonScenarios.Count > 0)
         {
-            var topCentre = _hudStage.AddElement(new Table());
-            topCentre.SetFillParent(true);
-            // Sit below walk tuning so the two panels do not overlap.
-            topCentre.Top().PadTop(175).PadLeft(20).PadRight(20);
-            topCentre.SetTouchable(Touchable.ChildrenOnly);
+            var centreTop = _hudStage.AddElement(new Table());
+            centreTop.SetFillParent(true);
+            centreTop.Top().Pad(20);
+            centreTop.SetTouchable(Touchable.ChildrenOnly);
 
             _dungeonInfoPanel = new Table();
-            _dungeonInfoPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
+            _dungeonInfoPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 200)));
             _dungeonInfoPanel.Pad(10);
             _dungeonInfoPanel.Defaults().Left();
 
-            _dungeonInfoPanel.Add(new Label("Dungeon Info", _fontMedStyle).SetFontColor(Color.Green)).Center();
+            _dungeonNameLabel = new Label("", _fontMedStyle).SetFontColor(Color.Gold);
+            _dungeonInfoPanel.Add(_dungeonNameLabel).Left();
             _dungeonInfoPanel.Row().SetPadTop(4);
 
-            _dungeonNameLabel = new Label("Name: -", _fontSmallStyle);
-            _dungeonNameLabel.SetFontColor(Color.Gold);
-            _dungeonInfoPanel.Add(_dungeonNameLabel).Left();
-            _dungeonInfoPanel.Row().SetPadTop(2);
-
-            _dungeonThemeLabel = new Label("Theme: -", _fontSmallStyle);
-            _dungeonThemeLabel.SetFontColor(Color.White);
+            _dungeonThemeLabel = new Label("", _fontSmallStyle).SetFontColor(Color.LightGray);
             _dungeonInfoPanel.Add(_dungeonThemeLabel).Left();
             _dungeonInfoPanel.Row().SetPadTop(2);
 
-            _dungeonDifficultyLabel = new Label("Difficulty: -", _fontSmallStyle);
-            _dungeonDifficultyLabel.SetFontColor(Color.White);
+            _dungeonDifficultyLabel = new Label("", _fontSmallStyle).SetFontColor(Color.LightGray);
             _dungeonInfoPanel.Add(_dungeonDifficultyLabel).Left();
             _dungeonInfoPanel.Row().SetPadTop(2);
 
-            _dungeonObjectiveLabel = new Label("Objective: -", _fontSmallStyle);
-            _dungeonObjectiveLabel.SetFontColor(Color.White);
+            _dungeonObjectiveLabel = new Label("", _fontSmallStyle).SetFontColor(Color.LightBlue);
             _dungeonInfoPanel.Add(_dungeonObjectiveLabel).Left();
             _dungeonInfoPanel.Row().SetPadTop(2);
 
-            _dungeonStatusLabel = new Label("Status: Not Started", _fontSmallStyle);
-            _dungeonStatusLabel.SetFontColor(Color.White);
+            _dungeonStatusLabel = new Label("", _fontSmallStyle).SetFontColor(Color.White);
             _dungeonInfoPanel.Add(_dungeonStatusLabel).Left();
             _dungeonInfoPanel.Row().SetPadTop(6);
 
             _dungeonEnterButton = new TextButton("Enter Dungeon", tbStyle);
             _dungeonEnterButton.OnClicked += _ =>
             {
-                if (_surfaceInfoDungeonIndex >= 0 && _sessionController.IsSurfaceMode)
+                if (_sessionController.IsSurfaceMode && SurfaceInfoDungeonIndex >= 0)
                 {
-                    _sessionController.EnterDungeonByIndex(_surfaceInfoDungeonIndex);
-                    _surfaceInfoDungeonIndex = -1;
+                    _sessionController.EnterDungeonByIndex(SurfaceInfoDungeonIndex);
+                    _syncWorld();
                 }
             };
-            _dungeonEnterButton.SetVisible(false);
-            _dungeonInfoPanel.Add(_dungeonEnterButton).Center();
+            _dungeonInfoPanel.Add(_dungeonEnterButton).Center().SetMinWidth(160).SetMinHeight(36);
+            _dungeonInfoPanel.SetVisible(false);
 
-            topCentre.Add(_dungeonInfoPanel).SetMinWidth(350);
+            centreTop.Add(_dungeonInfoPanel).Center();
 
-            // ── Objectives panel (underground: all entered dungeons) ──
-            // Placed in its own top-centre table so it always appears at the top
-            // regardless of whether the dungeon info panel is visible.
-            var topCentreObjectives = _hudStage.AddElement(new Table());
-            topCentreObjectives.SetFillParent(true);
-            topCentreObjectives.Top().PadTop(360).PadLeft(20).PadRight(20);
-            topCentreObjectives.SetTouchable(Touchable.ChildrenOnly);
+            // Objectives panel (underground only — one row per entered dungeon)
+            _objectivesPanel = _hudStage.AddElement(new Table());
+            _objectivesPanel.SetFillParent(true);
+            _objectivesPanel.Top().Center().Pad(20);
+            _objectivesPanel.SetTouchable(Touchable.ChildrenOnly);
 
-            _objectivesPanel = new Table();
-            _objectivesPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
-            _objectivesPanel.Pad(10);
-            _objectivesPanel.Defaults().Left();
-            _objectivesPanel.Add(new Label("Objectives", _fontMedStyle).SetFontColor(Color.Cyan)).Center();
-            _objectivesPanel.Row().SetPadTop(4);
+            var objPanel = new Table();
+            objPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
+            objPanel.Pad(8);
+            objPanel.Defaults().Left();
+            objPanel.Add(new Label("Objectives", _fontSmallStyle).SetFontColor(Color.Gold)).Left();
+            objPanel.Row().SetPadTop(4);
 
-            foreach (var kvp in session.DungeonScenarios)
+            foreach (var kv in session.DungeonScenarios)
             {
-                var nameLabel = new Label("", _fontSmallStyle);
-                nameLabel.SetFontColor(Color.Gold);
-                _objectivesPanel.Add(nameLabel).Left();
-                _objectivesPanel.Row().SetPadTop(1);
-
-                var detailLabel = new Label("", _fontSmallStyle);
-                detailLabel.SetFontColor(Color.White);
-                _objectivesPanel.Add(detailLabel).Left();
-                _objectivesPanel.Row().SetPadTop(4);
-
+                var nameLabel = new Label("", _fontSmallStyle).SetFontColor(Color.White);
+                var detailLabel = new Label("", _fontSmallStyle).SetFontColor(Color.White);
+                nameLabel.SetVisible(false);
+                detailLabel.SetVisible(false);
+                objPanel.Add(nameLabel).Left();
+                objPanel.Row().SetPadTop(2);
+                objPanel.Add(detailLabel).Left().SetPadLeft(12);
+                objPanel.Row().SetPadTop(4);
                 _objectiveRows.Add((nameLabel, detailLabel));
             }
 
+            _objectivesPanel.Add(objPanel).Center();
             _objectivesPanel.SetVisible(false);
-            topCentreObjectives.Add(_objectivesPanel).SetMinWidth(350);
-        }
 
-        // ===== CENTRE: Leave Dungeon popup (underground entrance) =====
-        {
+            // Leave dungeon popup (underground, on entrance tile)
             var centrePopup = _hudStage.AddElement(new Table());
             centrePopup.SetFillParent(true);
+            centrePopup.Center();
             centrePopup.SetTouchable(Touchable.ChildrenOnly);
 
             _leaveDungeonPopup = new Table();
-            _leaveDungeonPopup.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
-            _leaveDungeonPopup.Pad(16);
+            _leaveDungeonPopup.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 200)));
+            _leaveDungeonPopup.Pad(12);
 
-            _leaveDungeonPopup.Add(new Label("Dungeon Entrance", _fontMedStyle).SetFontColor(Color.Gold)).Center();
+            _leaveDungeonPopup.Add(new Label("Return to surface?", _fontSmallStyle).SetFontColor(Color.Gold)).Center();
             _leaveDungeonPopup.Row().SetPadTop(8);
 
             var leaveBtnStyle = skin.Get<TextButtonStyle>();
@@ -206,18 +399,14 @@ public sealed partial class DungeonGameScene
                 if (_sessionController.IsUndergroundMode)
                 {
                     _sessionController.TrySurfaceExit();
-                    _world = _sessionController.World;
+                    _syncWorld();
                 }
             };
             _leaveDungeonPopup.Add(leaveBtn).Center().SetMinWidth(200).SetMinHeight(40);
-
             _leaveDungeonPopup.SetVisible(false);
             centrePopup.Add(_leaveDungeonPopup);
-        }
 
-        // ===== MIDDLE-LEFT: Dungeon Browser Panel (surface mode) =====
-        if (session.DungeonScenarios.Count > 0)
-        {
+            // Dungeon browser panel (surface, left side)
             var leftContainer = _hudStage.AddElement(new Table());
             leftContainer.SetFillParent(true);
             leftContainer.Left();
@@ -258,7 +447,7 @@ public sealed partial class DungeonGameScene
                 .SetMinHeight(screenH * 0.5f);
         }
 
-        // ===== TOP-RIGHT: Status Panel =====
+        // ── Status panel (top-right) ─────────────────────────────────────
         var topRight = _hudStage.AddElement(new Table());
         topRight.SetFillParent(true);
         topRight.Top().Right().Pad(20);
@@ -270,11 +459,9 @@ public sealed partial class DungeonGameScene
         statusPanel.Pad(12);
         statusPanel.Defaults().Left();
 
-        // --- Gameplay info (always visible) ---
         AddFancyStatusRow(statusPanel, "Mode", out _modeValue);
         AddFancyStatusRow(statusPanel, "Dug", out _digCountValue);
 
-        // --- Resource bars ---
         AddFancyStatusHeader(statusPanel, "Character");
 
         _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
@@ -297,7 +484,6 @@ public sealed partial class DungeonGameScene
         statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(6);
 
-        // --- Weapon condition bars ---
         AddFancyStatusHeader(statusPanel, "Weapon");
 
         _weaponNameLabel = CreateFancyLabel("");
@@ -313,7 +499,6 @@ public sealed partial class DungeonGameScene
         statusPanel.Add(_weaponPartsContainer).Left();
         statusPanel.Row().SetPadTop(3);
 
-        // --- Character Attributes ---
         AddFancyStatusHeader(statusPanel, "Attributes");
         AddFancyStatusRow(statusPanel, "Strength", out _attrStrength);
         AddFancyStatusRow(statusPanel, "Dexterity", out _attrDexterity);
@@ -323,11 +508,8 @@ public sealed partial class DungeonGameScene
         AddFancyStatusRow(statusPanel, "Toughness", out _attrToughness);
         AddFancyStatusRow(statusPanel, "Health", out _attrHealth);
 
-        // --- Debug info (hidden by default, toggled with F12) ---
         _debugStatusPanel = new Table();
         _debugStatusPanel.Defaults().Left();
-        // Not added to statusPanel initially — added/removed on F12 toggle
-        // to collapse layout space when hidden.
 
         AddStatusHeader(_debugStatusPanel, "Map / Debug");
         AddStatusRow(_debugStatusPanel, "Map Info", out _mapInfoValue, Color.Yellow);
@@ -355,11 +537,9 @@ public sealed partial class DungeonGameScene
         AddStatusInfo(_debugStatusPanel, "D9 (arena) - Toggle particle probe");
         AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
 
-        // Debug panel is NOT added to statusPanel initially — F12 toggle handles add/remove.
-
         topRight.Add(statusPanel);
 
-        // ===== BOTTOM-RIGHT: Back to Lobby (arena adds Quit Fight beside this row) =====
+        // ── Bottom-right: back button ────────────────────────────────────
         _bottomRightHud = _hudStage.AddElement(new Table());
         _bottomRightHud.SetFillParent(true);
         _bottomRightHud.Bottom().Right().Pad(20);
@@ -369,14 +549,14 @@ public sealed partial class DungeonGameScene
         _backButton.OnClicked += _ => _backToDungeonGen();
         _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
 
-        // ===== DEBUG WINDOW (hidden by default) =====
+        // ── Debug window (hidden by default, toggled with F12) ───────────
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
 
-        // ===== LIMB INSPECTOR PANEL (hidden until Delete toggles UI; hotkeys still when creatures drawn) =====
-        _limbInspectorPanel = new Rendering.LimbInspectorPanel();
+        // ── Limb inspector panel ─────────────────────────────────────────
+        _limbInspectorPanel = new LimbInspectorPanel();
         _limbInspectorPanel.AddToStage(_hudStage!, checkBoxStyle);
 
-        // ===== INVENTORY POPUP (hidden by default, toggled with I key) =====
+        // ── Inventory popup ──────────────────────────────────────────────
         _inventoryPopup = new InventoryPopupPanel(
             _characterService,
             _definitionStore,
@@ -385,29 +565,28 @@ public sealed partial class DungeonGameScene
             _fontMedStyle,
             _forgeAtlas,
             (GameSkin)skin,
-            getPickedUpLimbs: () => _pickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>(),
-            getWornItems: GetWornInventoryItems,
-            dropItemAction: DropInventoryItemAsync,
-            dropMaterialAction: DropInventoryMaterialAsync,
-            dropBodyPartAction: DropInventoryBodyPartAsync,
-            equipItemAction: EquipInventoryItemAsync,
-            unequipItemAction: UnequipInventoryItemAsync,
-            isItemEquipped: IsInventoryItemEquipped);
+            getPickedUpLimbs: _getPickedUpLimbs,
+            getWornItems: _getWornInventoryItems,
+            dropItemAction: _dropInventoryItem,
+            dropMaterialAction: _dropInventoryMaterial,
+            dropBodyPartAction: _dropInventoryBodyPart,
+            equipItemAction: _equipInventoryItem,
+            unequipItemAction: _unequipInventoryItem,
+            isItemEquipped: _isInventoryItemEquipped);
         _inventoryPopup.AddToStage(_hudStage!);
 
-        // ===== COMPACT COMBAT CONDITION PANEL =====
-        // Use 28pt labels (was 22) for readability; clone TextButtonStyle so silhouette tint drawables are not shared with other HUD buttons.
+        // ── Compact combat condition panel ───────────────────────────────
         var compactCombatTextButtonStyle = tbStyle.Clone();
         if (_fontMedStyle.Font is not null)
             compactCombatTextButtonStyle.Font = _fontMedStyle.Font;
 
-        var detailIconTexture = TryLoadTexture("Images/UI/Icons/detail_icon");
-        var bloodIconTexture = TryLoadTexture("Images/UI/Icons/blood_icon");
-        var recentHitIconTexture = TryLoadTexture("Images/UI/Icons/recent_hit_icon");
-        var warningsIconTexture = TryLoadTexture("Images/UI/Icons/internal_warnings_icon");
-        var penaltiesIconTexture = TryLoadTexture("Images/UI/Icons/active_penalties_icon");
+        var detailIconTexture = _tryLoadTexture("Images/UI/Icons/detail_icon");
+        var bloodIconTexture = _tryLoadTexture("Images/UI/Icons/blood_icon");
+        var recentHitIconTexture = _tryLoadTexture("Images/UI/Icons/recent_hit_icon");
+        var warningsIconTexture = _tryLoadTexture("Images/UI/Icons/internal_warnings_icon");
+        var penaltiesIconTexture = _tryLoadTexture("Images/UI/Icons/active_penalties_icon");
 
-        _compactCombatConditionPanel = new Rendering.CompactCombatConditionPanel(
+        _compactCombatConditionPanel = new CompactCombatConditionPanel(
             _fontMedStyle,
             _fontMedStyle,
             compactCombatTextButtonStyle,
@@ -417,10 +596,12 @@ public sealed partial class DungeonGameScene
             warningsIconTexture,
             penaltiesIconTexture,
             checkBoxStyle,
-            TryLoadTexture,
+            _tryLoadTexture,
             OnApplyBodyPartWoundAction);
         _compactCombatConditionPanel.AddToStage(_hudStage!);
     }
+
+    // ── Debug window setup ─────────────────────────────────────────────────
 
     private void SetupDebugWindow(Skin skin, TextButtonStyle tbStyle, CheckBoxStyle checkBoxStyle)
     {
@@ -434,7 +615,6 @@ public sealed partial class DungeonGameScene
         panel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 200)));
         panel.Pad(8).Top();
 
-        // Button row
         var buttonRow = new Table();
         var copyBtn = new TextButton("Copy", tbStyle);
         copyBtn.OnClicked += _ =>
@@ -452,28 +632,28 @@ public sealed partial class DungeonGameScene
         buttonRow.Add(copyBtn).SetPadRight(4);
 
         _debugInfoCheck = new CheckBox("Info", checkBoxStyle);
-        _debugInfoCheck.IsChecked = _showDebugInfo;
-        _debugInfoCheck.OnChanged += v => _showDebugInfo = v;
+        _debugInfoCheck.IsChecked = ShowDebugInfo;
+        _debugInfoCheck.OnChanged += v => ShowDebugInfo = v;
         buttonRow.Add(_debugInfoCheck).SetPadRight(4);
 
         _debugWarnCheck = new CheckBox("Warn", checkBoxStyle);
-        _debugWarnCheck.IsChecked = _showDebugWarnings;
-        _debugWarnCheck.OnChanged += v => _showDebugWarnings = v;
+        _debugWarnCheck.IsChecked = ShowDebugWarnings;
+        _debugWarnCheck.OnChanged += v => ShowDebugWarnings = v;
         buttonRow.Add(_debugWarnCheck).SetPadRight(4);
 
         _debugErrorCheck = new CheckBox("Error", checkBoxStyle);
-        _debugErrorCheck.IsChecked = _showDebugErrors;
-        _debugErrorCheck.OnChanged += v => _showDebugErrors = v;
+        _debugErrorCheck.IsChecked = ShowDebugErrors;
+        _debugErrorCheck.OnChanged += v => ShowDebugErrors = v;
         buttonRow.Add(_debugErrorCheck).SetPadRight(4);
 
         var layerUpBtn = new TextButton("Layer Up", tbStyle);
         layerUpBtn.OnClicked += _ =>
         {
             var maxLayer = _sessionController.Session.TotalLayers - 1;
-            if (_debugViewLayer < 0)
-                _debugViewLayer = GetPlayerLayer();
-            _debugViewLayer = Math.Max(0, _debugViewLayer - 1);
-            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+            if (DebugViewLayer < 0)
+                DebugViewLayer = _getPlayerLayer();
+            DebugViewLayer = Math.Max(0, DebugViewLayer - 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {DebugViewLayer}/{maxLayer}");
         };
         buttonRow.Add(layerUpBtn).SetPadRight(4);
 
@@ -481,10 +661,10 @@ public sealed partial class DungeonGameScene
         layerDownBtn.OnClicked += _ =>
         {
             var maxLayer = _sessionController.Session.TotalLayers - 1;
-            if (_debugViewLayer < 0)
-                _debugViewLayer = GetPlayerLayer();
-            _debugViewLayer = Math.Min(maxLayer, _debugViewLayer + 1);
-            DebugLog.Log($"[DEBUG VIEW] Layer view set to {_debugViewLayer}/{maxLayer}");
+            if (DebugViewLayer < 0)
+                DebugViewLayer = _getPlayerLayer();
+            DebugViewLayer = Math.Min(maxLayer, DebugViewLayer + 1);
+            DebugLog.Log($"[DEBUG VIEW] Layer view set to {DebugViewLayer}/{maxLayer}");
         };
         buttonRow.Add(layerDownBtn);
 
@@ -492,8 +672,8 @@ public sealed partial class DungeonGameScene
         panel.Row().SetPadTop(4);
 
         _debugCellCheck = new CheckBox("Cell Debug", checkBoxStyle);
-        _debugCellCheck.IsChecked = _showCellDebug;
-        _debugCellCheck.OnChanged += v => _showCellDebug = v;
+        _debugCellCheck.IsChecked = ShowCellDebug;
+        _debugCellCheck.OnChanged += v => ShowCellDebug = v;
         panel.Add(_debugCellCheck).Left();
         panel.Row().SetPadTop(6);
 
@@ -502,7 +682,6 @@ public sealed partial class DungeonGameScene
         panel.Add(_debugLayerInfoLabel).Left();
         panel.Row().SetPadTop(6);
 
-        // Debug log labels pool
         var logContainer = new Table();
         logContainer.Top().Left();
         for (var i = 0; i < _debugLogLabels.Length; i++)
@@ -521,127 +700,13 @@ public sealed partial class DungeonGameScene
         _debugWindowRoot.Add(panel).Width(Screen.Width * 0.2f).SetExpandY().Fill();
     }
 
-    // -----------------------------------------------------------------------
-    //  HUD helper builders
-    // -----------------------------------------------------------------------
+    // ── HUD update ─────────────────────────────────────────────────────────
 
-    private void AddStatusRow(Table table, string label, out Label valueLabel, Color? color = null)
+    /// <summary>Refreshes all HUD labels and bars. Call once per frame from the scene's update.</summary>
+    internal void UpdateHud()
     {
-        var row = new Table();
-        row.Add(new Label(label, _fontSmallStyle).SetFontColor(Color.LightGray)).Left().SetPadRight(10);
-        valueLabel = new Label("", _fontSmallStyle);
-        valueLabel.SetFontColor(color ?? Color.LightGreen);
-        row.Add(valueLabel).Left();
-        table.Add(row).Left();
-        table.Row().SetPadTop(2);
-    }
-
-    private void AddStatusHeader(Table table, string text)
-    {
-        table.Row().SetPadTop(8);
-        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.White)).Left();
-        table.Row().SetPadTop(2);
-    }
-
-    private void AddStatusInfo(Table table, string text)
-    {
-        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
-        table.Row().SetPadTop(2);
-    }
-
-    /// <summary>
-    /// Creates a FancyLabel using the small bitmap font with white text and black shadow.
-    /// </summary>
-    private FancyLabel CreateFancyLabel(string text)
-    {
-        var font = _fontSmallStyle.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
-        return new FancyLabel(text, font, Color.White, new Color(0, 0, 0, 180), new Vector2(1, 1));
-    }
-
-    /// <summary>
-    /// Adds a key-value row using FancyLabel for consistent white bitmap text with drop shadow.
-    /// </summary>
-    private void AddFancyStatusRow(Table table, string label, out FancyLabel valueLabel)
-    {
-        var row = new Table();
-        row.Add(CreateFancyLabel(label)).Left().SetPadRight(10);
-        valueLabel = CreateFancyLabel("");
-        row.Add(valueLabel).Left();
-        table.Add(row).Left();
-        table.Row().SetPadTop(2);
-    }
-
-    /// <summary>
-    /// Adds a section header using FancyLabel for consistent white bitmap text with drop shadow.
-    /// </summary>
-    private void AddFancyStatusHeader(Table table, string text)
-    {
-        table.Row().SetPadTop(8);
-        table.Add(CreateFancyLabel(text)).Left();
-        table.Row().SetPadTop(2);
-    }
-
-    private void AddWalkTuningSliderRow(
-        Table parent,
-        SliderStyle sliderStyle,
-        string labelText,
-        float min,
-        float max,
-        float step,
-        float initialValue,
-        Func<float, string> formatter,
-        Action<float> onChanged,
-        Action<Label> captureValueLabel)
-    {
-        var row = new Table();
-        row.Defaults().Left();
-
-        row.Add(new Label(labelText, _fontSmallStyle).SetFontColor(Color.LightGray))
-            .Width(80)
-            .Left()
-            .SetPadRight(6);
-
-        var slider = new Slider(min, max, step, false, sliderStyle);
-        slider.SetValue(initialValue);
-        row.Add(slider).Width(180).Left().SetPadRight(6);
-
-        var valueLabel = new Label(formatter(initialValue), _fontSmallStyle);
-        valueLabel.SetFontColor(Color.Yellow);
-        row.Add(valueLabel).Width(45).Left();
-        captureValueLabel(valueLabel);
-
-        slider.OnChanged += value =>
-        {
-            onChanged(value);
-            valueLabel.SetText(formatter(value));
-        };
-
-        parent.Add(row).Left();
-        parent.Row().SetPadTop(2);
-    }
-
-    private static void UpdateToggleLabel(Label? label, bool enabled)
-    {
-        if (label is null) return;
-        label.SetText(enabled ? "ON" : "OFF");
-        label.SetFontColor(enabled ? Color.LightGreen : Color.Gray);
-    }
-
-    private bool IsMouseOverHud()
-    {
-        if (_hudStage is null) return false;
-        var mousePos = _hudStage.GetMousePosition();
-        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
-        return _hudStage.Hit(stageCoords) is not null;
-    }
-
-    // -----------------------------------------------------------------------
-    //  HUD update — labels, bars, panels
-    // -----------------------------------------------------------------------
-
-    private void UpdateHudLabels()
-    {
-        _mapInfoValue?.SetText($"{_world.Map.Width}x{_world.Map.Height} | {_tileSize:F0}px");
+        var world = _sessionController.World;
+        _mapInfoValue?.SetText($"{world.Map.Width}x{world.Map.Height} | {_getTileSize():F0}px");
         UpdateToggleLabel(_contoursValue, _renderState.ShowContours);
         UpdateToggleLabel(_maskValue, _renderState.ShowContourMask);
         UpdateToggleLabel(_distFieldValue, _renderState.ShowDistanceField);
@@ -650,7 +715,7 @@ public sealed partial class DungeonGameScene
         UpdateToggleLabel(_extWallsValue, _renderState.ShowExteriorWalls);
         UpdateToggleLabel(_playerValue, _renderState.ShowPlayer);
 
-        var currentLayerDisplay = _debugViewLayer >= 0 ? _debugViewLayer : GetPlayerLayer();
+        var currentLayerDisplay = DebugViewLayer >= 0 ? DebugViewLayer : _getPlayerLayer();
         _debugLayerValue?.SetText($"L{currentLayerDisplay}");
 
         var zSlice = _sessionController.ZSlice;
@@ -670,11 +735,12 @@ public sealed partial class DungeonGameScene
         }
         else
         {
-            var debugSuffix = _debugZOffset != 0 ? $" [DBG:{_debugZOffset:+0;-0}]" : string.Empty;
+            var debugZOffset = _getDebugZOffset();
+            var debugSuffix = debugZOffset != 0 ? $" [DBG:{debugZOffset:+0;-0}]" : string.Empty;
             _zSliceValue?.SetText(double.IsNaN(zSlice) ? $"N/A{debugSuffix}" : $"{zSlice:F2}{debugSuffix}");
         }
 
-        var seg = _world.Player.Position.Segment;
+        var seg = world.Player.Position.Segment;
         _segmentValue?.SetText($"({seg.SegX}, {seg.SegY}, {seg.SegZ})");
 
         var nearest = _sessionController.FindNearestSphere();
@@ -683,7 +749,6 @@ public sealed partial class DungeonGameScene
         else
             _nearestBodyValue?.SetText("None");
 
-        // Mode indicator
         var gfxSuffix = _renderState.Environment == ComponentRenderMode.FullGraphics ? " [GFX]" : " [DBG]";
         if (_sessionController.IsSpaceMode)
             _modeValue?.SetText("Space");
@@ -694,29 +759,21 @@ public sealed partial class DungeonGameScene
         else
             _modeValue?.SetText("Cross-Section");
 
-        // Dig count
         var digState = _sessionController.CurrentDigState;
         _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
 
-        // Stamina display
         UpdateStaminaHud();
         UpdateBloodHud();
         UpdateCompactCombatConditionHud();
-
-        // Lifeforce, Encumbrance, Essence display
         UpdateLifeforceHud();
         UpdateEncumbranceHud();
         UpdateEssenceHud();
-
-        // Weapon condition display
         UpdateWeaponConditionHud();
-
-        // Character attributes display
         UpdateCharacterAttributesHud();
 
         if (_renderState.ShowDebugPanel)
         {
-            var layerInfo = GetDebugLayerInfo();
+            var layerInfo = _getDebugLayerInfo();
             _debugLayerInfoLabel?.SetText(string.Join("\n", layerInfo));
             RefreshDebugLog();
         }
@@ -724,11 +781,100 @@ public sealed partial class DungeonGameScene
         UpdateDungeonInfoHud();
     }
 
-    /// <summary>
-    /// Updates the dungeon info HUD panel with the current scenario's data.
-    /// Underground: shows the objectives panel listing all entered dungeons.
-    /// Surface: shows the single dungeon detail panel for the clicked entry.
-    /// </summary>
+    // ── Mouse hit testing ──────────────────────────────────────────────────
+
+    internal bool IsMouseOverHud()
+    {
+        if (_hudStage is null) return false;
+        var mousePos = _hudStage.GetMousePosition();
+        var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
+        return _hudStage.Hit(stageCoords) is not null;
+    }
+
+    // ── Debug log (moved from DungeonGameScene.Debug.cs) ───────────────────
+
+    internal void RefreshDebugLog()
+    {
+        var entries = DebugLog.GetSnapshot();
+        var maxLabels = _debugLogLabels.Length;
+
+        var filtered = new List<DebugLogEntry>(maxLabels);
+        for (var i = entries.Count - 1; i >= 0 && filtered.Count < maxLabels; i--)
+        {
+            var entry = entries[i];
+            if (!IsSeverityVisible(entry.Severity))
+                continue;
+            filtered.Add(entry);
+        }
+        filtered.Reverse();
+
+        for (var i = 0; i < maxLabels; i++)
+        {
+            var label = _debugLogLabels[i];
+            if (label is null) continue;
+
+            if (i < filtered.Count)
+            {
+                var entry = filtered[i];
+                label.SetText(entry.ToSingleLineString());
+                label.SetFontColor(entry.Severity switch
+                {
+                    DebugLogSeverity.Error => Color.OrangeRed,
+                    DebugLogSeverity.Warning => Color.Khaki,
+                    _ => Color.LightGray
+                });
+                label.SetVisible(true);
+            }
+            else
+            {
+                label.SetVisible(false);
+            }
+        }
+    }
+
+    private bool IsSeverityVisible(DebugLogSeverity severity)
+    {
+        return severity switch
+        {
+            DebugLogSeverity.Error => ShowDebugErrors,
+            DebugLogSeverity.Warning => ShowDebugWarnings,
+            _ => ShowDebugInfo
+        };
+    }
+
+    // ── Dungeon objective completion ────────────────────────────────────────
+
+    internal void OnDungeonObjectiveCompleted(DungeonScenario scenario)
+    {
+        CompletionOverlayTimer = CompletionOverlayDuration;
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is not null)
+        {
+            character.CompletedDungeons.Add(new DungeonCompletionRecord
+            {
+                DungeonName = scenario.DungeonName,
+                CompletedAtUtc = DateTime.UtcNow,
+                Difficulty = scenario.Difficulty,
+                BossName = scenario.BossName ?? "",
+                BossStrength = scenario.BossStrength
+            });
+        }
+    }
+
+    // ── Dungeon info HUD ────────────────────────────────────────────────────
+
+    private static string FormatObjectiveState(ObjectiveState state) => state switch
+    {
+        ObjectiveState.NotStarted => "Not Started",
+        ObjectiveState.InProgress => "In Progress",
+        ObjectiveState.Completed  => "Completed",
+        _                         => "Unknown"
+    };
+
+    private static Color GetObjectiveStateColor(ObjectiveState state) =>
+        state == ObjectiveState.Completed ? Color.LimeGreen : Color.White;
+
     private void UpdateDungeonInfoHud()
     {
         if (_dungeonInfoPanel is null) return;
@@ -737,7 +883,6 @@ public sealed partial class DungeonGameScene
 
         if (_sessionController.IsUndergroundMode)
         {
-            // Hide the single-dungeon surface panel; show the objectives list
             _dungeonInfoPanel.SetVisible(false);
             _dungeonBrowserContainer?.SetVisible(false);
             _leaveDungeonPopup?.SetVisible(_sessionController.IsOnDungeonEntrance);
@@ -751,7 +896,6 @@ public sealed partial class DungeonGameScene
 
             _objectivesPanel.SetVisible(true);
 
-            // Update each row — one per entered dungeon (ordered by entry time)
             for (var i = 0; i < _objectiveRows.Count && i < _enteredDungeonIndices.Count; i++)
             {
                 var dungeonIdx = _enteredDungeonIndices[i];
@@ -762,22 +906,13 @@ public sealed partial class DungeonGameScene
 
                 nameLabel.SetText($"{sc.DungeonName} - {sc.Objective.DisplayText}");
 
-                var stateText = sc.Objective.State switch
-                {
-                    ObjectiveState.NotStarted => "Not Started",
-                    ObjectiveState.InProgress => "In Progress",
-                    ObjectiveState.Completed => "Completed",
-                    _ => "Unknown"
-                };
-                detailLabel.SetText(stateText);
-                detailLabel.SetFontColor(
-                    sc.Objective.State == ObjectiveState.Completed ? Color.LimeGreen : Color.White);
+                detailLabel.SetText(FormatObjectiveState(sc.Objective.State));
+                detailLabel.SetFontColor(GetObjectiveStateColor(sc.Objective.State));
 
                 nameLabel.SetVisible(true);
                 detailLabel.SetVisible(true);
             }
 
-            // Hide unused rows
             for (var i = _enteredDungeonIndices.Count; i < _objectiveRows.Count; i++)
             {
                 _objectiveRows[i].Name.SetVisible(false);
@@ -786,18 +921,16 @@ public sealed partial class DungeonGameScene
         }
         else if (_sessionController.IsSurfaceMode)
         {
-            // Hide objectives list; show single dungeon detail for clicked entry
             _objectivesPanel?.SetVisible(false);
             _leaveDungeonPopup?.SetVisible(false);
 
-            // Show and refresh dungeon browser panel
             if (_dungeonBrowserContainer is not null)
             {
                 _dungeonBrowserContainer.SetVisible(true);
                 RefreshDungeonBrowserButtons(session);
             }
 
-            if (_surfaceInfoDungeonIndex < 0 || !session.DungeonScenarios.TryGetValue(_surfaceInfoDungeonIndex, out var scenario))
+            if (SurfaceInfoDungeonIndex < 0 || !session.DungeonScenarios.TryGetValue(SurfaceInfoDungeonIndex, out var scenario))
             {
                 _dungeonInfoPanel.SetVisible(false);
                 return;
@@ -809,16 +942,8 @@ public sealed partial class DungeonGameScene
             _dungeonDifficultyLabel?.SetText($"Difficulty: {scenario.Difficulty}");
             _dungeonObjectiveLabel?.SetText($"Objective: {scenario.Objective.DisplayText}");
 
-            var stateText = scenario.Objective.State switch
-            {
-                ObjectiveState.NotStarted => "Not Started",
-                ObjectiveState.InProgress => "In Progress",
-                ObjectiveState.Completed => "Completed",
-                _ => "Unknown"
-            };
-            _dungeonStatusLabel?.SetText($"Status: {stateText}");
-            _dungeonStatusLabel?.SetFontColor(
-                scenario.Objective.State == ObjectiveState.Completed ? Color.LimeGreen : Color.White);
+            _dungeonStatusLabel?.SetText($"Status: {FormatObjectiveState(scenario.Objective.State)}");
+            _dungeonStatusLabel?.SetFontColor(GetObjectiveStateColor(scenario.Objective.State));
 
             _dungeonEnterButton?.SetVisible(true);
         }
@@ -831,10 +956,6 @@ public sealed partial class DungeonGameScene
         }
     }
 
-    /// <summary>
-    /// Rebuilds the dungeon browser button list when the number of dungeons changes.
-    /// Each button teleports the player to the corresponding dungeon entrance on the surface.
-    /// </summary>
     private void RefreshDungeonBrowserButtons(GameSession session)
     {
         if (_dungeonBrowserContent is null || _browserButtonStyle is null) return;
@@ -867,8 +988,8 @@ public sealed partial class DungeonGameScene
                 if (_sessionController.IsSurfaceMode)
                 {
                     _sessionController.TeleportToDungeonSurface(capturedIndex);
-                    _world = _sessionController.World;
-                    _surfaceInfoDungeonIndex = capturedIndex;
+                    _syncWorld();
+                    SurfaceInfoDungeonIndex = capturedIndex;
                 }
             };
 
@@ -878,32 +999,7 @@ public sealed partial class DungeonGameScene
         }
     }
 
-    /// <summary>
-    /// Callback fired when a dungeon objective is completed (boss killed).
-    /// Triggers the completion overlay timer and adds a completion record to the character.
-    /// </summary>
-    private void OnDungeonObjectiveCompleted(DungeonScenario scenario)
-    {
-        _completionOverlayTimer = CompletionOverlayDuration;
-
-        // Add completion record to the player's character
-        var character = _characterService.GetCurrentCharacter();
-        if (character is not null)
-        {
-            character.CompletedDungeons.Add(new DungeonCompletionRecord
-            {
-                DungeonName = scenario.DungeonName,
-                CompletedAtUtc = DateTime.UtcNow,
-                Difficulty = scenario.Difficulty,
-                BossName = scenario.BossName ?? "",
-                BossStrength = scenario.BossStrength
-            });
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    //  Combat condition HUD
-    // -----------------------------------------------------------------------
+    // ── Combat condition HUD ────────────────────────────────────────────────
 
     private void UpdateCompactCombatConditionHud()
     {
@@ -923,7 +1019,7 @@ public sealed partial class DungeonGameScene
 
         var snapshot = _compactConditionSnapshotBuilder.Build(
             character,
-            _lastPlayerCombatOutcome,
+            LastPlayerCombatOutcome,
             speciesDefinition);
         _compactCombatConditionPanel.UpdateSnapshot(snapshot, Time.DeltaTime);
     }
@@ -965,8 +1061,6 @@ public sealed partial class DungeonGameScene
                 };
                 break;
             case CompactCombatConditionPanel.WoundAction.Severe:
-                // Uses very high slashing force so this follows normal severance processing
-                // while still reliably crossing sever thresholds after armour reduction.
                 attack = new AttackDefinition
                 {
                     RawDamage = 100,
@@ -996,13 +1090,8 @@ public sealed partial class DungeonGameScene
         UpdateCompactCombatConditionHud();
     }
 
-    // -----------------------------------------------------------------------
-    //  Resource bar updates
-    // -----------------------------------------------------------------------
+    // ── Resource bar updates ────────────────────────────────────────────────
 
-    /// <summary>
-    /// Updates the stamina bar with current/max values, colour and flash.
-    /// </summary>
     private void UpdateStaminaHud()
     {
         if (_staminaBar is null) return;
@@ -1047,9 +1136,6 @@ public sealed partial class DungeonGameScene
         _bloodBar.SetFlashing(ratio < 0.25f, Color.DarkRed);
     }
 
-    /// <summary>
-    /// Updates the lifeforce bar (blue), flashes when below 25%.
-    /// </summary>
     private void UpdateLifeforceHud()
     {
         if (_lifeforceBar is null) return;
@@ -1072,9 +1158,6 @@ public sealed partial class DungeonGameScene
         _lifeforceBar.SetFlashing(lowLifeforce);
     }
 
-    /// <summary>
-    /// Updates the encumbrance bar (grey). Fills up as carry weight increases.
-    /// </summary>
     private void UpdateEncumbranceHud()
     {
         if (_encumbranceBar is null) return;
@@ -1086,38 +1169,8 @@ public sealed partial class DungeonGameScene
             return;
         }
 
-        // Carry capacity scales with Strength (5 kg per point)
-        character.MaxCarryMass = character.Strength * 5.0;
-
-        // Compute carry mass using the DerivedStatsService for accurate item mass
-        var totalMass = 0.0;
-
-        // Equipped + inventory items via DerivedStatsService
-        if (_derivedStatsService is not null && _definitionStore is not null)
-        {
-            var wielder = (ICreatureStats)character;
-            var allItemIds = new List<EntityId>();
-            if (character.MainHandItemId is { } heldId)
-                allItemIds.Add(heldId);
-            allItemIds.AddRange(character.OwnedItemIds);
-
-            foreach (var itemId in allItemIds.Distinct())
-            {
-                var item = _characterService.GetItem(itemId);
-                if (item is null) continue;
-                var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
-                totalMass += stats.TotalMass;
-            }
-        }
-
-        // Resource chunks: sum mass directly
-        foreach (var chunk in character.ResourceChunks.Values)
-        {
-            totalMass += chunk.Mass;
-        }
-
-        character.CurrentCarryMass = totalMass;
-
+        // MaxCarryMass and CurrentCarryMass are computed in UpdateCarryMassState()
+        // (DungeonGameScene.Update.cs) before the session update each frame.
         var current = character.CurrentCarryMass;
         var max = character.MaxCarryMass;
         var ratio = max > 0 ? (float)(current / max) : 0f;
@@ -1126,9 +1179,6 @@ public sealed partial class DungeonGameScene
         _encumbranceBar.SetLabel($"Encumbrance: {current:F1}/{max:F0} kg");
     }
 
-    /// <summary>
-    /// Updates the essence bar (purple). Shows accumulated essence pool.
-    /// </summary>
     private void UpdateEssenceHud()
     {
         if (_essenceBar is null) return;
@@ -1140,8 +1190,6 @@ public sealed partial class DungeonGameScene
             return;
         }
 
-        // Essence has no hard cap — use LifeforceMax as a reference scale
-        // so a "full" bar means enough essence to fully restore lifeforce.
         var essenceMax = Math.Max(1.0, character.LifeforceMax);
         var ratio = (float)Math.Min(1.0, character.Essence / essenceMax);
 
@@ -1149,13 +1197,8 @@ public sealed partial class DungeonGameScene
         _essenceBar.SetLabel($"Essence: {character.Essence:F1}");
     }
 
-    // -----------------------------------------------------------------------
-    //  Character and weapon condition HUD
-    // -----------------------------------------------------------------------
+    // ── Character attributes and weapon condition ───────────────────────────
 
-    /// <summary>
-    /// Updates the character attributes section below weapon stats.
-    /// </summary>
     private void UpdateCharacterAttributesHud()
     {
         var character = _characterService.GetCurrentCharacter();
@@ -1183,10 +1226,6 @@ public sealed partial class DungeonGameScene
         _attrHealth?.SetText($"{character.Health:F0}/{character.MaxHealth:F0}");
     }
 
-    /// <summary>
-    /// Updates the weapon condition bars: overall + per-part.
-    /// Broken parts/weapons flash red.
-    /// </summary>
     private void UpdateWeaponConditionHud()
     {
         var character = _characterService.GetCurrentCharacter();
@@ -1233,20 +1272,15 @@ public sealed partial class DungeonGameScene
         });
         _weaponOverallBar?.SetFlashing(broken, Color.Red);
 
-        // Per-part bars
         RebuildWeaponPartBars(weapon);
     }
 
-    /// <summary>
-    /// Rebuilds the per-part weapon condition bars to match the current weapon's parts.
-    /// </summary>
     private void RebuildWeaponPartBars(ItemInstance weapon)
     {
         if (_weaponPartsContainer is null || _definitionStore is null) return;
 
         var parts = weapon.Parts.Values.ToList();
 
-        // Only rebuild the UI elements if the part set changed
         var needsRebuild = _weaponPartBars.Count != parts.Count ||
                            _weaponPartBars.Any(b => !weapon.Parts.ContainsKey(b.PartId));
 
@@ -1275,7 +1309,6 @@ public sealed partial class DungeonGameScene
             }
         }
 
-        // Update values
         foreach (var (bar, label, partId) in _weaponPartBars)
         {
             if (!weapon.Parts.TryGetValue(partId, out var part))
@@ -1299,23 +1332,119 @@ public sealed partial class DungeonGameScene
         }
     }
 
-    /// <summary>
-    /// Clears all per-part weapon bars when no weapon is equipped.
-    /// </summary>
     private void ClearWeaponPartBars()
     {
         _weaponPartsContainer?.ClearChildren();
         _weaponPartBars.Clear();
     }
 
-    // -----------------------------------------------------------------------
-    //  Floating messages
-    // -----------------------------------------------------------------------
+    // ── HUD builder helpers ─────────────────────────────────────────────────
 
-    /// <summary>
-    /// Ticks down floating text lifetimes and removes expired entries.
-    /// </summary>
+    private void AddStatusRow(Table table, string label, out Label valueLabel, Color? color = null)
+    {
+        var row = new Table();
+        row.Add(new Label(label, _fontSmallStyle).SetFontColor(Color.LightGray)).Left().SetPadRight(10);
+        valueLabel = new Label("", _fontSmallStyle);
+        valueLabel.SetFontColor(color ?? Color.LightGreen);
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.White)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddStatusInfo(Table table, string text)
+    {
+        table.Add(new Label(text, _fontSmallStyle).SetFontColor(Color.LightGray)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private FancyLabel CreateFancyLabel(string text)
+    {
+        var font = _fontSmallStyle.Font ?? Nez.UI.Skin.CreateDefaultSkin().Get<LabelStyle>().Font;
+        return new FancyLabel(text, font, Color.White, new Color(0, 0, 0, 180), new Vector2(1, 1));
+    }
+
+    private void AddFancyStatusRow(Table table, string label, out FancyLabel valueLabel)
+    {
+        var row = new Table();
+        row.Add(CreateFancyLabel(label)).Left().SetPadRight(10);
+        valueLabel = CreateFancyLabel("");
+        row.Add(valueLabel).Left();
+        table.Add(row).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddFancyStatusHeader(Table table, string text)
+    {
+        table.Row().SetPadTop(8);
+        table.Add(CreateFancyLabel(text)).Left();
+        table.Row().SetPadTop(2);
+    }
+
+    private void AddWalkTuningSliderRow(
+        Table parent,
+        SliderStyle sliderStyle,
+        string labelText,
+        float min,
+        float max,
+        float step,
+        float initialValue,
+        Func<float, string> formatter,
+        Action<float> onChanged,
+        Action<Label> captureValueLabel)
+    {
+        var row = new Table();
+        row.Defaults().Left();
+
+        row.Add(new Label(labelText, _fontSmallStyle).SetFontColor(Color.LightGray))
+            .Width(80).Left().SetPadRight(6);
+
+        var slider = new Slider(min, max, step, false, sliderStyle);
+        slider.SetValue(initialValue);
+        row.Add(slider).Width(180).Left().SetPadRight(6);
+
+        var valueLabel = new Label(formatter(initialValue), _fontSmallStyle);
+        valueLabel.SetFontColor(Color.Yellow);
+        row.Add(valueLabel).Width(45).Left();
+        captureValueLabel(valueLabel);
+
+        slider.OnChanged += value =>
+        {
+            onChanged(value);
+            valueLabel.SetText(formatter(value));
+        };
+
+        parent.Add(row).Left();
+        parent.Row().SetPadTop(2);
+    }
+
+    private static void UpdateToggleLabel(Label? label, bool enabled)
+    {
+        if (label is null) return;
+        label.SetText(enabled ? "ON" : "OFF");
+        label.SetFontColor(enabled ? Color.LightGreen : Color.Gray);
+    }
+
+    // ── Floating messages ───────────────────────────────────────────────────
+
     private void ShowFloatingMessage(string message, float yRatio = 0.35f)
         => _floatingTextMgr.Spawn(message,
             new Vector2(Screen.Width * 0.5f, Screen.Height * yRatio), lifetime: 1.2f);
+
+    // ── Compact combat panel helpers (called from Update.cs) ────────────────
+
+    internal void ToggleCompactCombatPanel()
+    {
+        if (_compactCombatConditionPanel is null) return;
+        _compactCombatConditionPanel.SetHudVisible(!_compactCombatConditionPanel.IsHudVisible);
+    }
+
+    internal bool IsMouseOverCompactCombatPanel(Vector2 mousePosition)
+        => _compactCombatConditionPanel?.IsMouseOverCombatPanel(mousePosition) ?? false;
 }

@@ -1,0 +1,27 @@
+using NUnit.Framework;
+using RandomDungeonFighter.GraphicsEngine.Scenes;
+
+namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;
+
+/// <summary>
+/// Tests for <see cref="DungeonRenderCoordinator"/>.
+/// Full instantiation requires MonoGame/Nez infrastructure (GPU + content pipeline), so these tests
+/// verify constants and configuration values that have game-design significance.
+/// </summary>
+[TestFixture]
+public sealed class DungeonRenderCoordinatorTest
+{
+    [Test]
+    public void Camera_smoothing_is_positive()
+    {
+        Assert.That(DungeonRenderCoordinator.CameraSmoothing, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Camera_smoothing_is_a_reasonable_lerp_factor()
+    {
+        // Values outside this range produce either no smoothing (<1) or
+        // teleport-like snapping (>60), which are design defects.
+        Assert.That(DungeonRenderCoordinator.CameraSmoothing, Is.InRange(1f, 60f));
+    }
+}
