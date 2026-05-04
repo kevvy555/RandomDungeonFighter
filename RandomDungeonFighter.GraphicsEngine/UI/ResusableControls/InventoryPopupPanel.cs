@@ -13,7 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
-using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 using System.Collections.Generic;

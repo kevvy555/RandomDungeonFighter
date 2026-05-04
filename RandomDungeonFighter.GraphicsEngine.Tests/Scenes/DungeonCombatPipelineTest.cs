@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Services;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;
 

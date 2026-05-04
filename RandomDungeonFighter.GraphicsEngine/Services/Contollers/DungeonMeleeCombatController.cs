@@ -19,6 +19,7 @@ using RandomDungeonFighter.GraphicsEngine.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 

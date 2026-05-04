@@ -1,6 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Services;
 using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;

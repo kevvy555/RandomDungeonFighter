@@ -13,6 +13,8 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;

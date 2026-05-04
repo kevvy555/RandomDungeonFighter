@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 using System;
 using System.Collections.Generic;
 

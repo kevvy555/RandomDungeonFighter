@@ -16,7 +16,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
@@ -26,17 +25,19 @@ using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Storage;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.DAL.Storage;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
-using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu;
-using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CraftingWorkshop;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.ControlTesting;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.GraphicsTesting;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.CreateSelectCharacter;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Settings;
 using RandomDungeonFighter.GraphicsEngine.Services;
-using RandomDungeonFighter.GraphicsEngine.ViewportInput;
+using RandomDungeonFighter.GraphicsEngine.Services.GameInput;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Arena;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Multiplayer;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SinglePlayer;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingWorkshop;
 
 namespace RandomDungeonFighter.GraphicsEngine
 {

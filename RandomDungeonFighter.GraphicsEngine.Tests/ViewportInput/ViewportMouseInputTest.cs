@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using RandomDungeonFighter.GraphicsEngine.ViewportInput;
+using RandomDungeonFighter.GraphicsEngine.Services.GameInput;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.ViewportInput;
 

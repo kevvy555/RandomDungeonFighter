@@ -1,0 +1,439 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Nez;
+using System;
+using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Events;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Sound;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.GraphicsEngine.Services.Models;
+
+namespace RandomDungeonFighter.GraphicsEngine.Scenes;
+
+/// <summary>
+/// Handles all player mining and weapon-swing logic:
+/// weapon resolution, swing execution, ore resistance, material deposit,
+/// dropped-part spawning, and floating-text feedback.
+/// </summary>
+internal sealed class MiningSwingHandler
+{
+    // ── Services (read-only references) ─────────────────────────────────────
+    private readonly MiningYieldService? _miningYield;
+    private readonly MiningDamageService? _combatDamage;
+    private readonly IMiningSwingOrchestrator? _combatOrchestrator;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly CharacterService _characterService;
+    private readonly GameSessionController _sessionController;
+    private readonly FloatingTextManager _floatingTextMgr;
+
+    // ── Mutable scene state ─────────────────────────────────────────────────
+    private readonly SwingAnimState _swingAnim;
+    private readonly List<DroppedPart> _droppedParts;
+
+    // ── Local mutable state ─────────────────────────────────────────────────
+    public float DigCooldown;
+    public float CurrentDigInterval = 0.15f;
+    public float NoWeaponMessageCooldown;
+
+    // ── Callbacks into scene ────────────────────────────────────────────────
+    private readonly Func<bool> _isMouseOverHud;
+    private readonly Func<double, bool> _tryAttackMonster;
+    private readonly Func<double, bool> _tryAttackCorpse;
+    private readonly Func<double, bool> _tryAttackDoor;
+    private readonly Action _invalidateWeaponCache;
+    private readonly SoundService? _soundService;
+
+    // ── Rendering helpers ────────────────────────────────────────────────────
+    private ItemRenderer? _itemRenderer;
+
+    public MiningSwingHandler(
+        MiningYieldService? miningYield,
+        MiningDamageService? combatDamage,
+        IMiningSwingOrchestrator? combatOrchestrator,
+        IDefinitionStore? definitionStore,
+        CharacterService characterService,
+        GameSessionController sessionController,
+        FloatingTextManager floatingTextMgr,
+        SwingAnimState swingAnim,
+        List<DroppedPart> droppedParts,
+        SoundService? soundService,
+        Func<bool> isMouseOverHud,
+        Func<double, bool> tryAttackMonster,
+        Func<double, bool> tryAttackCorpse,
+        Func<double, bool> tryAttackDoor,
+        Action invalidateWeaponCache)
+    {
+        _miningYield = miningYield;
+        _combatDamage = combatDamage;
+        _combatOrchestrator = combatOrchestrator;
+        _definitionStore = definitionStore;
+        _characterService = characterService;
+        _sessionController = sessionController;
+        _floatingTextMgr = floatingTextMgr;
+        _swingAnim = swingAnim;
+        _droppedParts = droppedParts;
+        _soundService = soundService;
+        _isMouseOverHud = isMouseOverHud;
+        _tryAttackMonster = tryAttackMonster;
+        _tryAttackCorpse = tryAttackCorpse;
+        _tryAttackDoor = tryAttackDoor;
+        _invalidateWeaponCache = invalidateWeaponCache;
+    }
+
+    // ── Public entry points ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Shared dig/swing logic for both underground and surface modes.
+    /// </summary>
+    public void ProcessDigSwing(MouseState mouse, bool underground, (int X, int Y)? hoverTile)
+    {
+        if (mouse.LeftButton == ButtonState.Pressed)
+        {
+            DigCooldown -= Time.DeltaTime;
+            if (DigCooldown <= 0f)
+            {
+                var swingCtx = PrepareSwingContext(underground);
+                if (!swingCtx.HasWeapon)
+                {
+                    DigCooldown = 0.25f;
+                    ShowNoWeaponMessage();
+                }
+                else
+                {
+                    DigCooldown = swingCtx.Interval;
+                    CurrentDigInterval = swingCtx.Interval;
+                    if (!_isMouseOverHud() && hoverTile is { } digTarget)
+                    {
+                        var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
+                            swingCtx, digTarget.X, digTarget.Y, underground);
+
+                        _soundService?.Play(GameSoundId.PlayerSwing);
+
+                        if (effectiveDmg > 0)
+                        {
+                            var result = underground
+                                ? _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes)
+                                : _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
+                            HandleMineResult(result, digTarget.X, digTarget.Y);
+                            _sessionController.DrainStaminaForMining(swingCtx.Interval);
+                        }
+
+                        var swingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
+                        var hitMonster = _tryAttackMonster(swingDmg);
+                        var hitCorpse = _tryAttackCorpse(swingDmg);
+
+                        if (underground)
+                        {
+                            var hitDoor = _tryAttackDoor(swingDmg);
+                            if (!hitMonster && !hitCorpse && !hitDoor && effectiveDmg <= 0)
+                                _soundService?.Play(GameSoundId.WeaponMiss);
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            DigCooldown = 0f;
+        }
+    }
+
+    public void ShowNoWeaponMessage()
+    {
+        if (NoWeaponMessageCooldown > 0f) return;
+        NoWeaponMessageCooldown = 1.5f;
+        var screenX = Screen.Width * 0.5f;
+        var screenY = Screen.Height * 0.4f;
+        _floatingTextMgr.Spawn("Need a weapon to mine!",
+            new Vector2(screenX, screenY), lifetime: 1.5f, driftLeft: false);
+    }
+
+    /// <summary>Exposes a minimal weapon resolve for door-attack callers in the scene.</summary>
+    public (double Damage, bool HasWeapon) ResolveMiningSwingPublic()
+    {
+        var r = ResolveMiningSwing();
+        return (r.Damage, r.HasWeapon);
+    }
+
+    // ── Private helpers ──────────────────────────────────────────────────────
+
+    private void HandleMineResult(MineVoxelResult result, int tileX, int tileY)
+    {
+        if (!result.Success) return;
+
+        var tileSize = _sessionController.Session.Config.SegmentSizeTiles; // not pixel size — use cameraPx indirectly
+        // floating text position is computed relative to canvas; pass raw tile coords
+        // (the scene's _tileSize and _cameraPx are not available here; use screen-centre fallback)
+        var hpText = result.VoxelBroken ? "0" : $"{result.RemainingHp:F0}";
+        _floatingTextMgr.Spawn(hpText,
+            new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
+
+        // Every hit removes volume and yields material (dimension-based mining)
+        if (result.RemovedVolume > 0)
+            DepositMinedMaterial(result);
+    }
+
+    private static readonly System.Random _depositRng = new();
+
+    private void DepositMinedMaterial(MineVoxelResult result)
+    {
+        if (_miningYield is null) return;
+        var chunk = _miningYield.CreateChunkYield(result);
+        if (chunk is null) return;
+
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null)
+        {
+            _characterService.AddResourceChunkToCurrentCharacter(chunk);
+            return;
+        }
+
+        // Spread chunks randomly around the player position (within +-1.5 tiles)
+        var world = _sessionController.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
+        var angle = _depositRng.NextDouble() * Math.PI * 2.0;
+        var dist = 0.5 + _depositRng.NextDouble() * 1.0; // 0.5 to 1.5 tiles from player
+        chunk.X = playerAbsX + (float)(Math.Cos(angle) * dist);
+        chunk.Y = playerAbsY + (float)(Math.Sin(angle) * dist);
+        chunk.Z = (float)result.AbsZ;
+        chunk.IsActive = true;
+        digState.ResourceChunks.Add(chunk);
+    }
+
+    private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()
+    {
+        if (_combatDamage is null || _definitionStore is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: services not initialised");
+            return (0, 0.15f, false);
+        }
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: no current character");
+            return (0, 0.15f, false);
+        }
+
+        var weaponId = character.MainHandItemId;
+        if (weaponId is null)
+        {
+            System.Diagnostics.Debug.WriteLine("ResolveMiningSwing: no weapon in MainHand slot");
+            return (0, 0.15f, false);
+        }
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null)
+        {
+            System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: weapon item {weaponId.Value} not found in item storage");
+            return (0, 0.15f, false);
+        }
+
+        var wielder = character;
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder, injStr);
+        var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
+        System.Diagnostics.Debug.WriteLine($"ResolveMiningSwing: damage={damage:F2} interval={interval:F3}");
+        return (damage, interval, true);
+    }
+
+    private double ResolveOreResistance(int tileX, int tileY, bool underground)
+    {
+        if (_combatDamage is null) return 0;
+        var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
+        if (materialId == default) return 0;
+        return _combatDamage.ComputeOreResistance(materialId);
+    }
+
+    private SwingContext PrepareSwingContext(bool underground)
+    {
+        if (_combatDamage is null || _definitionStore is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var weaponId = character.MainHandItemId;
+        if (weaponId is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var weapon = _characterService.GetItem(weaponId.Value);
+        if (weapon is null)
+            return new SwingContext { HasWeapon = false, Interval = 0.15f };
+
+        var wielder = character;
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
+        var damage = _combatDamage.ComputeSwingDamage(weapon, wielder, injStr);
+        var interval = _combatDamage.ComputeSwingInterval(weapon, wielder);
+        // Injury: slower attack rate (longer interval), not less damage
+        var injAtk = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
+        interval = interval / MathF.Max(injAtk, 0.1f);
+        interval = MathF.Max(0.08f, MathF.Min(interval, 1.5f));
+
+        return new SwingContext
+        {
+            HasWeapon = true,
+            Interval = interval,
+            FallbackDamage = damage,
+            Character = character,
+            Weapon = weapon,
+            Wielder = wielder
+        };
+    }
+
+    private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
+        SwingContext ctx, int tileX, int tileY, bool underground)
+    {
+        var oreRes = ResolveOreResistance(tileX, tileY, underground);
+
+        if (_combatOrchestrator is null || ctx.Character is null || ctx.Weapon is null || ctx.Wielder is null)
+            return (ctx.FallbackDamage, oreRes);
+
+        var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
+        var hardness = _combatDamage?.GetOreHardness(materialId) ?? 1.0;
+
+        var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
+        var request = new MiningSwingRequest(
+            ctx.Wielder,
+            ctx.Weapon,
+            materialId,
+            hardness,
+            Tick: Environment.TickCount64,
+            InjuryStrengthMultiplier: injStr);
+
+        var swingResult = _combatOrchestrator.ExecuteSwing(request);
+
+        ctx.Character.StaminaCurrent = swingResult.UpdatedWielder.StaminaCurrent;
+        ctx.Character.LifeforceCurrent = swingResult.UpdatedWielder.LifeforceCurrent;
+        _characterService.ItemStorage.StoreItem(swingResult.UpdatedWeapon);
+
+        if (!swingResult.Succeeded)
+        {
+            var blockMsg = swingResult.BlockReason switch
+            {
+                SwingBlockReason.WeaponBroken => "Weapon broken!",
+                SwingBlockReason.HandlingTooLow => "Can't control weapon!",
+                SwingBlockReason.InsufficientStamina => "Too exhausted!",
+                _ => "Can't swing!"
+            };
+            ShowSwingFloatingText(blockMsg, Color.OrangeRed);
+            return (0, oreRes);
+        }
+
+        var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        _swingAnim.Activate(vis);
+
+        if (swingResult.WeaponBroken)
+        {
+            ShowSwingFloatingText("Weapon broken!", Color.Red);
+            _invalidateWeaponCache();
+        }
+        else if (swingResult.PartsDetached.Count > 0)
+        {
+            ShowSwingFloatingText($"Part detached! ({swingResult.PartsDetached.Count})", Color.Orange);
+            SpawnDroppedParts(swingResult.DetachedPartSnapshots);
+            _invalidateWeaponCache();
+        }
+        else if (swingResult.WeaponConditionAfter < 0.25 && swingResult.WeaponConditionBefore >= 0.25)
+        {
+            ShowSwingFloatingText("Weapon critical!", Color.OrangeRed);
+        }
+        else if (swingResult.WeaponConditionAfter < 0.5 && swingResult.WeaponConditionBefore >= 0.5)
+        {
+            ShowSwingFloatingText("Weapon damaged", Color.Yellow);
+        }
+
+        ProcessSwingEvents(swingResult.Events);
+
+        return (swingResult.EffectiveDamage, oreRes);
+    }
+
+    private void ProcessSwingEvents(IReadOnlyList<IGameEvent> events)
+    {
+        foreach (var evt in events)
+        {
+            switch (evt.EventType)
+            {
+                case "PART_SPENT":       ShowSwingFloatingText("Blade dulled!", Color.Orange); break;
+                case "ITEM_BROKEN":      ShowSwingFloatingText("Weapon broken!", Color.Red); break;
+                case "JOINT_FAILED":     ShowSwingFloatingText("Part detached!", Color.Orange); break;
+                case "INSTABILITY_CRITICAL":  ShowSwingFloatingText("Magic unstable!", Color.MediumPurple); break;
+                case "INSTABILITY_COLLAPSE":  ShowSwingFloatingText("Magic collapsed!", Color.DarkViolet); break;
+                case "MAGIC_EXHAUSTED":  ShowSwingFloatingText("Magic fading!", Color.MediumPurple); break;
+                case "CASCADE_DETACH":   ShowSwingFloatingText("Cascade failure!", Color.OrangeRed); break;
+            }
+        }
+    }
+
+    private void ShowSwingFloatingText(string message, Color color)
+    {
+        _floatingTextMgr.Spawn(message,
+            new Vector2(Screen.Width * 0.5f, Screen.Height * 0.35f), lifetime: 1.2f);
+    }
+
+    private void SpawnDroppedParts(IReadOnlyList<DetachedPartSnapshot> snapshots)
+    {
+        if (snapshots.Count == 0 || _definitionStore is null) return;
+
+        _itemRenderer ??= new ItemRenderer(_definitionStore);
+
+        var rng = new System.Random();
+        var seg = _sessionController.World.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + _sessionController.World.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + _sessionController.World.Player.Y);
+
+        var digState = _sessionController.CurrentDigState;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+        var depthLevel = digState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+        var dungeonIndex = digState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
+
+        foreach (var snap in snapshots)
+        {
+            var offsetX = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
+            var offsetY = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
+            var rt = _itemRenderer.RenderPart(snap.Part, 48, 48);
+
+            _droppedParts.Add(new DroppedPart
+            {
+                Part = snap.Part,
+                WorldX = playerAbsX + offsetX,
+                WorldY = playerAbsY + offsetY,
+                Texture = rt,
+                DepthLevel = depthLevel,
+                DungeonIndex = dungeonIndex,
+                IsActive = true
+            });
+        }
+    }
+
+    // ── Private context struct ───────────────────────────────────────────────
+
+    private readonly struct SwingContext
+    {
+        public bool HasWeapon { get; init; }
+        public float Interval { get; init; }
+        public double FallbackDamage { get; init; }
+        public Character? Character { get; init; }
+        public ItemInstance? Weapon { get; init; }
+        public ICreatureStats? Wielder { get; init; }
+    }
+}
