@@ -36,9 +36,6 @@
   </ItemGroup>
   <!-- JSON data files (species definitions, injury effects) deployed from DAL project -->
   <ItemGroup>
-    <Content Include="..\RandomDungeonFighter.DAL\Data\**\*.json" CopyToOutputDirectory="PreserveNewest" Link="Data\%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
-  <ItemGroup>
     <Compile Remove="Utils\**" />
     <EmbeddedResource Remove="Utils\**" />
     <None Remove="Utils\**" />
