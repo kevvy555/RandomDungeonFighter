@@ -3,7 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using System;
 
-namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;
+namespace RandomDungeonFighter.GraphicsEngine.Tests.Services;
 
 /// <summary>
 /// Tests for <see cref="DungeonDropRuntime"/>.

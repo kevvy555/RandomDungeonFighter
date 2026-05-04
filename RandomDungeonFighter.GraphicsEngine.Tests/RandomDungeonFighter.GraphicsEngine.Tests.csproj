@@ -27,6 +27,12 @@
     <ProjectReference Include="..\RandomDungeonFighter.GraphicsEngine\RandomDungeonFighter.GraphicsEngine.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Services\GameInput\" />
+    <Folder Include="Services\Models\" />
+    <Folder Include="Services\Handlers\" />
+  </ItemGroup>
+
   <!-- The main game project lists many XNB assets as content; strip them before copy so the test output stays small. -->
   <Target Name="_StripXnbFromTestOutput" AfterTargets="GetCopyToOutputDirectoryItems" BeforeTargets="CopyFilesToOutputDirectory">
     <ItemGroup>

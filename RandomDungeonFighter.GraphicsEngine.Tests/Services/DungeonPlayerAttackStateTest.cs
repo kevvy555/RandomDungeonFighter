@@ -2,7 +2,7 @@ using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.GraphicsEngine.Services;
 
-namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;
+namespace RandomDungeonFighter.GraphicsEngine.Tests.Services;
 
 /// <summary>
 /// Tests for <see cref="DungeonPlayerAttackState"/>.

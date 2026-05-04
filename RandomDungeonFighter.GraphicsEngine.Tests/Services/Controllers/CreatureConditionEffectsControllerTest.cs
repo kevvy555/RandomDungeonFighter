@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 
-namespace RandomDungeonFighter.GraphicsEngine.Tests.Scenes;
+namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Controllers;
 
 /// <summary>
 /// Tests for <see cref="CreatureConditionEffectsController"/>.
