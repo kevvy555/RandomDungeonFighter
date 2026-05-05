@@ -526,11 +526,15 @@ public sealed class GenerationController
             MonsterMaxPerLevel: MonsterMaxPerLevel);
     }
 
-    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed)
+    /// <summary>
+    /// Assembles a <see cref="GameStartRequest"/> from the current controller state
+    /// and the supplied character / seed. No session is created — the caller passes
+    /// this request to <see cref="GameStartPipeline.ExecuteAsync"/>.
+    /// </summary>
+    public GameStartRequest BuildGameStartRequest(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
-        GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
-        return config;
+        return new GameStartRequest(characterId, seed, config, MinPlanetSize, MaxPlanetSize);
     }
 
     /// <summary>
@@ -540,23 +544,13 @@ public sealed class GenerationController
     public DungeonPreviewData GeneratePreview(int seed)
     {
         var config = BuildConfig(seed);
-        var planetRng = new Random(seed ^ 0x3A7F1B2C);
-        int PickRadius() => MinPlanetSize >= MaxPlanetSize ? MinPlanetSize : planetRng.Next(MinPlanetSize, MaxPlanetSize + 1);
-
-        var bodies = new (string Name, SphereRegionShape Shape, int DerivedSeed)[]
-        {
-            (CelestialBodyName, new SphereRegionShape(0.5, 0.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, Guid.Empty)),
-            ("Nearby Moon", new SphereRegionShape(10.5, 0.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000001"))),
-            ("Gas Giant", new SphereRegionShape(0.5, 14.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000002"))),
-            ("Ice World", new SphereRegionShape(-8.5, -5.5, 8.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000003"))),
-            ("Mining Asteroid", new SphereRegionShape(5.5, 3.5, -6.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000004"))),
-            ("Distant Star", new SphereRegionShape(22.5, 0.5, 16.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000005")))
-        };
+        var bodyShapes = CelestialBodyDefinitions.BuildShapes(seed, CelestialBodyName, MinPlanetSize, MaxPlanetSize);
 
         var preview = new DungeonPreviewData { SegmentSize = config.SegmentSizeTiles };
 
-        foreach (var (name, shape, derivedSeed) in bodies)
+        foreach (var (name, shape, seedId) in bodyShapes)
         {
+            var derivedSeed = SeedDeriver.DeriveRegionSeed(seed, seedId);
             var result = SphereDungeonGenerator.Generate(shape, config, config.SegmentSizeTiles, derivedSeed);
             preview.Planets.Add(new DungeonPreviewData.PlanetPreview(name, shape, result.DigState, result.Layout));
         }

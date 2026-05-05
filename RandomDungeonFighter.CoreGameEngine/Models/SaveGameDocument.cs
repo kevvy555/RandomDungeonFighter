@@ -7,7 +7,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Models;
 
 /// <summary>
 /// Top-level save game container — serialized as a single savegame.json file.
-/// Captures the full state of a CreateOnCelestialBody game session.
+/// Captures the full state of a celestial-body game session.
 /// </summary>
 public sealed class SaveGameDocument
 {

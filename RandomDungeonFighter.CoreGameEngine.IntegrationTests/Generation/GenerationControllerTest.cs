@@ -7,23 +7,21 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Generation;
 [TestFixture]
 public sealed class GenerationControllerTest
 {
-    [TearDown]
-    public void TearDown() => GameSessionStore.Clear();
-
     [Test]
-    public void StartSessionOnCelestialBody_sets_current_session_with_spatial_and_sphere_dig_states()
+    public void BuildGameStartRequest_returns_request_with_config_and_character()
     {
         var controller = new GenerationController();
         var characterId = EntityId.New();
         const int seed = 42001;
 
-        var config = controller.StartSessionOnCelestialBody(characterId, seed);
+        var request = controller.BuildGameStartRequest(characterId, seed);
 
-        Assert.That(GameSessionStore.Current, Is.Not.Null);
-        var session = GameSessionStore.Current!;
-        Assert.That(session.CharacterId, Is.EqualTo(characterId));
-        Assert.That(session.Config, Is.EqualTo(config));
-        Assert.That(session.Spatial, Is.Not.Null);
-        Assert.That(session.SphereDigStates.Count, Is.GreaterThan(0));
+        Assert.That(request, Is.Not.Null);
+        Assert.That(request.CharacterId, Is.EqualTo(characterId));
+        Assert.That(request.SessionSeed, Is.EqualTo(seed));
+        Assert.That(request.Config, Is.Not.Null);
+        Assert.That(request.Config.Seed, Is.EqualTo(seed));
+        Assert.That(request.MinPlanetSize, Is.EqualTo(controller.MinPlanetSize));
+        Assert.That(request.MaxPlanetSize, Is.EqualTo(controller.MaxPlanetSize));
     }
 }

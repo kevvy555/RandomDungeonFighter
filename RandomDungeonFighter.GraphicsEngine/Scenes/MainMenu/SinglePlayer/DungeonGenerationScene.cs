@@ -22,7 +22,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SinglePlayer;
 public sealed class DungeonGenerationScene : BaseScene
 {
     private readonly EntityId _characterId;
-    private readonly Action _onComplete;
+    private readonly Action<GameStartRequest> _onComplete;
     private readonly Action _onCancel;
     private readonly Action<SessionConfig>? _onExplore3D;
 
@@ -227,7 +227,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private long _entranceHighlightAbsY;
     private const float EntranceHighlightDuration = 3f;
 
-    public DungeonGenerationScene(EntityId characterId, Action onComplete, Action onCancel, Action<SessionConfig>? onExplore3D = null)
+    public DungeonGenerationScene(EntityId characterId, Action<GameStartRequest> onComplete, Action onCancel, Action<SessionConfig>? onExplore3D = null)
     {
         _characterId = characterId;
         _onComplete = onComplete;
@@ -1362,8 +1362,8 @@ public sealed class DungeonGenerationScene : BaseScene
     private void StartGame()
     {
         ApplyRegionNames();
-        _controller.StartSessionOnCelestialBody(_characterId, Environment.TickCount);
-        _onComplete();
+        var request = _controller.BuildGameStartRequest(_characterId, Environment.TickCount);
+        _onComplete(request);
     }
 
     private void Launch3DExplore()

@@ -468,32 +468,30 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new DungeonGenerationScene(
                 characterId: characterId,
-                onComplete: () => GoToDungeonGame(characterId),
+                onComplete: request => GoToDungeonGame(request),
                 onCancel: GoToMainMenu,
                 onExplore3D: LaunchStride3D);
         }
 
-        private async void GoToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
+        private async void GoToDungeonGame(GameStartRequest request)
         {
-            // Ensure items are fully loaded before entering the dungeon so that
-            // Equipment.GetSlot(MainHand) can resolve to an actual ItemInstance.
-            await _characterService.ItemStorage.LoadAsync();
+            var pipeline = new GameStartPipeline(_characterService);
+            var session = await pipeline.ExecuteAsync(request);
+            GameSessionStore.Current = session;
 
-            // Always reload the character from the persistent store so that any equipment
-            // changes made in the character screen are reflected in the dungeon session.
-            // (The in-memory _currentCharacter may be stale if equip happened after last load.)
-            var all = await _characterService.GetAllAsync();
-            var character = all.FirstOrDefault(c => c.Id == characterId);
-            if (character != null)
-            {
-                _characterService.SetCurrentCharacter(character);
-                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Set current character to '{character.Name}' ({characterId}), MainHand={character.MainHandItemId}");
-            }
-            else
-            {
-                System.Diagnostics.Debug.WriteLine($"GoToDungeonGame: Character {characterId} not found in store – proceeding without setting current.");
-            }
+            Scene = new DungeonGameScene(
+                characterService: _characterService,
+                multiplayer: _multiplayer,
+                backToDungeonGen: GoToMainMenu,
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService,
+                onOpenCrafting: () => GoToCraftingFromGame(request.CharacterId),
+                onOpenSaveGame: () => GoToSaveGameScene(request.CharacterId),
+                audioSettings: _gameSettings);
+        }
 
+        private void ReturnToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
+        {
             Scene = new DungeonGameScene(
                 characterService: _characterService,
                 multiplayer: _multiplayer,
@@ -605,7 +603,7 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new SaveGameScene(
                 onSave: OnSaveGame,
-                onBack: () => GoToDungeonGame(characterId));
+                onBack: () => ReturnToDungeonGame(characterId));
         }
 
         private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)
@@ -667,7 +665,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                     System.Diagnostics.Debug.WriteLine("Forge clicked (from game)");
                     Scene = new ForgeScene(onBack: BackToThisHub);
                 },
-                onBack: () => GoToDungeonGame(characterId));
+                onBack: () => ReturnToDungeonGame(characterId));
         }
 
         private void OnOpenSettings()

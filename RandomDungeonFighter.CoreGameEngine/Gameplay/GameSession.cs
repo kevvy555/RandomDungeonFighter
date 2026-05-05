@@ -2,9 +2,7 @@ using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using System;
 using System.Collections.Generic;
@@ -71,7 +69,7 @@ public sealed class GameSession
 
     /// <summary>
     /// Per-sphere voxel dig state, keyed by the sphere region's <see cref="Region.Id"/>.
-    /// Only populated for sessions created via <see cref="CreateOnCelestialBody"/>.
+    /// Only populated for sessions created via <see cref="GameStartPipeline"/>.
     /// </summary>
     public Dictionary<Guid, CelestialBodyState> SphereDigStates { get; } = [];
 
@@ -319,177 +317,4 @@ public sealed class GameSession
         DebugLog.Log($"[SEGMENT SWAP] Swapped to segment content (seed={content.BaseSeed}, layers={content.TotalLayers})");
     }
 
-    /// <summary>
-    /// Creates a GameSession on a basic celestial body (solid rock with a small spawn chamber).
-    /// No dungeon layout — just a spherical celestial body the player can explore by mining.
-    /// Several celestial bodies are placed at varied 3D positions for inter-body travel testing.
-    /// </summary>
-    public static GameSession CreateOnCelestialBody(EntityId characterId, SessionConfig config, int minRadius = 1, int maxRadius = 5)
-    {
-        var spatial = new SpatialManager(config.Seed);
-        spatial.SegmentSizeTiles = config.SegmentSizeTiles;
-
-        // Seeded RNG so the same seed always produces the same planet sizes.
-        // When min == max all planets are the same size.
-        var planetRng = new Random(config.Seed ^ 0x3A7F1B2C);
-        int PickRadius() => minRadius >= maxRadius ? minRadius : planetRng.Next(minRadius, maxRadius + 1);
-
-        // Primary sphere centred on the origin segment
-        var sphere1Shape = new SphereRegionShape(0.5, 0.5, 0.5, PickRadius());
-        var sphere1Bounds = sphere1Shape.BoundingBox;
-
-        // Second sphere (a nearby moon) offset along the X axis
-        var sphere2Shape = new SphereRegionShape(10.5, 0.5, 0.5, PickRadius());
-        var sphere2Bounds = sphere2Shape.BoundingBox;
-
-        // Gas Giant — far along Y axis
-        var sphere3Shape = new SphereRegionShape(0.5, 14.5, 0.5, PickRadius());
-        var sphere3Bounds = sphere3Shape.BoundingBox;
-
-        // Ice World — offset in all 3 axes, above the ecliptic
-        var sphere4Shape = new SphereRegionShape(-8.5, -5.5, 8.5, PickRadius());
-        var sphere4Bounds = sphere4Shape.BoundingBox;
-
-        // Mining Asteroid — small body below the ecliptic
-        var sphere5Shape = new SphereRegionShape(5.5, 3.5, -6.5, PickRadius());
-        var sphere5Bounds = sphere5Shape.BoundingBox;
-
-        // Distant Star — large, far away in X and Z
-        var sphere6Shape = new SphereRegionShape(22.5, 0.5, 16.5, PickRadius());
-        var sphere6Bounds = sphere6Shape.BoundingBox;
-
-        // Galaxy and SolarSystem bounds cover all spheres and the space between them
-        var systemBounds = RegionBounds.Union(sphere1Bounds, sphere2Bounds);
-        systemBounds = RegionBounds.Union(systemBounds, sphere3Bounds);
-        systemBounds = RegionBounds.Union(systemBounds, sphere4Bounds);
-        systemBounds = RegionBounds.Union(systemBounds, sphere5Bounds);
-        systemBounds = RegionBounds.Union(systemBounds, sphere6Bounds);
-
-        var galaxy = new Region(
-            Guid.NewGuid(), config.GalaxyName, RegionType.Galaxy,
-            systemBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
-
-        var solarSystem = new Region(
-            Guid.NewGuid(), config.SolarSystemName, RegionType.SolarSystem,
-            systemBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
-            parent: galaxy);
-
-        var body1 = new Region(
-            Guid.NewGuid(), config.CelestialBodyName, RegionType.CelestialBody,
-            sphere1Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
-            parent: solarSystem,
-            shape: sphere1Shape);
-
-        // Deterministic but distinct seed for each body
-        var moonSeedId = new Guid("00000000-0000-0000-0000-000000000001");
-        var body2 = new Region(
-            Guid.NewGuid(), "Nearby Moon", RegionType.CelestialBody,
-            sphere2Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, moonSeedId),
-            parent: solarSystem,
-            shape: sphere2Shape);
-
-        var gasGiantSeedId = new Guid("00000000-0000-0000-0000-000000000002");
-        var body3 = new Region(
-            Guid.NewGuid(), "Gas Giant", RegionType.CelestialBody,
-            sphere3Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, gasGiantSeedId),
-            parent: solarSystem,
-            shape: sphere3Shape);
-
-        var iceWorldSeedId = new Guid("00000000-0000-0000-0000-000000000003");
-        var body4 = new Region(
-            Guid.NewGuid(), "Ice World", RegionType.CelestialBody,
-            sphere4Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, iceWorldSeedId),
-            parent: solarSystem,
-            shape: sphere4Shape);
-
-        var asteroidSeedId = new Guid("00000000-0000-0000-0000-000000000004");
-        var body5 = new Region(
-            Guid.NewGuid(), "Mining Asteroid", RegionType.CelestialBody,
-            sphere5Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, asteroidSeedId),
-            parent: solarSystem,
-            shape: sphere5Shape);
-
-        var distantStarSeedId = new Guid("00000000-0000-0000-0000-000000000005");
-        var body6 = new Region(
-            Guid.NewGuid(), "Distant Star", RegionType.CelestialBody,
-            sphere6Bounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, distantStarSeedId),
-            parent: solarSystem,
-            shape: sphere6Shape);
-
-        spatial.AddRootRegion(galaxy);
-
-        // Rock fills both celestial bodies (walkable surface); space fills everything else
-        spatial.RegisterContentProvider(RegionType.CelestialBody, new RockContentProvider(config.SegmentSizeTiles, walkable: true));
-        spatial.RegisterContentProvider(RegionType.Galaxy, new SpaceContentProvider(config.SegmentSizeTiles));
-
-        // Spawn at the origin — fully inside the sphere, uniform walkable rock surface
-        var spawnAddress = SegmentAddress.Origin;
-        spatial.ActivateSegment(spawnAddress);
-
-        // Generate dungeons inside each celestial body sphere and collect the dig states
-        var allBodies = new[] { body1, body2, body3, body4, body5, body6 };
-        var digStates = new Dictionary<Guid, CelestialBodyState>();
-        var allScenarios = new Dictionary<int, DungeonScenario>();
-        foreach (var body in allBodies)
-        {
-            if (body.Shape is SphereRegionShape bodyShape)
-            {
-                var dungeonResult = SphereDungeonGenerator.Generate(
-                    bodyShape, config, config.SegmentSizeTiles, body.DerivedSeed);
-                digStates[body.Id] = dungeonResult.DigState;
-
-                // Build dungeon scenarios from the generated layout
-                if (dungeonResult.Layout.Dungeons.Count > 0)
-                {
-                    var scenarios = DungeonScenarioBuilder.BuildScenarios(
-                        dungeonResult.Layout, body.DerivedSeed);
-                    foreach (var kvp in scenarios)
-                        allScenarios[kvp.Key] = kvp.Value;
-                }
-            }
-            else
-            {
-                digStates[body.Id] = new CelestialBodyState();
-            }
-        }
-
-        // Preload neighbour segments so edge collision can sample across boundaries
-        spatial.PreloadNeighbours(spawnAddress);
-
-        var segment = spatial.GetOrCreateSegment(spawnAddress);
-        var content = (SegmentContent)segment.Content!;
-
-        var size = config.SegmentSizeTiles;
-        content.World.Player.Position = new SpatialCoordinate(
-            spawnAddress,
-            new LocalPosition(size / 2 + 0.5f, size / 2 + 0.5f, 0f));
-
-        var session = new GameSession(
-            characterId,
-            config,
-            content.Map,
-            content.TileMap,
-            content.TileLayer,
-            content.World,
-            content.LevelMaps,
-            content.LevelTileMaps,
-            content.GeneratedLayers,
-            content.TotalLayers,
-            content.ExposedLayerDepth,
-            content.BaseSeed,
-            content.LayerTileVariants,
-            content.LayerHasMap)
-        {
-            Spatial = spatial,
-            SegmentContent = content
-        };
-
-        foreach (var (id, state) in digStates)
-            session.SphereDigStates[id] = state;
-
-        foreach (var (index, scenario) in allScenarios)
-            session.DungeonScenarios[index] = scenario;
-
-        return session;
-    }
 }

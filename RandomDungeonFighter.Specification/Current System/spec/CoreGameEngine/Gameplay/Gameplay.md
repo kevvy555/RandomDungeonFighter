@@ -49,15 +49,49 @@ Manages which screen is active. Raises `StateChanged` when the screen changes; `
 
 ---
 
+### GameStartRequest
+
+Immutable data bag assembled by `DungeonGenerationScene` from UI fields. Contains `CharacterId`, `SessionSeed`, `Config`, `MinPlanetSize`, `MaxPlanetSize`. Passed to `GameStartPipeline.ExecuteAsync` as the single input for starting a new game.
+
+---
+
+### GameStartPipeline
+
+Orchestrates the full game-start sequence: pre-game loading (items, character) followed by world generation. Constructed with `CharacterService`. Returns a ready-to-play `GameSession`.
+
+**Pipeline steps:**
+
+| Step | Method | Description |
+|---|---|---|
+| 1 | `LoadItems` | Loads persisted items via `ItemStorage.LoadAsync()` |
+| 2 | `LoadCharacter` | Reloads character from store, sets current |
+| 3 | `CreateSpatialManager` | Creates `SpatialManager` from config seed |
+| 4-5 | `BuildRegionHierarchy` | Builds galaxy/solar system/celestial body regions using `CelestialBodyDefinitions` |
+| 6 | `RegisterContentProviders` | Registers rock and space content providers |
+| 7 | `ActivateSpawnSegment` | Activates the origin segment for spawning |
+| 8-9 | `GenerateDungeonsAndScenarios` | Generates dungeons in each sphere, builds scenarios |
+| 10 | `PreloadNeighbours` | Preloads neighbour segments for edge collision |
+| 11 | `LoadSpawnSegment` | Gets spawn segment content |
+| 12 | `SetPlayerSpawnPosition` | Places player at segment centre |
+| 13 | `AssembleSession` | Constructs `GameSession` with all generated data |
+
+---
+
+### CelestialBodyDefinitions
+
+Shared static helper defining the six celestial bodies (positions, names, seed GUIDs). Used by both `GameStartPipeline` and `GenerationController.GeneratePreview` to eliminate duplication.
+
+---
+
 ### GameSession
 
-The runtime container for a single play session. Created via `GameSession.CreateOnCelestialBody`, the `GameSession` constructor (arena), or save hydration; stored in `GameSessionStore.Current`.
+The runtime container for a single play session. Created via `GameStartPipeline`, the `GameSession` constructor (arena), or save hydration; stored in `GameSessionStore.Current`.
 
-**Factory methods:**
+**Creation paths:**
 
-| Method | Description |
+| Path | Description |
 |---|---|
-| `GameSession.CreateOnCelestialBody(characterId, config, minRadius, maxRadius)` | Sphere-planet session (primary desktop start) |
+| `GameStartPipeline.ExecuteAsync(request)` | Sphere-planet session (primary desktop start) |
 | `GameSession` constructor | Arena and other minimal sessions |
 | Save load | `SaveGameSerializer` rebuilds session state |
 
@@ -79,7 +113,7 @@ The runtime container for a single play session. Created via `GameSession.Create
 
 ### GameSessionStore
 
-Static singleton holding `Current` session. Provides `StartOnCelestialBody(...)` and `Clear()`.
+Static singleton holding `Current` session. Provides `Clear()`. Session is set by the caller after `GameStartPipeline.ExecuteAsync` returns.
 
 > ⚠️ Global mutable static — not thread-safe. Only one session can exist at a time.
 
@@ -189,7 +223,12 @@ GameSessionController             (per-frame update, owned by DungeonGameScene)
   └── CharacterMovement           (static movement helper)
 
 GenerationController              (owned by DungeonGenerationScene)
-  └── SessionConfig               (immutable output → GameSessionStore.StartOnCelestialBody)
+  └── GameStartRequest            (immutable output → GameStartPipeline.ExecuteAsync)
+
+GameStartPipeline                 (created by Game1, injected with CharacterService)
+  ├── LoadItems / LoadCharacter   (pre-game loading)
+  ├── CelestialBodyDefinitions    (shared body positions/names)
+  └── GameSession                 (output → GameSessionStore.Current)
 ```
 
 ## Rules & Constraints

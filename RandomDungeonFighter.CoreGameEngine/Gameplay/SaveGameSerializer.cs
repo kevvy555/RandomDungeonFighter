@@ -31,7 +31,7 @@ public static class SaveGameSerializer
     // ───────────────────────── SAVE ─────────────────────────
 
     /// <summary>
-    /// Captures the full state of a running CreateOnCelestialBody session into a document.
+    /// Captures the full state of a running celestial-body session into a document.
     /// </summary>
     public static SaveGameDocument ToDocument(GameSession session)
     {
@@ -170,7 +170,7 @@ public static class SaveGameSerializer
             spatial.AddRootRegion(region);
         }
 
-        // Register content providers (same as CreateOnCelestialBody)
+        // Register content providers (same as GameStartPipeline)
         spatial.RegisterContentProvider(RegionType.CelestialBody, new RockContentProvider(config.SegmentSizeTiles, walkable: true));
         spatial.RegisterContentProvider(RegionType.Galaxy, new SpaceContentProvider(config.SegmentSizeTiles));
 
