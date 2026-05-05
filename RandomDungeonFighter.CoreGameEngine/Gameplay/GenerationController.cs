@@ -526,13 +526,6 @@ public sealed class GenerationController
             MonsterMaxPerLevel: MonsterMaxPerLevel);
     }
 
-    public SessionConfig StartSession(EntityId characterId, int seed)
-    {
-        var config = BuildConfig(seed);
-        GameSessionStore.StartNewWithSpatial(characterId, config);
-        return config;
-    }
-
     public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);

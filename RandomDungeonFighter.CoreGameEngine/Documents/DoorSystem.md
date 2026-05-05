@@ -51,7 +51,7 @@ DungeonGameScene (runtime)
 | System | Location | Status |
 |--------|----------|--------|
 | **Voxel DoorManager** | `CoreGameEngine/Doors/*` | **Active** — used by DungeonGameScene |
-| **TileLayer PlaceDoors** | `GameSession.PlaceDoors()` | **Legacy/Unused** — only in `GameSession.Create()` path, not used by celestial body dungeons |
+| **TileLayer door placement** | *(removed)* | **Removed** — `GameSession.Create()` and `PlaceDoors()` were deleted; celestial body dungeons use voxel doors |
 
 The old `TileLayer`-based system (`TryOpenDoor`/`TryCloseDoor`) and `DrawDoorOverlays()` (defined but never called, 0 references) are effectively dead code.
 
@@ -392,17 +392,13 @@ Door textures are loaded per-material (e.g., wood door, iron door) and rendered 
 
 ---
 
-## 13. Legacy Door System (Unused)
+## 13. Legacy TileLayer Door Placement (Removed)
 
-### GameSession.PlaceDoors() (line ~723)
+`GameSession.Create()` and `GameSession.PlaceDoors()` were removed. The celestial body path never used that flow.
 
-- Only called from `GameSession.Create()`, NOT from `CreateOnCelestialBody()`
-- Uses `TileLayer` system with `TileType.Door`
-- `TryOpenDoor`/`TryCloseDoor` on `TileLayer`
+- Historical: used `TileLayer` with `TileType.Door` and `TryOpenDoor`/`TryCloseDoor`
 - `DrawDoorOverlays()`: defined but **never called** (0 references)
 - `VoxelTileType.Door` renders as corridor floor (no visible door panel in voxel system without DoorInstance)
-
-This system is effectively dead code for the celestial body dungeon path.
 
 ---
 

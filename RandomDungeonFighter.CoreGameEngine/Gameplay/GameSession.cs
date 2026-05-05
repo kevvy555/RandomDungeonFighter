@@ -14,17 +14,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 public sealed class GameSession
 {
     /// <summary>
-    /// The spatial manager for this session. Null when created via legacy <see cref="Create"/> path.
+    /// The spatial manager for this session when using world navigation (e.g. celestial body, loaded saves).
+    /// May be null for minimal sessions such as the arena.
     /// </summary>
     public SpatialManager? Spatial { get; init; }
 
     /// <summary>
-    /// The dungeon segment content backing this session. Null when created via legacy path.
+    /// The active segment content when using <see cref="Spatial"/>. May be null when not in spatial mode.
     /// </summary>
     public SegmentContent? SegmentContent { get; internal set; }
 
     /// <summary>
-    /// The layout of dungeon segments. Null when created via legacy path.
+    /// Rectangular multi-segment dungeon layout when present. Typically null for celestial-body and arena sessions.
     /// </summary>
     public DungeonLayout? Layout { get; init; }
     public EntityId CharacterId { get; }
@@ -209,170 +210,6 @@ public sealed class GameSession
         return TileVariantNames[variant];
     }
 
-    public static GameSession Create(EntityId characterId, SessionConfig config)
-    {
-        var rng = new Random(config.Seed);
-        var totalLevels = rng.Next(config.MinLevelCount, config.MaxLevelCount + 1);
-        var totalLayers = totalLevels;
-
-        DebugLog.Log("=== DUNGEON SESSION CREATED ===");
-        DebugLog.Log($"Total levels: {totalLevels}, Total layers: {totalLayers}");
-        DebugLog.Log($"Seed: {config.Seed}");
-        DebugLog.Log($"Segment size: {config.SegmentSizeTiles}, Level range: {config.MinLevelCount}-{config.MaxLevelCount}");
-        DebugLog.Log("Generating Layer 0 immediately, deeper layers will be generated on-demand");
-        DebugLog.Log("================================");
-
-        // Pre-allocate arrays for all layers, but only generate Layer 0 upfront
-        var levelMaps = new DensityMap[totalLayers];
-        var levelTileMaps = new TileMap[totalLayers];
-        var generatedLayers = new bool[totalLayers];
-        var layerTileVariants = new int[totalLayers];
-        var layerHasMap = new bool[totalLayers];
-        for (var i = 0; i < totalLayers; i++)
-            layerTileVariants[i] = -1;
-
-        for (var i = 0; i < totalLayers; i++)
-        {
-            layerHasMap[i] = true;
-            DebugLog.Log($"Level {i + 1}/{totalLevels}: map layer {i}");
-        }
-
-        var gen = new DungeonDensityGenerator();
-
-        // Only generate Layer 0 upfront
-        {
-            var layerSeed = config.Seed; // Layer 0 uses base seed
-            var map = gen.Generate(
-                config.SegmentSizeTiles,
-                config.SegmentSizeTiles,
-                layerSeed,
-                config.RoomCount,
-                config.MinRoomSize / 2,
-                config.MaxRoomSize / 2,
-                config.EnableCircles,
-                config.EnableSquares,
-                config.EnableRectangles,
-                config.EnablePolygons,
-                config.MinPassageWidth,
-                config.MaxPassageWidth);
-
-            levelMaps[0] = map;
-            var tileMap = new TileMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
-            levelTileMaps[0] = tileMap;
-            generatedLayers[0] = true;
-
-            // Assign a consistent tile variant for layer 0
-            var variantRandom = new Random(config.Seed + 7919);
-            layerTileVariants[0] = variantRandom.Next(6);
-        }
-
-        // Leave other layers uninitialized - will be generated on-demand
-        for (int i = 1; i < totalLayers; i++)
-        {
-            generatedLayers[i] = false;
-        }
-
-        // Use first layer as source data, but keep primary maps separate
-        var baseLayerMap = levelMaps[0];
-        var baseLayerTileMap = levelTileMaps[0];
-
-        var tileLayer = new TileLayer();
-
-        const float defaultWallDurability = 100f;
-        const float defaultFloorDurability = 50f;
-        const float defaultDoorDurability = 60f;
-
-        // Initialize ExposedLayerDepth: start with topmost layer (0) exposed everywhere
-        var exposedLayerDepth = new int[config.SegmentSizeTiles][];
-        for (int y = 0; y < config.SegmentSizeTiles; y++)
-        {
-            exposedLayerDepth[y] = new int[config.SegmentSizeTiles];
-            for (int x = 0; x < config.SegmentSizeTiles; x++)
-            {
-                exposedLayerDepth[y][x] = 0; // Topmost layer initially exposed
-            }
-        }
-
-        // Instantiate tiles for the topmost layer (layer 0)
-        var layer0Variant = layerTileVariants[0];
-
-        for (var y = 0; y < config.SegmentSizeTiles; y++)
-        for (var x = 0; x < config.SegmentSizeTiles; x++)
-        {
-            var isWall = baseLayerMap.Sample(x, y) > 0f;
-            baseLayerTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
-
-            if (isWall)
-            {
-                var tile = new Tile
-                {
-                    GridX = x,
-                    GridY = y,
-                    LayerDepth = 0, // Topmost layer
-                    TileVariant = layer0Variant,
-                    TileType = TileType.Wall,
-                    IsWalkable = false,
-                    IsDestructible = true,
-                    Durability = defaultWallDurability,
-                    MaxDurability = defaultWallDurability,
-                    ObjectType = "Wall"
-                };
-
-                tileLayer.ApplyTile(tile, baseLayerTileMap, baseLayerMap);
-            }
-            else
-            {
-                // Also instantiate floor tiles so they can be damaged
-                var tile = new Tile
-                {
-                    GridX = x,
-                    GridY = y,
-                    LayerDepth = 0, // Topmost layer
-                    TileVariant = layer0Variant,
-                    TileType = TileType.Floor,
-                    IsWalkable = true,
-                    IsDestructible = true,
-                    Durability = defaultFloorDurability,
-                    MaxDurability = defaultFloorDurability,
-                    ObjectType = "Floor"
-                };
-
-                tileLayer.ApplyTile(tile, baseLayerTileMap, baseLayerMap);
-            }
-        }
-
-        PlaceDoors(baseLayerTileMap, tileLayer, baseLayerMap, defaultDoorDurability, layerDepth: 0);
-
-        var primaryMap = new DensityMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
-        Array.Copy(baseLayerMap.Density, primaryMap.Density, baseLayerMap.Density.Length);
-        var primaryTileMap = new TileMap(config.SegmentSizeTiles, config.SegmentSizeTiles);
-        for (var y = 0; y < baseLayerTileMap.Height; y++)
-        for (var x = 0; x < baseLayerTileMap.Width; x++)
-        {
-            primaryTileMap.Tiles[y][x] = baseLayerTileMap.Tiles[y][x];
-        }
-
-        var start = SpawnFinder.FindFirstFloor(baseLayerMap);
-        var player = WorldAdapter.CreateEntity(characterId, start.X + 0.5f, start.Y + 0.5f);
-        var world = new SegmentWorld(primaryMap, player);
-
-        return new GameSession(
-            characterId,
-            config,
-            primaryMap,
-            primaryTileMap,
-            tileLayer,
-            world,
-            levelMaps,
-            levelTileMaps,
-            generatedLayers, // Use the array we created with only Layer 0 marked as generated
-            totalLayers,
-            exposedLayerDepth,
-            config.Seed,
-            layerTileVariants,
-            layerHasMap);
-    }
-
     /// <summary>
     /// Generates a specific layer on-demand (lazy loading).
     /// </summary>
@@ -480,89 +317,6 @@ public sealed class GameSession
         _variantRandom = new Random(content.BaseSeed);
 
         DebugLog.Log($"[SEGMENT SWAP] Swapped to segment content (seed={content.BaseSeed}, layers={content.TotalLayers})");
-    }
-
-    /// <summary>
-    /// Creates a GameSession backed by the spatial engine.
-    /// Sets up a SpatialManager with the default region tree (v4 req 21.1)
-    /// and generates the initial segment via DungeonContentProvider.
-    /// </summary>
-    public static GameSession CreateWithSpatial(EntityId characterId, SessionConfig config)
-    {
-        var spatial = new SpatialManager(config.Seed);
-        spatial.SegmentSizeTiles = config.SegmentSizeTiles;
-
-        // Generate the connected dungeon layout
-        var layout = DungeonLayout.Generate(config, config.Seed);
-
-        DebugLog.Log($"=== DUNGEON LAYOUT ===");
-        DebugLog.Log($"Segments: {layout.Segments.Count}, Bounds: {layout.Bounds}");
-        DebugLog.Log($"Spawn: {layout.SpawnSegment}");
-        DebugLog.Log($"======================");
-
-        // Build the region tree: Galaxy > SolarSystem > CelestialBody > Dungeon
-        // Galaxy/SolarSystem/CelestialBody cover the dungeon bounds (will expand as needed).
-        // The Dungeon region covers exactly the layout bounds.
-        var origin = SegmentAddress.Origin;
-        var dungeonBounds = layout.Bounds;
-
-        // CelestialBody covers the same bounding box (rock fills non-dungeon segments inside it)
-        var galaxy = new Region(
-            Guid.NewGuid(), config.GalaxyName, RegionType.Galaxy,
-            dungeonBounds, SeedDeriver.DeriveRegionSeed(config.Seed, Guid.Empty));
-
-        var solarSystem = new Region(
-            Guid.NewGuid(), config.SolarSystemName, RegionType.SolarSystem,
-            dungeonBounds, SeedDeriver.DeriveRegionSeed(galaxy.DerivedSeed, Guid.Empty),
-            parent: galaxy);
-
-        var body = new Region(
-            Guid.NewGuid(), config.CelestialBodyName, RegionType.CelestialBody,
-            dungeonBounds, SeedDeriver.DeriveRegionSeed(solarSystem.DerivedSeed, Guid.Empty),
-            parent: solarSystem);
-
-        var dungeon = new Region(
-            Guid.NewGuid(), config.DungeonName, RegionType.Dungeon,
-            dungeonBounds, SeedDeriver.DeriveRegionSeed(body.DerivedSeed, Guid.Empty),
-            parent: body);
-
-        spatial.AddRootRegion(galaxy);
-
-        // Register content providers:
-        // - Dungeon segments get full dungeon generation
-        // - CelestialBody segments (non-dungeon) get solid rock
-        var dungeonProvider = new DungeonContentProvider(config, characterId, layout);
-        spatial.RegisterContentProvider(RegionType.Dungeon, dungeonProvider);
-
-        var rockProvider = new RockContentProvider(config.SegmentSizeTiles);
-        spatial.RegisterContentProvider(RegionType.CelestialBody, rockProvider);
-
-        // Activate the spawn segment
-        spatial.ActivateSegment(layout.SpawnSegment);
-
-        var segment = spatial.GetOrCreateSegment(layout.SpawnSegment);
-        var content = (SegmentContent)segment.Content!;
-
-        return new GameSession(
-            characterId,
-            config,
-            content.Map,
-            content.TileMap,
-            content.TileLayer,
-            content.World,
-            content.LevelMaps,
-            content.LevelTileMaps,
-            content.GeneratedLayers,
-            content.TotalLayers,
-            content.ExposedLayerDepth,
-            content.BaseSeed,
-            content.LayerTileVariants,
-            content.LayerHasMap)
-        {
-            Spatial = spatial,
-            SegmentContent = content,
-            Layout = layout
-        };
     }
 
     /// <summary>
@@ -737,45 +491,5 @@ public sealed class GameSession
             session.DungeonScenarios[index] = scenario;
 
         return session;
-    }
-
-    private static void PlaceDoors(TileMap tileMap, TileLayer tileLayer, DensityMap densityMap, float doorDurability, int layerDepth)
-    {
-        for (var y = 1; y < tileMap.Height - 1; y++)
-        {
-            for (var x = 1; x < tileMap.Width - 1; x++)
-            {
-                if (tileMap.Tiles[y][x] != TileType.Floor)
-                    continue;
-
-                var up = tileMap.Tiles[y - 1][x];
-                var down = tileMap.Tiles[y + 1][x];
-                var left = tileMap.Tiles[y][x - 1];
-                var right = tileMap.Tiles[y][x + 1];
-
-                var verticalDoor = up == TileType.Wall && down == TileType.Wall && left == TileType.Floor && right == TileType.Floor;
-                var horizontalDoor = left == TileType.Wall && right == TileType.Wall && up == TileType.Floor && down == TileType.Floor;
-
-                if ((verticalDoor || horizontalDoor) && (x + y) % 7 == 0)
-                {
-                    tileMap.Doors.Add((x, y));
-                    var tile = new Tile
-                    {
-                        GridX = x,
-                        GridY = y,
-                        LayerDepth = layerDepth,
-                        TileVariant = 0, // Doors always use variant 0
-                        TileType = TileType.Door,
-                        IsWalkable = false,
-                        IsOpen = false,
-                        IsDestructible = true,
-                        Durability = doorDurability,
-                        MaxDurability = doorDurability,
-                        ObjectType = "Door"
-                    };
-                    tileLayer.ApplyTile(tile, tileMap, densityMap);
-                }
-            }
-        }
     }
 }

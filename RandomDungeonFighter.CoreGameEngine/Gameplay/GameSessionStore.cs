@@ -6,21 +6,6 @@ public static class GameSessionStore
 {
     public static GameSession? Current { get; set; }
 
-    public static GameSession StartNew(EntityId characterId, SessionConfig config)
-    {
-        Current = GameSession.Create(characterId, config);
-        return Current;
-    }
-
-    /// <summary>
-    /// Creates a new session using the spatial engine (v4 architecture).
-    /// </summary>
-    public static GameSession StartNewWithSpatial(EntityId characterId, SessionConfig config)
-    {
-        Current = GameSession.CreateWithSpatial(characterId, config);
-        return Current;
-    }
-
     /// <summary>
     /// Creates a new session on a basic celestial body (solid rock with spawn chamber).
     /// </summary>

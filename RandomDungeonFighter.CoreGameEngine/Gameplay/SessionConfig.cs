@@ -86,7 +86,7 @@ public sealed record SessionConfig(
     int MaxMonstersPerCorridor = 5,
     int MonsterMaxPerLevel = 2000,
 
-    // Legacy parameters — used by the CreateWithSpatial / DungeonLayout.Generate path only.
+    // Used by DungeonLayout.Generate (tests, sphere preview) and ArenaSessionBuilder SessionConfig.
     int MinLevelCount = 2,
     int MaxLevelCount = 10,
     int MinDungeonWidth = 1,

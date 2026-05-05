@@ -463,15 +463,10 @@ public sealed class DungeonGenerationScene : BaseScene
             buttonBar.Add(explore3dButton).SetMinWidth(200).SetPadRight(20);
         }
 
-        var exploreButton = new AtlasTextButton("Explore Planet", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-        exploreButton.SetTextPadding(8f, 2f);
-        exploreButton.OnClicked += _ => StartOnCelestialBody();
-        buttonBar.Add(exploreButton).SetMinWidth(250).SetExpandX().Right().SetPadRight(20);
-
-        var startButton = new AtlasTextButton("Start Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-        startButton.SetTextPadding(8f, 2f);
-        startButton.OnClicked += _ => StartGame();
-        buttonBar.Add(startButton).SetMinWidth(250).Right();
+        var startGameButton = new AtlasTextButton("Start Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+        startGameButton.SetTextPadding(8f, 2f);
+        startGameButton.OnClicked += _ => StartOnCelestialBody();
+        buttonBar.Add(startGameButton).SetMinWidth(250).SetExpandX().Right();
 
         mainTable.Add(buttonBar).SetExpandX().Fill();
     }
@@ -1363,13 +1358,6 @@ public sealed class DungeonGenerationScene : BaseScene
     // ──────────────────────────────────────────────────────────────
     //  Game start actions
     // ──────────────────────────────────────────────────────────────
-
-    private void StartGame()
-    {
-        ApplyRegionNames();
-        _controller.StartSession(_characterId, Environment.TickCount);
-        _onComplete();
-    }
 
     private void StartOnCelestialBody()
     {

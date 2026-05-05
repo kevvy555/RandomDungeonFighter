@@ -51,15 +51,15 @@ Manages which screen is active. Raises `StateChanged` when the screen changes; `
 
 ### GameSession
 
-The runtime container for a single play session. Created via static factory methods; stored in `GameSessionStore.Current`.
+The runtime container for a single play session. Created via `GameSession.CreateOnCelestialBody`, the `GameSession` constructor (arena), or save hydration; stored in `GameSessionStore.Current`.
 
 **Factory methods:**
 
 | Method | Description |
 |---|---|
-| `GameSession.Create(characterId, config)` | Legacy flat-dungeon session |
-| `GameSession.CreateWithSpatial(characterId, config)` | Spatial-engine session (v4 architecture) |
-| `GameSession.CreateOnCelestialBody(characterId, config, minRadius, maxRadius)` | Sphere-planet session |
+| `GameSession.CreateOnCelestialBody(characterId, config, minRadius, maxRadius)` | Sphere-planet session (primary desktop start) |
+| `GameSession` constructor | Arena and other minimal sessions |
+| Save load | `SaveGameSerializer` rebuilds session state |
 
 **Key properties:**
 
@@ -67,8 +67,8 @@ The runtime container for a single play session. Created via static factory meth
 |---|---|---|
 | `CharacterId` | `EntityId` | Active player character |
 | `Config` | `SessionConfig` | Generation parameters |
-| `Spatial` | `SpatialManager?` | Null on legacy path |
-| `Layout` | `DungeonLayout?` | Null on legacy path |
+| `Spatial` | `SpatialManager?` | Populated for celestial body and loaded saves; may be null for arena |
+| `Layout` | `DungeonLayout?` | Typically null for celestial-body sessions |
 | `Map` / `TileMap` | `DensityMap` / `TileMap` | Active layer |
 | `LevelMaps[]` | `DensityMap[]` | All layers (lazily generated) |
 | `TotalLayers` | `int` | Random depth |
@@ -79,7 +79,7 @@ The runtime container for a single play session. Created via static factory meth
 
 ### GameSessionStore
 
-Static singleton holding `Current` session. Provides three `StartNew*` factory wrappers and `Clear()`.
+Static singleton holding `Current` session. Provides `StartOnCelestialBody(...)` and `Clear()`.
 
 > ⚠️ Global mutable static — not thread-safe. Only one session can exist at a time.
 
@@ -127,7 +127,7 @@ Key parameter groups: room count/size/spacing, passage width, corridor length/wi
 
 ### SessionConfig
 
-Immutable `record` holding all dungeon generation parameters passed to `GameSession.Create*`. ~50 parameters with defaults. Notable fields:
+Immutable `record` holding all dungeon generation parameters for session creation and `DungeonLayout.Generate`. ~50 parameters with defaults. Notable fields:
 
 | Field | Default | Notes |
 |---|---|---|
@@ -189,7 +189,7 @@ GameSessionController             (per-frame update, owned by DungeonGameScene)
   └── CharacterMovement           (static movement helper)
 
 GenerationController              (owned by DungeonGenerationScene)
-  └── SessionConfig               (immutable output → GameSession.Create*)
+  └── SessionConfig               (immutable output → GameSessionStore.StartOnCelestialBody)
 ```
 
 ## Rules & Constraints

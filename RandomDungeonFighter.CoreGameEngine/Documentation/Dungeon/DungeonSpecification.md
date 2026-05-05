@@ -52,7 +52,7 @@ Universe (implicit)
 | `Galaxy` | Top-level container. Bounds cover all child regions. |
 | `SolarSystem` | Groups celestial bodies. Same bounds as Galaxy in single-system mode. |
 | `CelestialBody` | A physical sphere (planet, moon, asteroid, star). Bounds = sphere AABB. |
-| `Dungeon` | Used in the `CreateWithSpatial` path only (not the sphere path). |
+| `Dungeon` | Reserved for rectangular multi-segment layouts (`DungeonLayout.Generate`); not used by the celestial-body desktop start path. |
 
 ### Key Classes
 
@@ -612,7 +612,7 @@ The preview system (`GenerationController.GeneratePreview` + `DungeonPreviewData
 
 ### Dungeon Extent Parameters (in SessionConfig but NOT used by SphereDungeonGenerator)
 
-The following parameters exist in `SessionConfig` and `GenerationController` but are **only used by the `CreateWithSpatial`/`DungeonLayout.Generate` path** (the connected multi-segment dungeon system), **not** by the sphere dungeon generator:
+The following parameters exist in `SessionConfig` and `GenerationController` but are **only consumed by `DungeonLayout.Generate`** (tests, tooling, previews), **not** by the sphere dungeon generator or the primary `CreateOnCelestialBody` session:
 
 | Parameter | Type | Default | Range | Description |
 |-----------|------|---------|-------|-------------|

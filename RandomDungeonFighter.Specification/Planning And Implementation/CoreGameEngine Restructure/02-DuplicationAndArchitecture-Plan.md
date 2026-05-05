@@ -299,7 +299,7 @@ public static GameSession? Current { get; set; }
 ```
 
 This static property is:
-- **Written** by `StartNew(...)`, `StartNewWithSpatial(...)`, `StartOnCelestialBody(...)` — three factory methods
+- **Written** by `StartOnCelestialBody(...)`, arena builders, and save load — no separate `StartNew*` store methods
 - **Read** by at least: `DungeonGameScene`, `DungeonMeleeCombatController`, `GameSessionController`, `MonsterService` constructor, `ArenaSessionBuilder`, `GameFlowController`, `CharacterService`
 
 **Problems**:
