@@ -465,7 +465,7 @@ public sealed class DungeonGenerationScene : BaseScene
 
         var startGameButton = new AtlasTextButton("Start Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
         startGameButton.SetTextPadding(8f, 2f);
-        startGameButton.OnClicked += _ => StartOnCelestialBody();
+        startGameButton.OnClicked += _ => StartGame();
         buttonBar.Add(startGameButton).SetMinWidth(250).SetExpandX().Right();
 
         mainTable.Add(buttonBar).SetExpandX().Fill();
@@ -1359,7 +1359,7 @@ public sealed class DungeonGenerationScene : BaseScene
     //  Game start actions
     // ──────────────────────────────────────────────────────────────
 
-    private void StartOnCelestialBody()
+    private void StartGame()
     {
         ApplyRegionNames();
         _controller.StartSessionOnCelestialBody(_characterId, Environment.TickCount);
