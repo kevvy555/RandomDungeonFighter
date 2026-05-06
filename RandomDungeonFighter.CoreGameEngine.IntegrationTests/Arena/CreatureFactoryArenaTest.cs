@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
@@ -16,7 +16,7 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Arena;
 
 [TestFixture]
-public sealed class ArenaCharacterFactoryTest
+public sealed class CreatureFactoryArenaTest
 {
     private static StubDefinitionStore CreateStubDefinitions()
     {
@@ -36,14 +36,20 @@ public sealed class ArenaCharacterFactoryTest
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();
         var equip = new EquipService();
-        var factory = new ArenaCharacterFactory(speciesStore, defs, storage, equip);
+        var factory = new CreatureFactory(speciesStore, defs, storage, equip, proceduralItemSeed: 42);
 
         var config = new ArenaConfig(
             Seed: 42,
-            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.FullPlate),
+            PlayerLoadout: new CreatureBlueprint(
+                Kind: CharacterKind.Player,
+                SpeciesId: "human",
+                WeaponMode: CreatureWeaponEquipmentMode.Catalog,
+                ArenaArmour: ArenaArmourConfig.FullPlate,
+                ArenaArmourSeed: 42),
             MonsterCount: 0);
 
-        var player = factory.CreatePlayer(config, EntityId.New());
+        var bp = CreatureFactory.BuildArenaPlayerBlueprint(config);
+        var player = factory.CreatePlayer(bp, EntityId.New(), config.Seed);
         var wornItems = storage.GetItemsForCharacter(player.Id)
             .Where(i => i.IsWearable && i.ArmourCoverage is { Count: > 0 })
             .ToList();
@@ -63,19 +69,29 @@ public sealed class ArenaCharacterFactoryTest
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();
         var equip = new EquipService();
-        var factory = new ArenaCharacterFactory(speciesStore, defs, storage, equip);
+        var factory = new CreatureFactory(speciesStore, defs, storage, equip, proceduralItemSeed: 7);
 
         var baseConfig = new ArenaConfig(
             Seed: 7,
-            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.None),
+            PlayerLoadout: new CreatureBlueprint(
+                Kind: CharacterKind.Player,
+                SpeciesId: "human",
+                WeaponMode: CreatureWeaponEquipmentMode.Catalog,
+                ArenaArmour: ArenaArmourConfig.None),
             MonsterCount: 0);
 
-        var player = factory.CreatePlayer(baseConfig, EntityId.New());
+        var bpNone = CreatureFactory.BuildArenaPlayerBlueprint(baseConfig);
+        var player = factory.CreatePlayer(bpNone, EntityId.New(), baseConfig.Seed);
         Assert.That(storage.GetItemsForCharacter(player.Id).Count(i => i.IsWearable), Is.EqualTo(0));
 
         var withArmour = baseConfig with
         {
-            PlayerLoadout = new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: ArenaArmourConfig.FullPlate)
+            PlayerLoadout = new CreatureBlueprint(
+                Kind: CharacterKind.Player,
+                SpeciesId: "human",
+                WeaponMode: CreatureWeaponEquipmentMode.Catalog,
+                ArenaArmour: ArenaArmourConfig.FullPlate,
+                ArenaArmourSeed: 7)
         };
 
         factory.ApplyRosterPlayerArenaLoadout(player, withArmour);
@@ -95,7 +111,7 @@ public sealed class ArenaCharacterFactoryTest
         InitialSpeciesData.SeedAll(speciesStore);
         var storage = new ItemStorageService();
         var equip = new EquipService();
-        var factory = new ArenaCharacterFactory(speciesStore, defs, storage, equip);
+        var factory = new CreatureFactory(speciesStore, defs, storage, equip, proceduralItemSeed: 101);
 
         var torsoOnlyArmour = new ArenaArmourConfig(LayerSelections: new Dictionary<string, ArenaArmourLayerSelection>(StringComparer.Ordinal)
         {
@@ -107,10 +123,16 @@ public sealed class ArenaCharacterFactoryTest
 
         var config = new ArenaConfig(
             Seed: 101,
-            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human", Armour: torsoOnlyArmour),
+            PlayerLoadout: new CreatureBlueprint(
+                Kind: CharacterKind.Player,
+                SpeciesId: "human",
+                WeaponMode: CreatureWeaponEquipmentMode.Catalog,
+                ArenaArmour: torsoOnlyArmour,
+                ArenaArmourSeed: 101),
             MonsterCount: 0);
 
-        var player = factory.CreatePlayer(config, EntityId.New());
+        var bp = CreatureFactory.BuildArenaPlayerBlueprint(config);
+        var player = factory.CreatePlayer(bp, EntityId.New(), config.Seed);
 
         static int CountWearableOwnedIds(Character character, ItemStorageService s) =>
             character.OwnedItemIds.Count(id => s.GetItem(id) is { IsWearable: true });

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -97,33 +98,34 @@ public sealed class CharacterSelectionController
     }
 
     /// <summary>
-    /// Creates a roster character from a combat loadout blueprint (same persistence path as <see cref="CreateCharacterAsync"/>).
+    /// Creates a roster character from a <see cref="CreatureBlueprint"/> (same persistence path as <see cref="CreateCharacterAsync"/>).
     /// </summary>
-    public async Task<bool> CreateCharacterFromLoadoutBlueprintAsync(
+    public async Task<bool> CreateCharacterFromCreatureBlueprintAsync(
         string name,
-        PlayerLoadoutBlueprint blueprint,
+        CreatureBlueprint blueprint,
         int seed,
         CharacterClass charClass = CharacterClass.Warrior,
         bool startWithMaterials = false)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            System.Diagnostics.Debug.WriteLine("CreateCharacterFromLoadoutBlueprintAsync: name is empty");
+            System.Diagnostics.Debug.WriteLine("CreateCharacterFromCreatureBlueprintAsync: name is empty");
             return false;
         }
 
-        var rng = new Random();
-        var maxHealth = rng.Next(800, 1001);
         var newId = EntityId.New();
         var equipService = new EquipService();
-        var factory = new ArenaCharacterFactory(_speciesStore, _definitionStore, _characterService.ItemStorage, equipService);
-        var newChar = factory.CreatePlayer(blueprint, seed, newId);
+        var factory = new CreatureFactory(_speciesStore, _definitionStore, _characterService.ItemStorage, equipService, seed);
+        var bp = blueprint with
+        {
+            Kind = CharacterKind.Player,
+            FixedName = name.Trim(),
+            NameMode = CreatureNameMode.Fixed,
+        };
+        var newChar = factory.CreatePlayer(bp, newId, seed);
 
-        newChar.Name = name.Trim();
         newChar.Class = charClass;
         newChar.Race = SpeciesIdToCharacterRace(blueprint.SpeciesId);
-        newChar.MaxHealth = maxHealth;
-        newChar.Health = maxHealth;
 
         _characters.Add(newChar);
         System.Diagnostics.Debug.WriteLine($"Created character from blueprint: {newChar.Name}");

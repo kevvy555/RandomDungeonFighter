@@ -19,6 +19,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.SinglePlayer;
@@ -758,7 +759,7 @@ public sealed class ArenaSetupScene : BaseScene
             Seed: _seed,
             SeedMode: _seedMode,
             RoomSize: _roomSize,
-            PlayerLoadout: BuildPlayerLoadoutBlueprint(),
+            PlayerLoadout: BuildPlayerCreatureBlueprint(),
             PlayerRosterCharacterId: rosterId,
             MonsterSpeciesId: _monsterSpeciesId,
             MonsterTier: _monsterTier,
@@ -778,16 +779,19 @@ public sealed class ArenaSetupScene : BaseScene
         _onFight(config);
     }
 
-    private PlayerLoadoutBlueprint BuildPlayerLoadoutBlueprint() =>
+    private CreatureBlueprint BuildPlayerCreatureBlueprint() =>
         new(
+            Kind: CharacterKind.Player,
             SpeciesId: _playerSpeciesId,
             Strength: _playerStrength,
             Dexterity: _playerDexterity,
-            MaxBloodVolume: _playerMaxBloodVolume,
+            MaxBloodVolumeOverride: _playerMaxBloodVolume,
             StaminaMax: _playerStaminaMax,
+            WeaponMode: CreatureWeaponEquipmentMode.Catalog,
             WeaponArchetypeDisplayName: _playerWeaponArchetype,
             WeaponMaterialId: _playerWeaponMaterial,
-            Armour: BuildPlayerArmourConfig());
+            ArenaArmour: BuildPlayerArmourConfig(),
+            ArenaArmourSeed: _seed);
 
     private void RefreshRosterCharacterDropdown()
     {
@@ -820,10 +824,10 @@ public sealed class ArenaSetupScene : BaseScene
 
         try
         {
-            var blueprint = BuildPlayerLoadoutBlueprint();
+            var blueprint = BuildPlayerCreatureBlueprint();
             var existing = _rosterController.Characters.Select(c => c.Name).ToList();
             var name = TrainingCharacterNameGenerator.GenerateUnique(_playerSpeciesId, new System.Random(), existing);
-            var ok = await _rosterController.CreateCharacterFromLoadoutBlueprintAsync(
+            var ok = await _rosterController.CreateCharacterFromCreatureBlueprintAsync(
                 name,
                 blueprint,
                 _seed,

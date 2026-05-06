@@ -1,5 +1,5 @@
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
@@ -40,7 +40,7 @@ public sealed record ArenaConfig(
 
     // ── Player Setup ────────────────────────────────────────────────
     /// <summary>When null, defaults to a standard human short-sword loadout.</summary>
-    PlayerLoadoutBlueprint? PlayerLoadout = null,
+    CreatureBlueprint? PlayerLoadout = null,
     /// <summary>When set, the fight uses this persisted character instead of a temporary arena fighter.</summary>
     EntityId? PlayerRosterCharacterId = null,
 

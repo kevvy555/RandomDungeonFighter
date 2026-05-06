@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Arena;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Arena;
@@ -15,7 +16,9 @@ public sealed class ArenaSessionBuilderRosterTest
         var config = new ArenaConfig(
             Seed: 7,
             RoomSize: 12,
-            PlayerLoadout: new PlayerLoadoutBlueprint(SpeciesId: "human"),
+            PlayerLoadout: new CreatureBlueprint(
+                SpeciesId: "human",
+                Kind: CharacterKind.Player),
             PlayerRosterCharacterId: rosterId);
 
         var session = ArenaSessionBuilder.Build(config, rosterId);

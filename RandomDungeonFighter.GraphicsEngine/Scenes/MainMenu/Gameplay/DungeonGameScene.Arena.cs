@@ -5,6 +5,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -84,7 +85,7 @@ public sealed partial class DungeonGameScene
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
         var equipService = new CoreGameEngine.Physical.Equipment.EquipService();
-        var factory = new ArenaCharacterFactory(speciesStore, definitionStore, characterService.ItemStorage, equipService);
+        var factory = new CreatureFactory(speciesStore, definitionStore, characterService.ItemStorage, equipService, config.Seed);
 
         Character arenaChar;
         EntityId sessionCharacterId;
@@ -106,13 +107,14 @@ public sealed partial class DungeonGameScene
         {
             sessionCharacterId = EntityId.New();
             ArenaSessionBuilder.Build(config, sessionCharacterId);
-            arenaChar = factory.CreatePlayer(config, sessionCharacterId);
+            var playerBp = CreatureFactory.BuildArenaPlayerBlueprint(config);
+            arenaChar = factory.CreatePlayer(playerBp, sessionCharacterId, config.Seed);
             characterService.SetCurrentCharacterLocal(arenaChar);
         }
 
         var (centerX, centerY) = ArenaSessionBuilder.GetRoomCenter(config.RoomSize);
         var roomRadius = ArenaSessionBuilder.GetRoomRadius(config.RoomSize);
-        var monsters = factory.CreateMonsters(config, centerX, centerY, roomRadius);
+        var monsters = factory.CreateArenaMonsters(config, centerX, centerY, roomRadius);
 
         var usesRoster = config.PlayerRosterCharacterId.HasValue;
 

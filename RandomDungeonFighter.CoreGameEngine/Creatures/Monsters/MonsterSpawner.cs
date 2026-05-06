@@ -1,16 +1,13 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
-using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Generation;
-using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 
 namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
@@ -27,14 +24,9 @@ public sealed class MonsterSpawner
     private readonly int _maxPerLevelOverride;
 
     private readonly SpeciesDefinitionStore _speciesStore;
-    private readonly IDefinitionStore _defs;
-    private readonly ItemGenerator? _itemGenerator;
-    private readonly CreatureEquipmentService? _creatureEquipment;
-    private readonly WeaponGenerationProfile? _weaponProfile;
-    private readonly ArmourGenerationProfile? _armourProfile;
-    private readonly ContainerGenerationProfile? _containerProfile;
+    private readonly CreatureFactory _creatureFactory;
+    private readonly bool _applyDungeonEquipment;
     private readonly Random _rng;
-    private readonly SpeciesBodyGenerator _bodyGenerator = new();
     private readonly HashSet<string> _usedMonsterNames = new();
 
     public MonsterSpawner(SpeciesDefinitionStore speciesStore, IDefinitionStore defs, int seed,
@@ -43,39 +35,10 @@ public sealed class MonsterSpawner
         int baseBudget = MonsterBudget.BaseBudget, int maxPerLevelOverride = 0)
     {
         _speciesStore = speciesStore;
-        _defs = defs;
         _rng = new Random(seed);
 
-        if (itemStorage is not null)
-        {
-            _itemGenerator = new ItemGenerator(defs, seed);
-
-            var weaponParts = WeaponPartCandidates.FromDefinitionStore(defs);
-            var weaponMaterials = WeaponMaterialCandidates.FromDefinitionStore(defs);
-            _weaponProfile = new WeaponGenerationProfile(
-                weaponParts.StructuralWeaponFrames,
-                weaponParts.FinishingWeaponStriking,
-                weaponMaterials);
-
-            var containerParts = ContainerPartCandidates.FromDefinitionStore(defs);
-            var containerMaterials = ContainerMaterialCandidates.FromDefinitionStore(defs);
-            _containerProfile = new ContainerGenerationProfile(containerParts, containerMaterials);
-
-            var strategies = new List<IEquipStrategy>
-            {
-                new WeaponEquipStrategy(),
-                new ContainerEquipStrategy()
-            };
-
-            if (equipService is not null)
-            {
-                _armourProfile = new ArmourGenerationProfile();
-                ArmourPartEquipBinding.ApplyStandardWearLayerResolver(equipService);
-                strategies.Add(new ArmourEquipStrategy(defs, equipService));
-            }
-
-            _creatureEquipment = new CreatureEquipmentService(itemStorage, strategies);
-        }
+        _applyDungeonEquipment = itemStorage is not null && equipService is not null;
+        _creatureFactory = new CreatureFactory(speciesStore, defs, itemStorage, equipService, seed);
 
         _maxMonstersPerRoom = maxMonstersPerRoom;
         _maxMonstersPerCorridor = maxMonstersPerCorridor;
@@ -140,16 +103,13 @@ public sealed class MonsterSpawner
                 var speciesId = PickSpecies(depthLevel, speciesCounts);
                 if (speciesId is null) break;
 
-                var monster = CreateMonster(speciesId, depthLevel, room.DungeonIndex,
+                var monster = CreateDungeonMonster(speciesId, depthLevel, room.DungeonIndex,
                     room.CenterAbsX, room.CenterAbsY, Math.Max(1, room.RadiusTiles - 1),
                     isCorridorSpawn: false, room);
 
                 var cost = ComputeMonsterCost(monster);
                 if (!MonsterBudget.CanAfford(budget, spent, cost))
                     break;
-
-                monster.ResolveSurfaceHardness(_defs);
-                EquipCreature(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -180,16 +140,13 @@ public sealed class MonsterSpawner
                     cy = corridor.StartAbsY + (float)(_rng.NextDouble() - 0.5) * corridor.Width;
                 }
 
-                var monster = CreateMonster(speciesId, depthLevel, corridor.DungeonIndex,
+                var monster = CreateDungeonMonster(speciesId, depthLevel, corridor.DungeonIndex,
                     (long)cx, (long)cy, spreadRadius: 0,
                     isCorridorSpawn: true, originRoom: null);
 
                 var cost = ComputeMonsterCost(monster);
                 if (!MonsterBudget.CanAfford(budget, spent, cost))
                     break;
-
-                monster.ResolveSurfaceHardness(_defs);
-                EquipCreature(monster, _speciesStore.GetSpecies(speciesId));
 
                 spawned.Add(monster);
                 spent += cost;
@@ -242,20 +199,15 @@ public sealed class MonsterSpawner
         return pool[^1].SpeciesId;
     }
 
-    /// <summary>Creates a monster instance with randomized health and depth-scaled stats.</summary>
-    private MonsterInstance CreateMonster(string speciesId, int depthLevel, int dungeonIndex,
+    /// <summary>Creates a monster instance with depth-scaled stats and procedural dungeon equipment when available.</summary>
+    private MonsterInstance CreateDungeonMonster(string speciesId, int depthLevel, int dungeonIndex,
         long centerX, long centerY, int spreadRadius,
         bool isCorridorSpawn, SphereDungeonLayout.RoomInfo? originRoom)
     {
-        var speciesDef = _speciesStore.GetSpecies(speciesId);
         var spawnProfile = _speciesStore.GetSpawnProfile(speciesId);
-        var combatProfile = _speciesStore.GetCombatProfile(speciesId);
 
         var offsetX = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
         var offsetY = spreadRadius > 0 ? (float)(_rng.NextDouble() - 0.5) * spreadRadius : 0f;
-
-        // Random health in 50–150 range (spec 2.3.3)
-        var health = 50f + (float)(_rng.NextDouble() * 100f);
 
         // Depth-scaled base stats (spec 2.5.1)
         var scaledStatMin = spawnProfile.BaseStatMin + (int)(depthLevel * spawnProfile.StatScalePerLevel);
@@ -264,71 +216,33 @@ public sealed class MonsterSpawner
         var dexterity = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
         var intelligence = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
 
-        var monster = new MonsterInstance
-        {
-            SpeciesId = speciesId,
-            X = centerX + offsetX,
-            Y = centerY + offsetY,
-            DepthLevel = depthLevel,
-            DungeonIndex = dungeonIndex,
-            FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
-            // Character base fields
-            Kind = CharacterKind.Monster,
-            Name = speciesDef.DisplayName,
-            Health = health,
-            MaxHealth = health,
-            BaseDamage = (float)combatProfile.BaseDamage,
-            VisionRange = combatProfile.VisionRange,
-            VisionArcDegrees = combatProfile.VisionArcDegrees,
-            BodyMaterialId = speciesDef.DefaultBodyMaterialId,
-            HealthRegenPerSecond = spawnProfile.HealthRegenPerSecond,
-            Strength = strength,
-            Dexterity = dexterity,
-            Intelligence = intelligence,
-            // Stamina
-            StaminaCurrent = spawnProfile.BaseStamina,
-            StaminaMax = spawnProfile.BaseStamina,
-            StaminaRegenPerSecond = spawnProfile.StaminaRegenPerSecond,
-            // Origin / spawn context
-            IsCorridorSpawn = isCorridorSpawn,
-            OriginRoomCenterX = originRoom.HasValue ? originRoom.Value.CenterAbsX : centerX + offsetX,
-            OriginRoomCenterY = originRoom.HasValue ? originRoom.Value.CenterAbsY : centerY + offsetY,
-            OriginRoomRadius = originRoom?.RadiusTiles ?? 2,
-            // Monster-specific fields
-            State = MonsterState.Alive,
-            Behavior = AiBehavior.Wander,
-            Tier = SimulationTier.Dormant,
-            // Runtime properties
-            SpeedTilesPerSecond = spawnProfile.SpeedTilesPerSecond,
-            AttackCooldownDuration = combatProfile.AttackCooldown,
-            AttackRange = combatProfile.AttackRange,
-            SpritePrefix = spawnProfile.SpritePrefix,
-            DeadSpritePath = spawnProfile.DeadSpritePath,
-            LootMaterialId = combatProfile.LootMaterialId,
-            LootCount = combatProfile.LootCount,
-            CollisionRadius = spawnProfile.CollisionRadius,
-        };
+        var blueprint = new CreatureBlueprint(
+            Kind: CharacterKind.Monster,
+            SpeciesId: speciesId,
+            NameMode: CreatureNameMode.UniqueMonsterOrc,
+            Strength: strength,
+            Dexterity: dexterity,
+            Intelligence: intelligence,
+            StaminaMax: 0.0,
+            StaminaRegenScale: 1.0,
+            X: centerX + offsetX,
+            Y: centerY + offsetY,
+            DepthLevel: depthLevel,
+            DungeonIndex: dungeonIndex,
+            FacingAngle: (float)(_rng.NextDouble() * Math.PI * 2),
+            HealthRegenPerSecond: spawnProfile.HealthRegenPerSecond,
+            IsCorridorSpawn: isCorridorSpawn,
+            OriginRoomCenterX: originRoom.HasValue ? originRoom.Value.CenterAbsX : centerX + offsetX,
+            OriginRoomCenterY: originRoom.HasValue ? originRoom.Value.CenterAbsY : centerY + offsetY,
+            OriginRoomRadius: originRoom?.RadiusTiles ?? 2,
+            SpeedTilesPerSecond: spawnProfile.SpeedTilesPerSecond,
+            WeaponMode: CreatureWeaponEquipmentMode.Procedural,
+            WeaponProceduralSeedOffset: _rng.Next(),
+            ArmourMode: CreatureArmourEquipmentMode.None,
+            ProceduralContainers: false,
+            ApplyDungeonProceduralKit: _applyDungeonEquipment);
 
-        // Generate body parts from SpeciesDefinition
-        var bodySeed = _rng.Next();
-        Func<DefinitionId, double>? densityResolver = null;
-        if (_defs is not null)
-            densityResolver = matId => _defs.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
-
-        var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
-        monster.SetBodyParts(bodyParts);
-
-        // Set species-specific blood colour (dark olive-green for orcs)
-        if (speciesId.StartsWith("orc", StringComparison.OrdinalIgnoreCase))
-            monster.Blood.BloodColorPacked = 0x2D5A1EFF;
-
-        TorsoCollisionBounds.ApplyToEntityFromBodyParts(monster, bodyParts, spawnProfile.CollisionRadius);
-
-        // Override display name with a unique 1-part orc name
-        var uniqueName = OrcNameGenerator.GenerateMonsterName(_rng, _usedMonsterNames);
-        monster.Name = uniqueName;
-
-        return monster;
+        return _creatureFactory.CreateMonster(blueprint, _rng, _usedMonsterNames);
     }
 
     /// <summary>
@@ -341,11 +255,7 @@ public sealed class MonsterSpawner
         string bossName)
     {
         const string bossSpeciesId = "orc_boss";
-        var speciesDef = _speciesStore.GetSpecies(bossSpeciesId);
         var spawnProfile = _speciesStore.GetSpawnProfile(bossSpeciesId);
-        var combatProfile = _speciesStore.GetCombatProfile(bossSpeciesId);
-
-        var health = (float)(spawnProfile.BaseHealth + _rng.NextDouble() * spawnProfile.BaseHealth * 0.2);
 
         var scaledStatMin = spawnProfile.BaseStatMin + (int)(depthLevel * spawnProfile.StatScalePerLevel);
         var scaledStatMax = Math.Max(scaledStatMin, spawnProfile.BaseStatMax + (int)(depthLevel * spawnProfile.StatScalePerLevel));
@@ -353,99 +263,45 @@ public sealed class MonsterSpawner
         var dexterity = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
         var intelligence = (double)_rng.Next(scaledStatMin, scaledStatMax + 1);
 
-        var boss = new MonsterInstance
-        {
-            SpeciesId = bossSpeciesId,
-            MonsterTier = MonsterTier.Boss,
-            X = bossRoom.CenterAbsX,
-            Y = bossRoom.CenterAbsY,
-            DepthLevel = depthLevel,
-            FacingAngle = (float)(_rng.NextDouble() * Math.PI * 2),
-            Kind = CharacterKind.Monster,
-            Name = bossName,
-            Health = health,
-            MaxHealth = health,
-            BaseDamage = (float)combatProfile.BaseDamage,
-            VisionRange = combatProfile.VisionRange,
-            VisionArcDegrees = combatProfile.VisionArcDegrees,
-            BodyMaterialId = speciesDef.DefaultBodyMaterialId,
-            HealthRegenPerSecond = spawnProfile.HealthRegenPerSecond,
-            Strength = strength,
-            Dexterity = dexterity,
-            Intelligence = intelligence,
-            StaminaCurrent = spawnProfile.BaseStamina,
-            StaminaMax = spawnProfile.BaseStamina,
-            StaminaRegenPerSecond = spawnProfile.StaminaRegenPerSecond,
-            IsCorridorSpawn = false,
-            OriginRoomCenterX = bossRoom.CenterAbsX,
-            OriginRoomCenterY = bossRoom.CenterAbsY,
-            OriginRoomRadius = bossRoom.RadiusTiles,
-            State = MonsterState.Alive,
-            Behavior = AiBehavior.Wander,
-            Tier = SimulationTier.Dormant,
-            SpeedTilesPerSecond = spawnProfile.SpeedTilesPerSecond,
-            AttackCooldownDuration = combatProfile.AttackCooldown,
-            AttackRange = combatProfile.AttackRange,
-            SpritePrefix = spawnProfile.SpritePrefix,
-            DeadSpritePath = spawnProfile.DeadSpritePath,
-            LootMaterialId = combatProfile.LootMaterialId,
-            LootCount = combatProfile.LootCount,
-            CollisionRadius = spawnProfile.CollisionRadius,
-        };
+        var blueprint = new CreatureBlueprint(
+            Kind: CharacterKind.Monster,
+            SpeciesId: bossSpeciesId,
+            FixedName: bossName,
+            NameMode: CreatureNameMode.Fixed,
+            Strength: strength,
+            Dexterity: dexterity,
+            Intelligence: intelligence,
+            StaminaMax: 0.0,
+            MonsterTier: MonsterTier.Boss,
+            X: bossRoom.CenterAbsX,
+            Y: bossRoom.CenterAbsY,
+            DepthLevel: depthLevel,
+            DungeonIndex: bossRoom.DungeonIndex,
+            FacingAngle: (float)(_rng.NextDouble() * Math.PI * 2),
+            HealthRegenPerSecond: spawnProfile.HealthRegenPerSecond,
+            IsCorridorSpawn: false,
+            OriginRoomCenterX: bossRoom.CenterAbsX,
+            OriginRoomCenterY: bossRoom.CenterAbsY,
+            OriginRoomRadius: bossRoom.RadiusTiles,
+            SpeedTilesPerSecond: spawnProfile.SpeedTilesPerSecond,
+            WeaponMode: CreatureWeaponEquipmentMode.Procedural,
+            WeaponProceduralSeedOffset: _rng.Next(),
+            ArmourMode: CreatureArmourEquipmentMode.None,
+            ProceduralContainers: false,
+            ApplyDungeonProceduralKit: _applyDungeonEquipment);
 
-        var bodySeed = _rng.Next();
-        Func<DefinitionId, double>? densityResolver = null;
-        if (_defs is not null)
-            densityResolver = matId => _defs.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
-
-        var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
-        boss.SetBodyParts(bodyParts);
-
-        // Boss orcs bleed dark olive-green
-        boss.Blood.BloodColorPacked = 0x2D5A1EFF;
-
-        TorsoCollisionBounds.ApplyToEntityFromBodyParts(boss, bodyParts, spawnProfile.CollisionRadius);
-
-        boss.DungeonIndex = bossRoom.DungeonIndex;
-        boss.ResolveSurfaceHardness(_defs);
-        EquipCreature(boss, speciesDef);
-
-        return boss;
+        return _creatureFactory.CreateMonster(blueprint, _rng, _usedMonsterNames);
     }
 
-    /// <summary>
-    /// Generates and equips weapons and armour on the creature using the
-    /// unified <see cref="ItemGenerator"/> and <see cref="CreatureEquipmentService"/>.
-    /// </summary>
-    private void EquipCreature(MonsterInstance creature, SpeciesDefinition? speciesDef)
-    {
-        if (_itemGenerator is null || _creatureEquipment is null)
-            return;
-
-        if (_weaponProfile is not null)
-        {
-            var weapons = _itemGenerator.Generate(creature.Id, _weaponProfile);
-            _creatureEquipment.EquipGeneratedItems(creature, weapons, speciesDef);
-        }
-
-        if (_armourProfile is not null)
-        {
-            var armour = _itemGenerator.Generate(creature.Id, _armourProfile);
-            _creatureEquipment.EquipGeneratedItems(creature, armour, speciesDef);
-        }
-
-        if (_containerProfile is not null)
-        {
-            var containers = _itemGenerator.Generate(creature.Id, _containerProfile);
-            _creatureEquipment.EquipGeneratedItems(creature, containers, speciesDef);
-        }
-    }
-
-    /// <summary>Computes placement cost for budget tracking.</summary>
+    /// <summary>Computes placement cost for budget tracking (blood volume proxies legacy HP band).</summary>
     private static int ComputeMonsterCost(MonsterInstance m)
     {
+        var vitality = m.Blood.TotalVolume > 0
+            ? Math.Min(150.0, m.Blood.TotalVolume / 40.0)
+            : 100.0;
+
         return MonsterBudget.ComputeCost(
-            m.Health, m.BaseDamage,
+            vitality, m.BaseDamage,
             m.SpeedTilesPerSecond,
             m.Strength, m.Dexterity, m.Intelligence);
     }
