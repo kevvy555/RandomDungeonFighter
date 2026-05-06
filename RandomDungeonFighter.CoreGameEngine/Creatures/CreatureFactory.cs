@@ -215,7 +215,7 @@ public sealed class CreatureFactory
                 MaxBloodVolumeOverride: config.MonsterMaxBloodVolume,
                 MonsterTier: config.MonsterTier,
                 SpeedTilesPerSecond: config.MonsterSpeed,
-                HealthRegenPerSecond: config.MonsterHealthRegen,
+                HealthRegenPerSecond: 0f,
                 X: centerX + ox,
                 Y: centerY + oy,
                 DepthLevel: 0,

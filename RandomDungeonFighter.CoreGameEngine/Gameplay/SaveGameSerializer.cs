@@ -198,6 +198,7 @@ public static class SaveGameSerializer
         var session = new GameSession(
             characterId,
             config,
+            GameRunMode.Campaign,
             content.Map,
             content.TileMap,
             content.TileLayer,

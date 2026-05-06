@@ -86,7 +86,7 @@ public sealed record SessionConfig(
     int MaxMonstersPerCorridor = 5,
     int MonsterMaxPerLevel = 2000,
 
-    // Used by DungeonLayout.Generate (tests, sphere preview) and ArenaSessionBuilder SessionConfig.
+    // Used by DungeonLayout.Generate (tests, sphere preview) and arena startup SessionConfig.
     int MinLevelCount = 2,
     int MaxLevelCount = 10,
     int MinDungeonWidth = 1,

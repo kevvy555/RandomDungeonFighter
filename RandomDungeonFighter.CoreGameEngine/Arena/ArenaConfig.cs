@@ -53,7 +53,6 @@ public sealed record ArenaConfig(
     double MonsterDexterity = 10.0,
     double MonsterMaxBloodVolume = 0.0,
     double MonsterStaminaMax = 100.0,
-    float MonsterHealthRegen = 1f,
     ArenaWeaponMode MonsterWeaponMode = ArenaWeaponMode.Random,
     string MonsterWeaponArchetype = "Short Sword",
     string MonsterWeaponMaterial = "mat_iron",

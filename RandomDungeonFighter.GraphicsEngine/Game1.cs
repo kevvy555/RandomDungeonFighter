@@ -205,7 +205,7 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToArenaSetup()
         {
             Scene = new ArenaSetupScene(
-                onFight: config => GoToArenaFight(config),
+                onFight: (request, config) => GoToArenaFight(request, config),
                 onCancel: GoToMainMenu,
                 definitionStore: _definitionStore,
                 derivedStatsService: _derivedStatsService,
@@ -214,30 +214,22 @@ namespace RandomDungeonFighter.GraphicsEngine
                 speciesStore: _speciesStore);
         }
 
-        private async void GoToArenaFight(CoreGameEngine.Arena.ArenaConfig config)
+        private async void GoToArenaFight(GameStartRequest request, CoreGameEngine.Arena.ArenaConfig config)
         {
-            var characterBeforeArenaSession = _characterService.GetCurrentCharacter();
             try
             {
                 await _characterService.ItemStorage.LoadAsync().ConfigureAwait(true);
-                if (config.PlayerRosterCharacterId is { } rid)
-                {
-                    var rosterController = new CharacterSelectionController(
-                        _characterStore,
-                        _characterService,
-                        _definitionStore,
-                        _speciesStore);
-                    await rosterController.LoadCharactersAsync().ConfigureAwait(true);
-                    var found = rosterController.Characters.FirstOrDefault(c => c.Id == rid);
-                    if (found is null)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"GoToArenaFight: roster character {rid} not found");
-                        GoToArenaSetup();
-                        return;
-                    }
 
-                    _characterService.SetCurrentCharacterLocal(found);
+                var all = await _characterService.GetAllAsync().ConfigureAwait(true);
+                var found = all.FirstOrDefault(c => c.Id == request.CharacterId);
+                if (found is null)
+                {
+                    System.Diagnostics.Debug.WriteLine($"GoToArenaFight: roster character {request.CharacterId} not found");
+                    GoToArenaSetup();
+                    return;
                 }
+
+                _characterService.SetCurrentCharacterLocal(found);
             }
             catch (Exception ex)
             {
@@ -246,15 +238,19 @@ namespace RandomDungeonFighter.GraphicsEngine
                 return;
             }
 
-            var scene = DungeonGameScene.CreateForArena(
-                config,
-                _characterService,
-                _definitionStore,
-                _derivedStatsService,
-                _gameSettings,
-                onReturnToSetup: GoToArenaSetup,
-                onBackToMenu: GoToMainMenu,
-                characterBeforeArenaSession: characterBeforeArenaSession);
+            var pipeline = new GameStartPipeline(_characterService);
+            var session = await pipeline.ExecuteAsync(request);
+            GameSessionStore.Current = session;
+
+            var scene = new DungeonGameScene(
+                characterService: _characterService,
+                multiplayer: _multiplayer,
+                backToDungeonGen: GoToMainMenu,
+                definitionStore: _definitionStore,
+                derivedStatsService: _derivedStatsService,
+                audioSettings: _gameSettings,
+                arenaConfig: config,
+                onReturnToArenaSetup: GoToArenaSetup);
 
             Scene = scene;
         }

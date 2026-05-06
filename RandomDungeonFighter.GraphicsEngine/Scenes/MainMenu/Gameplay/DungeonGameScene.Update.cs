@@ -135,8 +135,8 @@ public sealed partial class DungeonGameScene
         // Regenerate stamina between swings (paused during swing cooldown)
         ProcessStaminaRegen();
 
-        // Update monster system (underground or arena)
-        if ((_sessionController.IsUndergroundMode || IsArenaMode) && _monsterService is not null)
+        // Update monster system in the shared underground flow
+        if (_sessionController.IsUndergroundMode && _monsterService is not null)
         {
             _monsters.Update(Time.DeltaTime);
         }

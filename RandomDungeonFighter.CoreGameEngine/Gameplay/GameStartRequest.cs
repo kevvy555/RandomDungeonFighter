@@ -1,4 +1,4 @@
-﻿using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
@@ -10,5 +10,6 @@ public sealed record GameStartRequest(
     EntityId CharacterId,
     int SessionSeed,
     SessionConfig Config,
+    GameRunMode RunMode,
     int MinPlanetSize,
     int MaxPlanetSize);

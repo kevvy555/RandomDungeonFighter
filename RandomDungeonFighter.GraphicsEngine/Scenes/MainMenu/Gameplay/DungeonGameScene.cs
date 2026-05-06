@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Arena;
 using Nez;
 using System;
 using System.Collections.Generic;
@@ -67,6 +68,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private readonly Action? _onOpenSaveGame;
     private readonly MultiplayerManager _multiplayer;
     private readonly CharacterService _characterService;
+    private readonly IRunEndPolicyResolver _runEndPolicyResolver = new RunEndPolicyResolver();
     private readonly MaterialColorLookup? _materialColors;
     private readonly MiningYieldService? _miningYield;
     private readonly IDefinitionStore? _definitionStore;
@@ -93,6 +95,7 @@ public sealed partial class DungeonGameScene : BaseScene
 
     private readonly GameSessionController _sessionController;
     private SegmentWorld _world;
+    private readonly IRunEndPolicy _runEndPolicy;
 
     private Texture2D? _doorTex;
     private Texture2D? _doorOpenTex;
@@ -195,7 +198,7 @@ public sealed partial class DungeonGameScene : BaseScene
     /// </summary>
     private SamplerState TileSamplerState => _renderState.Environment == ComponentRenderMode.FullGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null, ArenaConfig? arenaConfig = null, Action? onReturnToArenaSetup = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
@@ -248,6 +251,10 @@ public sealed partial class DungeonGameScene : BaseScene
 
         var session = GameSessionStore.Current
                    ?? throw new InvalidOperationException("No active dungeon session. Please start from the lobby.");
+        _runEndPolicy = _runEndPolicyResolver.Resolve(session.RunMode);
+        IsArenaMode = session.RunMode == GameRunMode.Arena;
+        _arenaConfig = arenaConfig;
+        _onReturnToArenaSetup = onReturnToArenaSetup;
 
         // Register dungeon scenarios with the monster service for boss death detection
         if (_monsterService is not null && session.DungeonScenarios.Count > 0)

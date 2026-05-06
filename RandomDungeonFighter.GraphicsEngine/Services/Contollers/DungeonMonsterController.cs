@@ -1,4 +1,3 @@
-using RandomDungeonFighter.CoreGameEngine.Arena;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
@@ -37,9 +36,6 @@ internal sealed class DungeonMonsterController
     private int _lastDepthLevel = -1;
     private int _lastDungeonIndex = -1;
 
-    /// <summary>Arena floor geometry created lazily on the first arena monster update.</summary>
-    internal VoxelGeometryState? ArenaGeometry { get; private set; }
-
     // ── Direct service references ─────────────────────────────────────────
 
     private readonly MonsterService? _monsterService;
@@ -68,7 +64,6 @@ internal sealed class DungeonMonsterController
     private readonly Action<MonsterInstance> _ensureMonsterSpriteLoaded;
     private readonly Action<float> _updateMonsterRenderer;
     private readonly Func<bool> _isArenaMode;
-    private readonly Func<ArenaConfig?> _getArenaConfig;
     private readonly Func<bool> _arenaInterceptDeath;
 
     internal DungeonMonsterController(
@@ -86,7 +81,6 @@ internal sealed class DungeonMonsterController
         Action<MonsterInstance> ensureMonsterSpriteLoaded,
         Action<float> updateMonsterRenderer,
         Func<bool> isArenaMode,
-        Func<ArenaConfig?> getArenaConfig,
         Func<bool> arenaInterceptDeath)
     {
         _monsterService = monsterService;
@@ -103,7 +97,6 @@ internal sealed class DungeonMonsterController
         _ensureMonsterSpriteLoaded = ensureMonsterSpriteLoaded;
         _updateMonsterRenderer = updateMonsterRenderer;
         _isArenaMode = isArenaMode;
-        _getArenaConfig = getArenaConfig;
         _arenaInterceptDeath = arenaInterceptDeath;
     }
 
@@ -116,13 +109,6 @@ internal sealed class DungeonMonsterController
     internal void Update(float deltaTime)
     {
         if (_monsterService is null) return;
-
-        if (_isArenaMode())
-        {
-            UpdateArena(deltaTime);
-            return;
-        }
-
         UpdateDungeon(deltaTime);
     }
 
@@ -249,7 +235,7 @@ internal sealed class DungeonMonsterController
             digState.Geometry, digState.Doors, digState);
 
         _applyMonsterAttacks(attackers, dungeonCtx);
-        _processMonsterMeleeRunners(dungeonCtx, null);
+        _processMonsterMeleeRunners(dungeonCtx, () => _arenaInterceptDeath());
 
         if (_tickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex))
             return;
@@ -258,61 +244,6 @@ internal sealed class DungeonMonsterController
 
         TickSwingTimers(deltaTime);
         TickFootstepSounds(depthLevel, currentDungeonIndex);
-    }
-
-    // ── Private: arena update ─────────────────────────────────────────────
-
-    private void UpdateArena(float deltaTime)
-    {
-        var arenaConfig = _getArenaConfig();
-        if (arenaConfig is null) return;
-
-        // Lazily build arena floor geometry
-        if (ArenaGeometry is null)
-        {
-            ArenaGeometry = new VoxelGeometryState();
-            var size = arenaConfig.RoomSize;
-            for (int y = 1; y < size - 1; y++)
-            for (int x = 1; x < size - 1; x++)
-                ArenaGeometry.SetDug(x, y, 0);
-        }
-
-        var playerAbsX = _world.Player.X;
-        var playerAbsY = _world.Player.Y;
-        const int depthLevel = 0;
-        const long absZ = 0;
-
-        // Ensure monster sprites are loaded
-        foreach (var m in _monsterService!.Monsters)
-            _ensureMonsterSpriteLoaded(m);
-
-        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
-        _world.EntityCollisionCallback = _monsterService.CreatePlayerCollisionResolver(
-            playerStrength, depthLevel, 0f, 0f,
-            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player),
-            getPlayerAngleRad: () => _sessionController.FacingAngle,
-            playerDungeonIndex: 0);
-
-        var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
-        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player);
-        var attackers = _monsterService.Update(
-            (float)playerAbsX, (float)playerAbsY, depthLevel,
-            deltaTime, ArenaGeometry, absZ,
-            playerHw, playerHd, _sessionController.FacingAngle,
-            playerStrength: playerStrength, playerDexterity: playerDex);
-
-        var arenaCtx = new PlayerContext(
-            (float)playerAbsX, (float)playerAbsY, 0,
-            0, 0, 0, 0, ArenaGeometry, doors: null, digState: null);
-
-        _applyMonsterAttacks(attackers, arenaCtx);
-        _processMonsterMeleeRunners(arenaCtx, () => _arenaInterceptDeath());
-
-        if (_tickPlayerBleed(deltaTime, (float)playerAbsX, (float)playerAbsY, depthLevel, currentDungeonIndex: 0))
-            return;
-
-        _updateMonsterRenderer(deltaTime);
-        TickSwingTimers(deltaTime);
     }
 
     // ── Private helpers ──────────────────────────────────────────────────

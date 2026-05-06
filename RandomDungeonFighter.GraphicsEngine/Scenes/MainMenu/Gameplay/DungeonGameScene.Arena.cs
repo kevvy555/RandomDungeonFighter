@@ -5,22 +5,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
-using RandomDungeonFighter.CoreGameEngine.Creatures;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Derived;
-using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Services;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Sound;
+using RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -41,21 +31,6 @@ public sealed partial class DungeonGameScene
     /// <summary>Combat logger capturing every hit for JSON export.</summary>
     private CombatLogger? _combatLogger;
 
-    /// <summary>Temp character created for the arena (not persisted).</summary>
-    private Character? _arenaCharacter;
-
-    /// <summary>Monsters created for the arena fight.</summary>
-    private List<MonsterInstance>? _arenaMonsters;
-
-    /// <summary>Character that was current before this arena session (restored when leaving to main menu).</summary>
-    private Character? _characterBeforeArenaSession;
-
-    /// <summary>True when the fight uses a roster character instead of a temporary arena fighter.</summary>
-    private bool _arenaUsesRosterCharacter;
-
-    /// <summary>Pre-arena <see cref="CharacterDto"/> when using a roster (for persistence without saving test loadout items).</summary>
-    private CharacterDto? _arenaRosterPreLoadoutDto;
-
     /// <summary>Action to return to the arena setup scene for reconfiguration.</summary>
     private Action? _onReturnToArenaSetup;
 
@@ -64,91 +39,7 @@ public sealed partial class DungeonGameScene
 
     /// <summary>The fight outcome string for the log.</summary>
     private string _arenaOutcome = string.Empty;
-
-    // ── Arena factory ───────────────────────────────────────────────
-
-    /// <summary>
-    /// Creates a <see cref="DungeonGameScene"/> configured for arena mode.
-    /// Builds the session, temp character, and monsters from the <paramref name="config"/>,
-    /// then sets everything up so the standard DungeonGameScene code runs without changes.
-    /// </summary>
-    public static DungeonGameScene CreateForArena(
-        ArenaConfig config,
-        CharacterService characterService,
-        IDefinitionStore definitionStore,
-        IDerivedStatsService? derivedStatsService,
-        GameSettings? audioSettings,
-        Action onReturnToSetup,
-        Action onBackToMenu,
-        Character? characterBeforeArenaSession)
-    {
-        var speciesStore = new SpeciesDefinitionStore();
-        InitialSpeciesData.SeedAll(speciesStore);
-        var equipService = new CoreGameEngine.Physical.Equipment.EquipService();
-        var factory = new CreatureFactory(speciesStore, definitionStore, characterService.ItemStorage, equipService, config.Seed);
-
-        Character arenaChar;
-        EntityId sessionCharacterId;
-        CharacterDto? rosterPreLoadoutDto = null;
-
-        if (config.PlayerRosterCharacterId is { } rosterId)
-        {
-            var current = characterService.GetCurrentCharacter();
-            if (current is null || current.Id != rosterId)
-                throw new InvalidOperationException("Roster arena requires current character to match PlayerRosterCharacterId before CreateForArena.");
-
-            sessionCharacterId = rosterId;
-            ArenaSessionBuilder.Build(config, sessionCharacterId);
-            arenaChar = current;
-            rosterPreLoadoutDto = arenaChar.ToDto();
-            factory.ApplyRosterPlayerArenaLoadout(arenaChar, config);
-        }
-        else
-        {
-            sessionCharacterId = EntityId.New();
-            ArenaSessionBuilder.Build(config, sessionCharacterId);
-            var playerBp = CreatureFactory.BuildArenaPlayerBlueprint(config);
-            arenaChar = factory.CreatePlayer(playerBp, sessionCharacterId, config.Seed);
-            characterService.SetCurrentCharacterLocal(arenaChar);
-        }
-
-        var (centerX, centerY) = ArenaSessionBuilder.GetRoomCenter(config.RoomSize);
-        var roomRadius = ArenaSessionBuilder.GetRoomRadius(config.RoomSize);
-        var monsters = factory.CreateArenaMonsters(config, centerX, centerY, roomRadius);
-
-        var usesRoster = config.PlayerRosterCharacterId.HasValue;
-
-        var wrappedBack = () =>
-        {
-            characterService.SetCurrentCharacterLocal(characterBeforeArenaSession);
-            onBackToMenu();
-        };
-        var wrappedSetup = () =>
-        {
-            if (!usesRoster)
-                characterService.SetCurrentCharacterLocal(characterBeforeArenaSession);
-            onReturnToSetup();
-        };
-
-        var scene = new DungeonGameScene(
-            characterService,
-            new CoreGameEngine.Networking.MultiplayerManager(),
-            wrappedBack,
-            definitionStore,
-            derivedStatsService,
-            audioSettings: audioSettings);
-
-        scene.IsArenaMode = true;
-        scene._arenaConfig = config;
-        scene._arenaCharacter = arenaChar;
-        scene._arenaMonsters = monsters;
-        scene._characterBeforeArenaSession = characterBeforeArenaSession;
-        scene._arenaUsesRosterCharacter = usesRoster;
-        scene._arenaRosterPreLoadoutDto = rosterPreLoadoutDto;
-        scene._onReturnToArenaSetup = wrappedSetup;
-
-        return scene;
-    }
+    private bool _persistArenaCharacterAfterResolution;
 
     // ── Arena lifecycle helpers ──────────────────────────────────────
 
@@ -160,17 +51,6 @@ public sealed partial class DungeonGameScene
     {
         if (!IsArenaMode || _arenaConfig is null)
             return;
-
-        // Inject pre-built monsters into the monster service
-        if (_monsterService is not null && _arenaMonsters is not null)
-        {
-            foreach (var monster in _arenaMonsters)
-            {
-                monster.EverActivated = true;
-                monster.Tier = SimulationTier.Full;
-            }
-            _monsterService.LoadMonsters(_arenaMonsters);
-        }
 
         // Start combat logger
         if (_combatPipeline is not null)
@@ -206,8 +86,7 @@ public sealed partial class DungeonGameScene
             {
                 if (!_arenaOverlayVisible)
                 {
-                    _arenaOutcome = "ABANDONED";
-                    ShowArenaOverlay();
+                    HandleRunEnd(RunEndTrigger.FightAbandoned);
                 }
             };
 
@@ -228,16 +107,15 @@ public sealed partial class DungeonGameScene
         var character = _characterService.GetCurrentCharacter();
         if (character is not null && (character.IsDead || character.Health <= 0f))
         {
-            _arenaOutcome = "DEFEAT";
-            ShowArenaOverlay();
+            HandleRunEnd(RunEndTrigger.PlayerDefeated);
             return;
         }
 
         // Check if all monsters are dead (0 monsters = solo test; no auto-victory)
-        if (_monsterService is not null && _arenaMonsters is not null && _arenaMonsters.Count > 0)
+        if (_monsterService is not null && _monsterService.Monsters.Count > 0)
         {
             bool allDead = true;
-            foreach (var monster in _arenaMonsters)
+            foreach (var monster in _monsterService.Monsters)
             {
                 if (monster.State != MonsterState.Dead && !monster.IsDead)
                 {
@@ -248,8 +126,7 @@ public sealed partial class DungeonGameScene
 
             if (allDead)
             {
-                _arenaOutcome = "VICTORY";
-                ShowArenaOverlay();
+                HandleRunEnd(RunEndTrigger.AllMonstersDefeated);
             }
         }
     }
@@ -259,10 +136,32 @@ public sealed partial class DungeonGameScene
     /// </summary>
     private bool ArenaInterceptDeath()
     {
-        if (!IsArenaMode) return false;
+        return HandleRunEnd(RunEndTrigger.PlayerDefeated);
+    }
 
-        _arenaOutcome = "DEFEAT";
-        ShowArenaOverlay();
+    private bool HandleRunEnd(RunEndTrigger trigger)
+    {
+        var decision = _runEndPolicy.Resolve(trigger);
+        if (!decision.InterceptDefaultFlow)
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(decision.OutcomeCode))
+            _arenaOutcome = decision.OutcomeCode;
+
+        if (decision.ShowArenaOverlay)
+        {
+            _persistArenaCharacterAfterResolution = decision.PersistCurrentCharacter;
+            ShowArenaOverlay();
+        }
+
+        if (decision.NavigateToGameOver)
+        {
+            if (decision.PersistCurrentCharacter)
+                _ = _characterService.SaveCurrentCharacterAsync();
+            _characterService.SetCurrentCharacterLocal(null);
+            Core.Scene = new GameOverScene(_backToDungeonGen);
+        }
+
         return true;
     }
 
@@ -295,8 +194,8 @@ public sealed partial class DungeonGameScene
             }
         }
 
-        if (_arenaUsesRosterCharacter && (_arenaOutcome == "VICTORY" || _arenaOutcome == "DEFEAT"))
-            Core.StartCoroutine(PersistRosterCharacterAfterArenaFightCoroutine());
+        if (_persistArenaCharacterAfterResolution)
+            Core.StartCoroutine(PersistArenaCharacterAfterFightCoroutine());
 
         // Build overlay UI
         if (_hud.HudStage is null) return;
@@ -340,10 +239,6 @@ public sealed partial class DungeonGameScene
             fightAgainBtn.OnClicked += _ =>
             {
                 // Advance seed if Increment mode
-                if (_arenaConfig is not null && _arenaConfig.SeedMode == ArenaSeedMode.Increment)
-                    _arenaConfig = _arenaConfig with { Seed = _arenaConfig.Seed + 1 };
-
-                // Relaunch — the wrapped callback restores character
                 _onReturnToArenaSetup?.Invoke();
             };
             buttonRow.Add(fightAgainBtn).SetMinWidth(250).SetPadRight(20);
@@ -369,35 +264,12 @@ public sealed partial class DungeonGameScene
         _hud.HudStage.AddElement(overlay);
     }
 
-    /// <summary>
-    /// Restores the original character and cleans up arena state.
-    /// </summary>
-    private void RestoreCharacterAndExit()
+    private IEnumerator PersistArenaCharacterAfterFightCoroutine()
     {
-        if (_characterBeforeArenaSession is not null)
-            _characterService.SetCurrentCharacterLocal(_characterBeforeArenaSession);
-
-        _combatLogger?.Stop();
-        _arenaOverlayVisible = false;
-    }
-
-    private IEnumerator PersistRosterCharacterAfterArenaFightCoroutine()
-    {
+        _persistArenaCharacterAfterResolution = false;
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
             yield break;
-
-        if (_arenaRosterPreLoadoutDto is { } preDto)
-        {
-            character = ArenaRosterPostFightMerge.RestoreSnapshotThenMergeCombatState(
-                preDto,
-                character,
-                _characterService.ItemStorage,
-                _definitionStore);
-            _characterService.SetCurrentCharacterLocal(character);
-        }
-
-        PostCombatRosterNormalization.Apply(character);
 
         var saveTask = _characterService.SaveCurrentCharacterAsync();
         while (!saveTask.IsCompleted)

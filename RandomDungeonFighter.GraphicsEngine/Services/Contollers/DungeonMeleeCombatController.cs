@@ -448,12 +448,15 @@ internal sealed class DungeonMeleeCombatController
 
     internal PlayerContext GetArenaContext()
     {
+        if (TryGetDungeonContext(out var ctx))
+            return ctx;
+
         var world = _getWorld();
         return new PlayerContext(
             (float)world.Player.X, (float)world.Player.Y, 0L,
             depthLevel: 0, dungeonIndex: 0,
             segOffsetX: 0, segOffsetY: 0,
-            _monsters.ArenaGeometry, doors: null, digState: null);
+            geometry: null, doors: null, digState: null);
     }
 
     // ── Private helpers ──────────────────────────────────────────────────

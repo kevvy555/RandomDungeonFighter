@@ -534,7 +534,7 @@ public sealed class GenerationController
     public GameStartRequest BuildGameStartRequest(EntityId characterId, int seed)
     {
         var config = BuildConfig(seed);
-        return new GameStartRequest(characterId, seed, config, MinPlanetSize, MaxPlanetSize);
+        return new GameStartRequest(characterId, seed, config, GameRunMode.Campaign, MinPlanetSize, MaxPlanetSize);
     }
 
     /// <summary>

@@ -29,6 +29,7 @@ public sealed class GameSession
     public EntityId CharacterId { get; }
 
     public SessionConfig Config { get; }
+    public GameRunMode RunMode { get; }
 
     public DensityMap Map { get; private set; }
 
@@ -130,6 +131,7 @@ public sealed class GameSession
     public GameSession(
         EntityId characterId,
         SessionConfig config,
+        GameRunMode runMode,
         DensityMap map,
         TileMap tileMap,
         TileLayer tileLayer,
@@ -145,6 +147,7 @@ public sealed class GameSession
     {
         CharacterId = characterId;
         Config = config;
+        RunMode = runMode;
         Map = map;
         TileMap = tileMap;
         TileLayer = tileLayer;

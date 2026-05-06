@@ -212,7 +212,6 @@ public sealed partial class DungeonGameScene
             ensureMonsterSpriteLoaded: m => _monsterRenderer?.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture),
             updateMonsterRenderer: dt => _monsterRenderer?.Update(dt, _monsterService?.Monsters),
             isArenaMode: () => IsArenaMode,
-            getArenaConfig: () => _arenaConfig,
             arenaInterceptDeath: () => ArenaInterceptDeath());
 
         _effects = new CreatureConditionEffectsController(

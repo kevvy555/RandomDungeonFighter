@@ -1,4 +1,4 @@
-﻿using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Providers;
@@ -57,8 +57,7 @@ public sealed class GameStartPipeline
         var content = LoadSpawnSegment(spatial, spawnAddress);
         SetPlayerSpawnPosition(content, config);
 
-        var session = AssembleSession(
-            request.CharacterId, config, content, spatial, digStates, allScenarios);
+        var session = AssembleSession(request.CharacterId, config, request.RunMode, content, spatial, digStates, allScenarios);
 
         return session;
     }
@@ -216,6 +215,7 @@ public sealed class GameStartPipeline
     private static GameSession AssembleSession(
         EntityId characterId,
         SessionConfig config,
+        GameRunMode runMode,
         SegmentContent content,
         SpatialManager spatial,
         Dictionary<Guid, CelestialBodyState> digStates,
@@ -224,6 +224,7 @@ public sealed class GameStartPipeline
         var session = new GameSession(
             characterId,
             config,
+            runMode,
             content.Map,
             content.TileMap,
             content.TileLayer,

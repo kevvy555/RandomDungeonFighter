@@ -16,6 +16,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System.Threading.Tasks;
@@ -32,7 +33,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Arena;
 /// </summary>
 public sealed class ArenaSetupScene : BaseScene
 {
-    private readonly Action<ArenaConfig> _onFight;
+    private readonly Action<GameStartRequest, ArenaConfig> _onFight;
     private readonly Action _onCancel;
     private readonly IDefinitionStore _definitionStore;
     private readonly IDerivedStatsService _derivedStatsService;
@@ -114,7 +115,7 @@ public sealed class ArenaSetupScene : BaseScene
     }
 
     public ArenaSetupScene(
-        Action<ArenaConfig> onFight,
+        Action<GameStartRequest, ArenaConfig> onFight,
         Action onCancel,
         IDefinitionStore definitionStore,
         IDerivedStatsService derivedStatsService,
@@ -755,6 +756,12 @@ public sealed class ArenaSetupScene : BaseScene
                 rosterId = _rosterDropdownEntries[idx].Id;
         }
 
+        if (rosterId is null)
+        {
+            Debug.Error("Arena launch requires a selected roster character.");
+            return;
+        }
+
         var config = new ArenaConfig(
             Seed: _seed,
             SeedMode: _seedMode,
@@ -769,14 +776,95 @@ public sealed class ArenaSetupScene : BaseScene
             MonsterDexterity: _monsterDexterity,
             MonsterMaxBloodVolume: _monsterMaxBloodVolume,
             MonsterStaminaMax: _monsterStaminaMax,
-            MonsterHealthRegen: _monsterHealthRegen,
             MonsterWeaponMode: _monsterWeaponMode,
             MonsterWeaponArchetype: _monsterWeaponArchetype,
             MonsterWeaponMaterial: _monsterWeaponMaterial,
             MonsterArmour: BuildMonsterArmourConfig()
         );
+        var request = new GameStartRequest(
+            CharacterId: rosterId.Value,
+            SessionSeed: _seed,
+            Config: BuildArenaSessionConfig(_seed, _roomSize, _monsterCount),
+            RunMode: GameRunMode.Arena,
+            MinPlanetSize: 2,
+            MaxPlanetSize: 4);
 
-        _onFight(config);
+        _onFight(request, config);
+    }
+
+    private static SessionConfig BuildArenaSessionConfig(int seed, int roomSize, int monsterCount)
+    {
+        var monsterBaseBudget = monsterCount == 0 ? 0 : 100000;
+        return new SessionConfig(
+            SegmentSizeTiles: SegmentSize.AtIndex(3),
+            Seed: seed,
+            PlayerSpeedTilesPerSecond: 5f,
+            RoomCount: 1,
+            MinRoomCount: 1,
+            MinRoomSize: roomSize,
+            MaxRoomSize: roomSize,
+            MinRoomSpacing: 10,
+            MaxRoomSpacing: 100,
+            EnableCircles: false,
+            EnableSquares: true,
+            EnableRectangles: false,
+            EnablePolygons: false,
+            MinPassageWidth: 2,
+            MaxPassageWidth: 6,
+            MinCorridorLength: 10,
+            MaxCorridorLength: 10,
+            MinCorridorWidth: 1,
+            MaxCorridorWidth: 1,
+            JunctionRoomChancePercent: 0,
+            CrossJunctionPercent: 0,
+            TJunctionPercent: 0,
+            RightTurnPercent: 0,
+            LeftTurnPercent: 0,
+            DeadEndPercent: 100,
+            MinDoorsPerCorridor: 0,
+            MaxDoorsPerCorridor: 0,
+            MinDoorsPerRoom: 1,
+            MaxDoorsPerRoom: 4,
+            MinDoorWidth: 1,
+            MaxDoorWidth: 1,
+            MinimumDoorSpacing: 3,
+            LockedDoorPercent: 15,
+            DoorSwingMode: 2,
+            MinPolygonVertices: 5,
+            MaxPolygonVertices: 12,
+            MinimumStructureSpacing: 2,
+            MaxPlacementAttempts: 20,
+            DungeonSeed: 1680518671,
+            MinLevelSpacing: 1,
+            MaxLevelSpacing: 3,
+            MinLevel: -224,
+            MaxLevel: 288,
+            MinSegments: 1,
+            MaxSegments: 729,
+            AllSegments: true,
+            RandomSegments: false,
+            MinDungeonCount: 1,
+            MaxDungeonCount: 1,
+            MinDungeonLevels: 1,
+            MaxDungeonLevels: 1,
+            StairChancePercent: 15,
+            MonsterBaseBudget: monsterBaseBudget,
+            MaxMonstersPerRoom: monsterCount,
+            MaxMonstersPerCorridor: 0,
+            MonsterMaxPerLevel: monsterCount,
+            MinLevelCount: 1,
+            MaxLevelCount: 1,
+            MinDungeonWidth: 1,
+            MaxDungeonWidth: 1,
+            MinDungeonLength: 1,
+            MaxDungeonLength: 1,
+            MinDungeonHeight: 1,
+            MaxDungeonHeight: 1,
+            MaxDungeonSegments: 1,
+            GalaxyName: "Default Galaxy",
+            SolarSystemName: "Default System",
+            CelestialBodyName: "Dungeon Planet",
+            DungeonName: "Arena");
     }
 
     private CreatureBlueprint BuildPlayerCreatureBlueprint() =>
