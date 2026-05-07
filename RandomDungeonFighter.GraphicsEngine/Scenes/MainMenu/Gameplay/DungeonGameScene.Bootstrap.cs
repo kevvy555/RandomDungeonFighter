@@ -197,7 +197,7 @@ public sealed partial class DungeonGameScene
             _characterService,
             _definitionStore,
             _soundService,
-            _world,
+            getWorld: () => _sessionController.World,
             getActiveDungeonIndex: () => _activeDungeonIndex,
             onDungeonActivating: (newIdx, scenario) =>
             {
@@ -266,8 +266,7 @@ public sealed partial class DungeonGameScene
             _renderState,
             _hud,
             _combatPipeline,
-            getWorld: () => _world,
-            getIsArenaMode: () => IsArenaMode);
+            getWorld: () => _world);
 
         if (_combatPipeline is not null)
             _combatPipeline.CombatService.CombatResolved += _combatController.OnCombatResolved;

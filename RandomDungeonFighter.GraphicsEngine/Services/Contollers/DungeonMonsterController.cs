@@ -43,7 +43,7 @@ internal sealed class DungeonMonsterController
     private readonly CharacterService _characterService;
     private readonly IDefinitionStore? _definitionStore;
     private readonly SoundService? _soundService;
-    private readonly SegmentWorld _world;
+    private readonly Func<SegmentWorld> _getWorld;
 
     // ── Dungeon-activation state (shared with scene) ──────────────────────
 
@@ -72,7 +72,7 @@ internal sealed class DungeonMonsterController
         CharacterService characterService,
         IDefinitionStore? definitionStore,
         SoundService? soundService,
-        SegmentWorld world,
+        Func<SegmentWorld> getWorld,
         Func<int> getActiveDungeonIndex,
         Action<int, DungeonScenario?> onDungeonActivating,
         Action<IList<MonsterInstance>, PlayerContext> applyMonsterAttacks,
@@ -88,7 +88,7 @@ internal sealed class DungeonMonsterController
         _characterService = characterService;
         _definitionStore = definitionStore;
         _soundService = soundService;
-        _world = world;
+        _getWorld = getWorld;
         _getActiveDungeonIndex = getActiveDungeonIndex;
         _onDungeonActivating = onDungeonActivating;
         _applyMonsterAttacks = applyMonsterAttacks;
@@ -116,17 +116,33 @@ internal sealed class DungeonMonsterController
 
     private void UpdateDungeon(float deltaTime)
     {
+        var world = _getWorld();
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = seg.SegX * segSize + world.Player.X;
+        var playerAbsY = seg.SegY * segSize + world.Player.Y;
+        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
+
+        // Always keep player collision resolver wired, even if dungeon layout isn't ready.
+        // Arena flows can run with partial/no dig-state, but still need player<->monster push.
+        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
+        var segOffsetX = (float)(seg.SegX * segSize);
+        var segOffsetY = (float)(seg.SegY * segSize);
+        var fallbackDepthLevel = 0;
+        var fallbackDungeonIndex = 0;
+        var fallbackDoors = _sessionController.CurrentDigState?.Doors.AllDoors;
+        world.EntityCollisionCallback = _monsterService!.CreatePlayerCollisionResolver(
+            playerStrength, fallbackDepthLevel, segOffsetX, segOffsetY,
+            fallbackDoors, playerAbsZ,
+            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(world.Player),
+            getPlayerAngleRad: () => _sessionController.FacingAngle,
+            playerDungeonIndex: fallbackDungeonIndex);
+
         var digState = _sessionController.CurrentDigState;
         if (digState is null) return;
 
         var layout = digState.DungeonLayout;
         if (layout is null) return;
-
-        var seg = _world.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var playerAbsX = seg.SegX * segSize + _world.Player.X;
-        var playerAbsY = seg.SegY * segSize + _world.Player.Y;
-        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
 
         var levelInfo = layout.ResolveLevelInfo(playerAbsZ);
         if (levelInfo is null) return;
@@ -144,14 +160,11 @@ internal sealed class DungeonMonsterController
         }
 
         // Wire entity collision callback for player–monster, player–corpse, player–door-panel
-        var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
-        var segOffsetX = (float)(seg.SegX * segSize);
-        var segOffsetY = (float)(seg.SegY * segSize);
         var doorInstances = digState.Doors.AllDoors;
-        _world.EntityCollisionCallback = _monsterService!.CreatePlayerCollisionResolver(
+        world.EntityCollisionCallback = _monsterService!.CreatePlayerCollisionResolver(
             playerStrength, depthLevel, segOffsetX, segOffsetY,
             doorInstances, playerAbsZ,
-            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player),
+            getPlayerTileHalfExtents: () => TorsoCollisionBounds.GetHalfExtentsOrFallback(world.Player),
             getPlayerAngleRad: () => _sessionController.FacingAngle,
             playerDungeonIndex: currentDungeonIndex);
 
@@ -219,7 +232,7 @@ internal sealed class DungeonMonsterController
         }
 
         var playerDex = _characterService.GetCurrentCharacter()?.Dexterity ?? 10.0;
-        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(_world.Player);
+        var (playerHw, playerHd) = TorsoCollisionBounds.GetHalfExtentsOrFallback(world.Player);
         var attackers = _monsterService.Update(
             (float)playerAbsX, (float)playerAbsY, depthLevel,
             deltaTime, digState.Geometry, playerAbsZ,

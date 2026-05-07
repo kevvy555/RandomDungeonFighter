@@ -45,7 +45,6 @@ internal sealed class DungeonMeleeCombatController
     private readonly DungeonHudController _hud;
     private readonly DungeonCombatPipeline? _combatPipeline;
     private readonly Func<SegmentWorld> _getWorld;
-    private readonly Func<bool> _getIsArenaMode;
 
     private const float PlayerMeleeBaseRecoverySeconds = 0.35f;
 
@@ -64,8 +63,7 @@ internal sealed class DungeonMeleeCombatController
         ComponentRenderState renderState,
         DungeonHudController hud,
         DungeonCombatPipeline? combatPipeline,
-        Func<SegmentWorld> getWorld,
-        Func<bool> getIsArenaMode)
+        Func<SegmentWorld> getWorld)
     {
         _characterService = characterService;
         _sessionController = sessionController;
@@ -82,7 +80,6 @@ internal sealed class DungeonMeleeCombatController
         _hud = hud;
         _combatPipeline = combatPipeline;
         _getWorld = getWorld;
-        _getIsArenaMode = getIsArenaMode;
     }
 
     // ── Late-initialized (set after content load) ────────────────────────
@@ -152,10 +149,8 @@ internal sealed class DungeonMeleeCombatController
         if (character is null || !character.IsActive)
             return;
 
-        if (_getIsArenaMode())
-            _creatureMeleeCombat.RefreshPlayerMeleeHitboxDebugPreview(BuildPlayerMeleeDebugRequest(character, GetArenaContext()));
-        else if (TryGetDungeonContext(out var dungeonCtx))
-            _creatureMeleeCombat.RefreshPlayerMeleeHitboxDebugPreview(BuildPlayerMeleeDebugRequest(character, dungeonCtx));
+        _creatureMeleeCombat.RefreshPlayerMeleeHitboxDebugPreview(
+            BuildPlayerMeleeDebugRequest(character, GetArenaContext()));
     }
 
     internal void TickCombatServices()
@@ -277,25 +272,9 @@ internal sealed class DungeonMeleeCombatController
             / MathF.Max(atkSpd, 0.1f);
 
         float startFacing = _sessionController.FacingAngle;
-        float startAbsX;
-        float startAbsY;
-        if (_getIsArenaMode())
-        {
-            var w = _getWorld();
-            startAbsX = (float)w.Player.X;
-            startAbsY = (float)w.Player.Y;
-        }
-        else if (TryGetDungeonContext(out var dctx))
-        {
-            startAbsX = dctx.PlayerAbsX;
-            startAbsY = dctx.PlayerAbsY;
-        }
-        else
-        {
-            var w = _getWorld();
-            startAbsX = (float)w.Player.X;
-            startAbsY = (float)w.Player.Y;
-        }
+        var swingCtx = GetArenaContext();
+        var startAbsX = swingCtx.PlayerAbsX;
+        var startAbsY = swingCtx.PlayerAbsY;
 
         _attack.AttackRunner = new AttackMotionRunner(
             AttackMotionScripts.Get(_attack.SelectedAttackId),
@@ -308,31 +287,14 @@ internal sealed class DungeonMeleeCombatController
         _attack.SwingAnim.Activate(swingVis, _attack.SelectedAttackId);
         PlayerLimbRenderer?.PlaySwing(_attack.SelectedAttackId);
 
-        if (_getIsArenaMode())
-            TryPlayerAttackCorpseCore(damage, GetArenaContext());
-        else if (TryGetDungeonContext(out var dungeonCtx))
-            TryPlayerAttackCorpseCore(damage, dungeonCtx);
-        else
-            TryPlayerAttackCorpseCore(damage, GetArenaContext());
+        TryPlayerAttackCorpseCore(damage, GetArenaContext());
     }
 
-    internal bool TryPlayerAttackMonster(double damage)
-    {
-        if (_getIsArenaMode())
-            return TryPlayerAttackMonsterCore(damage, GetArenaContext());
+    internal bool TryPlayerAttackMonster(double damage) =>
+        TryPlayerAttackMonsterCore(damage, GetArenaContext());
 
-        if (!TryGetDungeonContext(out var ctx)) return false;
-        return TryPlayerAttackMonsterCore(damage, ctx);
-    }
-
-    internal bool TryPlayerAttackCorpse(double damage)
-    {
-        if (_getIsArenaMode())
-            return TryPlayerAttackCorpseCore(damage, GetArenaContext());
-
-        if (!TryGetDungeonContext(out var ctx)) return false;
-        return TryPlayerAttackCorpseCore(damage, ctx);
-    }
+    internal bool TryPlayerAttackCorpse(double damage) =>
+        TryPlayerAttackCorpseCore(damage, GetArenaContext());
 
     internal void RecalculatePlayerGrip()
     {
@@ -452,23 +414,20 @@ internal sealed class DungeonMeleeCombatController
             return ctx;
 
         var world = _getWorld();
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var ox = seg.SegX * segSize;
+        var oy = seg.SegY * segSize;
         return new PlayerContext(
-            (float)world.Player.X, (float)world.Player.Y, 0L,
+            (float)(ox + world.Player.X), (float)(oy + world.Player.Y), 0L,
             depthLevel: 0, dungeonIndex: 0,
-            segOffsetX: 0, segOffsetY: 0,
+            segOffsetX: ox, segOffsetY: oy,
             geometry: null, doors: null, digState: null);
     }
 
     // ── Private helpers ──────────────────────────────────────────────────
 
-    private PlayerContext GetPlayerCombatContextResolved()
-    {
-        if (_getIsArenaMode())
-            return GetArenaContext();
-        if (TryGetDungeonContext(out var ctx))
-            return ctx;
-        return GetArenaContext();
-    }
+    private PlayerContext GetPlayerCombatContextResolved() => GetArenaContext();
 
     private PlayerMeleeAttackRequest BuildPlayerMeleeCombatRequest(Character character, in PlayerContext ctx)
     {
@@ -549,7 +508,9 @@ internal sealed class DungeonMeleeCombatController
     private void ApplyPlayerWorldPositionFromAbsolute(float absX, float absY)
     {
         var world = _getWorld();
-        if (_getIsArenaMode() || _sessionController.CurrentDigState?.DungeonLayout is null)
+        // Keep segment-local player coords whenever we have dungeon layout so movement,
+        // EntityCollisionResolver (segOffset + local), and monster absolute coords stay aligned.
+        if (_sessionController.CurrentDigState?.DungeonLayout is null)
         {
             world.Player.X = absX;
             world.Player.Y = absY;
