@@ -42,6 +42,8 @@ internal sealed class DungeonInteractionController
     private readonly Func<(int X, int Y)?> _getHoverTile;
     private readonly Action<int> _setSurfaceInfoDungeonIndex;
     private readonly Action _processFreeRoamPlayerMelee;
+    private readonly Func<bool> _isMiningSwingSelected;
+    private readonly Action<MouseState, bool, (int X, int Y)?> _processDungeonCombatHold;
     private readonly Func<bool> _getIsArenaMode;
     private readonly Func<bool> _getArenaParticleProbeEnabled;
     private readonly Action<int, int> _spawnArenaParticleProbe;
@@ -55,6 +57,8 @@ internal sealed class DungeonInteractionController
         Func<(int X, int Y)?> getHoverTile,
         Action<int> setSurfaceInfoDungeonIndex,
         Action processFreeRoamPlayerMelee,
+        Func<bool> isMiningSwingSelected,
+        Action<MouseState, bool, (int X, int Y)?> processDungeonCombatHold,
         Func<bool> getIsArenaMode,
         Func<bool> getArenaParticleProbeEnabled,
         Action<int, int> spawnArenaParticleProbe,
@@ -67,6 +71,8 @@ internal sealed class DungeonInteractionController
         _getHoverTile = getHoverTile;
         _setSurfaceInfoDungeonIndex = setSurfaceInfoDungeonIndex;
         _processFreeRoamPlayerMelee = processFreeRoamPlayerMelee;
+        _isMiningSwingSelected = isMiningSwingSelected;
+        _processDungeonCombatHold = processDungeonCombatHold;
         _getIsArenaMode = getIsArenaMode;
         _getArenaParticleProbeEnabled = getArenaParticleProbeEnabled;
         _spawnArenaParticleProbe = spawnArenaParticleProbe;
@@ -112,7 +118,10 @@ internal sealed class DungeonInteractionController
                 }
             }
 
-            MiningHandler?.ProcessDigSwing(mouse, underground: true, hoverTile);
+            if (_isMiningSwingSelected())
+                MiningHandler?.ProcessDigSwing(mouse, underground: true, hoverTile);
+            else
+                _processDungeonCombatHold(mouse, true, hoverTile);
         }
         else if (!popupOpen && _sessionController.IsSurfaceMode)
         {
@@ -134,7 +143,10 @@ internal sealed class DungeonInteractionController
                 }
             }
 
-            MiningHandler?.ProcessDigSwing(mouse, underground: false, hoverTile);
+            if (_isMiningSwingSelected())
+                MiningHandler?.ProcessDigSwing(mouse, underground: false, hoverTile);
+            else
+                _processDungeonCombatHold(mouse, false, hoverTile);
         }
         else if (!popupOpen
                  && mouse.LeftButton == ButtonState.Pressed

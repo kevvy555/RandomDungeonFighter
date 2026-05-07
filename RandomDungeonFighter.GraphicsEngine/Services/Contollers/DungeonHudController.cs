@@ -44,6 +44,9 @@ internal sealed class DungeonHudController
     internal const float CompletionOverlayDuration = 5f;
     internal const float CompletionFadeStart = 2f;
 
+    /// <summary>Bottom padding (px) for the underground objectives panel from the screen edge.</summary>
+    public const float ObjectivesPanelBottomPaddingPx = 24f;
+
     // ── Injected stable services ───────────────────────────────────────────
     private readonly CharacterService _characterService;
     private readonly GameSessionController _sessionController;
@@ -354,7 +357,7 @@ internal sealed class DungeonHudController
             // Objectives panel (underground only — one row per entered dungeon)
             _objectivesPanel = _hudStage.AddElement(new Table());
             _objectivesPanel.SetFillParent(true);
-            _objectivesPanel.Top().Center().Pad(20);
+            _objectivesPanel.Bottom().Center().PadBottom(ObjectivesPanelBottomPaddingPx);
             _objectivesPanel.SetTouchable(Touchable.ChildrenOnly);
 
             var objPanel = new Table();
@@ -528,6 +531,7 @@ internal sealed class DungeonHudController
         AddStatusRow(_debugStatusPanel, "Segment", out _segmentValue, Color.LightBlue);
         AddStatusRow(_debugStatusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
         AddStatusHeader(_debugStatusPanel, "Controls");
+        AddStatusInfo(_debugStatusPanel, "D5 - Cycle swing (mining/combat)");
         AddStatusInfo(_debugStatusPanel, "Click to dig/attack");
         AddStatusInfo(_debugStatusPanel, "R/F - Move up/down");
         AddStatusInfo(_debugStatusPanel, "F (surface) - Enter hole");

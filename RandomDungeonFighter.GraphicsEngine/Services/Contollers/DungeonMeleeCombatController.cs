@@ -1,16 +1,18 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Nez;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
+using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
-using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -26,7 +28,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 /// <summary>
 /// Owns all melee combat logic: attack motion, hit resolution, context resolution,
 /// monster melee runners, debug hitbox overlay, animation event routing,
-/// swing-type cycling, and death timer ticking.
+/// player swing selection (mining vs combat), and death timer ticking.
 /// </summary>
 internal sealed class DungeonMeleeCombatController
 {
@@ -45,6 +47,7 @@ internal sealed class DungeonMeleeCombatController
     private readonly DungeonHudController _hud;
     private readonly DungeonCombatPipeline? _combatPipeline;
     private readonly Func<SegmentWorld> _getWorld;
+    private readonly Func<double, bool> _tryAttackHoveredDoor;
 
     private const float PlayerMeleeBaseRecoverySeconds = 0.35f;
 
@@ -63,7 +66,8 @@ internal sealed class DungeonMeleeCombatController
         ComponentRenderState renderState,
         DungeonHudController hud,
         DungeonCombatPipeline? combatPipeline,
-        Func<SegmentWorld> getWorld)
+        Func<SegmentWorld> getWorld,
+        Func<double, bool> tryAttackHoveredDoor)
     {
         _characterService = characterService;
         _sessionController = sessionController;
@@ -80,6 +84,7 @@ internal sealed class DungeonMeleeCombatController
         _hud = hud;
         _combatPipeline = combatPipeline;
         _getWorld = getWorld;
+        _tryAttackHoveredDoor = tryAttackHoveredDoor;
     }
 
     // ── Late-initialized (set after content load) ────────────────────────
@@ -139,7 +144,7 @@ internal sealed class DungeonMeleeCombatController
             return;
         }
 
-        if (!_attack.SwingAnim.IsActive)
+        if (!_attack.SwingAnim.IsActive || !PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
         {
             _creatureMeleeCombat.ClearMeleeHitboxDebugSnapshot();
             return;
@@ -185,16 +190,31 @@ internal sealed class DungeonMeleeCombatController
         }
     }
 
-    internal void TryCyclePlayerSwingType(int scrollDelta, bool popupOpen)
+    internal void CyclePlayerSwingForward(bool popupOpen)
     {
-        if (popupOpen || scrollDelta == 0 || _hud.IsMouseOverHud())
-            return;
-        if (_sessionController.IsUndergroundMode || _sessionController.IsSurfaceMode)
+        if (popupOpen || _hud.IsMouseOverHud())
             return;
 
-        _attack.SelectedAttackId = scrollDelta > 0
-            ? CycleAttackIdForward(_attack.SelectedAttackId)
-            : CycleAttackIdBackward(_attack.SelectedAttackId);
+        _attack.SelectedSwing = PlayerSwingCatalog.GetNext(_attack.SelectedSwing);
+    }
+
+    /// <summary>
+    /// Hold-to-repeat combat swings underground/surface (mirrors mining cadence). Monsters resolve via motion phases; corpses and doors at swing start.
+    /// </summary>
+    internal void ProcessDungeonCombatHold(MouseState mouse, bool underground, (int X, int Y)? hoverTile)
+    {
+        if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
+            return;
+        if (mouse.LeftButton != ButtonState.Pressed)
+            return;
+
+        TryBeginCombatSwingCore(applyLegacyTileAttack: false, strikeHoveredDoorUnderground: underground);
+    }
+
+    /// <summary>Limb-only feedback after a successful mining orchestrator swing (no combat motion runner).</summary>
+    internal void PlayMiningLimbSwingVisual()
+    {
+        PlayerLimbRenderer?.PlaySwing(AttackId.Forward);
     }
 
     // ── Animation event handlers ─────────────────────────────────────────
@@ -245,49 +265,7 @@ internal sealed class DungeonMeleeCombatController
 
     internal void ProcessFreeRoamPlayerMelee()
     {
-        if (_attack.RecoveryRemaining > 0f)
-            return;
-        if (!_sessionController.TryConsumeStaminaForPlayerMelee())
-        {
-            _floatingTextMgr.Spawn("Too exhausted!",
-                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
-            return;
-        }
-
-        var character = _characterService.GetCurrentCharacter();
-        var damage = (float)(character?.BaseDamage ?? 10f);
-        var atkSpd = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
-        _attack.RecoveryRemaining = PlayerMeleeBaseRecoverySeconds / MathF.Max(atkSpd, 0.1f);
-
-        _soundService?.Play(GameSoundId.PlayerSwing);
-
-        if (_rendering.HoverTile is { } target)
-            _sessionController.TryAttackAt(target.X, target.Y, damage);
-        else
-            _sessionController.TryAttack(damage);
-
-        var hands = Math.Max(1, PlayerLimbRenderer?.ParticipatingHandSideIndexes.Count ?? 1);
-        var dualExtra = hands > 1;
-        var swingVis = SwingMotionDuration.ComputeTotalSeconds(_attack.SelectedAttackId, hands, dualExtra)
-            / MathF.Max(atkSpd, 0.1f);
-
-        float startFacing = _sessionController.FacingAngle;
-        var swingCtx = GetArenaContext();
-        var startAbsX = swingCtx.PlayerAbsX;
-        var startAbsY = swingCtx.PlayerAbsY;
-
-        _attack.AttackRunner = new AttackMotionRunner(
-            AttackMotionScripts.Get(_attack.SelectedAttackId),
-            swingVis,
-            startFacing,
-            startAbsX,
-            startAbsY);
-        _attack.MotionSample = _attack.AttackRunner.Tick(0f);
-
-        _attack.SwingAnim.Activate(swingVis, _attack.SelectedAttackId);
-        PlayerLimbRenderer?.PlaySwing(_attack.SelectedAttackId);
-
-        TryPlayerAttackCorpseCore(damage, GetArenaContext());
+        TryBeginCombatSwingCore(applyLegacyTileAttack: true, strikeHoveredDoorUnderground: false);
     }
 
     internal bool TryPlayerAttackMonster(double damage) =>
@@ -450,7 +428,8 @@ internal sealed class DungeonMeleeCombatController
             weaponOy = gy;
         }
 
-        var script = AttackMotionScripts.Get(_attack.SelectedAttackId);
+        var combatAttackId = PlayerSwingCatalog.GetCombatAttackIdOrDefault(_attack.SelectedSwing);
+        var script = AttackMotionScripts.Get(combatAttackId);
         AttackMotionPhase phase;
         float facing;
         float originAbsX;
@@ -615,19 +594,62 @@ internal sealed class DungeonMeleeCombatController
         Func<bool>? onDeathIntercepted) =>
         _combatPresentation.ApplyMonsterMeleeStrikeFeedback(meleeResult, attacker, ctx, onDeathIntercepted);
 
-    private static AttackId CycleAttackIdForward(AttackId current) =>
-        current switch
+    /// <summary>
+    /// Starts a combat swing (motion runner + presentation). Returns <c>false</c> if mining mode, busy, or stamina blocked.
+    /// </summary>
+    private bool TryBeginCombatSwingCore(bool applyLegacyTileAttack, bool strikeHoveredDoorUnderground)
+    {
+        if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
+            return false;
+        if (_attack.AttackRunner is not null)
+            return false;
+        if (_attack.RecoveryRemaining > 0f)
+            return false;
+        if (!_sessionController.TryConsumeStaminaForPlayerMelee())
         {
-            AttackId.Forward => AttackId.Side,
-            AttackId.Side => AttackId.Whirl,
-            _ => AttackId.Forward
-        };
+            _floatingTextMgr.Spawn("Too exhausted!",
+                new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
+            return false;
+        }
 
-    private static AttackId CycleAttackIdBackward(AttackId current) =>
-        current switch
+        var character = _characterService.GetCurrentCharacter();
+        var damage = (float)(character?.BaseDamage ?? 10f);
+        var atkSpd = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
+        _attack.RecoveryRemaining = PlayerMeleeBaseRecoverySeconds / MathF.Max(atkSpd, 0.1f);
+
+        _soundService?.Play(GameSoundId.PlayerSwing);
+
+        if (applyLegacyTileAttack)
         {
-            AttackId.Forward => AttackId.Whirl,
-            AttackId.Side => AttackId.Forward,
-            _ => AttackId.Side
-        };
+            if (_rendering.HoverTile is { } target)
+                _sessionController.TryAttackAt(target.X, target.Y, damage);
+            else
+                _sessionController.TryAttack(damage);
+        }
+
+        var attackId = PlayerSwingCatalog.GetCombatAttackIdOrDefault(_attack.SelectedSwing);
+        var hands = Math.Max(1, PlayerLimbRenderer?.ParticipatingHandSideIndexes.Count ?? 1);
+        var dualExtra = hands > 1;
+        var swingVis = SwingMotionDuration.ComputeTotalSeconds(attackId, hands, dualExtra)
+            / MathF.Max(atkSpd, 0.1f);
+
+        var swingCtx = GetArenaContext();
+        _attack.AttackRunner = new AttackMotionRunner(
+            AttackMotionScripts.Get(attackId),
+            swingVis,
+            _sessionController.FacingAngle,
+            swingCtx.PlayerAbsX,
+            swingCtx.PlayerAbsY);
+        _attack.MotionSample = _attack.AttackRunner.Tick(0f);
+
+        _attack.SwingAnim.Activate(swingVis, attackId);
+        PlayerLimbRenderer?.PlaySwing(attackId);
+
+        var dmg = (double)damage;
+        TryPlayerAttackCorpseCore(dmg, swingCtx);
+        if (strikeHoveredDoorUnderground)
+            _tryAttackHoveredDoor(dmg);
+
+        return true;
+    }
 }

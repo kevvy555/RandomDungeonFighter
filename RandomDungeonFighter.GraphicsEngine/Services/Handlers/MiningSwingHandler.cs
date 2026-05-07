@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Input;
 using Nez;
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -51,9 +52,7 @@ internal sealed class MiningSwingHandler
 
     // ── Callbacks into scene ────────────────────────────────────────────────
     private readonly Func<bool> _isMouseOverHud;
-    private readonly Func<double, bool> _tryAttackMonster;
-    private readonly Func<double, bool> _tryAttackCorpse;
-    private readonly Func<double, bool> _tryAttackDoor;
+    private readonly Action? _onMiningLimbSwingVisual;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
@@ -72,9 +71,7 @@ internal sealed class MiningSwingHandler
         List<DroppedPart> droppedParts,
         SoundService? soundService,
         Func<bool> isMouseOverHud,
-        Func<double, bool> tryAttackMonster,
-        Func<double, bool> tryAttackCorpse,
-        Func<double, bool> tryAttackDoor,
+        Action? onMiningLimbSwingVisual,
         Action invalidateWeaponCache)
     {
         _miningYield = miningYield;
@@ -88,9 +85,7 @@ internal sealed class MiningSwingHandler
         _droppedParts = droppedParts;
         _soundService = soundService;
         _isMouseOverHud = isMouseOverHud;
-        _tryAttackMonster = tryAttackMonster;
-        _tryAttackCorpse = tryAttackCorpse;
-        _tryAttackDoor = tryAttackDoor;
+        _onMiningLimbSwingVisual = onMiningLimbSwingVisual;
         _invalidateWeaponCache = invalidateWeaponCache;
     }
 
@@ -132,16 +127,8 @@ internal sealed class MiningSwingHandler
                             _sessionController.DrainStaminaForMining(swingCtx.Interval);
                         }
 
-                        var swingDmg = effectiveDmg > 0 ? effectiveDmg : swingCtx.FallbackDamage;
-                        var hitMonster = _tryAttackMonster(swingDmg);
-                        var hitCorpse = _tryAttackCorpse(swingDmg);
-
-                        if (underground)
-                        {
-                            var hitDoor = _tryAttackDoor(swingDmg);
-                            if (!hitMonster && !hitCorpse && !hitDoor && effectiveDmg <= 0)
-                                _soundService?.Play(GameSoundId.WeaponMiss);
-                        }
+                        if (effectiveDmg <= 0)
+                            _soundService?.Play(GameSoundId.WeaponMiss);
                     }
                 }
             }
@@ -339,7 +326,8 @@ internal sealed class MiningSwingHandler
         }
 
         var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
-        _swingAnim.Activate(vis);
+        _swingAnim.Activate(vis, AttackId.Forward);
+        _onMiningLimbSwingVisual?.Invoke();
 
         if (swingResult.WeaponBroken)
         {

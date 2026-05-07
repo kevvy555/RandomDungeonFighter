@@ -31,4 +31,10 @@ public sealed class DungeonHudControllerTest
             DungeonHudController.CompletionFadeStart,
             Is.LessThan(DungeonHudController.CompletionOverlayDuration));
     }
+
+    [Test]
+    public void Objectives_panel_bottom_padding_is_positive()
+    {
+        Assert.That(DungeonHudController.ObjectivesPanelBottomPaddingPx, Is.GreaterThan(0f));
+    }
 }

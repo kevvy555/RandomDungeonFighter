@@ -17,6 +17,7 @@ using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -162,6 +163,8 @@ public sealed partial class DungeonGameScene
             getHoverTile: () => _rendering.HoverTile,
             setSurfaceInfoDungeonIndex: v => _hud.SurfaceInfoDungeonIndex = v,
             processFreeRoamPlayerMelee: () => _combatController.ProcessFreeRoamPlayerMelee(),
+            isMiningSwingSelected: () => PlayerSwingCatalog.IsMiningKind(_attack.SelectedSwing),
+            processDungeonCombatHold: (m, ug, ht) => _combatController.ProcessDungeonCombatHold(m, ug, ht),
             getIsArenaMode: () => IsArenaMode,
             getArenaParticleProbeEnabled: () => _arenaParticleProbeEnabled,
             spawnArenaParticleProbe: (x, y) => _effects.SpawnArenaParticleProbe(x, y),
@@ -234,7 +237,7 @@ public sealed partial class DungeonGameScene
             _severedLimbMgr,
             tickCreatureDrips: (dt, origin) => _effects.TickCreatureDrips(dt, origin),
             consumeHitBursts: origin => _effects.ConsumeHitBursts(origin),
-            getSelectedAttackId: () => _attack.SelectedAttackId,
+            getSwingHudLabel: () => PlayerSwingCatalog.GetHudLabel(_attack.SelectedSwing),
             getIsArenaMode: () => IsArenaMode);
 
         _inputController = new DungeonInputController(
@@ -249,7 +252,8 @@ public sealed partial class DungeonGameScene
             onOpenCrafting: _onOpenCrafting,
             onOpenSaveGame: _onOpenSaveGame,
             monsterService: _monsterService,
-            syncWorld: () => { _world = _sessionController.World; });
+            syncWorld: () => { _world = _sessionController.World; },
+            cyclePlayerSwing: popupOpen => _combatController.CyclePlayerSwingForward(popupOpen));
 
         _combatController = new DungeonMeleeCombatController(
             _characterService,
@@ -266,7 +270,8 @@ public sealed partial class DungeonGameScene
             _renderState,
             _hud,
             _combatPipeline,
-            getWorld: () => _world);
+            getWorld: () => _world,
+            tryAttackHoveredDoor: d => _doorHandler?.TryAttackHoveredDoor(d) ?? false);
 
         if (_combatPipeline is not null)
             _combatPipeline.CombatService.CombatResolved += _combatController.OnCombatResolved;
@@ -360,9 +365,7 @@ public sealed partial class DungeonGameScene
             _definitionStore, _characterService, _sessionController,
             _floatingTextMgr, _attack.SwingAnim, _drops.DroppedParts, _soundService,
             isMouseOverHud: _hud.IsMouseOverHud,
-            tryAttackMonster: _combatController.TryPlayerAttackMonster,
-            tryAttackCorpse: _combatController.TryPlayerAttackCorpse,
-            tryAttackDoor: d => _doorHandler?.TryAttackHoveredDoor(d) ?? false,
+            onMiningLimbSwingVisual: () => _combatController.PlayMiningLimbSwingVisual(),
             invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); });
         _interaction.MiningHandler = _miningHandler;
 

@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
-using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -38,7 +37,7 @@ internal sealed class DungeonRenderCoordinator
     private readonly SeveredLimbManager _severedLimbMgr;
     private readonly Action<float, Vector2> _tickCreatureDrips;
     private readonly Action<Vector2> _consumeHitBursts;
-    private readonly Func<AttackId> _getSelectedAttackId;
+    private readonly Func<string> _getSwingHudLabel;
     private readonly Func<bool> _getIsArenaMode;
 
     /// <summary>Current tile size in pixels. Written by DungeonInputController (zoom) and read everywhere else.</summary>
@@ -103,7 +102,7 @@ internal sealed class DungeonRenderCoordinator
         SeveredLimbManager severedLimbMgr,
         Action<float, Vector2> tickCreatureDrips,
         Action<Vector2> consumeHitBursts,
-        Func<AttackId> getSelectedAttackId,
+        Func<string> getSwingHudLabel,
         Func<bool> getIsArenaMode)
     {
         _sessionController = sessionController;
@@ -114,7 +113,7 @@ internal sealed class DungeonRenderCoordinator
         _severedLimbMgr = severedLimbMgr;
         _tickCreatureDrips = tickCreatureDrips;
         _consumeHitBursts = consumeHitBursts;
-        _getSelectedAttackId = getSelectedAttackId;
+        _getSwingHudLabel = getSwingHudLabel;
         _getIsArenaMode = getIsArenaMode;
     }
 
@@ -832,12 +831,7 @@ internal sealed class DungeonRenderCoordinator
                 weaponName = item.Name;
         }
 
-        var swingText = _getSelectedAttackId() switch
-        {
-            AttackId.Side => "Side",
-            AttackId.Whirl => "Whirl",
-            _ => "Forward"
-        };
+        var swingText = _getSwingHudLabel();
         var text = $"Weapon: {weaponName}  Swing: {swingText}";
         var pos = new Vector2(20f, 20f);
 

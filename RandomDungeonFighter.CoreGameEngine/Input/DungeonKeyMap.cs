@@ -28,6 +28,7 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.DungeonHeadNod] = [GameKey.Z],
             [InputAction.LegKickLeft]  = [GameKey.D3],
             [InputAction.LegKickRight] = [GameKey.D4],
+            [InputAction.CyclePlayerSwing] = [GameKey.D5],
 
             // Menu / UI (arrows reserved for limb inspector; use cluster keys if menu navigation is wired later)
             [InputAction.MenuUp]        = [GameKey.Home],
@@ -50,7 +51,7 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.ToggleContourMask]   = [GameKey.D2],
             [InputAction.ToggleDistanceField] = [GameKey.D7],
             [InputAction.ToggleFloor]         = [GameKey.D8],
-            [InputAction.ToggleInteriorWalls] = [GameKey.D5],
+            [InputAction.ToggleInteriorWalls] = [GameKey.OemMinus],
             [InputAction.ToggleExteriorWalls] = [GameKey.D6],
 
             // Debug render component cycling (F-keys)

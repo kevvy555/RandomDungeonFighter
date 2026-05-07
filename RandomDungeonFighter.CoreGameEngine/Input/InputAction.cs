@@ -36,6 +36,7 @@ public enum InputAction
     DungeonHeadNod,
     LegKickLeft,
     LegKickRight,
+    CyclePlayerSwing,
 
     // Rendering tech toggles (number row)
     ToggleContours,

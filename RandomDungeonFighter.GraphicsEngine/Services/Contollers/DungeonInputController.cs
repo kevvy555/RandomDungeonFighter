@@ -36,6 +36,7 @@ internal sealed class DungeonInputController
     private readonly Action? _onOpenSaveGame;
     private readonly MonsterService? _monsterService;
     private readonly Action _syncWorld;
+    private readonly Action<bool> _cyclePlayerSwing;
 
     /// <summary>Set after OnStart once the limb renderer is available.</summary>
     internal CreatureLimbRenderer? PlayerLimbRenderer { get; set; }
@@ -53,7 +54,8 @@ internal sealed class DungeonInputController
         Action? onOpenCrafting,
         Action? onOpenSaveGame,
         MonsterService? monsterService,
-        Action syncWorld)
+        Action syncWorld,
+        Action<bool> cyclePlayerSwing)
     {
         _input = input;
         _hud = hud;
@@ -67,6 +69,7 @@ internal sealed class DungeonInputController
         _onOpenSaveGame = onOpenSaveGame;
         _monsterService = monsterService;
         _syncWorld = syncWorld;
+        _cyclePlayerSwing = cyclePlayerSwing;
     }
 
     // ── Debug panel toggle + render-state toggles ────────────────────────────
@@ -329,5 +332,8 @@ internal sealed class DungeonInputController
             PlayerLimbRenderer?.PlayLeftLegKick();
         if (!popupOpen && _input.WasPressed(InputAction.LegKickRight))
             PlayerLimbRenderer?.PlayRightLegKick();
+
+        if (_input.WasPressed(InputAction.CyclePlayerSwing))
+            _cyclePlayerSwing(popupOpen);
     }
 }

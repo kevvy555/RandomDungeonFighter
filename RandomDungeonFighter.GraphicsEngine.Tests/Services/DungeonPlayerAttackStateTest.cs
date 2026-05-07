@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.GraphicsEngine.Services;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services;
@@ -17,9 +18,9 @@ public sealed class DungeonPlayerAttackStateTest
     public void SetUp() => _sut = new DungeonPlayerAttackState();
 
     [Test]
-    public void SelectedAttackId_DefaultsToForward()
+    public void SelectedSwing_DefaultsToFirstInCycle()
     {
-        Assert.That(_sut.SelectedAttackId, Is.EqualTo(AttackId.Forward));
+        Assert.That(_sut.SelectedSwing, Is.EqualTo(PlayerSwingCatalog.FirstInCycle));
     }
 
     [Test]
@@ -47,10 +48,10 @@ public sealed class DungeonPlayerAttackStateTest
     }
 
     [Test]
-    public void SelectedAttackId_CanBeChanged()
+    public void SelectedSwing_CanBeChanged()
     {
-        _sut.SelectedAttackId = AttackId.Side;
-        Assert.That(_sut.SelectedAttackId, Is.EqualTo(AttackId.Side));
+        _sut.SelectedSwing = PlayerSwingKind.CombatWhirl;
+        Assert.That(_sut.SelectedSwing, Is.EqualTo(PlayerSwingKind.CombatWhirl));
     }
 
     [Test]

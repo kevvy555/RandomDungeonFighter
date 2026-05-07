@@ -53,7 +53,6 @@ public sealed partial class DungeonGameScene
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
         _inputController.ProcessCameraAndZoom(scrollDelta, popupOpen, blockScrollZoomForGameView: _hud.IsMouseOverCompactCombatPanel(new Vector2(mouse.X, mouse.Y)));
-        _combatController.TryCyclePlayerSwingType(scrollDelta, popupOpen);
 
         if (!popupOpen)
             UpdateHoverTile(mouse);

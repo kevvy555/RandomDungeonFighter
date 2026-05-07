@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 
 namespace RandomDungeonFighter.GraphicsEngine.Services;
@@ -12,8 +13,8 @@ internal sealed class DungeonPlayerAttackState
     /// <summary>Drives the visible swing arc overlay on the player sprite.</summary>
     internal SwingAnimState SwingAnim { get; } = new();
 
-    /// <summary>The melee attack type selected by the player (scroll-wheel cycled).</summary>
-    internal AttackId SelectedAttackId { get; set; } = AttackId.Forward;
+    /// <summary>Mining vs combat swing mode (key 5 cycles <see cref="PlayerSwingCatalog.CycleOrder"/>).</summary>
+    internal PlayerSwingKind SelectedSwing { get; set; } = PlayerSwingCatalog.FirstInCycle;
 
     /// <summary>RNG used to pick random monster attack types; shared to avoid per-monster seeding overhead.</summary>
     internal System.Random MonsterSwingRng { get; } = new();
