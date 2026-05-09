@@ -1,6 +1,10 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.CharacterRoster;
 

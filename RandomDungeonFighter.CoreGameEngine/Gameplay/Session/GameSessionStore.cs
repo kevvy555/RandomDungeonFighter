@@ -1,0 +1,13 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+
+public static class GameSessionStore
+{
+    public static GameSession? Current { get; set; }
+
+    public static void Clear() => Current = null;
+}

@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Containers;
 

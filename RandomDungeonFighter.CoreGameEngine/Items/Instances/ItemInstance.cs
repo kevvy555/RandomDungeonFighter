@@ -54,7 +54,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Instances
         /// Physical condition state (Active / Damaged / Destroyed).
         /// Distinct from <see cref="LifecycleState"/>, which tracks the construction workflow.
         /// </summary>
-        public Items.LifecycleState PhysicalLifecycleState { get; set; } = Items.LifecycleState.Active;
+        public Items.Common.LifecycleState PhysicalLifecycleState { get; set; } = Items.Common.LifecycleState.Active;
 
         /// <summary>True when this item is a scrap remnant of a destroyed item.</summary>
         public bool IsScrap { get; set; }

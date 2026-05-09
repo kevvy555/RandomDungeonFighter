@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 

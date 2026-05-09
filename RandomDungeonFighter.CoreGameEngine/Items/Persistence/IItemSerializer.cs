@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Snapshots;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Physical;

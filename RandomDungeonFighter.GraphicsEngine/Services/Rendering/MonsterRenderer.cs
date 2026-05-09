@@ -6,13 +6,21 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.Time;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;

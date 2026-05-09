@@ -4,16 +4,32 @@ using Nez;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
-using RandomDungeonFighter.CoreGameEngine.Services;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.Time;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
@@ -501,7 +517,7 @@ internal sealed class ItemPickupHandler
             }
 
             // Loot all carried resource chunks
-            var chunksToLoot = new System.Collections.Generic.List<RandomDungeonFighter.CoreGameEngine.WorldObjects.ResourceChunkEntity>();
+            var chunksToLoot = new System.Collections.Generic.List<RandomDungeonFighter.CoreGameEngine.World.Entities.ResourceChunkEntity>();
             foreach (var chunk in corpse.ResourceChunks.Values)
                 chunksToLoot.Add(chunk);
 

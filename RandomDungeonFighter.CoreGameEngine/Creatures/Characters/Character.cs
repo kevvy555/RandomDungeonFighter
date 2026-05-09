@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Layout;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;

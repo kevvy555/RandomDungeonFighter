@@ -7,6 +7,9 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
@@ -14,7 +17,10 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 
 

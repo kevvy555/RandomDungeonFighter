@@ -3,12 +3,20 @@ using System.IO;
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
-using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.Time;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.WeaponAssembly;
 

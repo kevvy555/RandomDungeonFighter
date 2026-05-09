@@ -2,7 +2,8 @@ using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using System.Collections.Generic;
 

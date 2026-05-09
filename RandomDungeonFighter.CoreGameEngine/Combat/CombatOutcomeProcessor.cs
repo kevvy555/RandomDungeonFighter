@@ -6,8 +6,14 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
-using RandomDungeonFighter.CoreGameEngine.Services;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.Time;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
@@ -163,7 +169,7 @@ public sealed class CombatOutcomeProcessor
                 continue;
 
             item.IsScrap = true;
-            item.PhysicalLifecycleState = RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed;
+            item.PhysicalLifecycleState = RandomDungeonFighter.CoreGameEngine.Items.Common.LifecycleState.Destroyed;
             item.IsWearable = false;
             foreach (var coverage in item.ArmourCoverage)
                 coverage.Durability = 0f;

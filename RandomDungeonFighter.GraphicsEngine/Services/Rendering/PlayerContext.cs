@@ -27,19 +27,19 @@ internal readonly struct PlayerContext
     /// <summary>Segment tile offset on Y.</summary>
     public readonly double SegOffsetY;
     /// <summary>Voxel geometry for collision and line-of-sight (arena uses flat geometry).</summary>
-    public readonly CoreGameEngine.Spatial.VoxelGeometryState? Geometry;
+    public readonly CoreGameEngine.World.Generation.VoxelGeometryState? Geometry;
     /// <summary>Door manager (null in arena).</summary>
     public readonly CoreGameEngine.Doors.DoorManager? Doors;
     /// <summary>Current dig state (null in arena).</summary>
-    public readonly CoreGameEngine.Spatial.CelestialBodyState? DigState;
+    public readonly CoreGameEngine.World.Regions.CelestialBodyState? DigState;
 
     public PlayerContext(
         float playerAbsX, float playerAbsY, long playerAbsZ,
         int depthLevel, int dungeonIndex,
         double segOffsetX, double segOffsetY,
-        CoreGameEngine.Spatial.VoxelGeometryState? geometry,
+        CoreGameEngine.World.Generation.VoxelGeometryState? geometry,
         CoreGameEngine.Doors.DoorManager? doors,
-        CoreGameEngine.Spatial.CelestialBodyState? digState)
+        CoreGameEngine.World.Regions.CelestialBodyState? digState)
     {
         PlayerAbsX = playerAbsX;
         PlayerAbsY = playerAbsY;

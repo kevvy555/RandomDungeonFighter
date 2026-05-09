@@ -5,7 +5,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Materials
 {

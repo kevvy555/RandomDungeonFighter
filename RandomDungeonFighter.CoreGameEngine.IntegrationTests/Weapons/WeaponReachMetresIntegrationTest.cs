@@ -6,7 +6,10 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Weapons;
 

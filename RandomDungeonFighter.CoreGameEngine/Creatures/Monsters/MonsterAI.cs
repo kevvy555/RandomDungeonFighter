@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Doors;
-using RandomDungeonFighter.CoreGameEngine.Pathfinding;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Navigation;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 

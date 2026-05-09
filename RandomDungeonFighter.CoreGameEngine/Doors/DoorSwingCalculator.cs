@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.CoreGameEngine.Doors;
 

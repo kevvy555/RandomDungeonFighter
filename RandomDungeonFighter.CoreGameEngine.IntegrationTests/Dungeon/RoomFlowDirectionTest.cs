@@ -1,5 +1,6 @@
 using System;
-using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Layout;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Dungeon;
 

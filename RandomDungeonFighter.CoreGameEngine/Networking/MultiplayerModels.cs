@@ -1,8 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.CoreGameEngine.Networking;
 

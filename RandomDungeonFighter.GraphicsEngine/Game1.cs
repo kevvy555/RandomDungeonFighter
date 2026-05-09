@@ -19,10 +19,19 @@ using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
-using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
-using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.Time;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.DAL.Storage;
@@ -389,7 +398,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                         return;
                     }
 
-                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
+                    session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
                     GameSessionStore.Current = session;
                     characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
 
@@ -405,7 +414,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                         return;
                     }
 
-                    session = CoreGameEngine.Gameplay.SaveGameSerializer.FromDocument(saveDoc, _definitionStore);
+                    session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocument(saveDoc, _definitionStore);
                     GameSessionStore.Current = session;
                     characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
 

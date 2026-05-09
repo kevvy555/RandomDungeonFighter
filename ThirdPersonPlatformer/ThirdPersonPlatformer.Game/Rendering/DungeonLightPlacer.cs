@@ -1,5 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
-using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering.Colors;

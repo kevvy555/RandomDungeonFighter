@@ -1,4 +1,4 @@
-using RandomDungeonFighter.Application.DungeonGen;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Generation;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using static RandomDungeonFighter.CoreGameEngine.IntegrationTests.DungeonGen.GenerationTestHelper;
 

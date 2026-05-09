@@ -4,7 +4,9 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Physical;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+using RandomDungeonFighter.CoreGameEngine.World.Entities;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Physical;
 
@@ -409,7 +411,7 @@ public class SaveLoadResourceChunkIntegrationTests
     public void SaveLoad_Preserves_ResourceChunks_In_CelestialBodyState()
     {
         // Arrange: populate a CelestialBodyState with resource chunks
-        var state = new Spatial.CelestialBodyState();
+        var state = new CelestialBodyState();
         var chunk1 = new ResourceChunkEntity(
             new DefinitionId("mat_iron"), 0.1, 0.1, 0.1,
             purity: 0.75, yield: 0.85, densityResolver: _ => 7800.0)
@@ -434,7 +436,7 @@ public class SaveLoadResourceChunkIntegrationTests
         Assert.That(deserializeMethod, Is.Not.Null, "DeserializeCelestialBodyState should exist");
 
         var dto = (Models.CelestialBodyStateDto)serializeMethod!.Invoke(null, new object[] { state })!;
-        var restored = (Spatial.CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
+        var restored = (CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
 
         // Assert
         Assert.That(restored.ResourceChunks.Count, Is.EqualTo(2));

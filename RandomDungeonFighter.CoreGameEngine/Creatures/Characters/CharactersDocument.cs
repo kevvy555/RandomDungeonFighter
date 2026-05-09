@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Dto;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Dto;
 
 namespace RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 

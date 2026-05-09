@@ -1,7 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using RandomDungeonFighter.CoreGameEngine.Creatures.Persistance.Snapshots;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Snapshots;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
