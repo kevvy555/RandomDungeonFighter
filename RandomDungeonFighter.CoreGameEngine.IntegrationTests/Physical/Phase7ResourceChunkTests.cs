@@ -1,8 +1,15 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
@@ -333,9 +340,9 @@ public class MiningYieldIntegrationTests
     public void Mine_Tile_Produces_Chunk_With_Correct_Material()
     {
         var defs = new Phase7DefinitionStore();
-        var service = new Services.MiningYieldService(defs);
+        var service = new MiningYieldService(defs);
 
-        var result = new Gameplay.MineVoxelResult(
+        var result = new MineVoxelResult(
             Success: true,
             MaterialId: new DefinitionId("mat_iron"),
             AbsX: 10, AbsY: 20, AbsZ: 5,
@@ -357,9 +364,9 @@ public class MiningYieldIntegrationTests
     public void Mine_Failed_Result_Returns_Null()
     {
         var defs = new Phase7DefinitionStore();
-        var service = new Services.MiningYieldService(defs);
+        var service = new MiningYieldService(defs);
 
-        var result = new Gameplay.MineVoxelResult(Success: false, MaterialId: default,
+        var result = new MineVoxelResult(Success: false, MaterialId: default,
             AbsX: 0, AbsY: 0, AbsZ: 0);
 
         var chunk = service.CreateChunkYield(result);
@@ -375,8 +382,8 @@ public class CraftConsumeChunkIntegrationTests
     public void Craft_Consumes_Chunk_Mass_And_Produces_Part()
     {
         var defs = new Phase7DefinitionStore();
-        var validation = new Items.Validation.ValidationService();
-        var fabrication = new Items.Crafting.PartFabricationService(validation);
+        var validation = new ValidationService();
+        var fabrication = new PartFabricationService(validation);
 
         // Create a chunk with plenty of mass (iron, 0.2m cube)
         var ironId = new DefinitionId("mat_iron");
@@ -384,7 +391,7 @@ public class CraftConsumeChunkIntegrationTests
             purity: 0.8, yield: 0.9, densityResolver: _ => 7800.0);
         var originalMass = chunk.Mass;
 
-        var request = new Items.Crafting.CraftPartRequest(
+        var request = new CraftPartRequest(
             CrafterId: EntityId.New(),
             PartDefId: new DefinitionId("struct_handle"),
             PrimaryMaterialId: ironId,
@@ -392,9 +399,9 @@ public class CraftConsumeChunkIntegrationTests
             AdditionalChunkIds: new List<EntityId> { chunk.Id },
             StationItemId: null,
             OptionalMagicInfusionAmount: 0,
-            BuildParameters: new Items.Crafting.PartBuildParameters(
-                new Items.Common.Transform2D(0, 0, 0, 1, 1),
-                Array.Empty<Items.Crafting.AnchorDefOverride>()));
+            BuildParameters: new PartBuildParameters(
+                new Transform2D(0, 0, 0, 1, 1),
+                Array.Empty<AnchorDefOverride>()));
 
         var result = fabrication.Craft(request, defs, chunkId => chunkId == chunk.Id ? chunk : null);
 
@@ -425,10 +432,10 @@ public class SaveLoadResourceChunkIntegrationTests
         state.ResourceChunks.Add(chunk2);
 
         // Act: serialize then deserialize using reflection to access private methods
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(SaveGameSerializer)
             .GetMethod("SerializeCelestialBodyState",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(SaveGameSerializer)
             .GetMethod("DeserializeCelestialBodyState",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
@@ -460,31 +467,31 @@ public class SaveLoadResourceChunkIntegrationTests
 /// Minimal IDefinitionStore for Phase 7 integration tests — provides iron and gold materials
 /// plus a structural part definition for crafting tests.
 /// </summary>
-file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
+file sealed class Phase7DefinitionStore : IDefinitionStore
 {
     private const double IronDensity = 7800.0;
     private const double GoldDensity = 19300.0;
 
-    public Items.Common.DefinitionVersion DefinitionVersion => new("v1.0-test");
-    public Items.Definitions.HardLimitsDef Limits => Items.Definitions.DefaultHardLimits.Create();
+    public DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public HardLimitsDef Limits => DefaultHardLimits.Create();
 
-    public Items.Definitions.MaterialDef GetMaterial(DefinitionId id) =>
+    public MaterialDef GetMaterial(DefinitionId id) =>
         TryGetMaterial(id, out var mat) ? mat : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
 
-    public bool TryGetMaterial(DefinitionId id, out Items.Definitions.MaterialDef material)
+    public bool TryGetMaterial(DefinitionId id, out MaterialDef material)
     {
         switch (id.Value)
         {
             case "mat_iron":
-                material = new Items.Definitions.MaterialDef(id, "Iron",
-                    BaseProps: new Items.Definitions.MaterialProps(
+                material = new MaterialDef(id, "Iron",
+                    BaseProps: new MaterialProps(
                         Density: IronDensity, StructuralStrength: 200.0, Durability: 100.0,
                         Flexibility: 30.0, MagicalAffinity: 0.0, MagicalConductivity: 0.0,
                         Stability: 80.0, InherentEssence: 0.0));
                 return true;
             case "mat_gold":
-                material = new Items.Definitions.MaterialDef(id, "Gold",
-                    BaseProps: new Items.Definitions.MaterialProps(
+                material = new MaterialDef(id, "Gold",
+                    BaseProps: new MaterialProps(
                         Density: GoldDensity, StructuralStrength: 50.0, Durability: 30.0,
                         Flexibility: 60.0, MagicalAffinity: 0.5, MagicalConductivity: 0.3,
                         Stability: 90.0, InherentEssence: 5.0));
@@ -495,25 +502,25 @@ file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
         }
     }
 
-    public Items.Definitions.PartDef GetPart(DefinitionId id) =>
+    public PartDef GetPart(DefinitionId id) =>
         TryGetPart(id, out var part) ? part : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
 
-    public bool TryGetPart(DefinitionId id, out Items.Definitions.PartDef part)
+    public bool TryGetPart(DefinitionId id, out PartDef part)
     {
         if (id.Value == "struct_handle")
         {
-            part = new Items.Definitions.PartDef(
+            part = new PartDef(
                 Id: id,
                 DisplayName: "Handle",
-                Category: Items.Common.PartCategory.Structural,
+                Category: PartCategory.Structural,
                 DefaultWidth: 0.03,
                 DefaultHeight: 0.25,
                 DefaultDepth: 0.03,
                 Anchors: new[]
                 {
-                    new Items.Definitions.AnchorDef("top", Items.Common.AnchorKind.Major, AllowsMultipleChildren: false, MaxChildren: 1)
+                    new AnchorDef("top", AnchorKind.Major, AllowsMultipleChildren: false, MaxChildren: 1)
                 },
-                Effects: Array.Empty<Items.Definitions.EffectBinding>(),
+                Effects: Array.Empty<EffectBinding>(),
                 DefaultSprite: null,
                 AllowedMaterialCategories: null);
             return true;
@@ -522,17 +529,17 @@ file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
         return false;
     }
 
-    public Items.Definitions.EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
-    public Items.Definitions.SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
-    public bool TryGetEffect(DefinitionId id, out Items.Definitions.EffectDef effect) { effect = default!; return false; }
-    public bool TryGetSkill(DefinitionId id, out Items.Definitions.SkillDef skill) { skill = default!; return false; }
-    public bool TryGetProcessingRecipe(DefinitionId id, out Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
-    public bool TryGetProcessingStation(DefinitionId id, out Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
-    public System.Collections.Generic.IReadOnlyList<Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<Items.Definitions.MaterialDef>();
-    public System.Collections.Generic.IReadOnlyList<Items.Definitions.PartDef> GetAllParts() => Array.Empty<Items.Definitions.PartDef>();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Definitions.ProcessingRecipeDef>();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, Items.Processing.Enums.ProcessType processType) => throw new NotImplementedException();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Enums.ProcessType>();
+    public EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetEffect(DefinitionId id, out EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
+    public System.Collections.Generic.IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public System.Collections.Generic.IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
+    public System.Collections.Generic.IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessingRecipeDef>();
+    public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new NotImplementedException();
+    public System.Collections.Generic.IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessType>();
 }

@@ -7,17 +7,21 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Current System\diagrams\Items\**" />
     <Compile Remove="Planning And Implementation\Diagrams\Archive\**" />
     <Compile Remove="Planning And Implementation\KeybindReference\**" />
+    <EmbeddedResource Remove="Current System\diagrams\Items\**" />
     <EmbeddedResource Remove="Planning And Implementation\Diagrams\Archive\**" />
     <EmbeddedResource Remove="Planning And Implementation\KeybindReference\**" />
+    <None Remove="Current System\diagrams\Items\**" />
     <None Remove="Planning And Implementation\Diagrams\Archive\**" />
     <None Remove="Planning And Implementation\KeybindReference\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Current System\diagrams\Items\Armour\" />
-    <Folder Include="Planning And Implementation\Archive\GapAnalysis\Archive\" />
+    <Folder Include="Archive\Archive\GapAnalysis\Archive\" />
+    <Folder Include="Planning And Implementation\Diagrams\" />
+    <Folder Include="Planning And Implementation\Implementation Plans\" />
   </ItemGroup>
 
 </Project>

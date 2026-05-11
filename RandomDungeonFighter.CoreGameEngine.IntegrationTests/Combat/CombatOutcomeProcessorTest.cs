@@ -317,7 +317,7 @@ public class CombatOutcomeProcessorTest
         {
             Assert.That(item.IsScrap, Is.True);
             Assert.That(item.IsWearable, Is.False);
-            Assert.That(item.PhysicalLifecycleState, Is.EqualTo(RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed));
+            Assert.That(item.PhysicalLifecycleState, Is.EqualTo(RandomDungeonFighter.CoreGameEngine.Items.Common.LifecycleState.Destroyed));
             Assert.That(torso.WornItems, Is.Empty);
             Assert.That(dropped, Has.Count.EqualTo(1));
             Assert.That(dropped[0].ItemId, Is.EqualTo(itemId));

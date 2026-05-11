@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -258,10 +259,10 @@ public class MonsterPersistenceRoundTripTests
         monster.Blood.CurrentVolume = monster.Blood.TotalVolume * 0.7;
 
         // Act: serialize via reflection (private static methods)
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(SaveGameSerializer)
             .GetMethod("SerializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(SaveGameSerializer)
             .GetMethod("DeserializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
@@ -305,10 +306,10 @@ public class MonsterPersistenceRoundTripTests
             MaxHealth = 100f,
         };
 
-        var serializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var serializeMethod = typeof(SaveGameSerializer)
             .GetMethod("SerializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-        var deserializeMethod = typeof(Gameplay.SaveGameSerializer)
+        var deserializeMethod = typeof(SaveGameSerializer)
             .GetMethod("DeserializeMonster",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 

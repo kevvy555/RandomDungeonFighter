@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,9 +8,11 @@ using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
@@ -462,7 +464,7 @@ public sealed class CreatureMeleeCombatServiceTest
     {
         var partId = EntityId.New();
         var itemId = EntityId.New();
-        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
         item.Parts[partId] = new ItemPartComponent(
             partId,
             new DefinitionId("part_0"),
@@ -492,7 +494,7 @@ public sealed class CreatureMeleeCombatServiceTest
     {
         var partId = EntityId.New();
         var itemId = EntityId.New();
-        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId) { Name = "TestWeapon" };
         item.Parts[partId] = new ItemPartComponent(
             partId,
             new DefinitionId("part_0"),
@@ -527,7 +529,7 @@ public sealed class CreatureMeleeCombatServiceTest
         var severance = new SeveranceService(equip);
         var outcomeProcessor = new CombatOutcomeProcessor(severance, equip, critical, storage);
         var materials = new MaterialAggregationService();
-        var durability = new Items.Combat.DurabilityService(materials);
+        var durability = new DurabilityService(materials);
         var damageReportPool = new DamageReportPool();
         var hitLocation = new HitLocationService();
         var wound = new WoundService();
@@ -589,7 +591,7 @@ public sealed class CreatureMeleeCombatServiceTest
     {
         var itemId = EntityId.New();
         var root = parts[0].PartId;
-        var item = new Items.Instances.ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, root)
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, root)
         {
             Name = "TestWeapon"
         };

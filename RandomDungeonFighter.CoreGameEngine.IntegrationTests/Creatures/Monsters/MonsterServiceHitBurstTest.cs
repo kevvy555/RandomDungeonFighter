@@ -1,4 +1,8 @@
-using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+﻿using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -72,32 +76,32 @@ file static class TestMonsterServiceFactory
     }
 }
 
-file sealed class TestMonsterServiceMinimalDefs : Items.Definitions.IDefinitionStore
+file sealed class TestMonsterServiceMinimalDefs : IDefinitionStore
 {
-    public Items.Common.DefinitionVersion DefinitionVersion => new("v1.0-test");
-    public Items.Definitions.HardLimitsDef Limits => throw new NotImplementedException();
-    public Items.Definitions.MaterialDef GetMaterial(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public Items.Definitions.PartDef GetPart(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public Items.Definitions.EffectDef GetEffect(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public Items.Definitions.SkillDef GetSkill(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetProcessingRecipe(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingStationDef GetProcessingStation(Items.Common.DefinitionId id) => throw new NotImplementedException();
-    public bool TryGetMaterial(Items.Common.DefinitionId id, out Items.Definitions.MaterialDef material)
+    public DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public HardLimitsDef Limits => throw new NotImplementedException();
+    public MaterialDef GetMaterial(DefinitionId id) => throw new NotImplementedException();
+    public PartDef GetPart(DefinitionId id) => throw new NotImplementedException();
+    public EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetMaterial(DefinitionId id, out MaterialDef material)
     {
         material = default!;
         return false;
     }
-    public bool TryGetPart(Items.Common.DefinitionId id, out Items.Definitions.PartDef part) { part = default!; return false; }
-    public bool TryGetEffect(Items.Common.DefinitionId id, out Items.Definitions.EffectDef effect) { effect = default!; return false; }
-    public bool TryGetSkill(Items.Common.DefinitionId id, out Items.Definitions.SkillDef skill) { skill = default!; return false; }
-    public bool TryGetProcessingRecipe(Items.Common.DefinitionId id, out Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
-    public bool TryGetProcessingStation(Items.Common.DefinitionId id, out Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
-    public System.Collections.Generic.IReadOnlyList<Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<Items.Definitions.MaterialDef>();
-    public System.Collections.Generic.IReadOnlyList<Items.Definitions.PartDef> GetAllParts() => Array.Empty<Items.Definitions.PartDef>();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(Items.Common.DefinitionId materialId)
-        => Enumerable.Empty<Items.Processing.Definitions.ProcessingRecipeDef>();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(Items.Common.DefinitionId materialId, Items.Processing.Enums.ProcessType processType)
+    public bool TryGetPart(DefinitionId id, out PartDef part) { part = default!; return false; }
+    public bool TryGetEffect(DefinitionId id, out EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
+    public System.Collections.Generic.IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public System.Collections.Generic.IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
+    public System.Collections.Generic.IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId)
+        => Enumerable.Empty<ProcessingRecipeDef>();
+    public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType)
         => throw new NotImplementedException();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(Items.Common.DefinitionId materialId)
-        => Enumerable.Empty<Items.Processing.Enums.ProcessType>();
+    public System.Collections.Generic.IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId)
+        => Enumerable.Empty<ProcessType>();
 }
