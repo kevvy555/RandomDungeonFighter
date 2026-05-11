@@ -270,7 +270,8 @@ public class MonsterPersistenceRoundTripTests
         Assert.That(deserializeMethod, Is.Not.Null, "DeserializeMonster should exist");
 
         var dto = (Models.MonsterInstanceDto)serializeMethod!.Invoke(null, new object[] { monster })!;
-        var restored = (MonsterInstance)deserializeMethod!.Invoke(null, new object[] { dto })!;
+        var restored = (MonsterInstance)deserializeMethod!.Invoke(null, new object[] { dto, null! })!
+;
 
         // Assert: body parts preserved
         Assert.That(restored.BodyParts.Count, Is.EqualTo(monster.BodyParts.Count),
@@ -314,7 +315,7 @@ public class MonsterPersistenceRoundTripTests
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
         var dto = (Models.MonsterInstanceDto)serializeMethod!.Invoke(null, new object[] { monster })!;
-        var restored = (MonsterInstance)deserializeMethod!.Invoke(null, new object[] { dto })!;
+        var restored = (MonsterInstance)deserializeMethod!.Invoke(null, new object[] { dto, null! })!;
 
         Assert.That(restored.BodyParts.Count, Is.EqualTo(0),
             "Legacy monster should have no body parts");

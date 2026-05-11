@@ -141,13 +141,14 @@ public sealed record JointConstraint
             RestRotationRadians = 0f
         },
 
-        // Lower arm (elbow): Hinge joint — rotation is driven by the arm chain projection,
-        // no independent left/right swing allowed.
+        // Lower arm (elbow): Hinge joint — flexion/extension along a single axis.
+        // Slight hyperextension is allowed (MinRotation slightly negative).
+        // Full flexion to approximately 150° (MaxRotation ≈ 5π/6).
         [BodyPartType.LowerArm] = new JointConstraint
         {
             JointType = JointType.Hinge,
-            MinRotationRadians = 0f,
-            MaxRotationRadians = 0f,
+            MinRotationRadians = -0.1f,
+            MaxRotationRadians = MathF.PI * 5f / 6f,
             RestRotationRadians = 0f
         },
 

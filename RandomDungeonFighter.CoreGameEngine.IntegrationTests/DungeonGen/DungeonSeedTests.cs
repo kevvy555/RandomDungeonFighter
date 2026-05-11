@@ -93,10 +93,13 @@ public class DungeonSeedTests
         var result1 = RunGeneration(sphere: smallSphere, config: config);
         var result2 = RunGeneration(sphere: largeSphere, config: config);
 
-        // Different sphere sizes must produce different output
-        // (the generation depends on sphere bounds even with the same seed)
-        Assert.That(result2.DigState.DugCount, Is.Not.EqualTo(result1.DigState.DugCount),
-            "Same DungeonSeed with different sphere radii should produce different dug counts.");
+        // Different sphere sizes produce different entrance positions (the surface
+        // sampling scales with the sphere radius), so the full dug-tile sets differ.
+        var positions1 = new HashSet<(long, long, long)>(result1.DigState.DugPositions);
+        var positions2 = new HashSet<(long, long, long)>(result2.DigState.DugPositions);
+
+        Assert.That(positions2, Is.Not.EquivalentTo(positions1),
+            "Same DungeonSeed with different sphere radii should produce different dungeon layouts (entrance positions differ).");
     }
 
     [Test]

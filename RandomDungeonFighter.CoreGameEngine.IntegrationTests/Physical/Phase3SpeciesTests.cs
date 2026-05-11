@@ -266,7 +266,7 @@ public class SpeciesDefinitionStoreTests
         var store = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(store);
 
-        Assert.That(store.AllSpecies.Count, Is.EqualTo(4));
+        Assert.That(store.AllSpecies.Count, Is.EqualTo(6));
     }
 
     [Test]

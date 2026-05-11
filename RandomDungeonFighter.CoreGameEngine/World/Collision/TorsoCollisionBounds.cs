@@ -59,12 +59,11 @@ public static class TorsoCollisionBounds
 
         if (best is not null)
         {
-            // Match CreatureBodyLayout: torso norm width = 1, norm height = Depth/Width; tile extent = norm * torsoWidthInTileUnits.
-            var w = (float)best.Width;
-            if (w < 1e-6f) w = 1f;
-            var normH = (float)best.Depth / w;
-            var hw = 0.5f * torsoWidthInTileUnits;
-            var hd = 0.5f * normH * torsoWidthInTileUnits;
+            // Compute half-extents directly from the torso's actual dimensions,
+            // scaled by torsoWidthInTileUnits so callers can convert body-space
+            // units into tile-space units.
+            var hw = (float)(best.Width / 2.0) * torsoWidthInTileUnits;
+            var hd = (float)(best.Depth / 2.0) * torsoWidthInTileUnits;
             entity.CollisionHalfWidth = hw;
             entity.CollisionHalfDepth = hd;
             entity.CollisionRadius = System.MathF.Max(hw, hd);

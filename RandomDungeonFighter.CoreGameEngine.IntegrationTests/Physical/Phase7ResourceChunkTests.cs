@@ -443,7 +443,7 @@ public class SaveLoadResourceChunkIntegrationTests
         Assert.That(deserializeMethod, Is.Not.Null, "DeserializeCelestialBodyState should exist");
 
         var dto = (Models.CelestialBodyStateDto)serializeMethod!.Invoke(null, new object[] { state })!;
-        var restored = (CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto })!;
+        var restored = (CelestialBodyState)deserializeMethod!.Invoke(null, new object[] { dto, null! })!;
 
         // Assert
         Assert.That(restored.ResourceChunks.Count, Is.EqualTo(2));

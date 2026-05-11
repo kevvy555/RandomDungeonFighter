@@ -20,12 +20,25 @@ namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Generation;
 public static class StairGenerator
 {
     /// <summary>
-    /// Carves a straight staircase from <paramref name="upperAbsZ"/> down to
+    /// Carves a straight staircase between <paramref name="upperAbsZ"/> and
     /// <paramref name="lowerAbsZ"/> at the given (startX, startY) position.
     /// Each Z step gets a horizontal tread of tiles. The stair width matches
     /// the originating corridor.
-    /// Returns the absolute position of the bottom landing pad so the caller
-    /// can spawn the next level's entrance at the correct location.
+    /// <para>
+    /// When <paramref name="ascend"/> is <c>false</c> (default, descending): the entry
+    /// landing is placed at <c>upperAbsZ</c> at <c>(startX, startY)</c> and the exit
+    /// landing at <c>lowerAbsZ</c> at <c>(startX + dZ*dir, ...)</c>.  Use this when the
+    /// current level is the upper level (dungeon grows downward).
+    /// </para>
+    /// <para>
+    /// When <paramref name="ascend"/> is <c>true</c> (ascending): the entry landing is
+    /// placed at <c>lowerAbsZ</c> at <c>(startX, startY)</c> — adjacent to the corridor
+    /// on the lower level — and the exit landing at <c>upperAbsZ</c> at
+    /// <c>(startX + dZ*dir, ...)</c>.  Use this when the current level is the lower
+    /// level (dungeon grows upward).
+    /// </para>
+    /// Returns the absolute XY position of the far landing pad so the caller can
+    /// spawn the next level's entrance at the correct location.
     /// </summary>
     public static (long BottomX, long BottomY) CarveStaircase(
         SphereRegionShape sphere, int segSize,
@@ -33,7 +46,8 @@ public static class StairGenerator
         long startX, long startY,
         long upperAbsZ, long lowerAbsZ,
         int width, CardinalDirection direction,
-        JunctionType origin = JunctionType.CorridorToStairsTop)
+        JunctionType origin = JunctionType.CorridorToStairsTop,
+        bool ascend = false)
     {
         var R = sphere.Radius;
         var dZ = upperAbsZ - lowerAbsZ;
@@ -47,51 +61,95 @@ public static class StairGenerator
         if (dirX != 0) { perpX = 0; perpY = 1; }
         else { perpX = 1; perpY = 0; }
 
-        // Top landing: width × width pad at upperAbsZ, marked as stair-top
-        CarveStairPad(sphere, segSize, digState, allocation,
-            startX, startY, upperAbsZ, halfW, direction, JunctionType.CorridorToStairsTop);
-
-        // Intermediate treads: 1 × width per Z step
-        for (var zStep = 1; zStep < dZ; zStep++)
+        if (!ascend)
         {
-            var absZ = upperAbsZ - zStep;
+            // Descending layout (default): entry at upperAbsZ, exit at lowerAbsZ.
+            // Top landing at (startX, startY, upperAbsZ); bottom landing dZ steps forward.
+            CarveStairPad(sphere, segSize, digState, allocation,
+                startX, startY, upperAbsZ, halfW, direction, JunctionType.CorridorToStairsTop);
 
-            var worldZ = absZ / (double)segSize;
-            var dzSphere = worldZ - sphere.CenterZ;
-            var xyRadiusSq = R * R - dzSphere * dzSphere;
-            if (xyRadiusSq <= 0) continue;
-
-            var treadX = startX + (long)(dirX * zStep);
-            var treadY = startY + (long)(dirY * zStep);
-
-            for (var w = -halfW; w <= halfW; w++)
+            for (var zStep = 1; zStep < dZ; zStep++)
             {
-                var absX = treadX + perpX * w;
-                var absY = treadY + perpY * w;
+                var absZ = upperAbsZ - zStep;
+                var worldZ = absZ / (double)segSize;
+                var dzSphere = worldZ - sphere.CenterZ;
+                var xyRadiusSq = R * R - dzSphere * dzSphere;
+                if (xyRadiusSq <= 0) continue;
 
-                var worldX = (absX + 0.5) / segSize;
-                var worldY = (absY + 0.5) / segSize;
-                var sdx = worldX - sphere.CenterX;
-                var sdy = worldY - sphere.CenterY;
-                if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
-                if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
+                var treadX = startX + (long)(dirX * zStep);
+                var treadY = startY + (long)(dirY * zStep);
 
-                digState.SetStairs(absX, absY, absZ);
-                digState.SetDirection(absX, absY, absZ, (byte)direction);
-                digState.SetMarker(absX, absY, absZ, (byte)origin);
-                AssignMaterial(digState, sphere, segSize, absX, absY, absZ);
+                for (var w = -halfW; w <= halfW; w++)
+                {
+                    var absX = treadX + perpX * w;
+                    var absY = treadY + perpY * w;
+
+                    var worldX = (absX + 0.5) / segSize;
+                    var worldY = (absY + 0.5) / segSize;
+                    var sdx = worldX - sphere.CenterX;
+                    var sdy = worldY - sphere.CenterY;
+                    if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
+                    if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
+
+                    digState.SetStairs(absX, absY, absZ);
+                    digState.SetDirection(absX, absY, absZ, (byte)direction);
+                    digState.SetMarker(absX, absY, absZ, (byte)origin);
+                    AssignMaterial(digState, sphere, segSize, absX, absY, absZ);
+                }
             }
+
+            var bottomX = startX + (long)(dirX * dZ);
+            var bottomY = startY + (long)(dirY * dZ);
+            CarveStairPad(sphere, segSize, digState, allocation,
+                bottomX, bottomY, lowerAbsZ, halfW, direction, JunctionType.CorridorToStairsBottom);
+
+            return (bottomX, bottomY);
         }
+        else
+        {
+            // Ascending layout: entry at lowerAbsZ at (startX, startY), adjacent to the
+            // current level's corridor; exit at upperAbsZ dZ steps forward.
+            // Used when the current dungeon level is the lower level (zDirection = +1).
+            CarveStairPad(sphere, segSize, digState, allocation,
+                startX, startY, lowerAbsZ, halfW, direction, JunctionType.CorridorToStairsBottom);
 
-        // Bottom landing: width × width pad at lowerAbsZ, positioned at the
-        // end of the tread sequence so it is adjacent to the last intermediate
-        // tread and allows the player to navigate back up the staircase.
-        var bottomX = startX + (long)(dirX * dZ);
-        var bottomY = startY + (long)(dirY * dZ);
-        CarveStairPad(sphere, segSize, digState, allocation,
-            bottomX, bottomY, lowerAbsZ, halfW, direction, JunctionType.CorridorToStairsBottom);
+            for (var zStep = 1; zStep < dZ; zStep++)
+            {
+                var absZ = lowerAbsZ + zStep;
+                var worldZ = absZ / (double)segSize;
+                var dzSphere = worldZ - sphere.CenterZ;
+                var xyRadiusSq = R * R - dzSphere * dzSphere;
+                if (xyRadiusSq <= 0) continue;
 
-        return (bottomX, bottomY);
+                var treadX = startX + (long)(dirX * zStep);
+                var treadY = startY + (long)(dirY * zStep);
+
+                for (var w = -halfW; w <= halfW; w++)
+                {
+                    var absX = treadX + perpX * w;
+                    var absY = treadY + perpY * w;
+
+                    var worldX = (absX + 0.5) / segSize;
+                    var worldY = (absY + 0.5) / segSize;
+                    var sdx = worldX - sphere.CenterX;
+                    var sdy = worldY - sphere.CenterY;
+                    if (sdx * sdx + sdy * sdy > xyRadiusSq) continue;
+                    if (!allocation.IsTileInAllocatedSegment(absX, absY, absZ, segSize)) continue;
+
+                    digState.SetStairs(absX, absY, absZ);
+                    digState.SetDirection(absX, absY, absZ, (byte)direction);
+                    digState.SetMarker(absX, absY, absZ, (byte)origin);
+                    AssignMaterial(digState, sphere, segSize, absX, absY, absZ);
+                }
+            }
+
+            var topX = startX + (long)(dirX * dZ);
+            var topY = startY + (long)(dirY * dZ);
+            CarveStairPad(sphere, segSize, digState, allocation,
+                topX, topY, upperAbsZ, halfW, direction, JunctionType.CorridorToStairsTop);
+
+            return (topX, topY);
+        }
     }
 
     /// <summary>

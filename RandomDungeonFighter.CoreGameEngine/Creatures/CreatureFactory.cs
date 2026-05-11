@@ -40,7 +40,7 @@ public sealed class CreatureFactory
     private readonly SpeciesDefinitionStore _speciesStore;
     private readonly IDefinitionStore _defs;
     private readonly ItemStorageService? _itemStorage;
-    private readonly EquipService _equipService;
+    private readonly EquipService? _equipService;
     private readonly int _proceduralItemSeed;
     private readonly SpeciesBodyGenerator _bodyGenerator = new();
 
@@ -48,13 +48,13 @@ public sealed class CreatureFactory
         SpeciesDefinitionStore speciesStore,
         IDefinitionStore defs,
         ItemStorageService? itemStorage,
-        EquipService equipService,
+        EquipService? equipService,
         int proceduralItemSeed)
     {
         _speciesStore = speciesStore ?? throw new ArgumentNullException(nameof(speciesStore));
         _defs = defs ?? throw new ArgumentNullException(nameof(defs));
         _itemStorage = itemStorage;
-        _equipService = equipService ?? throw new ArgumentNullException(nameof(equipService));
+        _equipService = equipService;
         _proceduralItemSeed = proceduralItemSeed;
     }
 
@@ -272,6 +272,8 @@ public sealed class CreatureFactory
 
     private void StripArenaReplaceableGear(Character character)
     {
+        if (_equipService is null)
+            return;
         foreach (var part in character.BodyParts)
         {
             var worn = part.WornItems.ToList();
@@ -358,6 +360,8 @@ public sealed class CreatureFactory
             }
             case CreatureWeaponEquipmentMode.Procedural:
             {
+                if (_equipService is null)
+                    return;
                 ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
                 var weaponStrategy = new WeaponEquipStrategy();
                 var equipKit = new CreatureEquipmentService(_itemStorage!, weaponStrategy);
@@ -404,6 +408,8 @@ public sealed class CreatureFactory
     {
         if (!HasItemKit)
             return;
+        if (_equipService is null)
+            return;
 
         ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
         var weaponStrat = new WeaponEquipStrategy();
@@ -448,6 +454,8 @@ public sealed class CreatureFactory
         Random rng)
     {
         if (!HasItemKit || blueprint.ArmourMode != CreatureArmourEquipmentMode.ArenaLayered || blueprint.ArenaArmour is null)
+            return;
+        if (_equipService is null)
             return;
 
         ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);

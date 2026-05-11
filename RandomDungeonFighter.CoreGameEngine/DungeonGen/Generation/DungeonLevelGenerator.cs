@@ -86,7 +86,7 @@ public sealed class DungeonLevelGenerator
         _doorMaterials = DoorMaterialConfig.CreateDefault();
         _grid = new PlacementGrid(config.MinimumStructureSpacing);
 
-        if (config.EnableCircles)
+        if (config.EnableCircles) _enabledShapes.Add(DungeonRoomShape.Circle);
         if (config.EnableSquares) _enabledShapes.Add(DungeonRoomShape.Square);
         if (config.EnableRectangles) _enabledShapes.Add(DungeonRoomShape.Rectangle);
         if (config.EnablePolygons) _enabledShapes.Add(DungeonRoomShape.Polygon);
@@ -369,15 +369,19 @@ public sealed class DungeonLevelGenerator
         var next = nextLevel.Value;
         _layout.Levels.Add(next);
 
-        // Carve the staircase between this level and the next
+        // Carve the staircase between this level and the next.
+        // When the current level is the lower one (dungeon grows upward), use the
+        // ascending layout so the entry landing at lowerZ is adjacent to the corridor.
         var upperZ = Math.Max(_level.AbsZ, next.AbsZ);
         var lowerZ = Math.Min(_level.AbsZ, next.AbsZ);
+        var ascend = _level.AbsZ < next.AbsZ;
 
         StairGenerator.CarveStaircase(
             _sphere, _segSize, _digState, _allocation,
             job.AbsX, job.AbsY,
             upperZ, lowerZ,
-            job.CorridorWidth, job.Direction, job.StairOrigin);
+            job.CorridorWidth, job.Direction, job.StairOrigin,
+            ascend);
 
         StairsOut.Add(new PlacedStairs(0, _dungeonIndex, job.AbsX, job.AbsY,
             Math.Max(_level.AbsZ, next.AbsZ), Math.Min(_level.AbsZ, next.AbsZ),
@@ -626,7 +630,10 @@ public sealed class DungeonLevelGenerator
 
             var (dx, dy) = RoomShapeGenerator.DirectionOffset(corridor.Direction);
             var (sx, sy) = RoomShapeGenerator.DirectionOffset(side);
-            var halfW = corridor.Width / 2;
+            // Use halfHi = (width-1)/2 for the positive perpendicular side (sx+sy > 0)
+            // and halfLo = width/2 for the negative side, so the door is placed
+            // immediately adjacent to the corridor edge in both cases.
+            var halfW = (sx + sy) > 0 ? (corridor.Width - 1) / 2 : corridor.Width / 2;
 
             var doorAbsX = corridor.StartAbsX + (long)(dx * pos) + (long)(sx * (halfW + 1));
             var doorAbsY = corridor.StartAbsY + (long)(dy * pos) + (long)(sy * (halfW + 1));
