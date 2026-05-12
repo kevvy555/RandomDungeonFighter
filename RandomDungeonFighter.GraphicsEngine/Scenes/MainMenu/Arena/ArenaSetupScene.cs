@@ -882,8 +882,10 @@ public sealed class ArenaSetupScene : BaseScene
             DungeonName: "Arena");
     }
 
-    private CreatureBlueprint BuildPlayerCreatureBlueprint() =>
-        new(
+    private CreatureBlueprint BuildPlayerCreatureBlueprint()
+    {
+        var arenaArmour = BuildPlayerArmourConfig();
+        return new CreatureBlueprint(
             Kind: CharacterKind.Player,
             SpeciesId: _playerSpeciesId,
             Strength: _playerStrength,
@@ -893,8 +895,12 @@ public sealed class ArenaSetupScene : BaseScene
             WeaponMode: CreatureWeaponEquipmentMode.Catalog,
             WeaponArchetypeDisplayName: _playerWeaponArchetype,
             WeaponMaterialId: _playerWeaponMaterial,
-            ArenaArmour: BuildPlayerArmourConfig(),
+            ArmourMode: arenaArmour.HasAnyArmour
+                ? CreatureArmourEquipmentMode.ArenaLayered
+                : CreatureArmourEquipmentMode.None,
+            ArenaArmour: arenaArmour,
             ArenaArmourSeed: _seed);
+    }
 
     private void RefreshRosterCharacterDropdown()
     {

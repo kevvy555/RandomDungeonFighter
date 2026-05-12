@@ -239,7 +239,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         formTable.Add(new Label("Race:", _font28Style)).Right().SetPadRight(10);
         _raceSelectBox = new AtlasSelectBox<string>(RaceNames, gameSkin);
         _raceSelectBox.SetSelectedIndex(1);
-        _raceSelectBox.OnChanged += _ => UpdateImagePreview();
+        _raceSelectBox.OnChanged += _ => OnRaceSelectionChanged();
         formTable.Add(_raceSelectBox).SetMinWidth(200).Left();
         formTable.Row().SetPadTop(10);
 
@@ -313,6 +313,26 @@ public sealed class CharacterCreationAndSelection : BaseScene
 
         stack.Add(headerOverlay);
         return stack;
+    }
+
+    private void PrefillRandomCreationName()
+    {
+        if (_nameTextField is null || _raceSelectBox is null)
+            return;
+        if (_controller.Mode != CharacterSelectionMode.Create)
+            return;
+
+        var race = (CharacterRace)_raceSelectBox.GetSelectedIndex();
+        var speciesId = CharacterSelectionController.RaceToSpeciesId(race);
+        var existing = _controller.Characters.Select(c => c.Name).ToList();
+        var rng = new System.Random();
+        var name = TrainingCharacterNameGenerator.GenerateUnique(speciesId, rng, existing);
+        _nameTextField.SetText(name);
+    }
+
+    private void OnRaceSelectionChanged()
+    {
+        UpdateImagePreview();
     }
 
     // ===== Business Logic =====
@@ -458,6 +478,7 @@ public sealed class CharacterCreationAndSelection : BaseScene
         UpdateImagePreview();
         RefreshCharacterList();
         UpdateActionButtons();
+        PrefillRandomCreationName();
     }
 
     private async Task CreateCharacter()

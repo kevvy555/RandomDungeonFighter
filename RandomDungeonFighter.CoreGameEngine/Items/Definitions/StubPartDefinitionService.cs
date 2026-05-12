@@ -489,6 +489,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
 
             _parts.Add(CreateDefaultPart(
+                id: "container_cloth_bag",
+                name: "Cloth Bag",
+                category: PartCategory.Structural,
+                width: 0.20,
+                height: 0.22,
+                depth: 0.10,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                structuralAssemblyRole: StructuralAssemblyRole.ContainerFrame,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                compartmentMaxVolume: 5.0,
+                compartmentMaxWeight: 6.0,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+
+            _parts.Add(CreateDefaultPart(
                 id: "container_sack",
                 name: "Large Sack",
                 category: PartCategory.Structural,

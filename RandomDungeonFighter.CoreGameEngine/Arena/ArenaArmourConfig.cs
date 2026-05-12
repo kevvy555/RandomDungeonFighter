@@ -60,6 +60,23 @@ public sealed record ArenaArmourConfig(
         (BodyPartType.Foot, 1, new ArenaArmourLayerSelection(Cloth: true)));
 
     /// <summary>
+    /// New player starter: cloth on torso, arms, and legs; feet get cloth then leather (socks/shoes).
+    /// No head, hands, fingers, or metal.
+    /// </summary>
+    public static ArenaArmourConfig StarterClothing => FromEntries(
+        (BodyPartType.Torso, null, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.UpperArm, 0, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.UpperArm, 1, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.LowerArm, 0, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.LowerArm, 1, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.UpperLeg, 0, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.UpperLeg, 1, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.LowerLeg, 0, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.LowerLeg, 1, new ArenaArmourLayerSelection(Cloth: true)),
+        (BodyPartType.Foot, 0, new ArenaArmourLayerSelection(Cloth: true, Leather: true)),
+        (BodyPartType.Foot, 1, new ArenaArmourLayerSelection(Cloth: true, Leather: true)));
+
+    /// <summary>
     /// Returns the enabled layers for a body part + side as a list of
     /// (materialId, layerLabel) tuples in equip order (innermost first).
     /// </summary>

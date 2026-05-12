@@ -491,7 +491,7 @@ public sealed class CreatureFactory
                     IsWearable = true,
                 };
 
-                var built = generator.Generate(creature.Id, new FixedRequestsProfile(req));
+                var built = generator.Generate(creature.Id, new FixedSingleRequestProfile(req));
                 if (built.Count == 0)
                     continue;
 
@@ -562,15 +562,5 @@ public sealed class CreatureFactory
         }
     }
 
-    private sealed class FixedRequestsProfile : IItemGenerationProfile
-    {
-        private readonly IReadOnlyList<ItemGenerationRequest> _requests;
 
-        public FixedRequestsProfile(ItemGenerationRequest request)
-        {
-            _requests = [request];
-        }
-
-        public IReadOnlyList<ItemGenerationRequest> CreateRequests(Random rng, IDefinitionStore defs) => _requests;
-    }
 }

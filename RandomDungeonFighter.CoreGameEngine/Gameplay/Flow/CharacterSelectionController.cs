@@ -9,12 +9,10 @@ using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
-using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
@@ -28,7 +26,6 @@ using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
-using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
@@ -42,7 +39,6 @@ public sealed class CharacterSelectionController
     private readonly CharacterService _characterService;
     private readonly IDefinitionStore _definitionStore;
     private readonly SpeciesDefinitionStore _speciesStore;
-    private readonly SpeciesBodyGenerator _bodyGenerator = new();
 
     private readonly List<Character> _characters = new();
     private Character? _selectedCharacter;
@@ -157,7 +153,12 @@ public sealed class CharacterSelectionController
 
             if (startWithMaterials)
                 SeedStartingMaterials();
-            SeedStartingWeapon();
+
+            if (blueprint.WeaponMode != CreatureWeaponEquipmentMode.Catalog)
+                SeedStartingWeapon();
+
+            if (blueprint.IncludeStarterBag)
+                SeedStarterClothBag(seed);
 
             var updatedDoc = new CharactersDocument
             {
@@ -226,63 +227,15 @@ public sealed class CharacterSelectionController
             return false;
         }
 
-        var rng = new Random();
-        var maxHealth = rng.Next(800, 1001);
-
-        var newChar = new Character
-        {
-            Id = EntityId.New(),
-            Name = name.Trim(),
-            Race = race,
-            Class = charClass,
-            Health = maxHealth,
-            MaxHealth = maxHealth
-        };
-
-        // Generate body parts from species definition based on race
-        GenerateBodyParts(newChar, rng);
-
-        _characters.Add(newChar);
-        System.Diagnostics.Debug.WriteLine($"Created character: {newChar.Name}");
-
-        try
-        {
-            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
-            await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character saved");
-
-            SelectCharacter(_characters.Count - 1);
-
-            // Use SetCurrentCharacterLocal to set in-memory reference WITHOUT triggering
-            // a fire-and-forget PersistCurrentCharacterIdAsync, which would load the
-            // pre-seeded document from disk and later overwrite the re-save below.
-            if (_selectedCharacter is not null)
-                _characterService.SetCurrentCharacterLocal(_selectedCharacter);
-
-            if (startWithMaterials)
-                SeedStartingMaterials();
-            SeedStartingWeapon();
-
-            // Re-save so the seeded starting materials and starting weapon are persisted to the store.
-            // Without this, GoToDungeonGame's GetAllAsync() would reload a character
-            // that has no materials (since the first save happened before seeding).
-            // Include CurrentCharacterId so the persisted document is fully up-to-date.
-            var updatedDoc = new CharactersDocument
-            {
-                CurrentCharacterId = _selectedCharacter?.Id.Value,
-                Characters = _characters.Select(c => c.ToDto()).ToList()
-            };
-            await _characterStore.SaveAsync(updatedDoc);
-            System.Diagnostics.Debug.WriteLine("Character saved with starting materials and weapon");
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error saving character: {ex.Message}");
-            _characters.RemoveAt(_characters.Count - 1);
-            return false;
-        }
+        var seed = Random.Shared.Next();
+        var rng = new Random(seed);
+        var blueprint = StarterCharacterBlueprintFactory.Create(_speciesStore, race, rng, seed);
+        return await CreateCharacterFromCreatureBlueprintAsync(
+            name,
+            blueprint,
+            seed,
+            charClass,
+            startWithMaterials);
     }
 
     public async Task<bool> UpdateSelectedCharacterAsync(string name, CharacterRace race, CharacterClass charClass)
@@ -524,42 +477,34 @@ public sealed class CharacterSelectionController
         System.Diagnostics.Debug.WriteLine($"SeedStartingWeapon: Equipped '{weapon.Name}' for '{character.Name}'.");
     }
 
+    private void SeedStarterClothBag(int seed)
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return;
+
+        var rng = new Random(seed ^ 0x5EEDBA9);
+        var bag = StarterLoadoutItems.BuildClothBag(_definitionStore, character.Id, rng);
+        if (bag is null)
+        {
+            System.Diagnostics.Debug.WriteLine("SeedStarterClothBag: cloth bag build returned null — skipping.");
+            return;
+        }
+
+        _characterService.ItemStorage.StoreItem(bag);
+        character.AddOwnedItem(bag.ItemId);
+        System.Diagnostics.Debug.WriteLine($"SeedStarterClothBag: Added '{bag.Name}' to inventory for '{character.Name}'.");
+    }
+
     /// <summary>
     /// Maps a <see cref="CharacterRace"/> to the corresponding species ID
     /// registered in <see cref="InitialSpeciesData"/>.
     /// </summary>
-    private static string RaceToSpeciesId(CharacterRace race) => race switch
+    public static string RaceToSpeciesId(CharacterRace race) => race switch
     {
         CharacterRace.Human => InitialSpeciesData.Human.Id,
         CharacterRace.Elf   => InitialSpeciesData.Elf.Id,
         CharacterRace.Dwarf => InitialSpeciesData.Dwarf.Id,
         _                   => InitialSpeciesData.Human.Id,
     };
-
-    /// <summary>
-    /// Generates body parts for a character from their race's species definition
-    /// and initialises the blood system.
-    /// </summary>
-    private void GenerateBodyParts(Character character, Random rng)
-    {
-        var speciesId = RaceToSpeciesId(character.Race);
-        if (!_speciesStore.HasSpecies(speciesId))
-        {
-            System.Diagnostics.Debug.WriteLine($"GenerateBodyParts: No species definition for '{speciesId}' — skipping body generation.");
-            return;
-        }
-
-        var speciesDef = _speciesStore.GetSpecies(speciesId);
-        character.SpeciesId = speciesId;
-
-        Func<DefinitionId, double>? densityResolver = null;
-        if (_definitionStore is not null)
-            densityResolver = matId => _definitionStore.TryGetMaterial(matId, out var mat) ? mat.BaseProps.Density : 1000.0;
-
-        var bodyParts = _bodyGenerator.Generate(speciesDef, rng.Next(), densityResolver);
-        character.SetBodyParts(bodyParts);
-
-        System.Diagnostics.Debug.WriteLine(
-            $"GenerateBodyParts: Generated {bodyParts.Count} body parts for '{character.Name}' (species={speciesId}, mass={character.Mass:F1}kg, blood={character.Blood.TotalVolume:F1}mL).");
-    }
 }

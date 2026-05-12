@@ -61,4 +61,5 @@ public sealed record CreatureBlueprint(
     ArenaArmourConfig? ArenaArmour = null,
     int ArenaArmourSeed = 0,
     bool ProceduralContainers = true,
-    bool ApplyDungeonProceduralKit = false);
+    bool ApplyDungeonProceduralKit = false,
+    bool IncludeStarterBag = false);
