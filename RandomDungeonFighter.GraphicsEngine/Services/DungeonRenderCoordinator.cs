@@ -59,6 +59,13 @@ internal sealed class DungeonRenderCoordinator
     // ── Camera smoothing ────────────────────────────────────────────────────
     internal const float CameraSmoothing = 8f;
 
+    /// <summary>Top margin in pixels for the weapon / swing HUD overlay (<see cref="DrawSwingModeOverlay"/>).</summary>
+    internal const float SwingHudTopMarginPixels = 20f;
+
+    /// <summary>X offset so a measured full line draws horizontally centered on the viewport.</summary>
+    internal static float ComputeCenteredHudTextX(int viewportWidth, float measuredTextWidth) =>
+        (viewportWidth - measuredTextWidth) * 0.5f;
+
     // ── Private rendering state ─────────────────────────────────────────────
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
@@ -846,7 +853,9 @@ internal sealed class DungeonRenderCoordinator
 
         var swingText = _getSwingHudLabel();
         var text = $"Weapon: {weaponName}  Swing: {swingText}";
-        var pos = new Vector2(20f, 20f);
+        var size = Font.MeasureString(text);
+        var vp = Core.GraphicsDevice.Viewport;
+        var pos = new Vector2(ComputeCenteredHudTextX(vp.Width, size.X), SwingHudTopMarginPixels);
 
         sb.Begin(samplerState: SamplerState.PointClamp);
         sb.DrawString(Font, text, pos + Vector2.One, Color.Black * 0.6f);

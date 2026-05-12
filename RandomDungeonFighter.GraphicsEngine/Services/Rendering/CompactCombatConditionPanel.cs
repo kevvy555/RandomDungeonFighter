@@ -7,6 +7,7 @@ using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.GraphicsEngine.UI;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -87,7 +88,8 @@ internal sealed class CompactCombatConditionPanel
     {
         _root = stage.AddElement(new Table());
         _root.SetFillParent(true);
-        _root.Top().Left().PadTop(16).PadLeft(20);
+        // Default table _align is Center; anchor the panel block to the top-left of the stage.
+        _root.Align((int)(Align.Top | Align.Left)).PadTop(16).PadLeft(20);
         _root.SetTouchable(Touchable.ChildrenOnly);
 
         // Full height from near top of screen to above arena bottom-left "Quit Fight" (pad + control + margin).
@@ -95,14 +97,9 @@ internal sealed class CompactCombatConditionPanel
         const float bottomReserveForQuit = 90f;
         var panelViewportHeight = Math.Max(320f, stage.GetHeight() - topPad - bottomReserveForQuit);
 
-        var shell = new Table();
-        shell.SetBackground(new PrimitiveDrawable(BorderColor));
-        shell.Pad(1f);
-        shell.Defaults().Left();
-
         var panel = new Table();
-        panel.SetBackground(new PrimitiveDrawable(PanelBackgroundColor));
-        panel.Pad(8f);
+        panel.SetBackground(new PrimitiveDrawable(HudPanelChrome.Background));
+        panel.Pad(HudPanelChrome.HorizontalPadding);
         panel.Defaults().Left();
 
         panel.Add(CreateMediumLabel("COMBAT CONDITION", DefaultTextColor)).Left();
@@ -166,9 +163,7 @@ internal sealed class CompactCombatConditionPanel
         _effectsTable.Top().Left();
         panel.Add(_effectsTable).Width(330).Left();
 
-        shell.Add(panel).Left().Top();
-
-        var panelScroll = new ScrollPane(shell);
+        var panelScroll = new ScrollPane(panel);
         panelScroll.SetScrollingDisabled(true, false);
         panelScroll.SetFadeScrollBars(false);
         panelScroll.SetOverscroll(false, false);
@@ -512,8 +507,7 @@ internal sealed class CompactCombatConditionPanel
         };
     }
 
-    private static readonly Color PanelBackgroundColor = new(0x0f, 0x15, 0x1b);
-    private static readonly Color BorderColor = new(58, 72, 88, 220);
+    private static readonly Color DividerLineColor = new(255, 255, 255, 48);
     private static readonly Color DefaultTextColor = new(232, 236, 241);
     private static readonly Color MutedLabelColor = new(155, 173, 191);
     private static readonly Color MutedValueColor = new(122, 132, 144);
@@ -563,7 +557,7 @@ internal sealed class CompactCombatConditionPanel
     {
         panel.Row().SetPadTop(6f);
         var divider = new Table();
-        divider.SetBackground(new PrimitiveDrawable(BorderColor));
+        divider.SetBackground(new PrimitiveDrawable(DividerLineColor));
         panel.Add(divider).Width(340).Height(1f).Left();
         panel.Row().SetPadTop(6f);
     }

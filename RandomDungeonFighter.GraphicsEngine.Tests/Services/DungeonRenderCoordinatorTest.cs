@@ -24,4 +24,17 @@ public sealed class DungeonRenderCoordinatorTest
         // teleport-like snapping (>60), which are design defects.
         Assert.That(DungeonRenderCoordinator.CameraSmoothing, Is.InRange(1f, 60f));
     }
+
+    [Test]
+    public void ComputeCenteredHudTextX_centers_measured_string_width()
+    {
+        Assert.That(DungeonRenderCoordinator.ComputeCenteredHudTextX(1000, 100), Is.EqualTo(450f));
+        Assert.That(DungeonRenderCoordinator.ComputeCenteredHudTextX(800, 800), Is.EqualTo(0f));
+    }
+
+    [Test]
+    public void Swing_hud_top_margin_is_positive()
+    {
+        Assert.That(DungeonRenderCoordinator.SwingHudTopMarginPixels, Is.GreaterThan(0f));
+    }
 }

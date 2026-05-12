@@ -608,7 +608,8 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             Scene = new SaveGameScene(
                 onSave: OnSaveGame,
-                onBack: () => ReturnToDungeonGame(characterId));
+                onBack: () => ReturnToDungeonGame(characterId),
+                onQuitToLobby: GoToMainMenu);
         }
 
         private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)

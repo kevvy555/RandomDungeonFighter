@@ -58,7 +58,6 @@ internal sealed class CompactSegmentedBodyView
         _root.Top().Left();
 
         var silhouettePanel = new Table();
-        silhouettePanel.SetBackground(new PrimitiveDrawable(new Color(10, 20, 35, 200)));
         silhouettePanel.Pad(8);
         silhouettePanel.Defaults().Left();
 

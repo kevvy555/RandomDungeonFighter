@@ -285,7 +285,7 @@ public sealed partial class DungeonGameScene
             _monsterRenderer.OnMonsterAnimationEvent += _combatController.HandleMonsterAnimationEvent;
 
         var hudUi = CreateMenuUi(forgeAtlas!, fontIndex: 0, renderLayer: HudRenderLayer, backgroundTexturePath: "");
-        _hud.SetupHudUi(hudUi.Stage, hudUi.Skin, hudUi.ButtonStyle, forgeAtlas, fontSmallStyle, fontMedStyle);
+        _hud.SetupHudUi(hudUi.Stage, hudUi.Skin, hudUi.ButtonStyle, forgeAtlas, fontSmallStyle, fontMedStyle, IsArenaMode);
         ArenaOnStart();
         SyncPlayerCollisionFromCharacter();
     }

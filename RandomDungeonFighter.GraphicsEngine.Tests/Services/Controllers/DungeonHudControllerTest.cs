@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.UI;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Controllers;
 
@@ -42,5 +43,19 @@ public sealed class DungeonHudControllerTest
     public void Walk_tuning_panel_bottom_padding_is_positive()
     {
         Assert.That(DungeonHudController.WalkTuningPanelBottomPaddingPx, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Hud_panel_chrome_content_width_is_positive()
+    {
+        Assert.That(HudPanelChrome.ContentMinWidth, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Hud_panel_chrome_outer_width_includes_horizontal_padding()
+    {
+        Assert.That(
+            HudPanelChrome.OuterMinWidth,
+            Is.EqualTo(HudPanelChrome.ContentMinWidth + 2f * HudPanelChrome.HorizontalPadding));
     }
 }

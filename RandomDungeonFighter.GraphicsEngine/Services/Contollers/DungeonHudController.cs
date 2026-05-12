@@ -35,6 +35,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
 using System.Collections.Generic;
@@ -176,7 +177,6 @@ internal sealed class DungeonHudController
     private int _lastBrowserDungeonCount = -1;
 
     private StatusBar? _staminaBar;
-    private StatusBar? _bloodBar;
     private StatusBar? _lifeforceBar;
     private StatusBar? _encumbranceBar;
     private StatusBar? _essenceBar;
@@ -273,7 +273,8 @@ internal sealed class DungeonHudController
         TextButtonStyle buttonStyle,
         SpriteAtlas? forgeAtlas,
         LabelStyle fontSmall,
-        LabelStyle fontMed)
+        LabelStyle fontMed,
+        bool isArenaMode)
     {
         _hudStage = stage;
         _hudStage.KeyboardEmulatesGamepad = false;
@@ -320,7 +321,7 @@ internal sealed class DungeonHudController
         _walkTuningPanelRoot.SetFillParent(true);
         _walkTuningPanelRoot.Bottom().Center().PadBottom(WalkTuningPanelBottomPaddingPx);
         _walkTuningPanelRoot.SetTouchable(Touchable.ChildrenOnly);
-        _walkTuningPanelRoot.Add(walkTuningPanel).Center().SetMinWidth(300);
+        _walkTuningPanelRoot.Add(walkTuningPanel).Center().SetMinWidth(HudPanelChrome.ContentMinWidth);
         _walkTuningPanelRoot.SetVisible(false);
 
         // ── Dungeon info panel (top-centre; surface + underground) ──────
@@ -428,15 +429,10 @@ internal sealed class DungeonHudController
             _leaveDungeonPopup.SetVisible(false);
             centrePopup.Add(_leaveDungeonPopup);
 
-            // Dungeon browser panel (surface, left side)
-            var leftContainer = _hudStage.AddElement(new Table());
-            leftContainer.SetFillParent(true);
-            leftContainer.Left();
-            leftContainer.SetTouchable(Touchable.ChildrenOnly);
-
+            // Dungeon browser (surface): built here; parented under the right HUD column below stats.
             _dungeonBrowserContainer = new Table();
-            _dungeonBrowserContainer.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 128)));
-            _dungeonBrowserContainer.Pad(6);
+            _dungeonBrowserContainer.SetBackground(new PrimitiveDrawable(HudPanelChrome.Background));
+            _dungeonBrowserContainer.Pad(HudPanelChrome.HorizontalPadding);
             _dungeonBrowserContainer.Top().Left();
 
             _dungeonBrowserContainer.Add(new Label("Dungeons", _fontMedStyle).SetFontColor(Color.Gold)).Center().SetExpandX();
@@ -456,29 +452,20 @@ internal sealed class DungeonHudController
             browserScroll.SetFadeScrollBars(false);
             browserScroll.SetOverscroll(false, false);
 
-            var screenW = Screen.Width;
-            var screenH = Screen.Height;
             _dungeonBrowserContainer.Add(browserScroll)
-                .SetExpandX().SetFillX()
-                .SetMinWidth(screenW * 0.2f)
-                .SetMinHeight(screenH * 0.5f - 40);
+                .SetExpandX()
+                .SetFillX()
+                .GrowY()
+                .SetMinWidth(HudPanelChrome.ContentMinWidth)
+                .SetMinHeight(80f);
 
             _dungeonBrowserContainer.SetVisible(false);
-            leftContainer.Add(_dungeonBrowserContainer)
-                .SetMinWidth(screenW * 0.2f)
-                .SetMinHeight(screenH * 0.5f);
         }
-
-        // ── Status panel (top-right) ─────────────────────────────────────
-        var topRight = _hudStage.AddElement(new Table());
-        topRight.SetFillParent(true);
-        topRight.Top().Right().Pad(20);
-        topRight.SetTouchable(Touchable.ChildrenOnly);
 
         var statusPanel = new Table();
         _statusPanelTable = statusPanel;
-        statusPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 180)));
-        statusPanel.Pad(12);
+        statusPanel.SetBackground(new PrimitiveDrawable(HudPanelChrome.Background));
+        statusPanel.Pad(HudPanelChrome.HorizontalPadding);
         statusPanel.Defaults().Left();
 
         AddFancyStatusRow(statusPanel, "Mode", out _modeValue);
@@ -487,23 +474,19 @@ internal sealed class DungeonHudController
         AddFancyStatusHeader(statusPanel, "Character");
 
         _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
-        statusPanel.Add(_staminaBar).SetMinWidth(300).SetMinHeight(30).Left();
-        statusPanel.Row().SetPadTop(3);
-
-        _bloodBar = new StatusBar(new Color(180, 20, 20), _fontSmallStyle);
-        statusPanel.Add(_bloodBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Add(_staminaBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
-        statusPanel.Add(_lifeforceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Add(_lifeforceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _encumbranceBar = new StatusBar(Color.Gray, _fontSmallStyle);
-        statusPanel.Add(_encumbranceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Add(_encumbranceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(3);
 
         _essenceBar = new StatusBar(new Color(160, 90, 220), _fontSmallStyle);
-        statusPanel.Add(_essenceBar).SetMinWidth(300).SetMinHeight(30).Left();
+        statusPanel.Add(_essenceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
         statusPanel.Row().SetPadTop(6);
 
         AddFancyStatusHeader(statusPanel, "Weapon");
@@ -513,7 +496,7 @@ internal sealed class DungeonHudController
         statusPanel.Row().SetPadTop(2);
 
         _weaponOverallBar = new StatusBar(Color.LightGreen, _fontSmallStyle);
-        statusPanel.Add(_weaponOverallBar).SetMinWidth(300).SetMinHeight(15).Left();
+        statusPanel.Add(_weaponOverallBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(15).Left();
         statusPanel.Row().SetPadTop(3);
 
         _weaponPartsContainer = new Table();
@@ -559,19 +542,37 @@ internal sealed class DungeonHudController
         AddStatusInfo(_debugStatusPanel, "F11 - Collision diag (needs F6 collision on)");
         AddStatusInfo(_debugStatusPanel, "F12 - Toggle debug");
         AddStatusInfo(_debugStatusPanel, "D9 (arena) - Toggle particle probe");
-        AddStatusInfo(_debugStatusPanel, "Esc - Back to lobby");
+        AddStatusInfo(_debugStatusPanel, "Esc - Pause (Quit returns to lobby)");
 
-        topRight.Add(statusPanel);
+        var rightHudColumn = _hudStage.AddElement(new Table());
+        rightHudColumn.SetFillParent(true);
+        // Table position: top-right of the stage (do not leave default Center on table _align).
+        rightHudColumn.Align((int)(Align.Top | Align.Right)).Pad(20);
+        rightHudColumn.SetTouchable(Touchable.ChildrenOnly);
+        // Cells default to centering children horizontally; with a full-width column that puts panels in the middle.
+        rightHudColumn.Add(statusPanel).Top().Right().SetExpandX().SetMinWidth(HudPanelChrome.OuterMinWidth);
+        if (_dungeonBrowserContainer is not null)
+        {
+            rightHudColumn.Row().SetPadTop(8);
+            rightHudColumn.Add(_dungeonBrowserContainer)
+                .Top()
+                .Right()
+                .GrowY()
+                .SetExpandX()
+                .SetMinWidth(HudPanelChrome.OuterMinWidth);
+        }
 
-        // ── Bottom-right: back button ────────────────────────────────────
-        _bottomRightHud = _hudStage.AddElement(new Table());
-        _bottomRightHud.SetFillParent(true);
-        _bottomRightHud.Bottom().Right().Pad(20);
-        _bottomRightHud.SetTouchable(Touchable.ChildrenOnly);
+        if (isArenaMode)
+        {
+            _bottomRightHud = _hudStage.AddElement(new Table());
+            _bottomRightHud.SetFillParent(true);
+            _bottomRightHud.Bottom().Right().Pad(20);
+            _bottomRightHud.SetTouchable(Touchable.ChildrenOnly);
 
-        _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-        _backButton.OnClicked += _ => _backToDungeonGen();
-        _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
+            _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
+            _backButton.OnClicked += _ => _backToDungeonGen();
+            _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
+        }
 
         // ── Debug window (hidden by default, toggled with F12) ───────────
         SetupDebugWindow(skin, tbStyle, checkBoxStyle);
@@ -787,7 +788,6 @@ internal sealed class DungeonHudController
         _digCountValue?.SetText(digState is not null ? $"{digState.DugCount}" : "-");
 
         UpdateStaminaHud();
-        UpdateBloodHud();
         UpdateCompactCombatConditionHud();
         UpdateLifeforceHud();
         UpdateEncumbranceHud();
@@ -1137,27 +1137,6 @@ internal sealed class DungeonHudController
         var lowStamina = ratio < 0.25f;
         _staminaBar.SetFillColor(lowStamina ? Color.Red : Color.Green);
         _staminaBar.SetFlashing(lowStamina, Color.Red);
-    }
-
-    private void UpdateBloodHud()
-    {
-        if (_bloodBar is null) return;
-
-        var character = _characterService.GetCurrentCharacter();
-        if (character is null)
-        {
-            _bloodBar.SetValue(0f).SetLabel("Blood: -");
-            return;
-        }
-
-        var ratio = (float)character.Blood.BloodRatio;
-        var current = character.Blood.CurrentVolume;
-        var total = character.Blood.TotalVolume;
-
-        _bloodBar.SetValue(ratio);
-        _bloodBar.SetLabel($"Blood: {current:F2}L / {total:F2}L");
-        _bloodBar.SetFillColor(new Color(180, 20, 20));
-        _bloodBar.SetFlashing(ratio < 0.25f, Color.DarkRed);
     }
 
     private void UpdateLifeforceHud()
