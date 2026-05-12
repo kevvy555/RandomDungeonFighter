@@ -29,6 +29,7 @@ public enum InputAction
     // Gameplay
     ToggleInventory,
     ToggleCombatConditionPanel,
+    ToggleWalkTuningPanel,
     OpenCrafting,
     OpenMenu,
     CycleEntryNext,

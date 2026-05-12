@@ -55,8 +55,11 @@ internal sealed class DungeonHudController
     internal const float CompletionOverlayDuration = 5f;
     internal const float CompletionFadeStart = 2f;
 
-    /// <summary>Bottom padding (px) for the underground objectives panel from the screen edge.</summary>
-    public const float ObjectivesPanelBottomPaddingPx = 24f;
+    /// <summary>Top padding (px) for the underground objectives panel from the screen edge.</summary>
+    public const float ObjectivesPanelTopPaddingPx = 24f;
+
+    /// <summary>Bottom padding (px) for the walk tuning panel from the screen edge.</summary>
+    public const float WalkTuningPanelBottomPaddingPx = 24f;
 
     // ── Injected stable services ───────────────────────────────────────────
     private readonly CharacterService _characterService;
@@ -164,6 +167,8 @@ internal sealed class DungeonHudController
     private readonly List<(Label Name, Label Detail)> _objectiveRows = new();
 
     private Table? _leaveDungeonPopup;
+
+    private Table? _walkTuningPanelRoot;
 
     private Table? _dungeonBrowserContainer;
     private Table? _dungeonBrowserContent;
@@ -280,7 +285,7 @@ internal sealed class DungeonHudController
         var tbStyle = skin.Get<TextButtonStyle>();
         _browserButtonStyle = tbStyle;
 
-        // ── Walk tuning panel (top-centre) ──────────────────────────────
+        // ── Walk tuning panel (bottom-centre; toggled with D0) ──────────
         var walkTuningPanel = new Table();
         walkTuningPanel.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 140)));
         walkTuningPanel.Pad(8);
@@ -311,11 +316,12 @@ internal sealed class DungeonHudController
             value => Rendering.Animation.CreatureAnimationController.BobAmplitude = value,
             _ => { });
 
-        var topCenterWalk = _hudStage.AddElement(new Table());
-        topCenterWalk.SetFillParent(true);
-        topCenterWalk.Top().Pad(20);
-        topCenterWalk.SetTouchable(Touchable.ChildrenOnly);
-        topCenterWalk.Add(walkTuningPanel).Center().SetMinWidth(300);
+        _walkTuningPanelRoot = _hudStage.AddElement(new Table());
+        _walkTuningPanelRoot.SetFillParent(true);
+        _walkTuningPanelRoot.Bottom().Center().PadBottom(WalkTuningPanelBottomPaddingPx);
+        _walkTuningPanelRoot.SetTouchable(Touchable.ChildrenOnly);
+        _walkTuningPanelRoot.Add(walkTuningPanel).Center().SetMinWidth(300);
+        _walkTuningPanelRoot.SetVisible(false);
 
         // ── Dungeon info panel (top-centre; surface + underground) ──────
         var session = _sessionController.Session;
@@ -368,7 +374,8 @@ internal sealed class DungeonHudController
             // Objectives panel (underground only — one row per entered dungeon)
             _objectivesPanel = _hudStage.AddElement(new Table());
             _objectivesPanel.SetFillParent(true);
-            _objectivesPanel.Bottom().Center().PadBottom(ObjectivesPanelBottomPaddingPx);
+            // Top() then Center() would reset _align to center-only and vertically center the table on screen.
+            _objectivesPanel.Align((int)(Align.Top | Align.Center)).PadTop(ObjectivesPanelTopPaddingPx);
             _objectivesPanel.SetTouchable(Touchable.ChildrenOnly);
 
             var objPanel = new Table();
@@ -391,7 +398,7 @@ internal sealed class DungeonHudController
                 _objectiveRows.Add((nameLabel, detailLabel));
             }
 
-            _objectivesPanel.Add(objPanel).Center();
+            _objectivesPanel.Add(objPanel).SetAlign(Align.Top | Align.Center);
             _objectivesPanel.SetVisible(false);
 
             // Leave dungeon popup (underground, on entrance tile)
@@ -542,6 +549,7 @@ internal sealed class DungeonHudController
         AddStatusRow(_debugStatusPanel, "Segment", out _segmentValue, Color.LightBlue);
         AddStatusRow(_debugStatusPanel, "Nearest Body", out _nearestBodyValue, Color.LightCoral);
         AddStatusHeader(_debugStatusPanel, "Controls");
+        AddStatusInfo(_debugStatusPanel, "D0 - Toggle walk tuning panel");
         AddStatusInfo(_debugStatusPanel, "D5 - Cycle swing (mining/combat)");
         AddStatusInfo(_debugStatusPanel, "Click to dig/attack");
         AddStatusInfo(_debugStatusPanel, "R/F - Move up/down");
@@ -1459,6 +1467,12 @@ internal sealed class DungeonHudController
     {
         if (_compactCombatConditionPanel is null) return;
         _compactCombatConditionPanel.SetHudVisible(!_compactCombatConditionPanel.IsHudVisible);
+    }
+
+    internal void ToggleWalkTuningPanel()
+    {
+        if (_walkTuningPanelRoot is null) return;
+        _walkTuningPanelRoot.SetVisible(!_walkTuningPanelRoot.IsVisible());
     }
 
     internal bool IsMouseOverCompactCombatPanel(Vector2 mousePosition)

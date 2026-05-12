@@ -22,4 +22,11 @@ public sealed class DungeonKeyMapTest
         Assert.That(keys, Does.Contain(GameKey.OemMinus));
         Assert.That(keys, Does.Not.Contain(GameKey.D5));
     }
+
+    [Test]
+    public void ToggleWalkTuningPanel_is_bound_to_D0()
+    {
+        Assert.That(_sut.Bindings.TryGetValue(InputAction.ToggleWalkTuningPanel, out var keys), Is.True);
+        Assert.That(keys, Does.Contain(GameKey.D0));
+    }
 }

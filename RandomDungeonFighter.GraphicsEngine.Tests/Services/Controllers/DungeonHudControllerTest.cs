@@ -33,8 +33,14 @@ public sealed class DungeonHudControllerTest
     }
 
     [Test]
-    public void Objectives_panel_bottom_padding_is_positive()
+    public void Objectives_panel_top_padding_is_positive()
     {
-        Assert.That(DungeonHudController.ObjectivesPanelBottomPaddingPx, Is.GreaterThan(0f));
+        Assert.That(DungeonHudController.ObjectivesPanelTopPaddingPx, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Walk_tuning_panel_bottom_padding_is_positive()
+    {
+        Assert.That(DungeonHudController.WalkTuningPanelBottomPaddingPx, Is.GreaterThan(0f));
     }
 }

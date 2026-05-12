@@ -212,6 +212,9 @@ internal sealed class DungeonInputController
         if (!combatPanelBlocked && _input.WasPressed(InputAction.ToggleCombatConditionPanel))
             _hud.ToggleCompactCombatPanel();
 
+        if (_input.WasPressed(InputAction.ToggleWalkTuningPanel))
+            _hud.ToggleWalkTuningPanel();
+
         if (_input.WasPressed(InputAction.OpenCrafting))
         {
             var digState = _sessionController.CurrentDigState;
