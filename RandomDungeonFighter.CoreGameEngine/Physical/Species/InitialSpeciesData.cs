@@ -93,11 +93,11 @@ public static class InitialSpeciesData
             MinDepthLevel:         0,
             MaxPerLevel:           20,
             SpawnChance:           0.0f,   // no content assets yet
-            BaseStatMin:           10,
-            BaseStatMax:           15,
+            BaseStatMin:           30,
+            BaseStatMax:           50,
             StatScalePerLevel:     0.5f,
             BaseStamina:           1000.0,
-            StaminaRegenPerSecond: 5.0,
+            StaminaRegenPerSecond: 10.0,
             BaseHealth:            80.0,
             HealthRegenPerSecond:  0.5f,
             SpeedTilesPerSecond:   3.0f,
@@ -273,8 +273,8 @@ public static class InitialSpeciesData
             DisplayName:           "Orc Boss",
             BodyPartSlots:         BuildOrcBossSlots(),
             DefaultBodyMaterialId: Flesh,
-            MinTotalHeight:        2.125,   // 1.7 × 1.25
-            MaxTotalHeight:        2.75)    // 2.2 × 1.25
+            MinTotalHeight:        4.125,   // 1.7 × 1.25
+            MaxTotalHeight:        4.75)    // 2.2 × 1.25
         {
             WearCapabilities = BuildHumanoidWearCapabilities(),
             DetachedLimbGroups = BuildHumanoidDetachedLimbGroups(),
