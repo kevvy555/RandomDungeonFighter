@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -41,7 +42,10 @@ public enum MeleeStrikeOutcomeKind
     Severed,
 
     /// <summary>Defender died from this strike.</summary>
-    Killed
+    Killed,
+
+    /// <summary>Equipped weapon cannot be used (broken or root durability spent).</summary>
+    WeaponBroken
 }
 
 /// <summary>
@@ -98,6 +102,9 @@ public sealed class PlayerMeleeAttackResult
 
     /// <summary>Monster ids that received a successful damaging pipeline this resolve (for exclusion tracking).</summary>
     public IReadOnlyList<EntityId> NewlyHitDefenderIds { get; init; } = Array.Empty<EntityId>();
+
+    /// <summary>True when the final swing reduced the held weapon to scrap and dropped it.</summary>
+    public bool AttackerWeaponDroppedAsScrap { get; init; }
 }
 
 /// <summary>
@@ -154,4 +161,26 @@ public sealed class PlayerMeleeTargetOutcome
     public float FeedbackWorldY { get; init; }
     public CombatHitOutcome? HitOutcome { get; init; }
     public IReadOnlyList<SeveredLimbInfo>? SeveredParts { get; init; }
+}
+
+/// <summary>
+/// Single definition of whether an equipped item can be used for creature-vs-creature melee.
+/// Aligns HUD, swing preconditions, and post-wear scrap handling.
+/// </summary>
+public static class WeaponMeleeUsability
+{
+    /// <summary>
+    /// Returns false when the item must not deal melee hits: lifecycle broken, missing root,
+    /// or root structural durability is fully spent.
+    /// </summary>
+    public static bool IsWeaponUsableForMelee(ItemInstance? weapon)
+    {
+        if (weapon is null)
+            return false;
+        if (weapon.LifecycleState == ItemLifecycleState.Broken)
+            return false;
+        if (!weapon.Parts.TryGetValue(weapon.RootPartId, out var root))
+            return false;
+        return root.Durability.Current01 > 0.0;
+    }
 }

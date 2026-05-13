@@ -1206,6 +1206,38 @@ public sealed class MonsterService
         return reach > 0.0 ? (float)reach : fallback;
     }
 
+    /// <summary>
+    /// When the wielder's held weapon is no longer usable for melee, converts it to scrap,
+    /// releases the hand, and drops it into the world if <see cref="WorldDropService"/> is set.
+    /// </summary>
+    /// <returns>True when a weapon was finalized and dropped.</returns>
+    public bool TryFinalizeHeldWeaponAsScrapDrop(CreatureEntity wielder, in DropActorContext dropContext)
+    {
+        if (_itemStorage is null || WorldDropService is null)
+            return false;
+
+        var heldId = wielder.MainHandItemId;
+        if (!heldId.HasValue)
+            return false;
+
+        var weapon = _itemStorage.GetItem(heldId.Value);
+        if (weapon is null || WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
+            return false;
+
+        if (!weapon.IsScrap)
+        {
+            weapon.IsScrap = true;
+            weapon.PhysicalLifecycleState = LifecycleState.Destroyed;
+            weapon.IsWearable = false;
+            if (weapon.LifecycleState != ItemLifecycleState.Broken)
+                weapon.LifecycleState = ItemLifecycleState.Broken;
+        }
+
+        wielder.TryReleaseItem(weapon.ItemId);
+        WorldDropService.DropItem(weapon, dropContext);
+        return true;
+    }
+
     private static BodyPartComponent ResolveBleedSourcePart(
         IReadOnlyList<BodyPartComponent> allParts,
         BodyPartComponent bleedingPart)

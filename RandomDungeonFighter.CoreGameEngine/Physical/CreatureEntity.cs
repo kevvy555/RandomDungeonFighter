@@ -217,8 +217,8 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public double LifeforceRegenPerSecond { get; set; } = 1.0;
 
     // Stamina
-    public double StaminaCurrent { get; set; } = 100.0;
-    public double StaminaMax { get; set; } = 100.0;
+    public double StaminaCurrent { get; set; } = 1000.0;
+    public double StaminaMax { get; set; } = 1000.0;
     public double StaminaRegenPerSecond { get; set; } = 5.0;
 
     // Essence (extracted from materials, fuels Lifeforce regeneration)
@@ -310,20 +310,21 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     }
 
     /// <summary>
-    /// Releases the given item from whichever hand body part is holding it.
-    /// Returns <see langword="false"/> if the item is not held in any hand.
+    /// Releases the given item from every hand body part that references it.
+    /// Returns <see langword="true"/> if at least one hand was cleared.
     /// </summary>
     public bool TryReleaseItem(EntityId itemId)
     {
+        var released = false;
         foreach (var part in _bodyParts)
         {
             if (part.PartType == BodyPartType.Hand && part.HeldItemId == itemId)
             {
                 part.HeldItemId = null;
-                return true;
+                released = true;
             }
         }
-        return false;
+        return released;
     }
 
     // ── Resource Chunk Storage (physical resource model) ────────────

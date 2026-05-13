@@ -1,7 +1,10 @@
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Events;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
@@ -111,5 +114,54 @@ public class CombatHitOutcomeTest
         Assert.That(outcome.StrikeLanded, Is.False);
         Assert.That(outcome.DamageForFeedback, Is.EqualTo(0.0));
         Assert.That(outcome.DamageAfterArmour, Is.EqualTo(5.0));
+        Assert.That(outcome.AttackerWeaponWearApplied, Is.False);
+        Assert.That(outcome.AttackerWeaponRootSpentAfterWear, Is.False);
+    }
+
+    [Test]
+    public void From_with_attacker_weapon_wear_sets_flags_when_root_spent()
+    {
+        var report = new DamageReport
+        {
+            HitBodyPart = null,
+            DamageAfterArmour = 0.0,
+            WoundSeverityResult = WoundSeverity.None
+        };
+        var packet = new DamagePacket
+        {
+            AttackerId = default,
+            RawDamage = 1.0,
+            StrikeIntensity = 1.0,
+            WeaponType = WeaponType.Blunt
+        };
+
+        var root = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), root);
+        item.Parts[root] = new ItemPartComponent(
+            root,
+            new DefinitionId("p"),
+            new DefinitionId("mat_flesh"),
+            mq: 1,
+            aq: 1,
+            transform: new Transform3D(0, 0, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(0.0),
+            instability: new InstabilityState(0),
+            width: 0.1,
+            height: 0.1,
+            depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        var wear = new DurabilityWearResult(
+            item,
+            Array.Empty<EntityId>(),
+            Array.Empty<EntityId>(),
+            1.0,
+            0.0,
+            Array.Empty<PartConditionChange>(),
+            Array.Empty<IGameEvent>());
+
+        var outcome = CombatHitOutcome.From(report, packet, null, wear);
+        Assert.That(outcome.AttackerWeaponWearApplied, Is.True);
+        Assert.That(outcome.AttackerWeaponRootSpentAfterWear, Is.True);
     }
 }

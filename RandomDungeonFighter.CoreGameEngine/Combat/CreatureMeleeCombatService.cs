@@ -14,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -85,7 +86,27 @@ public sealed class CreatureMeleeCombatService
             };
         }
 
-        var weapon = GetRequiredWeapon(attacker);
+        var weapon = _monsterService.GetEquippedWeapon(attacker);
+        if (weapon is null)
+        {
+            UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates, null);
+            return new PlayerMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
+                ConsumedSwingAtTarget = false
+            };
+        }
+
+        if (!WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
+        {
+            UpdatePlayerMeleeHitboxDebugSnapshot(request, candidates, Array.Empty<MeleeWeaponPartHitbox>());
+            return new PlayerMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.WeaponBroken,
+                ConsumedSwingAtTarget = false
+            };
+        }
+
         var originX = request.WeaponOriginWorldX ?? request.PlayerAbsX;
         var originY = request.WeaponOriginWorldY ?? request.PlayerAbsY;
         var reachTiles = request.WeaponReachTiles > 0f
@@ -138,9 +159,13 @@ public sealed class CreatureMeleeCombatService
         var outcomes = new List<PlayerMeleeTargetOutcome>(contacts.Count);
         var consumedSwing = false;
         var newlyHit = new List<EntityId>();
+        var attackerWeaponDroppedAsScrap = false;
 
         foreach (var contact in contacts)
         {
+            if (!WeaponMeleeUsability.IsWeaponUsableForMelee(_monsterService.GetEquippedWeapon(attacker)))
+                break;
+
             var monster = contact.Monster;
             if (IsMeleeLineOfSightBlocked(
                     request.PlayerAbsX,
@@ -179,6 +204,19 @@ public sealed class CreatureMeleeCombatService
 
             var scaledAttack = BuildAndScaleAttack(attacker, injuryMods, contact.ContactedWeaponPartId);
             var hitOutcome = ExecuteMeleeCombatPipeline(attacker, monster, scaledAttack);
+            var weaponDropped = false;
+            if (hitOutcome.AttackerWeaponRootSpentAfterWear)
+            {
+                var dropCtx = new DropActorContext(
+                    request.PlayerAbsX,
+                    request.PlayerAbsY,
+                    request.DepthLevel,
+                    request.PlayerDungeonIndex >= 0 ? request.PlayerDungeonIndex : 0,
+                    string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId);
+                weaponDropped = _monsterService.TryFinalizeHeldWeaponAsScrapDrop(attacker, dropCtx);
+                attackerWeaponDroppedAsScrap |= weaponDropped;
+            }
+
             var postPipeline = ApplyPostPipelineEffects(
                 attacker,
                 monster,
@@ -226,7 +264,8 @@ public sealed class CreatureMeleeCombatService
             SeveredParts = primary?.SeveredParts,
             TargetOutcomes = outcomes,
             ConsumedSwingAtTarget = consumedSwing,
-            NewlyHitDefenderIds = newlyHit
+            NewlyHitDefenderIds = newlyHit,
+            AttackerWeaponDroppedAsScrap = attackerWeaponDroppedAsScrap
         };
     }
 
@@ -249,7 +288,27 @@ public sealed class CreatureMeleeCombatService
         var attackerFacing = float.IsNaN(request.AttackerFacingRadians) ? attacker.FacingAngle : request.AttackerFacingRadians;
         var defenderFacing = float.IsNaN(request.DefenderFacingRadians) ? player.FacingAngle : request.DefenderFacingRadians;
 
-        var weapon = GetRequiredWeapon(attacker);
+        var weapon = _monsterService.GetEquippedWeapon(attacker);
+        if (weapon is null)
+        {
+            return new MonsterMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.NoTargetInRange,
+                FeedbackWorldX = request.PlayerAbsX,
+                FeedbackWorldY = request.PlayerAbsY
+            };
+        }
+
+        if (!WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
+        {
+            return new MonsterMeleeAttackResult
+            {
+                Kind = MeleeStrikeOutcomeKind.WeaponBroken,
+                FeedbackWorldX = request.PlayerAbsX,
+                FeedbackWorldY = request.PlayerAbsY
+            };
+        }
+
         var reachTiles = request.WeaponReachTiles > 0f
             ? request.WeaponReachTiles
             : _monsterService.GetWeaponReach(attacker);
@@ -319,6 +378,16 @@ public sealed class CreatureMeleeCombatService
         var scaledAttack = BuildAndScaleAttack(attacker, injuryMods, contactedPart.Value);
 
         var hitOutcome = ExecuteMeleeCombatPipeline(attacker, player, scaledAttack);
+        if (hitOutcome.AttackerWeaponRootSpentAfterWear)
+        {
+            var dropCtx = new DropActorContext(
+                attacker.X,
+                attacker.Y,
+                request.DepthLevel,
+                attacker.DungeonIndex,
+                string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId);
+            _monsterService.TryFinalizeHeldWeaponAsScrapDrop(attacker, dropCtx);
+        }
 
         var postPipeline = ApplyPostPipelineEffects(
             attacker, player, hitOutcome,
@@ -437,12 +506,6 @@ public sealed class CreatureMeleeCombatService
             hitboxes,
             bodyBoxes,
             contactedIds);
-    }
-
-    private ItemInstance GetRequiredWeapon(CreatureEntity attacker)
-    {
-        return _monsterService.GetEquippedWeapon(attacker)
-            ?? throw new InvalidOperationException($"Creature '{attacker.Name}' (Id={attacker.Id}) has no equipped weapon in ItemStorage.");
     }
 
     private IReadOnlyList<MeleeWeaponPartHitbox> BuildWeaponHitboxes(

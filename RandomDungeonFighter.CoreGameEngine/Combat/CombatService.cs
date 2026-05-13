@@ -92,9 +92,9 @@ public sealed class CombatService
             target.Target, report, source, speciesDefinition);
 
         // W12: Post-pipeline weapon durability wear
-        ApplyWeaponWear(attackerWeaponId, contactPartId, target);
+        var wearResult = ApplyWeaponWear(attackerWeaponId, contactPartId, target);
 
-        var outcome = CombatHitOutcome.From(report, damage, severanceReport);
+        var outcome = CombatHitOutcome.From(report, damage, severanceReport, wearResult);
         CombatResolved?.Invoke(outcome, target, source);
 
         _pipeline.ReturnReport(report);
@@ -156,17 +156,17 @@ public sealed class CombatService
     /// target hardness, and the attack's <see cref="AttackDefinition.StrikeIntensity"/> as
     /// impact severity.
     /// </summary>
-    private void ApplyWeaponWear(
+    private DurabilityWearResult? ApplyWeaponWear(
         EntityId? weaponId, EntityId? contactPartId,
         CombatTarget target)
     {
         if (_durabilityService is null || _defs is null || _itemStorage is null)
-            return;
+            return null;
         if (!weaponId.HasValue || !contactPartId.HasValue)
-            return;
+            return null;
 
         var weapon = _itemStorage.GetItem(weaponId.Value);
-        if (weapon is null) return;
+        if (weapon is null) return null;
 
         // W14: target surface hardness from defender body material StructuralStrength
         var targetHardness = target.Target.SurfaceHardness;
@@ -177,6 +177,6 @@ public sealed class CombatService
             targetHardness,
             0);
 
-        _durabilityService.ApplyWear(weapon, request, _defs);
+        return _durabilityService.ApplyWear(weapon, request, _defs);
     }
 }

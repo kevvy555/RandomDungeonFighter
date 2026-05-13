@@ -75,6 +75,44 @@ public sealed class CreatureEntityTest
     }
 
     [Test]
+    public void TryReleaseItem_clears_every_hand_that_references_the_item()
+    {
+        var itemId = EntityId.New();
+        var left = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Hand,
+            width: 0.08,
+            height: 0.12,
+            depth: 0.04,
+            densityResolver: _ => 1050.0)
+        {
+            SideIndex = 0,
+            HeldItemId = itemId
+        };
+        var right = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Hand,
+            width: 0.08,
+            height: 0.12,
+            depth: 0.04,
+            densityResolver: _ => 1050.0)
+        {
+            SideIndex = 1,
+            HeldItemId = itemId
+        };
+
+        var creature = new CreatureEntity();
+        creature.SetBodyParts(new[] { left, right });
+
+        Assert.That(creature.TryReleaseItem(itemId), Is.True);
+        Assert.That(creature.MainHandItemId, Is.Null);
+        Assert.That(left.HeldItemId, Is.Null);
+        Assert.That(right.HeldItemId, Is.Null);
+    }
+
+    [Test]
     public void TryCommitDeath_BothOrientationsOccur_OverManyDeaths()
     {
         var orientations = new HashSet<BodyOrientation>();

@@ -76,10 +76,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
 
             var overallAfter = ComputeOverallCondition(item);
 
-            // Check if item should be marked broken (root structural part spent)
+            // Root structural part spent: mark broken (combat/mining must not use the item further).
             if (item.Parts.TryGetValue(item.RootPartId, out var rootPart) &&
                 rootPart.Durability.Current01 <= 0.0 &&
-                item.LifecycleState == ItemLifecycleState.Finalized)
+                item.LifecycleState != ItemLifecycleState.Broken)
             {
                 item.LifecycleState = ItemLifecycleState.Broken;
                 events.Add(new GameEvent(0, "ITEM_BROKEN", new Dictionary<string, string>

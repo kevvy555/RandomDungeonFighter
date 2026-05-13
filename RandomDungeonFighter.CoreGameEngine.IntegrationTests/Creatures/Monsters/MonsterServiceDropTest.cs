@@ -1,13 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
@@ -85,6 +89,63 @@ public class MonsterServiceDropTest
         _service.Update(0f, 0f, 0, 0.016f, _geo, 0, 0f, 0f, 0f);
 
         Assert.That(_service.DroppedItems, Is.Empty);
+    }
+
+    [Test]
+    public void TryFinalizeHeldWeaponAsScrapDrop_releases_hand_and_adds_world_drop()
+    {
+        var speciesStore = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(speciesStore);
+        var storage = new ItemStorageService();
+        var service = new MonsterService(speciesStore, new MinimalDefsStub(), seed: 42, itemStorage: storage);
+
+        var dropService = new WorldDropService(
+            service.DroppedItemSink,
+            new List<ResourceChunkEntity>(),
+            new List<PlacedObject>());
+        service.WorldDropService = dropService;
+
+        var rootId = EntityId.New();
+        var itemId = EntityId.New();
+        var weapon = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, rootId);
+        weapon.Parts[rootId] = new ItemPartComponent(
+            rootId,
+            new DefinitionId("part_test"),
+            new DefinitionId("mat_test"),
+            mq: 1,
+            aq: 1,
+            transform: new Transform3D(0, 0, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(0.0),
+            instability: new InstabilityState(0),
+            width: 0.1,
+            height: 0.1,
+            depth: 0.1,
+            densityResolver: _ => 1000.0);
+        weapon.LifecycleState = ItemLifecycleState.Broken;
+        storage.StoreItem(weapon);
+
+        var hand = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("bone"),
+            BodyPartType.Hand,
+            width: 0.08,
+            height: 0.12,
+            depth: 0.04,
+            densityResolver: _ => 1050.0)
+        {
+            HeldItemId = itemId
+        };
+
+        var character = new Character { SpeciesId = InitialSpeciesData.Human.Id };
+        character.SetBodyParts([hand]);
+
+        var ctx = new DropActorContext(10f, 20f, 0, 0, "human");
+        var ok = service.TryFinalizeHeldWeaponAsScrapDrop(character, ctx);
+
+        Assert.That(ok, Is.True);
+        Assert.That(character.MainHandItemId, Is.Null);
+        Assert.That(service.DroppedItems, Has.Count.EqualTo(1));
+        Assert.That(storage.GetItem(itemId)!.IsScrap, Is.True);
     }
 
     private static MonsterInstance BuildDeadArmedMonster(float x, float y, EntityId weaponId)

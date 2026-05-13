@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -109,6 +110,14 @@ public sealed class CombatHitOutcome
 
     public SeveranceReport? Severance { get; init; }
 
+    /// <summary>True when attacker weapon durability wear ran after this hit.</summary>
+    public bool AttackerWeaponWearApplied { get; init; }
+
+    /// <summary>
+    /// True when wear left the weapon's root part at zero durability (weapon unusable for further melee).
+    /// </summary>
+    public bool AttackerWeaponRootSpentAfterWear { get; init; }
+
     /// <summary>
     /// Captures all fields from <paramref name="report"/> into new lists and value objects
     /// so the outcome stays valid after <see cref="DamageReport.Reset"/> / pool return.
@@ -116,7 +125,8 @@ public sealed class CombatHitOutcome
     public static CombatHitOutcome From(
         DamageReport report,
         DamagePacket packet,
-        SeveranceReport? severance)
+        SeveranceReport? severance,
+        DurabilityWearResult? attackerWeaponWear = null)
     {
         var strikeLanded = report.HitBodyPart is not null;
         var damageAfter = report.DamageAfterArmour;
@@ -181,6 +191,15 @@ public sealed class CombatHitOutcome
             });
         }
 
+        var wearApplied = attackerWeaponWear is not null;
+        var rootSpent = false;
+        if (attackerWeaponWear is { } wear)
+        {
+            var item = wear.UpdatedItem;
+            if (item.Parts.TryGetValue(item.RootPartId, out var root))
+                rootSpent = root.Durability.Current01 <= 0.0;
+        }
+
         return new CombatHitOutcome
         {
             StrikeLanded = strikeLanded,
@@ -200,7 +219,9 @@ public sealed class CombatHitOutcome
             ArmourBreakEntries = breaks,
             ArmourPartialCoverageBypassCount = report.ArmourPartialCoverageBypassCount,
             DeathTimersStarted = timers,
-            Severance = severance
+            Severance = severance,
+            AttackerWeaponWearApplied = wearApplied,
+            AttackerWeaponRootSpentAfterWear = rootSpent
         };
     }
 }

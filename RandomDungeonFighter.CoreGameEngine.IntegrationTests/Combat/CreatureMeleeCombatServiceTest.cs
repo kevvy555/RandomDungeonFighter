@@ -144,6 +144,106 @@ public sealed class CreatureMeleeCombatServiceTest
     }
 
     [Test]
+    public void ResolvePlayerVsNearestMonster_broken_weapon_returns_WeaponBroken_without_consuming_swing()
+    {
+        var (melee, _, monsterService, storage) = CreateMeleeStack();
+        var target = new MonsterInstance
+        {
+            State = MonsterState.Alive,
+            DungeonIndex = 0,
+            DepthLevel = 0,
+            X = 0f,
+            Y = -1.2f,
+            Name = "Target",
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+        monsterService.LoadMonsters(new[] { target });
+
+        var attacker = CreateMinimalHumanCharacter();
+        attacker.FacingAngle = 0f;
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 1.4, partWidthMetres: 0.4);
+        var weaponId = attacker.MainHandItemId!.Value;
+        var weapon = storage.GetItem(weaponId);
+        weapon!.LifecycleState = ItemLifecycleState.Broken;
+
+        var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
+        {
+            Attacker = attacker,
+            AttackerFacingRadians = 0f,
+            PlayerAbsX = 0f,
+            PlayerAbsY = 0f,
+            PlayerAbsZ = 0,
+            DepthLevel = 0,
+            PlayerDungeonIndex = 0,
+            WeaponReachTiles = 5f,
+            SwingShape = ForwardPhase.Shape,
+            ShapeGeometry = ForwardPhase.Geometry,
+            HeightAim = ForwardPhase.HeightAim,
+            Posture = PostureModifier.Neutral
+        });
+
+        Assert.That(result.Kind, Is.EqualTo(MeleeStrikeOutcomeKind.WeaponBroken));
+        Assert.That(result.ConsumedSwingAtTarget, Is.False);
+    }
+
+    [Test]
+    public void WeaponMeleeUsability_IsWeaponUsableForMelee_false_when_null()
+    {
+        Assert.That(WeaponMeleeUsability.IsWeaponUsableForMelee(null), Is.False);
+    }
+
+    [Test]
+    public void WeaponMeleeUsability_IsWeaponUsableForMelee_false_when_lifecycle_broken()
+    {
+        var root = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), root)
+        {
+            LifecycleState = ItemLifecycleState.Broken
+        };
+        item.Parts[root] = new ItemPartComponent(
+            root, new DefinitionId("p"), new DefinitionId("mat_flesh"),
+            mq: 1, aq: 1, transform: new Transform3D(0, 0, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(1.0),
+            instability: new InstabilityState(0),
+            width: 0.1, height: 0.1, depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        Assert.That(WeaponMeleeUsability.IsWeaponUsableForMelee(item), Is.False);
+    }
+
+    [Test]
+    public void WeaponMeleeUsability_IsWeaponUsableForMelee_false_when_root_durability_zero()
+    {
+        var root = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), root);
+        item.Parts[root] = new ItemPartComponent(
+            root, new DefinitionId("p"), new DefinitionId("mat_flesh"),
+            mq: 1, aq: 1, transform: new Transform3D(0, 0, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(0.0),
+            instability: new InstabilityState(0),
+            width: 0.1, height: 0.1, depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        Assert.That(WeaponMeleeUsability.IsWeaponUsableForMelee(item), Is.False);
+    }
+
+    [Test]
+    public void WeaponMeleeUsability_IsWeaponUsableForMelee_true_when_root_has_durability()
+    {
+        var root = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), root);
+        item.Parts[root] = new ItemPartComponent(
+            root, new DefinitionId("p"), new DefinitionId("mat_flesh"),
+            mq: 1, aq: 1, transform: new Transform3D(0, 0, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(0.5),
+            instability: new InstabilityState(0),
+            width: 0.1, height: 0.1, depth: 0.1,
+            densityResolver: _ => 1000.0);
+
+        Assert.That(WeaponMeleeUsability.IsWeaponUsableForMelee(item), Is.True);
+    }
+
+    [Test]
     public void ResolveMonsterVsPlayer_dungeon_index_mismatch_returns_NoTargetInRange_without_resolving_combat()
     {
         var (melee, combat, _, storage) = CreateMeleeStack();

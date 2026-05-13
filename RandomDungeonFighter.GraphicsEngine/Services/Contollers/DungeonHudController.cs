@@ -1259,21 +1259,21 @@ internal sealed class DungeonHudController
         }
 
         var stats = _derivedStatsService.ComputeItem(weapon, null, _definitionStore);
-        var condition = (float)stats.OverallCondition01;
-        var broken = weapon.LifecycleState == ItemLifecycleState.Broken;
+        var unusable = !WeaponMeleeUsability.IsWeaponUsableForMelee(weapon);
+        var condition = unusable ? 0f : (float)stats.OverallCondition01;
 
-        _weaponNameLabel?.SetText(stats.ConditionLabel);
+        _weaponNameLabel?.SetText(unusable ? "Broken" : stats.ConditionLabel);
 
         _weaponOverallBar?.SetValue(condition);
-        _weaponOverallBar?.SetLabel($"Overall: {condition:P0}");
-        _weaponOverallBar?.SetFillColor(condition switch
+        _weaponOverallBar?.SetLabel(unusable ? "Overall: 0%" : $"Overall: {condition:P0}");
+        _weaponOverallBar?.SetFillColor(unusable ? Color.Red : condition switch
         {
             > 0.75f => Color.LightGreen,
             > 0.5f => Color.Yellow,
             > 0.25f => Color.Orange,
             _ => Color.OrangeRed
         });
-        _weaponOverallBar?.SetFlashing(broken, Color.Red);
+        _weaponOverallBar?.SetFlashing(unusable, Color.Red);
 
         RebuildWeaponPartBars(weapon);
     }

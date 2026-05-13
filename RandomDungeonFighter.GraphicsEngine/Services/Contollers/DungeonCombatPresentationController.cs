@@ -79,6 +79,22 @@ internal sealed class DungeonCombatPresentationController
     /// </summary>
     internal bool ApplyPlayerMeleeResolveFeedback(PlayerMeleeAttackResult melee, in PlayerContext ctx)
     {
+        var tileSize = _getTileSize();
+        var cameraPx = _getCameraPx();
+
+        if (melee.Kind == MeleeStrikeOutcomeKind.WeaponBroken)
+        {
+            var (sx, sy) = ctx.WorldToScreen(ctx.PlayerAbsX, ctx.PlayerAbsY, tileSize, cameraPx);
+            _floatingTextMgr.Spawn("Weapon broken!", new Vector2(sx, sy), lifetime: MissTextLifetime);
+            return false;
+        }
+
+        if (melee.AttackerWeaponDroppedAsScrap)
+        {
+            var (sx, sy) = ctx.WorldToScreen(ctx.PlayerAbsX, ctx.PlayerAbsY, tileSize, cameraPx);
+            _floatingTextMgr.Spawn("Weapon shattered!", new Vector2(sx, sy), lifetime: HitTextLifetime);
+        }
+
         if (!melee.ConsumedSwingAtTarget &&
             melee.Kind is MeleeStrikeOutcomeKind.NoTargetInRange or MeleeStrikeOutcomeKind.LineOfSightBlocked)
             return false;
@@ -101,9 +117,6 @@ internal sealed class DungeonCombatPresentationController
                 }
             };
         }
-
-        var tileSize = _getTileSize();
-        var cameraPx = _getCameraPx();
 
         for (var i = 0; i < outcomes.Count; i++)
         {
@@ -195,6 +208,8 @@ internal sealed class DungeonCombatPresentationController
             case MeleeStrikeOutcomeKind.LineOfSightBlocked:
                 break;
             case MeleeStrikeOutcomeKind.NoTargetInRange:
+                break;
+            case MeleeStrikeOutcomeKind.WeaponBroken:
                 break;
             case MeleeStrikeOutcomeKind.LandedNoDamage:
                 _soundService?.PlayAt(GameSoundId.WeaponHit, meleeResult.FeedbackWorldX, meleeResult.FeedbackWorldY);

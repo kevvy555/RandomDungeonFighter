@@ -134,6 +134,8 @@ internal sealed class DungeonMeleeCombatController
             foreach (var id in melee.NewlyHitDefenderIds)
                 _attack.AttackRunner.AlreadyHitDefenderIds.Add(id);
             ApplyPlayerMeleeResolveFeedback(melee, ctx);
+            if (melee.AttackerWeaponDroppedAsScrap)
+                InvalidatePlayerHeldWeaponPresentation();
         }
 
         if (tick.Completed)
@@ -518,6 +520,16 @@ internal sealed class DungeonMeleeCombatController
     private bool ApplyPlayerMeleeResolveFeedback(PlayerMeleeAttackResult melee, in PlayerContext ctx) =>
         _combatPresentation.ApplyPlayerMeleeResolveFeedback(melee, ctx);
 
+    /// <summary>
+    /// Clears cached weapon render targets and limb grip after the hand slot was cleared in Core (e.g. scrap drop).
+    /// Mirrors mining unequip so the player is not drawn with a stale held texture for one frame or longer.
+    /// </summary>
+    private void InvalidatePlayerHeldWeaponPresentation()
+    {
+        TileRenderer?.InvalidateWeaponCache();
+        RecalculatePlayerGrip();
+    }
+
     private bool TryPlayerAttackMonsterCore(double damage, in PlayerContext ctx)
     {
         if (_monsterService is null || _creatureMeleeCombat is null) return false;
@@ -526,7 +538,10 @@ internal sealed class DungeonMeleeCombatController
         if (character is null || !character.IsActive) return false;
 
         var melee = _creatureMeleeCombat.ResolvePlayerVsNearestMonster(BuildPlayerMeleeCombatRequest(character, ctx));
-        return ApplyPlayerMeleeResolveFeedback(melee, ctx);
+        var consumed = ApplyPlayerMeleeResolveFeedback(melee, ctx);
+        if (melee.AttackerWeaponDroppedAsScrap)
+            InvalidatePlayerHeldWeaponPresentation();
+        return consumed;
     }
 
     private bool TryPlayerAttackCorpseCore(double damage, in PlayerContext ctx)
@@ -618,6 +633,21 @@ internal sealed class DungeonMeleeCombatController
             return false;
         if (_attack.RecoveryRemaining > 0f)
             return false;
+
+        var characterPre = _characterService.GetCurrentCharacter();
+        if (characterPre is null || !characterPre.IsActive)
+            return false;
+        if (characterPre.MainHandItemId is { } preWid)
+        {
+            var preWeapon = _characterService.GetItem(preWid);
+            if (preWeapon is not null && !WeaponMeleeUsability.IsWeaponUsableForMelee(preWeapon))
+            {
+                _floatingTextMgr.Spawn("Weapon broken!",
+                    new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
+                return false;
+            }
+        }
+
         if (!_sessionController.TryConsumeStaminaForPlayerMelee())
         {
             _floatingTextMgr.Spawn("Too exhausted!",
