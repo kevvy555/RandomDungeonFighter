@@ -134,7 +134,6 @@ internal sealed class MiningSwingHandler
                                 ? _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes)
                                 : _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
                             HandleMineResult(result, digTarget.X, digTarget.Y);
-                            _sessionController.DrainStaminaForMining(swingCtx.Interval);
                         }
 
                         if (effectiveDmg <= 0)

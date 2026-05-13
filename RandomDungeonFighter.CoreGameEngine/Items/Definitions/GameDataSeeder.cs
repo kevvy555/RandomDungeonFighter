@@ -39,6 +39,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 
         private static List<MaterialDef> SeedMaterials()
         {
+            // All BaseProps.Density values are SI kilograms per cubic metre (kg/m3).
             return
             [
                 // Raw Materials (for processing)
@@ -58,7 +59,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_ogre_bone"),
                     DisplayName: "Ogre Bone",
                     BaseProps: new MaterialProps(
-                        Density: 2.2, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.3,
+                        Density: 2200.0, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.3,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 55.0, InherentEssence: 28.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "OgreBone",
@@ -68,7 +69,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_sand"),
                     DisplayName: "Sand",
                     BaseProps: new MaterialProps(
-                        Density: 1.6, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.0,
+                        Density: 1600.0, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.0,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 1.0),
                     IconPath: "Sand"),
 
@@ -87,7 +88,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_steel"),
                     DisplayName: "Steel",
                     BaseProps: new MaterialProps(
-                        Density: 7.9, StructuralStrength: 0.9, Durability: 0.9, Flexibility: 0.4,
+                        Density: 7900.0, StructuralStrength: 0.9, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.3, Stability: 70.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "07_Steel_Ingot",
@@ -97,7 +98,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_mithril"),
                     DisplayName: "Mithril",
                     BaseProps: new MaterialProps(
-                        Density: 3.5, StructuralStrength: 1.0, Durability: 1.0, Flexibility: 0.6,
+                        Density: 3500.0, StructuralStrength: 1.0, Durability: 1.0, Flexibility: 0.6,
                         MagicalAffinity: 0.8, MagicalConductivity: 0.9, Stability: 80.0, InherentEssence: 25.0),
                     Category: MaterialCategory.Exotic,
                     IconPath: "Mithril",
@@ -108,7 +109,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_wood_oak"),
                     DisplayName: "Oak Wood",
                     BaseProps: new MaterialProps(
-                        Density: 0.7, StructuralStrength: 0.4, Durability: 0.5, Flexibility: 0.5,
+                        Density: 700.0, StructuralStrength: 0.4, Durability: 0.5, Flexibility: 0.5,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 8.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "Oakwood",
@@ -118,7 +119,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_wood_ash"),
                     DisplayName: "Ash Wood",
                     BaseProps: new MaterialProps(
-                        Density: 0.65, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.7,
+                        Density: 650.0, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.7,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.3, Stability: 45.0, InherentEssence: 10.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "AshWood",
@@ -128,7 +129,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_leather"),
                     DisplayName: "Leather",
                     BaseProps: new MaterialProps(
-                        Density: 0.9, StructuralStrength: 0.3, Durability: 0.6, Flexibility: 0.8,
+                        Density: 950.0, StructuralStrength: 0.3, Durability: 0.6, Flexibility: 0.8,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.1, Stability: 35.0, InherentEssence: 2.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "Leather",
@@ -139,7 +140,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_dragonbone"),
                     DisplayName: "Dragon Bone",
                     BaseProps: new MaterialProps(
-                        Density: 2.5, StructuralStrength: 0.8, Durability: 0.9, Flexibility: 0.4,
+                        Density: 2500.0, StructuralStrength: 0.8, Durability: 0.9, Flexibility: 0.4,
                         MagicalAffinity: 0.7, MagicalConductivity: 0.6, Stability: 75.0, InherentEssence: 50.0),
                     Category: MaterialCategory.Exotic,
                     IconPath: "DragonBone",
@@ -149,7 +150,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crystal"),
                     DisplayName: "Crystal",
                     BaseProps: new MaterialProps(
-                        Density: 2.6, StructuralStrength: 0.5, Durability: 0.4, Flexibility: 0.1,
+                        Density: 2600.0, StructuralStrength: 0.5, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 1.0, MagicalConductivity: 1.0, Stability: 30.0, InherentEssence: 100.0),
                     Category: MaterialCategory.Crystal,
                     IconPath: "Crystal"),
@@ -187,7 +188,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_refined_iron_ingot"),
                     DisplayName: "Refined Iron Ingot",
                     BaseProps: new MaterialProps(
-                        Density: 7.85, StructuralStrength: 0.82, Durability: 0.9, Flexibility: 0.38,
+                        Density: 7850.0, StructuralStrength: 0.82, Durability: 0.9, Flexibility: 0.38,
                         MagicalAffinity: 0.22, MagicalConductivity: 0.42, Stability: 68.0, InherentEssence: 3.5),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "06_Refined_Iron_Ingot",
@@ -215,7 +216,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_pure_iron"),
                     DisplayName: "Pure Iron",
                     BaseProps: new MaterialProps(
-                        Density: 7.9, StructuralStrength: 0.9, Durability: 0.95, Flexibility: 0.4,
+                        Density: 7900.0, StructuralStrength: 0.9, Durability: 0.95, Flexibility: 0.4,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.45, Stability: 75.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "06_Refined_Iron_Ingot",
@@ -225,7 +226,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_iron_impurities"),
                     DisplayName: "Iron Impurities",
                     BaseProps: new MaterialProps(
-                        Density: 4.5, StructuralStrength: 0.2, Durability: 0.15, Flexibility: 0.05,
+                        Density: 4500.0, StructuralStrength: 0.2, Durability: 0.15, Flexibility: 0.05,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.1, Stability: 30.0, InherentEssence: 0.2),
                     Category: MaterialCategory.Waste,
                     IconPath: "IronImpurities"),
@@ -237,7 +238,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_granite"),
                     DisplayName: "Granite",
                     BaseProps: new MaterialProps(
-                        Density: 2.7, StructuralStrength: 0.8, Durability: 0.85, Flexibility: 0.05,
+                        Density: 2700.0, StructuralStrength: 0.8, Durability: 0.85, Flexibility: 0.05,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 70.0, InherentEssence: 2.0),
                     MapColor: 0xFF828282),
 
@@ -245,7 +246,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_sandstone"),
                     DisplayName: "Sandstone",
                     BaseProps: new MaterialProps(
-                        Density: 2.3, StructuralStrength: 0.4, Durability: 0.45, Flexibility: 0.1,
+                        Density: 2300.0, StructuralStrength: 0.4, Durability: 0.45, Flexibility: 0.1,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 45.0, InherentEssence: 1.5),
                     MapColor: 0xFFC2A46C),
 
@@ -253,7 +254,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_limestone"),
                     DisplayName: "Limestone",
                     BaseProps: new MaterialProps(
-                        Density: 2.5, StructuralStrength: 0.5, Durability: 0.5, Flexibility: 0.08,
+                        Density: 2500.0, StructuralStrength: 0.5, Durability: 0.5, Flexibility: 0.08,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.08, Stability: 50.0, InherentEssence: 3.0),
                     MapColor: 0xFFD2C8AA),
 
@@ -261,7 +262,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_obsidian_ore"),
                     DisplayName: "Obsidian Ore",
                     BaseProps: new MaterialProps(
-                        Density: 2.4, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.02,
+                        Density: 2400.0, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.02,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 50.0, InherentEssence: 15.0),
                     MapColor: 0xFF321446,
                     MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.70),
@@ -272,7 +273,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_obsidian"),
                     DisplayName: "Obsidian",
                     BaseProps: new MaterialProps(
-                        Density: 2.4, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.02,
+                        Density: 2400.0, StructuralStrength: 0.6, Durability: 0.7, Flexibility: 0.02,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.35, Stability: 55.0, InherentEssence: 15.0),
                     Category: MaterialCategory.Exotic,
                     IconPath: "Crystal"),
@@ -281,7 +282,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_basalt"),
                     DisplayName: "Basalt",
                     BaseProps: new MaterialProps(
-                        Density: 3.0, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.05,
+                        Density: 3000.0, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.05,
                         MagicalAffinity: 0.08, MagicalConductivity: 0.06, Stability: 65.0, InherentEssence: 2.5),
                     MapColor: 0xFF37373C),
 
@@ -290,7 +291,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_coal"),
                     DisplayName: "Coal",
                     BaseProps: new MaterialProps(
-                        Density: 1.3, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.05,
+                        Density: 1300.0, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.05,
                         MagicalAffinity: 0.02, MagicalConductivity: 0.01, Stability: 25.0, InherentEssence: 1.0),
                     MapColor: 0xFF231E1E,
                     MiningPurityRange: new MiningStatRange(Min: 0.40, Max: 0.70), // Carbon purity is fairly consistent
@@ -312,7 +313,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_gold_ore"),
                     DisplayName: "Gold Ore",
                     BaseProps: new MaterialProps(
-                        Density: 6.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.2,
+                        Density: 5800.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.2,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 42.0, InherentEssence: 20.0),
                     MapColor: 0xFFC8B43C,
                     MiningPurityRange: new MiningStatRange(Min: 0.15, Max: 0.70), // Highly variable — poor to exceptional seams
@@ -324,7 +325,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_dirt"),
                     DisplayName: "Dirt",
                     BaseProps: new MaterialProps(
-                        Density: 1.5, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.15,
+                        Density: 1500.0, StructuralStrength: 0.1, Durability: 0.1, Flexibility: 0.15,
                         MagicalAffinity: 0.02, MagicalConductivity: 0.02, Stability: 15.0, InherentEssence: 0.5),
                     MapColor: 0xFF785532),
 
@@ -332,7 +333,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_clay"),
                     DisplayName: "Clay",
                     BaseProps: new MaterialProps(
-                        Density: 1.8, StructuralStrength: 0.15, Durability: 0.2, Flexibility: 0.3,
+                        Density: 1800.0, StructuralStrength: 0.15, Durability: 0.2, Flexibility: 0.3,
                         MagicalAffinity: 0.08, MagicalConductivity: 0.05, Stability: 22.0, InherentEssence: 1.0),
                     MapColor: 0xFFAA6E46),
 
@@ -340,7 +341,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_gravel"),
                     DisplayName: "Gravel",
                     BaseProps: new MaterialProps(
-                        Density: 1.8, StructuralStrength: 0.12, Durability: 0.15, Flexibility: 0.02,
+                        Density: 1800.0, StructuralStrength: 0.12, Durability: 0.15, Flexibility: 0.02,
                         MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 18.0, InherentEssence: 0.3),
                     MapColor: 0xFF96918C),
 
@@ -389,7 +390,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_gold_ore"),
                     DisplayName: "Crushed Gold Ore",
                     BaseProps: new MaterialProps(
-                        Density: 5.8, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.18,
+                        Density: 5800.0, StructuralStrength: 0.2, Durability: 0.25, Flexibility: 0.18,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.4, Stability: 40.0, InherentEssence: 20.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
@@ -398,7 +399,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_molten_gold"),
                     DisplayName: "Molten Gold",
                     BaseProps: new MaterialProps(
-                        Density: 17.3, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.98,
+                        Density: 17300.0, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.98,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 18.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
@@ -407,7 +408,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_gold_ingot"),
                     DisplayName: "Gold Ingot",
                     BaseProps: new MaterialProps(
-                        Density: 19.3, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.6,
+                        Density: 19300.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.6,
                         MagicalAffinity: 0.4, MagicalConductivity: 0.55, Stability: 60.0, InherentEssence: 22.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -418,7 +419,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_coke"),
                     DisplayName: "Coke",
                     BaseProps: new MaterialProps(
-                        Density: 1.1, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.03,
+                        Density: 1100.0, StructuralStrength: 0.25, Durability: 0.3, Flexibility: 0.03,
                         MagicalAffinity: 0.03, MagicalConductivity: 0.02, Stability: 30.0, InherentEssence: 0.5),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "IronImpurities"),
@@ -428,7 +429,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_ground_bone"),
                     DisplayName: "Ground Bone",
                     BaseProps: new MaterialProps(
-                        Density: 1.5, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
+                        Density: 1500.0, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.45, MagicalConductivity: 0.35, Stability: 48.0, InherentEssence: 24.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "OgreBone",
@@ -439,7 +440,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_bronze"),
                     DisplayName: "Bronze",
                     BaseProps: new MaterialProps(
-                        Density: 8.7, StructuralStrength: 0.65, Durability: 0.7, Flexibility: 0.3,
+                        Density: 8700.0, StructuralStrength: 0.65, Durability: 0.7, Flexibility: 0.3,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.35, Stability: 58.0, InherentEssence: 4.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -449,7 +450,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_silver"),
                     DisplayName: "Silver",
                     BaseProps: new MaterialProps(
-                        Density: 10.5, StructuralStrength: 0.45, Durability: 0.5, Flexibility: 0.55,
+                        Density: 10500.0, StructuralStrength: 0.45, Durability: 0.5, Flexibility: 0.55,
                         MagicalAffinity: 0.6, MagicalConductivity: 0.8, Stability: 52.0, InherentEssence: 15.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -459,7 +460,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_platinum"),
                     DisplayName: "Platinum",
                     BaseProps: new MaterialProps(
-                        Density: 21.45, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.45,
+                        Density: 21450.0, StructuralStrength: 0.55, Durability: 0.65, Flexibility: 0.45,
                         MagicalAffinity: 0.5, MagicalConductivity: 0.6, Stability: 72.0, InherentEssence: 30.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -469,7 +470,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_orichalcum"),
                     DisplayName: "Orichalcum",
                     BaseProps: new MaterialProps(
-                        Density: 6.5, StructuralStrength: 0.95, Durability: 0.95, Flexibility: 0.5,
+                        Density: 6500.0, StructuralStrength: 0.95, Durability: 0.95, Flexibility: 0.5,
                         MagicalAffinity: 0.85, MagicalConductivity: 0.85, Stability: 85.0, InherentEssence: 40.0),
                     Category: MaterialCategory.Exotic,
                     IconPath: "Mithril",
@@ -479,7 +480,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_blacksteel"),
                     DisplayName: "Blacksteel",
                     BaseProps: new MaterialProps(
-                        Density: 8.2, StructuralStrength: 0.92, Durability: 0.93, Flexibility: 0.3,
+                        Density: 8200.0, StructuralStrength: 0.92, Durability: 0.93, Flexibility: 0.3,
                         MagicalAffinity: 0.3, MagicalConductivity: 0.25, Stability: 78.0, InherentEssence: 8.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "07_Steel_Ingot",
@@ -489,7 +490,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_tin"),
                     DisplayName: "Tin",
                     BaseProps: new MaterialProps(
-                        Density: 7.3, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.5,
+                        Density: 7300.0, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.5,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 40.0, InherentEssence: 3.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -500,7 +501,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_wood_yew"),
                     DisplayName: "Yew Wood",
                     BaseProps: new MaterialProps(
-                        Density: 0.67, StructuralStrength: 0.55, Durability: 0.6, Flexibility: 0.75,
+                        Density: 670.0, StructuralStrength: 0.55, Durability: 0.6, Flexibility: 0.75,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.25, Stability: 48.0, InherentEssence: 12.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "Oakwood",
@@ -510,7 +511,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_wood_ebony"),
                     DisplayName: "Ebony Wood",
                     BaseProps: new MaterialProps(
-                        Density: 1.1, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.3,
+                        Density: 1100.0, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.3,
                         MagicalAffinity: 0.5, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 18.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "Oakwood",
@@ -521,7 +522,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_granite"),
                     DisplayName: "Crushed Granite",
                     BaseProps: new MaterialProps(
-                        Density: 2.6, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.04,
+                        Density: 2600.0, StructuralStrength: 0.7, Durability: 0.75, Flexibility: 0.04,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 68.0, InherentEssence: 2.0),
                     IconPath: "03_Iron_Ore_Powder"),
 
@@ -529,7 +530,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_sandstone"),
                     DisplayName: "Crushed Sandstone",
                     BaseProps: new MaterialProps(
-                        Density: 2.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.08,
+                        Density: 2200.0, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.08,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 43.0, InherentEssence: 1.5),
                     IconPath: "03_Iron_Ore_Powder"),
 
@@ -537,7 +538,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_limestone"),
                     DisplayName: "Crushed Limestone",
                     BaseProps: new MaterialProps(
-                        Density: 2.4, StructuralStrength: 0.45, Durability: 0.45, Flexibility: 0.06,
+                        Density: 2400.0, StructuralStrength: 0.45, Durability: 0.45, Flexibility: 0.06,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.08, Stability: 48.0, InherentEssence: 3.0),
                     IconPath: "03_Iron_Ore_Powder"),
 
@@ -545,7 +546,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_basalt"),
                     DisplayName: "Crushed Basalt",
                     BaseProps: new MaterialProps(
-                        Density: 2.9, StructuralStrength: 0.6, Durability: 0.65, Flexibility: 0.04,
+                        Density: 2900.0, StructuralStrength: 0.6, Durability: 0.65, Flexibility: 0.04,
                         MagicalAffinity: 0.08, MagicalConductivity: 0.06, Stability: 63.0, InherentEssence: 2.5),
                     IconPath: "03_Iron_Ore_Powder"),
 
@@ -553,7 +554,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_obsidian_ore"),
                     DisplayName: "Crushed Obsidian Ore",
                     BaseProps: new MaterialProps(
-                        Density: 2.3, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.02,
+                        Density: 2300.0, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.02,
                         MagicalAffinity: 0.35, MagicalConductivity: 0.3, Stability: 48.0, InherentEssence: 15.0),
                     IconPath: "03_Iron_Ore_Powder"),
 
@@ -563,7 +564,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_cloth"),
                     DisplayName: "Cloth",
                     BaseProps: new MaterialProps(
-                        Density: 0.3, StructuralStrength: 0.05, Durability: 0.3, Flexibility: 0.95,
+                        Density: 300.0, StructuralStrength: 0.05, Durability: 0.3, Flexibility: 0.95,
                         MagicalAffinity: 0.05, MagicalConductivity: 0.05, Stability: 20.0, InherentEssence: 1.0),
                     Category: MaterialCategory.Organic,
                     IconPath: "Leather",
@@ -584,7 +585,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_meat"),
                     DisplayName: "Meat",
                     BaseProps: new MaterialProps(
-                        Density: 0.8, StructuralStrength: 0.05, Durability: 0.1, Flexibility: 0.9,
+                        Density: 800.0, StructuralStrength: 0.05, Durability: 0.1, Flexibility: 0.9,
                         MagicalAffinity: 0.02, MagicalConductivity: 0.02, Stability: 10.0, InherentEssence: 1.0),
                     Category: MaterialCategory.Organic)
             ];

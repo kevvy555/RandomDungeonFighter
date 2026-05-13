@@ -10,7 +10,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         // ── Stamina Economy (7.1) ──────────────────────────────────────
 
         /// <summary>Base stamina cost for a single swing (light tool, no encumbrance).</summary>
-        public double BaseStaminaCostPerSwing { get; init; } = 8.0;
+        public double BaseStaminaCostPerSwing { get; init; } = 5.5;
 
         /// <summary>
         /// Minimum stamina cost per swing regardless of weapon weight or modifiers.

@@ -25,16 +25,12 @@ public sealed class GripCalculator
             return GripStyle.None;
 
         var handCount = hands.Count;
-        var strength = stats.Strength;
+        var maxCarry = (float)(stats.MaxCarryMass > 1e-3 ? stats.MaxCarryMass : System.Math.Max(25.0, stats.Strength * 5.0));
 
-        // Calculate effective carry capacity per hand
-        // Formula: Base strength provides lifting capacity, scaled by a factor
-        var carryCapacityPerHand = strength * 2.0f; // Example: Strength 10 = 20 units per hand
-
-        // Determine mass thresholds for one-handed grips
-        var lightThreshold = carryCapacityPerHand * 0.3f;
-        var mediumThreshold = carryCapacityPerHand * 0.7f;
-        var heavyThreshold = carryCapacityPerHand;
+        // Mass bands are fractions of MaxCarryMass so grip matches encumbrance / carry tuning (SI kg).
+        var lightThreshold = maxCarry * 0.08f;
+        var mediumThreshold = maxCarry * 0.15f;
+        var heavyThreshold = maxCarry * 0.25f;
 
         // One-handed options
         if (weaponMass <= lightThreshold)
@@ -49,8 +45,8 @@ public sealed class GripCalculator
         // Too heavy for one hand, need two hands
         if (handCount >= 2)
         {
-            var twoHandCapacity = carryCapacityPerHand * 2.0f;
-            var twoHandLightThreshold = twoHandCapacity * 0.7f;
+            var twoHandLightThreshold = maxCarry * 0.40f;
+            var twoHandCapacity = maxCarry;
 
             if (weaponMass <= twoHandLightThreshold)
                 return GripStyle.TwoHandLight;
@@ -160,9 +156,8 @@ public sealed class GripCalculator
         }
 
         // Multiple weapons: check if all are light enough for dual/triple wield
-        var strength = stats.Strength;
-        var carryCapacityPerHand = strength * 2.0f;
-        var lightThreshold = carryCapacityPerHand * 0.3f;
+        var maxCarry = (float)(stats.MaxCarryMass > 1e-3 ? stats.MaxCarryMass : System.Math.Max(25.0, stats.Strength * 5.0));
+        var lightThreshold = maxCarry * 0.08f;
 
         bool allLight = weaponMasses.All(m => m <= lightThreshold);
 

@@ -3657,7 +3657,7 @@ public sealed class GameSessionController
         if (speedMultiplier >= RunSpeedMultiplier)
             encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0);
         else
-            encumbranceMultiplier = 1.0 + encumbranceRatio;
+            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio);
 
         var drain = drainRate * deltaSeconds * encumbranceMultiplier;
         _staminaService.Drain(character, drain);

@@ -15,6 +15,11 @@ using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Physical;
 
@@ -552,4 +557,61 @@ file sealed class Phase7DefinitionStore : IDefinitionStore
     public System.Collections.Generic.IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessingRecipeDef>();
     public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new NotImplementedException();
     public System.Collections.Generic.IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessType>();
+}
+
+[TestFixture]
+public sealed class PhysicalMassRebalanceIntegrationTests
+{
+    [Test]
+    public void Copper_ore_voxel_mass_equals_density_times_voxel_volume_contract()
+    {
+        var doc = GameDataSeeder.CreateSeedDocument();
+        var store = new GameDefinitionStore(doc, new StubPartDefinitionService());
+        var copperOre = store.GetMaterial(new DefinitionId("mat_copper_ore"));
+        var expectedKg = copperOre.BaseProps.Density * WorldLayoutConstants.VoxelVolumeCubicMetres;
+        Assert.That(WorldLayoutConstants.VoxelVolumeCubicMetres, Is.EqualTo(0.125).Within(1e-9));
+        Assert.That(expectedKg, Is.EqualTo(4200.0 * 0.125).Within(0.0001));
+    }
+
+    [Test]
+    public void MiningDamageService_Granite_resistance_exceeds_dirt()
+    {
+        var doc = GameDataSeeder.CreateSeedDocument();
+        var store = new GameDefinitionStore(doc, new StubPartDefinitionService());
+        var derived = new DerivedStatsService(new MaterialAggregationService());
+        var mining = new MiningDamageService(store, derived);
+        var rGranite = mining.ComputeOreResistance(new DefinitionId("mat_granite"));
+        var rDirt = mining.ComputeOreResistance(new DefinitionId("mat_dirt"));
+        Assert.That(rGranite, Is.GreaterThan(rDirt));
+    }
+
+    [Test]
+    public void HitChance_heavy_handling_demand_reduces_hit_chance_vs_light_weapon()
+    {
+        var light = HitChanceCalculator.Compute(50, 10, 10, 1.0, handlingDemand: 8.0);
+        var heavy = HitChanceCalculator.Compute(50, 10, 10, 1.0, handlingDemand: 95.0);
+        Assert.That(heavy, Is.LessThan(light));
+        Assert.That(heavy, Is.GreaterThanOrEqualTo(0.25));
+    }
+
+    [Test]
+    public void GripCalculator_uses_MaxCarryMass_fractions_for_SI_weapon_mass()
+    {
+        var stats = new MinimalCreatureStats(EntityId.New())
+        {
+            Strength = 50,
+            MaxCarryMass = 250
+        };
+        var hands = new List<BodyPartComponent>
+        {
+            new BodyPartComponent(EntityId.New(), new DefinitionId("mat_flesh"), BodyPartType.Hand, 0.08, 0.12, 0.04, _ => 1050.0) { SideIndex = 0 },
+            new BodyPartComponent(EntityId.New(), new DefinitionId("mat_flesh"), BodyPartType.Hand, 0.08, 0.12, 0.04, _ => 1050.0) { SideIndex = 1 }
+        };
+        var grip = new GripCalculator();
+        Assert.That(grip.DetermineGrip(stats, hands, 5f), Is.EqualTo(GripStyle.OneHandLight));
+        Assert.That(grip.DetermineGrip(stats, hands, 25f), Is.EqualTo(GripStyle.OneHandMedium));
+        Assert.That(grip.DetermineGrip(stats, hands, 55f), Is.EqualTo(GripStyle.OneHandHeavy));
+        Assert.That(grip.DetermineGrip(stats, hands, 90f), Is.EqualTo(GripStyle.TwoHandLight));
+        Assert.That(grip.DetermineGrip(stats, hands, 220f), Is.EqualTo(GripStyle.TwoHandHeavy));
+    }
 }

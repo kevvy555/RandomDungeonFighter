@@ -54,6 +54,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
             if (totalMass <= 0.0) totalMass = 1e-9;
 
+            var rawTotalMass = totalMass;
+
             var avgMQ = qualityMassSum > 0 ? mqWeightedSum / qualityMassSum : 0.0;
             var avgAQ = qualityMassSum > 0 ? aqWeightedSum / qualityMassSum : 0.0;
             var mqNorm = avgMQ / Math.Max(1.0, limits.MQMax); // 0..1
@@ -71,14 +73,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var aqHandlingReduction = limits.MaxHandlingDemandReductionFromAQ * DiminishingReturns(aqNorm, scale);
             var aqEdgePrecisionBonus = limits.MaxEdgePrecisionBonusFromAQ * DiminishingReturns(aqNorm, scale);
 
-            // Apply MQ density reduction to total mass
-            totalMass *= (1.0 - mqDensityReduction);
+            // Apply MQ density reduction uniformly to effective assembly mass (swing weight, damage scaling).
+            var massScaleFromMq = 1.0 - mqDensityReduction;
+            totalMass *= massScaleFromMq;
             if (totalMass <= 0.0) totalMass = 1e-9;
 
-            var comX = sumX / (totalMass / (1.0 - mqDensityReduction)); // Use original mass for COM
-            var comY = sumY / (totalMass / (1.0 - mqDensityReduction));
+            // Centre of mass uses pre-MQ physical masses so MQ cannot skew geometry when it only lightens bulk.
+            var comDenominator = rawTotalMass > 1e-9 ? rawTotalMass : totalMass;
+            var comX = sumX / comDenominator;
+            var comY = sumY / comDenominator;
 
-            // Rotational inertia about COM (approx)
+            // Rotational inertia about COM (approx): apply the same MQ mass scale to every part contribution.
+            var inertiaMassScale = rawTotalMass > 1e-9 ? totalMass / rawTotalMass : 1.0;
             double inertia = 0.0;
             double maxRadius = 0.0;
             foreach (var p in item.Parts.Values)
@@ -86,7 +92,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 var dx = p.Transform.X - comX;
                 var dy = p.Transform.Y - comY;
                 var r2 = dx * dx + dy * dy;
-                var m = partMass[p.PartId];
+                var m = partMass[p.PartId] * inertiaMassScale;
                 inertia += m * r2;
                 maxRadius = Math.Max(maxRadius, Math.Sqrt(r2));
             }
@@ -100,18 +106,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
                 0,
                 10_000);
 
-            // Handling demand: mass * leverage-ish * complexity factor, then AQ reduction
-            // Normalize maxRadius from COM offset space (metres, typical sub-2) to a sane 0-3 range
+            // Handling demand uses sqrt(mass * leverage) so SI kg scales stay comparable to Strength
+            // in hit and swing pipelines (Strength / HandlingDemand ratios stay in a playable band).
             var leverage = Math.Max(0.25, maxRadius);
             var complexityFactor = 1.0 + (complexity / 100.0);
-            var handling = totalMass * leverage * complexityFactor;
+            var dynamicLoad = Math.Sqrt(Math.Max(1e-9, totalMass * leverage));
+            const double handlingDemandSqrtScale = 2.35;
+            var handling = dynamicLoad * complexityFactor * handlingDemandSqrtScale;
             handling *= (1.0 - aqHandlingReduction); // AQ makes weapons easier to handle
             handling = Math.Max(1e-6, handling);
 
-            // Damage potential (heuristic until you wire in real contact-point/edge tagging):
-            // edgeMass is inferred by part id name tokens; otherwise fallback portion of mass.
+            // Damage potential: edge mass stays linear; bulk contribution uses sqrt(mass * leverage)
+            // so very heavy weapons do not linearly outscale lighter weapons while still feeling heavy.
             var edgeMass = InferEdgeMass(item, defs, partMass);
-            var damagePotential = edgeMass + (totalMass * leverage);
+            const double bulkDamageSqrtScale = 5.75;
+            var bulkDamage = Math.Sqrt(Math.Max(0.0, totalMass * leverage)) * bulkDamageSqrtScale;
+            var damagePotential = edgeMass + bulkDamage;
             damagePotential *= (1.0 + aqEdgePrecisionBonus); // AQ precision bonus to damage
 
             // Attack speed factor relative to wielder strength (smooth)
@@ -127,8 +137,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             var estDrainPerHit = 0.0;
             var estPassiveDrainPerMin = 0.0;
 
-            // Instability risk indicator: rough proxy from complexity and mass
-            var instab = (int)Math.Clamp((complexity / 10) + (totalMass / 5), 0, limits.InstabilityMax);
+            // Instability risk indicator: rough proxy from complexity and mass (SI kg).
+            const double instabilityMassDivisorKg = 380.0;
+            var instab = (int)Math.Clamp(
+                (complexity / 10) + (totalMass / instabilityMassDivisorKg),
+                0,
+                limits.InstabilityMax);
 
             // Overall condition: weighted average of per-part durability
             var overallCondition = ComputeOverallCondition(item);
@@ -210,17 +224,26 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
         private double ComputePartMass(ItemPartComponent part, IDefinitionStore defs)
         {
-            // If the part has a density resolver set, use PhysicalBase.Mass directly (W×H×D × density).
+            // If the part has a density resolver set, use PhysicalBase.Mass directly (W x H x D x density).
             if (part.HasDensityResolver)
                 return Math.Min(part.Mass, defs.Limits.MaxItemMass);
 
-            // Fallback: effective material props from aggregation service, then scale proxy (for parts
-            // that were created before density resolver was wired in).
+            // Fallback: effective material density from aggregation x part volume (m3). Same contract as PhysicalBase.
             var agg = _materials.AggregateForPart(part, additionalChunks: null, defs);
-            var sx = Math.Abs(part.Transform.ScaleX);
-            var sy = Math.Abs(part.Transform.ScaleY);
-            var sizeProxy = Math.Max(1e-6, sx * sy);
-            var mass = agg.Effective.Density * sizeProxy;
+            var density = agg.Effective.Density;
+            var volume = part.Volume;
+            if (volume <= 1e-12)
+            {
+                var sx = Math.Abs(part.Transform.ScaleX);
+                var sy = Math.Abs(part.Transform.ScaleY);
+                var sz = Math.Abs(part.Transform.ScaleZ);
+                var w = Math.Max(1e-9, part.Width * sx);
+                var h = Math.Max(1e-9, part.Height * sy);
+                var d = Math.Max(1e-9, part.Depth * sz);
+                volume = w * h * d;
+            }
+
+            var mass = density * Math.Max(1e-12, volume);
             return Math.Min(mass, defs.Limits.MaxItemMass);
         }
 
@@ -250,7 +273,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
         /// <summary>
         /// Computes per-part combat profiles: damage, surface hardness, and damage type.
-        /// Damage formula per part: partMass * leverage * strengthScaling * (1 + aqBonus).
+        /// Damage formula per part: sqrt(partMass * leverage) * strengthScaling * (1 + aqBonus) * bulk scale.
         /// Surface hardness comes from the part's material StructuralStrength.
         /// Damage type comes from the PartDef's CombatDamageType tag.
         /// </summary>
@@ -275,11 +298,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
 
                 var mass = partMass.TryGetValue(part.PartId, out var m) ? m : 0.0;
 
-                // Strength scaling: effective strength = wielderStrength * BloodStrengthMultiplier (already in caller scope as raw strength).
-                // Per-part damage = mass * leverage * (strength / 50.0) * (1 + aqBonus)
-                // The (strength / 50.0) normalization centers around a 50-strength baseline.
+                // Strength scaling: centers on a 50-strength baseline. Bulk term uses sqrt(mass * leverage)
+                // so per-part damage stays in band with aggregate DamagePotential under SI masses.
                 var strengthFactor = wielderStrength / 50.0;
-                var partDamage = mass * leverage * strengthFactor * (1.0 + aqEdgePrecisionBonus);
+                const double bulkDamageSqrtScale = 5.75;
+                var bulk = Math.Sqrt(Math.Max(0.0, mass * leverage));
+                var partDamage = bulk * strengthFactor * (1.0 + aqEdgePrecisionBonus) * bulkDamageSqrtScale;
 
                 // Surface hardness from material StructuralStrength.
                 var agg = _materials.AggregateForPart(part, additionalChunks: null, defs);

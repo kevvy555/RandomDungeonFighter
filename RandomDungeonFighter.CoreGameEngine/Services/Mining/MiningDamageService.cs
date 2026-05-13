@@ -17,13 +17,10 @@ public sealed class MiningDamageService
     private readonly IDerivedStatsService _derived;
 
     /// <summary>
-    /// Global scaling constant that maps material property products into
-    /// hit-point ranges that feel right relative to weapon DamagePotential.
-    /// Formula: OreResistanceScale * Density * StructuralStrength * sqrt(Durability)
-    /// Tuned so that a mid-tier iron weapon (~19 DamagePotential) breaks dirt in 1 hit
-    /// and granite in ~15 hits.
+    /// Maps material SI properties (density in kg/m3) into voxel hit points vs weapon damage.
+    /// Uses sqrt(density) so real ore densities stay in a tunable band with DamagePotential.
     /// </summary>
-    private const double OreResistanceScale = 150.0;
+    private const double OreResistanceScale = 52.0;
 
     /// <summary>
     /// Base swing interval (seconds) when AttackSpeedFactor == 1.0.
@@ -53,7 +50,11 @@ public sealed class MiningDamageService
             return 1.0;
 
         var p = mat.BaseProps;
-        var resistance = OreResistanceScale * p.Density * p.StructuralStrength * Math.Sqrt(p.Durability);
+        var densityNorm = p.Density / 1000.0; // relative to water (~1000 kg/m3)
+        var resistance = OreResistanceScale
+            * Math.Sqrt(Math.Max(1e-9, densityNorm))
+            * p.StructuralStrength
+            * Math.Sqrt(Math.Max(1e-9, p.Durability));
         return Math.Max(1.0, resistance);
     }
 
@@ -65,8 +66,8 @@ public sealed class MiningDamageService
     public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder, double injuryStrengthMultiplier = 1.0)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
-        // Strength multiplier: linear scale where 10 str = 1.0x; injuries scale effective strength.
-        var strengthMul = Math.Max(0.1, wielder.Strength / 10.0 * Math.Max(0.0, injuryStrengthMultiplier));
+        // Strength multiplier: 50 STR ~= 1.0x; aligns with derived per-part combat baseline.
+        var strengthMul = Math.Max(0.1, wielder.Strength / 50.0 * Math.Max(0.0, injuryStrengthMultiplier));
         return Math.Max(0.1, stats.DamagePotential * strengthMul);
     }
 

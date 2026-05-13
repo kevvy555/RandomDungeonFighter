@@ -81,11 +81,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Stamina
                 * (character.StaminaMax > 0.0 ? deficit / character.StaminaMax : 0.0)
                 * deltaSeconds;
 
-            // Encumbrance slows regen (down to 50% at full load)
+            // Encumbrance slows regen — same curve family as <see cref="Items.Derived.DerivedStatsService.ComputeEncumbrance"/>
+            // (stamina regen multiplier ~ 1 / (1 + carry ratio), floored for playability).
             var encumbranceRatio = character.MaxCarryMass > 0.0
                 ? character.CurrentCarryMass / character.MaxCarryMass
                 : 0.0;
-            var encumbranceMult = Math.Max(0.5, 1.0 - encumbranceRatio * 0.5);
+            var encumbranceMult = Math.Max(0.10, 1.0 / (1.0 + encumbranceRatio));
 
             // ExhaustionDebt reduces regen by up to 50%
             var debtPenalty = character.StaminaMax > 0.0

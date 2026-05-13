@@ -14,6 +14,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
     /// from a definitions.json file. Falls back to seed data on first run.
     /// Integrates with StubPartDefinitionService for user-authored parts.
     /// </summary>
+    /// <remarks>
+    /// Material <c>BaseProps.Density</c> is always SI kg/m3. If you change the physical unit contract
+    /// or rebalance seed densities, delete or manually replace the persisted definitions.json under
+    /// application data so stale values are not loaded (no automatic migration).
+    /// </remarks>
     public sealed class GameDefinitionStore : IDefinitionStore
     {
         private readonly StubPartDefinitionService _partService;

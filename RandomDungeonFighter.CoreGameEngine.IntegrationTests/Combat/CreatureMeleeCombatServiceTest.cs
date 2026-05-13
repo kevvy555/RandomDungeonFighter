@@ -382,7 +382,7 @@ public sealed class CreatureMeleeCombatServiceTest
         attacker.FacingAngle = 0f;
         attacker.Strength = 40;
         attacker.Dexterity = 35;
-        EquipSimpleWeapon(attacker, storage, partHeightMetres: 1.4, partWidthMetres: 0.4);
+        EquipSimpleWeapon(attacker, storage, partHeightMetres: 1.4, partWidthMetres: 0.4, weaponDensityKgPerM3: 180.0);
 
         var result = melee.ResolvePlayerVsNearestMonster(new PlayerMeleeAttackRequest
         {
@@ -678,16 +678,22 @@ public sealed class CreatureMeleeCombatServiceTest
         return character;
     }
 
-    private static void EquipSimpleWeapon(CreatureEntity creature, ItemStorageService storage, double partHeightMetres, double partWidthMetres = 0.03)
+    private static void EquipSimpleWeapon(
+        CreatureEntity creature,
+        ItemStorageService storage,
+        double partHeightMetres,
+        double partWidthMetres = 0.03,
+        double weaponDensityKgPerM3 = 1000.0)
     {
         var partId = EntityId.New();
-        EquipWeaponWithParts(creature, storage, new[] { (partId, partWidthMetres, partHeightMetres, 0.0, partHeightMetres * 0.5) });
+        EquipWeaponWithParts(creature, storage, new[] { (partId, partWidthMetres, partHeightMetres, 0.0, partHeightMetres * 0.5) }, weaponDensityKgPerM3);
     }
 
     private static void EquipWeaponWithParts(
         CreatureEntity creature,
         ItemStorageService storage,
-        IReadOnlyList<(EntityId PartId, double WidthMetres, double HeightMetres, double XOffsetMetres, double YOffsetMetres)> parts)
+        IReadOnlyList<(EntityId PartId, double WidthMetres, double HeightMetres, double XOffsetMetres, double YOffsetMetres)> parts,
+        double weaponDensityKgPerM3 = 1000.0)
     {
         var itemId = EntityId.New();
         var root = parts[0].PartId;
@@ -711,7 +717,7 @@ public sealed class CreatureMeleeCombatServiceTest
                 width: p.WidthMetres,
                 height: p.HeightMetres,
                 depth: 0.12,
-                densityResolver: _ => 1000.0);
+                densityResolver: _ => weaponDensityKgPerM3);
         }
 
         storage.StoreItem(item);

@@ -6,8 +6,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat;
 /// <summary>
 /// Pure-function hit chance calculator for creature-vs-creature combat (design W09).
 /// Formula: base 70% + 2% per dexterity advantage, penalised when the weapon's
-/// <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> exceeds the wielder's
-/// effective strength. Clamped to [25%, 95%].
+/// <see cref="Items.Derived.ItemDerivedStats.HandlingDemand"/> (from sqrt-style physical load)
+/// exceeds what the wielder's effective strength can control. Penalty is curved with a floor
+/// so extremely heavy weapons remain inaccurate but do not zero out all hits. Clamped to [25%, 95%].
 /// </summary>
 public static class HitChanceCalculator
 {
@@ -52,14 +53,14 @@ public static class HitChanceCalculator
             * Math.Max(0.0, bloodStrengthMultiplier)
             * Math.Max(0.0, injuryStrengthMultiplier);
 
-        // Handling penalty: if weapon is too heavy for effective strength, reduce accuracy.
-        // handlingRatio >= 1.0 -> no penalty (weapon is manageable).
-        // handlingRatio < 1.0 -> proportional penalty (e.g. ratio 0.5 -> 50% of base hit chance).
+        // Handling penalty: demand is derived from sqrt(mass * leverage) so SI kg stay playable.
+        // Use a curved mapping so very heavy weapons are clearly worse without hard-zeroing all hits.
         var handlingPenalty = 1.0;
         if (handlingDemand > 0.0)
         {
             var handlingRatio = effectiveStrength / handlingDemand;
-            handlingPenalty = Math.Clamp(handlingRatio, 0.0, 1.0);
+            var curved = Math.Pow(Math.Clamp(handlingRatio, 0.05, 12.0), 0.62);
+            handlingPenalty = Math.Clamp(curved, 0.14, 1.0);
         }
 
         var dexAdvantage = attackerDexterity - defenderDexterity;

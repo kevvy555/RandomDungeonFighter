@@ -124,7 +124,10 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _partService = new StubPartDefinitionService();
                 _templateStorage = new TemplateStorageService();
 
-                // Load game definitions from JSON (seed on first run, or re-seed if stale)
+                // Load game definitions from JSON (seed on first run, or re-seed if stale).
+                // Dev note: BaseProps.Density is SI kg/m3. If you change density units or seed tuning in code,
+                // delete or hand-edit persisted definitions.json (see GameDefinitionsStorage.GetDefaultPath)
+                // so old values are not loaded; there is no migration path.
                 _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
                 _definitionsDocument = _definitionsStorage.Load();
                 var seedDoc = GameDataSeeder.CreateSeedDocument();

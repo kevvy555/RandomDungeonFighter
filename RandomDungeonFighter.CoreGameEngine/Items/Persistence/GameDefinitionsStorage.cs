@@ -29,6 +29,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
             _filePath = filePath;
         }
 
+        /// <summary>
+        /// Loads definitions.json if present. Missing file returns an empty document.
+        /// </summary>
+        /// <remarks>
+        /// When material density units or seed content change in code, delete or hand-edit
+        /// definitions.json so persisted data matches the new SI kg/m3 contract (no migration layer).
+        /// </remarks>
         public GameDefinitionsDocument Load()
         {
             if (!File.Exists(_filePath))
