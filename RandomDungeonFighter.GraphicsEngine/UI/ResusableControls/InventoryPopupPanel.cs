@@ -11,6 +11,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Services.World;
@@ -330,7 +331,7 @@ public sealed class InventoryPopupPanel
         // Item table
         var itemColumns = new ColumnDefinition<ItemInstance>[]
         {
-            new("Name",   160, item => BuildItemDisplayName(item), item => (IComparable)BuildItemDisplayName(item)),
+            new("Name",   160, item => BuildItemRowDisplayName(item), item => (IComparable)BuildItemRowDisplayName(item)),
             new("Weight", 80,  item => GetItemWeightText(item),    null),
         };
         _itemTable = new InventoryTableComponent<ItemInstance>(itemColumns, _skin);
@@ -690,7 +691,7 @@ public sealed class InventoryPopupPanel
 
         var isEquipped = IsItemEquipped(item);
 
-        _summaryName?.SetText(BuildItemDisplayName(item));
+        _summaryName?.SetText(BuildItemRowDisplayName(item));
         _summaryName?.SetFontColor(Color.White);
         _summaryCategory?.SetText(_selectedCategory == ItemCategory.Worn ? "Worn Item" : "Item");
         _summaryCategory?.SetFontColor(DimText);
@@ -1166,7 +1167,9 @@ public sealed class InventoryPopupPanel
     {
         if (_isItemEquipped is not null)
             return _isItemEquipped(item);
-        return _equippedMainHand.HasValue && _equippedMainHand.Value == item.ItemId;
+        var character = _characterService.GetCurrentCharacter();
+        return character is not null &&
+               ItemEquipmentLocationFormatter.FormatLocations(character, item.ItemId) is not null;
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -1190,6 +1193,18 @@ public sealed class InventoryPopupPanel
             return rootDef.DisplayName;
         }
         return $"Item {item.ItemId.Value.ToString()[..8]}...";
+    }
+
+    private string BuildItemRowDisplayName(ItemInstance item)
+    {
+        var baseName = BuildItemDisplayName(item);
+        if (!IsItemEquipped(item))
+            return baseName;
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return baseName;
+        var locations = ItemEquipmentLocationFormatter.FormatLocations(character, item.ItemId);
+        return string.IsNullOrEmpty(locations) ? baseName : $"{baseName} ({locations})";
     }
 
     private string GetMaterialDisplayName(DefinitionId materialId)

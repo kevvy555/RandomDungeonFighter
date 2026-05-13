@@ -158,11 +158,11 @@ internal sealed class DungeonInventoryController
         if (character is null)
             return false;
 
-        if (character.MainHandItemId == item.ItemId)
-            return true;
-
         foreach (var bodyPart in character.BodyParts)
         {
+            if (bodyPart.PartType == BodyPartType.Hand && bodyPart.HeldItemId == item.ItemId)
+                return true;
+
             foreach (var worn in bodyPart.WornItems)
             {
                 if (worn.ItemId == item.ItemId)
