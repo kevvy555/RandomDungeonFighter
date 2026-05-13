@@ -1134,9 +1134,17 @@ internal sealed class DungeonHudController
         _staminaBar.SetValue(ratio);
         _staminaBar.SetLabel($"Stamina: {current:F0}/{max:F0}");
 
-        var lowStamina = ratio < 0.25f;
-        _staminaBar.SetFillColor(lowStamina ? Color.Red : Color.Green);
-        _staminaBar.SetFlashing(lowStamina, Color.Red);
+        var zone = _sessionController.CurrentStaminaZone;
+        var (fillColor, flash) = zone switch
+        {
+            StaminaZone.Fresh    => (Color.Green,      false),
+            StaminaZone.Winded   => (Color.YellowGreen, false),
+            StaminaZone.Fatigued => (Color.Orange,      false),
+            StaminaZone.Spent    => (Color.Red,         true),
+            _                    => (Color.Green,       false)
+        };
+        _staminaBar.SetFillColor(fillColor);
+        _staminaBar.SetFlashing(flash, Color.Red);
     }
 
     private void UpdateLifeforceHud()

@@ -24,6 +24,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Services.Time;
 using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
@@ -648,15 +649,15 @@ internal sealed class DungeonMeleeCombatController
             }
         }
 
-        if (!_sessionController.TryConsumeStaminaForPlayerMelee())
+        _sessionController.ConsumeStaminaForPlayerMelee();
+        if (_sessionController.CurrentStaminaZone == StaminaZone.Spent)
         {
-            _floatingTextMgr.Spawn("Too exhausted!",
+            _floatingTextMgr.Spawn("Attacks weakened!",
                 new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
-            return false;
         }
 
         var character = _characterService.GetCurrentCharacter();
-        var damage = (float)(character?.BaseDamage ?? 10f);
+        var damage = (float)((character?.BaseDamage ?? 10f) * _sessionController.GetMeleeDamageMultiplier());
         var atkSpd = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
         _attack.RecoveryRemaining = PlayerMeleeBaseRecoverySeconds / MathF.Max(atkSpd, 0.1f);
 

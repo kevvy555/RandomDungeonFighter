@@ -114,8 +114,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
             var staminaCost = _tuning.BaseStaminaCostPerSwing * complexityPenalty * handlingPenalty * encumbranceScale;
             staminaCost = Math.Max(staminaCost, _tuning.MinStaminaCostPerSwing);
 
-            if (!_stamina.CanAfford(wielder, staminaCost))
-                return Blocked(SwingBlockReason.InsufficientStamina, wielder, weapon, events);
+            // Apply zone-based cost multiplier so fatigued swingers pay proportionally more.
+            // No hard block: the swing always proceeds, but over-exertion accumulates ExhaustionDebt.
+            var zone = _stamina.GetZone(wielder);
+            staminaCost *= _stamina.GetDrainMultiplier(zone);
 
             _stamina.Drain(wielder, staminaCost);
 

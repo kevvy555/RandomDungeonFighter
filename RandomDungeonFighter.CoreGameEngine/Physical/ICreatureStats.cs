@@ -28,6 +28,18 @@ public interface ICreatureStats
     double StaminaMax { get; set; }
     double StaminaRegenPerSecond { get; set; }
 
+    /// <summary>
+    /// Accumulated fatigue debt from over-exertion in the Spent zone.
+    /// Reduces regen rate by up to 50%. Decays automatically during rest.
+    /// </summary>
+    double ExhaustionDebt { get; set; }
+
+    /// <summary>
+    /// Whether the Second Wind burst has already fired this exhaustion cycle.
+    /// Reset to false when stamina reaches maximum.
+    /// </summary>
+    bool SecondWindUsed { get; set; }
+
     // ── Essence ─────────────────────────────────────────────────
     double Essence { get; set; }
 

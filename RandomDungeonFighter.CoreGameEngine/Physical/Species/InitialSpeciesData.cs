@@ -96,7 +96,7 @@ public static class InitialSpeciesData
             BaseStatMin:           30,
             BaseStatMax:           50,
             StatScalePerLevel:     0.5f,
-            BaseStamina:           1000.0,
+            BaseStamina:           100.0,
             StaminaRegenPerSecond: 10.0,
             BaseHealth:            80.0,
             HealthRegenPerSecond:  0.5f,

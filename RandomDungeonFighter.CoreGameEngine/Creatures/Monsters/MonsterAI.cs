@@ -33,11 +33,11 @@ public static class MonsterAI
     /// <summary>Stamina cost per attack swing.</summary>
     private const float AttackStaminaCost = 10f;
 
-    /// <summary>Stamina ratio (0-1) below which the monster enters CombatRecovery (10% of max).</summary>
+    /// <summary>Stamina ratio (0-1) below which the monster enters CombatRecovery (10% of max = Spent zone threshold).</summary>
     private const float StaminaLowRatio = 0.10f;
 
-    /// <summary>Stamina ratio (0-1) needed to re-engage after CombatRecovery (75% of max).</summary>
-    private const float StaminaRecoveryRatio = 0.75f;
+    /// <summary>Stamina ratio (0-1) needed to re-engage after CombatRecovery (60% of max = Fresh zone threshold).</summary>
+    private const float StaminaRecoveryRatio = 0.60f;
 
     /// <summary>Distance in tiles the monster tries to retreat during CombatRecovery.</summary>
     private const float CombatRetreatDistance = 5f;

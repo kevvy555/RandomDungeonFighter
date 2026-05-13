@@ -135,9 +135,6 @@ public sealed partial class DungeonGameScene
         _inputController.ProcessGameplayInputs(popupOpen);
         _inputController.ProcessMovementInput();
 
-        // Regenerate stamina between swings (paused during swing cooldown)
-        ProcessStaminaRegen();
-
         // Update monster system in the shared underground flow
         if (_sessionController.IsUndergroundMode && _monsterService is not null)
         {
@@ -207,16 +204,6 @@ public sealed partial class DungeonGameScene
         {
             _playerFootstepAccum = 0f;
         }
-    }
-
-    private void ProcessStaminaRegen()
-    {
-        var regenCharacter = _characterService.GetCurrentCharacter();
-        if (regenCharacter is null || (_miningHandler?.DigCooldown ?? 0f) > 0f) return;
-
-        var regen = Math.Max(0.0, regenCharacter.StaminaRegenPerSecond) * Time.DeltaTime;
-        regenCharacter.StaminaCurrent = Math.Min(regenCharacter.StaminaMax, regenCharacter.StaminaCurrent + regen);
-        regenCharacter.RegenerateLifeforceFromEssence(Time.DeltaTime);
     }
 
     // -----------------------------------------------------------------------

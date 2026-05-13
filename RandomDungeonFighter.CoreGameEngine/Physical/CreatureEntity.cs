@@ -217,9 +217,27 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public double LifeforceRegenPerSecond { get; set; } = 1.0;
 
     // Stamina
-    public double StaminaCurrent { get; set; } = 1000.0;
-    public double StaminaMax { get; set; } = 1000.0;
-    public double StaminaRegenPerSecond { get; set; } = 5.0;
+    public double StaminaCurrent { get; set; } = 100.0;
+    public double StaminaMax { get; set; } = 100.0;
+
+    /// <summary>
+    /// Maximum regen rate (stamina/sec) when stamina is empty.
+    /// Used as the peak rate in the exponential regen formula.
+    /// Default 30 recovers ~63% of a 1000-pool in ~33 seconds of rest.
+    /// </summary>
+    public double StaminaRegenPerSecond { get; set; } = 30.0;
+
+    /// <summary>
+    /// Accumulated fatigue debt from sustained over-exertion in the Spent zone.
+    /// Reduces regen rate by up to 50%. Decays automatically during rest.
+    /// </summary>
+    public double ExhaustionDebt { get; set; } = 0.0;
+
+    /// <summary>
+    /// Whether the Second Wind burst has already fired this exhaustion cycle.
+    /// Reset to false when stamina reaches maximum.
+    /// </summary>
+    public bool SecondWindUsed { get; set; } = false;
 
     // Essence (extracted from materials, fuels Lifeforce regeneration)
     public double Essence { get; set; } = 0.0;

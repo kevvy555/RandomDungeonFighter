@@ -142,14 +142,17 @@ public sealed class GameSessionController
     public float TurnSpeed { get; set; } = 4f;
 
     // ?? Sprint / Stamina / Jump ??
-    private const float RunSpeedMultiplier = 3f;        // 3x walk speed when sprinting
-    private const float ExhaustedSpeedMultiplier = 0.5f; // half speed when stamina is 0
-    private const float WalkStaminaDrain = 6f;           // stamina/sec while walking (exceeds regen)
-    private const float RunStaminaDrain = 20f;           // 20/sec while sprinting
-    private const float JumpSpeedMultiplier = 6f;        // 6? walk speed during leap
-    private const float JumpBaseDuration = 0.35f;        // seconds for a base-strength jump
-    private const float JumpBaseDistance = 2f;            // tiles for a base-strength jump (Strength=10)
-    private const float JumpStrengthScale = 0.1f;        // extra tiles per Strength point above 10
+    private const float RunSpeedMultiplier = 3f;   // 3x walk speed when sprinting
+    private const float WalkStaminaDrain = 6f;      // stamina/sec while walking
+    private const float RunStaminaDrain = 20f;      // 20/sec while sprinting
+    private const float JumpSpeedMultiplier = 6f;   // 6x walk speed during leap
+    private const float JumpBaseDuration = 0.35f;   // seconds for a base-strength jump
+    private const float JumpBaseDistance = 2f;       // tiles for a base-strength jump (Strength=10)
+    private const float JumpStrengthScale = 0.1f;   // extra tiles per Strength point above 10
+    private const float SecondWindIdleThreshold = 2.5f; // seconds idle before Second Wind fires
+
+    private readonly IStaminaService _staminaService;
+    private float _idleStaminaTimer; // seconds since last stamina-draining action
 
     /// <summary>True when the player is currently sprinting.</summary>
     public bool IsRunning { get; private set; }
@@ -160,8 +163,24 @@ public sealed class GameSessionController
     /// <summary>Jump progress 0..1 (0=start, 0.5=apex, 1=landed).</summary>
     public float JumpProgress { get; private set; }
 
-    /// <summary>True when stamina is fully exhausted (cannot run, walk at half speed).</summary>
-    public bool IsExhausted { get; private set; }
+    /// <summary>
+    /// Current stamina fatigue zone for the player character.
+    /// Performance penalties increase from <see cref="StaminaZone.Winded"/> through <see cref="StaminaZone.Spent"/>.
+    /// </summary>
+    public StaminaZone CurrentStaminaZone
+    {
+        get
+        {
+            var character = _characterService?.GetCurrentCharacter();
+            return character is null ? StaminaZone.Fresh : _staminaService.GetZone(character);
+        }
+    }
+
+    /// <summary>
+    /// Damage output multiplier for player melee based on the current stamina zone.
+    /// Tired players hit with less force.
+    /// </summary>
+    public double GetMeleeDamageMultiplier() => _staminaService.GetActionDamageMultiplier(CurrentStaminaZone);
 
     private float _jumpTimer;
     private float _jumpDuration;
@@ -264,13 +283,15 @@ public sealed class GameSessionController
     private float _pushHighAngle;
 
     public GameSessionController(GameSession session, MultiplayerManager multiplayer, CharacterService? characterService = null,
-        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null)
+        InjuryEffectService? injuryEffectService = null, IInjuryEffectDefinitionService? injuryDefService = null,
+        IStaminaService? staminaService = null)
     {
         Session = session ?? throw new ArgumentNullException(nameof(session));
         _multiplayer = multiplayer ?? throw new ArgumentNullException(nameof(multiplayer));
         _characterService = characterService;
         _injuryEffectService = injuryEffectService;
         _injuryDefService = injuryDefService;
+        _staminaService = staminaService ?? new StaminaService();
         World = session.World;
         Spatial = session.Spatial;
         LoadNeighborMaps();
@@ -429,13 +450,12 @@ public sealed class GameSessionController
             }
             else
             {
-                IsRunning = input.Run && isMoving && !IsExhausted;
+                IsRunning = input.Run && isMoving && CurrentStaminaZone != StaminaZone.Spent;
 
-                var speedMultiplier = 1f;
-                if (IsRunning) speedMultiplier = RunSpeedMultiplier;
-                if (IsExhausted) speedMultiplier = ExhaustedSpeedMultiplier;
+                var speedMultiplier = IsRunning ? RunSpeedMultiplier : 1f;
+                speedMultiplier *= (float)_staminaService.GetMoveSpeedMultiplier(CurrentStaminaZone);
 
-                if (input.Jump && isMoving && !IsExhausted)
+                if (input.Jump && isMoving && CurrentStaminaZone != StaminaZone.Spent)
                 {
                     IsJumping = true;
                     _jumpTimer = 0f;
@@ -461,7 +481,11 @@ public sealed class GameSessionController
                 }
 
                 if (!isMoving)
+                {
+                    _idleStaminaTimer += deltaSeconds;
+                    TryApplySecondWind();
                     RegenStamina(deltaSeconds);
+                }
             }
 
             if (Spatial is not null)
@@ -500,13 +524,10 @@ public sealed class GameSessionController
         {
             // ?? Sprint / exhaustion ??
             var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
-            IsRunning = input.Run && isMoving && !IsExhausted;
+            IsRunning = input.Run && isMoving && CurrentStaminaZone != StaminaZone.Spent;
 
-            var speedMultiplier = 1f;
-            if (IsRunning)
-                speedMultiplier = RunSpeedMultiplier;
-            if (IsExhausted)
-                speedMultiplier = ExhaustedSpeedMultiplier;
+            var speedMultiplier = IsRunning ? RunSpeedMultiplier : 1f;
+            speedMultiplier *= (float)_staminaService.GetMoveSpeedMultiplier(CurrentStaminaZone);
 
             var effectiveSpeed = SpeedTilesPerSecond * speedMultiplier * GetPlayerBloodSpeedMultiplier() * GetPlayerInjurySpeedMultiplier();
 
@@ -518,7 +539,7 @@ public sealed class GameSessionController
             EffectiveSpeedTilesPerSecond = isMoving ? stridedSpeed : 0f;
 
             // ?? Initiate jump ??
-            if (input.Jump && isMoving && !IsExhausted)
+            if (input.Jump && isMoving && CurrentStaminaZone != StaminaZone.Spent)
             {
                 IsJumping = true;
                 _jumpTimer = 0f;
@@ -577,7 +598,11 @@ public sealed class GameSessionController
 
             // Regen stamina when not moving
             if (!isMoving)
+            {
+                _idleStaminaTimer += deltaSeconds;
+                TryApplySecondWind();
                 RegenStamina(deltaSeconds);
+            }
         }
 
         // When underground, check if the player is walking into the void (outside
@@ -3613,92 +3638,97 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Drains stamina based on movement. Walking drains at WalkStaminaDrain/s,
-    /// sprinting at RunStaminaDrain/s. Encumbrance increases drain proportionally.
-    /// Sets IsExhausted when stamina reaches 0.
+    /// Drains stamina based on movement speed. Encumbrance increases drain.
+    /// Resets the Second Wind idle timer.
     /// </summary>
     private void DrainStaminaForMovement(float deltaSeconds, float speedMultiplier)
     {
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
+        _idleStaminaTimer = 0f;
+
         var drainRate = speedMultiplier >= RunSpeedMultiplier ? RunStaminaDrain : WalkStaminaDrain;
 
-        // Encumbrance multiplier: 1.0 at 0% load, scaling up with load ratio.
-        // Running is more affected (quadratic) than walking (linear).
         var encumbranceRatio = character.MaxCarryMass > 0
             ? character.CurrentCarryMass / character.MaxCarryMass
             : 0.0;
         double encumbranceMultiplier;
         if (speedMultiplier >= RunSpeedMultiplier)
-            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0); // running: up to 4? at full load
+            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0);
         else
-            encumbranceMultiplier = 1.0 + encumbranceRatio; // walking: up to 2? at full load
+            encumbranceMultiplier = 1.0 + encumbranceRatio;
 
         var drain = drainRate * deltaSeconds * encumbranceMultiplier;
-        character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
-        IsExhausted = character.StaminaCurrent <= 0.0;
+        _staminaService.Drain(character, drain);
     }
 
     /// <summary>
-    /// Stamina cost for one player melee swing (aligns with <c>MonsterAI.AttackStaminaCost</c> for monsters).
+    /// Stamina cost for one player melee swing.
     /// </summary>
     public const double PlayerMeleeSwingStaminaCost = 10.0;
 
     /// <summary>
-    /// Consumes stamina for a single free-roam / non-orchestrated player melee attempt.
-    /// Returns false if the current character is missing or has insufficient stamina.
+    /// Consumes stamina for a single free-roam player melee attempt.
+    /// Drain always proceeds regardless of current zone; zone-based damage penalties
+    /// apply automatically via <see cref="GetMeleeDamageMultiplier"/>.
+    /// Resets the Second Wind idle timer.
     /// </summary>
-    public bool TryConsumeStaminaForPlayerMelee(double cost = PlayerMeleeSwingStaminaCost)
+    public void ConsumeStaminaForPlayerMelee(double cost = PlayerMeleeSwingStaminaCost)
     {
-        if (!IsPlaying) return false;
+        if (!IsPlaying) return;
         var character = _characterService?.GetCurrentCharacter();
-        if (character is null) return false;
-        if (character.StaminaCurrent < cost) return false;
-        character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - cost);
-        IsExhausted = character.StaminaCurrent <= 0.0;
-        return true;
+        if (character is null) return;
+        _idleStaminaTimer = 0f;
+        _staminaService.Drain(character, cost);
     }
 
     /// <summary>
-    /// Drains stamina for mining/digging actions. Encumbrance makes mining harder
-    /// but less drastically than running.
+    /// Drains stamina for mining/digging actions. Encumbrance increases drain.
+    /// Drain always proceeds regardless of zone; no hard block applies.
+    /// Resets the Second Wind idle timer.
     /// </summary>
     public void DrainStaminaForMining(float deltaSeconds)
     {
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        const float MiningStaminaDrain = 3f; // base drain per second while mining
+        _idleStaminaTimer = 0f;
+
+        const float MiningStaminaDrain = 3f;
         var encumbranceRatio = character.MaxCarryMass > 0
             ? character.CurrentCarryMass / character.MaxCarryMass
             : 0.0;
-        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5); // up to 1.5? at full load
+        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5);
 
         var drain = MiningStaminaDrain * deltaSeconds * encumbranceMultiplier;
-        character.StaminaCurrent = Math.Max(0.0, character.StaminaCurrent - drain);
-        IsExhausted = character.StaminaCurrent <= 0.0;
+        _staminaService.Drain(character, drain);
     }
 
     /// <summary>
-    /// Regenerates stamina when idle. Clears exhaustion when stamina rises above 0.
-    /// Encumbrance reduces regen rate.
+    /// Delegates stamina and lifeforce regeneration to their respective services.
+    /// Encumbrance and ExhaustionDebt effects are handled inside <see cref="IStaminaService.Regenerate"/>.
     /// </summary>
     private void RegenStamina(float deltaSeconds)
     {
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        var encumbranceRatio = character.MaxCarryMass > 0
-            ? character.CurrentCarryMass / character.MaxCarryMass
-            : 0.0;
-        // Regen slows with encumbrance: down to 50% at full load
-        var regenMultiplier = Math.Max(0.5, 1.0 - (encumbranceRatio * 0.5));
+        _staminaService.Regenerate(character, deltaSeconds);
+        character.RegenerateLifeforceFromEssence(deltaSeconds);
+    }
 
-        var regen = Math.Max(0.0, character.StaminaRegenPerSecond) * deltaSeconds * regenMultiplier;
-        character.StaminaCurrent = Math.Min(character.StaminaMax, character.StaminaCurrent + regen);
-        if (character.StaminaCurrent > 0.0)
-            IsExhausted = false;
+    /// <summary>
+    /// Fires Second Wind if the player has been idle long enough and is in Fatigued or Spent zone.
+    /// Resets the idle timer after a successful burst to prevent repeat triggers.
+    /// </summary>
+    private void TryApplySecondWind()
+    {
+        if (_idleStaminaTimer < SecondWindIdleThreshold) return;
+        var character = _characterService?.GetCurrentCharacter();
+        if (character is null) return;
+        if (_staminaService.ApplySecondWind(character))
+            _idleStaminaTimer = 0f;
     }
 
     /// <summary>

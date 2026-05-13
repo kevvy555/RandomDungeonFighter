@@ -605,7 +605,7 @@ public sealed class MonsterRenderer
     }
 
     /// <summary>
-    /// Draws a small stamina bar below the health bar.
+    /// Draws a small stamina bar below the health bar using zone-based colours.
     /// </summary>
     private void DrawStaminaBar(SpriteBatch sb, Vector2 screenPos, float bodySize, double stamina, double maxStamina)
     {
@@ -622,11 +622,17 @@ public sealed class MonsterRenderer
             new Rectangle((int)barX, (int)barY, (int)barWidth, (int)barHeight),
             Color.Black * 0.6f);
 
-        // Fill (blue)
-        var ratio = (float)(stamina / maxStamina);
-        var fillWidth = barWidth * ratio;
-        var fillColor = Color.Lerp(Color.DarkBlue, Color.CornflowerBlue, ratio);
+        // Fill — colour matches the stamina zone
+        var ratio = maxStamina > 0 ? (float)(stamina / maxStamina) : 0f;
+        var fillColor = ratio switch
+        {
+            > 0.60f => Color.CornflowerBlue,
+            > 0.30f => Color.SteelBlue,
+            > 0.10f => Color.Orange,
+            _       => Color.OrangeRed
+        };
 
+        var fillWidth = barWidth * ratio;
         sb.Draw(_pixel,
             new Rectangle((int)barX, (int)barY, (int)fillWidth, (int)barHeight),
             fillColor);

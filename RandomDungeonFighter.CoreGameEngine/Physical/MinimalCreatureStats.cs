@@ -22,6 +22,8 @@ public sealed class MinimalCreatureStats : ICreatureStats
     public double StaminaCurrent { get; set; }
     public double StaminaMax { get; set; }
     public double StaminaRegenPerSecond { get; set; }
+    public double ExhaustionDebt { get; set; }
+    public bool SecondWindUsed { get; set; }
 
     public double Essence { get; set; }
 
