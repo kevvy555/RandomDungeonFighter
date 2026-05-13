@@ -128,4 +128,25 @@ public sealed class CreatureEntityTest
         Assert.That(orientations, Contains.Item(BodyOrientation.Supine),
             "Supine should occur in a large sample.");
     }
+
+    [Test]
+    public void GetMaterialSummaries_AggregatesMassAndVolumePerMaterial()
+    {
+        var creature = new CreatureEntity();
+        var matId = new DefinitionId("mat_test_iron");
+
+        var chunkA = ResourceChunkService.CreateFromMass(matId, mass: 2.0, density: 1000.0, purity: 0.9, yield: 0.8);
+        var chunkB = ResourceChunkService.CreateFromMass(matId, mass: 3.0, density: 1000.0, purity: 0.5, yield: 1.0);
+
+        creature.AddResourceChunk(chunkA);
+        creature.AddResourceChunk(chunkB);
+
+        var summaries = creature.GetMaterialSummaries();
+
+        Assert.That(summaries, Has.Count.EqualTo(1));
+        var s = summaries[0];
+        Assert.That(s.MaterialId, Is.EqualTo(matId));
+        Assert.That(s.TotalMass, Is.EqualTo(5.0).Within(1e-6));
+        Assert.That(s.TotalVolume, Is.EqualTo(chunkA.Volume + chunkB.Volume).Within(1e-9));
+    }
 }

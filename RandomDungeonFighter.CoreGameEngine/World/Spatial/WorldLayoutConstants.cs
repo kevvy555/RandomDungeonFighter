@@ -14,6 +14,19 @@ namespace RandomDungeonFighter.CoreGameEngine.World.Spatial;
 /// </summary>
 public static class WorldLayoutConstants
 {
-    /// <summary>Metres along one world tile edge for definition length to tile conversion (e.g. 0.5 m per tile).</summary>
+    /// <summary>
+    /// Metres along one dungeon grid cell edge (same as definition length to tile conversion for reach, hitboxes, etc.).
+    /// Mining and resource chunks use <see cref="VoxelVolumeCubicMetres"/> for SI volume per cell.
+    /// </summary>
     public const float DefinitionMetresPerWorldTile = 0.5f;
+
+    /// <summary>SI volume in m³ of one full dungeon voxel (cube with edge <see cref="DefinitionMetresPerWorldTile"/>).</summary>
+    public static double VoxelVolumeCubicMetres
+    {
+        get
+        {
+            var e = (double)DefinitionMetresPerWorldTile;
+            return e * e * e;
+        }
+    }
 }

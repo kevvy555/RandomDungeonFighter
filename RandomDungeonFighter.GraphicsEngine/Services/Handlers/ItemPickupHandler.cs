@@ -33,6 +33,7 @@ using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
+using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -525,7 +526,7 @@ internal sealed class ItemPickupHandler
             {
                 _characterService.AddResourceChunkToCurrentCharacter(chunk);
                 var chunkName = !string.IsNullOrEmpty(chunk.Name) ? chunk.Name : "Resource";
-                SpawnMsgOffset($"Looted {chunkName}", msgOffset);
+                SpawnMsgOffset($"{chunkName}: {PhysicalQuantityFormatter.FormatVolumeM3(chunk.Volume)}, {PhysicalQuantityFormatter.FormatMassKg(chunk.Mass)}", msgOffset);
                 msgOffset++;
                 lootedAny = true;
             }
@@ -639,7 +640,8 @@ internal sealed class ItemPickupHandler
 
             _characterService.AddResourceChunkToCurrentCharacter(chunk);
             chunks.RemoveAt(i);
-            SpawnMsg("Picked up resource!");
+            var label = string.IsNullOrWhiteSpace(chunk.Name) ? "Resource" : chunk.Name;
+            SpawnMsg($"Picked up {label}: {PhysicalQuantityFormatter.FormatVolumeM3(chunk.Volume)}, {PhysicalQuantityFormatter.FormatMassKg(chunk.Mass)}");
             return true;
         }
 

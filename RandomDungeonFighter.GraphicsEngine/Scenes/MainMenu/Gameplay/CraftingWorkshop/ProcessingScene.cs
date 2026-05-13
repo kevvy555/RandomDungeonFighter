@@ -268,7 +268,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
                     if (!_defs.TryGetMaterial(chunk.MaterialId, out var mat))
                     {
-                        Debug.Warn($"[ProcessingScene] Material '{chunk.MaterialId.Value}' in resource chunks not found in definitions – skipped.");
+                        Debug.Warn($"[ProcessingScene] Material '{chunk.MaterialId.Value}' in resource chunks not found in definitions  skipped.");
                         continue;
                     }
 
@@ -276,7 +276,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                     _materialInventory.Add(new MaterialInstance(
                         MaterialId: chunk.MaterialId,
                         State: MaterialState.Solid,
-                        Quantity: chunk.Mass,
+                        MassKg: chunk.Mass,
+                        Volume: chunk.Volume,
                         Purity: Math.Round(Math.Clamp(chunk.Purity, 0.0, 1.0), 2),
                         ProcessedTier: 0,
                         Tags: ProcessingTag.None,
@@ -297,7 +298,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
             else
             {
-                Debug.Warn("[ProcessingScene] No character resource chunks available – inventory will be empty.");
+                Debug.Warn("[ProcessingScene] No character resource chunks available  inventory will be empty.");
             }
         }
 
@@ -465,7 +466,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // Panel fills the entire stack area
             stack.Add(panel);
 
-            // Header overlay — aligns header bar to top-center, ~75% width via 8-column grid
+            // Header overlay  aligns header bar to top-center, ~75% width via 8-column grid
             var headerOverlay = new Table();
             headerOverlay.Top();
 
@@ -615,7 +616,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 new("Name",      150, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? d.DisplayName : m.MaterialId.Value, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? (IComparable)d.DisplayName : m.MaterialId.Value),
                 new("Tier",       50,  m => m.ProcessedTier.ToString(),      m => (IComparable)m.ProcessedTier),
                 new("Purity",     70,  m => $"{m.Purity:P0}",                m => (IComparable)m.Purity),
-                new("Qty",        80,  m => $"{m.Quantity:F0}",              m => (IComparable)m.Quantity),
+                new("Volume",     85,  m => PhysicalQuantityFormatter.FormatVolumeM3(m.Volume), m => (IComparable)m.Volume),
+                new("Weight",     85,  m => PhysicalQuantityFormatter.FormatMassKg(m.MassKg),    m => (IComparable)m.MassKg),
                 new("Essence",    70,  m => $"{m.EffectiveProps.InherentEssence:F1}", m => (IComparable)m.EffectiveProps.InherentEssence),
                 new("Est.Yield",  85,  m => m.EstimatedYieldGrade,           m => (IComparable)m.EstimatedYieldGrade,
                     m => m.EstimatedYieldGrade switch { "High" => (Color?)new Color(0,200,0), "Medium" => new Color(220,180,0), _ => new Color(200,60,60) }),
@@ -820,7 +822,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                     obj => $"{obj.Mass:F2}",
                     obj => (IComparable)(double)obj.Mass),
                 new("Yield", 70,
-                    obj => $"{ScrapProcessingRecipe.DefaultYieldFactor * obj.Mass:F2}kg",
+                    obj => PhysicalQuantityFormatter.FormatMassKg(ScrapProcessingRecipe.DefaultYieldFactor * obj.Mass),
                     obj => (IComparable)(double)obj.Mass),
             };
 
@@ -831,7 +833,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 if (obj != null && _defs.TryGetMaterial(obj.MaterialId, out var mat))
                 {
                     var yieldMass = obj.Mass * ScrapProcessingRecipe.DefaultYieldFactor;
-                    _scrapRecipeLabel?.SetText($"Yields {yieldMass:F2}kg of {mat.DisplayName}");
+                    _scrapRecipeLabel?.SetText($"Yields {PhysicalQuantityFormatter.FormatMassKg(yieldMass)} of {mat.DisplayName}");
                 }
                 else
                 {
@@ -877,7 +879,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             var obj = _selectedScrapObject;
             if (!_defs.TryGetMaterial(obj.MaterialId, out var matDef))
             {
-                Debug.Warn($"[ProcessingScene] Material '{obj.MaterialId.Value}' not found — cannot reprocess scrap.");
+                Debug.Warn($"[ProcessingScene] Material '{obj.MaterialId.Value}' not found  cannot reprocess scrap.");
                 return;
             }
 
@@ -911,7 +913,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             UpdateInventoryDisplay();
 
             _ = _characterService?.SaveCurrentCharacterAsync();
-            Debug.Log($"[ProcessingScene] Reprocessed scrap: {outputMass:F2}kg of {matDef.DisplayName} added to inventory.");
+            Debug.Log($"[ProcessingScene] Reprocessed scrap: {PhysicalQuantityFormatter.FormatMassKg(outputMass)} of {matDef.DisplayName} added to inventory.");
         }
 
         private Table CreateProcessingQueueBox(GameSkin gameSkin, NinePatchDrawable border)
@@ -924,7 +926,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 new("Name",  150, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? d.DisplayName : m.MaterialId.Value, m => _defs.TryGetMaterial(m.MaterialId, out var d) ? (IComparable)d.DisplayName : m.MaterialId.Value),
                 new("Tier",   50, m => m.ProcessedTier.ToString(), m => (IComparable)m.ProcessedTier),
-                new("Qty",    80, m => $"{m.Quantity:F0}",         m => (IComparable)m.Quantity),
+                new("Volume", 85, m => PhysicalQuantityFormatter.FormatVolumeM3(m.Volume), m => (IComparable)m.Volume),
+                new("Weight", 85, m => PhysicalQuantityFormatter.FormatMassKg(m.MassKg),    m => (IComparable)m.MassKg),
             };
             _processingQueueTableComponent = new InventoryTableComponent<MaterialInstance>(queueColumns, gameSkin);
             _processingQueueTableComponent.OnItemSelected += _ => { };
@@ -1186,7 +1189,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             if (metrics != null)
             {
-                var expectedYield = firstMaterial.Quantity * metrics.QualityFactor;
+                var expectedYield = firstMaterial.MassKg * metrics.QualityFactor;
                 var quality = MaterialQualityCalculator.GetQualityGrade(metrics.QualityFactor);
                 var risk = _currentMagic > 50 ? "High" : _currentMagic > 20 ? "Moderate" : "Low";
 
@@ -1286,16 +1289,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             UpdateProcessingQueueDisplay();
 
-            if (result.PrimaryOutput != null && result.PrimaryOutput.Quantity > 0)
+            if (result.PrimaryOutput != null && result.PrimaryOutput.MassKg > 0)
             {
-                // Extraction produces essence energy — add to player instead of inventory
+                // Extraction produces essence energy  add to player instead of inventory
                 if (_currentRecipe.ProcessType == ProcessType.Extraction && result.PrimaryOutput.State == MaterialState.Energy)
                 {
                     if (_character != null)
                     {
-                        _character.Essence += result.PrimaryOutput.Quantity;
+                        _character.Essence += result.PrimaryOutput.MassKg;
                         UpdateEssenceDisplay();
-                        Debug.Log($"[BeginProcessing] Added {result.PrimaryOutput.Quantity:F2} essence to player (total: {_character.Essence:F2})");
+                        Debug.Log($"[BeginProcessing] Added {result.PrimaryOutput.MassKg:F2} essence to player (total: {_character.Essence:F2})");
                     }
                 }
                 else
@@ -1303,9 +1306,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                     _materialInventory.Add(result.PrimaryOutput);
                 }
             }
-            if (result.WasteOutput != null && result.WasteOutput.Quantity > 0)
+            if (result.WasteOutput != null && result.WasteOutput.MassKg > 0)
                 _materialInventory.Add(result.WasteOutput);
-            if (result.ByproductOutput != null && result.ByproductOutput.Quantity > 0)
+            if (result.ByproductOutput != null && result.ByproductOutput.MassKg > 0)
                 _materialInventory.Add(result.ByproductOutput);
 
             ConsolidateInventory();
@@ -1353,7 +1356,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 && result.PrimaryOutput != null
                 && result.PrimaryOutput.State == MaterialState.Energy)
             {
-                ShowEssenceExtractionDisplay(result.PrimaryOutput.Quantity);
+                ShowEssenceExtractionDisplay(result.PrimaryOutput.MassKg);
             }
             else if (result.PrimaryOutput != null)
             {
@@ -1367,7 +1370,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             if (_essenceOverlay == null) return;
 
             // Rebuild the overlay contents every call so the Image is created with a
-            // real texture — a null-drawable Image gets 0×0 layout and never shows.
+            // real texture  a null-drawable Image gets 00 layout and never shows.
             _essenceOverlay.Clear();
 
             // Row 1: image (created fresh with the loaded texture)
@@ -1446,12 +1449,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             
             if (availableInstances.Count == 0) return;
 
-            double totalAvailableQty = availableInstances.Sum(m => m.Quantity);
+            double totalAvailableQty = availableInstances.Sum(m => m.MassKg);
             var amountToAdd = Math.Min(amount, totalAvailableQty);
             
             if (amountToAdd <= 0) return;
 
-            Debug.Log($"[AddMaterialToProcessing] Adding {amountToAdd} of {_selectedMaterialId.Value}");
+            Debug.Log($"[AddMaterialToProcessing] Adding {amountToAdd} kg of {_selectedMaterialId.Value}");
 
             // Remove materials from inventory starting with the selected instance
             double remainingToRemove = amountToAdd;
@@ -1460,24 +1463,31 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 if (remainingToRemove <= 0) break;
 
-                if (instance.Quantity <= remainingToRemove)
+                if (instance.MassKg <= remainingToRemove)
                 {
                     // Remove entire instance
-                    remainingToRemove -= instance.Quantity;
+                    remainingToRemove -= instance.MassKg;
                     _materialInventory.Remove(instance);
                     _processingQueue.Add(instance);
-                    Debug.Log($"[AddMaterialToProcessing] Queued entire stack: qty={instance.Quantity}");
+                    Debug.Log($"[AddMaterialToProcessing] Queued entire stack: massKg={instance.MassKg}");
                 }
                 else
                 {
-                    // Partial removal - split instance
-                    var queuedInstance = instance with { Quantity = remainingToRemove };
+                    // Partial removal - split mass and volume proportionally
+                    var takeMass = remainingToRemove;
+                    var takeVol = instance.MassKg > 0
+                        ? instance.Volume * (takeMass / instance.MassKg)
+                        : 0.0;
+                    var queuedInstance = instance with { MassKg = takeMass, Volume = takeVol };
                     _processingQueue.Add(queuedInstance);
                     
-                    // Update inventory instance with remaining quantity
                     var idx = _materialInventory.IndexOf(instance);
-                    _materialInventory[idx] = instance with { Quantity = instance.Quantity - remainingToRemove };
-                    Debug.Log($"[AddMaterialToProcessing] Queued partial: qty={remainingToRemove}, remaining in inventory: {instance.Quantity - remainingToRemove}");
+                    _materialInventory[idx] = instance with
+                    {
+                        MassKg = instance.MassKg - takeMass,
+                        Volume = Math.Max(0.0, instance.Volume - takeVol)
+                    };
+                    Debug.Log($"[AddMaterialToProcessing] Queued partial: massKg={takeMass}, remaining in inventory: {instance.MassKg - takeMass}");
                     remainingToRemove = 0;
                 }
             }
@@ -1501,7 +1511,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             UpdateProcessingQueueDisplay();
         }
 
-        private MaterialInstance CreateMaterialInstance(DefinitionId materialId, double quantity, MaterialState? overrideState = null)
+        private MaterialInstance CreateMaterialInstance(DefinitionId materialId, double massKg, MaterialState? overrideState = null)
         {
             if (!_defs.TryGetMaterial(materialId, out var materialDef))
             {
@@ -1512,11 +1522,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             
             // Use override state if provided (e.g., from recipe output), otherwise default to Solid
             var materialState = overrideState ?? MaterialState.Solid;
+            var volume = baseProps.Density > 0 ? massKg / baseProps.Density : 0.0;
             
             return new MaterialInstance(
                 MaterialId: materialId,
                 State: materialState,
-                Quantity: quantity,
+                MassKg: massKg,
+                Volume: volume,
                 Purity: 0.85,
                 ProcessedTier: 0,
                 Tags: ProcessingTag.None,
@@ -1603,7 +1615,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             _stateNameLabel?.SetText($"Name: {displayName}");
             _stateTierLabel?.SetText($"Tier: {material.ProcessedTier}");
-            _stateQtyLabel?.SetText($"Qty: {material.Quantity:F1}");
+            _stateQtyLabel?.SetText($"Volume: {PhysicalQuantityFormatter.FormatVolumeM3(material.Volume)}   Weight: {PhysicalQuantityFormatter.FormatMassKg(material.MassKg)}");
             _stateStateLabel?.SetText($"{material.State}");
 
             var props = material.EffectiveProps;
@@ -1661,11 +1673,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _character.ClearResourceChunks();
             foreach (var m in _materialInventory)
             {
-                if (m.Quantity <= 0) continue;
+                if (m.MassKg <= 0) continue;
                 var density = _defs.TryGetMaterial(m.MaterialId, out var matDef)
                     ? matDef.BaseProps.Density : 1.0;
                 var chunk = ResourceChunkService.CreateFromMass(
-                    m.MaterialId, m.Quantity, density,
+                    m.MaterialId, m.MassKg, density,
                     purity: m.Purity, yield: m.Yield);
                 _character.AddResourceChunk(chunk);
             }
@@ -1679,7 +1691,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // Use custom equality comparer for floating-point tolerance
             var comparer = new MaterialStackKeyEqualityComparer();
 
-            // Group materials by their properties (everything except Quantity)
+            // Group materials by their properties (everything except MassKg / Volume)
             var grouped = _materialInventory
                 .GroupBy(m => new MaterialStackKey(
                     m.MaterialId,
@@ -1697,11 +1709,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             foreach (var group in grouped)
             {
-                var totalQuantity = group.Sum(m => m.Quantity);
+                var totalMassKg = group.Sum(m => m.MassKg);
+                var totalVolume = group.Sum(m => m.Volume);
                 var firstInstance = group.First();
 
-                // Create a single consolidated instance with combined quantity
-                var consolidatedInstance = firstInstance with { Quantity = totalQuantity };
+                var consolidatedInstance = firstInstance with { MassKg = totalMassKg, Volume = totalVolume };
                 _materialInventory.Add(consolidatedInstance);
             }
 

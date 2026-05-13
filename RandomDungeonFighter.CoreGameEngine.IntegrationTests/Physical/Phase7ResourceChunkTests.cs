@@ -14,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Physical;
 
@@ -336,6 +337,15 @@ public class CreatureResourceChunkTests
 [TestFixture]
 public class MiningYieldIntegrationTests
 {
+    [Test]
+    public void VoxelVolumeCubicMetres_matches_cube_of_DefinitionMetresPerWorldTile()
+    {
+        var edge = (double)WorldLayoutConstants.DefinitionMetresPerWorldTile;
+        var expected = edge * edge * edge;
+        Assert.That(WorldLayoutConstants.VoxelVolumeCubicMetres, Is.EqualTo(expected).Within(1e-12));
+        Assert.That(WorldLayoutConstants.VoxelVolumeCubicMetres, Is.EqualTo(0.125).Within(1e-12));
+    }
+
     [Test]
     public void Mine_Tile_Produces_Chunk_With_Correct_Material()
     {

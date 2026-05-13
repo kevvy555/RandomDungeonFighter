@@ -127,8 +127,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             if (input.IsValidWarpedSeverity == false)
                 return Stage1ValidationResult.Error("Invalid warped severity (must be 0..1 if present)");
 
-            if (input.Quantity <= 0)
-                return Stage1ValidationResult.Error("Input quantity must be positive");
+            if (input.MassKg <= 0)
+                return Stage1ValidationResult.Error("Input mass must be positive");
 
             // Get recipe
             var recipe = GetRecipe(request.RecipeId, defs);
@@ -229,6 +229,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
             // Success: transform material
             var output = CreateOutput(input, recipe.PrimaryOutput, 1.0, 1.0);
+            output = DistributeConservedVolumeSingle(input, output);
 
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Success,
@@ -272,6 +273,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 var waste = recipe.WasteOutput != null
                     ? CreateOutput(input, recipe.WasteOutput, 0.0, 1.0)
                     : null;
+                if (waste != null)
+                    waste = DistributeConservedVolumeSingle(input, waste);
 
                 return new Stage1ProcessResult(
                     Outcome: ProcessOutcome.FailedInputRuined,
@@ -313,6 +316,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                     ? CreateOutput(input, recipe.WasteOutput, 1.0, 1.0,
                         overrideQuantityMultiplier: 1.0 - primaryYieldFraction)
                     : null;
+                (primaryOutput, wasteOutput) = DistributeConservedVolumePair(input, primaryOutput, wasteOutput);
             }
             else
             {
@@ -320,6 +324,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 wasteOutput = recipe.WasteOutput != null
                     ? CreateOutput(input, recipe.WasteOutput, 1.0, 1.0)
                     : null;
+                (primaryOutput, wasteOutput) = DistributeConservedVolumePair(input, primaryOutput, wasteOutput);
             }
 
             return new Stage1ProcessResult(
@@ -415,13 +420,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         {
             // Deterministic, non-augmentable
             var extractionEff = recipe.ExtractionEfficiency!.Value;
-            var essenceAmount = input.EffectiveProps.InherentEssence * extractionEff * input.Quantity;
+            var essenceAmount = input.EffectiveProps.InherentEssence * extractionEff * input.MassKg;
 
             // Create energy output
             var energyOutput = new MaterialInstance(
                 MaterialId: recipe.PrimaryOutput.MaterialId,
                 State: MaterialState.Energy,
-                Quantity: essenceAmount,
+                MassKg: essenceAmount,
+                Volume: 0.0,
                 Purity: 1.0,
                 ProcessedTier: 0,
                 Tags: ProcessingTag.None,
@@ -444,6 +450,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                     MaterialId = recipe.ByproductOutput.MaterialId
                 };
             }
+
+            (energyOutput, drainedOutput) = DistributeConservedVolumeExtraction(input, energyOutput, drainedOutput);
 
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Success,
@@ -551,6 +559,58 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         #region Output Creation
 
+        /// <summary>
+        /// Rule B: one mass-bearing output receives the full input volume.
+        /// </summary>
+        private static MaterialInstance DistributeConservedVolumeSingle(MaterialInstance input, MaterialInstance output)
+        {
+            if (output.MassKg <= 0)
+                return output with { Volume = 0.0 };
+            return output with { Volume = Math.Max(0.0, input.Volume) };
+        }
+
+        /// <summary>
+        /// Rule B: split input volume across primary and waste by their mass fractions.
+        /// </summary>
+        private static (MaterialInstance primary, MaterialInstance? waste) DistributeConservedVolumePair(
+            MaterialInstance input,
+            MaterialInstance primary,
+            MaterialInstance? waste)
+        {
+            if (waste == null || waste.MassKg <= 0)
+                return (DistributeConservedVolumeSingle(input, primary), null);
+
+            var vin = Math.Max(0.0, input.Volume);
+            var mTotal = primary.MassKg + waste.MassKg;
+            if (mTotal <= 0 || vin <= 0)
+                return (primary with { Volume = 0.0 }, waste with { Volume = 0.0 });
+
+            return (
+                primary with { Volume = vin * (primary.MassKg / mTotal) },
+                waste with { Volume = vin * (waste.MassKg / mTotal) });
+        }
+
+        /// <summary>
+        /// Rule B: extraction splits input volume between energy primary and drained byproduct by mass.
+        /// </summary>
+        private static (MaterialInstance energy, MaterialInstance? drained) DistributeConservedVolumeExtraction(
+            MaterialInstance input,
+            MaterialInstance energy,
+            MaterialInstance? drained)
+        {
+            if (drained == null || drained.MassKg <= 0)
+                return (DistributeConservedVolumeSingle(input, energy), null);
+
+            var vin = Math.Max(0.0, input.Volume);
+            var mTotal = energy.MassKg + drained.MassKg;
+            if (mTotal <= 0 || vin <= 0)
+                return (energy with { Volume = 0.0 }, drained with { Volume = 0.0 });
+
+            return (
+                energy with { Volume = vin * (energy.MassKg / mTotal) },
+                drained with { Volume = vin * (drained.MassKg / mTotal) });
+        }
+
         private MaterialInstance CreateOutput(
             MaterialInstance input,
             ProcessingOutputDef outputDef,
@@ -579,19 +639,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
             // Quantity is driven by the effective multiplier × yield (1.0 base, magic can boost/reduce).
             // Purity is NOT a quantity multiplier — it affects property quality above.
-            var quantity = input.Quantity * effectiveMultiplier * yieldFactor;
+            var quantity = input.MassKg * effectiveMultiplier * yieldFactor;
             // Cap quantity at input quantity - never produce more than what went in
-            quantity = Math.Min(quantity, input.Quantity);
-            // Floor: ensure output never rounds to zero (minimum 0.01 units)
-            if (quantity > 0 && quantity < 0.01) quantity = 0.01;
-            
+            quantity = Math.Min(quantity, input.MassKg);
             var newTier = outputDef.IsWasteOutput ? input.ProcessedTier : input.ProcessedTier + 1;
             var newTags = input.Tags | outputDef.AddTags;
 
             return new MaterialInstance(
                 MaterialId: outputDef.MaterialId,
                 State: outputDef.OutputState,
-                Quantity: quantity,
+                MassKg: quantity,
+                Volume: 0.0,
                 Purity: outputDef.IsWasteOutput ? 0.1 : Math.Min(1.0, input.Purity * 1.1), // Slight purity improvement
                 ProcessedTier: newTier,
                 Tags: newTags,
@@ -602,26 +660,28 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         }
 
         /// <summary>
-        /// Merges a list of MaterialInstance outputs into a single instance by summing quantities
-        /// and computing a quantity-weighted average purity. Returns null if the list is empty.
+        /// Merges a list of MaterialInstance outputs into a single instance by summing mass and volume
+        /// and computing a mass-weighted average purity. Returns null if the list is empty.
         /// </summary>
         private static MaterialInstance MergeOutputGroup(List<MaterialInstance> outputs)
         {
             if (outputs.Count == 0) return null;
             if (outputs.Count == 1) return outputs[0];
 
-            var totalQty = outputs.Sum(o => o.Quantity);
+            var totalQty = outputs.Sum(o => o.MassKg);
             if (totalQty <= 0) return null;
 
-            // Weighted-average purity: sum(purity_i * qty_i) / totalQty
-            var weightedPurity = outputs.Sum(o => o.Purity * o.Quantity) / totalQty;
+            var totalVol = outputs.Sum(o => o.Volume);
+
+            // Weighted-average purity: sum(purity_i * mass_i) / totalMass
+            var weightedPurity = outputs.Sum(o => o.Purity * o.MassKg) / totalQty;
             weightedPurity = Math.Round(Math.Clamp(weightedPurity, 0.0, 1.0), 2);
 
-            // Use the first instance as the template; override Quantity and Purity with combined values
             return outputs[0] with
             {
-                Quantity = totalQty,
-                Purity   = weightedPurity,
+                MassKg = totalQty,
+                Purity = weightedPurity,
+                Volume = totalVol,
             };
         }
 
@@ -650,13 +710,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var warpedOutput = new MaterialInstance(
                 MaterialId: input.MaterialId,
                 State: input.State,
-                Quantity: Math.Max(0.1, input.Quantity * quantityDistortion),
+                MassKg: Math.Max(0.1, input.MassKg * quantityDistortion),
+                Volume: 0.0,
                 Purity: Math.Clamp(input.Purity + (random.NextDouble() * 2.0 - 1.0) * severity * 0.3, 0.1, 1.0),
                 ProcessedTier: input.ProcessedTier + 1,
                 Tags: input.Tags | ProcessingTag.Warped,
                 EffectiveProps: warpedProps,
                 WarpedSeverity: severity
             );
+            warpedOutput = DistributeConservedVolumeSingle(input, warpedOutput);
 
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Destabilised,

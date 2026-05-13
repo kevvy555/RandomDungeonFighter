@@ -11,6 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Physical
     public sealed record MaterialSummary(
         DefinitionId MaterialId,
         double TotalMass,
+        double TotalVolume,
         double AveragePurity,
         double AverageYield,
         int MQ);

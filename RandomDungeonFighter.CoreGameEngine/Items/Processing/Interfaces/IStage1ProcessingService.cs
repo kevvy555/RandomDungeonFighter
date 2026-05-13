@@ -15,7 +15,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Interfaces
         /// When <see cref="Stage1ProcessRequest.CombineOutputs"/> is <c>false</c>, only the
         /// first input is processed (single-item mode). When <c>true</c>, every input is
         /// processed individually and outputs are merged into a single result using
-        /// quantity-weighted average purity.
+        /// mass-weighted average purity.
         /// </summary>
         Stage1ProcessResult Process(Stage1ProcessRequest request, IDefinitionStore defs);
 

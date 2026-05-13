@@ -1256,7 +1256,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 new("Name", 80,
                     s => _definitionStore.TryGetMaterial(s.MaterialId, out var d) ? d.DisplayName : s.MaterialId.Value,
                     s => _definitionStore.TryGetMaterial(s.MaterialId, out var d) ? (IComparable)d.DisplayName : s.MaterialId.Value),
-                new("Mass", 40, s => $"{s.TotalMass:F0}", s => (IComparable)s.TotalMass),
+                new("Volume", 52, s => PhysicalQuantityFormatter.FormatVolumeM3(s.TotalVolume), s => (IComparable)s.TotalVolume),
+                new("Weight", 52, s => PhysicalQuantityFormatter.FormatMassKg(s.TotalMass), s => (IComparable)s.TotalMass),
                 new("MQ",  30, s => s.MQ.ToString(),     s => (IComparable)s.MQ),
             };
             _materialTableComponent = new InventoryTableComponent<MaterialSummary>(

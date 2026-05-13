@@ -403,11 +403,11 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
     /// <summary>
     /// Builds a display-friendly summary of resource chunks grouped by material.
-    /// Each <see cref="MaterialSummary"/> aggregates total mass, weighted purity/yield and MQ.
+    /// Each <see cref="MaterialSummary"/> aggregates total mass, total volume, weighted purity/yield and MQ.
     /// </summary>
     public IReadOnlyList<MaterialSummary> GetMaterialSummaries()
     {
-        var groups = new Dictionary<string, (DefinitionId Id, double Mass, double WeightSum, double PuritySum, double YieldSum)>();
+        var groups = new Dictionary<string, (DefinitionId Id, double Mass, double TotalVolume, double WeightSum, double PuritySum, double YieldSum)>();
 
         foreach (var chunk in _resourceChunks.Values)
         {
@@ -417,10 +417,11 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             var key = chunk.MaterialId.Value;
             // Use Volume as weight fallback when no density resolver is set (Mass would be 0)
             var weight = chunk.Mass > 0.0 ? chunk.Mass : chunk.Volume;
+            var vol = chunk.Volume;
             if (groups.TryGetValue(key, out var g))
-                groups[key] = (g.Id, g.Mass + chunk.Mass, g.WeightSum + weight, g.PuritySum + chunk.Purity * weight, g.YieldSum + chunk.Yield * weight);
+                groups[key] = (g.Id, g.Mass + chunk.Mass, g.TotalVolume + vol, g.WeightSum + weight, g.PuritySum + chunk.Purity * weight, g.YieldSum + chunk.Yield * weight);
             else
-                groups[key] = (chunk.MaterialId, chunk.Mass, weight, chunk.Purity * weight, chunk.Yield * weight);
+                groups[key] = (chunk.MaterialId, chunk.Mass, vol, weight, chunk.Purity * weight, chunk.Yield * weight);
         }
 
         var result = new List<MaterialSummary>(groups.Count);
@@ -428,7 +429,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         {
             var avgPurity = g.WeightSum > 0.0 ? g.PuritySum / g.WeightSum : 0.0;
             var avgYield = g.WeightSum > 0.0 ? g.YieldSum / g.WeightSum : 1.0;
-            result.Add(new MaterialSummary(g.Id, g.Mass, avgPurity, avgYield, (int)System.Math.Round(avgPurity * 100.0)));
+            result.Add(new MaterialSummary(g.Id, g.Mass, g.TotalVolume, avgPurity, avgYield, (int)System.Math.Round(avgPurity * 100.0)));
         }
         return result;
     }

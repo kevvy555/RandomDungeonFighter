@@ -5,6 +5,7 @@ using Nez.Systems;
 using Nez.UI;
 using Microsoft.Xna.Framework;
 using System;
+using System.Globalization;
 using System.Net;
 
 namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
@@ -358,6 +359,31 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
                 selectBoxStyle.ListStyle.Selection = listSelection;
                 selectBoxStyle.ListStyle.HoverSelection = listHoverSelection;
             }
+        }
+    }
+
+    internal static class PhysicalQuantityFormatter
+    {
+        public static string FormatMassKg(double massKg)
+            => $"{FormatSignificant(massKg, 3)} kg";
+
+        public static string FormatVolumeM3(double volumeM3)
+            => $"{FormatSignificant(volumeM3, 3)} m3";
+
+        private static string FormatSignificant(double value, int significantDigits)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return "0";
+
+            var abs = Math.Abs(value);
+            if (abs <= 0)
+                return "0";
+
+            var magnitude = (int)Math.Floor(Math.Log10(abs));
+            var decimals = Math.Max(0, significantDigits - magnitude - 1);
+            var rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+            var text = rounded.ToString($"F{decimals}", CultureInfo.InvariantCulture);
+            return text.TrimEnd('0').TrimEnd('.');
         }
     }
 }

@@ -31,7 +31,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 /// and add it to the player's inventory.
 /// <see cref="VoxelBroken"/> indicates whether the voxel was fully destroyed this hit.
 /// <see cref="RemainingHp"/> is the HP left on the voxel (0 when broken).
-/// <see cref="RemovedVolume"/> is the volume (m?) removed this hit, used to size the resource chunk.
+/// <see cref="RemovedVolume"/> is the volume (m³) removed this hit, used to size the resource chunk.
 /// </summary>
 public readonly record struct MineVoxelResult(
     bool Success,
@@ -2279,8 +2279,8 @@ public sealed class GameSessionController
 
             var dealt = Math.Min(damage, entry.Current);
             var fraction = dealt / oreResistance;
-            var voxelVolume = tileSize * tileSize * tileSize;
-            var removedVolume = fraction * voxelVolume;
+            var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
+            var removedVolume = fraction * voxelVolumeM3;
 
             var remaining = entry.Current - dealt;
             if (remaining > 0)
@@ -2308,7 +2308,7 @@ public sealed class GameSessionController
         // Refresh the density map so the dug tile becomes walkable
         ApplyZSlice();
 
-        var fullVoxelVol = tileSize * tileSize * tileSize;
+        var fullVoxelVol = WorldLayoutConstants.VoxelVolumeCubicMetres;
         DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
             VoxelBroken: true, RemainingHp: 0, RemovedVolume: fullVoxelVol);
@@ -2395,8 +2395,8 @@ public sealed class GameSessionController
 
             var dealt = Math.Min(damage, entry.Current);
             var fraction = dealt / oreResistance;
-            var voxelVolume = tileUnit * tileUnit * tileUnit;
-            var removedVolume = fraction * voxelVolume;
+            var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
+            var removedVolume = fraction * voxelVolumeM3;
 
             var remaining = entry.Current - dealt;
             if (remaining > 0)
@@ -2424,7 +2424,7 @@ public sealed class GameSessionController
         // Refresh the surface projection so the overlay shows the new dug tile immediately
         ApplySurfaceProjection(sphere);
 
-        var fullVoxelVolume = tileUnit * tileUnit * tileUnit;
+        var fullVoxelVolume = WorldLayoutConstants.VoxelVolumeCubicMetres;
         DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
             VoxelBroken: true, RemainingHp: 0, RemovedVolume: fullVoxelVolume);

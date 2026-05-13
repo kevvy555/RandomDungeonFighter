@@ -89,7 +89,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Iron Ore",
                 Category: MaterialCategory.Raw,
                 BaseProps: new MaterialProps(
-                    Density: 5.2,
+                    Density: 5200.0,
                     StructuralStrength: 0.3,
                     Durability: 0.4,
                     Flexibility: 0.1,
@@ -104,7 +104,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Ogre Bone",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 2.2,
+                    Density: 2200.0,
                     StructuralStrength: 0.6,
                     Durability: 0.7,
                     Flexibility: 0.3,
@@ -120,7 +120,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Sand",
                 Category: MaterialCategory.Raw,
                 BaseProps: new MaterialProps(
-                    Density: 1.6,
+                    Density: 1600.0,
                     StructuralStrength: 0.1,
                     Durability: 0.1,
                     Flexibility: 0.0,
@@ -136,7 +136,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Iron",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.8,
+                    Density: 7800.0,
                     StructuralStrength: 0.7,
                     Durability: 0.8,
                     Flexibility: 0.3,
@@ -155,7 +155,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Copper",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 8.9,
+                    Density: 8900.0,
                     StructuralStrength: 0.5,
                     Durability: 0.6,
                     Flexibility: 0.5,
@@ -174,7 +174,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Steel",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.9,
+                    Density: 7900.0,
                     StructuralStrength: 0.9,
                     Durability: 0.9,
                     Flexibility: 0.4,
@@ -193,7 +193,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Mithril",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 3.5,
+                    Density: 3500.0,
                     StructuralStrength: 1.0,
                     Durability: 1.0,
                     Flexibility: 0.6,
@@ -213,7 +213,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Oak Wood",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 0.7,
+                    Density: 700.0,
                     StructuralStrength: 0.4,
                     Durability: 0.5,
                     Flexibility: 0.5,
@@ -229,7 +229,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Ash Wood",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 0.65,
+                    Density: 650.0,
                     StructuralStrength: 0.5,
                     Durability: 0.6,
                     Flexibility: 0.7,
@@ -246,7 +246,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Cloth",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 0.3,
+                    Density: 300.0,
                     StructuralStrength: 0.05,
                     Durability: 0.3,
                     Flexibility: 0.95,
@@ -265,7 +265,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Leather",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 0.9,
+                    Density: 900.0,
                     StructuralStrength: 0.3,
                     Durability: 0.6,
                     Flexibility: 0.8,
@@ -285,7 +285,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Dragon Bone",
                 Category: MaterialCategory.Exotic,
                 BaseProps: new MaterialProps(
-                    Density: 2.5,
+                    Density: 2500.0,
                     StructuralStrength: 0.8,
                     Durability: 0.9,
                     Flexibility: 0.4,
@@ -301,7 +301,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Crystal",
                 Category: MaterialCategory.Crystal,
                 BaseProps: new MaterialProps(
-                    Density: 2.6,
+                    Density: 2600.0,
                     StructuralStrength: 0.5,
                     Durability: 0.4,
                     Flexibility: 0.1,
@@ -317,7 +317,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Crushed Iron Ore",
                 Category: MaterialCategory.Intermediate,
                 BaseProps: new MaterialProps(
-                    Density: 5.1,
+                    Density: 5100.0,
                     StructuralStrength: 0.25,
                     Durability: 0.35,
                     Flexibility: 0.08,
@@ -332,7 +332,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Iron Ore Powder",
                 Category: MaterialCategory.Intermediate,
                 BaseProps: new MaterialProps(
-                    Density: 5.0,
+                    Density: 5000.0,
                     StructuralStrength: 0.2,
                     Durability: 0.3,
                     Flexibility: 0.05,
@@ -347,7 +347,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Iron Ingot",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.8,
+                    Density: 7800.0,
                     StructuralStrength: 0.75,
                     Durability: 0.85,
                     Flexibility: 0.35,
@@ -363,7 +363,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Refined Iron Ingot",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.85,
+                    Density: 7850.0,
                     StructuralStrength: 0.82,
                     Durability: 0.9,
                     Flexibility: 0.38,
@@ -379,7 +379,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Slag",
                 Category: MaterialCategory.Waste,
                 BaseProps: new MaterialProps(
-                    Density: 3.0,
+                    Density: 3000.0,
                     StructuralStrength: 0.3,
                     Durability: 0.2,
                     Flexibility: 0.0,
@@ -394,7 +394,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Molten Iron",
                 Category: MaterialCategory.Intermediate,
                 BaseProps: new MaterialProps(
-                    Density: 7.0,
+                    Density: 7000.0,
                     StructuralStrength: 0.8,
                     Durability: 0.5,
                     Flexibility: 0.9,
@@ -409,7 +409,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Pure Iron",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.9,
+                    Density: 7900.0,
                     StructuralStrength: 0.9,
                     Durability: 0.95,
                     Flexibility: 0.4,
@@ -425,7 +425,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Iron Impurities",
                 Category: MaterialCategory.Waste,
                 BaseProps: new MaterialProps(
-                    Density: 4.5,
+                    Density: 4500.0,
                     StructuralStrength: 0.2,
                     Durability: 0.15,
                     Flexibility: 0.05,
@@ -441,7 +441,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Gold Ore",
                 Category: MaterialCategory.Raw,
                 BaseProps: new MaterialProps(
-                    Density: 19.3,
+                    Density: 19300.0,
                     StructuralStrength: 0.2,
                     Durability: 0.3,
                     Flexibility: 0.15,
@@ -456,7 +456,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Gold Ingot",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 19.3,
+                    Density: 19300.0,
                     StructuralStrength: 0.5,
                     Durability: 0.6,
                     Flexibility: 0.6,
@@ -473,7 +473,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Coke",
                 Category: MaterialCategory.Intermediate,
                 BaseProps: new MaterialProps(
-                    Density: 1.0,
+                    Density: 1000.0,
                     StructuralStrength: 0.1,
                     Durability: 0.1,
                     Flexibility: 0.0,
@@ -488,7 +488,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Crushed Granite",
                 Category: MaterialCategory.Rock,
                 BaseProps: new MaterialProps(
-                    Density: 2.7,
+                    Density: 2700.0,
                     StructuralStrength: 0.3,
                     Durability: 0.4,
                     Flexibility: 0.0,
@@ -503,7 +503,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Granite",
                 Category: MaterialCategory.Rock,
                 BaseProps: new MaterialProps(
-                    Density: 2.75,
+                    Density: 2750.0,
                     StructuralStrength: 0.5,
                     Durability: 0.6,
                     Flexibility: 0.0,
@@ -519,7 +519,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Bronze",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 8.7,
+                    Density: 8700.0,
                     StructuralStrength: 0.65,
                     Durability: 0.7,
                     Flexibility: 0.3,
@@ -538,7 +538,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Silver",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 10.5,
+                    Density: 10500.0,
                     StructuralStrength: 0.45,
                     Durability: 0.5,
                     Flexibility: 0.55,
@@ -557,7 +557,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Platinum",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 21.45,
+                    Density: 21450.0,
                     StructuralStrength: 0.55,
                     Durability: 0.65,
                     Flexibility: 0.45,
@@ -576,7 +576,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Orichalcum",
                 Category: MaterialCategory.Exotic,
                 BaseProps: new MaterialProps(
-                    Density: 6.5,
+                    Density: 6500.0,
                     StructuralStrength: 0.95,
                     Durability: 0.95,
                     Flexibility: 0.5,
@@ -592,7 +592,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Blacksteel",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 8.2,
+                    Density: 8200.0,
                     StructuralStrength: 0.92,
                     Durability: 0.93,
                     Flexibility: 0.3,
@@ -611,7 +611,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Tin",
                 Category: MaterialCategory.RefinedMetal,
                 BaseProps: new MaterialProps(
-                    Density: 7.3,
+                    Density: 7300.0,
                     StructuralStrength: 0.35,
                     Durability: 0.4,
                     Flexibility: 0.5,
@@ -631,7 +631,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Yew Wood",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 0.67,
+                    Density: 670.0,
                     StructuralStrength: 0.55,
                     Durability: 0.6,
                     Flexibility: 0.75,
@@ -647,7 +647,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DisplayName: "Ebony Wood",
                 Category: MaterialCategory.Organic,
                 BaseProps: new MaterialProps(
-                    Density: 1.1,
+                    Density: 1100.0,
                     StructuralStrength: 0.7,
                     Durability: 0.75,
                     Flexibility: 0.3,

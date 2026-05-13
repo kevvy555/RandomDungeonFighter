@@ -46,7 +46,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_iron_ore"),
                     DisplayName: "Iron Ore",
                     BaseProps: new MaterialProps(
-                        Density: 5.2, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,
+                        Density: 5200.0, StructuralStrength: 0.3, Durability: 0.4, Flexibility: 0.1,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 35.0, InherentEssence: 12.0),
                     IconPath: "01_Raw_Iron_Ore",
                     MapColor: 0xFFAA4422,
@@ -77,7 +77,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_iron"),
                     DisplayName: "Iron",
                     BaseProps: new MaterialProps(
-                        Density: 7.8, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
+                        Density: 7800.0, StructuralStrength: 0.7, Durability: 0.8, Flexibility: 0.3,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 60.0, InherentEssence: 5.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -159,7 +159,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_iron_ore"),
                     DisplayName: "Crushed Iron Ore",
                     BaseProps: new MaterialProps(
-                        Density: 5.1, StructuralStrength: 0.25, Durability: 0.35, Flexibility: 0.08,
+                        Density: 5100.0, StructuralStrength: 0.25, Durability: 0.35, Flexibility: 0.08,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 34.0, InherentEssence: 12.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
@@ -168,7 +168,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_iron_ore_powder"),
                     DisplayName: "Iron Ore Powder",
                     BaseProps: new MaterialProps(
-                        Density: 5.0, StructuralStrength: 0.2, Durability: 0.3, Flexibility: 0.05,
+                        Density: 5000.0, StructuralStrength: 0.2, Durability: 0.3, Flexibility: 0.05,
                         MagicalAffinity: 0.1, MagicalConductivity: 0.2, Stability: 33.0, InherentEssence: 12.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "03_Iron_Ore_Powder"),
@@ -177,7 +177,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_iron_ingot"),
                     DisplayName: "Iron Ingot",
                     BaseProps: new MaterialProps(
-                        Density: 7.8, StructuralStrength: 0.75, Durability: 0.85, Flexibility: 0.35,
+                        Density: 7800.0, StructuralStrength: 0.75, Durability: 0.85, Flexibility: 0.35,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.4, Stability: 62.0, InherentEssence: 4.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -197,7 +197,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_slag"),
                     DisplayName: "Slag",
                     BaseProps: new MaterialProps(
-                        Density: 3.0, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.0,
+                        Density: 3000.0, StructuralStrength: 0.3, Durability: 0.2, Flexibility: 0.0,
                         MagicalAffinity: 0.0, MagicalConductivity: 0.0, Stability: 50.0, InherentEssence: 0.5),
                     Category: MaterialCategory.Waste,
                     IconPath: "04_Iron_Slag"),
@@ -206,7 +206,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_molten_iron"),
                     DisplayName: "Molten Iron",
                     BaseProps: new MaterialProps(
-                        Density: 7.0, StructuralStrength: 0.8, Durability: 0.5, Flexibility: 0.9,
+                        Density: 7000.0, StructuralStrength: 0.8, Durability: 0.5, Flexibility: 0.9,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.5, Stability: 40.0, InherentEssence: 6.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
@@ -301,7 +301,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_copper_ore"),
                     DisplayName: "Copper Ore",
                     BaseProps: new MaterialProps(
-                        Density: 4.2, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.15,
+                        Density: 4200.0, StructuralStrength: 0.35, Durability: 0.4, Flexibility: 0.15,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 38.0, InherentEssence: 8.0),
                     MapColor: 0xFF468C78,
                     MiningPurityRange: new MiningStatRange(Min: 0.20, Max: 0.65), // Often mixed with other minerals
@@ -349,7 +349,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_crushed_copper_ore"),
                     DisplayName: "Crushed Copper Ore",
                     BaseProps: new MaterialProps(
-                        Density: 4.1, StructuralStrength: 0.3, Durability: 0.35, Flexibility: 0.12,
+                        Density: 4100.0, StructuralStrength: 0.3, Durability: 0.35, Flexibility: 0.12,
                         MagicalAffinity: 0.15, MagicalConductivity: 0.25, Stability: 37.0, InherentEssence: 8.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "02_Crushed_Iron_Ore"),
@@ -358,7 +358,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_molten_copper"),
                     DisplayName: "Molten Copper",
                     BaseProps: new MaterialProps(
-                        Density: 8.0, StructuralStrength: 0.4, Durability: 0.3, Flexibility: 0.95,
+                        Density: 8000.0, StructuralStrength: 0.4, Durability: 0.3, Flexibility: 0.95,
                         MagicalAffinity: 0.18, MagicalConductivity: 0.6, Stability: 38.0, InherentEssence: 6.0),
                     Category: MaterialCategory.Intermediate,
                     IconPath: "14_Molten_Iron"),
@@ -367,7 +367,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_copper_ingot"),
                     DisplayName: "Copper Ingot",
                     BaseProps: new MaterialProps(
-                        Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
+                        Density: 8900.0, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",
@@ -378,7 +378,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     Id: new DefinitionId("mat_copper"),
                     DisplayName: "Copper",
                     BaseProps: new MaterialProps(
-                        Density: 8.9, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
+                        Density: 8900.0, StructuralStrength: 0.5, Durability: 0.6, Flexibility: 0.5,
                         MagicalAffinity: 0.2, MagicalConductivity: 0.7, Stability: 55.0, InherentEssence: 5.0),
                     Category: MaterialCategory.RefinedMetal,
                     IconPath: "05_Iron_Ingot",

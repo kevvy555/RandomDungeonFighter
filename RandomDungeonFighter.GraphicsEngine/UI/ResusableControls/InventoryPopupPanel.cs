@@ -155,6 +155,7 @@ public sealed class InventoryPopupPanel
         ("Inherent Essence",     new Color(220, 180, 60)),
         ("Purity",               new Color(200, 200, 200)),
         ("Instability",          new Color(200, 60,  180)),
+        ("Volume",               new Color(100, 160, 200)),
         ("Weight",               new Color(140, 140, 140)),
     };
 
@@ -330,8 +331,8 @@ public sealed class InventoryPopupPanel
         var materialColumns = new ColumnDefinition<MaterialSummary>[]
         {
             new("Name",   120, s => GetMaterialDisplayName(s.MaterialId), s => (IComparable)GetMaterialDisplayName(s.MaterialId)),
-            new("Amount", 60,  s => $"{s.TotalMass:F1}",                  s => (IComparable)s.TotalMass),
-            new("Weight", 70,  s => $"{s.TotalMass:F2} kg",               s => (IComparable)s.TotalMass),
+            new("Volume", 72,  s => PhysicalQuantityFormatter.FormatVolumeM3(s.TotalVolume), s => (IComparable)s.TotalVolume),
+            new("Weight", 72,  s => PhysicalQuantityFormatter.FormatMassKg(s.TotalMass),      s => (IComparable)s.TotalMass),
         };
         _materialTable = new InventoryTableComponent<MaterialSummary>(materialColumns, _skin);
         _materialTable.OnItemSelected += stack =>
@@ -389,7 +390,7 @@ public sealed class InventoryPopupPanel
         var bodyPartColumns = new ColumnDefinition<DroppedLimb>[]
         {
             new("Part Type", 160, limb => limb.PartType.ToString(), limb => (IComparable)limb.PartType.ToString()),
-            new("Mass",      80,  limb => $"{limb.Mass:F2} kg",     limb => (IComparable)limb.Mass),
+            new("Mass",      80,  limb => PhysicalQuantityFormatter.FormatMassKg(limb.Mass), limb => (IComparable)limb.Mass),
         };
         _bodyPartTable = new InventoryTableComponent<DroppedLimb>(bodyPartColumns, _skin);
         _bodyPartTable.OnItemSelected += limb =>
@@ -790,7 +791,7 @@ public sealed class InventoryPopupPanel
         if (_derivedStatsService == null || _definitionStore == null) return "N/A";
         var character = _characterService.GetCurrentCharacter();
         var stats = _derivedStatsService.ComputeItem(item, character, _definitionStore);
-        return stats != null ? $"{stats.TotalMass:F2} kg" : "N/A";
+        return stats != null ? PhysicalQuantityFormatter.FormatMassKg(stats.TotalMass) : "N/A";
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -875,7 +876,7 @@ public sealed class InventoryPopupPanel
             $"{aq}",
             $"{mq}",
             $"{durability:P0}",
-            stats != null ? $"{stats.TotalMass:F2} kg" : "N/A",
+            stats != null ? PhysicalQuantityFormatter.FormatMassKg(stats.TotalMass) : "N/A",
         };
 
         BuildAttrRows(ItemAttrDefs, values);
@@ -917,7 +918,8 @@ public sealed class InventoryPopupPanel
             matDef != null ? $"{matDef.BaseProps.InherentEssence:F1}" : "N/A",
             $"{stack.AveragePurity:P0}",
             "N/A",
-            $"{stack.TotalMass:F2} kg",
+            PhysicalQuantityFormatter.FormatVolumeM3(stack.TotalVolume),
+            PhysicalQuantityFormatter.FormatMassKg(stack.TotalMass),
         };
 
         BuildAttrRows(MaterialAttrDefs, values);
@@ -955,7 +957,7 @@ public sealed class InventoryPopupPanel
         var lbl = new FancyLabel("Mass", _skin);
         lbl.SetFontColor(AttrLabelColor);
         row.Add(lbl).Left().SetExpandX();
-        var val = new FancyLabel($"{limb.Mass:F2} kg", _skin);
+        var val = new FancyLabel(PhysicalQuantityFormatter.FormatMassKg(limb.Mass), _skin);
         val.SetFontColor(AttrValueColor);
         row.Add(val).Right().SetPadRight(Pad);
         _attrContainer?.Add(row).SetExpandX().SetFillX().SetPadRight(Pad / 2);
@@ -1370,16 +1372,6 @@ public sealed class InventoryPopupPanel
         return $"Material {materialId.Value[..Math.Min(8, materialId.Value.Length)]}...";
     }
 
-    private double GetMaterialWeight(MaterialSummary summary)
-    {
-        return summary.TotalMass;
-    }
-
-    private string GetMaterialWeightText(MaterialSummary summary)
-    {
-        return $"{summary.TotalMass:F2} kg";
-    }
-
     private AtlasTextButton MakeButton(string text)
     {
         var style = new TextButtonStyle
@@ -1464,7 +1456,7 @@ internal static class InventoryPartInspectFormatter
             new("AQ", $"{part.AQ}"),
             new("MQ", $"{part.MQ}"),
             new("Durability", $"{part.Durability.Current01:P0}"),
-            new("Mass", $"{part.Mass:F2} kg"),
+            new("Mass", PhysicalQuantityFormatter.FormatMassKg(part.Mass)),
             new("Dimensions (m)", $"{part.Width:F3} x {part.Height:F3} x {part.Depth:F3}"),
             new("Part category", categoryText),
             new("Effects", effectsText),

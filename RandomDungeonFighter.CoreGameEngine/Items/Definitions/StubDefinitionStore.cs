@@ -261,7 +261,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 Id: new DefinitionId("placeholder_material"),
                 DisplayName: "Unassigned Material",
                 BaseProps: new MaterialProps(
-                    Density: 5.0,
+                    Density: 5000.0,
                     StructuralStrength: 50.0,
                     Durability: 50.0,
                     Flexibility: 50.0,

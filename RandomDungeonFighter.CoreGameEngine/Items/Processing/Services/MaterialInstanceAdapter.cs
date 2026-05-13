@@ -20,7 +20,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
         /// </summary>
         public static MaterialInstance CreateRawInstance(
             DefinitionId materialId,
-            double quantity,
+            double massKg,
             IDefinitionStore defs,
             MaterialState state = MaterialState.Solid,
             double purity = 0.7,
@@ -39,10 +39,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                 InherentEssence: 10.0
             );
 
+            var density = materialDef.BaseProps.Density;
+            var volume = density > 0.0 ? massKg / density : 0.0;
+
             return new MaterialInstance(
                 MaterialId: materialId,
                 State: state,
-                Quantity: quantity,
+                MassKg: massKg,
+                Volume: volume,
                 Purity: purity,
                 ProcessedTier: 0,
                 Tags: ProcessingTag.None,
@@ -54,7 +58,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
 
         /// <summary>
         /// Converts a <see cref="ResourceChunkEntity"/> to a <see cref="MaterialInstance"/>
-        /// for use in the processing pipeline. Uses chunk mass as quantity and chunk purity/yield directly.
+        /// for use in the processing pipeline. Uses chunk mass and volume from physics.
         /// </summary>
         public static MaterialInstance ChunkToInstance(
             ResourceChunkEntity chunk,
@@ -77,7 +81,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             return new MaterialInstance(
                 MaterialId: chunk.MaterialId,
                 State: defaultState,
-                Quantity: chunk.Mass,
+                MassKg: chunk.Mass,
+                Volume: chunk.Volume,
                 Purity: chunk.Purity,
                 ProcessedTier: 0,
                 Tags: ProcessingTag.None,
