@@ -1,33 +1,17 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Nez;
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
-using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
-using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
-using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
-using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
-using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
-using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Physical;
-using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
-using RandomDungeonFighter.CoreGameEngine.Services.World;
-using RandomDungeonFighter.CoreGameEngine.Services.Time;
-using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
-using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.CoreGameEngine.Sound;
-using RandomDungeonFighter.CoreGameEngine.World.Entities;
-using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
@@ -252,9 +236,11 @@ internal sealed class MiningSwingHandler
 
     private double ResolveOreResistance(int tileX, int tileY, bool underground)
     {
-        if (_combatDamage is null) return 0;
+        if (_combatDamage is null)
+            throw new InvalidOperationException("MiningDamageService is not initialised.");
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
-        if (materialId == default) return 0;
+        if (materialId == default)
+            throw new InvalidOperationException($"Missing material id for dig target ({tileX},{tileY}) underground={underground}.");
         return _combatDamage.ComputeOreResistance(materialId);
     }
 
@@ -301,10 +287,14 @@ internal sealed class MiningSwingHandler
         var oreRes = ResolveOreResistance(tileX, tileY, underground);
 
         if (_combatOrchestrator is null || ctx.Character is null || ctx.Weapon is null || ctx.Wielder is null)
-            return (ctx.FallbackDamage, oreRes);
+            throw new InvalidOperationException("Mining swing orchestrator context is not fully initialised.");
+        if (_combatDamage is null)
+            throw new InvalidOperationException("MiningDamageService is not initialised.");
 
         var materialId = _sessionController.PeekMaterialAt(tileX, tileY, underground);
-        var hardness = _combatDamage?.GetOreHardness(materialId) ?? 1.0;
+        if (materialId == default)
+            throw new InvalidOperationException($"Missing material id for orchestrated swing target ({tileX},{tileY}) underground={underground}.");
+        var hardness = _combatDamage.GetOreHardness(materialId);
 
         var injStr = _sessionController.GetPlayerInjuryModifiers().StrengthMultiplier;
         var request = new MiningSwingRequest(

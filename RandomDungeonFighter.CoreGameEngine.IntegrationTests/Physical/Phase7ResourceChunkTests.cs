@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
@@ -562,6 +565,16 @@ file sealed class Phase7DefinitionStore : IDefinitionStore
 [TestFixture]
 public sealed class PhysicalMassRebalanceIntegrationTests
 {
+    private static GameDefinitionStore CreateDefinitionStoreWithFreshParts()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "rdf-mine-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var libPath = Path.Combine(dir, "part-library.json");
+        File.WriteAllText(libPath, """{"Version":1,"Parts":[]}""");
+        var partSvc = new StubPartDefinitionService(new PartLibraryStorage(libPath));
+        return new GameDefinitionStore(GameDataSeeder.CreateSeedDocument(), partSvc);
+    }
+
     [Test]
     public void Copper_ore_voxel_mass_equals_density_times_voxel_volume_contract()
     {
@@ -613,5 +626,64 @@ public sealed class PhysicalMassRebalanceIntegrationTests
         Assert.That(grip.DetermineGrip(stats, hands, 55f), Is.EqualTo(GripStyle.OneHandHeavy));
         Assert.That(grip.DetermineGrip(stats, hands, 90f), Is.EqualTo(GripStyle.TwoHandLight));
         Assert.That(grip.DetermineGrip(stats, hands, 220f), Is.EqualTo(GripStyle.TwoHandHeavy));
+    }
+
+    [Test]
+    public void Basic_war_pick_strength50_iron_ore_throughput_is_below_half_kg_per_minute()
+    {
+        var store = CreateDefinitionStoreWithFreshParts();
+        var derived = new DerivedStatsService(new MaterialAggregationService());
+        var mining = new MiningDamageService(store, derived);
+        var weapon = DefaultWeaponCatalog.BuildWarPick(store, EntityId.New(), new DefinitionId("mat_iron"));
+        Assert.That(weapon, Is.Not.Null, "War Pick should be constructible from default catalog.");
+
+        var wielder = new MinimalCreatureStats(EntityId.New()) { Strength = 50.0 };
+        var damagePerSwing = mining.ComputeSwingDamage(weapon!, wielder);
+        var intervalSec = mining.ComputeSwingInterval(weapon, wielder);
+        var oreResistance = mining.ComputeOreResistance(new DefinitionId("mat_iron_ore"));
+        var oreDensity = store.GetMaterial(new DefinitionId("mat_iron_ore")).BaseProps.Density;
+
+        var massPerSwingKg = (damagePerSwing / oreResistance)
+            * WorldLayoutConstants.VoxelVolumeCubicMetres
+            * oreDensity;
+        var swingsPerMinute = 60.0 / Math.Max(0.001, intervalSec);
+        var throughputKgPerMinute = massPerSwingKg * swingsPerMinute;
+
+        Assert.That(throughputKgPerMinute, Is.LessThanOrEqualTo(0.5));
+    }
+
+    [Test]
+    public void MiningDamageService_missing_material_throws_instead_of_fallback()
+    {
+        var store = CreateDefinitionStoreWithFreshParts();
+        var derived = new DerivedStatsService(new MaterialAggregationService());
+        var mining = new MiningDamageService(store, derived);
+
+        Assert.Throws<InvalidOperationException>(() => mining.ComputeOreResistance(new DefinitionId("mat_missing")));
+        Assert.Throws<InvalidOperationException>(() => mining.GetOreHardness(new DefinitionId("mat_missing")));
+    }
+
+    [Test]
+    public void MiningYieldService_uses_exact_removed_volume_without_fallback_volume()
+    {
+        var store = CreateDefinitionStoreWithFreshParts();
+        var yield = new MiningYieldService(store);
+        var removedVolume = 0.000125;
+        var result = new MineVoxelResult(
+            Success: true,
+            MaterialId: new DefinitionId("mat_iron_ore"),
+            AbsX: 0,
+            AbsY: 0,
+            AbsZ: 0,
+            VoxelBroken: false,
+            RemainingHp: 10.0,
+            RemovedVolume: removedVolume);
+
+        var chunk = yield.CreateChunkYield(result);
+        Assert.That(chunk, Is.Not.Null);
+        Assert.That(chunk!.Volume, Is.EqualTo(removedVolume).Within(1e-9));
+
+        var zeroRemoved = result with { RemovedVolume = 0.0 };
+        Assert.That(yield.CreateChunkYield(zeroRemoved), Is.Null);
     }
 }

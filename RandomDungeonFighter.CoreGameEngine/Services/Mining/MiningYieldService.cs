@@ -19,9 +19,6 @@ public sealed class MiningYieldService
 {
     private readonly IDefinitionStore _defs;
 
-    /// <summary>Base volume (m³) of a mined chunk per voxel hit.</summary>
-    private const double BaseChunkVolume = 0.01;
-
     /// <summary>Minimum raw purity for mined ore (0.0–1.0 scale).</summary>
     private const double MinRawPurity = 0.3;
     /// <summary>Maximum raw purity for mined ore (0.0–1.0 scale).</summary>
@@ -41,7 +38,7 @@ public sealed class MiningYieldService
     /// Creates a physical <see cref="ResourceChunkEntity"/> from a successful mining result.
     /// Chunk dimensions are cubic, derived from the base chunk volume.
     /// Each ore deposit gets deterministic random purity and yield based on spatial position.
-    /// Returns <c>null</c> if the result was unsuccessful or the material ID is unknown.
+    /// Returns <c>null</c> if the result was unsuccessful or no volume was emitted this hit.
     /// </summary>
     public ResourceChunkEntity? CreateChunkYield(MineVoxelResult result)
     {
@@ -49,9 +46,12 @@ public sealed class MiningYieldService
             return null;
 
         if (result.MaterialId == default)
-            return null;
+            throw new InvalidOperationException("Cannot create mining chunk: missing material id.");
 
         if (!_defs.TryGetMaterial(result.MaterialId, out var def))
+            throw new InvalidOperationException($"Cannot create mining chunk: unknown material '{result.MaterialId.Value}'.");
+
+        if (result.RemovedVolume <= 0.0)
             return null;
 
         // Derive deterministic purity and yield from position.
@@ -70,10 +70,8 @@ public sealed class MiningYieldService
         var yieldVal  = yieldRange.Min + yieldNorm * (yieldRange.Max - yieldRange.Min);
         var yieldFinal = Math.Round(yieldVal, 4);
 
-        // Cubic chunk: side = cbrt(volume). Use removed volume from the mining hit when available,
-        // falling back to the fixed base volume for legacy callers.
-        var chunkVolume = result.RemovedVolume > 0 ? result.RemovedVolume : BaseChunkVolume;
-        var side = Math.Cbrt(chunkVolume);
+        // Cubic chunk: side = cbrt(volume), using the exact emitted removed volume.
+        var side = Math.Cbrt(result.RemovedVolume);
 
         // Resolve density so mass is computed correctly
         Func<DefinitionId, double>? densityResolver = null;

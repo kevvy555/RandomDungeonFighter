@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services.Mining;
 
@@ -17,22 +19,27 @@ public sealed class MiningDamageService
     private readonly IDerivedStatsService _derived;
 
     /// <summary>
-    /// Maps material SI properties (density in kg/m3) into voxel hit points vs weapon damage.
-    /// Uses sqrt(density) so real ore densities stay in a tunable band with DamagePotential.
+    /// Maps material SI properties into voxel resistance. Resistance scales with voxel mass
+    /// and material toughness so dense/strong ores require many more swings from baseline tools.
     /// </summary>
-    private const double OreResistanceScale = 52.0;
+    private const double OreResistanceScale = 10.0;
 
     /// <summary>
     /// Base swing interval (seconds) when AttackSpeedFactor == 1.0.
     /// Faster weapons reduce this; slower weapons increase it.
     /// </summary>
-    private const double BaseSwingInterval = 0.35;
+    private const double BaseSwingInterval = 1.1;
 
     /// <summary>Minimum allowed interval to prevent spam.</summary>
-    private const double MinSwingInterval = 0.08;
+    private const double MinSwingInterval = 0.35;
 
     /// <summary>Maximum interval so slow weapons are still usable.</summary>
-    private const double MaxSwingInterval = 1.5;
+    private const double MaxSwingInterval = 4.0;
+
+    /// <summary>
+    /// Converts combat-scale weapon damage into mining fracture work.
+    /// </summary>
+    private const double MiningDamageScale = 0.0024;
 
     public MiningDamageService(IDefinitionStore defs, IDerivedStatsService derived)
     {
@@ -42,19 +49,19 @@ public sealed class MiningDamageService
 
     /// <summary>
     /// Computes the total hit points a voxel of the given material should have.
-    /// Returns 1.0 if the material is unknown (instant break).
     /// </summary>
     public double ComputeOreResistance(DefinitionId materialId)
     {
-        if (!_defs.TryGetMaterial(materialId, out var mat))
-            return 1.0;
+        var mat = ResolveMaterialStrict(materialId);
 
         var p = mat.BaseProps;
-        var densityNorm = p.Density / 1000.0; // relative to water (~1000 kg/m3)
+        var voxelMassKg = p.Density * WorldLayoutConstants.VoxelVolumeCubicMetres;
+        var structuralFactor = 0.25 + (p.StructuralStrength * 2.75);
+        var durabilityFactor = 0.25 + (p.Durability * 1.75);
         var resistance = OreResistanceScale
-            * Math.Sqrt(Math.Max(1e-9, densityNorm))
-            * p.StructuralStrength
-            * Math.Sqrt(Math.Max(1e-9, p.Durability));
+            * Math.Max(1e-9, voxelMassKg)
+            * Math.Max(0.1, structuralFactor)
+            * Math.Max(0.1, durabilityFactor);
         return Math.Max(1.0, resistance);
     }
 
@@ -66,9 +73,10 @@ public sealed class MiningDamageService
     public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder, double injuryStrengthMultiplier = 1.0)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
-        // Strength multiplier: 50 STR ~= 1.0x; aligns with derived per-part combat baseline.
-        var strengthMul = Math.Max(0.1, wielder.Strength / 50.0 * Math.Max(0.0, injuryStrengthMultiplier));
-        return Math.Max(0.1, stats.DamagePotential * strengthMul);
+        // Mining uses a much smaller energy transfer than creature combat.
+        var strengthMul = Math.Max(0.0, wielder.Strength / 50.0 * Math.Max(0.0, injuryStrengthMultiplier));
+        var damage = stats.DamagePotential * strengthMul * MiningDamageScale;
+        return Math.Max(0.0, damage);
     }
 
     /// <summary>
@@ -84,12 +92,23 @@ public sealed class MiningDamageService
 
     /// <summary>
     /// Returns the ore's structural strength for use as <c>TargetHardnessMultiplier</c>
-    /// in the weapon stress system. Returns 1.0 if unknown.
+    /// in the weapon stress system.
     /// </summary>
     public double GetOreHardness(DefinitionId materialId)
     {
-        if (!_defs.TryGetMaterial(materialId, out var mat))
-            return 1.0;
+        var mat = ResolveMaterialStrict(materialId);
         return Math.Max(0.1, mat.BaseProps.StructuralStrength);
+    }
+
+    private MaterialDef ResolveMaterialStrict(DefinitionId materialId)
+    {
+        if (string.IsNullOrWhiteSpace(materialId.Value))
+            throw new InvalidOperationException("Mining material id is missing.");
+
+        var mat = _defs.GetAllMaterials().FirstOrDefault(m => m.Id == materialId);
+        if (mat is null)
+            throw new InvalidOperationException($"Unknown mining material '{materialId.Value}'.");
+
+        return mat;
     }
 }

@@ -149,11 +149,6 @@ internal sealed class ItemPickupHandler
 
         EnsureSplatMasks(sb.GraphicsDevice);
 
-        const double minVolume = 0.0001;
-        const double maxVolume = 0.01;
-        const float minScale = 0.2f;
-        const float maxScale = 0.8f;
-
         foreach (var chunk in digState.ResourceChunks)
         {
             if (!chunk.IsActive) continue;
@@ -163,10 +158,9 @@ internal sealed class ItemPickupHandler
             var localX = chunk.X - seg.SegX * segSize;
             var localY = chunk.Y - seg.SegY * segSize;
 
-            var volume = chunk.Volume;
-            var t = (float)Math.Clamp((volume - minVolume) / (maxVolume - minVolume), 0.0, 1.0);
-            var scale = minScale + t * (maxScale - minScale);
-            var dropSize = Math.Max(4, (int)(tileSize * scale));
+            var sideMetres = Math.Cbrt(Math.Max(0.0, chunk.Volume));
+            var tileFraction = sideMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
+            var dropSize = Math.Max(1, (int)Math.Round(tileSize * tileFraction));
             var halfDrop = dropSize / 2;
 
             var screenX = origin.X + localX * tileSize - halfDrop;

@@ -97,6 +97,10 @@ public sealed class GameSessionController
 
     // Voxel HP tracking for multi-hit mining: current HP and max HP per voxel
     private readonly System.Collections.Generic.Dictionary<(long, long, long), (double Current, double Max)> _voxelHp = new();
+    // Removed volume waiting to be emitted as chunks (keeps tiny chips from spawning every swing).
+    private readonly System.Collections.Generic.Dictionary<(long, long, long), double> _voxelPendingRemovedVolume = new();
+    // Emit chunks at a fixed sub-voxel resolution derived from world voxel size.
+    private const int ChunkEmissionSubdivisionsPerAxis = 16;
 
     /// <summary>
     /// Returns the remaining HP fraction (0.0?1.0) for the voxel at the given absolute
@@ -108,6 +112,38 @@ public sealed class GameSessionController
         if (!_voxelHp.TryGetValue(key, out var entry) || entry.Max <= 0)
             return 1.0;
         return System.Math.Clamp(entry.Current / entry.Max, 0.0, 1.0);
+    }
+
+    private static double GetChunkEmissionQuantumVolume()
+    {
+        var perAxis = Math.Max(1, ChunkEmissionSubdivisionsPerAxis);
+        return WorldLayoutConstants.VoxelVolumeCubicMetres / (perAxis * perAxis * perAxis);
+    }
+
+    private double ConsumeEmittableRemovedVolume((long AbsX, long AbsY, long AbsZ) key, double addedVolume, bool flushRemainder)
+    {
+        if (addedVolume < 0.0)
+            throw new InvalidOperationException($"Removed volume cannot be negative for voxel {key}.");
+
+        _voxelPendingRemovedVolume.TryGetValue(key, out var pending);
+        pending += addedVolume;
+
+        if (flushRemainder)
+        {
+            _voxelPendingRemovedVolume.Remove(key);
+            return Math.Max(0.0, pending);
+        }
+
+        var quantum = GetChunkEmissionQuantumVolume();
+        var emissionSteps = Math.Floor(pending / quantum);
+        var emitted = emissionSteps * quantum;
+        var remainder = pending - emitted;
+        if (remainder > 1e-12)
+            _voxelPendingRemovedVolume[key] = remainder;
+        else
+            _voxelPendingRemovedVolume.Remove(key);
+
+        return Math.Max(0.0, emitted);
     }
 
     public GameSession Session { get; }
@@ -2220,8 +2256,8 @@ public sealed class GameSessionController
     /// </summary>
     /// <param name="tileX">Screen tile X.</param>
     /// <param name="tileY">Screen tile Y.</param>
-    /// <param name="damage">Damage dealt by this swing. 0 = instant dig (legacy).</param>
-    /// <param name="oreResistance">Total HP of the ore type. Only used when <paramref name="damage"/> &gt; 0.</param>
+    /// <param name="damage">Damage dealt by this swing. Must be positive.</param>
+    /// <param name="oreResistance">Total HP of the ore type. Must be positive.</param>
     public MineVoxelResult TryDigVoxelAt(int tileX, int tileY, double damage = 0, double oreResistance = 0)
     {
         if (!_undergroundMode) return default;
@@ -2269,49 +2305,43 @@ public sealed class GameSessionController
         var materialId = digState.GetMaterialId(absX, absY, absZ);
         if (materialId == default && digState.MaterialProfile is { } profile)
             materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+        if (materialId == default)
+            throw new InvalidOperationException($"Missing material id for voxel abs({absX},{absY},{absZ}).");
+        if (damage <= 0.0)
+            throw new InvalidOperationException("Mining damage must be positive.");
+        if (oreResistance <= 0.0)
+            throw new InvalidOperationException("Mining ore resistance must be positive.");
 
         // Multi-hit HP tracking
-        if (damage > 0 && oreResistance > 0)
+        var key = (absX, absY, absZ);
+        if (!_voxelHp.TryGetValue(key, out var entry))
+            entry = (oreResistance, oreResistance);
+
+        var dealt = Math.Min(damage, entry.Current);
+        var fraction = dealt / oreResistance;
+        var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
+        var removedVolumeRaw = fraction * voxelVolumeM3;
+
+        var remaining = entry.Current - dealt;
+        if (remaining > 0)
         {
-            var key = (absX, absY, absZ);
-            if (!_voxelHp.TryGetValue(key, out var entry))
-                entry = (oreResistance, oreResistance);
-
-            var dealt = Math.Min(damage, entry.Current);
-            var fraction = dealt / oreResistance;
-            var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
-            var removedVolume = fraction * voxelVolumeM3;
-
-            var remaining = entry.Current - dealt;
-            if (remaining > 0)
-            {
-                _voxelHp[key] = (remaining, entry.Max);
-                DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={remaining:F1}");
-                return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                    VoxelBroken: false, RemainingHp: remaining, RemovedVolume: removedVolume);
-            }
-
-            _voxelHp.Remove(key);
-
-            digState.SetDug(absX, absY, absZ);
-            digState.RemoveMaterialId(absX, absY, absZ);
-            ApplyZSlice();
-
-            DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
+            _voxelHp[key] = (remaining, entry.Max);
+            var emittedVolume = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: false);
+            DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={remaining:F1}");
             return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                VoxelBroken: true, RemainingHp: 0, RemovedVolume: removedVolume);
+                VoxelBroken: false, RemainingHp: remaining, RemovedVolume: emittedVolume);
         }
+
+        _voxelHp.Remove(key);
 
         digState.SetDug(absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
-
-        // Refresh the density map so the dug tile becomes walkable
         ApplyZSlice();
 
-        var fullVoxelVol = WorldLayoutConstants.VoxelVolumeCubicMetres;
+        var emittedOnBreak = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: true);
         DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
-            VoxelBroken: true, RemainingHp: 0, RemovedVolume: fullVoxelVol);
+            VoxelBroken: true, RemainingHp: 0, RemovedVolume: emittedOnBreak);
     }
 
     /// <summary>
@@ -2323,8 +2353,8 @@ public sealed class GameSessionController
     /// </summary>
     /// <param name="screenTileX">Screen tile X.</param>
     /// <param name="screenTileY">Screen tile Y.</param>
-    /// <param name="damage">Damage dealt by this swing. 0 = instant dig (legacy).</param>
-    /// <param name="oreResistance">Total HP of the ore type. Only used when <paramref name="damage"/> &gt; 0.</param>
+    /// <param name="damage">Damage dealt by this swing. Must be positive.</param>
+    /// <param name="oreResistance">Total HP of the ore type. Must be positive.</param>
     public MineVoxelResult TryDigSurfaceTile(int screenTileX, int screenTileY, double damage = 0, double oreResistance = 0)
     {
         if (!_surfaceMode) return default;
@@ -2385,49 +2415,43 @@ public sealed class GameSessionController
         var materialId = digState.GetMaterialId(absX, absY, absZ);
         if (materialId == default && digState.MaterialProfile is { } profile)
             materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+        if (materialId == default)
+            throw new InvalidOperationException($"Missing material id for surface voxel abs({absX},{absY},{absZ}).");
+        if (damage <= 0.0)
+            throw new InvalidOperationException("Mining damage must be positive.");
+        if (oreResistance <= 0.0)
+            throw new InvalidOperationException("Mining ore resistance must be positive.");
 
         // Multi-hit HP tracking
-        if (damage > 0 && oreResistance > 0)
+        var key = (absX, absY, absZ);
+        if (!_voxelHp.TryGetValue(key, out var entry))
+            entry = (oreResistance, oreResistance);
+
+        var dealt = Math.Min(damage, entry.Current);
+        var fraction = dealt / oreResistance;
+        var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
+        var removedVolumeRaw = fraction * voxelVolumeM3;
+
+        var remaining = entry.Current - dealt;
+        if (remaining > 0)
         {
-            var key = (absX, absY, absZ);
-            if (!_voxelHp.TryGetValue(key, out var entry))
-                entry = (oreResistance, oreResistance);
-
-            var dealt = Math.Min(damage, entry.Current);
-            var fraction = dealt / oreResistance;
-            var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
-            var removedVolume = fraction * voxelVolumeM3;
-
-            var remaining = entry.Current - dealt;
-            if (remaining > 0)
-            {
-                _voxelHp[key] = (remaining, entry.Max);
-                DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F1} remaining={remaining:F1}");
-                return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                    VoxelBroken: false, RemainingHp: remaining, RemovedVolume: removedVolume);
-            }
-
-            _voxelHp.Remove(key);
-
-            digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
-            digState.RemoveMaterialId(absX, absY, absZ);
-            ApplySurfaceProjection(sphere);
-
-            DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
+            _voxelHp[key] = (remaining, entry.Max);
+            var emittedVolume = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: false);
+            DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={remaining:F1}");
             return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                VoxelBroken: true, RemainingHp: 0, RemovedVolume: removedVolume);
+                VoxelBroken: false, RemainingHp: remaining, RemovedVolume: emittedVolume);
         }
+
+        _voxelHp.Remove(key);
 
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
-
-        // Refresh the surface projection so the overlay shows the new dug tile immediately
         ApplySurfaceProjection(sphere);
 
-        var fullVoxelVolume = WorldLayoutConstants.VoxelVolumeCubicMetres;
+        var emittedOnBreak = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: true);
         DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
-            VoxelBroken: true, RemainingHp: 0, RemovedVolume: fullVoxelVolume);
+            VoxelBroken: true, RemainingHp: 0, RemovedVolume: emittedOnBreak);
     }
 
     /// <summary>
