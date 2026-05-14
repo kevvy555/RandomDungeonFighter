@@ -133,9 +133,6 @@ public sealed partial class DungeonGameScene : BaseScene
     private int _prevScrollValue;
     private MouseState _prevMouse;
 
-    // -- Debug overlay flags --
-    private bool _arenaParticleProbeEnabled;
-
     private const int HudRenderLayer = 999;
     private const int ParticleRenderLayer = 998;
     private const float DebugCameraSpeed = 15f;

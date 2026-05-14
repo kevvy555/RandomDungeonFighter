@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Input;
+using System.Linq;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Input;
 
@@ -28,5 +29,13 @@ public sealed class DungeonKeyMapTest
     {
         Assert.That(_sut.Bindings.TryGetValue(InputAction.ToggleWalkTuningPanel, out var keys), Is.True);
         Assert.That(keys, Does.Contain(GameKey.D0));
+    }
+
+    [Test]
+    public void D9_key_is_not_bound_to_any_action()
+    {
+        // ToggleArenaParticleProbe was removed from InputAction and its D9 binding must be gone.
+        var allBoundKeys = _sut.Bindings.Values.SelectMany(k => k).ToHashSet();
+        Assert.That(allBoundKeys, Does.Not.Contain(GameKey.D9));
     }
 }

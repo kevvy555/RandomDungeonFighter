@@ -9,7 +9,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 /// <summary>
 /// Owns world-click routing for <see cref="DungeonGameScene"/>.
 /// Handles door clicks, mining swings, surface dungeon entry selection, free-roam player melee,
-/// arena particle probe, and pickup right-clicks. Reduces <c>Update()</c> to a single delegating call.
+/// and pickup right-clicks. Reduces <c>Update()</c> to a single delegating call.
 /// </summary>
 internal sealed class DungeonInteractionController
 {
@@ -43,9 +43,6 @@ internal sealed class DungeonInteractionController
     private readonly Action _processFreeRoamPlayerMelee;
     private readonly Func<bool> _isMiningSwingSelected;
     private readonly Action<MouseState, bool, (int X, int Y)?> _processDungeonCombatHold;
-    private readonly Func<bool> _getIsArenaMode;
-    private readonly Func<bool> _getArenaParticleProbeEnabled;
-    private readonly Action<int, int> _spawnArenaParticleProbe;
     private readonly Func<bool> _hasPickupTargets;
 
     internal DungeonInteractionController(
@@ -58,9 +55,6 @@ internal sealed class DungeonInteractionController
         Action processFreeRoamPlayerMelee,
         Func<bool> isMiningSwingSelected,
         Action<MouseState, bool, (int X, int Y)?> processDungeonCombatHold,
-        Func<bool> getIsArenaMode,
-        Func<bool> getArenaParticleProbeEnabled,
-        Action<int, int> spawnArenaParticleProbe,
         Func<bool> hasPickupTargets)
     {
         _sessionController = sessionController;
@@ -72,9 +66,6 @@ internal sealed class DungeonInteractionController
         _processFreeRoamPlayerMelee = processFreeRoamPlayerMelee;
         _isMiningSwingSelected = isMiningSwingSelected;
         _processDungeonCombatHold = processDungeonCombatHold;
-        _getIsArenaMode = getIsArenaMode;
-        _getArenaParticleProbeEnabled = getArenaParticleProbeEnabled;
-        _spawnArenaParticleProbe = spawnArenaParticleProbe;
         _hasPickupTargets = hasPickupTargets;
     }
 
@@ -92,100 +83,135 @@ internal sealed class DungeonInteractionController
 
     /// <summary>
     /// Routes all mouse world-interaction for the current frame:
-    /// door clicks, mining swings, surface entry selection, free-roam melee, arena probe, and pickups.
+    /// door clicks, mining swings, surface entry selection, free-roam melee, and pickups.
     /// </summary>
     /// <returns><c>true</c> if a door was interacted with this frame, preventing pickup on the same click.</returns>
     internal bool ProcessMouseInteractions(MouseState mouse, MouseState prevMouse, bool popupOpen)
     {
+        if (popupOpen) return false;
+
         var cameraPx = _getCameraPx();
         var tileSize = _getTileSize();
         var hoverTile = _getHoverTile();
 
         var doorClickedThisFrame = false;
 
-        if (!popupOpen && _sessionController.IsUndergroundMode)
-        {
-            // Door click: single right-click on a door panel opens/closes it.
-            if (mouse.RightButton == ButtonState.Pressed && prevMouse.RightButton == ButtonState.Released)
-            {
-                var doorWorldX = (mouse.X + cameraPx.X) / tileSize;
-                var doorWorldY = (mouse.Y + cameraPx.Y) / tileSize;
-                if (!_isMouseOverHud() && (DoorHandler?.TryClickDoor(doorWorldX, doorWorldY) ?? false))
-                {
-                    if (MiningHandler is not null) MiningHandler.DigCooldown = DoorClickDigCooldown;
-                    doorClickedThisFrame = true;
-                }
-            }
+        if (_sessionController.IsUndergroundMode)
+            doorClickedThisFrame = ProcessUndergroundMode(mouse, prevMouse, cameraPx, tileSize, hoverTile);
+        else if (_sessionController.IsSurfaceMode)
+            ProcessSurfaceMode(mouse, prevMouse, hoverTile);
+        else
+            ProcessFreeRoamMode(mouse, prevMouse);
 
-            if (_isMiningSwingSelected())
-                MiningHandler?.ProcessDigSwing(mouse, underground: true, hoverTile);
-            else
-                _processDungeonCombatHold(mouse, true, hoverTile);
-        }
-        else if (!popupOpen && _sessionController.IsSurfaceMode)
-        {
-            // Left-click on a surface dungeon entry tile shows the info panel.
-            if (mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released
-                && !_isMouseOverHud() && hoverTile is { } surfTile)
-            {
-                var entryOverlay = _sessionController.SurfaceEntryOverlay;
-                if (entryOverlay is not null
-                    && surfTile.Y >= 0 && surfTile.Y < entryOverlay.GetLength(0)
-                    && surfTile.X >= 0 && surfTile.X < entryOverlay.GetLength(1)
-                    && entryOverlay[surfTile.Y, surfTile.X])
-                {
-                    _setSurfaceInfoDungeonIndex(_sessionController.ResolveSurfaceEntryDungeonIndex(surfTile.X, surfTile.Y));
-                }
-                else
-                {
-                    _setSurfaceInfoDungeonIndex(-1);
-                }
-            }
-
-            if (_isMiningSwingSelected())
-                MiningHandler?.ProcessDigSwing(mouse, underground: false, hoverTile);
-            else
-                _processDungeonCombatHold(mouse, false, hoverTile);
-        }
-        else if (!popupOpen
-                 && mouse.LeftButton == ButtonState.Pressed
-                 && prevMouse.LeftButton == ButtonState.Released
-                 && !_isMouseOverHud())
-        {
-            _processFreeRoamPlayerMelee();
-        }
-
-        // Arena debug particle probe
-        if (_getIsArenaMode()
-            && _getArenaParticleProbeEnabled()
-            && !popupOpen
-            && mouse.LeftButton == ButtonState.Pressed
-            && prevMouse.LeftButton == ButtonState.Released
-            && !_isMouseOverHud())
-        {
-            _spawnArenaParticleProbe(mouse.X, mouse.Y);
-        }
-
-        // Right-click pickup: dropped parts, weapons, limbs, or loot from corpses.
-        // Skip if a door was already interacted with this frame.
-        if (!popupOpen
-            && !doorClickedThisFrame
-            && mouse.RightButton == ButtonState.Pressed
-            && prevMouse.RightButton == ButtonState.Released
-            && _hasPickupTargets()
-            && !_isMouseOverHud())
-        {
-            var worldX = (mouse.X + cameraPx.X) / tileSize;
-            var worldY = (mouse.Y + cameraPx.Y) / tileSize;
-            var clickPos = new Vector2(worldX, worldY);
-            if (!(PickupHandler?.TryLootCorpse(clickPos) ?? false))
-                if (!(PickupHandler?.TryPickupDroppedPart(clickPos) ?? false))
-                    if (!(PickupHandler?.TryPickupDroppedLimb(clickPos) ?? false))
-                        if (!(PickupHandler?.TryPickupDroppedWeapon(clickPos) ?? false))
-                            if (!(PickupHandler?.TryPickupFloorChunk(clickPos) ?? false))
-                                PickupHandler?.TryPickupPlacedObject(clickPos);
-        }
+        ProcessPickup(mouse, prevMouse, cameraPx, tileSize, doorClickedThisFrame);
 
         return doorClickedThisFrame;
     }
+
+    // ── Private mode handlers ────────────────────────────────────────────────
+
+    /// <summary>Handles door right-clicks and routes mining/combat while underground.</summary>
+    /// <returns><c>true</c> if a door was clicked this frame.</returns>
+    private bool ProcessUndergroundMode(
+        MouseState mouse, MouseState prevMouse,
+        Vector2 cameraPx, float tileSize, (int X, int Y)? hoverTile)
+    {
+        var doorClickedThisFrame = false;
+
+        if (mouse.RightButton == ButtonState.Pressed && prevMouse.RightButton == ButtonState.Released)
+        {
+            var doorWorldX = (mouse.X + cameraPx.X) / tileSize;
+            var doorWorldY = (mouse.Y + cameraPx.Y) / tileSize;
+            if (!_isMouseOverHud() && (DoorHandler?.TryClickDoor(doorWorldX, doorWorldY) ?? false))
+            {
+                if (MiningHandler is not null) MiningHandler.DigCooldown = DoorClickDigCooldown;
+                doorClickedThisFrame = true;
+            }
+        }
+
+        DispatchMiningOrCombat(mouse, underground: true, hoverTile);
+        return doorClickedThisFrame;
+    }
+
+    /// <summary>Handles surface entry tile selection and routes mining/combat on the surface.</summary>
+    private void ProcessSurfaceMode(MouseState mouse, MouseState prevMouse, (int X, int Y)? hoverTile)
+    {
+        if (IsNewLeftClick(mouse, prevMouse) && hoverTile is { } surfTile)
+        {
+            var entryOverlay = _sessionController.SurfaceEntryOverlay;
+            if (entryOverlay is not null
+                && surfTile.Y >= 0 && surfTile.Y < entryOverlay.GetLength(0)
+                && surfTile.X >= 0 && surfTile.X < entryOverlay.GetLength(1)
+                && entryOverlay[surfTile.Y, surfTile.X])
+            {
+                _setSurfaceInfoDungeonIndex(_sessionController.ResolveSurfaceEntryDungeonIndex(surfTile.X, surfTile.Y));
+            }
+            else
+            {
+                _setSurfaceInfoDungeonIndex(-1);
+            }
+        }
+
+        DispatchMiningOrCombat(mouse, underground: false, hoverTile);
+    }
+
+    /// <summary>Handles free-roam player melee on a new left-click.</summary>
+    private void ProcessFreeRoamMode(MouseState mouse, MouseState prevMouse)
+    {
+        if (IsNewLeftClick(mouse, prevMouse))
+            _processFreeRoamPlayerMelee();
+    }
+
+    /// <summary>Routes the current swing to mining or combat depending on the selected swing type.</summary>
+    private void DispatchMiningOrCombat(MouseState mouse, bool underground, (int X, int Y)? hoverTile)
+    {
+        if (_isMiningSwingSelected())
+            MiningHandler?.ProcessDigSwing(mouse, underground, hoverTile);
+        else
+            _processDungeonCombatHold(mouse, underground, hoverTile);
+    }
+
+    // ── Pickup ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Checks pickup conditions and dispatches to <see cref="TryPickupAtPosition"/>.
+    /// Skipped when a door was already interacted with this frame.
+    /// </summary>
+    private void ProcessPickup(
+        MouseState mouse, MouseState prevMouse,
+        Vector2 cameraPx, float tileSize, bool doorClickedThisFrame)
+    {
+        if (doorClickedThisFrame) return;
+        if (mouse.RightButton != ButtonState.Pressed || prevMouse.RightButton != ButtonState.Released) return;
+        if (!_hasPickupTargets()) return;
+        if (_isMouseOverHud()) return;
+
+        var worldX = (mouse.X + cameraPx.X) / tileSize;
+        var worldY = (mouse.Y + cameraPx.Y) / tileSize;
+        TryPickupAtPosition(new Vector2(worldX, worldY));
+    }
+
+    /// <summary>
+    /// Attempts each pickup type in priority order, stopping at the first success.
+    /// </summary>
+    private void TryPickupAtPosition(Vector2 clickPos)
+    {
+        if (PickupHandler is null) return;
+        if (PickupHandler.TryLootCorpse(clickPos)) return;
+        if (PickupHandler.TryPickupDroppedPart(clickPos)) return;
+        if (PickupHandler.TryPickupDroppedLimb(clickPos)) return;
+        if (PickupHandler.TryPickupDroppedWeapon(clickPos)) return;
+        if (PickupHandler.TryPickupFloorChunk(clickPos)) return;
+        PickupHandler.TryPickupPlacedObject(clickPos);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns <c>true</c> on the first frame the left mouse button is pressed and not over the HUD.
+    /// </summary>
+    private bool IsNewLeftClick(MouseState mouse, MouseState prevMouse)
+        => mouse.LeftButton == ButtonState.Pressed
+           && prevMouse.LeftButton == ButtonState.Released
+           && !_isMouseOverHud();
 }

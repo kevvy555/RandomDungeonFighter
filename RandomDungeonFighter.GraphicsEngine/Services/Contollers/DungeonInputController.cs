@@ -39,8 +39,6 @@ internal sealed class DungeonInputController
     private readonly GameSessionController _sessionController;
     private readonly DungeonRenderCoordinator _rendering;
     private readonly CharacterService _characterService;
-    private readonly Func<bool> _getIsArenaMode;
-    private readonly Action _toggleArenaParticleProbe;
     private readonly Action? _onOpenCrafting;
     private readonly Action? _onOpenSaveGame;
     private readonly MonsterService? _monsterService;
@@ -58,8 +56,6 @@ internal sealed class DungeonInputController
         GameSessionController sessionController,
         DungeonRenderCoordinator rendering,
         CharacterService characterService,
-        Func<bool> getIsArenaMode,
-        Action toggleArenaParticleProbe,
         Action? onOpenCrafting,
         Action? onOpenSaveGame,
         MonsterService? monsterService,
@@ -72,8 +68,6 @@ internal sealed class DungeonInputController
         _sessionController = sessionController;
         _rendering = rendering;
         _characterService = characterService;
-        _getIsArenaMode = getIsArenaMode;
-        _toggleArenaParticleProbe = toggleArenaParticleProbe;
         _onOpenCrafting = onOpenCrafting;
         _onOpenSaveGame = onOpenSaveGame;
         _monsterService = monsterService;
@@ -132,8 +126,6 @@ internal sealed class DungeonInputController
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
         if (_input.WasPressed(InputAction.ToggleCollisionDiagnostics))
             _renderState.ShowCollisionDiagnostics = !_renderState.ShowCollisionDiagnostics;
-        if (_getIsArenaMode() && _input.WasPressed(InputAction.ToggleArenaParticleProbe))
-            _toggleArenaParticleProbe();
         if (_input.WasPressed(InputAction.ToggleLimbInspectorPanel))
             _renderState.ShowLimbInspectorPanelUi = !_renderState.ShowLimbInspectorPanelUi;
 

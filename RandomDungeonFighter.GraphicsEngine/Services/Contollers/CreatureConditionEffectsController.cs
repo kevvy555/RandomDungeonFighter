@@ -239,28 +239,6 @@ internal sealed class CreatureConditionEffectsController
     }
 
     /// <summary>
-    /// Arena-only particle pipeline probe. Spawns a short wound-drip emitter at the mouse cursor.
-    /// </summary>
-    internal void SpawnArenaParticleProbe(int mouseX, int mouseY)
-    {
-        const uint testBloodPacked = 0xA81818FF;
-        var (emitter, config) = BloodDripEmitterFactory.CreateForWounds(
-            testBloodPacked,
-            flowDirX: 0f,
-            flowDirY: 1f,
-            bleedRateLitresPerSec: 0.12,
-            cutCount: 4,
-            deepWoundCount: 3);
-        config.Duration = 0.45f;
-        var entity = _createEntity($"arena-particle-probe-{Guid.NewGuid():N}");
-        entity.Position = new Vector2(mouseX, mouseY);
-        entity.AddComponent(emitter);
-        emitter.RenderLayer = _particleRenderLayer;
-        emitter.Play();
-        emitter.OnAllParticlesExpired += e => e.Entity?.Destroy();
-    }
-
-    /// <summary>
     /// Per-frame wound bleed drain and optional blood trail.
     /// </summary>
     /// <returns><see langword="true"/> when death was handled and the caller should stop its monster update path.</returns>

@@ -171,9 +171,6 @@ public sealed partial class DungeonGameScene
             processFreeRoamPlayerMelee: () => _combatController.ProcessFreeRoamPlayerMelee(),
             isMiningSwingSelected: () => PlayerSwingCatalog.IsMiningKind(_attack.SelectedSwing),
             processDungeonCombatHold: (m, ug, ht) => _combatController.ProcessDungeonCombatHold(m, ug, ht),
-            getIsArenaMode: () => IsArenaMode,
-            getArenaParticleProbeEnabled: () => _arenaParticleProbeEnabled,
-            spawnArenaParticleProbe: (x, y) => _effects.SpawnArenaParticleProbe(x, y),
             hasPickupTargets: () =>
                 _drops.DroppedParts.Count > 0 || _drops.DroppedLimbs.Count > 0
                 || (_monsterService is not null
@@ -253,8 +250,6 @@ public sealed partial class DungeonGameScene
             _sessionController,
             _rendering,
             _characterService,
-            getIsArenaMode: () => IsArenaMode,
-            toggleArenaParticleProbe: () => { _arenaParticleProbeEnabled = !_arenaParticleProbeEnabled; },
             onOpenCrafting: _onOpenCrafting,
             onOpenSaveGame: _onOpenSaveGame,
             monsterService: _monsterService,
