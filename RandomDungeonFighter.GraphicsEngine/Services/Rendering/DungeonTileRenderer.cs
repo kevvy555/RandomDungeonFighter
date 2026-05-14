@@ -741,84 +741,19 @@ internal sealed class DungeonTileRenderer
     {
         var alpha = new byte[tileSizePx * tileSizePx];
         Array.Fill(alpha, (byte)255);
-        if (tileSizePx <= 1 || state.ChipSteps <= 0)
+        if (tileSizePx <= 1 || state.Width <= 0 || state.Height <= 0 || state.MaskBits.Length == 0)
             return alpha;
 
-        var chipSteps = Math.Max(1, state.ChipSteps);
-        var maxStepsForTile = Math.Max(1, tileSizePx * 3);
-        var effectiveSteps = Math.Min(chipSteps, maxStepsForTile);
-        var rng = new System.Random(state.Seed);
-        var totalHits = Math.Max(1, state.NorthHits + state.EastHits + state.SouthHits + state.WestHits);
-        var minRadius = Math.Max(1, tileSizePx / 14);
-        var maxRadius = Math.Max(minRadius + 1, tileSizePx / 8);
-
-        for (var step = 0; step < effectiveSteps; step++)
+        for (var ty = 0; ty < tileSizePx; ty++)
+        for (var tx = 0; tx < tileSizePx; tx++)
         {
-            var side = PickWeightedSide(rng, state, totalHits);
-            var progress = Math.Clamp((step + 1f) / effectiveSteps, 0.05f, 1f);
-            var edgeDepth = Math.Max(1, (int)Math.Round((tileSizePx - 1) * progress));
-            var radius = minRadius + rng.Next(Math.Max(1, maxRadius - minRadius + 1));
-
-            var cx = 0;
-            var cy = 0;
-            switch (side)
-            {
-                case VoxelErosionSide.North:
-                    cx = rng.Next(tileSizePx);
-                    cy = rng.Next(edgeDepth);
-                    break;
-                case VoxelErosionSide.East:
-                    cx = tileSizePx - 1 - rng.Next(edgeDepth);
-                    cy = rng.Next(tileSizePx);
-                    break;
-                case VoxelErosionSide.South:
-                    cx = rng.Next(tileSizePx);
-                    cy = tileSizePx - 1 - rng.Next(edgeDepth);
-                    break;
-                default:
-                    cx = rng.Next(edgeDepth);
-                    cy = rng.Next(tileSizePx);
-                    break;
-            }
-
-            CarveCircle(alpha, tileSizePx, cx, cy, radius);
-            if (radius > 1 && rng.NextDouble() < 0.45)
-                CarveCircle(alpha, tileSizePx, cx + rng.Next(-radius, radius + 1), cy + rng.Next(-radius, radius + 1), Math.Max(1, radius - 1));
+            var mx = tx * state.Width / tileSizePx;
+            var my = ty * state.Height / tileSizePx;
+            if (VoxelErosionState.IsRemoved(state.MaskBits, state.Width, mx, my))
+                alpha[ty * tileSizePx + tx] = 0;
         }
 
         return alpha;
-    }
-
-    private static VoxelErosionSide PickWeightedSide(System.Random rng, VoxelErosionState state, int totalHits)
-    {
-        if (state.NorthHits <= 0 && state.EastHits <= 0 && state.SouthHits <= 0 && state.WestHits <= 0)
-            return (VoxelErosionSide)rng.Next(4);
-
-        var roll = rng.Next(totalHits);
-        if (roll < state.NorthHits) return VoxelErosionSide.North;
-        roll -= state.NorthHits;
-        if (roll < state.EastHits) return VoxelErosionSide.East;
-        roll -= state.EastHits;
-        if (roll < state.SouthHits) return VoxelErosionSide.South;
-        return VoxelErosionSide.West;
-    }
-
-    private static void CarveCircle(byte[] alpha, int size, int cx, int cy, int radius)
-    {
-        var minX = Math.Max(0, cx - radius);
-        var maxX = Math.Min(size - 1, cx + radius);
-        var minY = Math.Max(0, cy - radius);
-        var maxY = Math.Min(size - 1, cy + radius);
-        var radiusSq = radius * radius;
-
-        for (var y = minY; y <= maxY; y++)
-        for (var x = minX; x <= maxX; x++)
-        {
-            var dx = x - cx;
-            var dy = y - cy;
-            if (dx * dx + dy * dy <= radiusSq)
-                alpha[y * size + x] = 0;
-        }
     }
 
     public void DrawStairTile(SpriteBatch sb, Rectangle r, byte direction, byte originMarker)

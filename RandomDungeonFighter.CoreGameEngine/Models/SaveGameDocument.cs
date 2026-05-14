@@ -130,12 +130,10 @@ public sealed class VoxelErosionEntryDto
     public long X { get; set; }
     public long Y { get; set; }
     public long Z { get; set; }
-    public int Seed { get; set; }
-    public int ChipSteps { get; set; }
-    public int NorthHits { get; set; }
-    public int EastHits { get; set; }
-    public int SouthHits { get; set; }
-    public int WestHits { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public byte[] MaskBits { get; set; } = [];
+    public int RemovedPixelCount { get; set; }
     public int Revision { get; set; }
 }
 

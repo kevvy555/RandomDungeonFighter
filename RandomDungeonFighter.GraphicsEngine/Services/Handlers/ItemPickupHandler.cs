@@ -249,44 +249,14 @@ internal sealed class ItemPickupHandler
         if (_splatMasks is not null) return;
 
         _splatMasks = new Color[SplatVariants][];
-
+        var alphaMasks = ProceduralSplatMaskFactory.BuildAlphaMasks(SplatMaskSize, SplatVariants);
         for (var v = 0; v < SplatVariants; v++)
         {
-            var data = new Color[SplatMaskSize * SplatMaskSize];
-            var rng = new System.Random(0xDEAD + v * 7919);
-
-            var center = SplatMaskSize / 2f;
-            var halfSize = center * 0.8f;
-            var splatCount = 5 + rng.Next(4);
-
-            for (var s = 0; s < splatCount; s++)
-            {
-                var ox = (float)(rng.NextDouble() * 2 - 1) * halfSize;
-                var oy = (float)(rng.NextDouble() * 2 - 1) * halfSize;
-                var clusterCount = 2 + rng.Next(3);
-                var blobRadius = SplatMaskSize * 0.15f;
-
-                for (var j = 0; j < clusterCount; j++)
-                {
-                    var blobOx = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
-                    var blobOy = (float)(rng.NextDouble() * 2 - 1) * blobRadius;
-                    var blobW = blobRadius + (float)rng.NextDouble() * blobRadius;
-                    var blobH = blobRadius + (float)rng.NextDouble() * blobRadius;
-                    var cx = center + ox + blobOx;
-                    var cy = center + oy + blobOy;
-
-                    for (var py = 0; py < SplatMaskSize; py++)
-                    for (var px = 0; px < SplatMaskSize; px++)
-                    {
-                        var dx = (px - cx) / blobW;
-                        var dy = (py - cy) / blobH;
-                        if (dx * dx + dy * dy <= 1f)
-                            data[py * SplatMaskSize + px] = Color.White;
-                    }
-                }
-            }
-
-            _splatMasks[v] = data;
+            var src = alphaMasks[v];
+            var dst = new Color[SplatMaskSize * SplatMaskSize];
+            for (var i = 0; i < dst.Length; i++)
+                dst[i] = src[i] == 0 ? Color.Transparent : Color.White;
+            _splatMasks[v] = dst;
         }
 
         // Build a fallback splatter texture (white blobs) for tinting when no material tex exists

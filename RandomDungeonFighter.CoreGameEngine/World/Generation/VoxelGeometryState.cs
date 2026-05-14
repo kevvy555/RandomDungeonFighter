@@ -113,43 +113,52 @@ public sealed class VoxelGeometryState
     public IReadOnlyList<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> SurfaceEntryPositions => _surfaceEntries;
 
     /// <summary>
-    /// Records erosion progression for a solid voxel hit by mining.
+    /// Applies a packed one-bit-per-pixel erosion stamp to a voxel mask.
     /// </summary>
-    public void RecordErosionHit(long x, long y, long z, VoxelErosionSide side, int chipSteps)
+    public void ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
     {
-        if (chipSteps <= 0 || IsDug(x, y, z))
+        if (IsDug(x, y, z))
             return;
+
+        var requiredBytes = VoxelErosionState.PackedByteCount(width, height);
+        if (stampBits.Length != requiredBytes)
+            throw new InvalidOperationException($"Erosion stamp size mismatch: expected {requiredBytes} bytes, got {stampBits.Length}.");
 
         var key = (x, y, z);
         if (!_erosionByVoxel.TryGetValue(key, out var state))
         {
             state = new VoxelErosionState
             {
-                Seed = ComputeErosionSeed(x, y, z)
+                Width = width,
+                Height = height,
+                MaskBits = new byte[requiredBytes]
             };
             _erosionByVoxel[key] = state;
         }
 
-        checked
+        if (state.Width != width || state.Height != height || state.MaskBits.Length != requiredBytes)
+            throw new InvalidOperationException(
+                $"Erosion mask dimensions changed for voxel ({x},{y},{z}): existing {state.Width}x{state.Height}, incoming {width}x{height}.");
+
+        var changed = false;
+        var removedAdded = 0;
+        for (var i = 0; i < requiredBytes; i++)
         {
-            state.ChipSteps += chipSteps;
-            switch (side)
-            {
-                case VoxelErosionSide.North:
-                    state.NorthHits++;
-                    break;
-                case VoxelErosionSide.East:
-                    state.EastHits++;
-                    break;
-                case VoxelErosionSide.South:
-                    state.SouthHits++;
-                    break;
-                case VoxelErosionSide.West:
-                    state.WestHits++;
-                    break;
-            }
-            state.Revision++;
+            var before = state.MaskBits[i];
+            var after = (byte)(before | stampBits[i]);
+            if (after == before)
+                continue;
+
+            changed = true;
+            state.MaskBits[i] = after;
+            removedAdded += CountSetBits((byte)(after & ~before));
         }
+
+        if (!changed)
+            return;
+
+        state.RemovedPixelCount += removedAdded;
+        state.Revision++;
     }
 
     /// <summary>
@@ -201,14 +210,15 @@ public sealed class VoxelGeometryState
     /// <summary>All surface entry grid cells (read-only, for serialization).</summary>
     public IReadOnlyCollection<(long GridPhi, long GridTheta)> SurfaceEntryGridCells => _surfaceEntryGrid;
 
-    private static int ComputeErosionSeed(long x, long y, long z)
+    private static int CountSetBits(byte value)
     {
-        unchecked
+        var count = 0;
+        var v = value;
+        while (v != 0)
         {
-            var h = x * 73856093L;
-            h ^= y * 19349663L;
-            h ^= z * 83492791L;
-            return (int)h;
+            count += v & 1;
+            v >>= 1;
         }
+        return count;
     }
 }

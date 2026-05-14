@@ -13,6 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
@@ -181,7 +182,12 @@ internal sealed class MiningSwingHandler
         var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
         var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
         var side = ResolveErosionSide(playerAbsX, playerAbsY, result.AbsX, result.AbsY);
-        _sessionController.RecordVoxelErosionHit(result.AbsX, result.AbsY, result.AbsZ, side, result.RemovedVolume);
+        var stampBits = BuildErosionStampMask(result, side);
+        _sessionController.ApplyVoxelErosionMask(
+            result.AbsX, result.AbsY, result.AbsZ,
+            GameSessionController.ErosionMaskResolutionPixels,
+            GameSessionController.ErosionMaskResolutionPixels,
+            stampBits);
     }
 
     internal static VoxelErosionSide ResolveErosionSide(float playerAbsX, float playerAbsY, long voxelAbsX, long voxelAbsY)
@@ -195,6 +201,101 @@ internal sealed class MiningSwingHandler
             return dx >= 0 ? VoxelErosionSide.East : VoxelErosionSide.West;
 
         return dy >= 0 ? VoxelErosionSide.South : VoxelErosionSide.North;
+    }
+
+    private const int ErosionStampMaskSize = 48;
+    private const int ErosionStampVariants = 8;
+    private static readonly byte[][] _erosionStampMasks =
+        ProceduralSplatMaskFactory.BuildAlphaMasks(ErosionStampMaskSize, ErosionStampVariants);
+    private static readonly System.Random _erosionStampRng = new();
+
+    private byte[] BuildErosionStampMask(MineVoxelResult result, VoxelErosionSide side)
+    {
+        var maskSize = GameSessionController.ErosionMaskResolutionPixels;
+        var packedSize = VoxelErosionState.PackedByteCount(maskSize, maskSize);
+        var stampBits = new byte[packedSize];
+        var quantum = GameSessionController.GetChunkEmissionQuantumVolumeForMiningVisuals();
+        var stampCount = Math.Max(1, (int)Math.Round(result.RemovedVolume / Math.Max(quantum, 1e-12)));
+        stampCount = Math.Min(stampCount, 16);
+
+        var perStampVolume = result.RemovedVolume / stampCount;
+        var sideMetres = Math.Cbrt(Math.Max(0.0, perStampVolume));
+        var tileFraction = sideMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
+        var stampDiameter = Math.Max(2, (int)Math.Round(maskSize * tileFraction));
+        stampDiameter = Math.Min(stampDiameter, maskSize);
+
+        var fillRatio = 0.0f;
+        if (_sessionController.TryGetVoxelErosionState(result.AbsX, result.AbsY, result.AbsZ, out var existing)
+            && existing.Width > 0 && existing.Height > 0)
+        {
+            var total = existing.Width * existing.Height;
+            if (total > 0)
+                fillRatio = (float)Math.Clamp((double)existing.RemovedPixelCount / total, 0.0, 1.0);
+        }
+
+        var sideDepth = Math.Max(1, (int)Math.Round(maskSize * (0.18f + fillRatio * 0.62f)));
+        sideDepth = Math.Min(sideDepth, maskSize);
+
+        for (var i = 0; i < stampCount; i++)
+        {
+            var variant = _erosionStampRng.Next(ErosionStampVariants);
+            var cx = 0;
+            var cy = 0;
+            switch (side)
+            {
+                case VoxelErosionSide.North:
+                    cx = _erosionStampRng.Next(maskSize);
+                    cy = _erosionStampRng.Next(sideDepth);
+                    break;
+                case VoxelErosionSide.East:
+                    cx = maskSize - 1 - _erosionStampRng.Next(sideDepth);
+                    cy = _erosionStampRng.Next(maskSize);
+                    break;
+                case VoxelErosionSide.South:
+                    cx = _erosionStampRng.Next(maskSize);
+                    cy = maskSize - 1 - _erosionStampRng.Next(sideDepth);
+                    break;
+                case VoxelErosionSide.West:
+                    cx = _erosionStampRng.Next(sideDepth);
+                    cy = _erosionStampRng.Next(maskSize);
+                    break;
+            }
+
+            BlitStampIntoPackedMask(stampBits, maskSize, _erosionStampMasks[variant], ErosionStampMaskSize, cx, cy, stampDiameter);
+        }
+
+        return stampBits;
+    }
+
+    private static void BlitStampIntoPackedMask(
+        byte[] destBits,
+        int destSize,
+        byte[] stampAlpha,
+        int stampSize,
+        int centerX,
+        int centerY,
+        int targetDiameter)
+    {
+        var targetSize = Math.Max(1, targetDiameter);
+        var half = targetSize / 2;
+        var startX = centerX - half;
+        var startY = centerY - half;
+
+        for (var y = 0; y < targetSize; y++)
+        for (var x = 0; x < targetSize; x++)
+        {
+            var dx = startX + x;
+            var dy = startY + y;
+            if (dx < 0 || dy < 0 || dx >= destSize || dy >= destSize)
+                continue;
+
+            var sx = x * stampSize / targetSize;
+            var sy = y * stampSize / targetSize;
+            if (stampAlpha[sy * stampSize + sx] == 0)
+                continue;
+
+            VoxelErosionState.SetRemoved(destBits, destSize, dx, dy);
+        }
     }
 
     private static readonly System.Random _depositRng = new();

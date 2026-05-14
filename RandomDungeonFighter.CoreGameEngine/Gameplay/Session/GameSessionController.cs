@@ -101,6 +101,7 @@ public sealed class GameSessionController
     private readonly System.Collections.Generic.Dictionary<(long, long, long), double> _voxelPendingRemovedVolume = new();
     // Emit chunks at a fixed sub-voxel resolution derived from world voxel size.
     private const int ChunkEmissionSubdivisionsPerAxis = 16;
+    public const int ErosionMaskResolutionPixels = 64;
 
     /// <summary>
     /// Returns the remaining HP fraction (0.0?1.0) for the voxel at the given absolute
@@ -115,21 +116,18 @@ public sealed class GameSessionController
     }
 
     /// <summary>
-    /// Records mining erosion progression for a voxel using emitted removed-volume
-    /// quanta and the side that was hit.
+    /// Applies a packed erosion stamp mask to the voxel erosion state.
     /// </summary>
-    public void RecordVoxelErosionHit(long absX, long absY, long absZ, VoxelErosionSide side, double emittedRemovedVolume)
+    public void ApplyVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] stampBits)
     {
-        if (emittedRemovedVolume <= 0.0)
+        if (stampBits.Length == 0)
             return;
 
         var digState = CurrentDigState;
         if (digState is null || digState.IsDug(absX, absY, absZ))
             return;
 
-        var quantum = GetChunkEmissionQuantumVolume();
-        var steps = Math.Max(1, (int)Math.Round(emittedRemovedVolume / quantum));
-        digState.RecordErosionHit(absX, absY, absZ, side, steps);
+        digState.ApplyErosionMask(absX, absY, absZ, width, height, stampBits);
     }
 
     /// <summary>
@@ -150,6 +148,11 @@ public sealed class GameSessionController
         var perAxis = Math.Max(1, ChunkEmissionSubdivisionsPerAxis);
         return WorldLayoutConstants.VoxelVolumeCubicMetres / (perAxis * perAxis * perAxis);
     }
+
+    /// <summary>
+    /// Returns the chunk emission quantum volume used by mining and erosion stamping.
+    /// </summary>
+    public static double GetChunkEmissionQuantumVolumeForMiningVisuals() => GetChunkEmissionQuantumVolume();
 
     private double ConsumeEmittableRemovedVolume((long AbsX, long AbsY, long AbsZ) key, double addedVolume, bool flushRemainder)
     {

@@ -379,12 +379,10 @@ public static class SaveGameSerializer
                 X = e.X,
                 Y = e.Y,
                 Z = e.Z,
-                Seed = e.State.Seed,
-                ChipSteps = e.State.ChipSteps,
-                NorthHits = e.State.NorthHits,
-                EastHits = e.State.EastHits,
-                SouthHits = e.State.SouthHits,
-                WestHits = e.State.WestHits,
+                Width = e.State.Width,
+                Height = e.State.Height,
+                MaskBits = e.State.MaskBits,
+                RemovedPixelCount = e.State.RemovedPixelCount,
                 Revision = e.State.Revision
             }).ToList(),
             SurfaceEntries = geo.SurfaceEntryPositions.Select(e => new SurfaceEntryDto
@@ -428,14 +426,15 @@ public static class SaveGameSerializer
         {
             foreach (var e in dto.ErosionEntries)
             {
+                if (e.Width <= 0 || e.Height <= 0 || e.MaskBits is null || e.MaskBits.Length == 0)
+                    continue;
+
                 geo.RestoreErosionState(e.X, e.Y, e.Z, new VoxelErosionState
                 {
-                    Seed = e.Seed,
-                    ChipSteps = e.ChipSteps,
-                    NorthHits = e.NorthHits,
-                    EastHits = e.EastHits,
-                    SouthHits = e.SouthHits,
-                    WestHits = e.WestHits,
+                    Width = e.Width,
+                    Height = e.Height,
+                    MaskBits = e.MaskBits,
+                    RemovedPixelCount = e.RemovedPixelCount,
                     Revision = e.Revision
                 });
             }

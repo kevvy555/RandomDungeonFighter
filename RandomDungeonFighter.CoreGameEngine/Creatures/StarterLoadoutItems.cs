@@ -1,4 +1,5 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Generation;
@@ -13,6 +14,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Creatures;
 public static class StarterLoadoutItems
 {
     public const string ClothBagPartId = "container_cloth_bag";
+
+    public const string StarterMiningPickStructPartId = "struct_haft_great";
+    public const string StarterMiningPickFinishPartId = "finish_pick_head";
+    public const string StarterMiningPickMaterialId = "mat_mithril";
+    public const string StarterMiningPickDisplayName = "Mithril mining pick";
+
+    private const int StarterMiningPickMq = 95;
+    private const int StarterMiningPickAq = 90;
 
     /// <summary>
     /// Single-part cloth bag with container capacity. Not wearable; stored in inventory.
@@ -44,5 +53,36 @@ public static class StarterLoadoutItems
         var gen = new ItemGenerator(defs, new Random(rng.Next()));
         var built = gen.Generate(ownerId, new FixedSingleRequestProfile(req));
         return built.Count == 0 ? null : built[0].Item;
+    }
+
+    /// <summary>
+    /// Two-part mining pick (great haft + pick head), full mithril, high quality. Inventory-only starter.
+    /// </summary>
+    public static ItemInstance? BuildStarterMiningPick(IDefinitionStore defs, EntityId ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(defs);
+
+        var structId = new DefinitionId(StarterMiningPickStructPartId);
+        var finishId = new DefinitionId(StarterMiningPickFinishPartId);
+        var materialId = new DefinitionId(StarterMiningPickMaterialId);
+
+        if (!defs.TryGetPart(structId, out _) || !defs.TryGetPart(finishId, out _) || !defs.TryGetMaterial(materialId, out _))
+            return null;
+
+        if (!WeaponItemAssembler.TryBuildSingleHead(
+                defs,
+                ownerId,
+                structId,
+                finishId,
+                materialId,
+                StarterMiningPickMq,
+                StarterMiningPickAq,
+                out var item))
+        {
+            return null;
+        }
+
+        item.Name = StarterMiningPickDisplayName;
+        return item;
     }
 }

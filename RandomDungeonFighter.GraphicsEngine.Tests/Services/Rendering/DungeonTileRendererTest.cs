@@ -1,4 +1,4 @@
-﻿using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Rendering;
@@ -7,23 +7,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Rendering;
 public sealed class DungeonTileRendererTest
 {
     [Test]
-    public void BuildErosionAlphaMask_IsDeterministic_ForSameState()
+    public void BuildErosionAlphaMask_MapsPackedMaskBitsToBinaryAlpha()
     {
         var state = new VoxelErosionState
         {
-            Seed = 12345,
-            ChipSteps = 18,
-            NorthHits = 2,
-            EastHits = 4,
-            SouthHits = 1,
-            WestHits = 1,
-            Revision = 7
+            Width = 8,
+            Height = 8,
+            MaskBits = new byte[VoxelErosionState.PackedByteCount(8, 8)]
         };
 
-        var a = DungeonTileRenderer.BuildErosionAlphaMask(32, state);
-        var b = DungeonTileRenderer.BuildErosionAlphaMask(32, state);
+        VoxelErosionState.SetRemoved(state.MaskBits, state.Width, 2, 2);
+        VoxelErosionState.SetRemoved(state.MaskBits, state.Width, 6, 1);
 
-        Assert.That(a, Is.EqualTo(b));
-        Assert.That(a.Any(px => px == 0), Is.True, "Mask should carve at least one transparent pixel.");
+        var alpha = DungeonTileRenderer.BuildErosionAlphaMask(8, state);
+
+        Assert.That(alpha[2 * 8 + 2], Is.EqualTo((byte)0));
+        Assert.That(alpha[1 * 8 + 6], Is.EqualTo((byte)0));
+        Assert.That(alpha[0], Is.EqualTo((byte)255));
     }
 }

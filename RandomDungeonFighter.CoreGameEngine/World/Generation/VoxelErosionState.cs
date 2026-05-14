@@ -1,4 +1,6 @@
-﻿namespace RandomDungeonFighter.CoreGameEngine.World.Generation;
+using System;
+
+namespace RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 /// <summary>
 /// The side of the voxel where mining impact occurs.
@@ -12,16 +14,40 @@ public enum VoxelErosionSide : byte
 }
 
 /// <summary>
-/// Serializable erosion state for one voxel.
-/// Tracks deterministic visual progression and directional hit accumulation.
+/// Packed exact erosion mask for a single voxel.
+/// One bit per pixel (1 = removed/transparent, 0 = solid).
 /// </summary>
 public sealed class VoxelErosionState
 {
-    public int Seed { get; set; }
-    public int ChipSteps { get; set; }
-    public int NorthHits { get; set; }
-    public int EastHits { get; set; }
-    public int SouthHits { get; set; }
-    public int WestHits { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
     public int Revision { get; set; }
+    public int RemovedPixelCount { get; set; }
+    public byte[] MaskBits { get; set; } = [];
+
+    public static int PackedByteCount(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width), "Mask dimensions must be positive.");
+        var totalPixels = checked(width * height);
+        return (totalPixels + 7) / 8;
+    }
+
+    public static bool IsRemoved(byte[] bits, int width, int x, int y)
+    {
+        var bitIndex = y * width + x;
+        var byteIndex = bitIndex >> 3;
+        var bitMask = (byte)(1 << (bitIndex & 7));
+        return (bits[byteIndex] & bitMask) != 0;
+    }
+
+    public static bool SetRemoved(byte[] bits, int width, int x, int y)
+    {
+        var bitIndex = y * width + x;
+        var byteIndex = bitIndex >> 3;
+        var bitMask = (byte)(1 << (bitIndex & 7));
+        var before = bits[byteIndex];
+        bits[byteIndex] = (byte)(before | bitMask);
+        return before != bits[byteIndex];
+    }
 }

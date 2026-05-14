@@ -50,7 +50,7 @@ public sealed class CharacterSelectionStarterBlueprintTest
     }
 
     [Test]
-    public async Task CreateCharacterFromCreatureBlueprintAsync_with_catalog_weapon_keeps_single_main_hand_and_seeds_cloth_bag()
+    public async Task CreateCharacterFromCreatureBlueprintAsync_with_catalog_weapon_seeds_cloth_bag_and_mining_pick()
     {
         var store = new InMemoryCharacterStore();
         var defs = CreateStubDefinitions();
@@ -79,6 +79,12 @@ public sealed class CharacterSelectionStarterBlueprintTest
 
         var finishingWeaponish = items.Count(i =>
             i.Parts.Values.Any(p => p.DefinitionId.Value.StartsWith("finish_", StringComparison.Ordinal)));
-        Assert.That(finishingWeaponish, Is.EqualTo(1), "Catalog weapon should be the only assembled weapon item.");
+        Assert.That(finishingWeaponish, Is.EqualTo(2), "Expected catalog weapon plus starter mining pick.");
+
+        var hasMiningPick = items.Any(i =>
+            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickFinishPartId) &&
+            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickStructPartId) &&
+            i.Name == StarterLoadoutItems.StarterMiningPickDisplayName);
+        Assert.That(hasMiningPick, Is.True, "Expected starter mining pick in inventory.");
     }
 }

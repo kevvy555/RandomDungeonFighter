@@ -1,4 +1,4 @@
-﻿using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Handlers;

@@ -160,6 +160,8 @@ public sealed class CharacterSelectionController
             if (blueprint.IncludeStarterBag)
                 SeedStarterClothBag(seed);
 
+            SeedStarterMiningPick();
+
             var updatedDoc = new CharactersDocument
             {
                 CurrentCharacterId = _selectedCharacter?.Id.Value,
@@ -494,6 +496,24 @@ public sealed class CharacterSelectionController
         _characterService.ItemStorage.StoreItem(bag);
         character.AddOwnedItem(bag.ItemId);
         System.Diagnostics.Debug.WriteLine($"SeedStarterClothBag: Added '{bag.Name}' to inventory for '{character.Name}'.");
+    }
+
+    private void SeedStarterMiningPick()
+    {
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return;
+
+        var pick = StarterLoadoutItems.BuildStarterMiningPick(_definitionStore, character.Id);
+        if (pick is null)
+        {
+            System.Diagnostics.Debug.WriteLine("SeedStarterMiningPick: build returned null — skipping.");
+            return;
+        }
+
+        _characterService.ItemStorage.StoreItem(pick);
+        character.AddOwnedItem(pick.ItemId);
+        System.Diagnostics.Debug.WriteLine($"SeedStarterMiningPick: Added '{pick.Name}' to inventory for '{character.Name}'.");
     }
 
     /// <summary>

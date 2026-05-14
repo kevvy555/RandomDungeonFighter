@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
@@ -10,11 +10,15 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay.Persiste
 public sealed class SaveGameSerializerTest
 {
     [Test]
-    public void SerializeDeserialize_CelestialBodyState_PreservesVoxelErosionState()
+    public void SerializeDeserialize_CelestialBodyState_PreservesExactErosionMaskBits()
     {
         var state = new CelestialBodyState();
-        state.RecordErosionHit(10, 20, 30, VoxelErosionSide.North, chipSteps: 2);
-        state.RecordErosionHit(10, 20, 30, VoxelErosionSide.East, chipSteps: 3);
+        var width = 8;
+        var height = 8;
+        var stamp = new byte[VoxelErosionState.PackedByteCount(width, height)];
+        VoxelErosionState.SetRemoved(stamp, width, 1, 2);
+        VoxelErosionState.SetRemoved(stamp, width, 6, 5);
+        state.ApplyErosionMask(10, 20, 30, width, height, stamp);
 
         var serializeMethod = typeof(SaveGameSerializer).GetMethod(
             "SerializeCelestialBodyState",
@@ -29,14 +33,13 @@ public sealed class SaveGameSerializerTest
         var dto = (CelestialBodyStateDto)serializeMethod!.Invoke(null, [state])!;
         var restored = (CelestialBodyState)deserializeMethod!.Invoke(null, [dto, null!])!;
 
-        var hasErosion = restored.TryGetErosionState(10, 20, 30, out var erosion);
-        Assert.That(hasErosion, Is.True);
-        Assert.That(erosion.Seed, Is.Not.EqualTo(0));
-        Assert.That(erosion.ChipSteps, Is.EqualTo(5));
-        Assert.That(erosion.NorthHits, Is.EqualTo(1));
-        Assert.That(erosion.EastHits, Is.EqualTo(1));
-        Assert.That(erosion.SouthHits, Is.EqualTo(0));
-        Assert.That(erosion.WestHits, Is.EqualTo(0));
-        Assert.That(erosion.Revision, Is.EqualTo(2));
+        Assert.That(restored.TryGetErosionState(10, 20, 30, out var erosion), Is.True);
+        Assert.That(erosion.Width, Is.EqualTo(width));
+        Assert.That(erosion.Height, Is.EqualTo(height));
+        Assert.That(erosion.Revision, Is.EqualTo(1));
+        Assert.That(erosion.RemovedPixelCount, Is.EqualTo(2));
+        Assert.That(VoxelErosionState.IsRemoved(erosion.MaskBits, width, 1, 2), Is.True);
+        Assert.That(VoxelErosionState.IsRemoved(erosion.MaskBits, width, 6, 5), Is.True);
+        Assert.That(VoxelErosionState.IsRemoved(erosion.MaskBits, width, 0, 0), Is.False);
     }
 }

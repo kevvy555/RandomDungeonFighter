@@ -282,9 +282,9 @@ public sealed class CelestialBodyState
     public IReadOnlyList<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> SurfaceEntryPositions
         => Geometry.SurfaceEntryPositions;
 
-    /// <summary>Records directional erosion progression for a voxel.</summary>
-    public void RecordErosionHit(long x, long y, long z, VoxelErosionSide side, int chipSteps)
-        => Geometry.RecordErosionHit(x, y, z, side, chipSteps);
+    /// <summary>Applies an exact packed erosion stamp mask for a voxel.</summary>
+    public void ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
+        => Geometry.ApplyErosionMask(x, y, z, width, height, stampBits);
 
     /// <summary>Returns true when erosion metadata exists for a voxel.</summary>
     public bool TryGetErosionState(long x, long y, long z, out VoxelErosionState state)
