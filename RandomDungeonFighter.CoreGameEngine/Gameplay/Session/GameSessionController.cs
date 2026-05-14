@@ -114,6 +114,37 @@ public sealed class GameSessionController
         return System.Math.Clamp(entry.Current / entry.Max, 0.0, 1.0);
     }
 
+    /// <summary>
+    /// Records mining erosion progression for a voxel using emitted removed-volume
+    /// quanta and the side that was hit.
+    /// </summary>
+    public void RecordVoxelErosionHit(long absX, long absY, long absZ, VoxelErosionSide side, double emittedRemovedVolume)
+    {
+        if (emittedRemovedVolume <= 0.0)
+            return;
+
+        var digState = CurrentDigState;
+        if (digState is null || digState.IsDug(absX, absY, absZ))
+            return;
+
+        var quantum = GetChunkEmissionQuantumVolume();
+        var steps = Math.Max(1, (int)Math.Round(emittedRemovedVolume / quantum));
+        digState.RecordErosionHit(absX, absY, absZ, side, steps);
+    }
+
+    /// <summary>
+    /// Gets persisted erosion state for a voxel if available.
+    /// </summary>
+    public bool TryGetVoxelErosionState(long absX, long absY, long absZ, out VoxelErosionState state)
+    {
+        state = null!;
+        var digState = CurrentDigState;
+        if (digState is null)
+            return false;
+
+        return digState.TryGetErosionState(absX, absY, absZ, out state);
+    }
+
     private static double GetChunkEmissionQuantumVolume()
     {
         var perAxis = Math.Max(1, ChunkEmissionSubdivisionsPerAxis);
@@ -2335,6 +2366,7 @@ public sealed class GameSessionController
         _voxelHp.Remove(key);
 
         digState.SetDug(absX, absY, absZ);
+        digState.ClearErosionState(absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
         ApplyZSlice();
 
@@ -2445,6 +2477,7 @@ public sealed class GameSessionController
         _voxelHp.Remove(key);
 
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
+        digState.ClearErosionState(absX, absY, absZ);
         digState.RemoveMaterialId(absX, absY, absZ);
         ApplySurfaceProjection(sphere);
 

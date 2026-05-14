@@ -34,6 +34,7 @@ using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -122,8 +123,16 @@ internal sealed class DungeonTileRenderer
     // ── Smoothed corpse scale ─────────────────────────────────────────────────
     private float _smoothCorpseScale = 1f;
 
-    // ── Erosion effect for damaged rock tiles ─────────────────────────────────
-    private Texture2D? _erosionCircle;
+    // ── Erosion effect cache for damaged rock tiles ───────────────────────────
+    private readonly Dictionary<Texture2D, Color[]> _erosionSourcePixels = [];
+    private readonly Dictionary<(long X, long Y, long Z, int SizePx), ErosionCompositeCacheEntry> _erosionCache = [];
+
+    private sealed class ErosionCompositeCacheEntry
+    {
+        public required int Revision { get; init; }
+        public required string MaterialKey { get; init; }
+        public required Texture2D CompositeTexture { get; init; }
+    }
 
     public DungeonTileRenderer(
         GameSessionController sessionController,
@@ -574,31 +583,31 @@ internal sealed class DungeonTileRenderer
             {
                 var matId = map.SampleMaterialId(x, y);
                 var tex = _dungeonTextures!.GetMaterialTexture(matId);
+                var fallbackTex = _dungeonTextures.DefaultRockTexture ?? _wallTex;
+                var sourceRockTex = tex ?? fallbackTex;
 
                 var absZ = (long)System.Math.Round(_sessionController.ZSlice * size);
                 var hpFrac = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
 
-                // Draw full tile first
-                if (tex is not null)
-                    sb.Draw(tex, r, Color.White);
-                else
+                DrawRockRevealBase(sb, r, depthLevel, absX, absY);
+
+                if (sourceRockTex is null)
                 {
-                    var fallbackTex = _dungeonTextures.DefaultRockTexture ?? _wallTex;
-                    if (fallbackTex is not null) sb.Draw(fallbackTex, r, Color.White);
-                    else if (_px is not null)    sb.Draw(_px, r, new Color(80, 80, 80));
+                    if (_px is not null)
+                        sb.Draw(_px, r, new Color(80, 80, 80));
+                    break;
                 }
 
-                // Overlay erosion holes when tile is damaged, starting from the player-facing edge
-                if (hpFrac < 1.0)
+                if (hpFrac < 1.0 && _sessionController.TryGetVoxelErosionState(absX, absY, absZ, out var erosionState))
                 {
-                    var player = _getWorld().Player;
-                    var playerAbsX = player.X + segAddr.SegX * size;
-                    var playerAbsY = player.Y + segAddr.SegY * size;
-                    var dirX = (float)(playerAbsX - (absX + 0.5));
-                    var dirY = (float)(playerAbsY - (absY + 0.5));
-                    DrawTileErosion(sb, r, hpFrac, absX, absY, absZ, dirX, dirY);
+                    var materialKey = !string.IsNullOrWhiteSpace(matId.Value) ? matId.Value : "_fallback";
+                    var eroded = GetOrBuildErodedRockTexture(
+                        sb.GraphicsDevice, sourceRockTex, absX, absY, absZ, r.Width, materialKey, erosionState);
+                    sb.Draw(eroded, r, Color.White);
+                    break;
                 }
 
+                sb.Draw(sourceRockTex, r, Color.White);
                 break;
             }
 
@@ -670,117 +679,146 @@ internal sealed class DungeonTileRenderer
         }
     }
 
-    /// <summary>
-    /// Draws procedural erosion holes on a rock tile based on damage level.
-    /// Holes are placed preferentially at edges/corners using the voxel coordinates
-    /// as a deterministic seed, and grow inward as HP decreases.
-    /// Each hole is an irregular blob of overlapping circles (same style as blood splatters).
-    /// </summary>
-    /// <summary>
-    /// Draws procedural erosion holes on a rock tile based on damage level.
-    /// Holes start from the edge nearest to the player and erode inward
-    /// as damage increases. <paramref name="dirX"/> and <paramref name="dirY"/>
-    /// point from the tile center toward the player.
-    /// </summary>
-    private void DrawTileErosion(SpriteBatch sb, Rectangle r, double hpFrac,
-        long absX, long absY, long absZ, float dirX, float dirY)
+    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, int depthLevel, long absX, long absY)
     {
-        EnsureErosionCircle(sb.GraphicsDevice);
-        if (_erosionCircle is null) return;
-
-        var damage = 1.0 - hpFrac;
-        var holeCount = Math.Max(1, (int)(damage * 10));
-        var rng = new System.Random(unchecked((int)(absX * 374761393L + absY * 668265263L + absZ * 1103515245L)));
-        var darkColor = new Color(15, 12, 10, 240);
-
-        // Normalise the direction toward the player so we know which edge to erode from.
-        // If the direction is zero (player on top of tile), fall back to eroding from all edges.
-        var dirLen = MathF.Sqrt(dirX * dirX + dirY * dirY);
-        var hasDir = dirLen > 0.001f;
-        float ndx = 0f, ndy = 0f;
-        if (hasDir) { ndx = dirX / dirLen; ndy = dirY / dirLen; }
-
-        // Maximum depth (0..1) that erosion has reached from the player-facing edge.
-        // At low damage only the very edge is chipped; at full damage holes span the tile.
-        var erosionDepth = (float)Math.Min(1.0, damage * 1.5);
-
-        for (var i = 0; i < holeCount; i++)
-        {
-            int cx, cy;
-            if (hasDir)
-            {
-                // Place the hole along the player-facing edge and progressively deeper.
-                // t controls how far from the player-edge the hole can appear (0 = edge, 1 = far side).
-                var t = (float)rng.NextDouble() * erosionDepth;
-
-                // Perpendicular scatter along the edge width
-                var perp = (float)(rng.NextDouble() * 2 - 1);
-
-                // Start from the player-facing edge (0.5 in tile-local space moves to the edge)
-                // and move inward (away from player) as t increases.
-                cx = (int)(r.Width * (0.5f + ndx * (0.5f - t) + (-ndy) * perp * 0.45f));
-                cy = (int)(r.Height * (0.5f + ndy * (0.5f - t) + ndx * perp * 0.45f));
-            }
-            else
-            {
-                // No clear direction — erode from all edges
-                var edge = rng.Next(4);
-                switch (edge)
-                {
-                    case 0: cx = rng.Next(r.Width); cy = rng.Next(r.Height / 3); break;
-                    case 1: cx = r.Width - rng.Next(r.Width / 3); cy = rng.Next(r.Height); break;
-                    case 2: cx = rng.Next(r.Width); cy = r.Height - rng.Next(r.Height / 3); break;
-                    default: cx = rng.Next(r.Width / 3); cy = rng.Next(r.Height); break;
-                }
-            }
-
-            var baseSize = Math.Max(3, r.Width / 6);
-            var clusterCount = 2 + rng.Next(3);
-            var spread = baseSize * 0.5f;
-
-            for (var j = 0; j < clusterCount; j++)
-            {
-                var blobOx = (float)(rng.NextDouble() * 2 - 1) * spread;
-                var blobOy = (float)(rng.NextDouble() * 2 - 1) * spread;
-                var w = baseSize + rng.Next(baseSize);
-                var h = baseSize + rng.Next(baseSize);
-                var blobRect = new Rectangle(
-                    r.X + cx + (int)blobOx - w / 2,
-                    r.Y + cy + (int)blobOy - h / 2,
-                    w, h);
-
-                var clampedX = Math.Max(r.X, Math.Min(blobRect.X, r.Right - 1));
-                var clampedY = Math.Max(r.Y, Math.Min(blobRect.Y, r.Bottom - 1));
-                var clampedR = Math.Min(blobRect.Right, r.Right);
-                var clampedB = Math.Min(blobRect.Bottom, r.Bottom);
-                if (clampedR <= clampedX || clampedB <= clampedY) continue;
-
-                sb.Draw(_erosionCircle,
-                    new Rectangle(clampedX, clampedY, clampedR - clampedX, clampedB - clampedY),
-                    darkColor);
-            }
-        }
+        var baseTex = _dungeonTextures?.GetCorridorTile(depthLevel, absX, absY) ?? _floorTex;
+        if (baseTex is not null)
+            sb.Draw(baseTex, r, Color.White);
+        else if (_px is not null)
+            sb.Draw(_px, r, new Color(100, 180, 220));
     }
 
-    /// <summary>
-    /// Lazily generates a small circle texture for erosion blob rendering.
-    /// </summary>
-    private void EnsureErosionCircle(GraphicsDevice device)
+    private Texture2D GetOrBuildErodedRockTexture(
+        GraphicsDevice device,
+        Texture2D sourceRockTexture,
+        long absX,
+        long absY,
+        long absZ,
+        int tileSizePx,
+        string materialKey,
+        VoxelErosionState erosionState)
     {
-        if (_erosionCircle is not null) return;
-        const int s = 16;
-        var data = new Color[s * s];
-        var center = (s - 1) / 2f;
-        var radiusSq = center * center;
-        for (var cy = 0; cy < s; cy++)
-        for (var cx = 0; cx < s; cx++)
+        var key = (absX, absY, absZ, tileSizePx);
+        if (_erosionCache.TryGetValue(key, out var cached)
+            && cached.Revision == erosionState.Revision
+            && cached.MaterialKey == materialKey)
         {
-            var dx = cx - center;
-            var dy = cy - center;
-            data[cy * s + cx] = (dx * dx + dy * dy <= radiusSq) ? Color.White : Color.Transparent;
+            return cached.CompositeTexture;
         }
-        _erosionCircle = new Texture2D(device, s, s);
-        _erosionCircle.SetData(data);
+
+        if (!_erosionSourcePixels.TryGetValue(sourceRockTexture, out var sourcePixels))
+        {
+            sourcePixels = new Color[sourceRockTexture.Width * sourceRockTexture.Height];
+            sourceRockTexture.GetData(sourcePixels);
+            _erosionSourcePixels[sourceRockTexture] = sourcePixels;
+        }
+
+        var alphaMask = BuildErosionAlphaMask(tileSizePx, erosionState);
+        var composited = new Color[tileSizePx * tileSizePx];
+        for (var i = 0; i < composited.Length; i++)
+        {
+            var tx = i % tileSizePx;
+            var ty = i / tileSizePx;
+            var sx = tx * sourceRockTexture.Width / tileSizePx;
+            var sy = ty * sourceRockTexture.Height / tileSizePx;
+            var src = sourcePixels[sy * sourceRockTexture.Width + sx];
+            var alpha = (byte)(src.A * alphaMask[i] / 255);
+            composited[i] = new Color(src.R, src.G, src.B, alpha);
+        }
+
+        var tex = new Texture2D(device, tileSizePx, tileSizePx);
+        tex.SetData(composited);
+        _erosionCache[key] = new ErosionCompositeCacheEntry
+        {
+            Revision = erosionState.Revision,
+            MaterialKey = materialKey,
+            CompositeTexture = tex
+        };
+        return tex;
+    }
+
+    internal static byte[] BuildErosionAlphaMask(int tileSizePx, VoxelErosionState state)
+    {
+        var alpha = new byte[tileSizePx * tileSizePx];
+        Array.Fill(alpha, (byte)255);
+        if (tileSizePx <= 1 || state.ChipSteps <= 0)
+            return alpha;
+
+        var chipSteps = Math.Max(1, state.ChipSteps);
+        var maxStepsForTile = Math.Max(1, tileSizePx * 3);
+        var effectiveSteps = Math.Min(chipSteps, maxStepsForTile);
+        var rng = new System.Random(state.Seed);
+        var totalHits = Math.Max(1, state.NorthHits + state.EastHits + state.SouthHits + state.WestHits);
+        var minRadius = Math.Max(1, tileSizePx / 14);
+        var maxRadius = Math.Max(minRadius + 1, tileSizePx / 8);
+
+        for (var step = 0; step < effectiveSteps; step++)
+        {
+            var side = PickWeightedSide(rng, state, totalHits);
+            var progress = Math.Clamp((step + 1f) / effectiveSteps, 0.05f, 1f);
+            var edgeDepth = Math.Max(1, (int)Math.Round((tileSizePx - 1) * progress));
+            var radius = minRadius + rng.Next(Math.Max(1, maxRadius - minRadius + 1));
+
+            var cx = 0;
+            var cy = 0;
+            switch (side)
+            {
+                case VoxelErosionSide.North:
+                    cx = rng.Next(tileSizePx);
+                    cy = rng.Next(edgeDepth);
+                    break;
+                case VoxelErosionSide.East:
+                    cx = tileSizePx - 1 - rng.Next(edgeDepth);
+                    cy = rng.Next(tileSizePx);
+                    break;
+                case VoxelErosionSide.South:
+                    cx = rng.Next(tileSizePx);
+                    cy = tileSizePx - 1 - rng.Next(edgeDepth);
+                    break;
+                default:
+                    cx = rng.Next(edgeDepth);
+                    cy = rng.Next(tileSizePx);
+                    break;
+            }
+
+            CarveCircle(alpha, tileSizePx, cx, cy, radius);
+            if (radius > 1 && rng.NextDouble() < 0.45)
+                CarveCircle(alpha, tileSizePx, cx + rng.Next(-radius, radius + 1), cy + rng.Next(-radius, radius + 1), Math.Max(1, radius - 1));
+        }
+
+        return alpha;
+    }
+
+    private static VoxelErosionSide PickWeightedSide(System.Random rng, VoxelErosionState state, int totalHits)
+    {
+        if (state.NorthHits <= 0 && state.EastHits <= 0 && state.SouthHits <= 0 && state.WestHits <= 0)
+            return (VoxelErosionSide)rng.Next(4);
+
+        var roll = rng.Next(totalHits);
+        if (roll < state.NorthHits) return VoxelErosionSide.North;
+        roll -= state.NorthHits;
+        if (roll < state.EastHits) return VoxelErosionSide.East;
+        roll -= state.EastHits;
+        if (roll < state.SouthHits) return VoxelErosionSide.South;
+        return VoxelErosionSide.West;
+    }
+
+    private static void CarveCircle(byte[] alpha, int size, int cx, int cy, int radius)
+    {
+        var minX = Math.Max(0, cx - radius);
+        var maxX = Math.Min(size - 1, cx + radius);
+        var minY = Math.Max(0, cy - radius);
+        var maxY = Math.Min(size - 1, cy + radius);
+        var radiusSq = radius * radius;
+
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
+        {
+            var dx = x - cx;
+            var dy = y - cy;
+            if (dx * dx + dy * dy <= radiusSq)
+                alpha[y * size + x] = 0;
+        }
     }
 
     public void DrawStairTile(SpriteBatch sb, Rectangle r, byte direction, byte originMarker)

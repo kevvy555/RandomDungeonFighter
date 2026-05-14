@@ -374,6 +374,19 @@ public static class SaveGameSerializer
             StairsVoxels = FlattenXYZ(geo.StairsPositions),
             DugSurfaceGrid = FlattenPair(geo.DugSurfaceGridCells),
             SurfaceEntryGrid = FlattenPair(geo.SurfaceEntryGridCells),
+            ErosionEntries = geo.ErosionEntries.Select(e => new VoxelErosionEntryDto
+            {
+                X = e.X,
+                Y = e.Y,
+                Z = e.Z,
+                Seed = e.State.Seed,
+                ChipSteps = e.State.ChipSteps,
+                NorthHits = e.State.NorthHits,
+                EastHits = e.State.EastHits,
+                SouthHits = e.State.SouthHits,
+                WestHits = e.State.WestHits,
+                Revision = e.State.Revision
+            }).ToList(),
             SurfaceEntries = geo.SurfaceEntryPositions.Select(e => new SurfaceEntryDto
             {
                 Theta = e.Theta, Phi = e.Phi,
@@ -409,6 +422,24 @@ public static class SaveGameSerializer
         // Surface entry positions
         foreach (var e in dto.SurfaceEntries)
             geo.AddSurfaceEntryPosition(e.Theta, e.Phi, e.AbsX, e.AbsY, e.AbsZ, e.DungeonIndex);
+
+        // Erosion visual state (optional in legacy saves)
+        if (dto.ErosionEntries is not null)
+        {
+            foreach (var e in dto.ErosionEntries)
+            {
+                geo.RestoreErosionState(e.X, e.Y, e.Z, new VoxelErosionState
+                {
+                    Seed = e.Seed,
+                    ChipSteps = e.ChipSteps,
+                    NorthHits = e.NorthHits,
+                    EastHits = e.EastHits,
+                    SouthHits = e.SouthHits,
+                    WestHits = e.WestHits,
+                    Revision = e.Revision
+                });
+            }
+        }
     }
 
     // ── Structures ──

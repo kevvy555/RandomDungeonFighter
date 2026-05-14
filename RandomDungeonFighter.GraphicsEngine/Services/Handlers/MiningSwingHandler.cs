@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Sound;
+using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
@@ -163,8 +164,37 @@ internal sealed class MiningSwingHandler
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
         // Every hit removes volume and yields material (dimension-based mining)
+        RecordErosionProgress(result);
+
         if (result.RemovedVolume > 0)
             DepositMinedMaterial(result);
+    }
+
+    private void RecordErosionProgress(MineVoxelResult result)
+    {
+        if (result.RemovedVolume <= 0 || result.VoxelBroken)
+            return;
+
+        var world = _sessionController.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
+        var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
+        var side = ResolveErosionSide(playerAbsX, playerAbsY, result.AbsX, result.AbsY);
+        _sessionController.RecordVoxelErosionHit(result.AbsX, result.AbsY, result.AbsZ, side, result.RemovedVolume);
+    }
+
+    internal static VoxelErosionSide ResolveErosionSide(float playerAbsX, float playerAbsY, long voxelAbsX, long voxelAbsY)
+    {
+        var centerX = voxelAbsX + 0.5f;
+        var centerY = voxelAbsY + 0.5f;
+        var dx = playerAbsX - centerX;
+        var dy = playerAbsY - centerY;
+
+        if (Math.Abs(dx) >= Math.Abs(dy))
+            return dx >= 0 ? VoxelErosionSide.East : VoxelErosionSide.West;
+
+        return dy >= 0 ? VoxelErosionSide.South : VoxelErosionSide.North;
     }
 
     private static readonly System.Random _depositRng = new();

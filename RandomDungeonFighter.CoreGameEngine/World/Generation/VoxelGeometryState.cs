@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
@@ -22,6 +23,7 @@ public sealed class VoxelGeometryState
     private readonly List<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> _surfaceEntries = [];
     private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
     private readonly HashSet<(long X, long Y, long Z)> _stairsVoxels = [];
+    private readonly Dictionary<(long X, long Y, long Z), VoxelErosionState> _erosionByVoxel = [];
 
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => _dugVoxels.Count;
@@ -36,10 +38,18 @@ public sealed class VoxelGeometryState
     public bool IsDug(long x, long y, long z) => _dugVoxels.Contains((x, y, z));
 
     /// <summary>Marks the voxel at the given absolute tile coordinates as dug out.</summary>
-    public void SetDug(long x, long y, long z) => _dugVoxels.Add((x, y, z));
+    public void SetDug(long x, long y, long z)
+    {
+        _dugVoxels.Add((x, y, z));
+        _erosionByVoxel.Remove((x, y, z));
+    }
 
     /// <summary>Removes a voxel from the dug set, reverting it to solid rock. Does not affect stair or shaft sets.</summary>
-    public void UndoDug(long x, long y, long z) => _dugVoxels.Remove((x, y, z));
+    public void UndoDug(long x, long y, long z)
+    {
+        _dugVoxels.Remove((x, y, z));
+        _erosionByVoxel.Remove((x, y, z));
+    }
 
     /// <summary>Returns true if the voxel is a vertical shaft tile (player can go up/down).</summary>
     public bool IsShaft(long x, long y, long z) => _shaftVoxels.Contains((x, y, z));
@@ -83,6 +93,7 @@ public sealed class VoxelGeometryState
     {
         _dugSurfaceGrid.Add((gridPhi, gridTheta));
         _dugVoxels.Add((voxelX, voxelY, voxelZ));
+        _erosionByVoxel.Remove((voxelX, voxelY, voxelZ));
     }
 
     /// <summary>Marks a surface grid cell as dug without adding a 3D voxel (for deserialization when voxels are already restored).</summary>
@@ -101,6 +112,81 @@ public sealed class VoxelGeometryState
     /// <summary>All registered surface dungeon entry positions.</summary>
     public IReadOnlyList<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> SurfaceEntryPositions => _surfaceEntries;
 
+    /// <summary>
+    /// Records erosion progression for a solid voxel hit by mining.
+    /// </summary>
+    public void RecordErosionHit(long x, long y, long z, VoxelErosionSide side, int chipSteps)
+    {
+        if (chipSteps <= 0 || IsDug(x, y, z))
+            return;
+
+        var key = (x, y, z);
+        if (!_erosionByVoxel.TryGetValue(key, out var state))
+        {
+            state = new VoxelErosionState
+            {
+                Seed = ComputeErosionSeed(x, y, z)
+            };
+            _erosionByVoxel[key] = state;
+        }
+
+        checked
+        {
+            state.ChipSteps += chipSteps;
+            switch (side)
+            {
+                case VoxelErosionSide.North:
+                    state.NorthHits++;
+                    break;
+                case VoxelErosionSide.East:
+                    state.EastHits++;
+                    break;
+                case VoxelErosionSide.South:
+                    state.SouthHits++;
+                    break;
+                case VoxelErosionSide.West:
+                    state.WestHits++;
+                    break;
+            }
+            state.Revision++;
+        }
+    }
+
+    /// <summary>
+    /// Gets erosion state for a voxel, if present.
+    /// </summary>
+    public bool TryGetErosionState(long x, long y, long z, out VoxelErosionState state)
+        => _erosionByVoxel.TryGetValue((x, y, z), out state!);
+
+    /// <summary>
+    /// Clears erosion metadata for a voxel.
+    /// </summary>
+    public void ClearErosionState(long x, long y, long z)
+        => _erosionByVoxel.Remove((x, y, z));
+
+    /// <summary>
+    /// Restores erosion metadata for a voxel, used by savegame load.
+    /// </summary>
+    public void RestoreErosionState(long x, long y, long z, VoxelErosionState state)
+    {
+        if (state is null)
+            throw new ArgumentNullException(nameof(state));
+
+        _erosionByVoxel[(x, y, z)] = state;
+    }
+
+    /// <summary>
+    /// Read-only erosion entries for serialization.
+    /// </summary>
+    public IEnumerable<(long X, long Y, long Z, VoxelErosionState State)> ErosionEntries
+    {
+        get
+        {
+            foreach (var kvp in _erosionByVoxel)
+                yield return (kvp.Key.X, kvp.Key.Y, kvp.Key.Z, kvp.Value);
+        }
+    }
+
     // ── Serialization accessors ──
 
     /// <summary>All shaft voxel positions (read-only, for serialization).</summary>
@@ -114,4 +200,15 @@ public sealed class VoxelGeometryState
 
     /// <summary>All surface entry grid cells (read-only, for serialization).</summary>
     public IReadOnlyCollection<(long GridPhi, long GridTheta)> SurfaceEntryGridCells => _surfaceEntryGrid;
+
+    private static int ComputeErosionSeed(long x, long y, long z)
+    {
+        unchecked
+        {
+            var h = x * 73856093L;
+            h ^= y * 19349663L;
+            h ^= z * 83492791L;
+            return (int)h;
+        }
+    }
 }

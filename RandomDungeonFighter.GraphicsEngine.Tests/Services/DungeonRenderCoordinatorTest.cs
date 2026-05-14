@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RandomDungeonFighter.GraphicsEngine.Services;
+using System.Reflection;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services;
 
@@ -36,5 +37,23 @@ public sealed class DungeonRenderCoordinatorTest
     public void Swing_hud_top_margin_is_positive()
     {
         Assert.That(DungeonRenderCoordinator.SwingHudTopMarginPixels, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void DrawFloorChunksAndPlayerInOrder_invokes_floor_chunks_before_player_pass()
+    {
+        var method = typeof(DungeonRenderCoordinator).GetMethod(
+            "DrawFloorChunksAndPlayerInOrder",
+            BindingFlags.NonPublic | BindingFlags.Static);
+
+        Assert.That(method, Is.Not.Null);
+
+        var order = new System.Collections.Generic.List<string>();
+        Action drawChunks = () => order.Add("chunks");
+        Action drawPlayer = () => order.Add("player");
+
+        method!.Invoke(null, [drawChunks, drawPlayer]);
+
+        Assert.That(order, Is.EqualTo(new[] { "chunks", "player" }));
     }
 }

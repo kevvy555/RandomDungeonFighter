@@ -66,6 +66,12 @@ internal sealed class DungeonRenderCoordinator
     internal static float ComputeCenteredHudTextX(int viewportWidth, float measuredTextWidth) =>
         (viewportWidth - measuredTextWidth) * 0.5f;
 
+    private static void DrawFloorChunksAndPlayerInOrder(Action drawFloorChunks, Action drawPlayerPass)
+    {
+        drawFloorChunks();
+        drawPlayerPass();
+    }
+
     // ── Private rendering state ─────────────────────────────────────────────
     private Vector2 _cameraPx;
     private bool _wasSurfaceOrSpace;
@@ -487,11 +493,22 @@ internal sealed class DungeonRenderCoordinator
 
         if (_renderState.ShowPlayer)
         {
-            sb.Begin(samplerState: SamplerState.PointClamp);
-            TileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
-            TileRenderer?.DrawPlayerSprite(sb, origin);
-            TileRenderer?.DrawRemotePlayers(sb, origin);
-            sb.End();
+            DrawFloorChunksAndPlayerInOrder(
+                drawFloorChunks: () =>
+                {
+                    if (PickupHandler is null) return;
+                    sb.Begin(samplerState: SamplerState.PointClamp);
+                    PickupHandler.DrawFloorChunks(sb, origin);
+                    sb.End();
+                },
+                drawPlayerPass: () =>
+                {
+                    sb.Begin(samplerState: SamplerState.PointClamp);
+                    TileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
+                    TileRenderer?.DrawPlayerSprite(sb, origin);
+                    TileRenderer?.DrawRemotePlayers(sb, origin);
+                    sb.End();
+                });
             if (PickupHandler is not null)
             {
                 var dlSeg = _world.Player.Position.Segment;
@@ -500,7 +517,6 @@ internal sealed class DungeonRenderCoordinator
                     (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
                 PickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
-                PickupHandler.DrawFloorChunks(sb, origin);
                 sb.End();
             }
         }
@@ -696,19 +712,21 @@ internal sealed class DungeonRenderCoordinator
                 }
             }
 
-            if (_renderState.ShowPlayer)
-            {
-                TileRenderer?.DrawMonsters(sb, origin, TileSamplerState);
-                TileRenderer?.DrawPlayerSprite(sb, origin);
-                TileRenderer?.DrawRemotePlayers(sb, origin);
-            }
+            DrawFloorChunksAndPlayerInOrder(
+                drawFloorChunks: () => PickupHandler?.DrawFloorChunks(sb, origin),
+                drawPlayerPass: () =>
+                {
+                    if (!_renderState.ShowPlayer) return;
+                    TileRenderer?.DrawMonsters(sb, origin, TileSamplerState);
+                    TileRenderer?.DrawPlayerSprite(sb, origin);
+                    TileRenderer?.DrawRemotePlayers(sb, origin);
+                });
 
             var limbSeg = _world.Player.Position.Segment;
             var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
             var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                 (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
             PickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
-            PickupHandler?.DrawFloorChunks(sb, origin);
         }
 
         sb.End();

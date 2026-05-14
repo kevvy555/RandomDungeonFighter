@@ -122,6 +122,21 @@ public sealed class VoxelGeometryDto
     public long[] DugSurfaceGrid { get; set; } = [];
     public long[] SurfaceEntryGrid { get; set; } = [];
     public List<SurfaceEntryDto> SurfaceEntries { get; set; } = [];
+    public List<VoxelErosionEntryDto> ErosionEntries { get; set; } = [];
+}
+
+public sealed class VoxelErosionEntryDto
+{
+    public long X { get; set; }
+    public long Y { get; set; }
+    public long Z { get; set; }
+    public int Seed { get; set; }
+    public int ChipSteps { get; set; }
+    public int NorthHits { get; set; }
+    public int EastHits { get; set; }
+    public int SouthHits { get; set; }
+    public int WestHits { get; set; }
+    public int Revision { get; set; }
 }
 
 public sealed class SurfaceEntryDto
