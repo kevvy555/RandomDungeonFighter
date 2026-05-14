@@ -40,9 +40,8 @@ internal sealed class DungeonInteractionController
     private readonly Func<float> _getTileSize;
     private readonly Func<(int X, int Y)?> _getHoverTile;
     private readonly Action<int> _setSurfaceInfoDungeonIndex;
-    private readonly Action _processFreeRoamPlayerMelee;
     private readonly Func<bool> _isMiningSwingSelected;
-    private readonly Action<MouseState, bool, (int X, int Y)?> _processDungeonCombatHold;
+    private readonly Action<bool, bool> _tryBeginPlayerCombatSwing;
     private readonly Func<bool> _hasPickupTargets;
 
     internal DungeonInteractionController(
@@ -52,9 +51,8 @@ internal sealed class DungeonInteractionController
         Func<float> getTileSize,
         Func<(int X, int Y)?> getHoverTile,
         Action<int> setSurfaceInfoDungeonIndex,
-        Action processFreeRoamPlayerMelee,
         Func<bool> isMiningSwingSelected,
-        Action<MouseState, bool, (int X, int Y)?> processDungeonCombatHold,
+        Action<bool, bool> tryBeginPlayerCombatSwing,
         Func<bool> hasPickupTargets)
     {
         _sessionController = sessionController;
@@ -63,9 +61,8 @@ internal sealed class DungeonInteractionController
         _getTileSize = getTileSize;
         _getHoverTile = getHoverTile;
         _setSurfaceInfoDungeonIndex = setSurfaceInfoDungeonIndex;
-        _processFreeRoamPlayerMelee = processFreeRoamPlayerMelee;
         _isMiningSwingSelected = isMiningSwingSelected;
-        _processDungeonCombatHold = processDungeonCombatHold;
+        _tryBeginPlayerCombatSwing = tryBeginPlayerCombatSwing;
         _hasPickupTargets = hasPickupTargets;
     }
 
@@ -159,7 +156,7 @@ internal sealed class DungeonInteractionController
     private void ProcessFreeRoamMode(MouseState mouse, MouseState prevMouse)
     {
         if (IsNewLeftClick(mouse, prevMouse))
-            _processFreeRoamPlayerMelee();
+            _tryBeginPlayerCombatSwing(true, false);
     }
 
     /// <summary>Routes the current swing to mining or combat depending on the selected swing type.</summary>
@@ -167,8 +164,8 @@ internal sealed class DungeonInteractionController
     {
         if (_isMiningSwingSelected())
             MiningHandler?.ProcessDigSwing(mouse, underground, hoverTile);
-        else
-            _processDungeonCombatHold(mouse, underground, hoverTile);
+        else if (mouse.LeftButton == ButtonState.Pressed)
+            _tryBeginPlayerCombatSwing(false, underground);
     }
 
     // ── Pickup ───────────────────────────────────────────────────────────────

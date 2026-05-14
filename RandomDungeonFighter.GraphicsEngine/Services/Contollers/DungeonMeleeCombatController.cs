@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 using Nez;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
@@ -214,17 +213,9 @@ internal sealed class DungeonMeleeCombatController
         _attack.SelectedSwing = PlayerSwingCatalog.GetNext(_attack.SelectedSwing);
     }
 
-    /// <summary>
-    /// Hold-to-repeat combat swings underground/surface (mirrors mining cadence). Monsters resolve via motion phases; corpses and doors at swing start.
-    /// </summary>
-    internal void ProcessDungeonCombatHold(MouseState mouse, bool underground, (int X, int Y)? hoverTile)
+    internal void TryBeginPlayerCombatSwing(bool applyLegacyTileAttack, bool underground)
     {
-        if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
-            return;
-        if (mouse.LeftButton != ButtonState.Pressed)
-            return;
-
-        TryBeginCombatSwingCore(applyLegacyTileAttack: false, strikeHoveredDoorUnderground: underground);
+        TryBeginCombatSwingCore(applyLegacyTileAttack, strikeHoveredDoorUnderground: underground);
     }
 
     /// <summary>Limb-only feedback after a successful mining orchestrator swing (no combat motion runner).</summary>
@@ -278,11 +269,6 @@ internal sealed class DungeonMeleeCombatController
 
     internal void OnCombatResolved(CombatHitOutcome outcome, CombatTarget target, CombatSource source) =>
         _combatPresentation.OnCombatResolved(outcome, target, source);
-
-    internal void ProcessFreeRoamPlayerMelee()
-    {
-        TryBeginCombatSwingCore(applyLegacyTileAttack: true, strikeHoveredDoorUnderground: false);
-    }
 
     internal bool TryPlayerAttackMonster(double damage) =>
         TryPlayerAttackMonsterCore(damage, GetArenaContext());

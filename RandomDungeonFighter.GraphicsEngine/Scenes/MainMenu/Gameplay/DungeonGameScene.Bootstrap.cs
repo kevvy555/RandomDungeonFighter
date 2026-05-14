@@ -168,9 +168,8 @@ public sealed partial class DungeonGameScene
             getTileSize: () => _rendering.TileSize,
             getHoverTile: () => _rendering.HoverTile,
             setSurfaceInfoDungeonIndex: v => _hud.SurfaceInfoDungeonIndex = v,
-            processFreeRoamPlayerMelee: () => _combatController.ProcessFreeRoamPlayerMelee(),
             isMiningSwingSelected: () => PlayerSwingCatalog.IsMiningKind(_attack.SelectedSwing),
-            processDungeonCombatHold: (m, ug, ht) => _combatController.ProcessDungeonCombatHold(m, ug, ht),
+            tryBeginPlayerCombatSwing: (applyLegacy, ug) => _combatController.TryBeginPlayerCombatSwing(applyLegacy, ug),
             hasPickupTargets: () =>
                 _drops.DroppedParts.Count > 0 || _drops.DroppedLimbs.Count > 0
                 || (_monsterService is not null
