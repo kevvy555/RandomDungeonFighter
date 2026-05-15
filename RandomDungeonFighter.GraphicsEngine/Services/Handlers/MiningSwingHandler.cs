@@ -1,8 +1,10 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Nez;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -45,6 +47,9 @@ internal sealed class MiningSwingHandler
     public float DigCooldown;
     public float CurrentDigInterval = 0.15f;
     public float NoWeaponMessageCooldown;
+    public bool ShowRaycastDebug { get; private set; }
+    private readonly List<MiningRayTrace> _lastMiningRayTraces = [];
+    private readonly List<MiningRaySample> _lastMiningRayContacts = [];
 
     // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
@@ -109,21 +114,43 @@ internal sealed class MiningSwingHandler
                     CurrentDigInterval = swingCtx.Interval;
                     if (!_isMouseOverHud() && hoverTile is { } digTarget)
                     {
-                        var (effectiveDmg, oreRes) = ExecuteOrchestratedSwing(
-                            swingCtx, digTarget.X, digTarget.Y, underground);
-
-                        _soundService?.Play(GameSoundId.PlayerSwing);
-
-                        if (effectiveDmg > 0)
+                        var contacts = CollectMiningContacts(swingCtx, underground, digTarget);
+                        if (contacts.Count == 0)
                         {
-                            var result = underground
-                                ? _sessionController.TryDigVoxelAt(digTarget.X, digTarget.Y, effectiveDmg, oreRes)
-                                : _sessionController.TryDigSurfaceTile(digTarget.X, digTarget.Y, effectiveDmg, oreRes);
-                            HandleMineResult(result, digTarget.X, digTarget.Y);
-                        }
-
-                        if (effectiveDmg <= 0)
                             _soundService?.Play(GameSoundId.WeaponMiss);
+                        }
+                        else
+                        {
+                            var primary = contacts[0];
+                            var (effectiveDmg, _) = ExecuteOrchestratedSwing(
+                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground);
+                            _soundService?.Play(GameSoundId.PlayerSwing);
+
+                            if (effectiveDmg <= 0)
+                            {
+                                _soundService?.Play(GameSoundId.WeaponMiss);
+                            }
+                            else
+                            {
+                                var totalWeight = 0;
+                                foreach (var c in contacts)
+                                    totalWeight += c.HitCount;
+                                totalWeight = Math.Max(1, totalWeight);
+
+                                foreach (var c in contacts)
+                                {
+                                    var weightedDamage = effectiveDmg * c.HitCount / totalWeight;
+                                    if (weightedDamage <= 0)
+                                        continue;
+
+                                    var oreRes = ResolveOreResistance(c.ScreenTileX, c.ScreenTileY, underground);
+                                    var result = underground
+                                        ? _sessionController.TryDigVoxelAt(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes)
+                                        : _sessionController.TryDigSurfaceTile(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes);
+                                    HandleMineResult(result, c.ImpactX, c.ImpactY);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -153,7 +180,7 @@ internal sealed class MiningSwingHandler
 
     // â”€â”€ Private helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    private void HandleMineResult(MineVoxelResult result, int tileX, int tileY)
+    private void HandleMineResult(MineVoxelResult result, float impactWorldX, float impactWorldY)
     {
         if (!result.Success) return;
 
@@ -164,17 +191,327 @@ internal sealed class MiningSwingHandler
         _floatingTextMgr.Spawn(hpText,
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
+        // Every hit removes volume and yields material (dimension-based mining)
+        var operationSide = RecordErosionProgress(result, impactWorldX, impactWorldY);
+
+        if (result.RemovedVolume > 0)
+            DepositMinedMaterial(result, operationSide);
+    }
+
+    private readonly record struct MiningTileContact(
+        int ScreenTileX,
+        int ScreenTileY,
+        float ImpactX,
+        float ImpactY,
+        int HitCount,
+        float Distance);
+
+    internal readonly record struct MiningRaySample(
+        long AbsX,
+        long AbsY,
+        float ImpactX,
+        float ImpactY,
+        int HitCount,
+        float Distance);
+
+    private readonly record struct MiningRayTrace(
+        float StartX,
+        float StartY,
+        float EndX,
+        float EndY,
+        bool Hit,
+        long HitTileX,
+        long HitTileY);
+
+    public void SetRaycastDebugEnabled(bool enabled)
+    {
+        ShowRaycastDebug = enabled;
+        if (!enabled)
+        {
+            _lastMiningRayTraces.Clear();
+            _lastMiningRayContacts.Clear();
+        }
+    }
+
+    public void DrawRaycastDebug(SpriteBatch sb, Texture2D px, Vector2 origin, float tileSize)
+    {
+        if (!ShowRaycastDebug)
+            return;
+
+        var seg = _sessionController.World.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var segOffsetX = seg.SegX * segSize;
+        var segOffsetY = seg.SegY * segSize;
+
+        foreach (var ray in _lastMiningRayTraces)
+        {
+            var startLocalX = ray.StartX - segOffsetX;
+            var startLocalY = ray.StartY - segOffsetY;
+            var endLocalX = ray.EndX - segOffsetX;
+            var endLocalY = ray.EndY - segOffsetY;
+            var start = new Vector2(origin.X + startLocalX * tileSize, origin.Y + startLocalY * tileSize);
+            var end = new Vector2(origin.X + endLocalX * tileSize, origin.Y + endLocalY * tileSize);
+            DrawLine(sb, px, start, end, ray.Hit ? Color.LimeGreen : Color.Cyan * 0.65f, ray.Hit ? 2f : 1f);
+            if (ray.Hit)
+            {
+                var hitLocalX = ray.HitTileX - segOffsetX;
+                var hitLocalY = ray.HitTileY - segOffsetY;
+                var hitRect = new Rectangle(
+                    (int)(origin.X + hitLocalX * tileSize),
+                    (int)(origin.Y + hitLocalY * tileSize),
+                    Math.Max(1, (int)tileSize),
+                    Math.Max(1, (int)tileSize));
+                DrawRectOutline(sb, px, hitRect, Color.Yellow, 1);
+            }
+        }
+
+        foreach (var contact in _lastMiningRayContacts)
+        {
+            var localX = contact.ImpactX - segOffsetX;
+            var localY = contact.ImpactY - segOffsetY;
+            var p = new Vector2(
+                origin.X + localX * tileSize,
+                origin.Y + localY * tileSize);
+            var marker = new Rectangle((int)p.X - 2, (int)p.Y - 2, 4, 4);
+            sb.Draw(px, marker, Color.OrangeRed);
+        }
+    }
+
+    private List<MiningTileContact> CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile)
+    {
+        if (!underground)
+            return [new MiningTileContact(hoverTile.X, hoverTile.Y, hoverTile.X + 0.5f, hoverTile.Y + 0.5f, 1, 0f)];
+
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
         var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
+        var facing = _sessionController.FacingAngle;
+        var forward = new Vector2(MathF.Sin(facing), -MathF.Cos(facing));
+        var reachTiles = ComputeWeaponReachTiles(ctx);
 
-        // Every hit removes volume and yields material (dimension-based mining)
-        var operationSide = RecordErosionProgress(result, playerAbsX, playerAbsY);
+        var absZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+        var digState = _sessionController.CurrentDigState;
+        if (digState is null)
+            return [];
 
-        if (result.RemovedVolume > 0)
-            DepositMinedMaterial(result, operationSide);
+        var samples = SampleMiningContacts(
+            playerAbsX,
+            playerAbsY,
+            forward,
+            reachTiles,
+            rayCountOverride: null,
+            (x, y) => !digState.IsDug(x, y, absZ),
+            ShowRaycastDebug ? _lastMiningRayTraces : null);
+
+        if (ShowRaycastDebug)
+        {
+            _lastMiningRayContacts.Clear();
+            _lastMiningRayContacts.AddRange(samples);
+        }
+
+        if (samples.Count == 0)
+            return [];
+
+        var byTile = new Dictionary<(long X, long Y), MiningTileContact>();
+        foreach (var h in samples)
+        {
+            var key = (h.AbsX, h.AbsY);
+            if (byTile.TryGetValue(key, out var existing))
+            {
+                byTile[key] = existing with { HitCount = existing.HitCount + 1 };
+            }
+            else
+            {
+                var screenX = (int)(h.AbsX - seg.SegX * segSize);
+                var screenY = (int)(h.AbsY - seg.SegY * segSize);
+                byTile[key] = new MiningTileContact(screenX, screenY, h.ImpactX, h.ImpactY, 1, h.Distance);
+            }
+        }
+
+        var contacts = byTile.Values.ToList();
+        contacts.Sort((a, b) =>
+        {
+            var countCmp = b.HitCount.CompareTo(a.HitCount);
+            if (countCmp != 0) return countCmp;
+            var distCmp = a.Distance.CompareTo(b.Distance);
+            if (distCmp != 0) return distCmp;
+            var xCmp = a.ScreenTileX.CompareTo(b.ScreenTileX);
+            return xCmp != 0 ? xCmp : a.ScreenTileY.CompareTo(b.ScreenTileY);
+        });
+        return contacts;
+    }
+
+    internal static int ComputeAdaptiveRayCountForTest(float reachTiles) => ComputeAdaptiveRayCount(reachTiles);
+
+    private static int ComputeAdaptiveRayCount(float reachTiles)
+    {
+        if (reachTiles < 1.4f) return 5;
+        if (reachTiles < 2.4f) return 7;
+        if (reachTiles < 3.4f) return 9;
+        return 11;
+    }
+
+    internal static float ComputeAdaptiveFanHalfAngleDegForTest(float reachTiles) => ComputeAdaptiveFanHalfAngleDeg(reachTiles);
+
+    private static float ComputeAdaptiveFanHalfAngleDeg(float reachTiles)
+    {
+        if (reachTiles < 1.4f) return 10f;
+        if (reachTiles < 2.4f) return 14f;
+        if (reachTiles < 3.4f) return 18f;
+        return 22f;
+    }
+
+    private static float ComputeWeaponReachTiles(SwingContext ctx)
+    {
+        if (ctx.Weapon is null || ctx.Weapon.Parts.Count == 0)
+            return 1.5f;
+
+        var metres = 0.0;
+        foreach (var part in ctx.Weapon.Parts.Values)
+            metres += Math.Max(0.0, part.Height);
+        var tiles = (float)(metres / WorldLayoutConstants.DefinitionMetresPerWorldTile);
+        return Math.Clamp(tiles, 1.0f, 6.0f);
+    }
+
+    private readonly record struct RayVoxelHit(long AbsX, long AbsY, float ImpactX, float ImpactY, float Distance);
+
+    internal static List<MiningRaySample> SampleMiningContactsForTest(
+        float originX,
+        float originY,
+        Vector2 forward,
+        float reachTiles,
+        int? rayCountOverride,
+        Func<long, long, bool> isBlocking)
+        => SampleMiningContacts(originX, originY, forward, reachTiles, rayCountOverride, isBlocking, rayTraceSink: null);
+
+    private static List<MiningRaySample> SampleMiningContacts(
+        float originX,
+        float originY,
+        Vector2 forward,
+        float reachTiles,
+        int? rayCountOverride,
+        Func<long, long, bool> isBlocking,
+        List<MiningRayTrace>? rayTraceSink)
+    {
+        rayTraceSink?.Clear();
+        var dir = forward;
+        if (dir.LengthSquared() < 1e-6f)
+            dir = new Vector2(0f, -1f);
+        else
+            dir.Normalize();
+
+        var rayCount = rayCountOverride.GetValueOrDefault(ComputeAdaptiveRayCount(reachTiles));
+        rayCount = Math.Max(1, rayCount);
+        var fanHalfAngleDeg = ComputeAdaptiveFanHalfAngleDeg(reachTiles);
+        var maxDistance = Math.Max(1.0f, reachTiles);
+        const float rayStep = 0.08f;
+        const float minDistance = 0.28f;
+
+        var byTile = new Dictionary<(long X, long Y), MiningRaySample>();
+        for (var i = 0; i < rayCount; i++)
+        {
+            var t = rayCount == 1 ? 0.5f : i / (float)(rayCount - 1);
+            var angleOffset = MathHelper.Lerp(-fanHalfAngleDeg, fanHalfAngleDeg, t) * (MathF.PI / 180f);
+            var rayDir = Rotate(dir, angleOffset);
+            if (rayDir.LengthSquared() < 1e-6f)
+                continue;
+            rayDir.Normalize();
+
+            var hit = TraceFirstBlockingVoxel(originX, originY, rayDir, minDistance, maxDistance, rayStep, isBlocking);
+            if (!hit.HasValue)
+            {
+                var missEnd = new Vector2(originX, originY) + rayDir * maxDistance;
+                rayTraceSink?.Add(new MiningRayTrace(originX, originY, missEnd.X, missEnd.Y, false, 0, 0));
+                continue;
+            }
+
+            var h = hit.Value;
+            rayTraceSink?.Add(new MiningRayTrace(originX, originY, h.ImpactX, h.ImpactY, true, h.AbsX, h.AbsY));
+            var key = (h.AbsX, h.AbsY);
+            if (byTile.TryGetValue(key, out var existing))
+            {
+                byTile[key] = existing with { HitCount = existing.HitCount + 1 };
+            }
+            else
+            {
+                byTile[key] = new MiningRaySample(h.AbsX, h.AbsY, h.ImpactX, h.ImpactY, 1, h.Distance);
+            }
+        }
+
+        var ordered = byTile.Values.ToList();
+        ordered.Sort((a, b) =>
+        {
+            var countCmp = b.HitCount.CompareTo(a.HitCount);
+            if (countCmp != 0) return countCmp;
+            var distCmp = a.Distance.CompareTo(b.Distance);
+            if (distCmp != 0) return distCmp;
+            var xCmp = a.AbsX.CompareTo(b.AbsX);
+            return xCmp != 0 ? xCmp : a.AbsY.CompareTo(b.AbsY);
+        });
+        return ordered;
+    }
+
+    private static RayVoxelHit? TraceFirstBlockingVoxel(
+        float originX,
+        float originY,
+        Vector2 dir,
+        float minDistance,
+        float maxDistance,
+        float rayStep,
+        Func<long, long, bool> isBlocking)
+    {
+        var lastX = long.MinValue;
+        var lastY = long.MinValue;
+        for (var d = minDistance; d <= maxDistance; d += rayStep)
+        {
+            var px = originX + dir.X * d;
+            var py = originY + dir.Y * d;
+            var tileX = (long)Math.Floor(px);
+            var tileY = (long)Math.Floor(py);
+            if (tileX == lastX && tileY == lastY)
+                continue;
+
+            lastX = tileX;
+            lastY = tileY;
+            if (!isBlocking(tileX, tileY))
+                continue;
+
+            return new RayVoxelHit(tileX, tileY, px, py, d);
+        }
+
+        return null;
+    }
+
+    private static Vector2 Rotate(Vector2 v, float radians)
+    {
+        var c = MathF.Cos(radians);
+        var s = MathF.Sin(radians);
+        return new Vector2(v.X * c - v.Y * s, v.X * s + v.Y * c);
+    }
+
+    private static void DrawLine(SpriteBatch sb, Texture2D px, Vector2 start, Vector2 end, Color color, float thickness)
+    {
+        var delta = end - start;
+        var length = delta.Length();
+        if (length <= 1e-4f)
+            return;
+
+        var rotation = MathF.Atan2(delta.Y, delta.X);
+        var rect = new Rectangle((int)start.X, (int)start.Y, Math.Max(1, (int)length), Math.Max(1, (int)thickness));
+        sb.Draw(px, rect, null, color, rotation, Vector2.Zero, SpriteEffects.None, 0f);
+    }
+
+    private static void DrawRectOutline(SpriteBatch sb, Texture2D px, Rectangle r, Color color, int thickness)
+    {
+        if (r.Width <= 0 || r.Height <= 0)
+            return;
+
+        sb.Draw(px, new Rectangle(r.X, r.Y, r.Width, thickness), color);
+        sb.Draw(px, new Rectangle(r.X, r.Bottom - thickness, r.Width, thickness), color);
+        sb.Draw(px, new Rectangle(r.X, r.Y, thickness, r.Height), color);
+        sb.Draw(px, new Rectangle(r.Right - thickness, r.Y, thickness, r.Height), color);
     }
 
     private VoxelErosionSide RecordErosionProgress(MineVoxelResult result, float playerAbsX, float playerAbsY)

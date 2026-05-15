@@ -116,6 +116,7 @@ internal sealed class DungeonRenderCoordinator
     internal DungeonTileTextureManager? DungeonTextures { get; set; }
     internal ItemPickupHandler? PickupHandler { get; set; }
     internal DoorInteractionHandler? DoorHandler { get; set; }
+    internal MiningSwingHandler? MiningHandler { get; set; }
 
     // ── Constructor ─────────────────────────────────────────────────────────
 
@@ -280,6 +281,7 @@ internal sealed class DungeonRenderCoordinator
         {
             DrawLayerDebugView(sb, origin, _hud.DebugViewLayer);
             DebugOverlay?.DrawTileDurability(sb, origin, _hud.ShowCellDebug, _hud.DebugViewLayer);
+            DrawMiningRaycastDebugOverlay(sb, origin);
             DrawSeveredLimbs(sb);
             DrawFloatingTexts(sb);
             DrawCompletionOverlay(sb);
@@ -312,6 +314,7 @@ internal sealed class DungeonRenderCoordinator
             }
 
             DebugOverlay?.DrawTileDurability(sb, origin, _hud.ShowCellDebug, _hud.DebugViewLayer);
+            DrawMiningRaycastDebugOverlay(sb, origin);
             DrawSeveredLimbs(sb);
             DrawFloatingTexts(sb);
             DrawCompletionOverlay(sb);
@@ -764,6 +767,7 @@ internal sealed class DungeonRenderCoordinator
             DebugOverlay?.DrawTileCoordinates(sb, origin, map);
         }
 
+        DrawMiningRaycastDebugOverlay(sb, origin);
         DrawSeveredLimbs(sb);
         DrawFloatingTexts(sb);
     }
@@ -818,6 +822,16 @@ internal sealed class DungeonRenderCoordinator
 
     private void DrawFloatingTexts(SpriteBatch sb) => _floatingTextMgr.Draw(sb);
 
+    private void DrawMiningRaycastDebugOverlay(SpriteBatch sb, Vector2 origin)
+    {
+        if (!_sessionController.IsUndergroundMode || Px is null || MiningHandler is null || !MiningHandler.ShowRaycastDebug)
+            return;
+
+        sb.Begin(samplerState: SamplerState.PointClamp);
+        MiningHandler.DrawRaycastDebug(sb, Px, origin, TileSize);
+        sb.End();
+    }
+
     private void DrawSeveredLimbs(SpriteBatch sb)
     {
         if (_severedLimbMgr.Projectiles.Count == 0)
@@ -870,7 +884,8 @@ internal sealed class DungeonRenderCoordinator
         }
 
         var swingText = _getSwingHudLabel();
-        var text = $"Weapon: {weaponName}  Swing: {swingText}";
+        var miningDebug = MiningHandler?.ShowRaycastDebug == true ? "  MiningRays: ON" : string.Empty;
+        var text = $"Weapon: {weaponName}  Swing: {swingText}{miningDebug}";
         var size = Font.MeasureString(text);
         var vp = Core.GraphicsDevice.Viewport;
         var pos = new Vector2(ComputeCenteredHudTextX(vp.Width, size.X), SwingHudTopMarginPixels);

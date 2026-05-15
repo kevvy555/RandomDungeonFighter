@@ -368,6 +368,8 @@ public sealed partial class DungeonGameScene
             onMiningLimbSwingVisual: () => _combatController.PlayMiningLimbSwingVisual(),
             invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); });
         _interaction.MiningHandler = _miningHandler;
+        _rendering.MiningHandler = _miningHandler;
+        _inputController.MiningHandler = _miningHandler;
 
         _doorHandler ??= new DoorInteractionHandler(
             _sessionController, _characterService, _definitionStore,

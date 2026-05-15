@@ -66,6 +66,7 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.CycleCombatDebug]  = [GameKey.F8],
             [InputAction.ToggleTileCoords]  = [GameKey.F9],
             [InputAction.ToggleDebugPanel]  = [GameKey.F12],
+            [InputAction.ToggleMiningRaycastDebug] = [GameKey.D9],
             [InputAction.ToggleCollisionDiagnostics] = [GameKey.F11],
 
             // Underground debug camera

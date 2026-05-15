@@ -614,26 +614,8 @@ internal sealed class DungeonMeleeCombatController
     /// </summary>
     private bool TryBeginCombatSwingCore(bool attackWallTile, bool strikeHoveredDoorUnderground)
     {
-        if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
+        if (!CanBeginSwing(out var character))
             return false;
-        if (_attack.AttackRunner is not null)
-            return false;
-        if (_attack.RecoveryRemaining > 0f)
-            return false;
-
-        var character = _characterService.GetCurrentCharacter();
-        if (character is null || !character.IsActive)
-            return false;
-        if (character.MainHandItemId is { } weaponId)
-        {
-            var weapon = _characterService.GetItem(weaponId);
-            if (weapon is not null && !WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
-            {
-                _floatingTextMgr.Spawn("Weapon broken!",
-                    new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
-                return false;
-            }
-        }
 
         _sessionController.ConsumeStaminaForPlayerMelee();
         if (_sessionController.CurrentStaminaZone == StaminaZone.Spent)
@@ -652,6 +634,59 @@ internal sealed class DungeonMeleeCombatController
             / clampedAtkSpd;
 
         var swingCtx = GetArenaContext();
+        LaunchSwing(attackId, swingDuration, swingCtx);
+
+        // ── Immediate swing-start hits ───────────────────────────────────
+        if (attackWallTile)
+            AttackWallTile((float)damage);
+
+        TryPlayerAttackCorpseCore(damage, swingCtx);
+        if (strikeHoveredDoorUnderground)
+            _tryAttackHoveredDoor(damage);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when all preconditions for starting a swing are satisfied.
+    /// Outputs the active character. Spawns "Weapon broken!" feedback and returns <c>false</c>
+    /// if the held weapon is not usable for melee.
+    /// </summary>
+    private bool CanBeginSwing(out Character character)
+    {
+        character = null!;
+
+        if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
+            return false;
+        if (_attack.AttackRunner is not null)
+            return false;
+        if (_attack.RecoveryRemaining > 0f)
+            return false;
+
+        var c = _characterService.GetCurrentCharacter();
+        if (c is null || !c.IsActive)
+            return false;
+
+        if (c.MainHandItemId is { } weaponId)
+        {
+            var weapon = _characterService.GetItem(weaponId);
+            if (weapon is not null && !WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
+            {
+                _floatingTextMgr.Spawn("Weapon broken!",
+                    new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
+                return false;
+            }
+        }
+
+        character = c;
+        return true;
+    }
+
+    /// <summary>
+    /// Creates the attack motion runner, seeds its first tick, and activates visual and audio feedback.
+    /// </summary>
+    private void LaunchSwing(AttackId attackId, float swingDuration, in PlayerContext swingCtx)
+    {
         _attack.AttackRunner = new AttackMotionRunner(
             AttackMotionScripts.Get(attackId),
             swingDuration,
@@ -663,15 +698,6 @@ internal sealed class DungeonMeleeCombatController
         _attack.SwingAnim.Activate(swingDuration, attackId);
         PlayerLimbRenderer?.PlaySwing(attackId);
         _soundService?.Play(GameSoundId.PlayerSwing);
-
-        if (attackWallTile)
-            AttackWallTile((float)damage);
-
-        TryPlayerAttackCorpseCore(damage, swingCtx);
-        if (strikeHoveredDoorUnderground)
-            _tryAttackHoveredDoor(damage);
-
-        return true;
     }
 
     private void AttackWallTile(float damage)

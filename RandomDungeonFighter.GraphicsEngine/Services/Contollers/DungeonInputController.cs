@@ -47,6 +47,7 @@ internal sealed class DungeonInputController
 
     /// <summary>Set after OnStart once the limb renderer is available.</summary>
     internal CreatureLimbRenderer? PlayerLimbRenderer { get; set; }
+    internal MiningSwingHandler? MiningHandler { get; set; }
 
     // ── Constructor ──────────────────────────────────────────────────────────
     internal DungeonInputController(
@@ -126,6 +127,8 @@ internal sealed class DungeonInputController
             _renderState.ShowTileCoords = !_renderState.ShowTileCoords;
         if (_input.WasPressed(InputAction.ToggleCollisionDiagnostics))
             _renderState.ShowCollisionDiagnostics = !_renderState.ShowCollisionDiagnostics;
+        if (_input.WasPressed(InputAction.ToggleMiningRaycastDebug) && MiningHandler is not null)
+            MiningHandler.SetRaycastDebugEnabled(!MiningHandler.ShowRaycastDebug);
         if (_input.WasPressed(InputAction.ToggleLimbInspectorPanel))
             _renderState.ShowLimbInspectorPanelUi = !_renderState.ShowLimbInspectorPanelUi;
 
