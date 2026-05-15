@@ -18,6 +18,49 @@ public enum VoxelErosionSide : byte
 }
 
 /// <summary>
+/// Selection strategy for generating erosion deltas.
+/// </summary>
+public enum ErosionOperationMode : byte
+{
+    FrontierOnly = 0,
+    FrontierBiased = 1,
+    InteriorAllowed = 2,
+    InstantDestroy = 3
+}
+
+/// <summary>
+/// Logical face used by erosion operations.
+/// </summary>
+public enum ErosionFace : byte
+{
+    Horizontal8 = 0,
+    Top = 1,
+    Bottom = 2
+}
+
+/// <summary>
+/// Immutable request that describes one erosion operation.
+/// </summary>
+public readonly record struct ErosionOperationRequest(
+    long AbsX,
+    long AbsY,
+    long AbsZ,
+    double RemovedVolume,
+    ErosionFace Face = ErosionFace.Horizontal8,
+    ErosionOperationMode Mode = ErosionOperationMode.FrontierBiased,
+    int MaxStamps = 16,
+    bool Reverse = false,
+    float? DirectionX = null,
+    float? DirectionY = null);
+
+/// <summary>
+/// Result metadata from applying a packed erosion delta.
+/// </summary>
+public readonly record struct ErosionMaskMutationResult(
+    bool Changed,
+    int DeltaPixels);
+
+/// <summary>
 /// Packed exact erosion mask for a single voxel.
 /// One bit per pixel (1 = removed/transparent, 0 = solid).
 /// </summary>

@@ -33,16 +33,16 @@ namespace RandomDungeonFighter.CoreGameEngine.World.Regions;
 /// </summary>
 public sealed class CelestialBodyState
 {
-    /// <summary>Subtractive geometry — which voxels have been carved/opened.</summary>
+    /// <summary>Subtractive geometry â€” which voxels have been carved/opened.</summary>
     public VoxelGeometryState Geometry { get; } = new();
 
-    /// <summary>Additive structures — rooms, corridors, doors, junctions, placed content.</summary>
+    /// <summary>Additive structures â€” rooms, corridors, doors, junctions, placed content.</summary>
     public VoxelStructureState Structures { get; } = new();
 
-    /// <summary>Per-voxel annotations — directions, markers, structure IDs.</summary>
+    /// <summary>Per-voxel annotations â€” directions, markers, structure IDs.</summary>
     public VoxelMetadataState Metadata { get; } = new();
 
-    /// <summary>Interactive door state manager � owns all door instances and their runtime state.</summary>
+    /// <summary>Interactive door state manager — owns all door instances and their runtime state.</summary>
     public DoorManager Doors { get; } = new();
 
     /// <summary>
@@ -94,9 +94,9 @@ public sealed class CelestialBodyState
     /// </summary>
     public List<ItemInstance> GeneratedKeys { get; } = [];
 
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Geometry delegates
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => Geometry.DugCount;
@@ -134,9 +134,9 @@ public sealed class CelestialBodyState
     /// </summary>
     public (long X, long Y)? FindFirstStairsAtZ(long absZ) => Geometry.FindFirstStairsAtZ(absZ);
 
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Structure delegates (cross-state: also marks dug in geometry)
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Returns true if the voxel is a room tile.</summary>
     public bool IsRoom(long x, long y, long z) => Structures.IsRoom(x, y, z);
@@ -215,9 +215,9 @@ public sealed class CelestialBodyState
     public (long X, long Y, long Z)? GetDungeonEntrance(int dungeonIndex)
         => Structures.GetDungeonEntrance(dungeonIndex);
 
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Per-voxel material ID delegates
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Returns the material ID for the voxel, or <c>default</c> if none is assigned (use body default).</summary>
     public DefinitionId GetMaterialId(long x, long y, long z)
@@ -235,9 +235,9 @@ public sealed class CelestialBodyState
     public bool HasMaterialId(long x, long y, long z)
         => Structures.HasMaterialId(x, y, z);
 
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Metadata delegates
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Returns the stored direction (CardinalDirection ordinal) for the voxel, or 255 if none.</summary>
     public byte GetDirection(long x, long y, long z) => Metadata.GetDirection(x, y, z);
@@ -257,9 +257,9 @@ public sealed class CelestialBodyState
     /// <summary>Sets the structure ID for the voxel.</summary>
     public void SetStructureId(long x, long y, long z, int structureId) => Metadata.SetStructureId(x, y, z, structureId);
 
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Surface delegates
-    // ──────────────────────────────────────────────────────────────
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>Returns true if the surface grid cell has been dug.</summary>
     public bool IsSurfaceDug(long gridPhi, long gridTheta) => Geometry.IsSurfaceDug(gridPhi, gridTheta);
@@ -283,8 +283,12 @@ public sealed class CelestialBodyState
         => Geometry.SurfaceEntryPositions;
 
     /// <summary>Applies an exact packed erosion stamp mask for a voxel.</summary>
-    public void ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
+    public ErosionMaskMutationResult ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
         => Geometry.ApplyErosionMask(x, y, z, width, height, stampBits);
+
+    /// <summary>Applies reverse packed erosion mask restoration for a voxel.</summary>
+    public ErosionMaskMutationResult RestoreErosionMask(long x, long y, long z, int width, int height, byte[] restoreBits)
+        => Geometry.RestoreErosionMask(x, y, z, width, height, restoreBits);
 
     /// <summary>Returns true when erosion metadata exists for a voxel.</summary>
     public bool TryGetErosionState(long x, long y, long z, out VoxelErosionState state)

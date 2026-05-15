@@ -12,7 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Adapters;
 namespace RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 /// <summary>
-/// Subtractive geometry state for a celestial body — tracks which voxels have been
+/// Subtractive geometry state for a celestial body â€” tracks which voxels have been
 /// carved out of the default solid sphere. Coordinates are absolute tile positions.
 /// </summary>
 public sealed class VoxelGeometryState
@@ -115,10 +115,10 @@ public sealed class VoxelGeometryState
     /// <summary>
     /// Applies a packed one-bit-per-pixel erosion stamp to a voxel mask.
     /// </summary>
-    public void ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
+    public ErosionMaskMutationResult ApplyErosionMask(long x, long y, long z, int width, int height, byte[] stampBits)
     {
         if (IsDug(x, y, z))
-            return;
+            return new ErosionMaskMutationResult(false, 0);
 
         var requiredBytes = VoxelErosionState.PackedByteCount(width, height);
         if (stampBits.Length != requiredBytes)
@@ -155,10 +155,58 @@ public sealed class VoxelGeometryState
         }
 
         if (!changed)
-            return;
+            return new ErosionMaskMutationResult(false, 0);
 
         state.RemovedPixelCount += removedAdded;
         state.Revision++;
+        return new ErosionMaskMutationResult(true, removedAdded);
+    }
+
+    /// <summary>
+    /// Applies a reverse packed mask (restoration) to a voxel erosion state.
+    /// Bits set in <paramref name="restoreBits"/> are restored to solid.
+    /// </summary>
+    public ErosionMaskMutationResult RestoreErosionMask(long x, long y, long z, int width, int height, byte[] restoreBits)
+    {
+        if (IsDug(x, y, z))
+            return new ErosionMaskMutationResult(false, 0);
+
+        var requiredBytes = VoxelErosionState.PackedByteCount(width, height);
+        if (restoreBits.Length != requiredBytes)
+            throw new InvalidOperationException($"Erosion restore mask size mismatch: expected {requiredBytes} bytes, got {restoreBits.Length}.");
+
+        var key = (x, y, z);
+        if (!_erosionByVoxel.TryGetValue(key, out var state))
+            return new ErosionMaskMutationResult(false, 0);
+
+        if (state.Width != width || state.Height != height || state.MaskBits.Length != requiredBytes)
+            throw new InvalidOperationException(
+                $"Erosion mask dimensions changed for voxel ({x},{y},{z}): existing {state.Width}x{state.Height}, incoming {width}x{height}.");
+
+        var changed = false;
+        var restoredPixels = 0;
+        for (var i = 0; i < requiredBytes; i++)
+        {
+            var before = state.MaskBits[i];
+            var after = (byte)(before & ~restoreBits[i]);
+            if (after == before)
+                continue;
+
+            changed = true;
+            state.MaskBits[i] = after;
+            restoredPixels += CountSetBits((byte)(before & ~after));
+        }
+
+        if (!changed)
+            return new ErosionMaskMutationResult(false, 0);
+
+        state.RemovedPixelCount = Math.Max(0, state.RemovedPixelCount - restoredPixels);
+        if (state.RemovedPixelCount == 0)
+            _erosionByVoxel.Remove(key);
+        else
+            state.Revision++;
+
+        return new ErosionMaskMutationResult(true, restoredPixels);
     }
 
     /// <summary>
@@ -196,7 +244,7 @@ public sealed class VoxelGeometryState
         }
     }
 
-    // ── Serialization accessors ──
+    // â”€â”€ Serialization accessors â”€â”€
 
     /// <summary>All shaft voxel positions (read-only, for serialization).</summary>
     public IReadOnlyCollection<(long X, long Y, long Z)> ShaftPositions => _shaftVoxels;

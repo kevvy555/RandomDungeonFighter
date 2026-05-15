@@ -28,7 +28,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 /// </summary>
 internal sealed class MiningSwingHandler
 {
-    // ── Services (read-only references) ─────────────────────────────────────
+    // â”€â”€ Services (read-only references) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly MiningYieldService? _miningYield;
     private readonly MiningDamageService? _combatDamage;
     private readonly IMiningSwingOrchestrator? _combatOrchestrator;
@@ -37,22 +37,22 @@ internal sealed class MiningSwingHandler
     private readonly GameSessionController _sessionController;
     private readonly FloatingTextManager _floatingTextMgr;
 
-    // ── Mutable scene state ─────────────────────────────────────────────────
+    // â”€â”€ Mutable scene state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly SwingAnimState _swingAnim;
     private readonly List<DroppedPart> _droppedParts;
 
-    // ── Local mutable state ─────────────────────────────────────────────────
+    // â”€â”€ Local mutable state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     public float DigCooldown;
     public float CurrentDigInterval = 0.15f;
     public float NoWeaponMessageCooldown;
 
-    // ── Callbacks into scene ────────────────────────────────────────────────
+    // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
     private readonly Action? _onMiningLimbSwingVisual;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
-    // ── Rendering helpers ────────────────────────────────────────────────────
+    // â”€â”€ Rendering helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private ItemRenderer? _itemRenderer;
 
     public MiningSwingHandler(
@@ -85,7 +85,7 @@ internal sealed class MiningSwingHandler
         _invalidateWeaponCache = invalidateWeaponCache;
     }
 
-    // ── Public entry points ──────────────────────────────────────────────────
+    // â”€â”€ Public entry points â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /// <summary>
     /// Shared dig/swing logic for both underground and surface modes.
@@ -151,43 +151,68 @@ internal sealed class MiningSwingHandler
         return (r.Damage, r.HasWeapon);
     }
 
-    // ── Private helpers ──────────────────────────────────────────────────────
+    // â”€â”€ Private helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private void HandleMineResult(MineVoxelResult result, int tileX, int tileY)
     {
         if (!result.Success) return;
 
-        var tileSize = _sessionController.Session.Config.SegmentSizeTiles; // not pixel size — use cameraPx indirectly
+        var tileSize = _sessionController.Session.Config.SegmentSizeTiles; // not pixel size â€” use cameraPx indirectly
         // floating text position is computed relative to canvas; pass raw tile coords
         // (the scene's _tileSize and _cameraPx are not available here; use screen-centre fallback)
         var hpText = result.VoxelBroken ? "0" : $"{result.RemainingHp:F0}";
         _floatingTextMgr.Spawn(hpText,
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
-        // Every hit removes volume and yields material (dimension-based mining)
-        RecordErosionProgress(result);
-
-        if (result.RemovedVolume > 0)
-            DepositMinedMaterial(result);
-    }
-
-    private void RecordErosionProgress(MineVoxelResult result)
-    {
-        if (result.RemovedVolume <= 0 || result.VoxelBroken)
-            return;
-
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
         var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
+
+        // Every hit removes volume and yields material (dimension-based mining)
+        var operationSide = RecordErosionProgress(result, playerAbsX, playerAbsY);
+
+        if (result.RemovedVolume > 0)
+            DepositMinedMaterial(result, operationSide);
+    }
+
+    private VoxelErosionSide RecordErosionProgress(MineVoxelResult result, float playerAbsX, float playerAbsY)
+    {
         var side = ResolveErosionSide(playerAbsX, playerAbsY, result.AbsX, result.AbsY);
-        var stampBits = BuildErosionStampMask(result, side);
+        if (result.RemovedVolume <= 0 || result.VoxelBroken)
+            return side;
+
+        var centerX = result.AbsX + 0.5f;
+        var centerY = result.AbsY + 0.5f;
+        var request = new ErosionOperationRequest(
+            AbsX: result.AbsX,
+            AbsY: result.AbsY,
+            AbsZ: result.AbsZ,
+            RemovedVolume: result.RemovedVolume,
+            Face: ErosionFace.Horizontal8,
+            Mode: ErosionOperationMode.FrontierBiased,
+            MaxStamps: 16,
+            Reverse: false,
+            DirectionX: playerAbsX - centerX,
+            DirectionY: playerAbsY - centerY);
+
+        _sessionController.TryGetVoxelErosionState(result.AbsX, result.AbsY, result.AbsZ, out var existing);
+        var built = ErosionMaskOperationBuilder.BuildMask(
+            request,
+            existing,
+            GameSessionController.ErosionMaskResolutionPixels,
+            GameSessionController.GetChunkEmissionQuantumVolumeForMiningVisuals(),
+            _erosionStampMasks,
+            ErosionStampMaskSize,
+            _erosionStampRng);
+
         _sessionController.ApplyVoxelErosionMask(
             result.AbsX, result.AbsY, result.AbsZ,
             GameSessionController.ErosionMaskResolutionPixels,
             GameSessionController.ErosionMaskResolutionPixels,
-            stampBits);
+            built.MaskBits);
+        return built.PrimarySide;
     }
 
     internal static VoxelErosionSide ResolveErosionSide(float playerAbsX, float playerAbsY, long voxelAbsX, long voxelAbsY)
@@ -196,23 +221,7 @@ internal sealed class MiningSwingHandler
         var centerY = voxelAbsY + 0.5f;
         var dx = playerAbsX - centerX;
         var dy = playerAbsY - centerY;
-        var absDx = Math.Abs(dx);
-        var absDy = Math.Abs(dy);
-        if (absDx < 1e-5f && absDy < 1e-5f)
-            return VoxelErosionSide.South;
-
-        // 8-way split using tangent boundaries at 22.5° and 67.5°.
-        const float tan22_5 = 0.41421356f;
-        const float tan67_5 = 2.41421356f;
-        if (absDy <= absDx * tan22_5)
-            return dx >= 0 ? VoxelErosionSide.East : VoxelErosionSide.West;
-        if (absDy >= absDx * tan67_5)
-            return dy >= 0 ? VoxelErosionSide.South : VoxelErosionSide.North;
-
-        if (dx >= 0 && dy < 0) return VoxelErosionSide.NorthEast;
-        if (dx >= 0 && dy >= 0) return VoxelErosionSide.SouthEast;
-        if (dx < 0 && dy >= 0) return VoxelErosionSide.SouthWest;
-        return VoxelErosionSide.NorthWest;
+        return ResolveErosionSideFromVector(dx, dy);
     }
 
     private const int ErosionStampMaskSize = 48;
@@ -221,114 +230,294 @@ internal sealed class MiningSwingHandler
         ProceduralSplatMaskFactory.BuildAlphaMasks(ErosionStampMaskSize, ErosionStampVariants);
     private static readonly System.Random _erosionStampRng = new();
 
-    private byte[] BuildErosionStampMask(MineVoxelResult result, VoxelErosionSide side)
+    internal static VoxelErosionSide ResolveErosionSideFromVector(float dx, float dy)
     {
-        var maskSize = GameSessionController.ErosionMaskResolutionPixels;
-        var packedSize = VoxelErosionState.PackedByteCount(maskSize, maskSize);
-        var stampBits = new byte[packedSize];
-        var quantum = GameSessionController.GetChunkEmissionQuantumVolumeForMiningVisuals();
-        var stampCount = Math.Max(1, (int)Math.Round(result.RemovedVolume / Math.Max(quantum, 1e-12)));
-        stampCount = Math.Min(stampCount, 16);
+        var absDx = Math.Abs(dx);
+        var absDy = Math.Abs(dy);
+        if (absDx < 1e-5f && absDy < 1e-5f)
+            return VoxelErosionSide.South;
 
-        var perStampVolume = result.RemovedVolume / stampCount;
-        var sideMetres = Math.Cbrt(Math.Max(0.0, perStampVolume));
-        var tileFraction = sideMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
-        var stampDiameter = Math.Max(2, (int)Math.Round(maskSize * tileFraction));
-        stampDiameter = Math.Min(stampDiameter, maskSize);
+        const float tan22_5 = 0.41421356f;
+        const float tan67_5 = 2.41421356f;
+        if (absDy <= absDx * tan22_5)
+            return dx >= 0 ? VoxelErosionSide.East : VoxelErosionSide.West;
+        if (absDy >= absDx * tan67_5)
+            return dy >= 0 ? VoxelErosionSide.South : VoxelErosionSide.North;
+        if (dx >= 0 && dy < 0) return VoxelErosionSide.NorthEast;
+        if (dx >= 0 && dy >= 0) return VoxelErosionSide.SouthEast;
+        if (dx < 0 && dy >= 0) return VoxelErosionSide.SouthWest;
+        return VoxelErosionSide.NorthWest;
+    }
 
-        var fillRatio = 0.0f;
-        if (_sessionController.TryGetVoxelErosionState(result.AbsX, result.AbsY, result.AbsZ, out var existing)
-            && existing.Width > 0 && existing.Height > 0)
+    private readonly record struct ErosionMaskBuildResult(
+        byte[] MaskBits,
+        VoxelErosionSide PrimarySide);
+
+    private static class ErosionMaskOperationBuilder
+    {
+        public static ErosionMaskBuildResult BuildMask(
+            ErosionOperationRequest request,
+            VoxelErosionState? existing,
+            int maskSize,
+            double quantum,
+            byte[][] stampMasks,
+            int stampMaskSize,
+            System.Random rng)
         {
-            var total = existing.Width * existing.Height;
-            if (total > 0)
-                fillRatio = (float)Math.Clamp((double)existing.RemovedPixelCount / total, 0.0, 1.0);
+            var side = ResolveSideForRequest(request);
+            var packedSize = VoxelErosionState.PackedByteCount(maskSize, maskSize);
+            var deltaBits = new byte[packedSize];
+            if (request.RemovedVolume <= 0.0)
+                return new ErosionMaskBuildResult(deltaBits, side);
+
+            var filled = BuildFilledMap(maskSize, existing);
+            var stampCount = Math.Max(1, (int)Math.Round(request.RemovedVolume / Math.Max(quantum, 1e-12)));
+            stampCount = Math.Min(stampCount, Math.Max(1, request.MaxStamps));
+            var perStampVolume = request.RemovedVolume / stampCount;
+            var sideMetres = Math.Cbrt(Math.Max(0.0, perStampVolume));
+            var tileFraction = sideMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
+            var stampDiameter = Math.Clamp((int)Math.Round(maskSize * tileFraction), 2, maskSize);
+
+            if (request.Mode == ErosionOperationMode.InstantDestroy)
+            {
+                for (var y = 0; y < maskSize; y++)
+                for (var x = 0; x < maskSize; x++)
+                {
+                    if (!filled[y * maskSize + x])
+                        VoxelErosionState.SetRemoved(deltaBits, maskSize, x, y);
+                }
+
+                return new ErosionMaskBuildResult(deltaBits, side);
+            }
+
+            for (var i = 0; i < stampCount; i++)
+            {
+                var center = PickStampCenter(maskSize, filled, request.Mode, side, rng);
+                if (center.X < 0)
+                    break;
+
+                var variant = rng.Next(stampMasks.Length);
+                BlitStampIntoDeltaMask(
+                    deltaBits,
+                    filled,
+                    maskSize,
+                    stampMasks[variant],
+                    stampMaskSize,
+                    center.X,
+                    center.Y,
+                    stampDiameter,
+                    request.Reverse);
+            }
+
+            return new ErosionMaskBuildResult(deltaBits, side);
         }
 
-        var sideDepth = Math.Max(1, (int)Math.Round(maskSize * (0.18f + fillRatio * 0.62f)));
-        sideDepth = Math.Min(sideDepth, maskSize);
+        private static VoxelErosionSide ResolveSideForRequest(ErosionOperationRequest request)
+            => request.DirectionX.HasValue && request.DirectionY.HasValue
+                ? ResolveErosionSideFromVector(request.DirectionX.Value, request.DirectionY.Value)
+                : VoxelErosionSide.South;
 
-        for (var i = 0; i < stampCount; i++)
+        private static bool[] BuildFilledMap(int size, VoxelErosionState? existing)
         {
-            var variant = _erosionStampRng.Next(ErosionStampVariants);
-            var cx = 0;
-            var cy = 0;
-            switch (side)
+            var filled = new bool[size * size];
+            if (existing is null || existing.Width <= 0 || existing.Height <= 0 || existing.MaskBits.Length == 0)
+                return filled;
+
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
             {
-                case VoxelErosionSide.North:
-                    cx = _erosionStampRng.Next(maskSize);
-                    cy = _erosionStampRng.Next(sideDepth);
+                var mx = x * existing.Width / size;
+                var my = y * existing.Height / size;
+                filled[y * size + x] = VoxelErosionState.IsRemoved(existing.MaskBits, existing.Width, mx, my);
+            }
+
+            return filled;
+        }
+
+        private static Point PickStampCenter(int size, bool[] filled, ErosionOperationMode mode, VoxelErosionSide side, System.Random rng)
+        {
+            var frontier = new List<Point>(size);
+            var fallbackSideBand = new List<Point>(size);
+            var all = new List<Point>(size * size);
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                if (filled[y * size + x])
+                    continue;
+
+                all.Add(new Point(x, y));
+                if (IsInSideBand(x, y, size, side, Math.Max(1, size / 5)))
+                    fallbackSideBand.Add(new Point(x, y));
+                if (IsFrontierSolid(x, y, size, filled))
+                    frontier.Add(new Point(x, y));
+            }
+
+            List<Point> pool;
+            switch (mode)
+            {
+                case ErosionOperationMode.InteriorAllowed:
+                    pool = all;
                     break;
-                case VoxelErosionSide.NorthEast:
-                    cx = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    cy = _erosionStampRng.Next(sideDepth);
+                case ErosionOperationMode.FrontierOnly:
+                    pool = frontier.Count > 0 ? frontier : fallbackSideBand;
                     break;
-                case VoxelErosionSide.East:
-                    cx = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    cy = _erosionStampRng.Next(maskSize);
-                    break;
-                case VoxelErosionSide.SouthEast:
-                    cx = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    cy = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    break;
-                case VoxelErosionSide.South:
-                    cx = _erosionStampRng.Next(maskSize);
-                    cy = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    break;
-                case VoxelErosionSide.SouthWest:
-                    cx = _erosionStampRng.Next(sideDepth);
-                    cy = maskSize - 1 - _erosionStampRng.Next(sideDepth);
-                    break;
-                case VoxelErosionSide.West:
-                    cx = _erosionStampRng.Next(sideDepth);
-                    cy = _erosionStampRng.Next(maskSize);
-                    break;
-                case VoxelErosionSide.NorthWest:
-                    cx = _erosionStampRng.Next(sideDepth);
-                    cy = _erosionStampRng.Next(sideDepth);
+                default:
+                    pool = frontier.Count > 0 ? frontier : fallbackSideBand;
                     break;
             }
 
-            BlitStampIntoPackedMask(stampBits, maskSize, _erosionStampMasks[variant], ErosionStampMaskSize, cx, cy, stampDiameter);
+            if (pool.Count == 0)
+                return new Point(-1, -1);
+
+            if (mode == ErosionOperationMode.FrontierBiased)
+            {
+                var normal = GetSideUnitVector(side);
+                var center = size * 0.5f;
+                var weights = new float[pool.Count];
+                var totalWeight = 0f;
+                for (var i = 0; i < pool.Count; i++)
+                {
+                    var p = pool[i];
+                    var vx = p.X + 0.5f - center;
+                    var vy = p.Y + 0.5f - center;
+                    var dot = vx * normal.X + vy * normal.Y;
+                    var normalized = dot / Math.Max(1f, center);
+                    var w = Math.Clamp(1.0f + normalized, 0.2f, 2.4f);
+                    weights[i] = w;
+                    totalWeight += w;
+                }
+
+                if (totalWeight <= 1e-6f)
+                    return pool[rng.Next(pool.Count)];
+
+                var roll = (float)rng.NextDouble() * totalWeight;
+                for (var i = 0; i < pool.Count; i++)
+                {
+                    roll -= weights[i];
+                    if (roll <= 0f)
+                        return pool[i];
+                }
+
+                return pool[^1];
+            }
+
+            return pool[rng.Next(pool.Count)];
         }
 
-        return stampBits;
+        private static bool IsInSideBand(int x, int y, int size, VoxelErosionSide side, int depth)
+        {
+            var eastMinX = size - depth;
+            var westMaxX = depth - 1;
+            var southMinY = size - depth;
+            var northMaxY = depth - 1;
+            return side switch
+            {
+                VoxelErosionSide.North => y <= northMaxY,
+                VoxelErosionSide.NorthEast => x >= eastMinX && y <= northMaxY,
+                VoxelErosionSide.East => x >= eastMinX,
+                VoxelErosionSide.SouthEast => x >= eastMinX && y >= southMinY,
+                VoxelErosionSide.South => y >= southMinY,
+                VoxelErosionSide.SouthWest => x <= westMaxX && y >= southMinY,
+                VoxelErosionSide.West => x <= westMaxX,
+                VoxelErosionSide.NorthWest => x <= westMaxX && y <= northMaxY,
+                _ => false
+            };
+        }
+
+        private static bool IsFrontierSolid(int x, int y, int size, bool[] filled)
+        {
+            if (filled[y * size + x])
+                return false;
+
+            for (var oy = -1; oy <= 1; oy++)
+            for (var ox = -1; ox <= 1; ox++)
+            {
+                if (ox == 0 && oy == 0)
+                    continue;
+
+                var nx = x + ox;
+                var ny = y + oy;
+                if (nx < 0 || ny < 0 || nx >= size || ny >= size)
+                    return true;
+                if (filled[ny * size + nx])
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static void BlitStampIntoDeltaMask(
+            byte[] deltaBits,
+            bool[] filled,
+            int destSize,
+            byte[] stampAlpha,
+            int stampSize,
+            int centerX,
+            int centerY,
+            int targetDiameter,
+            bool reverse)
+        {
+            var targetSize = Math.Max(1, targetDiameter);
+            var half = targetSize / 2;
+            var startX = centerX - half;
+            var startY = centerY - half;
+            for (var y = 0; y < targetSize; y++)
+            for (var x = 0; x < targetSize; x++)
+            {
+                var dx = startX + x;
+                var dy = startY + y;
+                if (dx < 0 || dy < 0 || dx >= destSize || dy >= destSize)
+                    continue;
+
+                var sx = x * stampSize / targetSize;
+                var sy = y * stampSize / targetSize;
+                if (stampAlpha[sy * stampSize + sx] == 0)
+                    continue;
+
+                var idx = dy * destSize + dx;
+                if (!reverse)
+                {
+                    if (filled[idx])
+                        continue;
+                    if (VoxelErosionState.SetRemoved(deltaBits, destSize, dx, dy))
+                        filled[idx] = true;
+                }
+                else
+                {
+                    if (!filled[idx])
+                        continue;
+                    if (VoxelErosionState.SetRemoved(deltaBits, destSize, dx, dy))
+                        filled[idx] = false;
+                }
+            }
+        }
     }
 
-    private static void BlitStampIntoPackedMask(
-        byte[] destBits,
-        int destSize,
-        byte[] stampAlpha,
-        int stampSize,
-        int centerX,
-        int centerY,
-        int targetDiameter)
+    internal static byte[] BuildErosionDeltaForTest(
+        ErosionOperationRequest request,
+        VoxelErosionState? existing,
+        int maskSize,
+        double quantum,
+        int randomSeed = 123,
+        byte[][]? stampMasks = null,
+        int? stampMaskSize = null)
     {
-        var targetSize = Math.Max(1, targetDiameter);
-        var half = targetSize / 2;
-        var startX = centerX - half;
-        var startY = centerY - half;
-
-        for (var y = 0; y < targetSize; y++)
-        for (var x = 0; x < targetSize; x++)
-        {
-            var dx = startX + x;
-            var dy = startY + y;
-            if (dx < 0 || dy < 0 || dx >= destSize || dy >= destSize)
-                continue;
-
-            var sx = x * stampSize / targetSize;
-            var sy = y * stampSize / targetSize;
-            if (stampAlpha[sy * stampSize + sx] == 0)
-                continue;
-
-            VoxelErosionState.SetRemoved(destBits, destSize, dx, dy);
-        }
+        var rng = new System.Random(randomSeed);
+        var masks = stampMasks ?? ProceduralSplatMaskFactory.BuildAlphaMasks(ErosionStampMaskSize, ErosionStampVariants);
+        var maskSizePx = stampMaskSize ?? ErosionStampMaskSize;
+        return ErosionMaskOperationBuilder.BuildMask(
+            request,
+            existing,
+            maskSize,
+            quantum,
+            masks,
+            maskSizePx,
+            rng).MaskBits;
     }
 
     private static readonly System.Random _depositRng = new();
 
-    private void DepositMinedMaterial(MineVoxelResult result)
+    private void DepositMinedMaterial(MineVoxelResult result, VoxelErosionSide side)
     {
         if (_miningYield is null) return;
         var chunk = _miningYield.CreateChunkYield(result);
@@ -351,7 +540,8 @@ internal sealed class MiningSwingHandler
             playerAbsX,
             playerAbsY,
             result.AbsX,
-            result.AbsY);
+            result.AbsY,
+            side);
         chunk.X = chunkWorldPos.X;
         chunk.Y = chunkWorldPos.Y;
         chunk.Z = (float)result.AbsZ;
@@ -364,9 +554,10 @@ internal sealed class MiningSwingHandler
         float playerAbsX,
         float playerAbsY,
         long voxelAbsX,
-        long voxelAbsY)
+        long voxelAbsY,
+        VoxelErosionSide? preferredSide = null)
     {
-        var side = ResolveErosionSide(playerAbsX, playerAbsY, voxelAbsX, voxelAbsY);
+        var side = preferredSide ?? ResolveErosionSide(playerAbsX, playerAbsY, voxelAbsX, voxelAbsY);
         var normal = GetSideUnitVector(side);
         var tangent = new Vector2(-normal.Y, normal.X);
         var tileCenter = new Vector2(voxelAbsX + 0.5f, voxelAbsY + 0.5f);
@@ -654,7 +845,7 @@ internal sealed class MiningSwingHandler
         }
     }
 
-    // ── Private context struct ───────────────────────────────────────────────
+    // â”€â”€ Private context struct â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private readonly struct SwingContext
     {

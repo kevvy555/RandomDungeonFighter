@@ -31,7 +31,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 /// and add it to the player's inventory.
 /// <see cref="VoxelBroken"/> indicates whether the voxel was fully destroyed this hit.
 /// <see cref="RemainingHp"/> is the HP left on the voxel (0 when broken).
-/// <see cref="RemovedVolume"/> is the volume (m³) removed this hit, used to size the resource chunk.
+/// <see cref="RemovedVolume"/> is the volume (mÂ³) removed this hit, used to size the resource chunk.
 /// </summary>
 public readonly record struct MineVoxelResult(
     bool Success,
@@ -118,16 +118,31 @@ public sealed class GameSessionController
     /// <summary>
     /// Applies a packed erosion stamp mask to the voxel erosion state.
     /// </summary>
-    public void ApplyVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] stampBits)
+    public ErosionMaskMutationResult ApplyVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] stampBits)
     {
         if (stampBits.Length == 0)
-            return;
+            return new ErosionMaskMutationResult(false, 0);
 
         var digState = CurrentDigState;
         if (digState is null || digState.IsDug(absX, absY, absZ))
-            return;
+            return new ErosionMaskMutationResult(false, 0);
 
-        digState.ApplyErosionMask(absX, absY, absZ, width, height, stampBits);
+        return digState.ApplyErosionMask(absX, absY, absZ, width, height, stampBits);
+    }
+
+    /// <summary>
+    /// Applies a reverse packed erosion mask (restoration) to a voxel.
+    /// </summary>
+    public ErosionMaskMutationResult RestoreVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] restoreBits)
+    {
+        if (restoreBits.Length == 0)
+            return new ErosionMaskMutationResult(false, 0);
+
+        var digState = CurrentDigState;
+        if (digState is null || digState.IsDug(absX, absY, absZ))
+            return new ErosionMaskMutationResult(false, 0);
+
+        return digState.RestoreErosionMask(absX, absY, absZ, width, height, restoreBits);
     }
 
     /// <summary>
