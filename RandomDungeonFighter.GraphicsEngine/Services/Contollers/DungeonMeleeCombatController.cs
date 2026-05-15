@@ -62,7 +62,7 @@ internal sealed class DungeonMeleeCombatController
     private readonly Func<SegmentWorld> _getWorld;
     private readonly Func<double, bool> _tryAttackHoveredDoor;
 
-    private const float PlayerMeleeBaseRecoverySeconds = 0.35f;
+    internal const float PlayerMeleeBaseRecoverySeconds = 0.35f;
 
     internal DungeonMeleeCombatController(
         CharacterService characterService,
@@ -213,9 +213,9 @@ internal sealed class DungeonMeleeCombatController
         _attack.SelectedSwing = PlayerSwingCatalog.GetNext(_attack.SelectedSwing);
     }
 
-    internal void TryBeginPlayerCombatSwing(bool applyLegacyTileAttack, bool underground)
+    internal void TryBeginPlayerCombatSwing(bool attackWallTile, bool underground)
     {
-        TryBeginCombatSwingCore(applyLegacyTileAttack, strikeHoveredDoorUnderground: underground);
+        TryBeginCombatSwingCore(attackWallTile, strikeHoveredDoorUnderground: underground);
     }
 
     /// <summary>Limb-only feedback after a successful mining orchestrator swing (no combat motion runner).</summary>
@@ -612,7 +612,7 @@ internal sealed class DungeonMeleeCombatController
     /// <summary>
     /// Starts a combat swing (motion runner + presentation). Returns <c>false</c> if mining mode, busy, or stamina blocked.
     /// </summary>
-    private bool TryBeginCombatSwingCore(bool applyLegacyTileAttack, bool strikeHoveredDoorUnderground)
+    private bool TryBeginCombatSwingCore(bool attackWallTile, bool strikeHoveredDoorUnderground)
     {
         if (!PlayerSwingCatalog.IsCombatKind(_attack.SelectedSwing))
             return false;
@@ -621,13 +621,13 @@ internal sealed class DungeonMeleeCombatController
         if (_attack.RecoveryRemaining > 0f)
             return false;
 
-        var characterPre = _characterService.GetCurrentCharacter();
-        if (characterPre is null || !characterPre.IsActive)
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || !character.IsActive)
             return false;
-        if (characterPre.MainHandItemId is { } preWid)
+        if (character.MainHandItemId is { } weaponId)
         {
-            var preWeapon = _characterService.GetItem(preWid);
-            if (preWeapon is not null && !WeaponMeleeUsability.IsWeaponUsableForMelee(preWeapon))
+            var weapon = _characterService.GetItem(weaponId);
+            if (weapon is not null && !WeaponMeleeUsability.IsWeaponUsableForMelee(weapon))
             {
                 _floatingTextMgr.Spawn("Weapon broken!",
                     new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
@@ -642,44 +642,43 @@ internal sealed class DungeonMeleeCombatController
                 new Vector2(Screen.Width * 0.5f, Screen.Height * 0.42f), lifetime: 1.0f, driftLeft: false);
         }
 
-        var character = _characterService.GetCurrentCharacter();
-        var damage = (float)((character?.BaseDamage ?? 10f) * _sessionController.GetMeleeDamageMultiplier());
-        var atkSpd = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
-        _attack.RecoveryRemaining = PlayerMeleeBaseRecoverySeconds / MathF.Max(atkSpd, 0.1f);
-
-        _soundService?.Play(GameSoundId.PlayerSwing);
-
-        if (applyLegacyTileAttack)
-        {
-            if (_rendering.HoverTile is { } target)
-                _sessionController.TryAttackAt(target.X, target.Y, damage);
-            else
-                _sessionController.TryAttack(damage);
-        }
+        var damage = character.BaseDamage * _sessionController.GetMeleeDamageMultiplier();
+        var clampedAtkSpd = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        _attack.RecoveryRemaining = PlayerMeleeBaseRecoverySeconds / clampedAtkSpd;
 
         var attackId = PlayerSwingCatalog.GetCombatAttackIdOrDefault(_attack.SelectedSwing);
         var hands = Math.Max(1, PlayerLimbRenderer?.ParticipatingHandSideIndexes.Count ?? 1);
-        var dualExtra = hands > 1;
-        var swingVis = SwingMotionDuration.ComputeTotalSeconds(attackId, hands, dualExtra)
-            / MathF.Max(atkSpd, 0.1f);
+        var swingDuration = SwingMotionDuration.ComputeTotalSeconds(attackId, hands, dualWieldExtraHands: hands > 1)
+            / clampedAtkSpd;
 
         var swingCtx = GetArenaContext();
         _attack.AttackRunner = new AttackMotionRunner(
             AttackMotionScripts.Get(attackId),
-            swingVis,
+            swingDuration,
             _sessionController.FacingAngle,
             swingCtx.PlayerAbsX,
             swingCtx.PlayerAbsY);
         _attack.MotionSample = _attack.AttackRunner.Tick(0f);
 
-        _attack.SwingAnim.Activate(swingVis, attackId);
+        _attack.SwingAnim.Activate(swingDuration, attackId);
         PlayerLimbRenderer?.PlaySwing(attackId);
+        _soundService?.Play(GameSoundId.PlayerSwing);
 
-        var dmg = (double)damage;
-        TryPlayerAttackCorpseCore(dmg, swingCtx);
+        if (attackWallTile)
+            AttackWallTile((float)damage);
+
+        TryPlayerAttackCorpseCore(damage, swingCtx);
         if (strikeHoveredDoorUnderground)
-            _tryAttackHoveredDoor(dmg);
+            _tryAttackHoveredDoor(damage);
 
         return true;
+    }
+
+    private void AttackWallTile(float damage)
+    {
+        if (_rendering.HoverTile is { } target)
+            _sessionController.TryAttackAt(target.X, target.Y, damage);
+        else
+            _sessionController.TryAttack(damage);
     }
 }

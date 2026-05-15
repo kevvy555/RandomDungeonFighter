@@ -169,7 +169,7 @@ public sealed partial class DungeonGameScene
             getHoverTile: () => _rendering.HoverTile,
             setSurfaceInfoDungeonIndex: v => _hud.SurfaceInfoDungeonIndex = v,
             isMiningSwingSelected: () => PlayerSwingCatalog.IsMiningKind(_attack.SelectedSwing),
-            tryBeginPlayerCombatSwing: (applyLegacy, ug) => _combatController.TryBeginPlayerCombatSwing(applyLegacy, ug),
+            tryBeginPlayerCombatSwing: (attackWallTile, ug) => _combatController.TryBeginPlayerCombatSwing(attackWallTile, ug),
             hasPickupTargets: () =>
                 _drops.DroppedParts.Count > 0 || _drops.DroppedLimbs.Count > 0
                 || (_monsterService is not null
