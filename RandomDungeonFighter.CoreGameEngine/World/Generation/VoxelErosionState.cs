@@ -8,9 +8,13 @@ namespace RandomDungeonFighter.CoreGameEngine.World.Generation;
 public enum VoxelErosionSide : byte
 {
     North = 0,
-    East = 1,
-    South = 2,
-    West = 3
+    NorthEast = 1,
+    East = 2,
+    SouthEast = 3,
+    South = 4,
+    SouthWest = 5,
+    West = 6,
+    NorthWest = 7
 }
 
 /// <summary>

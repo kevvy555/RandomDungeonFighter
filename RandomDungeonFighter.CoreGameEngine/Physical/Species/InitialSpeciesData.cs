@@ -93,8 +93,8 @@ public static class InitialSpeciesData
             MinDepthLevel:         0,
             MaxPerLevel:           20,
             SpawnChance:           0.0f,   // no content assets yet
-            BaseStatMin:           1000,
-            BaseStatMax:           1200,
+            BaseStatMin:           10000,
+            BaseStatMax:           10200,
             StatScalePerLevel:     0.5f,
             BaseStamina:           100.0,
             StaminaRegenPerSecond: 10.0,
@@ -145,8 +145,8 @@ public static class InitialSpeciesData
             MinDepthLevel:         0,
             MaxPerLevel:           15,
             SpawnChance:           0.0f,   // no content assets yet
-            BaseStatMin:           1,
-            BaseStatMax:           6,
+            BaseStatMin:           100,
+            BaseStatMax:           120,
             StatScalePerLevel:     0.6f,
             BaseStamina:           90.0,
             StaminaRegenPerSecond: 6.0,
