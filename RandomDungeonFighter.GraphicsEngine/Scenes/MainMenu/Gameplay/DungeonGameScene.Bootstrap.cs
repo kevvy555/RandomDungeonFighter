@@ -150,7 +150,7 @@ public sealed partial class DungeonGameScene
             getPlayerLayer: () => _rendering.GetPlayerLayer(),
             getDebugLayerInfo: () => _rendering.GetDebugLayerInfo(),
             getDebugZOffset: () => _rendering.DebugZOffset,
-            syncWorld: () => { _world = _sessionController.World; },
+            syncWorld: SyncWorld,
             tryLoadTexture: TryLoadTexture,
             getPickedUpLimbs: () => _interaction.PickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>(),
             getWornInventoryItems: _inventoryController.GetWornInventoryItems,
@@ -252,7 +252,7 @@ public sealed partial class DungeonGameScene
             onOpenCrafting: _onOpenCrafting,
             onOpenSaveGame: _onOpenSaveGame,
             monsterService: _monsterService,
-            syncWorld: () => { _world = _sessionController.World; },
+            syncWorld: SyncWorld,
             cyclePlayerSwing: popupOpen => _combatController.CyclePlayerSwingForward(popupOpen));
 
         _combatController = new DungeonMeleeCombatController(
@@ -365,8 +365,25 @@ public sealed partial class DungeonGameScene
             _definitionStore, _characterService, _sessionController,
             _floatingTextMgr, _attack.SwingAnim, _drops.DroppedParts, _soundService,
             isMouseOverHud: _hud.IsMouseOverHud,
-            onMiningLimbSwingVisual: () => _combatController.PlayMiningLimbSwingVisual(),
-            invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); });
+            onMiningLimbSwingVisual: factor => _combatController.PlayMiningLimbSwingVisual(factor),
+            invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); },
+            tryGetWeaponGripWorldTiles: (character, playerAbsX, playerAbsY, segOffsetX, segOffsetY, facingRadians) =>
+            {
+                if (_tileRenderer is null)
+                    return (false, playerAbsX, playerAbsY);
+                var ok = _tileRenderer.TryGetPlayerWeaponGripWorldTiles(
+                    character,
+                    playerAbsX,
+                    playerAbsY,
+                    segOffsetX,
+                    segOffsetY,
+                    facingRadians,
+                    _rendering.TileSize,
+                    _rendering.CameraPx,
+                    out var gx,
+                    out var gy);
+                return ok ? (true, gx, gy) : (false, playerAbsX, playerAbsY);
+            });
         _interaction.MiningHandler = _miningHandler;
         _rendering.MiningHandler = _miningHandler;
         _inputController.MiningHandler = _miningHandler;

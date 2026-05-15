@@ -14,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Sound;
+using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using System;
 using System.Collections.Generic;
@@ -31,136 +32,75 @@ public sealed partial class DungeonGameScene
     {
         base.Update();
 
-        // Arena fight-end check (before any game logic)
+        // ── Guard & Clock ──────────────────────────────────────────────────
         if (IsArenaMode && _arenaOverlayVisible)
-            return; // Freeze gameplay when overlay is shown
+            return;
 
         ArenaCheckFightEnd();
-
-        // Advance game clock before any game logic
         _combatPipeline?.GameTimeService.Update(Time.DeltaTime);
+        SyncWorld();
 
-        // Track the current world reference (may change after segment swap)
-        _world = _sessionController.World;
-
+        // ── Input Capture ──────────────────────────────────────────────────
         var mouse = Mouse.GetState();
-
         _input.Update();
 
+        var popupOpen = _hud.InventoryPopup?.IsVisible ?? false;
         _inputController.ProcessKeyboardToggles();
         _inputController.ProcessInventoryAndMenuKeys();
-
-        // Block all game interaction (scrolling, hover, movement, digging) while popup is open
-        var popupOpen = _hud.InventoryPopup?.IsVisible ?? false;
-
         _inputController.ProcessLimbInspectorKeys(popupOpen);
 
         var scrollDelta = mouse.ScrollWheelValue - _prevScrollValue;
-        _inputController.ProcessCameraAndZoom(scrollDelta, popupOpen, blockScrollZoomForGameView: _hud.IsMouseOverCompactCombatPanel(new Vector2(mouse.X, mouse.Y)));
+        _inputController.ProcessCameraAndZoom(scrollDelta, popupOpen,
+            blockScrollZoomForGameView: _hud.IsMouseOverCompactCombatPanel(new Vector2(mouse.X, mouse.Y)));
 
+        // ── World Interaction ──────────────────────────────────────────────
         if (!popupOpen)
             UpdateHoverTile(mouse);
         else
             _rendering.HoverTile = null;
 
-        // Hold-to-dig in underground mode, hold-to-dig on surface, click-to-attack otherwise
         _interaction.TickMiningCooldown();
+        TickAttackRecovery();
+        _interaction.ProcessMouseInteractions(mouse, _prevMouse, popupOpen);
 
-        // Update weapon swing animation
-        _attack.SwingAnim.Tick(Time.DeltaTime);
-        if (_attack.RecoveryRemaining > 0f)
-        {
-            _attack.RecoveryRemaining -= Time.DeltaTime;
-            if (_attack.RecoveryRemaining < 0f)
-                _attack.RecoveryRemaining = 0f;
-        }
-        var doorClickedThisFrame = _interaction.ProcessMouseInteractions(mouse, _prevMouse, popupOpen);
-
-        var blockMoveForAttackMotion = _attack.AttackRunner is not null;
-        var input = popupOpen || blockMoveForAttackMotion
-            ? InputState.None
-            : new InputState(
-                Up: _input.IsPressed(InputAction.MoveUp),
-                Down: _input.IsPressed(InputAction.MoveDown),
-                Left: _input.IsPressed(InputAction.MoveLeft),
-                Right: _input.IsPressed(InputAction.MoveRight),
-                TurnLeft: _input.IsPressed(InputAction.TurnLeft),
-                TurnRight: _input.IsPressed(InputAction.TurnRight),
-                StrafeLeft: _input.IsPressed(InputAction.StrafeLeft),
-                StrafeRight: _input.IsPressed(InputAction.StrafeRight),
-                Run: _input.IsPressed(InputAction.Run),
-                Jump: _input.IsPressed(InputAction.Jump));
-
+        // ── Session Update ─────────────────────────────────────────────────
         var prevSegment = _world.Player.Position.Segment;
+        _sessionController.StrideSpeedMultiplier = _playerLimbRenderer?.StrideSpeedMultiplier ?? 1f;
 
-        _sessionController.StrideSpeedMultiplier =
-            _playerLimbRenderer?.StrideSpeedMultiplier ?? 1f;
-
-        // Compute carry mass BEFORE session update so encumbrance affects stamina drain correctly.
-        UpdateCarryMassState();
-
+        UpdateCarryMassState(); // CRITICAL: must run before session update so encumbrance affects stamina drain
+        var input = BuildInputState(popupOpen, blockMoveForAttackMotion: _attack.AttackRunner is not null);
         _sessionController.Update(input, Time.DeltaTime);
 
-        // Update character body walk animation
+        // ── Animation & Audio ──────────────────────────────────────────────
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
         _playerLimbRenderer?.Update(Time.DeltaTime, isMoving, _sessionController.EffectiveSpeedTilesPerSecond);
-
-        // Detect weapon changes (equip/unequip/pickup/break) and recalculate grip
         DetectWeaponChangeAndRecalculateGrip();
 
-        // Dismiss surface dungeon info panel when the player starts moving
         if (isMoving && _sessionController.IsSurfaceMode)
             _hud.SurfaceInfoDungeonIndex = -1;
 
-        // Sound system per-frame update
         ProcessSoundUpdate(isMoving);
 
-        // Re-sync world reference after potential segment swap
-        _world = _sessionController.World;
+        // ── Post-Session World Sync & Combat ───────────────────────────────
+        SyncWorld();
         _combatController.ProcessPlayerAttackMotion(Time.DeltaTime);
         _world.Player.Rotation = _sessionController.FacingAngle;
-        var newSegment = _world.Player.Position.Segment;
+        HandleSegmentSwapCamera(prevSegment, _world.Player.Position.Segment);
 
-        // When a segment swap wraps the player coordinates, offset the camera by the
-        // same amount so the view stays visually continuous instead of jumping.
-        // In surface mode the player never moves from centre, so no offset is needed.
-        if (prevSegment != newSegment && !_sessionController.IsSurfaceMode && !_sessionController.IsSpaceMode)
-        {
-            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-            _rendering.AdjustCameraX(-(float)(newSegment.SegX - prevSegment.SegX) * segSize * _rendering.TileSize);
-            _rendering.AdjustCameraY(-(float)(newSegment.SegY - prevSegment.SegY) * segSize * _rendering.TileSize);
-        }
-
+        // ── Gameplay Inputs & Monsters ─────────────────────────────────────
         _inputController.ProcessGameplayInputs(popupOpen);
         _inputController.ProcessMovementInput();
 
-        // Update monster system in the shared underground flow
         if (_sessionController.IsUndergroundMode && _monsterService is not null)
-        {
             _monsters.Update(Time.DeltaTime);
-        }
 
-        // Tick death timers, corpse decay, and scrap cleanup
         _combatController.TickCombatServices();
 
-        _hud.UpdateHud();
-        UpdateFloatingTexts();
-        var showLimbPanel = _renderState.ShowLimbInspectorPanel && _renderState.ShowLimbInspectorPanelUi;
-        _hud.LimbInspectorPanel?.UpdateVisibility(showLimbPanel);
-        _hud.LimbInspectorPanel?.RefreshPyrLabels(_hud.LimbInspectorRuntime);
-        if (_tileRenderer is not null)
-            _tileRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
-        if (_monsterRenderer is not null)
-            _monsterRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
-        _severedLimbMgr.Update(Time.DeltaTime);
-        _effects.TickLimbBloodDrain(Time.DeltaTime);
+        // ── UI & Effects ───────────────────────────────────────────────────
+        TickUiAndEffects();
 
-        if (_hud.CompletionOverlayTimer > 0f)
-            _hud.CompletionOverlayTimer -= Time.DeltaTime;
-
-        _combatController.UpdateDebugOverlay();
-
+        // ── Frame State ────────────────────────────────────────────────────
         _prevScrollValue = mouse.ScrollWheelValue;
         _prevMouse = mouse;
     }
@@ -168,6 +108,71 @@ public sealed partial class DungeonGameScene
     // -----------------------------------------------------------------------
     //  Per-frame helpers
     // -----------------------------------------------------------------------
+
+    private void SyncWorld() => _world = _sessionController.World;
+
+    private void TickAttackRecovery()
+    {
+        _attack.SwingAnim.Tick(Time.DeltaTime);
+        _combatController.FinishMiningSwingLimbAfterDigAnim(_attack.SwingAnim.IsActive);
+        if (_attack.RecoveryRemaining > 0f)
+        {
+            _attack.RecoveryRemaining -= Time.DeltaTime;
+            if (_attack.RecoveryRemaining < 0f)
+                _attack.RecoveryRemaining = 0f;
+        }
+    }
+
+    private InputState BuildInputState(bool popupOpen, bool blockMoveForAttackMotion)
+    {
+        if (popupOpen || blockMoveForAttackMotion)
+            return InputState.None;
+
+        return new InputState(
+            Up: _input.IsPressed(InputAction.MoveUp),
+            Down: _input.IsPressed(InputAction.MoveDown),
+            Left: _input.IsPressed(InputAction.MoveLeft),
+            Right: _input.IsPressed(InputAction.MoveRight),
+            TurnLeft: _input.IsPressed(InputAction.TurnLeft),
+            TurnRight: _input.IsPressed(InputAction.TurnRight),
+            StrafeLeft: _input.IsPressed(InputAction.StrafeLeft),
+            StrafeRight: _input.IsPressed(InputAction.StrafeRight),
+            Run: _input.IsPressed(InputAction.Run),
+            Jump: _input.IsPressed(InputAction.Jump));
+    }
+
+    private void HandleSegmentSwapCamera(SegmentAddress prevSegment, SegmentAddress newSegment)
+    {
+        if (prevSegment == newSegment || _sessionController.IsSurfaceMode || _sessionController.IsSpaceMode)
+            return;
+
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        _rendering.AdjustCameraX(-(float)(newSegment.SegX - prevSegment.SegX) * segSize * _rendering.TileSize);
+        _rendering.AdjustCameraY(-(float)(newSegment.SegY - prevSegment.SegY) * segSize * _rendering.TileSize);
+    }
+
+    private void TickUiAndEffects()
+    {
+        _hud.UpdateHud();
+        _floatingTextMgr.Update();
+
+        var showLimbPanel = _renderState.ShowLimbInspectorPanel && _renderState.ShowLimbInspectorPanelUi;
+        _hud.LimbInspectorPanel?.UpdateVisibility(showLimbPanel);
+        _hud.LimbInspectorPanel?.RefreshPyrLabels(_hud.LimbInspectorRuntime);
+
+        if (_tileRenderer is not null)
+            _tileRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
+        if (_monsterRenderer is not null)
+            _monsterRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
+
+        _severedLimbMgr.Update(Time.DeltaTime);
+        _effects.TickLimbBloodDrain(Time.DeltaTime);
+
+        if (_hud.CompletionOverlayTimer > 0f)
+            _hud.CompletionOverlayTimer -= Time.DeltaTime;
+
+        _combatController.UpdateDebugOverlay();
+    }
 
     private void DetectWeaponChangeAndRecalculateGrip()
     {
@@ -207,10 +212,8 @@ public sealed partial class DungeonGameScene
     }
 
     // -----------------------------------------------------------------------
-    //  Hover tile and swing cycle helpers
+    //  Hover tile helper
     // -----------------------------------------------------------------------
-
-    private void UpdateFloatingTexts() => _floatingTextMgr.Update();
 
     private void UpdateHoverTile(MouseState mouse)
     {

@@ -330,7 +330,7 @@ public sealed partial class DungeonGameScene : BaseScene
             _monsterService.PlacedObjectSink = digState.PlacedObjects;
         }
 
-        _world = _sessionController.World;
+        _world = _sessionController.World; // initial sync before SyncWorld() is available via Update
 
         SyncPlayerCollisionFromCharacter();
 
