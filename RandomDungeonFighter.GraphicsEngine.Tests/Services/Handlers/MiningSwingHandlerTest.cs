@@ -154,6 +154,34 @@ public sealed class MiningSwingHandlerTest
     }
 
     [Test]
+    public void FrontierBiased_EarlyHit_StaysOnPlayerSideBand()
+    {
+        const int size = 16;
+        var request = new ErosionOperationRequest(
+            AbsX: 1,
+            AbsY: 2,
+            AbsZ: 3,
+            RemovedVolume: 0.000001,
+            Mode: ErosionOperationMode.FrontierBiased,
+            DirectionX: 1f,
+            DirectionY: 0f,
+            MaxStamps: 1);
+
+        var singlePixelStamp = new[] { new byte[] { 255 } };
+        var delta = MiningSwingHandler.BuildErosionDeltaForTest(
+            request,
+            existing: null,
+            size,
+            quantum: 1.0,
+            randomSeed: 17,
+            stampMasks: singlePixelStamp,
+            stampMaskSize: 1);
+
+        Assert.That(HasAnyRemoved(delta, size, minX: size - 3, maxX: size - 1), Is.True);
+        Assert.That(HasAnyRemoved(delta, size, minX: 0, maxX: size - 5), Is.False);
+    }
+
+    [Test]
     public void RestoreErosionMask_ClearsBitsAndUpdatesCounters()
     {
         var geo = new VoxelGeometryState();

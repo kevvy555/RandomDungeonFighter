@@ -207,11 +207,19 @@ internal sealed class MiningSwingHandler
             ErosionStampMaskSize,
             _erosionStampRng);
 
+        var cappedDelta = CapDeltaByCurrentHp(
+            built.MaskBits,
+            existing,
+            result.AbsX,
+            result.AbsY,
+            result.AbsZ,
+            GameSessionController.ErosionMaskResolutionPixels);
+
         _sessionController.ApplyVoxelErosionMask(
             result.AbsX, result.AbsY, result.AbsZ,
             GameSessionController.ErosionMaskResolutionPixels,
             GameSessionController.ErosionMaskResolutionPixels,
-            built.MaskBits);
+            cappedDelta);
         return built.PrimarySide;
     }
 
@@ -339,11 +347,15 @@ internal sealed class MiningSwingHandler
             var frontier = new List<Point>(size);
             var fallbackSideBand = new List<Point>(size);
             var all = new List<Point>(size * size);
+            var removedCount = 0;
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
             {
                 if (filled[y * size + x])
+                {
+                    removedCount++;
                     continue;
+                }
 
                 all.Add(new Point(x, y));
                 if (IsInSideBand(x, y, size, side, Math.Max(1, size / 5)))
@@ -371,6 +383,19 @@ internal sealed class MiningSwingHandler
 
             if (mode == ErosionOperationMode.FrontierBiased)
             {
+                // Constrain early progression tightly to the mined side, then gradually widen inward.
+                var fillRatio = (float)removedCount / Math.Max(1, size * size);
+                var sideDepth = Math.Clamp((int)Math.Round(size * (0.15f + fillRatio * 0.75f)), 1, size);
+                var sideFrontier = new List<Point>(pool.Count);
+                foreach (var p in pool)
+                {
+                    if (IsInSideBand(p.X, p.Y, size, side, sideDepth))
+                        sideFrontier.Add(p);
+                }
+
+                if (sideFrontier.Count > 0)
+                    pool = sideFrontier;
+
                 var normal = GetSideUnitVector(side);
                 var center = size * 0.5f;
                 var weights = new float[pool.Count];
@@ -513,6 +538,46 @@ internal sealed class MiningSwingHandler
             masks,
             maskSizePx,
             rng).MaskBits;
+    }
+
+    private byte[] CapDeltaByCurrentHp(
+        byte[] deltaBits,
+        VoxelErosionState? existing,
+        long absX,
+        long absY,
+        long absZ,
+        int maskSize)
+    {
+        var hpFraction = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
+        if (hpFraction <= 0.0)
+            return deltaBits;
+
+        var totalPixels = maskSize * maskSize;
+        var existingRemoved = Math.Clamp(existing?.RemovedPixelCount ?? 0, 0, totalPixels);
+
+        // Keep at least one solid pixel while voxel HP is still above zero.
+        var capFraction = Math.Clamp(1.0 - hpFraction + 0.01, 0.0, 0.999);
+        var maxRemovedWhileAlive = Math.Min(totalPixels - 1, (int)Math.Floor(totalPixels * capFraction));
+        if (existingRemoved >= maxRemovedWhileAlive)
+            return new byte[deltaBits.Length];
+
+        var remainingBudget = maxRemovedWhileAlive - existingRemoved;
+        var capped = new byte[deltaBits.Length];
+        var added = 0;
+        for (var y = 0; y < maskSize; y++)
+        for (var x = 0; x < maskSize; x++)
+        {
+            if (!VoxelErosionState.IsRemoved(deltaBits, maskSize, x, y))
+                continue;
+
+            if (added >= remainingBudget)
+                continue;
+
+            if (VoxelErosionState.SetRemoved(capped, maskSize, x, y))
+                added++;
+        }
+
+        return capped;
     }
 
     private static readonly System.Random _depositRng = new();
