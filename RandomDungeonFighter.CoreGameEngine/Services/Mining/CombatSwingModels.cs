@@ -17,7 +17,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         DefinitionId TargetMaterialId,
         double TargetHardness,
         long Tick,
-        double InjuryStrengthMultiplier = 1.0);
+        double InjuryStrengthMultiplier = 1.0,
+        EntityId? ForcedContactPartId = null);
 
     /// <summary>
     /// Reason a mining swing was blocked before resolution.

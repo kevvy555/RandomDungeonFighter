@@ -101,6 +101,12 @@ public sealed class CreatureAnimationController
     private AttackId _currentAttackId = AttackId.Forward;
 
     /// <summary>
+    /// When set, mining swings clamp the swing clip timeline so the limb pose stops forward motion (approximate wall contact).
+    /// Expressed as normalized time in [0,1] relative to full swing clip duration.
+    /// </summary>
+    private float? _miningSwingNormalizedCap;
+
+    /// <summary>
     /// Raised whenever an animation event fires (e.g., "impact", "footstep").
     /// </summary>
     public event Action<AnimationEvent>? OnAnimationEvent;
@@ -243,10 +249,18 @@ public sealed class CreatureAnimationController
     /// Triggers a weapon swing animation. Replaces any existing action layer.
     /// The swing style is determined by the current grip context.
     /// </summary>
-    public void PlaySwing(AttackId attackId = AttackId.Forward)
+    /// <param name="miningWallImpactNormalizedCap">
+    /// Optional mining-only cap on swing clip progress (0..1). When the clip reaches this normalized time, playback freezes until cleared.
+    /// </param>
+    public void PlaySwing(AttackId attackId = AttackId.Forward, float? miningWallImpactNormalizedCap = null)
     {
         if (_context.Grip == GripStyle.None)
+        {
+            _miningSwingNormalizedCap = null;
             return; // Nothing to swing
+        }
+
+        _miningSwingNormalizedCap = miningWallImpactNormalizedCap;
 
         if (_currentAttackId != attackId)
         {
@@ -276,10 +290,20 @@ public sealed class CreatureAnimationController
     }
 
     /// <summary>
+    /// Clears mining wall-impact clamp and removes the swing action layer if present (same effect as <see cref="StopSwing"/> for swings).
+    /// </summary>
+    public void ClearMiningSwingWallClampAndStop()
+    {
+        _miningSwingNormalizedCap = null;
+        _resolver.RemoveLayer(ActionLayerId);
+    }
+
+    /// <summary>
     /// Stops any active swing animation.
     /// </summary>
     public void StopSwing()
     {
+        _miningSwingNormalizedCap = null;
         _resolver.RemoveLayer(ActionLayerId);
     }
 
@@ -291,6 +315,7 @@ public sealed class CreatureAnimationController
         if (_context.HeadCount <= 0)
             return;
 
+        _miningSwingNormalizedCap = null;
         var nodClip = GetOrCreateClip(ClipTypeDungeonHeadNod);
         _resolver.RemoveLayer(ActionLayerId);
 
@@ -358,6 +383,7 @@ public sealed class CreatureAnimationController
     public void Update(float deltaTime)
     {
         _resolver.UpdateLayers(deltaTime);
+        ApplyMiningSwingWallClamp();
 
         // Fire triggered events
         foreach (var evt in _resolver.TriggeredEvents)
@@ -368,6 +394,7 @@ public sealed class CreatureAnimationController
         // Auto-remove finished action layers
         if (_resolver.TryGetLayer(ActionLayerId, out var actionLayer) && actionLayer!.IsFinished)
         {
+            _miningSwingNormalizedCap = null;
             _resolver.RemoveLayer(ActionLayerId);
         }
 
@@ -385,6 +412,26 @@ public sealed class CreatureAnimationController
     }
 
     // ── Internal helpers ─────────────────────────────────────────────────
+
+    private void ApplyMiningSwingWallClamp()
+    {
+        if (_miningSwingNormalizedCap is not { } cap)
+            return;
+
+        if (!_resolver.TryGetLayer(ActionLayerId, out var layer) || layer is null)
+        {
+            _miningSwingNormalizedCap = null;
+            return;
+        }
+
+        var dur = Math.Max(1e-4f, layer.Clip.DurationSeconds);
+        var maxT = dur * Math.Clamp(cap, 0.02f, 1f);
+        if (layer.CurrentTime >= maxT)
+        {
+            layer.CurrentTime = maxT;
+            layer.PlaybackSpeed = 0f;
+        }
+    }
 
     private AnimationClip GetOrCreateClip(int clipType)
     {

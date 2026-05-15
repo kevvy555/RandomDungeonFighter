@@ -885,7 +885,8 @@ internal sealed class DungeonRenderCoordinator
 
         var swingText = _getSwingHudLabel();
         var miningDebug = MiningHandler?.ShowRaycastDebug == true ? "  MiningRays: ON" : string.Empty;
-        var text = $"Weapon: {weaponName}  Swing: {swingText}{miningDebug}";
+        var miningDetail = MiningHandler?.GetMiningDebugSummary() ?? string.Empty;
+        var text = $"Weapon: {weaponName}  Swing: {swingText}{miningDebug}{miningDetail}";
         var size = Font.MeasureString(text);
         var vp = Core.GraphicsDevice.Viewport;
         var pos = new Vector2(ComputeCenteredHudTextX(vp.Width, size.X), SwingHudTopMarginPixels);

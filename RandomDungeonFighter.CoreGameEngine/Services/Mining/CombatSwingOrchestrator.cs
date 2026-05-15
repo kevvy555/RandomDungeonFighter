@@ -123,14 +123,18 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder, request.InjuryStrengthMultiplier);
+            var contactPartId = request.ForcedContactPartId
+                ?? _contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
+            var rawDamage = _combatDamage.ComputeSwingDamage(
+                weapon,
+                wielder,
+                contactPartId,
+                request.InjuryStrengthMultiplier);
 
             // Scale damage by blood loss — at 50% blood, deal 50% damage
             rawDamage *= wielder.BloodStrengthMultiplier;
 
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
-
-            var contactPartId = _contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
 
             var effectsCtx = _effectsBuilder.Build(
                 TriggerType.OnImpact, tick, weapon, wielder, wielder,

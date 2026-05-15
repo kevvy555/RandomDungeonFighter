@@ -53,6 +53,8 @@ internal sealed class DungeonMeleeCombatController
     private readonly DungeonCombatPresentationController _combatPresentation;
     private readonly SoundService? _soundService;
     private readonly MonsterService? _monsterService;
+    /// <summary>True while a mining swing may have frozen the limb clip at wall impact; cleared when dig swing timer ends.</summary>
+    private bool _miningLimbWallStopPending;
     private readonly DungeonMonsterController _monsters;
     private readonly FloatingTextManager _floatingTextMgr;
     private readonly GripAssessmentService _gripAssessmentService;
@@ -218,10 +220,24 @@ internal sealed class DungeonMeleeCombatController
         TryBeginCombatSwingCore(attackWallTile, strikeHoveredDoorUnderground: underground);
     }
 
-    /// <summary>Limb-only feedback after a successful mining orchestrator swing (no combat motion runner).</summary>
-    internal void PlayMiningLimbSwingVisual()
+    /// <summary>Limb swing for mining; <paramref name="wallImpactNormalized01"/> clamps articulated swing clip so motion stops near wall contact.</summary>
+    internal void PlayMiningLimbSwingVisual(float wallImpactNormalized01)
     {
-        PlayerLimbRenderer?.PlaySwing(AttackId.Forward);
+        float? cap = wallImpactNormalized01 < 0.995f ? wallImpactNormalized01 : null;
+        _miningLimbWallStopPending = cap.HasValue;
+        PlayerLimbRenderer?.PlaySwing(AttackId.Forward, cap);
+    }
+
+    /// <summary>After dig swing timer ends: clears mining limb wall freeze if applied.</summary>
+    internal void FinishMiningSwingLimbAfterDigAnim(bool swingAnimIsActive)
+    {
+        if (!_miningLimbWallStopPending)
+            return;
+        if (!swingAnimIsActive)
+        {
+            PlayerLimbRenderer?.ClearMiningSwingWallClamp();
+            _miningLimbWallStopPending = false;
+        }
     }
 
     // ── Animation event handlers ─────────────────────────────────────────

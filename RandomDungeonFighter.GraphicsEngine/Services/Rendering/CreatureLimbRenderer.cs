@@ -171,9 +171,17 @@ public sealed class CreatureLimbRenderer
     /// Triggers a weapon swing animation via the articulated animation system.
     /// The swing style is determined by the current grip context.
     /// </summary>
-    public void PlaySwing(AttackId attackId = AttackId.Forward)
+    public void PlaySwing(AttackId attackId = AttackId.Forward, float? miningWallImpactNormalizedCap = null)
     {
-        _animController.PlaySwing(attackId);
+        _animController.PlaySwing(attackId, miningWallImpactNormalizedCap);
+    }
+
+    /// <summary>
+    /// Ends mining wall-impact clamp and removes the swing layer if still playing (typically after mining swing timer ends).
+    /// </summary>
+    public void ClearMiningSwingWallClamp()
+    {
+        _animController.ClearMiningSwingWallClampAndStop();
     }
 
     /// <summary>

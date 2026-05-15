@@ -71,11 +71,30 @@ public sealed class MiningDamageService
     /// </summary>
     /// <param name="injuryStrengthMultiplier">Injury strength multiplier (1.0 = uninjured).</param>
     public double ComputeSwingDamage(ItemInstance weapon, ICreatureStats wielder, double injuryStrengthMultiplier = 1.0)
+        => ComputeSwingDamage(weapon, wielder, contactPartId: null, injuryStrengthMultiplier);
+
+    /// <summary>
+    /// Computes swing damage using the resolved striking part when available.
+    /// Finishing parts generally yield higher transfer than structural fallback parts.
+    /// </summary>
+    public double ComputeSwingDamage(
+        ItemInstance weapon,
+        ICreatureStats wielder,
+        EntityId? contactPartId,
+        double injuryStrengthMultiplier = 1.0)
     {
         var stats = _derived.ComputeItem(weapon, wielder, _defs);
+        var baseDamage = stats.DamagePotential;
+        if (contactPartId.HasValue
+            && stats.DamagePotentialByPart is not null
+            && stats.DamagePotentialByPart.TryGetValue(contactPartId.Value, out var profile))
+        {
+            baseDamage = profile.Damage;
+        }
+
         // Mining uses a much smaller energy transfer than creature combat.
         var strengthMul = Math.Max(0.0, wielder.Strength / 50.0 * Math.Max(0.0, injuryStrengthMultiplier));
-        var damage = stats.DamagePotential * strengthMul * MiningDamageScale;
+        var damage = baseDamage * strengthMul * MiningDamageScale;
         return Math.Max(0.0, damage);
     }
 

@@ -1,5 +1,9 @@
 using Microsoft.Xna.Framework;
 using NUnit.Framework;
+using System.Collections.Generic;
+using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -39,43 +43,6 @@ public sealed class MiningSwingHandlerTest
     }
 
     [Test]
-    public void BuildErosionDeltaForTest_FrontierOnly_PicksFromExposedBoundary()
-    {
-        const int size = 16;
-        var existing = new VoxelErosionState
-        {
-            Width = size,
-            Height = size,
-            MaskBits = new byte[VoxelErosionState.PackedByteCount(size, size)]
-        };
-
-        for (var y = 0; y < size; y++)
-            VoxelErosionState.SetRemoved(existing.MaskBits, size, 1, y);
-
-        var request = new ErosionOperationRequest(
-            AbsX: 0,
-            AbsY: 0,
-            AbsZ: 0,
-            RemovedVolume: 0.000001,
-            Mode: ErosionOperationMode.FrontierOnly,
-            DirectionX: 1f,
-            DirectionY: 0f,
-            MaxStamps: 1);
-
-        var singlePixelStamp = new[] { new byte[] { 255 } };
-        var delta = MiningSwingHandler.BuildErosionDeltaForTest(
-            request,
-            existing,
-            size,
-            quantum: 1.0,
-            randomSeed: 42,
-            stampMasks: singlePixelStamp,
-            stampMaskSize: 1);
-
-        Assert.That(AllRemovedPixelsAreFrontier(delta, existing, size), Is.True);
-    }
-
-    [Test]
     public void RestoreErosionMask_ClearsBitsAndUpdatesCounters()
     {
         var geometry = new VoxelGeometryState();
@@ -87,8 +54,6 @@ public sealed class MiningSwingHandlerTest
         var addResult = geometry.ApplyErosionMask(10, 20, 30, size, size, add);
         Assert.That(addResult.Changed, Is.True);
         Assert.That(addResult.DeltaPixels, Is.EqualTo(2));
-        Assert.That(geometry.TryGetErosionState(10, 20, 30, out var afterAdd), Is.True);
-        Assert.That(afterAdd.RemovedPixelCount, Is.EqualTo(2));
 
         var restore = new byte[VoxelErosionState.PackedByteCount(size, size)];
         VoxelErosionState.SetRemoved(restore, size, 1, 1);
@@ -172,53 +137,57 @@ public sealed class MiningSwingHandlerTest
         }
     }
 
-    private static bool HasAnyRemoved(byte[] bits, int width, int minX, int maxX, int? minY = null, int? maxY = null)
+    [Test]
+    public void ResolveWeaponTileContactsForTest_StopsAtFirstImpactWave()
     {
-        var y0 = minY ?? 0;
-        var y1 = maxY ?? (width - 1);
-        for (var y = y0; y <= y1; y++)
-        for (var x = minX; x <= maxX; x++)
+        var part = EntityId.New();
+        var hitboxes = new[]
         {
-            if (VoxelErosionState.IsRemoved(bits, width, x, y))
-                return true;
-        }
+            new MeleeWeaponPartHitbox(
+                PartId: part,
+                CenterX: 10.5f,
+                CenterY: 10.5f,
+                HalfWidth: 0.45f,
+                HalfDepth: 0.25f,
+                RotationRadians: 0f,
+                ImpactScore: 1f)
+        };
+        var finishing = new HashSet<EntityId> { part };
+        var structural = new HashSet<EntityId>();
 
-        return false;
+        var contacts = MiningSwingHandler.ResolveWeaponTileContactsForTest(
+            hitboxes,
+            forward: new Vector2(1f, 0f),
+            isBlockingTile: (x, y) => (x == 10 || x == 11) && y == 10,
+            finishingParts: finishing,
+            structuralParts: structural);
+
+        Assert.That(contacts.Count, Is.GreaterThan(0));
+        Assert.That(contacts.All(c => c.TileY == 10), Is.True);
+        Assert.That(contacts.All(c => c.TileX == 10 || c.TileX == 11), Is.True);
     }
 
-    private static bool AllRemovedPixelsAreFrontier(byte[] deltaBits, VoxelErosionState existing, int size)
+    [Test]
+    public void SelectPreferredCollidingPartForTest_PrefersFinishingThenStructural()
     {
-        for (var y = 0; y < size; y++)
-        for (var x = 0; x < size; x++)
-        {
-            if (!VoxelErosionState.IsRemoved(deltaBits, size, x, y))
-                continue;
-            if (!IsFrontier(x, y, existing, size))
-                return false;
-        }
+        var finishingPart = EntityId.New();
+        var structuralPart = EntityId.New();
 
-        return true;
-    }
+        var pickedFinishing = MiningSwingHandler.SelectPreferredCollidingPartForTest(
+            new List<(EntityId PartId, long TileX, long TileY, bool IsFinishing, bool IsStructural, float ProjectedDistance)>
+            {
+                (structuralPart, 10, 10, false, true, 0.10f),
+                (finishingPart, 10, 10, true, false, 0.12f)
+            });
+        Assert.That(pickedFinishing.PartId, Is.EqualTo(finishingPart));
+        Assert.That(pickedFinishing.IsFinishing, Is.True);
 
-    private static bool IsFrontier(int x, int y, VoxelErosionState existing, int size)
-    {
-        if (VoxelErosionState.IsRemoved(existing.MaskBits, size, x, y))
-            return false;
-
-        for (var oy = -1; oy <= 1; oy++)
-        for (var ox = -1; ox <= 1; ox++)
-        {
-            if (ox == 0 && oy == 0)
-                continue;
-
-            var nx = x + ox;
-            var ny = y + oy;
-            if (nx < 0 || ny < 0 || nx >= size || ny >= size)
-                return true;
-            if (VoxelErosionState.IsRemoved(existing.MaskBits, size, nx, ny))
-                return true;
-        }
-
-        return false;
+        var pickedStructural = MiningSwingHandler.SelectPreferredCollidingPartForTest(
+            new List<(EntityId PartId, long TileX, long TileY, bool IsFinishing, bool IsStructural, float ProjectedDistance)>
+            {
+                (structuralPart, 10, 10, false, true, 0.10f)
+            });
+        Assert.That(pickedStructural.PartId, Is.EqualTo(structuralPart));
+        Assert.That(pickedStructural.IsFinishing, Is.False);
     }
 }

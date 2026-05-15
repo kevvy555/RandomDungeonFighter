@@ -5,8 +5,10 @@ using Nez;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -15,6 +17,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
@@ -38,6 +41,7 @@ internal sealed class MiningSwingHandler
     private readonly CharacterService _characterService;
     private readonly GameSessionController _sessionController;
     private readonly FloatingTextManager _floatingTextMgr;
+    private readonly Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? _tryGetWeaponGripWorldTiles;
 
     // â”€â”€ Mutable scene state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly SwingAnimState _swingAnim;
@@ -50,10 +54,21 @@ internal sealed class MiningSwingHandler
     public bool ShowRaycastDebug { get; private set; }
     private readonly List<MiningRayTrace> _lastMiningRayTraces = [];
     private readonly List<MiningRaySample> _lastMiningRayContacts = [];
+    private readonly List<MeleeWeaponPartHitbox> _lastMiningWeaponHitboxes = [];
+    private readonly List<MiningTileDebugHit> _lastMiningTileHits = [];
+    private EntityId? _lastSelectedContactPartId;
+    private bool _lastSelectedContactPartWasFinishing;
+    private float _lastGripWorldX;
+    private float _lastGripWorldY;
+    private float _lastPrimaryImpactX;
+    private float _lastPrimaryImpactY;
+    private float _lastImpactAlongFacingTiles;
+    private float _lastImpactStopFactor;
+    private float _lastReachTilesForStop;
 
     // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
-    private readonly Action? _onMiningLimbSwingVisual;
+    private readonly Action<float>? _onMiningLimbSwingVisual;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
@@ -72,8 +87,9 @@ internal sealed class MiningSwingHandler
         List<DroppedPart> droppedParts,
         SoundService? soundService,
         Func<bool> isMouseOverHud,
-        Action? onMiningLimbSwingVisual,
-        Action invalidateWeaponCache)
+        Action<float>? onMiningLimbSwingVisual,
+        Action invalidateWeaponCache,
+        Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null)
     {
         _miningYield = miningYield;
         _combatDamage = combatDamage;
@@ -88,6 +104,7 @@ internal sealed class MiningSwingHandler
         _isMouseOverHud = isMouseOverHud;
         _onMiningLimbSwingVisual = onMiningLimbSwingVisual;
         _invalidateWeaponCache = invalidateWeaponCache;
+        _tryGetWeaponGripWorldTiles = tryGetWeaponGripWorldTiles;
     }
 
     // â”€â”€ Public entry points â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -114,7 +131,8 @@ internal sealed class MiningSwingHandler
                     CurrentDigInterval = swingCtx.Interval;
                     if (!_isMouseOverHud() && hoverTile is { } digTarget)
                     {
-                        var contacts = CollectMiningContacts(swingCtx, underground, digTarget);
+                        var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget);
+                        var contacts = contactResolution.Contacts;
                         if (contacts.Count == 0)
                         {
                             _soundService?.Play(GameSoundId.WeaponMiss);
@@ -122,8 +140,18 @@ internal sealed class MiningSwingHandler
                         else
                         {
                             var primary = contacts[0];
+                            var reachForStop = Math.Max(0.2f, ComputeWeaponReachTiles(swingCtx));
+                            var impactStopFactor = Math.Clamp(
+                                contactResolution.ImpactAlongFacingTiles / reachForStop, 0.05f, 1f);
+                            _lastReachTilesForStop = reachForStop;
+                            _lastImpactStopFactor = impactStopFactor;
+                            _lastImpactAlongFacingTiles = contactResolution.ImpactAlongFacingTiles;
+                            _lastGripWorldX = contactResolution.GripWorldX;
+                            _lastGripWorldY = contactResolution.GripWorldY;
+                            _lastPrimaryImpactX = primary.ImpactX;
+                            _lastPrimaryImpactY = primary.ImpactY;
                             var (effectiveDmg, _) = ExecuteOrchestratedSwing(
-                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground);
+                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground, contactResolution.SelectedContactPartId, impactStopFactor);
                             _soundService?.Play(GameSoundId.PlayerSwing);
 
                             if (effectiveDmg <= 0)
@@ -204,7 +232,22 @@ internal sealed class MiningSwingHandler
         float ImpactX,
         float ImpactY,
         int HitCount,
-        float Distance);
+        float Distance,
+        EntityId? ContactPartId);
+
+    private readonly record struct MiningContactResolution(
+        List<MiningTileContact> Contacts,
+        EntityId? SelectedContactPartId,
+        bool SelectedPartFinishing,
+        float GripWorldX,
+        float GripWorldY,
+        float ImpactAlongFacingTiles);
+
+    private readonly record struct MiningTileDebugHit(
+        long TileX,
+        long TileY,
+        EntityId PartId,
+        bool IsFinishing);
 
     internal readonly record struct MiningRaySample(
         long AbsX,
@@ -222,6 +265,28 @@ internal sealed class MiningSwingHandler
         bool Hit,
         long HitTileX,
         long HitTileY);
+
+    private readonly record struct WeaponTileContactCandidate(
+        EntityId PartId,
+        long TileX,
+        long TileY,
+        float ImpactX,
+        float ImpactY,
+        float ProjectedDistance,
+        bool IsFinishing,
+        bool IsStructural);
+
+    public string GetMiningDebugSummary()
+    {
+        if (!ShowRaycastDebug)
+            return string.Empty;
+        var partLine = !_lastSelectedContactPartId.HasValue
+            ? "  MiningHitPart: none"
+            : $"  MiningHitPart: {_lastSelectedContactPartId.Value} ({(_lastSelectedContactPartWasFinishing ? "finishing" : "structural")})";
+        var wallLine =
+            $"  MiningWall: OBB melee hitboxes (WeaponMeleeHitboxBuilder) vs solid dig tiles | gripAlongFacing={_lastImpactAlongFacingTiles:F2} reach={_lastReachTilesForStop:F2} stopFactor={_lastImpactStopFactor:F2}";
+        return partLine + " |" + wallLine;
+    }
 
     public void SetRaycastDebugEnabled(bool enabled)
     {
@@ -242,6 +307,49 @@ internal sealed class MiningSwingHandler
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var segOffsetX = seg.SegX * segSize;
         var segOffsetY = seg.SegY * segSize;
+
+        foreach (var hitbox in _lastMiningWeaponHitboxes)
+        {
+            var cx = hitbox.CenterX - segOffsetX;
+            var cy = hitbox.CenterY - segOffsetY;
+            var center = new Vector2(origin.X + cx * tileSize, origin.Y + cy * tileSize);
+            var halfWidthPx = Math.Max(1f, hitbox.HalfWidth * tileSize);
+            var halfDepthPx = Math.Max(1f, hitbox.HalfDepth * tileSize);
+            var isSelected = _lastSelectedContactPartId.HasValue && _lastSelectedContactPartId.Value == hitbox.PartId;
+            var color = isSelected
+                ? Color.Magenta
+                : (_lastSelectedContactPartWasFinishing ? Color.Orange : Color.CornflowerBlue);
+            DrawObbOutline(sb, px, center, halfWidthPx, halfDepthPx, hitbox.RotationRadians, color, 1f);
+        }
+
+        foreach (var tileHit in _lastMiningTileHits)
+        {
+            var localX = tileHit.TileX - segOffsetX;
+            var localY = tileHit.TileY - segOffsetY;
+            var hitRect = new Rectangle(
+                (int)(origin.X + localX * tileSize),
+                (int)(origin.Y + localY * tileSize),
+                Math.Max(1, (int)tileSize),
+                Math.Max(1, (int)tileSize));
+            DrawRectOutline(sb, px, hitRect, tileHit.IsFinishing ? Color.Gold : Color.YellowGreen, 1);
+        }
+
+        var gripLx = _lastGripWorldX - segOffsetX;
+        var gripLy = _lastGripWorldY - segOffsetY;
+        var impactLx = _lastPrimaryImpactX - segOffsetX;
+        var impactLy = _lastPrimaryImpactY - segOffsetY;
+        var gripScr = new Vector2(origin.X + gripLx * tileSize, origin.Y + gripLy * tileSize);
+        var impactScr = new Vector2(origin.X + impactLx * tileSize, origin.Y + impactLy * tileSize);
+        DrawLine(sb, px, gripScr, impactScr, Color.White, 2f);
+        var nmSq = (_lastPrimaryImpactX - _lastGripWorldX) * (_lastPrimaryImpactX - _lastGripWorldX)
+            + (_lastPrimaryImpactY - _lastGripWorldY) * (_lastPrimaryImpactY - _lastGripWorldY);
+        if (nmSq > 1e-6f)
+        {
+            var nmx = (_lastPrimaryImpactX - _lastGripWorldX) / MathF.Sqrt(nmSq);
+            var nmy = (_lastPrimaryImpactY - _lastGripWorldY) / MathF.Sqrt(nmSq);
+            var tip = new Vector2(impactScr.X + nmx * tileSize * 0.35f, impactScr.Y + nmy * tileSize * 0.35f);
+            DrawLine(sb, px, impactScr, tip, new Color(255, 105, 180), 2f);
+        }
 
         foreach (var ray in _lastMiningRayTraces)
         {
@@ -277,11 +385,8 @@ internal sealed class MiningSwingHandler
         }
     }
 
-    private List<MiningTileContact> CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile)
+    private MiningContactResolution CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile)
     {
-        if (!underground)
-            return [new MiningTileContact(hoverTile.X, hoverTile.Y, hoverTile.X + 0.5f, hoverTile.Y + 0.5f, 1, 0f)];
-
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
@@ -289,58 +394,311 @@ internal sealed class MiningSwingHandler
         var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
         var facing = _sessionController.FacingAngle;
         var forward = new Vector2(MathF.Sin(facing), -MathF.Cos(facing));
+        var segOffsetX = seg.SegX * segSize;
+        var segOffsetY = seg.SegY * segSize;
+
+        if (!underground)
+        {
+            float gx = playerAbsX, gy = playerAbsY;
+            if (ctx.Character is not null && _tryGetWeaponGripWorldTiles is not null)
+            {
+                var g = _tryGetWeaponGripWorldTiles(ctx.Character, playerAbsX, playerAbsY, segOffsetX, segOffsetY, facing);
+                if (g.Success)
+                {
+                    gx = g.GripX;
+                    gy = g.GripY;
+                }
+            }
+
+            var ix = hoverTile.X + 0.5f;
+            var iy = hoverTile.Y + 0.5f;
+            var along = (ix - gx) * forward.X + (iy - gy) * forward.Y;
+            along = Math.Max(0.08f, along);
+            return new MiningContactResolution(
+                [new MiningTileContact(hoverTile.X, hoverTile.Y, ix, iy, 1, 0f, null)],
+                SelectedContactPartId: null,
+                SelectedPartFinishing: false,
+                gx,
+                gy,
+                along);
+        }
+
         var reachTiles = ComputeWeaponReachTiles(ctx);
 
         var absZ = (long)Math.Round(_sessionController.ZSlice * segSize);
         var digState = _sessionController.CurrentDigState;
         if (digState is null)
-            return [];
+            return new MiningContactResolution([], null, false, 0f, 0f, 0f);
 
-        var samples = SampleMiningContacts(
-            playerAbsX,
-            playerAbsY,
-            forward,
-            reachTiles,
-            rayCountOverride: null,
-            (x, y) => !digState.IsDug(x, y, absZ),
-            ShowRaycastDebug ? _lastMiningRayTraces : null);
+        _lastSelectedContactPartId = null;
+        _lastSelectedContactPartWasFinishing = false;
+        _lastMiningRayTraces.Clear();
+        _lastMiningRayContacts.Clear();
+        _lastMiningWeaponHitboxes.Clear();
+        _lastMiningTileHits.Clear();
 
-        if (ShowRaycastDebug)
+        if (ctx.Weapon is null || ctx.Character is null || _definitionStore is null)
+            return new MiningContactResolution([], null, false, 0f, 0f, 0f);
+
+        var swingScript = AttackMotionScripts.Get(AttackId.Forward);
+        var phase = swingScript.Phases[0];
+        var originX = playerAbsX;
+        var originY = playerAbsY;
+        if (_tryGetWeaponGripWorldTiles is not null)
         {
-            _lastMiningRayContacts.Clear();
-            _lastMiningRayContacts.AddRange(samples);
+            var grip = _tryGetWeaponGripWorldTiles(
+                ctx.Character,
+                playerAbsX,
+                playerAbsY,
+                segOffsetX,
+                segOffsetY,
+                facing);
+            if (grip.Success)
+            {
+                originX = grip.GripX;
+                originY = grip.GripY;
+            }
         }
 
-        if (samples.Count == 0)
-            return [];
+        var hitboxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            ctx.Weapon,
+            originX,
+            originY,
+            facing,
+            reachTiles,
+            phase.Shape,
+            phase.Geometry,
+            _definitionStore);
+        if (ShowRaycastDebug)
+            _lastMiningWeaponHitboxes.AddRange(hitboxes);
+
+        var finishingParts = new HashSet<EntityId>();
+        var structuralParts = new HashSet<EntityId>();
+        foreach (var part in ctx.Weapon.Parts.Values)
+        {
+            if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
+                continue;
+            if (partDef.Category == PartCategory.Finishing)
+                finishingParts.Add(part.PartId);
+            else if (partDef.Category == PartCategory.Structural)
+                structuralParts.Add(part.PartId);
+        }
+
+        var candidates = ResolveWeaponTileContactCandidates(
+            hitboxes,
+            forward,
+            (x, y) => !digState.IsDug(x, y, absZ),
+            finishingParts,
+            structuralParts,
+            ShowRaycastDebug ? _lastMiningTileHits : null);
+        if (candidates.Count == 0)
+            return new MiningContactResolution([], null, false, originX, originY, 0f);
+
+        var selectedPart = SelectPreferredCollidingPart(candidates);
+        _lastSelectedContactPartId = selectedPart.PartId;
+        _lastSelectedContactPartWasFinishing = selectedPart.IsFinishing;
 
         var byTile = new Dictionary<(long X, long Y), MiningTileContact>();
-        foreach (var h in samples)
+        foreach (var c in candidates)
         {
-            var key = (h.AbsX, h.AbsY);
+            var key = (c.TileX, c.TileY);
             if (byTile.TryGetValue(key, out var existing))
             {
                 byTile[key] = existing with { HitCount = existing.HitCount + 1 };
             }
             else
             {
-                var screenX = (int)(h.AbsX - seg.SegX * segSize);
-                var screenY = (int)(h.AbsY - seg.SegY * segSize);
-                byTile[key] = new MiningTileContact(screenX, screenY, h.ImpactX, h.ImpactY, 1, h.Distance);
+                var screenX = (int)(c.TileX - segOffsetX);
+                var screenY = (int)(c.TileY - segOffsetY);
+                byTile[key] = new MiningTileContact(screenX, screenY, c.ImpactX, c.ImpactY, 1, c.ProjectedDistance, selectedPart.PartId);
             }
         }
 
         var contacts = byTile.Values.ToList();
         contacts.Sort((a, b) =>
         {
-            var countCmp = b.HitCount.CompareTo(a.HitCount);
-            if (countCmp != 0) return countCmp;
             var distCmp = a.Distance.CompareTo(b.Distance);
             if (distCmp != 0) return distCmp;
+            var countCmp = b.HitCount.CompareTo(a.HitCount);
+            if (countCmp != 0) return countCmp;
             var xCmp = a.ScreenTileX.CompareTo(b.ScreenTileX);
             return xCmp != 0 ? xCmp : a.ScreenTileY.CompareTo(b.ScreenTileY);
         });
-        return contacts;
+
+        var primaryContact = contacts[0];
+        var alongFacing = (primaryContact.ImpactX - originX) * forward.X + (primaryContact.ImpactY - originY) * forward.Y;
+        alongFacing = Math.Max(0.08f, alongFacing);
+
+        if (ShowRaycastDebug)
+        {
+            foreach (var c in contacts)
+                _lastMiningRayContacts.Add(new MiningRaySample(0, 0, c.ImpactX, c.ImpactY, c.HitCount, c.Distance));
+            _lastGripWorldX = originX;
+            _lastGripWorldY = originY;
+            _lastPrimaryImpactX = primaryContact.ImpactX;
+            _lastPrimaryImpactY = primaryContact.ImpactY;
+            _lastImpactAlongFacingTiles = alongFacing;
+        }
+
+        return new MiningContactResolution(contacts, selectedPart.PartId, selectedPart.IsFinishing, originX, originY, alongFacing);
+    }
+
+    private static List<WeaponTileContactCandidate> ResolveWeaponTileContactCandidates(
+        IReadOnlyList<MeleeWeaponPartHitbox> hitboxes,
+        Vector2 forward,
+        Func<long, long, bool> isBlockingTile,
+        IReadOnlySet<EntityId> finishingParts,
+        IReadOnlySet<EntityId> structuralParts,
+        List<MiningTileDebugHit>? debugHits)
+    {
+        var candidates = new List<WeaponTileContactCandidate>(16);
+        if (hitboxes.Count == 0)
+            return candidates;
+
+        var axis = forward;
+        if (axis.LengthSquared() <= 1e-6f)
+            axis = new Vector2(0f, -1f);
+        else
+            axis.Normalize();
+
+        var minProjected = float.MaxValue;
+        foreach (var part in hitboxes)
+        {
+            var partMinX = (long)Math.Floor(part.CenterX - part.HalfWidth - 1f);
+            var partMaxX = (long)Math.Ceiling(part.CenterX + part.HalfWidth + 1f);
+            var partMinY = (long)Math.Floor(part.CenterY - part.HalfWidth - 1f);
+            var partMaxY = (long)Math.Ceiling(part.CenterY + part.HalfWidth + 1f);
+
+            var isFinishing = finishingParts.Contains(part.PartId);
+            var isStructural = structuralParts.Contains(part.PartId);
+            for (var ty = partMinY; ty <= partMaxY; ty++)
+            for (var tx = partMinX; tx <= partMaxX; tx++)
+            {
+                if (!isBlockingTile(tx, ty))
+                    continue;
+
+                var tileCx = tx + 0.5f;
+                var tileCy = ty + 0.5f;
+                if (!ObbCollision2D.Intersects(
+                        part.CenterX,
+                        part.CenterY,
+                        part.HalfWidth,
+                        part.HalfDepth,
+                        part.RotationRadians,
+                        tileCx,
+                        tileCy,
+                        0.5f,
+                        0.5f,
+                        0f))
+                    continue;
+
+                var dx = tileCx - part.CenterX;
+                var dy = tileCy - part.CenterY;
+                var projected = dx * axis.X + dy * axis.Y;
+                if (projected < minProjected)
+                    minProjected = projected;
+
+                candidates.Add(new WeaponTileContactCandidate(
+                    part.PartId,
+                    tx,
+                    ty,
+                    tileCx,
+                    tileCy,
+                    projected,
+                    isFinishing && !isStructural,
+                    isStructural));
+            }
+        }
+
+        if (candidates.Count == 0)
+            return candidates;
+
+        // Strict stop at first wall impact: keep only nearest contact depth (with small seam tolerance).
+        const float seamTolerance = 0.35f;
+        var firstWave = new List<WeaponTileContactCandidate>(candidates.Count);
+        foreach (var c in candidates)
+        {
+            if (c.ProjectedDistance <= minProjected + seamTolerance)
+                firstWave.Add(c);
+        }
+
+        if (debugHits is not null)
+        {
+            debugHits.Clear();
+            foreach (var c in firstWave)
+                debugHits.Add(new MiningTileDebugHit(c.TileX, c.TileY, c.PartId, c.IsFinishing));
+        }
+
+        return firstWave;
+    }
+
+    internal static List<(EntityId PartId, long TileX, long TileY, bool IsFinishing, bool IsStructural, float ProjectedDistance)> ResolveWeaponTileContactsForTest(
+        IReadOnlyList<MeleeWeaponPartHitbox> hitboxes,
+        Vector2 forward,
+        Func<long, long, bool> isBlockingTile,
+        IReadOnlySet<EntityId> finishingParts,
+        IReadOnlySet<EntityId> structuralParts)
+    {
+        var resolved = ResolveWeaponTileContactCandidates(
+            hitboxes,
+            forward,
+            isBlockingTile,
+            finishingParts,
+            structuralParts,
+            debugHits: null);
+        var rows = new List<(EntityId, long, long, bool, bool, float)>(resolved.Count);
+        foreach (var r in resolved)
+            rows.Add((r.PartId, r.TileX, r.TileY, r.IsFinishing, r.IsStructural, r.ProjectedDistance));
+        return rows;
+    }
+
+    private static (EntityId PartId, bool IsFinishing) SelectPreferredCollidingPart(
+        IReadOnlyList<WeaponTileContactCandidate> candidates)
+    {
+        if (candidates.Count == 0)
+            return (default, false);
+
+        WeaponTileContactCandidate? bestFinishing = null;
+        WeaponTileContactCandidate? bestStructural = null;
+        foreach (var c in candidates)
+        {
+            if (c.IsFinishing)
+            {
+                if (!bestFinishing.HasValue
+                    || c.ProjectedDistance < bestFinishing.Value.ProjectedDistance
+                    || (Math.Abs(c.ProjectedDistance - bestFinishing.Value.ProjectedDistance) <= 1e-4f && c.PartId.Value < bestFinishing.Value.PartId.Value))
+                    bestFinishing = c;
+                continue;
+            }
+
+            if (!c.IsStructural)
+                continue;
+
+            if (!bestStructural.HasValue
+                || c.ProjectedDistance < bestStructural.Value.ProjectedDistance
+                || (Math.Abs(c.ProjectedDistance - bestStructural.Value.ProjectedDistance) <= 1e-4f && c.PartId.Value < bestStructural.Value.PartId.Value))
+                bestStructural = c;
+        }
+
+        if (bestFinishing.HasValue)
+            return (bestFinishing.Value.PartId, true);
+        if (bestStructural.HasValue)
+            return (bestStructural.Value.PartId, false);
+
+        var fallback = candidates
+            .OrderBy(c => c.ProjectedDistance)
+            .ThenBy(c => c.PartId.Value)
+            .First();
+        return (fallback.PartId, fallback.IsFinishing);
+    }
+
+    internal static (EntityId PartId, bool IsFinishing) SelectPreferredCollidingPartForTest(
+        IReadOnlyList<(EntityId PartId, long TileX, long TileY, bool IsFinishing, bool IsStructural, float ProjectedDistance)> candidates)
+    {
+        var internalCandidates = new List<WeaponTileContactCandidate>(candidates.Count);
+        foreach (var c in candidates)
+            internalCandidates.Add(new WeaponTileContactCandidate(c.PartId, c.TileX, c.TileY, c.TileX + 0.5f, c.TileY + 0.5f, c.ProjectedDistance, c.IsFinishing, c.IsStructural));
+        return SelectPreferredCollidingPart(internalCandidates);
     }
 
     internal static int ComputeAdaptiveRayCountForTest(float reachTiles) => ComputeAdaptiveRayCount(reachTiles);
@@ -512,6 +870,28 @@ internal sealed class MiningSwingHandler
         sb.Draw(px, new Rectangle(r.X, r.Bottom - thickness, r.Width, thickness), color);
         sb.Draw(px, new Rectangle(r.X, r.Y, thickness, r.Height), color);
         sb.Draw(px, new Rectangle(r.Right - thickness, r.Y, thickness, r.Height), color);
+    }
+
+    private static void DrawObbOutline(
+        SpriteBatch sb,
+        Texture2D px,
+        Vector2 center,
+        float halfWidthPx,
+        float halfDepthPx,
+        float rotationRadians,
+        Color color,
+        float thickness)
+    {
+        var ux = new Vector2(MathF.Cos(rotationRadians), MathF.Sin(rotationRadians));
+        var uy = new Vector2(-ux.Y, ux.X);
+        var p0 = center + ux * halfWidthPx + uy * halfDepthPx;
+        var p1 = center - ux * halfWidthPx + uy * halfDepthPx;
+        var p2 = center - ux * halfWidthPx - uy * halfDepthPx;
+        var p3 = center + ux * halfWidthPx - uy * halfDepthPx;
+        DrawLine(sb, px, p0, p1, color, thickness);
+        DrawLine(sb, px, p1, p2, color, thickness);
+        DrawLine(sb, px, p2, p3, color, thickness);
+        DrawLine(sb, px, p3, p0, color, thickness);
     }
 
     private VoxelErosionSide RecordErosionProgress(MineVoxelResult result, float playerAbsX, float playerAbsY)
@@ -1117,7 +1497,7 @@ internal sealed class MiningSwingHandler
     }
 
     private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
-        SwingContext ctx, int tileX, int tileY, bool underground)
+        SwingContext ctx, int tileX, int tileY, bool underground, EntityId? forcedContactPartId, float impactStopFactor)
     {
         var oreRes = ResolveOreResistance(tileX, tileY, underground);
 
@@ -1138,7 +1518,8 @@ internal sealed class MiningSwingHandler
             materialId,
             hardness,
             Tick: Environment.TickCount64,
-            InjuryStrengthMultiplier: injStr);
+            InjuryStrengthMultiplier: injStr,
+            ForcedContactPartId: forcedContactPartId);
 
         var swingResult = _combatOrchestrator.ExecuteSwing(request);
 
@@ -1160,8 +1541,9 @@ internal sealed class MiningSwingHandler
         }
 
         var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        vis *= Math.Clamp(impactStopFactor, 0.05f, 1f);
         _swingAnim.Activate(vis, AttackId.Forward);
-        _onMiningLimbSwingVisual?.Invoke();
+        _onMiningLimbSwingVisual?.Invoke(impactStopFactor);
 
         if (swingResult.WeaponBroken)
         {
