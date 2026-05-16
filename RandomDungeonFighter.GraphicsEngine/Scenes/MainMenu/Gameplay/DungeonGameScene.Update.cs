@@ -237,6 +237,7 @@ public sealed partial class DungeonGameScene
         if (_tileRenderer is null)
         {
             _sessionController.PlayerHandTileOffset = (0f, 0f);
+            _sessionController.PlayerWeaponForeshorteningScale = 1f;
             return;
         }
 
@@ -244,6 +245,7 @@ public sealed partial class DungeonGameScene
         if (character is null || character.MainHandItemId is null)
         {
             _sessionController.PlayerHandTileOffset = (0f, 0f);
+            _sessionController.PlayerWeaponForeshorteningScale = 1f;
             return;
         }
 
@@ -272,6 +274,8 @@ public sealed partial class DungeonGameScene
         {
             _sessionController.PlayerHandTileOffset = (0f, 0f);
         }
+
+        _sessionController.PlayerWeaponForeshorteningScale = _tileRenderer.PlayerWeaponForeshorteningScale;
     }
 
     /// <summary>

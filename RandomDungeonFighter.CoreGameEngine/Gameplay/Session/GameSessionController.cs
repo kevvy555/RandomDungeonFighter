@@ -414,6 +414,13 @@ public sealed class GameSessionController
     public (float X, float Y) PlayerHandTileOffset { get; set; }
 
     /// <summary>
+    /// Weapon foreshortening scale for the current player animation frame.
+    /// Equals <c>cos(HandAnimPitch)</c>: 1.0 when the arm is flat, less than 1 when pitched forward.
+    /// Set each frame by GraphicsEngine and used to scale weapon-world collision OBBs.
+    /// </summary>
+    public float PlayerWeaponForeshorteningScale { get; set; } = 1f;
+
+    /// <summary>
     /// Captures the current mode and position state into a <see cref="ControllerSnapshot"/>
     /// and stores it on <see cref="Session"/> so it survives scene transitions.
     /// </summary>
@@ -612,7 +619,13 @@ public sealed class GameSessionController
             if (weaponForRotCheck is not null)
             {
                 var (hox, hoy) = PlayerHandTileOffset;
-                var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(weaponForRotCheck, WeaponCollisionDefs, FacingAngle, hox, hoy);
+                var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
+                    weaponForRotCheck,
+                    WeaponCollisionDefs,
+                    FacingAngle,
+                    hox,
+                    hoy,
+                    PlayerWeaponForeshorteningScale);
                 if (!World.IsWeaponObbsClear(obbs))
                     FacingAngle = prevFacing;
             }
@@ -702,7 +715,12 @@ public sealed class GameSessionController
                 {
                     var (hox, hoy) = PlayerHandTileOffset;
                     var weaponObbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
-                        playerWeapon, WeaponCollisionDefs, FacingAngle, hox, hoy);
+                        playerWeapon,
+                        WeaponCollisionDefs,
+                        FacingAngle,
+                        hox,
+                        hoy,
+                        PlayerWeaponForeshorteningScale);
                     CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds, weaponObbs);
                 }
                 else

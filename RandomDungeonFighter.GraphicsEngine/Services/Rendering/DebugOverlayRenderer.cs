@@ -183,7 +183,13 @@ internal sealed class DebugOverlayRenderer
         if (playerWeapon is not null)
         {
             var (hox, hoy) = _sessionController.PlayerHandTileOffset;
-            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(playerWeapon, defs, facingAngle, hox, hoy);
+            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
+                playerWeapon,
+                defs,
+                facingAngle,
+                hox,
+                hoy,
+                _sessionController.PlayerWeaponForeshorteningScale);
             var playerScreenX = origin.X + world.Player.X * tileSize;
             var playerScreenY = origin.Y + world.Player.Y * tileSize;
             var weaponObbColor = new Color(0, 220, 200, 200);

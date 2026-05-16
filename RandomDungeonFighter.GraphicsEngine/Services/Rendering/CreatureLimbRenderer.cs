@@ -76,6 +76,13 @@ public sealed class CreatureLimbRenderer
     public Vector2 LastBodyOffset { get; private set; }
 
     /// <summary>
+    /// Foreshortening scale used for the most recently drawn main-hand weapon.
+    /// Equals <c>cos(HandAnimPitch)</c>: 1.0 when flat, less than 1 when pitched forward.
+    /// Core reads this each frame to keep weapon-wall collision OBB size in sync with visuals.
+    /// </summary>
+    public float LastWeaponForeshorteningScale { get; private set; } = 1f;
+
+    /// <summary>
     /// Per-frame stride speed multiplier from the walk animation cycle.
     /// </summary>
     public float StrideSpeedMultiplier => _animController.StrideSpeedMultiplier;
@@ -376,6 +383,7 @@ public sealed class CreatureLimbRenderer
 
         // Pre-pass: draw held weapon at each participating hand BEFORE any limbs so that
         // UpperArm, LowerArm, Hand, Shoulder, and Finger all render on top of the weapon.
+        LastWeaponForeshorteningScale = 1f;
         if (effectiveWeaponTex != null)
         {
             foreach (var entry in sortedEntries)
@@ -428,6 +436,7 @@ public sealed class CreatureLimbRenderer
                 // weaponHeightScale = cos(AnimPitch): 1.0 at 0°, 0 at 90°.
                 float totalWeaponPitch = applied.AnimPitch;
                 float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
+                LastWeaponForeshorteningScale = weaponHeightScale;
 
                 float totalRotation = facingAngle + animRotation;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
