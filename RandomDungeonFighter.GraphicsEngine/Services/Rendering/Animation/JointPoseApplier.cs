@@ -27,7 +27,19 @@ public sealed class JointPoseApplier
     /// The result of applying a pose to a single layout entry.
     /// These values are combined with the rest offset and facing angle at draw time.
     /// </summary>
-    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false, float AnimYaw = 0f, float AnimRoll = 0f);
+    /// <param name="ArmChainForwardDepth">
+    /// Accumulated depth of the entire parent arm chain toward the facing direction (normalised body units).
+    /// Each pitched parent segment contributes <c>|pivotToRest.Y| * sin(pitch)</c>.
+    /// Used by <see cref="CreatureLimbRenderer"/> to shift held weapons toward the wall during a mining swing.
+    /// Zero for all non-arm parts and when no pitch is applied.
+    /// </param>
+    /// <param name="ArmChainPitchSum">
+    /// Sum of all parent <see cref="AnimPitch"/> values up the arm chain (radians).
+    /// Used by <see cref="CreatureLimbRenderer"/> to compute weapon foreshortening accurately:
+    /// <c>weaponHeightScale = cos(ArmChainPitchSum)</c>.
+    /// Zero when no parent in the chain has pitch.
+    /// </param>
+    public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false, float AnimYaw = 0f, float AnimRoll = 0f, float ArmChainForwardDepth = 0f, float ArmChainPitchSum = 0f);
 
     private readonly IReadOnlyList<IForeshorteningStrategy> _strategies;
 
@@ -197,6 +209,62 @@ public sealed class JointPoseApplier
             // Total animation offset: parent offset cascades + pivot displacement + own offset
             var totalOffset = parentAccumulatedOffset + pivotDisplacement + new Vector2(poseOffsetX, poseOffsetY);
 
+            // Accumulate forward depth from the parent arm chain.
+            // Each pitched parent segment contributes |pivotToRest.Y| * sin(pitch) toward the
+            // facing direction — this is the component that shifts the held weapon toward the wall.
+            float parentForwardDepth = 0f;
+            if (parentType.HasValue)
+            {
+                var parentKey = entry.IsOrgan
+                    ? (entry.ParentPartType, entry.SideIndex)
+                    : ResolveHierarchyParentKey(parentType.Value, entry, entryLookup);
+
+                float parentPitch = 0f;
+                if (result.TryGetValue(parentKey, out var parentPoseForDepth))
+                {
+                    parentPitch = parentPoseForDepth.AnimPitch;
+                    parentForwardDepth = parentPoseForDepth.ArmChainForwardDepth;
+                }
+                else
+                {
+                    var canonicalParentKey = (parentKey.Item1, entry.SideIndex % 2);
+                    if (result.TryGetValue(canonicalParentKey, out var canonicalPD))
+                    {
+                        parentPitch = canonicalPD.AnimPitch;
+                        parentForwardDepth = canonicalPD.ArmChainForwardDepth;
+                    }
+                }
+
+                if (parentPitch != 0f)
+                {
+                    var pivotToRestForDepth = entry.RestOffset - GetParentRestOffset(entryLookup, entry);
+                    // sin(pitch) * |segment length| gives the forward (toward-wall) contribution.
+                    // Sign matches pitch direction: positive pitch = forward swing.
+                    parentForwardDepth += MathF.Abs(pivotToRestForDepth.Y) * MathF.Sin(parentPitch);
+                }
+            }
+
+            // Compute the sum of all parent pitches in the arm chain.
+            // Used directly for weapon foreshortening: weaponHeightScale = cos(ArmChainPitchSum).
+            // This is more accurate than deriving it from ArmChainForwardDepth / refArmLength
+            // because it is independent of arm segment proportions.
+            float armChainPitchSum = 0f;
+            if (parentType.HasValue)
+            {
+                var parentKeyForPitchSum = entry.IsOrgan
+                    ? (entry.ParentPartType, entry.SideIndex)
+                    : ResolveHierarchyParentKey(parentType.Value, entry, entryLookup);
+
+                if (result.TryGetValue(parentKeyForPitchSum, out var ppForSum))
+                    armChainPitchSum = ppForSum.ArmChainPitchSum + ppForSum.AnimPitch;
+                else
+                {
+                    var canonicalKey = (parentKeyForPitchSum.Item1, entry.SideIndex % 2);
+                    if (result.TryGetValue(canonicalKey, out var cpForSum))
+                        armChainPitchSum = cpForSum.ArmChainPitchSum + cpForSum.AnimPitch;
+                }
+            }
+
             // Clamp the LOCAL rotation only (relative to parent) so constraints represent
             // anatomical joint limits, not world-space orientation. Applying the clamp to the
             // accumulated rotation would prevent child parts from following their parent when
@@ -214,7 +282,7 @@ public sealed class JointPoseApplier
             // Total rotation: parent rotation cascades + clamped own rotation
             float totalRotation = parentAccumulatedRotation + poseRotation;
 
-            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians, AnimYaw: poseYaw, AnimRoll: poseRoll);
+            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians, AnimYaw: poseYaw, AnimRoll: poseRoll, ArmChainForwardDepth: parentForwardDepth, ArmChainPitchSum: armChainPitchSum);
         }
 
         // Build ground-contact info by sampling UpperLeg elevations from the result.

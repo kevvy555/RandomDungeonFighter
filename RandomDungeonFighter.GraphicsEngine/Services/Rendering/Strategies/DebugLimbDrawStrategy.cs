@@ -181,7 +181,7 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
     public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
         Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth,
-        Vector2? weaponGripOriginPixels = null)
+        Vector2? weaponGripOriginPixels = null, float weaponHeightScale = 1f)
     {
         // In debug mode, draw held items as a bright cyan rectangle extending forward from the hand.
         // If a real texture is provided, use it; otherwise draw a placeholder shape.
@@ -191,7 +191,7 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
             var texMax = (float)Math.Max(weaponTexture.Width, weaponTexture.Height);
             var uniform = targetMax / Math.Max(texMax, 1f);
             int drawW = (int)Math.Max(weaponTexture.Width * uniform, 2f);
-            int drawH = (int)Math.Max(weaponTexture.Height * uniform, 2f);
+            int drawH = (int)Math.Max(weaponTexture.Height * uniform * weaponHeightScale, 2f);
 
             var origin = weaponGripOriginPixels
                 ?? new Vector2(weaponTexture.Width / 2f, weaponTexture.Height * 0.8f);
@@ -203,7 +203,7 @@ internal sealed class DebugLimbDrawStrategy : ILimbDrawStrategy
         {
             // Placeholder: span matches computed weapon scale vs torso (no arbitrary shrink factors).
             float weaponWidth = pixelWidth;
-            float weaponHeight = bodyPixelWidth * weaponScale;
+            float weaponHeight = bodyPixelWidth * weaponScale * weaponHeightScale;
             var weaponFill = new Color(0, 200, 255, 200);
             var weaponOutline = new Color(0, 120, 180);
 

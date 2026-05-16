@@ -402,14 +402,35 @@ public sealed class CreatureLimbRenderer
                 var rotatedOffset = RotateVector(localOffset * bodyPixelWidth, facingAngle);
                 var screenPos = effectiveCentre + rotatedOffset;
 
+                // When the arm chain is pitched forward (toward the wall), shift the weapon
+                // sprite along the facing direction by the accumulated forward depth.
+                // This is the sin component of the 3D arm pitch: the component that moves
+                // the hand (and weapon) toward the wall, which is absent from the 2D screenPos.
+                float armForwardDepth = 0f;
+                if (applied.ArmChainForwardDepth != 0f)
+                {
+                    armForwardDepth = applied.ArmChainForwardDepth;
+                    var weaponFacingDir = new Vector2(MathF.Sin(facingAngle), -MathF.Cos(facingAngle));
+                    screenPos += weaponFacingDir * armForwardDepth * bodyPixelWidth;
+                }
+
                 float pixelWidth = entry.NormSize.X * bodyPixelWidth;
                 float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
                 if (animPitch != 0f)
                     pixelHeight *= Math.Max(MathF.Cos(MathF.Abs(animPitch)), 0.1f);
 
+                // Compute weapon foreshortening scale from the full world pitch of the hand:
+                // total pitch = accumulated parent-chain pitch + the hand's own local pitch.
+                // weaponHeightScale = cos(totalPitch): 1.0 at 0° (no foreshortening),
+                // approaching 0 at 90° (weapon nearly invisible from above).
+                // The drawH 2px floor in DrawHeldItem prevents the weapon from disappearing
+                // entirely, so no minimum clamp is applied here.
+                float totalWeaponPitch = applied.ArmChainPitchSum + applied.AnimPitch;
+                float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
+
                 float totalRotation = facingAngle + animRotation;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth, effectiveGripOrigin);
+                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth, effectiveGripOrigin, weaponHeightScale);
             }
         }
 

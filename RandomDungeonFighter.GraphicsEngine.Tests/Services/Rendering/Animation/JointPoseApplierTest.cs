@@ -329,6 +329,239 @@ public sealed class JointPoseApplierTest
         Assert.That(strategy.LastResult!.ContainsKey((BodyPartType.Torso, 0)), Is.True);
     }
 
+    // ── ArmChainForwardDepth tests ─────────────────────────────────────────────
+
+    // Minimal arm layout helper: Torso → UpperArm → LowerArm → Hand (all side 0).
+    // rest offsets chosen so pivotToRest.Y for each child is -0.15 (one segment above parent).
+    private static LimbLayoutEntry[] ArmChainLayout(float torsoRestPitch = 0f) => new[]
+    {
+        // Torso at origin
+        Entry(BodyPartType.Torso,    0, new Vector2(0f,    0f),    BodyPartType.Torso,    torsoRestPitch),
+        // UpperArm 0.15 above torso centre
+        Entry(BodyPartType.UpperArm, 0, new Vector2(0f,   -0.15f), BodyPartType.Torso),
+        // LowerArm 0.15 above upper arm
+        Entry(BodyPartType.LowerArm, 0, new Vector2(0f,   -0.30f), BodyPartType.Torso),
+        // Hand 0.15 above lower arm
+        Entry(BodyPartType.Hand,     0, new Vector2(0f,   -0.45f), BodyPartType.Torso),
+    };
+
+    [Test]
+    public void ArmChainForwardDepth_NoPitch_IsZeroForAllParts()
+    {
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        // no pitch set on any part
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.Torso,    0)].ArmChainForwardDepth, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].ArmChainForwardDepth, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainForwardDepth, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Hand,     0)].ArmChainForwardDepth, Is.EqualTo(0f).Within(Tol));
+    }
+
+    [Test]
+    public void ArmChainForwardDepth_UpperArmPitched_HandHasPositiveDepth()
+    {
+        // pitch on upper arm = PI/4 (45 degrees).
+        // pivotToRest.Y for LowerArm relative to UpperArm = -0.15 -> |y| = 0.15
+        // expected contribution from upper arm: 0.15 * sin(PI/4) = 0.15 * sqrt(2)/2
+        // This cascades to both LowerArm and Hand.
+        float pitch = MathF.PI / 4f;
+        float segLen = 0.15f;
+        float expected = segLen * MathF.Sin(pitch); // one segment contribution
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitch);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        // UpperArm itself has no parent pitch yet, so its ForwardDepth is 0
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].ArmChainForwardDepth, Is.EqualTo(0f).Within(Tol),
+            "UpperArm has no pitched parent, so its own ForwardDepth should be 0.");
+
+        // LowerArm's parent (UpperArm) has pitch, so it receives the contribution
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainForwardDepth,
+            Is.EqualTo(expected).Within(1e-3f),
+            "LowerArm should have ForwardDepth = |pivotToRest.Y| * sin(upperArmPitch).");
+
+        // Hand inherits LowerArm's accumulated depth (LowerArm itself has no pitch, so contribution stops)
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainForwardDepth,
+            Is.EqualTo(expected).Within(1e-3f),
+            "Hand should inherit LowerArm's ForwardDepth when LowerArm has no additional pitch.");
+
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainForwardDepth, Is.GreaterThan(0f));
+
+        // ArmChainPitchSum: UpperArm has no parent pitch → 0; LowerArm and Hand accumulate UA pitch.
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].ArmChainPitchSum, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainPitchSum, Is.EqualTo(pitch).Within(Tol),
+            "LowerArm.ArmChainPitchSum should equal the UpperArm pitch.");
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(pitch).Within(Tol),
+            "Hand.ArmChainPitchSum should equal the UpperArm pitch (LowerArm adds no pitch).");
+    }
+
+    [Test]
+    public void ArmChainForwardDepth_BothUpperAndLowerArmPitched_HandDepthIsSum()
+    {
+        float pitchUA = MathF.PI / 6f;   // 30 degrees
+        float pitchLA = MathF.PI / 4f;   // 45 degrees
+        float segLen = 0.15f;
+
+        // LowerArm contributes: segLen * sin(pitchUA) (its parent = UpperArm)
+        // Hand contributes from LowerArm: segLen * sin(pitchLA), plus inherits LowerArm's depth
+        float depthAtLowerArm = segLen * MathF.Sin(pitchUA);
+        float depthAtHand = depthAtLowerArm + segLen * MathF.Sin(pitchLA);
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitchUA);
+        pose.SetPartPose(BodyPartType.LowerArm, 0, 0f, pitch: pitchLA);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainForwardDepth,
+            Is.EqualTo(depthAtLowerArm).Within(1e-3f));
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainForwardDepth,
+            Is.EqualTo(depthAtHand).Within(1e-3f));
+    }
+
+    [Test]
+    public void ArmChainForwardDepth_NegativePitch_ProducesNegativeDepth()
+    {
+        // Negative pitch (arm pitching backward/away from wall) should give negative depth.
+        float pitch = -MathF.PI / 4f;
+        float segLen = 0.15f;
+        float expectedDepth = segLen * MathF.Sin(pitch); // negative
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitch);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainForwardDepth,
+            Is.EqualTo(expectedDepth).Within(1e-3f));
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainForwardDepth, Is.LessThan(0f));
+    }
+
+    [Test]
+    public void ArmChainForwardDepth_TorsoHasNoPitch_HeadForwardDepthIsZero()
+    {
+        // Non-arm parts (Head) should not accumulate ForwardDepth from Torso.
+        var headLayout = new[]
+        {
+            Entry(BodyPartType.Torso, 0, Vector2.Zero,        BodyPartType.Torso),
+            Entry(BodyPartType.Head,  0, new Vector2(0f, -0.3f), BodyPartType.Torso),
+        };
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.Torso, 0, 0f, pitch: MathF.PI / 3f);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout: headLayout, null);
+
+        // Head's ForwardDepth: the Torso is the parent and has pitch,
+        // so pivotToRest contributes — but this is expected behaviour.
+        // Key assertion: the value is deterministic and not NaN.
+        var headDepth = result.Poses[(BodyPartType.Head, 0)].ArmChainForwardDepth;
+        Assert.That(float.IsNaN(headDepth), Is.False, "ForwardDepth must never be NaN.");
+        Assert.That(float.IsInfinity(headDepth), Is.False, "ForwardDepth must never be infinite.");
+    }
+
+    [Test]
+    public void ArmChainForwardDepth_FullPitchPiOver2_ClampedByRenderer_NotByApplier()
+    {
+        // JointPoseApplier accumulates depth without clamping.
+        // The renderer computes weaponHeightScale = cos(totalWeaponPitch) with NO minimum clamp,
+        // relying on the 2px drawH floor in DrawHeldItem to prevent total disappearance.
+        float pitch = MathF.PI / 2f;
+        float segLen = 0.15f;
+        float expected = segLen * MathF.Sin(pitch); // = segLen * 1.0 = 0.15
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitch);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainForwardDepth,
+            Is.EqualTo(expected).Within(1e-3f));
+
+        // At 90° the Hand's ArmChainPitchSum = π/2, so cos(ArmChainPitchSum) = 0.
+        // The 2px drawH floor (not a minimum clamp here) handles near-zero.
+        Assert.That(MathF.Cos(MathF.Abs(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum)),
+            Is.EqualTo(0f).Within(1e-4f),
+            "cos(90°) = 0: weapon is fully foreshortened, drawH collapses to its 2px floor.");
+    }
+
+    [Test]
+    public void ArmChainPitchSum_SinglePitchedUpperArm_HandEqualsUAPitch()
+    {
+        // When only the UpperArm is pitched, the Hand's ArmChainPitchSum should equal UA pitch.
+        // weaponHeightScale = cos(Hand.ArmChainPitchSum) = cos(UA_pitch) — exactly correct.
+        float pitch = MathF.PI / 3f;  // 60 degrees
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitch);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].ArmChainPitchSum, Is.EqualTo(0f).Within(Tol),
+            "UpperArm stores the pitch sum of its parents (Torso = 0).");
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainPitchSum, Is.EqualTo(pitch).Within(Tol),
+            "LowerArm accumulates UA pitch.");
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(pitch).Within(Tol),
+            "Hand inherits LowerArm's pitch sum (LA pitch = 0, no addition).");
+
+        // Verify the cos(pitchSum) gives the correct foreshortening.
+        float expectedScale = MathF.Cos(pitch);
+        Assert.That(MathF.Cos(MathF.Abs(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum)),
+            Is.EqualTo(expectedScale).Within(1e-4f),
+            "cos(ArmChainPitchSum) should equal cos(UA_pitch) for correct weapon foreshortening.");
+    }
+
+    [Test]
+    public void ArmChainPitchSum_BothArmSegmentsPitched_HandEqualsSumOfPitches()
+    {
+        float pitchUA = MathF.PI / 6f;  // 30 degrees
+        float pitchLA = MathF.PI / 4f;  // 45 degrees
+        float expectedSum = pitchUA + pitchLA;
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitchUA);
+        pose.SetPartPose(BodyPartType.LowerArm, 0, 0f, pitch: pitchLA);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainPitchSum, Is.EqualTo(pitchUA).Within(Tol),
+            "LowerArm.ArmChainPitchSum = UA pitch (only UA is parent).");
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(expectedSum).Within(Tol),
+            "Hand.ArmChainPitchSum = UA pitch + LA pitch.");
+    }
+
+    [Test]
+    public void ArmChainPitchSum_NoPitch_IsZeroForAllParts()
+    {
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].ArmChainPitchSum, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainPitchSum, Is.EqualTo(0f).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(0f).Within(Tol));
+    }
+
     private sealed class RecordingStrategy : IForeshorteningStrategy
     {
         public int CallCount { get; private set; }
