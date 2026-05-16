@@ -87,6 +87,14 @@ internal sealed class DungeonRenderCoordinator
     /// <summary>Current camera pixel position (read by Combat.cs and Update.cs for screen coordinate math).</summary>
     internal Vector2 CameraPx => _cameraPx;
 
+    /// <summary>
+    /// The render-space origin used during the most recent <see cref="Draw"/> call.
+    /// Equals <c>-CameraPx - debugCameraOffsetTiles * TileSize</c>.
+    /// Safe to read during the subsequent Update() to convert cached monster screen anchors
+    /// (which were stored relative to this origin) back into tile-space offsets.
+    /// </summary>
+    internal Vector2 LastRenderOrigin { get; private set; }
+
     /// <summary>Adjust the camera pixel position (called from Update when the player crosses a segment boundary).</summary>
     internal void AdjustCameraX(float delta) => _cameraPx.X += delta;
 
@@ -265,6 +273,7 @@ internal sealed class DungeonRenderCoordinator
         _cameraPx = new Vector2(MathF.Round(_cameraPx.X), MathF.Round(_cameraPx.Y));
 
         var origin = -_cameraPx - _debugCameraOffsetTiles * TileSize;
+        LastRenderOrigin = origin;
 
         _tickCreatureDrips(Time.DeltaTime, origin);
         _consumeHitBursts(origin);

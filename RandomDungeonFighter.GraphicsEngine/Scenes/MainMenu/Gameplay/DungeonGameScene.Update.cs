@@ -19,6 +19,7 @@ using RandomDungeonFighter.GraphicsEngine.Rendering;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -69,6 +70,12 @@ public sealed partial class DungeonGameScene
 
         UpdateCarryMassState(); // CRITICAL: must run before session update so encumbrance affects stamina drain
         var input = BuildInputState(popupOpen, blockMoveForAttackMotion: _attack.AttackRunner is not null);
+
+        // Compute the player's hand (weapon grip) tile offset from their world centre.
+        // Used by the weapon-wall OBB system to anchor collision geometry at the actual held-weapon position.
+        // Camera offset cancels in TryGetPlayerWeaponGripWorldTiles so Vector2.Zero is correct here.
+        UpdatePlayerHandTileOffset();
+
         _sessionController.Update(input, Time.DeltaTime);
 
         // ── Animation & Audio ──────────────────────────────────────────────
@@ -93,7 +100,10 @@ public sealed partial class DungeonGameScene
         _inputController.ProcessMovementInput();
 
         if (_sessionController.IsUndergroundMode && _monsterService is not null)
+        {
+            UpdateMonsterHandTileOffsets();
             _monsters.Update(Time.DeltaTime);
+        }
 
         _combatController.TickCombatServices();
 
@@ -214,6 +224,91 @@ public sealed partial class DungeonGameScene
     // -----------------------------------------------------------------------
     //  Hover tile helper
     // -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Computes the tile-space offset of the player's hand (weapon grip) from the player's world
+    /// centre and writes it to <see cref="GameSessionController.PlayerHandTileOffset"/>.
+    /// Camera offset cancels in <c>TryGetPlayerWeaponGripWorldTiles</c> so <see cref="Vector2.Zero"/>
+    /// is a valid stand-in for the actual camera position.
+    /// Called once per frame before <c>_sessionController.Update</c>.
+    /// </summary>
+    private void UpdatePlayerHandTileOffset()
+    {
+        if (_tileRenderer is null)
+        {
+            _sessionController.PlayerHandTileOffset = (0f, 0f);
+            return;
+        }
+
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null || character.MainHandItemId is null)
+        {
+            _sessionController.PlayerHandTileOffset = (0f, 0f);
+            return;
+        }
+
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var segOffX = (double)(seg.SegX * segSize);
+        var segOffY = (double)(seg.SegY * segSize);
+        var playerAbsX = (float)(segOffX + _world.Player.X);
+        var playerAbsY = (float)(segOffY + _world.Player.Y);
+
+        if (_tileRenderer.TryGetPlayerWeaponGripWorldTiles(
+                character,
+                playerAbsX,
+                playerAbsY,
+                segOffX,
+                segOffY,
+                _sessionController.FacingAngle,
+                _rendering.TileSize,
+                Vector2.Zero,      // camera offset cancels in the hand-to-centre delta
+                out var gripWorldX,
+                out var gripWorldY))
+        {
+            _sessionController.PlayerHandTileOffset = (gripWorldX - playerAbsX, gripWorldY - playerAbsY);
+        }
+        else
+        {
+            _sessionController.PlayerHandTileOffset = (0f, 0f);
+        }
+    }
+
+    /// <summary>
+    /// Computes per-monster tile-space hand offsets from cached limb-renderer part anchors and
+    /// writes them to <see cref="MonsterService"/> so weapon-wall collision OBBs are anchored
+    /// at the visually rendered weapon position rather than the monster's world centre.
+    /// Uses <see cref="DungeonRenderCoordinator.LastRenderOrigin"/> (set during the most recent
+    /// Draw call) to convert cached screen positions back into tile-space deltas.
+    /// </summary>
+    private void UpdateMonsterHandTileOffsets()
+    {
+        if (_monsterService is null || _monsterRenderer is null) return;
+
+        _monsterService.ClearMonsterHandTileOffsets();
+
+        var origin = _rendering.LastRenderOrigin;
+        var tileSize = _rendering.TileSize;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var segOffX = seg.SegX * segSize;
+        var segOffY = seg.SegY * segSize;
+
+        foreach (var monster in _monsterService.Monsters)
+        {
+            if (monster.State != MonsterState.Alive) continue;
+
+            var monsterScreen = new Vector2(
+                origin.X + (monster.X - segOffX) * tileSize,
+                origin.Y + (monster.Y - segOffY) * tileSize);
+
+            if (_monsterRenderer.TryGetCachedMonsterHandTileOffset(
+                    monster.Id, monsterScreen, tileSize, out var hox, out var hoy))
+            {
+                _monsterService.SetMonsterHandTileOffset(monster.Id, hox, hoy);
+            }
+        }
+    }
 
     private void UpdateHoverTile(MouseState mouse)
     {

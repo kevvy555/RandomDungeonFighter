@@ -428,6 +428,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead2")));
 
             _parts.Add(CreateDefaultPart(
+                id: "finish_sledge_head",
+                name: "Mining Sledge Hammer Head",
+                category: PartCategory.Finishing,
+                width: 0.19,
+                height: 0.14,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                depth: 0.11,
+                combatDamageType: WeaponType.Blunt,
+                contactWeight: 0.85,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SledgeHammerHead")));
+
+            _parts.Add(CreateDefaultPart(
                 id: "finish_flail_head",
                 name: "Flail Head",
                 category: PartCategory.Finishing,
@@ -443,19 +458,49 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead3")));
 
             _parts.Add(CreateDefaultPart(
-                id: "finish_pick_head",
-                name: "War Pick Head",
+                id: "finish_pick_head_small",
+                name: "Mining Pick Head Small",
                 category: PartCategory.Finishing,
-                width: 0.045,
-                height: 0.36,
+                width: 0.5,
+                height: 0.1,
                 majorAnchors: 1,
                 augmentAnchors: 1,
                 structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
                 finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
-                depth: 0.055,
+                depth: 0.1,
                 combatDamageType: WeaponType.Piercing,
                 contactWeight: 0.9,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/PickAxeHead")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_pick_head_medium",
+                name: "Mining Pick Head Medium",
+                category: PartCategory.Finishing,
+                width: 1,
+                height: 0.2,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                depth: 0.2,
+                combatDamageType: WeaponType.Piercing,
+                contactWeight: 1.8,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/PickAxeHead")));
+
+            _parts.Add(CreateDefaultPart(
+                id: "finish_pick_head_large",
+                name: "Mining Pick Head Large",
+                category: PartCategory.Finishing,
+                width: 2,
+                height: 0.3,
+                majorAnchors: 1,
+                augmentAnchors: 1,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.WeaponStriking,
+                depth: 0.3,
+                combatDamageType: WeaponType.Piercing,
+                contactWeight: 3.6,
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/PickAxeHead")));
 
             // Container parts
             _parts.Add(CreateDefaultPart(

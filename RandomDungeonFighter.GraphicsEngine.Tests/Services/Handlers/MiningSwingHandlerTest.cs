@@ -190,4 +190,77 @@ public sealed class MiningSwingHandlerTest
         Assert.That(pickedStructural.PartId, Is.EqualTo(structuralPart));
         Assert.That(pickedStructural.IsFinishing, Is.False);
     }
+
+    /// <summary>
+    /// Verifies that underground mining contact detection uses the weapon OBBs and player facing
+    /// direction only — no hover tile is required. This is the core of the fix that allows the
+    /// player to mine tiles by swinging in their facing direction rather than needing the mouse
+    /// cursor positioned over a tile that may now be behind a collision wall.
+    /// </summary>
+    [Test]
+    public void ResolveWeaponTileContactsForTest_UndergroundObbPath_FindsTilesWithoutHoverTile()
+    {
+        // Arrange: a weapon part OBB positioned directly in front of the player along the +X axis.
+        // The player faces right (forward = (1, 0)); the hitbox straddles the tile at (12, 10).
+        var part = EntityId.New();
+        var hitboxes = new[]
+        {
+            new MeleeWeaponPartHitbox(
+                PartId: part,
+                CenterX: 12.5f,   // centre of tile (12, 10) in world tile space
+                CenterY: 10.5f,
+                HalfWidth: 0.45f,
+                HalfDepth: 0.25f,
+                RotationRadians: 0f,
+                ImpactScore: 1f)
+        };
+        var finishing = new HashSet<EntityId> { part };
+        var structural = new HashSet<EntityId>();
+
+        // Act: resolve contacts — no hover tile input required by this path.
+        var contacts = MiningSwingHandler.ResolveWeaponTileContactsForTest(
+            hitboxes,
+            forward: new Vector2(1f, 0f),
+            isBlockingTile: (x, y) => x == 12 && y == 10,
+            finishingParts: finishing,
+            structuralParts: structural);
+
+        // Assert: the tile was found purely from the OBB geometry, no cursor input involved.
+        Assert.That(contacts.Count, Is.GreaterThan(0), "Expected OBB to detect the solid tile directly in front of the player.");
+        Assert.That(contacts.Any(c => c.TileX == 12 && c.TileY == 10), Is.True, "Tile (12, 10) should appear in contacts.");
+        Assert.That(contacts.All(c => c.IsFinishing), Is.True, "All contacts should be tagged as finishing part.");
+    }
+
+    /// <summary>
+    /// Verifies that the OBB contact path correctly returns no contacts when no solid tiles
+    /// intersect the weapon hitbox, confirming the swing plays without error and simply misses.
+    /// </summary>
+    [Test]
+    public void ResolveWeaponTileContactsForTest_UndergroundObbPath_ReturnsEmptyWhenNoTileHit()
+    {
+        var part = EntityId.New();
+        var hitboxes = new[]
+        {
+            new MeleeWeaponPartHitbox(
+                PartId: part,
+                CenterX: 12.5f,
+                CenterY: 10.5f,
+                HalfWidth: 0.45f,
+                HalfDepth: 0.25f,
+                RotationRadians: 0f,
+                ImpactScore: 1f)
+        };
+        var finishing = new HashSet<EntityId> { part };
+        var structural = new HashSet<EntityId>();
+
+        // All tiles are open (no wall) — swing misses cleanly.
+        var contacts = MiningSwingHandler.ResolveWeaponTileContactsForTest(
+            hitboxes,
+            forward: new Vector2(1f, 0f),
+            isBlockingTile: (_, _) => false,
+            finishingParts: finishing,
+            structuralParts: structural);
+
+        Assert.That(contacts.Count, Is.EqualTo(0), "No contacts expected when no tiles block the hitbox.");
+    }
 }

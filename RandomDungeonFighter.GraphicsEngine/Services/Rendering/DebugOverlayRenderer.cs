@@ -16,6 +16,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -38,6 +39,7 @@ internal sealed class DebugOverlayRenderer
 
     // Delegate so the scene's GetDoorHingeScreen stays in the scene
     private readonly Func<DoorInstance, Vector2, long, long, Vector2> _getDoorHingeScreen;
+    private readonly MonsterRenderer? _monsterRenderer;
 
     public DebugOverlayRenderer(
         Texture2D px,
@@ -48,7 +50,8 @@ internal sealed class DebugOverlayRenderer
         MonsterService? monsterService,
         CreatureMeleeCombatService? creatureMeleeCombat,
         MaterialColorLookup? materialColors,
-        Func<DoorInstance, Vector2, long, long, Vector2> getDoorHingeScreen)
+        Func<DoorInstance, Vector2, long, long, Vector2> getDoorHingeScreen,
+        MonsterRenderer? monsterRenderer = null)
     {
         _px = px;
         _font = font;
@@ -59,6 +62,7 @@ internal sealed class DebugOverlayRenderer
         _creatureMeleeCombat = creatureMeleeCombat;
         _materialColors = materialColors;
         _getDoorHingeScreen = getDoorHingeScreen;
+        _monsterRenderer = monsterRenderer;
     }
 
     // -----------------------------------------------------------------------
@@ -151,8 +155,80 @@ internal sealed class DebugOverlayRenderer
             DrawCollisionDiagnosticsContent(sb, origin, tileSize, world, digState, segSize, segOffsetX, segOffsetY);
 
         DrawMeleeWeaponHitboxes(sb, origin, tileSize, segOffsetX, segOffsetY, digState, segSize);
+        DrawWeaponObbDebug(sb, origin, tileSize, world, segOffsetX, segOffsetY, digState, segSize);
 
         sb.End();
+    }
+
+    /// <summary>
+    /// Draws per-part weapon collision OBBs for the player (teal) and armed monsters (orange).
+    /// Called inside the <see cref="DrawCollisionDebug"/> Begin/End block when the collision
+    /// overlay is active (F6 / CycleCollision).
+    /// </summary>
+    private void DrawWeaponObbDebug(
+        SpriteBatch sb,
+        Vector2 origin,
+        float tileSize,
+        SegmentWorld world,
+        long segOffsetX,
+        long segOffsetY,
+        CelestialBodyState? digState,
+        int segSize)
+    {
+        var defs = _sessionController.WeaponCollisionDefs;
+        var facingAngle = _sessionController.FacingAngle;
+
+        // ── Player weapon OBBs (teal) ────────────────────────────────────
+        var playerWeapon = _sessionController.PlayerWeaponGetter?.Invoke();
+        if (playerWeapon is not null)
+        {
+            var (hox, hoy) = _sessionController.PlayerHandTileOffset;
+            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(playerWeapon, defs, facingAngle, hox, hoy);
+            var playerScreenX = origin.X + world.Player.X * tileSize;
+            var playerScreenY = origin.Y + world.Player.Y * tileSize;
+            var weaponObbColor = new Color(0, 220, 200, 200);
+
+            foreach (var obb in obbs)
+            {
+                var cx = playerScreenX + obb.RelCenterX * tileSize;
+                var cy = playerScreenY + obb.RelCenterY * tileSize;
+                DrawTorsoCollisionOutline(sb, new Vector2(cx, cy),
+                    obb.HalfW * tileSize, obb.HalfH * tileSize,
+                    obb.RotationRad, weaponObbColor, thickness: 2f);
+            }
+        }
+
+        // ── Monster weapon OBBs (orange) ─────────────────────────────────
+        if (_monsterService is null) return;
+        if (!TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex))
+            return;
+
+        var monsterWeaponObbColor = new Color(255, 160, 0, 180);
+        foreach (var monster in _monsterService.Monsters)
+        {
+            if (monster.State != MonsterState.Alive
+                || monster.DepthLevel != depthLevel
+                || monster.DungeonIndex != renderDungeonIndex)
+                continue;
+
+            var mWeapon = _monsterService.GetEquippedWeapon(monster);
+            if (mWeapon is null) continue;
+
+            var mx = origin.X + (monster.X - segOffsetX) * tileSize;
+            var my = origin.Y + (monster.Y - segOffsetY) * tileSize;
+            float mhox = 0f, mhoy = 0f;
+            _monsterRenderer?.TryGetCachedMonsterHandTileOffset(
+                monster.Id, new Vector2(mx, my), tileSize, out mhox, out mhoy);
+            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(mWeapon, defs, monster.FacingAngle, mhox, mhoy);
+            foreach (var obb in obbs)
+            {
+                var cx = mx + obb.RelCenterX * tileSize;
+                var cy = my + obb.RelCenterY * tileSize;
+                DrawTorsoCollisionOutline(sb, new Vector2(cx, cy),
+                    obb.HalfW * tileSize, obb.HalfH * tileSize,
+                    obb.RotationRad, monsterWeaponObbColor, thickness: 2f);
+            }
+        }
     }
 
     /// <summary>

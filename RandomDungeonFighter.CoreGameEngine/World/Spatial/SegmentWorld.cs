@@ -173,6 +173,16 @@ public sealed class SegmentWorld
         return false; // No neighbor data — treat as wall
     }
 
+    /// <summary>
+    /// Returns <c>true</c> if all <paramref name="weaponObbs"/> are clear of wall tiles
+    /// at the player's current position. Used to validate a rotation before committing it.
+    /// </summary>
+    public bool IsWeaponObbsClear(IReadOnlyList<PartRelativeObb> weaponObbs)
+    {
+        if (weaponObbs.Count == 0) return true;
+        return WeaponWorldObbBuilder.IsWeaponClear(Player.X, Player.Y, weaponObbs, IsTileFloor);
+    }
+
     public bool TryMove(float dx, float dy)
     {
         if (dx == 0 && dy == 0)
@@ -231,6 +241,84 @@ public sealed class SegmentWorld
 
         if (dy != 0)
             TryMove(0, dy);
+    }
+
+    /// <summary>
+    /// Like <see cref="TryMove"/> but additionally checks that every weapon part OBB
+    /// remains on walkable tiles and clear of any <paramref name="obstacleObbs"/>.
+    /// When <paramref name="weaponObbs"/> is empty the call is equivalent to <see cref="TryMove"/>.
+    /// </summary>
+    public bool TryMoveWithWeapon(
+        float dx, float dy,
+        IReadOnlyList<PartRelativeObb> weaponObbs,
+        IReadOnlyList<WorldObb>? obstacleObbs = null)
+    {
+        if (dx == 0 && dy == 0)
+            return false;
+
+        var nx = Player.X + dx;
+        var ny = Player.Y + dy;
+
+        if (!IsWalkable(nx, ny))
+            return false;
+
+        if (EntityCollisionCallback is not null)
+        {
+            var result = EntityCollisionCallback(nx, ny, Player.X, Player.Y, Player.CollisionRadius);
+            if (result.HasValue)
+            {
+                var r = result.Value;
+                if (r.Blocked)
+                {
+                    LastCollisionSpeedMultiplier = 1f;
+                    LastCollisionScaleMultiplier = 1f;
+                    return false;
+                }
+
+                nx = r.X;
+                ny = r.Y;
+                if (!IsWalkable(nx, ny))
+                {
+                    LastCollisionSpeedMultiplier = 1f;
+                    LastCollisionScaleMultiplier = 1f;
+                    return false;
+                }
+
+                LastCollisionSpeedMultiplier = r.SpeedMultiplier;
+                LastCollisionScaleMultiplier = r.ScaleMultiplier;
+            }
+        }
+
+        if (weaponObbs.Count > 0 &&
+            !WeaponWorldObbBuilder.IsWeaponClear(nx, ny, weaponObbs, IsTileFloor, obstacleObbs))
+            return false;
+
+        Player.X = nx;
+        Player.Y = ny;
+        return true;
+    }
+
+    /// <summary>
+    /// Like <see cref="MoveWithSlide"/> but enforces weapon-part OBB clearance
+    /// against tile walls and optional entity <paramref name="obstacleObbs"/>.
+    /// When <paramref name="weaponObbs"/> is empty the call is equivalent to <see cref="MoveWithSlide"/>.
+    /// </summary>
+    public void MoveWithWeaponSlide(
+        float dx, float dy,
+        IReadOnlyList<PartRelativeObb> weaponObbs,
+        IReadOnlyList<WorldObb>? obstacleObbs = null)
+    {
+        if (dx == 0 && dy == 0)
+            return;
+
+        if (TryMoveWithWeapon(dx, dy, weaponObbs, obstacleObbs))
+            return;
+
+        if (dx != 0)
+            TryMoveWithWeapon(dx, 0, weaponObbs, obstacleObbs);
+
+        if (dy != 0)
+            TryMoveWithWeapon(0, dy, weaponObbs, obstacleObbs);
     }
 
     private float SampleDistanceToWall(float x, float y)

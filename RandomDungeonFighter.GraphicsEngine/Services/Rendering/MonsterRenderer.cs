@@ -709,6 +709,44 @@ public sealed class MonsterRenderer
     public bool TryGetMonsterPartAnchor(EntityId creatureId, BodyPartType partType, int sideIndex, BodyPartAnchorPoint anchorPoint, out Vector2 screenPos)
         => _lastPartAnchors.TryGetValue((creatureId, partType, sideIndex, anchorPoint), out screenPos);
 
+    /// <summary>
+    /// Returns the tile-space offset of the weapon-hand anchor from the monster's screen centre,
+    /// using part positions cached during the most recent <see cref="DrawMonster"/> call.
+    /// Tries both side-index 0 and 1 so it works regardless of which hand is the main-hand.
+    /// Returns false when no cached anchor exists (e.g. the first frame after spawn, or a species
+    /// without the articulated limb renderer).
+    /// </summary>
+    /// <param name="monsterId">The monster to query.</param>
+    /// <param name="monsterScreenCenter">
+    /// The screen-space position of the monster's world centre — identical to the value passed as
+    /// <c>screenPos</c> to <see cref="DrawMonster"/> on the previous frame.
+    /// </param>
+    /// <param name="tileSize">Current tile size in pixels.</param>
+    /// <param name="offsetX">Tile-space X offset: (handScreen.X - monsterScreenCenter.X) / tileSize.</param>
+    /// <param name="offsetY">Tile-space Y offset: (handScreen.Y - monsterScreenCenter.Y) / tileSize.</param>
+    public bool TryGetCachedMonsterHandTileOffset(
+        EntityId monsterId,
+        Vector2 monsterScreenCenter,
+        float tileSize,
+        out float offsetX,
+        out float offsetY)
+    {
+        offsetX = 0f;
+        offsetY = 0f;
+        for (var sideIndex = 0; sideIndex <= 1; sideIndex++)
+        {
+            if (_lastPartAnchors.TryGetValue(
+                    (monsterId, BodyPartType.Hand, sideIndex, BodyPartAnchorPoint.Center),
+                    out var handScreen))
+            {
+                offsetX = (handScreen.X - monsterScreenCenter.X) / tileSize;
+                offsetY = (handScreen.Y - monsterScreenCenter.Y) / tileSize;
+                return true;
+            }
+        }
+        return false;
+    }
+
     public bool TryGetLiveMonsterPartAnchor(
         MonsterInstance monster,
         Vector2 screenPos,

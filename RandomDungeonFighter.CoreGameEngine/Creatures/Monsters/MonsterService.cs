@@ -74,6 +74,14 @@ public sealed class MonsterService
     /// <summary>Per-frame bleed snapshots for all actively bleeding creatures.</summary>
     private readonly List<CreatureBleedSnapshot> _bleedSnapshots = [];
 
+    /// <summary>
+    /// Per-monster tile-space offsets from monster world centre to weapon-hand grip.
+    /// Populated each frame by the graphics engine from cached limb-renderer part anchors.
+    /// Used when building per-monster weapon OBBs for wall collision so the geometry tracks
+    /// the visually rendered weapon position rather than the monster's exact world centre.
+    /// </summary>
+    private readonly Dictionary<EntityId, (float X, float Y)> _monsterHandTileOffsets = [];
+
     /// <summary>Fired when a boss kill completes a dungeon objective.</summary>
     public event Action<DungeonScenario>? DungeonObjectiveCompleted;
 
@@ -107,6 +115,23 @@ public sealed class MonsterService
 
     /// <summary>All currently tracked monsters (alive and dead).</summary>
     public IReadOnlyList<MonsterInstance> Monsters => _monsters;
+
+    /// <summary>
+    /// Records the tile-space offset of the weapon-hand grip from a monster's world centre.
+    /// Called each frame by the graphics engine (using cached limb-renderer part anchors) so
+    /// weapon-wall collision OBBs are built at the visually correct weapon position.
+    /// Pass (0, 0) or omit for monsters without visual hand data.
+    /// </summary>
+    public void SetMonsterHandTileOffset(EntityId monsterId, float offsetX, float offsetY)
+        => _monsterHandTileOffsets[monsterId] = (offsetX, offsetY);
+
+    /// <summary>
+    /// Clears all stored monster hand-tile offsets.
+    /// Call at the start of each frame (before setting new values) to ensure stale data from
+    /// dead or despawned monsters does not persist.
+    /// </summary>
+    public void ClearMonsterHandTileOffsets()
+        => _monsterHandTileOffsets.Clear();
 
     /// <summary>
     /// All monsters that are alive and active — excludes dead monsters (corpses).
@@ -304,6 +329,24 @@ public sealed class MonsterService
 
             var injuryMods = GetCreatureInjuryModifiers(m);
             var cannotWalk = injuryMods.SpecialEffects.Contains(InjurySpecialEffectIds.CannotWalk);
+
+            // Build per-monster weapon OBBs for wall collision (optional: only when armed)
+            IReadOnlyList<PartRelativeObb>? monsterWeaponObbs = null;
+            Func<int, int, bool>? monsterTileCheck = null;
+            var monsterWeapon = GetEquippedWeapon(m);
+            if (monsterWeapon is not null)
+            {
+                _monsterHandTileOffsets.TryGetValue(m.Id, out var handOff);
+                monsterWeaponObbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
+                    monsterWeapon, _defs, m.FacingAngle, handOff.X, handOff.Y);
+                var capturedGeometry = geometry;
+                var capturedAbsZ = absZ;
+                monsterTileCheck = (tx, ty) =>
+                    capturedGeometry.IsDug(tx, ty, capturedAbsZ)
+                    && !capturedGeometry.IsStairs(tx, ty, capturedAbsZ)
+                    && !capturedGeometry.IsShaft(tx, ty, capturedAbsZ);
+            }
+
             var wantsAttack = MonsterAI.UpdateMovement(
                 m, playerX, playerY, playerDepthLevel,
                 deltaTime, _monsters, doors, absZ, digState,
@@ -311,7 +354,9 @@ public sealed class MonsterService
                 injuryCannotWalk: cannotWalk,
                 injuryAttackSpeedMultiplier: (float)injuryMods.AttackSpeedMultiplier,
                 meleeReachTiles: GetWeaponReach(m),
-                meleeLosGeometry: geometry);
+                meleeLosGeometry: geometry,
+                weaponObbs: monsterWeaponObbs,
+                weaponTileCheck: monsterTileCheck);
 
             if (wantsAttack)
             {

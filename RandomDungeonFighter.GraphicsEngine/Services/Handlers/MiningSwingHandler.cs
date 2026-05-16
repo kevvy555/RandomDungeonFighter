@@ -129,13 +129,28 @@ internal sealed class MiningSwingHandler
                 {
                     DigCooldown = swingCtx.Interval;
                     CurrentDigInterval = swingCtx.Interval;
-                    if (!_isMouseOverHud() && hoverTile is { } digTarget)
+                    // Underground mode: the OBB-based contact detection uses player position and
+                    // facing angle only — the hover tile is not needed and must not block the swing.
+                    // Surface mode: hover tile is used directly to identify the target tile so it
+                    // is still required there.
+                    var canSwing = !_isMouseOverHud() && (underground || hoverTile.HasValue);
+                    if (canSwing)
                     {
+                        var digTarget = hoverTile.GetValueOrDefault();
                         var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget);
                         var contacts = contactResolution.Contacts;
+
+                        // Always play the swing animation and sound regardless of whether any tile
+                        // was hit, matching how combat swings launch unconditionally. The animation
+                        // runs at full reach on a miss; impactStopFactor clamps it on a hit.
+                        var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+                        var baseSwingVis = SwingAnimState.Duration / attackSpeedScale;
+
                         if (contacts.Count == 0)
                         {
-                            _soundService?.Play(GameSoundId.WeaponMiss);
+                            _swingAnim.Activate(baseSwingVis, AttackId.Forward);
+                            _onMiningLimbSwingVisual?.Invoke(1.0f);
+                            _soundService?.Play(GameSoundId.PlayerSwing);
                         }
                         else
                         {

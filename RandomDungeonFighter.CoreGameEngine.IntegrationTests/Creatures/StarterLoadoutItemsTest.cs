@@ -28,7 +28,7 @@ public sealed class StarterLoadoutItemsTest
         var defs = CreateStubDefinitions();
         var ownerId = EntityId.New();
 
-        var item = StarterLoadoutItems.BuildStarterMiningPick(defs, ownerId);
+        var item = StarterLoadoutItems.BuildStarterMiningPickSmall(defs, ownerId);
 
         Assert.That(item, Is.Not.Null);
         Assert.That(item!.OwnerCharacterId, Is.EqualTo(ownerId));

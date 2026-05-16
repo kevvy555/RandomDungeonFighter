@@ -277,6 +277,19 @@ public sealed partial class DungeonGameScene : BaseScene
         _sessionController = new GameSessionController(session, _multiplayer, _characterService,
             _combatPipeline?.InjuryEffectService, _combatPipeline?.InjuryEffectDefinitionService);
 
+        // Wire weapon collision: lets the session controller build per-part OBBs each frame
+        // for collision checks and the debug overlay.
+        if (_definitionStore is not null)
+        {
+            _sessionController.WeaponCollisionDefs = _definitionStore;
+            _sessionController.PlayerWeaponGetter = () =>
+            {
+                var character = _characterService.GetCurrentCharacter();
+                var weaponId = character?.MainHandItemId;
+                return weaponId.HasValue ? _characterService.ItemStorage.GetItem(weaponId.Value) : null;
+            };
+        }
+
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
         if (session.LastControllerSnapshot is { } snapshot)
         {

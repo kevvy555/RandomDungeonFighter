@@ -504,16 +504,34 @@ public sealed class CharacterSelectionController
         if (character is null)
             return;
 
-        var pick = StarterLoadoutItems.BuildStarterMiningPick(_definitionStore, character.Id);
-        if (pick is null)
+        var pickSmall = StarterLoadoutItems.BuildStarterMiningPickSmall(_definitionStore, character.Id);
+        if (pickSmall is null)
         {
             System.Diagnostics.Debug.WriteLine("SeedStarterMiningPick: build returned null — skipping.");
             return;
         }
 
-        _characterService.ItemStorage.StoreItem(pick);
-        character.AddOwnedItem(pick.ItemId);
-        System.Diagnostics.Debug.WriteLine($"SeedStarterMiningPick: Added '{pick.Name}' to inventory for '{character.Name}'.");
+        var pickMedium = StarterLoadoutItems.BuildStarterMiningPickMedium(_definitionStore, character.Id);
+        if (pickMedium is null)
+        {
+            System.Diagnostics.Debug.WriteLine("SeedStarterMiningPick: build returned null — skipping.");
+            return;
+        }
+
+        var pickLarge = StarterLoadoutItems.BuildStarterMiningPickLarge(_definitionStore, character.Id);
+        if (pickLarge is null)
+        {
+            System.Diagnostics.Debug.WriteLine("SeedStarterMiningPick: build returned null — skipping.");
+            return;
+        }
+
+        _characterService.ItemStorage.StoreItem(pickSmall);
+        _characterService.ItemStorage.StoreItem(pickMedium);
+        _characterService.ItemStorage.StoreItem(pickLarge);
+        character.AddOwnedItem(pickSmall.ItemId);
+        character.AddOwnedItem(pickMedium.ItemId);
+        character.AddOwnedItem(pickLarge.ItemId);
+        System.Diagnostics.Debug.WriteLine($"SeedStarterMiningPick: Added '{pickLarge.Name}' to inventory for '{character.Name}'.");
     }
 
     /// <summary>

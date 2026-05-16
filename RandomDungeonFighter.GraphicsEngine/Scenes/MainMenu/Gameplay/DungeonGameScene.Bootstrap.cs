@@ -353,7 +353,8 @@ public sealed partial class DungeonGameScene
                 _monsterService, _creatureMeleeCombat, _materialColors,
                 (door, origin, segOffX, segOffY) =>
                     _doorHandler?.GetDoorHingeScreen(door, origin, segOffX, segOffY, _rendering.TileSize)
-                    ?? Vector2.Zero);
+                    ?? Vector2.Zero,
+                _monsterRenderer);
             _rendering.DebugOverlay = _debugOverlay;
         }
     }

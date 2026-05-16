@@ -482,7 +482,9 @@ public static class MonsterAI
         bool injuryCannotWalk = false,
         float injuryAttackSpeedMultiplier = 1f,
         float meleeReachTiles = 2f,
-        VoxelGeometryState? meleeLosGeometry = null)
+        VoxelGeometryState? meleeLosGeometry = null,
+        IReadOnlyList<PartRelativeObb>? weaponObbs = null,
+        Func<int, int, bool>? weaponTileCheck = null)
     {
         if (monster.State != MonsterState.Alive)
             return false;
@@ -594,8 +596,9 @@ public static class MonsterAI
                 }
                 else
                 {
-                    monster.X += dx / dist * speed;
-                    monster.Y += dy / dist * speed;
+                    ApplyMovementWithWeaponCheck(
+                        monster, dx / dist * speed, dy / dist * speed,
+                        weaponObbs, weaponTileCheck);
                 }
 
                 isMoving = true;
@@ -630,8 +633,9 @@ public static class MonsterAI
                 }
                 else
                 {
-                    monster.X += dx / dist * speed;
-                    monster.Y += dy / dist * speed;
+                    ApplyMovementWithWeaponCheck(
+                        monster, dx / dist * speed, dy / dist * speed,
+                        weaponObbs, weaponTileCheck);
                 }
 
                 isMoving = true;
@@ -961,6 +965,53 @@ public static class MonsterAI
         if (MathF.Abs(diff) <= maxDeltaRadians)
             return target;
         return NormalizeAngle(current + MathF.Sign(diff) * maxDeltaRadians);
+    }
+
+    /// <summary>
+    /// Applies a movement step to a monster with optional weapon-wall OBB collision.
+    /// When weapon OBBs and a tile-floor check are provided, each axis is tested
+    /// independently so the monster slides along walls rather than hard-stopping
+    /// (mirrors the player's <c>MoveWithWeaponSlide</c> behaviour).
+    /// When no weapon data is available, movement is applied directly.
+    /// </summary>
+    private static void ApplyMovementWithWeaponCheck(
+        MonsterInstance monster,
+        float stepX,
+        float stepY,
+        IReadOnlyList<PartRelativeObb>? weaponObbs,
+        Func<int, int, bool>? weaponTileCheck)
+    {
+        if (weaponObbs is null || weaponObbs.Count == 0 || weaponTileCheck is null)
+        {
+            monster.X += stepX;
+            monster.Y += stepY;
+            return;
+        }
+
+        var candX = monster.X + stepX;
+        var candY = monster.Y + stepY;
+
+        if (WeaponWorldObbBuilder.IsWeaponClear(candX, candY, weaponObbs, weaponTileCheck))
+        {
+            monster.X = candX;
+            monster.Y = candY;
+            return;
+        }
+
+        // Try X-only slide
+        if (stepX != 0 && WeaponWorldObbBuilder.IsWeaponClear(
+            monster.X + stepX, monster.Y, weaponObbs, weaponTileCheck))
+        {
+            monster.X += stepX;
+            return;
+        }
+
+        // Try Y-only slide
+        if (stepY != 0 && WeaponWorldObbBuilder.IsWeaponClear(
+            monster.X, monster.Y + stepY, weaponObbs, weaponTileCheck))
+        {
+            monster.Y += stepY;
+        }
     }
 
     // ── Room-bound wandering ────────────────────────────────────────

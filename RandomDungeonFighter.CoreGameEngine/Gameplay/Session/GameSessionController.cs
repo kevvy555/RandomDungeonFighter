@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -390,6 +393,27 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Optional callback that returns the player's currently equipped main-hand weapon.
+    /// Set by the graphics engine during scene setup when item storage is available.
+    /// When null, weapon-wall collision is disabled and movement is unrestricted by weapon geometry.
+    /// </summary>
+    public Func<ItemInstance?>? PlayerWeaponGetter { get; set; }
+
+    /// <summary>
+    /// Definition store used to resolve grip anchor positions for weapon-wall collision.
+    /// Set alongside <see cref="PlayerWeaponGetter"/>.
+    /// </summary>
+    public IDefinitionStore? WeaponCollisionDefs { get; set; }
+
+    /// <summary>
+    /// Tile-space offset of the player's hand (weapon grip) from the player world position.
+    /// Set each frame by the graphics engine from the limb renderer's current hand anchor so
+    /// that weapon collision OBBs are anchored at the actual held-weapon position rather than
+    /// the player's world centre. (0, 0) when unarmed or when the limb system is unavailable.
+    /// </summary>
+    public (float X, float Y) PlayerHandTileOffset { get; set; }
+
+    /// <summary>
     /// Captures the current mode and position state into a <see cref="ControllerSnapshot"/>
     /// and stores it on <see cref="Session"/> so it survives scene transitions.
     /// </summary>
@@ -578,7 +602,21 @@ public sealed class GameSessionController
             return;
         }
 
+        var prevFacing = FacingAngle;
         UpdateFacing(input, deltaSeconds);
+
+        // If the player has a weapon and the new facing would clip it into a wall, revert the turn.
+        if (FacingAngle != prevFacing && PlayerWeaponGetter is not null)
+        {
+            var weaponForRotCheck = PlayerWeaponGetter();
+            if (weaponForRotCheck is not null)
+            {
+                var (hox, hoy) = PlayerHandTileOffset;
+                var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(weaponForRotCheck, WeaponCollisionDefs, FacingAngle, hox, hoy);
+                if (!World.IsWeaponObbsClear(obbs))
+                    FacingAngle = prevFacing;
+            }
+        }
 
         // Skip dungeon layer management
         if (!_undergroundMode)
@@ -658,7 +696,19 @@ public sealed class GameSessionController
             {
                 // Normal movement
                 var prevSegment = World.Player.Position.Segment;
-                CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds);
+
+                var playerWeapon = PlayerWeaponGetter?.Invoke();
+                if (playerWeapon is not null)
+                {
+                    var (hox, hoy) = PlayerHandTileOffset;
+                    var weaponObbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
+                        playerWeapon, WeaponCollisionDefs, FacingAngle, hox, hoy);
+                    CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds, weaponObbs);
+                }
+                else
+                {
+                    CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds);
+                }
 
                 // Door push-to-open: check if player is walking into a closed door
                 UpdateDoorPush(input, deltaSeconds);

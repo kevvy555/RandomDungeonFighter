@@ -15,13 +15,20 @@ public static class StarterLoadoutItems
 {
     public const string ClothBagPartId = "container_cloth_bag";
 
-    public const string StarterMiningPickStructPartId = "struct_haft_great";
-    public const string StarterMiningPickFinishPartId = "finish_pick_head";
+    public const string StarterMiningPickStructPartHaftSmallId = "struct_haft_small";
+    public const string StarterMiningPickStructPartHaftMediumId = "struct_haft_medium";
+    public const string StarterMiningPickStructPartHaftLargeId = "struct_haft_great";
+    public const string StarterMiningPickFinishPartIdSmall = "finish_pick_head_small";
+    public const string StarterMiningPickFinishPartIdMedium = "finish_pick_head_medium";
+    public const string StarterMiningPickFinishPartIdLarge = "finish_pick_head_large";
+    public const string StarterMiningSledgeFinishPartId = "finish_sledge_head";
     public const string StarterMiningPickMaterialId = "mat_mithril";
-    public const string StarterMiningPickDisplayName = "Mithril mining pick";
+    public const string StarterMiningPickDisplayNameSmall = "Small Mithril mining pick";
+    public const string StarterMiningPickDisplayNameMedium = "Mithril mining pick";
+    public const string StarterMiningPickDisplayNameLarge = "Mithril mining pick";
 
-    private const int StarterMiningPickMq = 95;
-    private const int StarterMiningPickAq = 90;
+    private const int StarterMiningPickMq = 100;
+    private const int StarterMiningPickAq = 100;
 
     /// <summary>
     /// Single-part cloth bag with container capacity. Not wearable; stored in inventory.
@@ -56,14 +63,14 @@ public static class StarterLoadoutItems
     }
 
     /// <summary>
-    /// Two-part mining pick (great haft + pick head), full mithril, high quality. Inventory-only starter.
+    /// Two-part mining sledge (great haft + sledge head), full mithril, high quality. Inventory-only starter.
     /// </summary>
-    public static ItemInstance? BuildStarterMiningPick(IDefinitionStore defs, EntityId ownerId)
+    public static ItemInstance? BuildStarterMiningSledge(IDefinitionStore defs, EntityId ownerId)
     {
         ArgumentNullException.ThrowIfNull(defs);
 
-        var structId = new DefinitionId(StarterMiningPickStructPartId);
-        var finishId = new DefinitionId(StarterMiningPickFinishPartId);
+        var structId = new DefinitionId(StarterMiningPickStructPartHaftMediumId);
+        var finishId = new DefinitionId(StarterMiningSledgeFinishPartId);
         var materialId = new DefinitionId(StarterMiningPickMaterialId);
 
         if (!defs.TryGetPart(structId, out _) || !defs.TryGetPart(finishId, out _) || !defs.TryGetMaterial(materialId, out _))
@@ -82,7 +89,106 @@ public static class StarterLoadoutItems
             return null;
         }
 
-        item.Name = StarterMiningPickDisplayName;
+        item.Name = StarterMiningPickDisplayNameLarge;
+        return item;
+    }
+
+    /// <summary>
+    /// Two-part mining pick (great haft + pick head), full mithril, high quality. Inventory-only starter.
+    /// </summary>
+    public static ItemInstance? BuildStarterMiningPickSmall(IDefinitionStore defs, EntityId ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(defs);
+
+        var structId = new DefinitionId(StarterMiningPickStructPartHaftSmallId);
+        var finishId = new DefinitionId(StarterMiningPickFinishPartIdSmall);
+        var materialId = new DefinitionId(StarterMiningPickMaterialId);
+
+        if (!defs.TryGetPart(structId, out _) )
+            return null;
+
+        if ( !defs.TryGetPart(finishId, out _) )
+            return null;
+
+        if ( !defs.TryGetMaterial(materialId, out _))
+            return null;
+
+        if (!WeaponItemAssembler.TryBuildSingleHead(
+                defs,
+                ownerId,
+                structId,
+                finishId,
+                materialId,
+                StarterMiningPickMq,
+                StarterMiningPickAq,
+                out var item))
+        {
+            return null;
+        }
+
+        item.Name = StarterMiningPickDisplayNameSmall;
+        return item;
+    }
+
+    /// <summary>
+    /// Two-part mining pick medium (great haft + pick head), full mithril, high quality. Inventory-only starter.
+    /// </summary>
+    public static ItemInstance? BuildStarterMiningPickMedium(IDefinitionStore defs, EntityId ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(defs);
+
+        var structId = new DefinitionId(StarterMiningPickStructPartHaftMediumId);
+        var finishId = new DefinitionId(StarterMiningPickFinishPartIdMedium);
+        var materialId = new DefinitionId(StarterMiningPickMaterialId);
+
+        if (!defs.TryGetPart(structId, out _) || !defs.TryGetPart(finishId, out _) || !defs.TryGetMaterial(materialId, out _))
+            return null;
+
+        if (!WeaponItemAssembler.TryBuildSingleHead(
+                defs,
+                ownerId,
+                structId,
+                finishId,
+                materialId,
+                StarterMiningPickMq,
+                StarterMiningPickAq,
+                out var item))
+        {
+            return null;
+        }
+
+        item.Name = StarterMiningPickDisplayNameMedium;
+        return item;
+    }
+
+    /// <summary>
+    /// Two-part mining pick large (great haft + pick head), full mithril, high quality. Inventory-only starter.
+    /// </summary>
+    public static ItemInstance? BuildStarterMiningPickLarge(IDefinitionStore defs, EntityId ownerId)
+    {
+        ArgumentNullException.ThrowIfNull(defs);
+
+        var structId = new DefinitionId(StarterMiningPickStructPartHaftLargeId);
+        var finishId = new DefinitionId(StarterMiningPickFinishPartIdLarge);
+        var materialId = new DefinitionId(StarterMiningPickMaterialId);
+
+        if (!defs.TryGetPart(structId, out _) || !defs.TryGetPart(finishId, out _) || !defs.TryGetMaterial(materialId, out _))
+            return null;
+
+        if (!WeaponItemAssembler.TryBuildSingleHead(
+                defs,
+                ownerId,
+                structId,
+                finishId,
+                materialId,
+                StarterMiningPickMq,
+                StarterMiningPickAq,
+                out var item))
+        {
+            return null;
+        }
+
+        item.Name = StarterMiningPickDisplayNameLarge;
         return item;
     }
 }
