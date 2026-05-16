@@ -35,8 +35,10 @@ public sealed class JointPoseApplier
     /// </param>
     /// <param name="ArmChainPitchSum">
     /// Sum of all parent <see cref="AnimPitch"/> values up the arm chain (radians).
-    /// Used by <see cref="CreatureLimbRenderer"/> to compute weapon foreshortening accurately:
-    /// <c>weaponHeightScale = cos(ArmChainPitchSum)</c>.
+    /// Stored for diagnostic and potential future use. Note: weapon foreshortening in
+    /// <see cref="CreatureLimbRenderer"/> uses <see cref="AnimPitch"/> (the Hand's own pitch)
+    /// rather than this sum, because arm-segment pitch values represent absolute screen-space
+    /// angles rather than relative rotations that stack.
     /// Zero when no parent in the chain has pitch.
     /// </param>
     public readonly record struct AppliedPose(Vector2 AnimOffset, float AnimRotation, float AnimPitch, bool IsBackFacing = false, float AnimYaw = 0f, float AnimRoll = 0f, float ArmChainForwardDepth = 0f, float ArmChainPitchSum = 0f);

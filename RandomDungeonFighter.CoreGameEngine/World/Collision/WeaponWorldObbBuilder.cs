@@ -56,12 +56,20 @@ public static class WeaponWorldObbBuilder
     /// Pass 0 (default) to keep the grip at the wielder centre (e.g. for monsters).
     /// </param>
     /// <param name="handOffsetY">See <paramref name="handOffsetX"/>.</param>
+    /// <param name="weaponLengthScale">
+    /// Optional scale factor applied to each part's half-height (depth along weapon axis) to simulate
+    /// foreshortening when the arm is pitched toward the facing direction.
+    /// Pass 1 (default) for no scaling. Clamped to a small positive value internally so the OBB never
+    /// fully collapses. Derive this from <c>cos(totalArmPitchRadians)</c> at the impact moment,
+    /// identical to the formula used by the visual renderer.
+    /// </param>
     public static IReadOnlyList<PartRelativeObb> BuildRelativePartObbs(
         ItemInstance weapon,
         IDefinitionStore? defs,
         float facingRad,
         float handOffsetX = 0f,
-        float handOffsetY = 0f)
+        float handOffsetY = 0f,
+        float weaponLengthScale = 1f)
     {
         if (weapon is null || weapon.Parts.Count == 0)
             return EmptyObbs;
@@ -74,7 +82,8 @@ public static class WeaponWorldObbBuilder
         foreach (var part in weapon.Parts.Values)
         {
             var hw = (float)(Math.Abs(part.Width * part.Transform.ScaleX) * 0.5 / MetresPerTile);
-            var hh = (float)(Math.Abs(part.Height * part.Transform.ScaleY) * 0.5 / MetresPerTile);
+            var clampedScale = (float)Math.Max(weaponLengthScale, 1e-4);
+            var hh = (float)(Math.Abs(part.Height * part.Transform.ScaleY) * 0.5 / MetresPerTile) * clampedScale;
 
             if (hw < 1e-4f && hh < 1e-4f)
                 continue;
@@ -83,7 +92,9 @@ public static class WeaponWorldObbBuilder
             var dmy = (float)(part.Transform.Y - gripY);
 
             var dTilesX = dmx / MetresPerTile;
-            var dTilesY = dmy / MetresPerTile;
+            // Scale the along-weapon (item Y) component of the centre offset so the OBB
+            // centre tracks with the foreshortened tip, not the full-reach position.
+            var dTilesY = dmy / MetresPerTile * clampedScale;
 
             WeaponAssemblyLayout.RotateItemDeltaToWorldTiles(
                 dTilesX, dTilesY, facingRad, out var worldDx, out var worldDy);

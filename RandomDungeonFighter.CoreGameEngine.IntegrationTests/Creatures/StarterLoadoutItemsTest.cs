@@ -32,11 +32,11 @@ public sealed class StarterLoadoutItemsTest
 
         Assert.That(item, Is.Not.Null);
         Assert.That(item!.OwnerCharacterId, Is.EqualTo(ownerId));
-        Assert.That(item.Name, Is.EqualTo(StarterLoadoutItems.StarterMiningPickDisplayName));
+        Assert.That(item.Name, Is.EqualTo(StarterLoadoutItems.StarterMiningPickDisplayNameSmall));
 
         var defIds = item.Parts.Values.Select(p => p.DefinitionId.Value).ToHashSet(StringComparer.Ordinal);
-        Assert.That(defIds, Does.Contain(StarterLoadoutItems.StarterMiningPickStructPartId));
-        Assert.That(defIds, Does.Contain(StarterLoadoutItems.StarterMiningPickFinishPartId));
+        Assert.That(defIds, Does.Contain(StarterLoadoutItems.StarterMiningPickStructPartHaftSmallId));
+        Assert.That(defIds, Does.Contain(StarterLoadoutItems.StarterMiningPickFinishPartIdSmall));
 
         var matId = new DefinitionId(StarterLoadoutItems.StarterMiningPickMaterialId);
         foreach (var part in item.Parts.Values)

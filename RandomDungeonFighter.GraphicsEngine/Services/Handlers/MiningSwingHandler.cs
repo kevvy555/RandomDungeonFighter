@@ -20,6 +20,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
@@ -139,7 +140,12 @@ internal sealed class MiningSwingHandler
                     if (canSwing)
                     {
                         var digTarget = hoverTile.GetValueOrDefault();
-                        var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget);
+                        // Determine the clip type before contact detection so the OBB can be
+                        // foreshortened identically to the visual animation at impact time.
+                        var miningAttackId = _miningSwingToggle ? AttackId.MiningAngled : AttackId.MiningOverhead;
+                        _miningSwingToggle = !_miningSwingToggle;
+
+                        var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget, miningAttackId);
                         var contacts = contactResolution.Contacts;
 
                         // Always play the swing animation and sound regardless of whether any tile
@@ -147,9 +153,6 @@ internal sealed class MiningSwingHandler
                         // runs at full reach on a miss; impactStopFactor clamps it on a hit.
                         var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
                         var baseSwingVis = SwingAnimState.Duration / attackSpeedScale;
-
-                        var miningAttackId = _miningSwingToggle ? AttackId.MiningAngled : AttackId.MiningOverhead;
-                        _miningSwingToggle = !_miningSwingToggle;
 
                         if (contacts.Count == 0)
                         {
@@ -405,7 +408,7 @@ internal sealed class MiningSwingHandler
         }
     }
 
-    private MiningContactResolution CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile)
+    private MiningContactResolution CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile, AttackId miningAttackId = AttackId.MiningAngled)
     {
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
@@ -480,6 +483,14 @@ internal sealed class MiningSwingHandler
             }
         }
 
+        // Scale OBB length to match the visual foreshortening at impact: cos(arm pitch at impact).
+        // Uses the single per-segment pitch constant so the OBB shrinks proportionally to
+        // how foreshortened the arm appears without collapsing to zero.
+        float impactArmPitch = miningAttackId == AttackId.MiningOverhead
+            ? SwingClipFactory.MiningOverheadImpactArmPitchRad
+            : SwingClipFactory.MiningAngledImpactArmPitchRad;
+        float weaponLengthScale = MathF.Max(MathF.Cos(MathF.Abs(impactArmPitch)), 0f);
+
         var hitboxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
             ctx.Weapon,
             originX,
@@ -488,7 +499,8 @@ internal sealed class MiningSwingHandler
             reachTiles,
             phase.Shape,
             phase.Geometry,
-            _definitionStore);
+            _definitionStore,
+            weaponLengthScale);
         if (ShowRaycastDebug)
             _lastMiningWeaponHitboxes.AddRange(hitboxes);
 

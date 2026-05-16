@@ -133,6 +133,43 @@ internal sealed class WeaponWorldObbBuilderTest
         Assert.That(totalOffset, Is.GreaterThan(0.1f));
     }
 
+    [Test]
+    public void BuildRelativePartObbs_WithHalfLengthScale_HalfHIsScaled()
+    {
+        // Part height 0.4 m, MetresPerTile 0.5 → unscaled hh = 0.4 tiles.
+        // With weaponLengthScale = 0.5 the result should be 0.2 tiles.
+        var weapon = BuildSinglePartWeapon();
+        const float scale = 0.5f;
+        var result = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f, weaponLengthScale: scale);
+        Assert.That(result[0].HalfH, Is.EqualTo(0.4f * scale).Within(1e-4f));
+    }
+
+    [Test]
+    public void BuildRelativePartObbs_WithZeroLengthScale_HalfHIsPositive()
+    {
+        // Zero scale is clamped internally so the OBB never fully collapses.
+        var weapon = BuildSinglePartWeapon();
+        var result = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f, weaponLengthScale: 0f);
+        Assert.That(result[0].HalfH, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void BuildRelativePartObbs_WithHalfLengthScale_RelCenterIsScaled()
+    {
+        // Part transform at (0, 0.2) -> dTilesY = 0.4 tiles. Facing north (facingRad = 0):
+        // RotateItemDeltaToWorldTiles produces worldDy = dTilesY, so RelCenterY = 0.4 (unscaled).
+        // With weaponLengthScale = 0.5 the centre offset must scale proportionally to 0.2 tiles.
+        var weapon = BuildSinglePartWeapon();
+        const float scale = 0.5f;
+        var unscaled = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f);
+        var scaled = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f, weaponLengthScale: scale);
+        var unscaledDist = MathF.Sqrt(unscaled[0].RelCenterX * unscaled[0].RelCenterX
+                                      + unscaled[0].RelCenterY * unscaled[0].RelCenterY);
+        var scaledDist = MathF.Sqrt(scaled[0].RelCenterX * scaled[0].RelCenterX
+                                    + scaled[0].RelCenterY * scaled[0].RelCenterY);
+        Assert.That(scaledDist, Is.EqualTo(unscaledDist * scale).Within(1e-4f));
+    }
+
     // ── GetCorners ───────────────────────────────────────────────────
 
     [Test]

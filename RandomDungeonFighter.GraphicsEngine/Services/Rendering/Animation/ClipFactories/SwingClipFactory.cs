@@ -42,16 +42,28 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     public const float WhirlDurationMultiplier = 2.05f;
 
     /// <summary>Mining angled swing: diagonal raise from upper-right, drive forward into wall.</summary>
-    public const float MiningAngledDurationMultiplier = 1.50f;
+    public const float MiningAngledDurationMultiplier = 3.00f;
 
     /// <summary>Impact time within the mining angled clip (arm reaches wall at ~55% of clip duration).</summary>
     public const float MiningAngledImpactPhase = 0.55f;
 
     /// <summary>Mining overhead swing: arms rise symmetrically overhead then push straight out.</summary>
-    public const float MiningOverheadDurationMultiplier = 1.60f;
+    public const float MiningOverheadDurationMultiplier = 3.20f;
 
     /// <summary>Impact time within the mining overhead clip (arms fully extended at ~58% of clip duration).</summary>
     public const float MiningOverheadImpactPhase = 0.58f;
+
+    /// <summary>
+    /// The foreshortening pitch applied to each arm segment (UpperArm, LowerArm, Hand) at the impact
+    /// keyframe of the MiningAngled clip. Used by the OBB builder to match the visual foreshortening.
+    /// </summary>
+    internal const float MiningAngledImpactArmPitchRad = MathF.PI / 5f;
+
+    /// <summary>
+    /// The foreshortening pitch applied to each arm segment (UpperArm, LowerArm, Hand) at the impact
+    /// keyframe of the MiningOverhead clip. Used by the OBB builder to match the visual foreshortening.
+    /// </summary>
+    internal const float MiningOverheadImpactArmPitchRad = MathF.PI / 4.2f;
 
     /// <summary>Normalized whirl layout; matches Core <see cref="AttackMotionScripts"/> phase fractions.</summary>
     public const float WhirlExtendEndPhase01 = 0.18f;

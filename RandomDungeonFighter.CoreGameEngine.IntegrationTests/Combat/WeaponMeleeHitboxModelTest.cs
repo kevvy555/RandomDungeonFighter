@@ -118,4 +118,82 @@ public sealed class WeaponMeleeHitboxModelTest
         d = MathF.Min(d, MathF.Abs(d - MathF.PI * 2f));
         Assert.That(d, Is.LessThan(0.05f), "OBB long axes should align with the same radial from grip.");
     }
+
+    [Test]
+    public void BuildFromWeaponParts_WithHalfLengthScale_HalfWidthProportionallyReduced()
+    {
+        // Part height 0.4 m, MetresPerTile 0.5 → unscaled lengthTiles = 0.8;
+        // halfExtentA = 0.4 dominates over contact band (~0.045), so HalfWidth ≈ 0.4 tiles.
+        // With scale = 0.5: halfExtentA = 0.2, still dominates → HalfWidth ≈ 0.2 tiles.
+        var weapon = BuildSinglePartWeapon();
+        const float scale = 0.5f;
+        var unscaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry);
+        var scaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry, weaponLengthScale: scale);
+        Assert.That(scaled[0].HalfWidth, Is.LessThan(unscaled[0].HalfWidth));
+        Assert.That(scaled[0].HalfWidth, Is.EqualTo(unscaled[0].HalfWidth * scale).Within(1e-4f));
+    }
+
+    [Test]
+    public void BuildFromWeaponParts_WithZeroLengthScale_HalfWidthIsPositive()
+    {
+        // Zero scale is clamped so the OBB never fully collapses; minimum contact band keeps it positive.
+        var weapon = BuildSinglePartWeapon();
+        var result = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry, weaponLengthScale: 0f);
+        Assert.That(result[0].HalfWidth, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void BuildFromWeaponParts_WithHalfLengthScale_CenterYIsScaled()
+    {
+        // Part transform at (0, 0.2) -> dTilesY = 0.4 tiles (facing=0, north).
+        // Weapon origin at (0, 0). Unscaled CenterY = 0.4.
+        // With weaponLengthScale = 0.5 the centre must shift to 0.2 tiles from origin.
+        var weapon = BuildSinglePartWeapon();
+        const float scale = 0.5f;
+        var unscaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry);
+        var scaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            weapon, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry, weaponLengthScale: scale);
+        var unscaledDist = MathF.Sqrt(unscaled[0].CenterX * unscaled[0].CenterX
+                                      + unscaled[0].CenterY * unscaled[0].CenterY);
+        var scaledDist = MathF.Sqrt(scaled[0].CenterX * scaled[0].CenterX
+                                    + scaled[0].CenterY * scaled[0].CenterY);
+        Assert.That(scaledDist, Is.EqualTo(unscaledDist * scale).Within(1e-4f));
+    }
+
+    [Test]
+    public void BuildFromWeaponParts_WeaponLengthScale_NotMaskedWhenContactBandNearlyMatchesLength()
+    {
+        // Weapon with halfExtentAFull (0.05 tiles) only slightly larger than halfExtentB (0.045 tiles).
+        // At scale = 0.809 the old code applied scale before Max: scaled A = 0.04045 < B = 0.045
+        // so B won the Max and the scale had no visible effect on HalfWidth (bug).
+        // New code computes Max from full dimensions then scales: halfAlong = 0.05 * 0.809 = 0.04045.
+        var partId = EntityId.New();
+        var itemId = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), itemId, partId)
+            { Name = "CompactWeapon" };
+        item.Parts[partId] = new ItemPartComponent(
+            partId,
+            new DefinitionId("part_0"),
+            new DefinitionId("mat_iron"),
+            mq: 100,
+            aq: 100,
+            transform: new Transform3D(0, 0.2, 0, 0, 1, 1, 1),
+            durability: new DurabilityState(1.0),
+            instability: new InstabilityState(0),
+            width: 0.03,
+            height: 0.05,   // 0.1 tiles -> halfExtentA = 0.05 (barely above halfExtentB = 0.045)
+            depth: 0.03,
+            densityResolver: _ => 1000.0);
+        const float scale = 0.809f;
+        var unscaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            item, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry);
+        var scaled = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
+            item, 0f, 0f, 0f, 5f, ForwardPhase.Shape, ForwardPhase.Geometry, weaponLengthScale: scale);
+        Assert.That(scaled[0].HalfWidth, Is.LessThan(unscaled[0].HalfWidth));
+        Assert.That(scaled[0].HalfWidth, Is.EqualTo(unscaled[0].HalfWidth * scale).Within(1e-4f));
+    }
 }

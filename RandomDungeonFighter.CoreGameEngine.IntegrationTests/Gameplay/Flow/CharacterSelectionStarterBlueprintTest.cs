@@ -82,9 +82,9 @@ public sealed class CharacterSelectionStarterBlueprintTest
         Assert.That(finishingWeaponish, Is.EqualTo(2), "Expected catalog weapon plus starter mining pick.");
 
         var hasMiningPick = items.Any(i =>
-            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickFinishPartId) &&
-            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickStructPartId) &&
-            i.Name == StarterLoadoutItems.StarterMiningPickDisplayName);
+            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickFinishPartIdSmall) &&
+            i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickStructPartHaftSmallId) &&
+            i.Name == StarterLoadoutItems.StarterMiningPickDisplayNameSmall);
         Assert.That(hasMiningPick, Is.True, "Expected starter mining pick in inventory.");
     }
 }

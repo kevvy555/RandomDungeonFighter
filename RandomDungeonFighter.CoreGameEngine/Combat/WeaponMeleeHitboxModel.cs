@@ -93,6 +93,13 @@ public static class WeaponMeleeHitboxBuilder
     /// </summary>
 
     /// <param name="defs">Optional definition store for part extents and grip anchors; when null, extents fall back to instance dimensions and grip falls back to union bottom-centre.</param>
+    /// <param name="weaponLengthScale">
+    /// Optional scale factor applied to each part's length along the weapon axis to simulate
+    /// foreshortening when the arm is pitched toward the facing direction.
+    /// Pass 1 (default) for no scaling. Derive from <c>cos(totalArmPitchRadians)</c> at the impact moment,
+    /// matching the visual renderer formula. The existing minimum-clamp on <c>lengthTiles</c> ensures
+    /// the OBB never fully collapses to zero.
+    /// </param>
 
     public static IReadOnlyList<MeleeWeaponPartHitbox> BuildFromWeaponParts(
 
@@ -110,7 +117,9 @@ public static class WeaponMeleeHitboxBuilder
 
         MeleeShapeGeometry spec,
 
-        IDefinitionStore? defs = null)
+        IDefinitionStore? defs = null,
+
+        float weaponLengthScale = 1f)
 
     {
 
@@ -156,11 +165,16 @@ public static class WeaponMeleeHitboxBuilder
 
 
 
+        var clampedLengthScale = MathF.Max(weaponLengthScale, 1e-4f);
+
         foreach (var part in weapon.Parts.Values.OrderBy(p => p.PartId.Value))
 
         {
 
-            var lengthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Height * part.Transform.ScaleY) / metresPerTile));
+            // Compute raw (unscaled) length so we can apply scale after Max to avoid the
+            // contact-band masking the foreshortening when scaled length < band+width.
+
+            var lengthTilesFull = MathF.Max(0.03f, (float)(Math.Abs(part.Height * part.Transform.ScaleY) / metresPerTile));
 
             var widthTiles = MathF.Max(0.03f, (float)(Math.Abs(part.Width * part.Transform.ScaleX) / metresPerTile));
 
@@ -172,7 +186,11 @@ public static class WeaponMeleeHitboxBuilder
 
             var dTilesX = (float)(dmx / metresPerTile);
 
-            var dTilesY = (float)(dmy / metresPerTile);
+            // Scale the along-weapon (item Y) component of the centre offset so the OBB
+
+            // centre tracks with the foreshortened tip, not the full-reach position.
+
+            var dTilesY = (float)(dmy / metresPerTile) * clampedLengthScale;
 
             WeaponAssemblyLayout.RotateItemDeltaToWorldTiles(dTilesX, dTilesY, attackerFacingRadians, out var worldDx, out var worldDy);
 
@@ -184,13 +202,18 @@ public static class WeaponMeleeHitboxBuilder
 
 
 
-            var halfExtentA = MathF.Max(0.015f, lengthTiles * 0.5f);
+            // Derive halfAlong from full dimensions first, then apply the scale so the
+            // contact-band (halfExtentB) cannot mask the foreshortening.
+
+            var halfExtentAFull = MathF.Max(0.015f, lengthTilesFull * 0.5f);
 
             var halfExtentB = MathF.Max(0.015f, (widthTiles * 0.5f) + (contactBand * 0.5f));
 
-            var halfAlong = MathF.Max(halfExtentA, halfExtentB);
+            var halfAlongFull = MathF.Max(halfExtentAFull, halfExtentB);
 
-            var halfAcross = MathF.Min(halfExtentA, halfExtentB);
+            var halfAcross = MathF.Min(halfExtentAFull, halfExtentB);
+
+            var halfAlong = halfAlongFull * clampedLengthScale;
 
 
 

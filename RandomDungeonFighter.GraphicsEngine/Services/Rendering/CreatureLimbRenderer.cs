@@ -419,13 +419,14 @@ public sealed class CreatureLimbRenderer
                 if (animPitch != 0f)
                     pixelHeight *= Math.Max(MathF.Cos(MathF.Abs(animPitch)), 0.1f);
 
-                // Compute weapon foreshortening scale from the full world pitch of the hand:
-                // total pitch = accumulated parent-chain pitch + the hand's own local pitch.
-                // weaponHeightScale = cos(totalPitch): 1.0 at 0° (no foreshortening),
-                // approaching 0 at 90° (weapon nearly invisible from above).
-                // The drawH 2px floor in DrawHeldItem prevents the weapon from disappearing
-                // entirely, so no minimum clamp is applied here.
-                float totalWeaponPitch = applied.ArmChainPitchSum + applied.AnimPitch;
+                // Compute weapon foreshortening scale from the hand's own pitch.
+                // Each arm segment has an absolute screen-space pitch (not relative to parent),
+                // so the weapon foreshortening is driven solely by the Hand segment's pitch.
+                // Summing parent pitches (ArmChainPitchSum) would incorrectly over-foreshorten
+                // when all segments share a similar pitch value (e.g. mining animations),
+                // collapsing the weapon to 2px across most of the swing.
+                // weaponHeightScale = cos(AnimPitch): 1.0 at 0°, 0 at 90°.
+                float totalWeaponPitch = applied.AnimPitch;
                 float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
 
                 float totalRotation = facingAngle + animRotation;

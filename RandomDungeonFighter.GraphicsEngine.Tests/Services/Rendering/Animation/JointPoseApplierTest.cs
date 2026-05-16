@@ -492,18 +492,22 @@ public sealed class JointPoseApplierTest
         Assert.That(result.Poses[(BodyPartType.LowerArm, 0)].ArmChainForwardDepth,
             Is.EqualTo(expected).Within(1e-3f));
 
-        // At 90° the Hand's ArmChainPitchSum = π/2, so cos(ArmChainPitchSum) = 0.
-        // The 2px drawH floor (not a minimum clamp here) handles near-zero.
+        // ArmChainPitchSum for the Hand accumulates parent pitches (UA pitch = π/2).
+        // Note: weapon foreshortening in CreatureLimbRenderer uses Hand.AnimPitch directly,
+        // not ArmChainPitchSum, so the actual weaponHeightScale = cos(Hand.AnimPitch) = cos(0) = 1
+        // when only UpperArm is pitched. ArmChainPitchSum is stored for diagnostics.
         Assert.That(MathF.Cos(MathF.Abs(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum)),
             Is.EqualTo(0f).Within(1e-4f),
-            "cos(90°) = 0: weapon is fully foreshortened, drawH collapses to its 2px floor.");
+            "cos(ArmChainPitchSum at 90°) = 0; stored correctly but not used for weapon foreshortening.");
     }
 
     [Test]
     public void ArmChainPitchSum_SinglePitchedUpperArm_HandEqualsUAPitch()
     {
         // When only the UpperArm is pitched, the Hand's ArmChainPitchSum should equal UA pitch.
-        // weaponHeightScale = cos(Hand.ArmChainPitchSum) = cos(UA_pitch) — exactly correct.
+        // Note: weapon foreshortening (CreatureLimbRenderer) uses Hand.AnimPitch, not ArmChainPitchSum,
+        // so in this scenario weaponHeightScale = cos(Hand.AnimPitch) = cos(0) = 1 (no foreshortening).
+        // ArmChainPitchSum is computed for diagnostics and preserved for potential future use.
         float pitch = MathF.PI / 3f;  // 60 degrees
 
         var layout = ArmChainLayout();
@@ -520,11 +524,9 @@ public sealed class JointPoseApplierTest
         Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(pitch).Within(Tol),
             "Hand inherits LowerArm's pitch sum (LA pitch = 0, no addition).");
 
-        // Verify the cos(pitchSum) gives the correct foreshortening.
-        float expectedScale = MathF.Cos(pitch);
-        Assert.That(MathF.Cos(MathF.Abs(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum)),
-            Is.EqualTo(expectedScale).Within(1e-4f),
-            "cos(ArmChainPitchSum) should equal cos(UA_pitch) for correct weapon foreshortening.");
+        // Hand.AnimPitch is 0 when only UA is pitched — weapon foreshortening = cos(0) = 1.
+        Assert.That(result.Poses[(BodyPartType.Hand, 0)].AnimPitch, Is.EqualTo(0f).Within(Tol),
+            "Hand.AnimPitch = 0 when the Hand keyframe has no pitch.");
     }
 
     [Test]
@@ -546,6 +548,47 @@ public sealed class JointPoseApplierTest
             "LowerArm.ArmChainPitchSum = UA pitch (only UA is parent).");
         Assert.That(result.Poses[(BodyPartType.Hand, 0)].ArmChainPitchSum, Is.EqualTo(expectedSum).Within(Tol),
             "Hand.ArmChainPitchSum = UA pitch + LA pitch.");
+    }
+
+    [Test]
+    public void WeaponForeshorteningScenario_AllSegmentsSamePitch_HandAnimPitchDrivesScale()
+    {
+        // Reproduces the mining animation scenario: UpperArm, LowerArm, and Hand all share
+        // the same absolute screen-space pitch (e.g. π/5 at impact).
+        // Weapon foreshortening in CreatureLimbRenderer uses Hand.AnimPitch only (not ArmChainPitchSum + AnimPitch).
+        // This prevents 3× over-counting which would sum to 108° and collapse the weapon to 2px.
+        float pitch = MathF.PI / 5f;  // 36°, same value for all three segments
+
+        var layout = ArmChainLayout();
+        var pose = new AnimationPose();
+        pose.SetPartPose(BodyPartType.UpperArm, 0, 0f, pitch: pitch);
+        pose.SetPartPose(BodyPartType.LowerArm, 0, 0f, pitch: pitch);
+        pose.SetPartPose(BodyPartType.Hand,     0, 0f, pitch: pitch);
+
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(pose, layout, null);
+
+        var handPose = result.Poses[(BodyPartType.Hand, 0)];
+
+        // Hand.AnimPitch = π/5 (the Hand's own segment pitch).
+        Assert.That(handPose.AnimPitch, Is.EqualTo(pitch).Within(Tol),
+            "Hand.AnimPitch must equal the Hand's own keyframe pitch.");
+
+        // ArmChainPitchSum for the Hand = UA pitch + LA pitch = 2π/5 (two parent segments).
+        // This sum is stored but NOT used for weapon foreshortening.
+        float expectedSum = pitch + pitch;  // 2 × π/5
+        Assert.That(handPose.ArmChainPitchSum, Is.EqualTo(expectedSum).Within(Tol),
+            "Hand.ArmChainPitchSum = UA pitch + LA pitch (two parent contributions).");
+
+        // The CORRECT weapon foreshortening scale = cos(Hand.AnimPitch) = cos(π/5) ≈ 0.81.
+        // The WRONG (old) formula cos(ArmChainPitchSum + AnimPitch) = cos(3π/5) ≈ -0.31 → clamps to 0.
+        float correctScale = MathF.Cos(pitch);
+        float wrongScale   = MathF.Max(MathF.Cos(expectedSum + pitch), 0f);
+
+        Assert.That(correctScale, Is.GreaterThan(0.5f),
+            "cos(π/5) ≈ 0.81: weapon is visibly shortened but not collapsed.");
+        Assert.That(wrongScale, Is.EqualTo(0f).Within(Tol),
+            "Old formula collapses weapon to 0 (2px floor) — confirming the bug.");
     }
 
     [Test]
