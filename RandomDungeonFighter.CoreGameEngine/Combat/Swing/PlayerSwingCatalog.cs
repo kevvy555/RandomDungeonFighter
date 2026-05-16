@@ -5,7 +5,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 
 public enum PlayerSwingKind
 {
-    MiningFullForce = 0,
+    /// <summary>Arms raise from upper-right side, drive weapon forward into wall.</summary>
+    MiningAngled = 0,
+    /// <summary>Arms lift overhead, push weapon straight out toward wall.</summary>
+    MiningOverhead = 4,
     CombatSide = 1,
     CombatForward = 2,
     CombatWhirl = 3
@@ -15,7 +18,8 @@ public static class PlayerSwingCatalog
 {
     public static readonly IReadOnlyList<PlayerSwingKind> CycleOrder = new[]
     {
-        PlayerSwingKind.MiningFullForce,
+        PlayerSwingKind.MiningAngled,
+        PlayerSwingKind.MiningOverhead,
         PlayerSwingKind.CombatSide,
         PlayerSwingKind.CombatForward,
         PlayerSwingKind.CombatWhirl
@@ -30,7 +34,7 @@ public static class PlayerSwingCatalog
     }
 
     public static bool IsMiningKind(PlayerSwingKind kind) =>
-        kind == PlayerSwingKind.MiningFullForce;
+        kind == PlayerSwingKind.MiningAngled || kind == PlayerSwingKind.MiningOverhead;
 
     public static bool IsCombatKind(PlayerSwingKind kind) => !IsMiningKind(kind);
 
@@ -56,10 +60,23 @@ public static class PlayerSwingCatalog
     public static AttackId GetCombatAttackIdOrDefault(PlayerSwingKind kind) =>
         TryGetCombatAttackId(kind, out var id) ? id : AttackId.Forward;
 
+    /// <summary>
+    /// Returns the <see cref="AttackId"/> that drives the weapon OBB and animation clip for a mining swing.
+    /// Always returns a mining attack id; defaults to <see cref="AttackId.MiningAngled"/> for non-mining kinds.
+    /// </summary>
+    public static AttackId GetMiningAttackId(PlayerSwingKind kind) =>
+        kind switch
+        {
+            PlayerSwingKind.MiningAngled => AttackId.MiningAngled,
+            PlayerSwingKind.MiningOverhead => AttackId.MiningOverhead,
+            _ => AttackId.MiningAngled
+        };
+
     public static string GetHudLabel(PlayerSwingKind kind) =>
         kind switch
         {
-            PlayerSwingKind.MiningFullForce => "Full Force (mining)",
+            PlayerSwingKind.MiningAngled => "Angled (mining)",
+            PlayerSwingKind.MiningOverhead => "Overhead (mining)",
             PlayerSwingKind.CombatSide => "Side (combat)",
             PlayerSwingKind.CombatForward => "Forward (combat)",
             PlayerSwingKind.CombatWhirl => "Whirl (combat)",

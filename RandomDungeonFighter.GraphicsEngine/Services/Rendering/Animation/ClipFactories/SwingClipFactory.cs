@@ -41,6 +41,18 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     /// <summary>Whirl is longer than forward cleave (extend + full spin + recover).</summary>
     public const float WhirlDurationMultiplier = 2.05f;
 
+    /// <summary>Mining angled swing: diagonal raise from upper-right, drive forward into wall.</summary>
+    public const float MiningAngledDurationMultiplier = 1.50f;
+
+    /// <summary>Impact time within the mining angled clip (arm reaches wall at ~55% of clip duration).</summary>
+    public const float MiningAngledImpactPhase = 0.55f;
+
+    /// <summary>Mining overhead swing: arms rise symmetrically overhead then push straight out.</summary>
+    public const float MiningOverheadDurationMultiplier = 1.60f;
+
+    /// <summary>Impact time within the mining overhead clip (arms fully extended at ~58% of clip duration).</summary>
+    public const float MiningOverheadImpactPhase = 0.58f;
+
     /// <summary>Normalized whirl layout; matches Core <see cref="AttackMotionScripts"/> phase fractions.</summary>
     public const float WhirlExtendEndPhase01 = 0.18f;
 
@@ -53,6 +65,10 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
     private readonly record struct SwingProfile(float Duration, float ArcDeg, float WindupRatio);
 
+    /// <summary>Returns the base profile duration for a given grip style. For use in unit tests only.</summary>
+    internal static float GetProfileDuration(GripStyle grip) =>
+        Profiles.TryGetValue(grip, out var p) ? p.Duration : 0.25f;
+
     public AnimationClip Create(CreatureAnimationContext ctx)
     {
         if (!Profiles.TryGetValue(ctx.Grip, out var profile))
@@ -63,6 +79,8 @@ public sealed class SwingClipFactory : IAnimationClipFactory
             AttackId.Forward => BuildForwardOverheadCleaveClip(ctx, profile),
             AttackId.Side => BuildSideHorizontalSweepClip(ctx, profile),
             AttackId.Whirl => BuildWhirlClip(ctx, profile),
+            AttackId.MiningAngled => BuildMiningAngledClip(ctx, profile),
+            AttackId.MiningOverhead => BuildMiningOverheadClip(ctx, profile),
             _ => BuildForwardOverheadCleaveClip(ctx, profile)
         };
     }
@@ -954,6 +972,505 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         });
 
         clip.AddTrack(track);
+    }
+
+    // ── Mining Angled Clip ──────────────────────────────────────────────────────────────────────
+    // Arms raise from the upper-right (lateral lean, hand above shoulder), then both arms drive
+    // the weapon forward into the wall at reach, follow-through, return to rest.
+    // This is a diagonal strike: wind-up comes from the side, impact is directly forward.
+
+    private static AnimationClip BuildMiningAngledClip(CreatureAnimationContext ctx, SwingProfile profile)
+    {
+        float baseDuration = profile.Duration * MiningAngledDurationMultiplier;
+        var hands = ctx.ParticipatingHandSideIndexes;
+
+        float clipDuration = baseDuration;
+        if (ctx.Grip == GripStyle.DualWield && hands.Count > 1)
+            clipDuration = baseDuration + (hands.Count - 1) * profile.Duration * 0.38f;
+
+        float impactTime = baseDuration * MiningAngledImpactPhase;
+        if (impactTime >= clipDuration)
+            impactTime = clipDuration * 0.55f;
+
+        var clip = new AnimationClip
+        {
+            ClipId = $"swing_{ctx.Grip}_mining_angled",
+            DurationSeconds = clipDuration,
+            IsLooping = false
+        };
+
+        float arcRad = MathHelper.ToRadians(profile.ArcDeg) * 1.05f;
+        float sweepSign = GetPrimaryWeaponSweepSign(ctx);
+
+        AddTorsoMiningAngledTrack(clip, clipDuration, impactTime, sweepSign);
+        AddHeadMiningAngledTrack(clip, clipDuration, impactTime, sweepSign);
+
+        if (ctx.Grip == GripStyle.DualWield)
+        {
+            for (int i = 0; i < hands.Count; i++)
+            {
+                float phaseShift = i * profile.Duration * 0.38f;
+                AddMiningAngledArmChain(clip, hands[i], baseDuration, clipDuration, impactTime, arcRad, sweepSign,
+                    isSecondaryHand: i > 0, signFlip: i > 0 ? -1f : 1f, timePhaseShift: phaseShift,
+                    lowerLagSec: 0.030f * baseDuration, handLagSec: 0.050f * baseDuration);
+            }
+        }
+        else
+        {
+            foreach (var handSide in hands)
+            {
+                AddMiningAngledArmChain(clip, handSide, baseDuration, clipDuration, impactTime, arcRad, sweepSign,
+                    isSecondaryHand: false, signFlip: 1f, timePhaseShift: 0f,
+                    lowerLagSec: 0.030f * baseDuration, handLagSec: 0.050f * baseDuration);
+            }
+        }
+
+        TryAddFreeArmMiningAngledCounterpose(clip, ctx, baseDuration, clipDuration, impactTime, arcRad, sweepSign);
+
+        clip.AddEvent(new AnimationEvent { EventId = SwingStart, TimeSeconds = 0f });
+        clip.AddEvent(new AnimationEvent { EventId = Impact, TimeSeconds = impactTime });
+        clip.AddEvent(new AnimationEvent { EventId = SwingEnd, TimeSeconds = clipDuration });
+
+        return clip;
+    }
+
+    private static void AddTorsoMiningAngledTrack(AnimationClip clip, float T, float impactTime, float sweepSign)
+    {
+        const int side = 0;
+        var track = new AnimationTrack { PartType = BodyPartType.Torso, SideIndex = side };
+
+        void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
+        {
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = BodyPartType.Torso,
+                SideIndex = side,
+                TimeSeconds = Math.Clamp(t, 0f, T),
+                PlaneRotationRadians = plane,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch,
+                FacingTiltRadians = yaw,
+                SideTiltRadians = roll
+            });
+        }
+
+        // Angled mining: torso leans toward the swing side during wind-up, then pushes forward at impact.
+        float d4 = 4f * (MathF.PI / 180f);
+        float d6 = 6f * (MathF.PI / 180f);
+        float d8 = 8f * (MathF.PI / 180f);
+
+        K(0f,          0f,                   0f,   0f,    0f, 0f,                     0f);
+        K(T * 0.08f,   sweepSign * -d4*0.4f, 0f,  -0.018f, 0f, sweepSign * -d4*0.3f,   sweepSign * -d6*0.5f);
+        K(T * 0.28f,   sweepSign * -d8*0.7f, sweepSign * -0.020f, -0.026f, 0f, sweepSign * -d4*0.5f, sweepSign * -d8*0.8f);
+        K(T * 0.42f,   sweepSign * -d6*0.5f, sweepSign * -0.010f, -0.020f, 0f, sweepSign * -d4*0.3f, sweepSign * -d6*0.55f);
+        K(T * 0.50f,   0f,                   0.014f, -0.008f, 0f, 0f,                  d4*0.2f);
+        K(impactTime,  d4*0.45f,             0.026f,  0.016f, 0f, d4*0.12f,             d4*0.18f);
+        K(T * 0.72f,   d4*0.22f,             0.012f,  0.008f, 0f, 0f,                   d4*0.08f);
+        K(T * 0.90f,   d4*0.06f,             0.004f,  0f,    0f, 0f,                     0f);
+        K(T,           0f,                   0f,      0f,    0f, 0f,                     0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddHeadMiningAngledTrack(AnimationClip clip, float T, float impactTime, float sweepSign)
+    {
+        const int side = 0;
+        var track = new AnimationTrack { PartType = BodyPartType.Head, SideIndex = side };
+        const float f = 0.44f;
+        float lag = T * 0.032f;
+
+        void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
+        {
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = BodyPartType.Head,
+                SideIndex = side,
+                TimeSeconds = Math.Clamp(t, 0f, T),
+                PlaneRotationRadians = plane,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch,
+                FacingTiltRadians = yaw,
+                SideTiltRadians = roll
+            });
+        }
+
+        float d5 = 5f * (MathF.PI / 180f) * f;
+        float d8 = 8f * (MathF.PI / 180f) * f;
+
+        K(0f,                   0f,                          0f,              0f,              0f, 0f,                          0f);
+        K(T*0.12f + lag,        sweepSign * -d8*0.45f,       sweepSign*-0.012f*f, -0.012f*f,  0f, sweepSign * -d5*0.35f,       sweepSign * -d8*0.42f);
+        K(T*0.34f + lag,        sweepSign * -d8*0.62f,       sweepSign*-0.018f*f, -0.018f*f,  0f, sweepSign * -d5*0.48f,       sweepSign * -d8*0.60f);
+        K(impactTime + lag*0.5f, d8*0.38f,                   0.012f*f,         0.010f*f,       0f, d5*0.25f,                    d5*0.22f);
+        K(T*0.80f,              d5*0.14f,                    0.006f*f,         0f,             0f, 0f,                          d5*0.08f);
+        K(T,                    0f,                          0f,               0f,             0f, 0f,                          0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddMiningAngledArmChain(
+        AnimationClip clip, int sideIndex,
+        float baseDuration, float clipDuration, float impactTime,
+        float arcRad, float sweepSign, bool isSecondaryHand, float signFlip,
+        float timePhaseShift, float lowerLagSec, float handLagSec)
+    {
+        // halfArc: angled swing uses a slightly smaller arc than forward cleave —
+        // the arms raise to the side then pivot forward, so the effective travel is 0.48 of full arc.
+        float halfArc = arcRad * 0.48f * signFlip;
+        float T = clipDuration;
+
+        AddMiningAngledPartTrack(clip, BodyPartType.UpperArm, sideIndex, baseDuration, T, impactTime, halfArc, sweepSign,
+            timePhaseShift, lagSec: 0f, isSecondaryHand);
+        AddMiningAngledPartTrack(clip, BodyPartType.LowerArm, sideIndex, baseDuration, T, impactTime, halfArc * 0.60f, sweepSign,
+            timePhaseShift, lagSec: lowerLagSec, isSecondaryHand);
+        AddMiningAngledPartTrack(clip, BodyPartType.Hand, sideIndex, baseDuration, T, impactTime, halfArc * 0.36f, sweepSign,
+            timePhaseShift, lagSec: handLagSec, isSecondaryHand);
+        AddMiningAngledFingerTrack(clip, sideIndex, baseDuration, T, impactTime, timePhaseShift);
+    }
+
+    private static void AddMiningAngledPartTrack(
+        AnimationClip clip, BodyPartType partType, int sideIndex,
+        float baseDuration, float clipDuration, float impactTime,
+        float halfArc, float sweepSign, float timePhaseShift, float lagSec, bool isSecondaryHand)
+    {
+        float T = clipDuration;
+        float t(float u) => Math.Min(u * baseDuration + timePhaseShift + lagSec, T);
+
+        float secondaryTwist = isSecondaryHand ? sweepSign * -0.10f * Math.Abs(halfArc) : 0f;
+
+        var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
+
+        void Kf(float time, float rot, float ox, float oy, float pitch)
+        {
+            float clamped = Math.Clamp(time, 0f, T);
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = partType,
+                SideIndex = sideIndex,
+                TimeSeconds = clamped,
+                PlaneRotationRadians = rot + secondaryTwist,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch
+            });
+        }
+
+        // Wind-up: arm raises to upper-right (lateral + upward displacement).
+        // Strike: arm drives forward into wall (foreshortening peaks at impact).
+        // Return: arm pulls back to rest.
+        float mag = Math.Abs(halfArc);
+        float raise = mag * 0.70f;
+
+        Kf(t(0f),   0f,                          0f,                     0f,           0f);
+        Kf(t(0.06f), sweepSign * (-mag*0.18f),   sweepSign*(-0.12f*mag), -raise*0.28f, MathF.PI/6f);
+        Kf(t(0.26f), sweepSign * (-mag*0.55f),   sweepSign*(-0.22f*mag), -raise*0.90f, MathF.PI/3.8f);
+        Kf(t(0.38f), sweepSign * (-mag*0.72f),   sweepSign*(-0.26f*mag), -raise*1.10f, MathF.PI/3.2f);
+        Kf(t(0.46f), sweepSign * (-mag*0.35f),   sweepSign*(-0.10f*mag), -raise*0.55f, MathF.PI/4.5f);
+        Kf(t(0.51f), halfArc   *   0.10f,        halfArc   *  0.05f,     -raise*0.10f, MathF.PI/5.5f);
+        // Impact: weapon drives fully forward — prominent foreshortening.
+        float strikeT = Math.Min(Math.Max(impactTime + timePhaseShift * 0.02f, t(0.51f)), T);
+        Kf(strikeT,  halfArc   *   0.95f,        halfArc   *  0.11f,      raise*0.24f, MathF.PI/5f);
+        Kf(t(0.72f), halfArc   *   0.48f,        halfArc   *  0.06f,      raise*0.40f, MathF.PI/8f);
+        Kf(t(0.88f), halfArc   *   0.12f,        halfArc   *  0.02f,      raise*0.06f, MathF.PI/14f);
+        Kf(T,        halfArc   *   0.03f,         0f,                     0f,           0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddMiningAngledFingerTrack(
+        AnimationClip clip, int sideIndex, float baseDuration, float clipDuration, float impactTime, float timePhaseShift)
+    {
+        float T = clipDuration;
+        float t(float u) => Math.Min(u * baseDuration + timePhaseShift, T);
+
+        var track = new AnimationTrack { PartType = BodyPartType.Finger, SideIndex = sideIndex };
+
+        float tWind = t(0.35f);
+        float tImpactKey = Math.Min(Math.Max(impactTime + timePhaseShift * 0.14f, tWind + 1e-4f), T);
+
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = t(0f), PlaneRotationRadians = 0f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = tWind, PlaneRotationRadians = 0.36f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = tImpactKey, PlaneRotationRadians = -0.13f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = T, PlaneRotationRadians = 0f });
+
+        clip.AddTrack(track);
+    }
+
+    private static void TryAddFreeArmMiningAngledCounterpose(
+        AnimationClip clip, CreatureAnimationContext ctx,
+        float baseDuration, float clipDuration, float impactTime, float arcRad, float sweepSign)
+    {
+        var freeSideNullable = TryGetFreeArmSide(ctx);
+        if (!freeSideNullable.HasValue)
+            return;
+
+        int freeSide = freeSideNullable.Value;
+        float mag = arcRad * 0.28f;
+        float oppose = -sweepSign * (freeSide % 2 == 0 ? 1f : -1f);
+
+        float t0 = 0f;
+        float tGuard = baseDuration * 0.16f;
+        float tWide = baseDuration * 0.36f;
+        float tStrike = impactTime;
+        float tFollow = baseDuration * 0.72f;
+        float tEnd = clipDuration;
+
+        float peakRot = mag * oppose;
+
+        AddSimpleArmCounterTrack(clip, BodyPartType.UpperArm, freeSide, t0, tGuard, tWide, tWide + baseDuration * 0.04f, tStrike, tFollow, tEnd, peakRot * 1.05f);
+        AddSimpleArmCounterTrack(clip, BodyPartType.LowerArm, freeSide, t0, tGuard, tWide, tWide + baseDuration * 0.04f, tStrike, tFollow, tEnd, peakRot * 0.62f);
+        AddSimpleArmCounterTrack(clip, BodyPartType.Hand,     freeSide, t0, tGuard, tWide, tWide + baseDuration * 0.04f, tStrike, tFollow, tEnd, peakRot * 0.40f);
+        AddFingerCounterTrack(clip, freeSide, t0, tWide, tStrike, tEnd);
+    }
+
+    // ── Mining Overhead Clip ────────────────────────────────────────────────────────────────────
+    // Arms lift symmetrically overhead (weapon raised high), then push straight out toward the wall.
+    // At impact both arms are extended forward with strong foreshortening; returns to rest after.
+
+    private static AnimationClip BuildMiningOverheadClip(CreatureAnimationContext ctx, SwingProfile profile)
+    {
+        float baseDuration = profile.Duration * MiningOverheadDurationMultiplier;
+        var hands = ctx.ParticipatingHandSideIndexes;
+
+        float clipDuration = baseDuration;
+        if (ctx.Grip == GripStyle.DualWield && hands.Count > 1)
+            clipDuration = baseDuration + (hands.Count - 1) * profile.Duration * 0.36f;
+
+        float impactTime = baseDuration * MiningOverheadImpactPhase;
+        if (impactTime >= clipDuration)
+            impactTime = clipDuration * 0.58f;
+
+        var clip = new AnimationClip
+        {
+            ClipId = $"swing_{ctx.Grip}_mining_overhead",
+            DurationSeconds = clipDuration,
+            IsLooping = false
+        };
+
+        float arcRad = MathHelper.ToRadians(profile.ArcDeg) * 1.10f;
+
+        AddTorsoMiningOverheadTrack(clip, clipDuration, impactTime);
+        AddHeadMiningOverheadTrack(clip, clipDuration, impactTime);
+
+        if (ctx.Grip == GripStyle.DualWield)
+        {
+            for (int i = 0; i < hands.Count; i++)
+            {
+                float phaseShift = i * profile.Duration * 0.36f;
+                AddMiningOverheadArmChain(clip, hands[i], baseDuration, clipDuration, impactTime, arcRad,
+                    isSecondaryHand: i > 0, signFlip: i > 0 ? -1f : 1f, timePhaseShift: phaseShift,
+                    lowerLagSec: 0.025f * baseDuration, handLagSec: 0.042f * baseDuration);
+            }
+        }
+        else
+        {
+            foreach (var handSide in hands)
+            {
+                AddMiningOverheadArmChain(clip, handSide, baseDuration, clipDuration, impactTime, arcRad,
+                    isSecondaryHand: false, signFlip: 1f, timePhaseShift: 0f,
+                    lowerLagSec: 0.025f * baseDuration, handLagSec: 0.042f * baseDuration);
+            }
+        }
+
+        TryAddFreeArmMiningOverheadCounterpose(clip, ctx, baseDuration, clipDuration, impactTime, arcRad);
+
+        clip.AddEvent(new AnimationEvent { EventId = SwingStart, TimeSeconds = 0f });
+        clip.AddEvent(new AnimationEvent { EventId = Impact, TimeSeconds = impactTime });
+        clip.AddEvent(new AnimationEvent { EventId = SwingEnd, TimeSeconds = clipDuration });
+
+        return clip;
+    }
+
+    private static void AddTorsoMiningOverheadTrack(AnimationClip clip, float T, float impactTime)
+    {
+        const int side = 0;
+        var track = new AnimationTrack { PartType = BodyPartType.Torso, SideIndex = side };
+
+        void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
+        {
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = BodyPartType.Torso,
+                SideIndex = side,
+                TimeSeconds = Math.Clamp(t, 0f, T),
+                PlaneRotationRadians = plane,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch,
+                FacingTiltRadians = yaw,
+                SideTiltRadians = roll
+            });
+        }
+
+        // Overhead: torso arches back slightly during overhead raise, then leans forward at impact.
+        float d3 = 3f * (MathF.PI / 180f);
+        float d5 = 5f * (MathF.PI / 180f);
+        float d7 = 7f * (MathF.PI / 180f);
+
+        K(0f,          0f,       0f,    0f,    0f, 0f,    0f);
+        K(T * 0.10f,  -d3*0.4f,  0f,  -0.014f, 0f, 0f,   d5*0.35f);
+        K(T * 0.30f,  -d7*0.55f, 0.004f, -0.030f, 0f, d3*0.3f, d7*0.65f);
+        K(T * 0.42f,  -d7*0.62f, 0.008f, -0.028f, 0f, d3*0.4f, d7*0.72f);
+        K(T * 0.50f,  -d3*0.25f, 0.018f, -0.010f, 0f, d3*0.2f, d5*0.30f);
+        K(impactTime,  d5*0.55f, 0.030f,  0.020f, 0f, d3*0.1f, d3*0.20f);
+        K(T * 0.74f,   d3*0.28f, 0.016f,  0.010f, 0f, 0f,       d3*0.10f);
+        K(T * 0.92f,   d3*0.08f, 0.004f,  0f,    0f, 0f,         0f);
+        K(T,           0f,       0f,      0f,    0f, 0f,           0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddHeadMiningOverheadTrack(AnimationClip clip, float T, float impactTime)
+    {
+        const int side = 0;
+        var track = new AnimationTrack { PartType = BodyPartType.Head, SideIndex = side };
+        const float f = 0.42f;
+        float lag = T * 0.030f;
+
+        void K(float t, float plane, float ox, float oy, float pitch, float yaw, float roll)
+        {
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = BodyPartType.Head,
+                SideIndex = side,
+                TimeSeconds = Math.Clamp(t, 0f, T),
+                PlaneRotationRadians = plane,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch,
+                FacingTiltRadians = yaw,
+                SideTiltRadians = roll
+            });
+        }
+
+        float d4 = 4f * (MathF.PI / 180f) * f;
+        float d6 = 6f * (MathF.PI / 180f) * f;
+
+        K(0f,                    0f,        0f,           0f,           0f, 0f,      0f);
+        K(T*0.12f + lag,        -d6*0.42f,  0f,          -0.012f*f,    0f, 0f,      d6*0.40f);
+        K(T*0.36f + lag,        -d6*0.55f,  0.004f*f,   -0.016f*f,    0f, d4*0.35f, d6*0.52f);
+        K(T*0.50f + lag,        -d4*0.22f,  0.010f*f,   -0.006f*f,    0f, d4*0.18f, d4*0.22f);
+        K(impactTime + lag*0.5f, d6*0.48f,  0.014f*f,    0.010f*f,    0f, d4*0.12f, d4*0.18f);
+        K(T*0.80f,               d4*0.16f,  0.006f*f,    0f,           0f, 0f,       d4*0.06f);
+        K(T,                     0f,        0f,           0f,           0f, 0f,       0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddMiningOverheadArmChain(
+        AnimationClip clip, int sideIndex,
+        float baseDuration, float clipDuration, float impactTime,
+        float arcRad, bool isSecondaryHand, float signFlip,
+        float timePhaseShift, float lowerLagSec, float handLagSec)
+    {
+        // Overhead swing: arms go straight up then punch forward — halfArc is full forward extent.
+        float halfArc = arcRad * 0.52f * signFlip;
+        float T = clipDuration;
+
+        AddMiningOverheadPartTrack(clip, BodyPartType.UpperArm, sideIndex, baseDuration, T, impactTime, halfArc,
+            timePhaseShift, lagSec: 0f, isSecondaryHand);
+        AddMiningOverheadPartTrack(clip, BodyPartType.LowerArm, sideIndex, baseDuration, T, impactTime, halfArc * 0.64f,
+            timePhaseShift, lagSec: lowerLagSec, isSecondaryHand);
+        AddMiningOverheadPartTrack(clip, BodyPartType.Hand, sideIndex, baseDuration, T, impactTime, halfArc * 0.38f,
+            timePhaseShift, lagSec: handLagSec, isSecondaryHand);
+        AddMiningOverheadFingerTrack(clip, sideIndex, baseDuration, T, impactTime, timePhaseShift);
+    }
+
+    private static void AddMiningOverheadPartTrack(
+        AnimationClip clip, BodyPartType partType, int sideIndex,
+        float baseDuration, float clipDuration, float impactTime,
+        float halfArc, float timePhaseShift, float lagSec, bool isSecondaryHand)
+    {
+        float T = clipDuration;
+        float t(float u) => Math.Min(u * baseDuration + timePhaseShift + lagSec, T);
+
+        float secondaryTwist = isSecondaryHand ? -0.08f * halfArc : 0f;
+
+        var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
+
+        void Kf(float time, float rot, float ox, float oy, float pitch)
+        {
+            float clamped = Math.Clamp(time, 0f, T);
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = partType,
+                SideIndex = sideIndex,
+                TimeSeconds = clamped,
+                PlaneRotationRadians = rot + secondaryTwist,
+                OffsetX = ox,
+                OffsetY = oy,
+                ForeshorteningPitchRadians = pitch
+            });
+        }
+
+        // Overhead: arms pull back and up (large negative OffsetY = arms raised high).
+        // At impact: arms thrust forward, maximum foreshortening (weapon reaches the wall).
+        float mag = Math.Abs(halfArc);
+        float raise = mag * 0.85f;
+
+        Kf(t(0f),    0f,                          0f,                    0f,            0f);
+        Kf(t(0.05f), -halfArc * 0.10f,            -halfArc * 0.06f,     -raise*0.22f,   MathF.PI/7f);
+        Kf(t(0.24f), -halfArc * 0.45f,            -halfArc * 0.15f,     -raise*0.88f,   MathF.PI/3.5f);
+        Kf(t(0.36f), -halfArc * 0.58f,            -halfArc * 0.18f,     -raise*1.12f,   MathF.PI/3.0f);
+        Kf(t(0.44f), -halfArc * 0.28f,            -halfArc * 0.07f,     -raise*0.55f,   MathF.PI/4.5f);
+        Kf(t(0.50f),  halfArc * 0.08f,             halfArc * 0.04f,     -raise*0.08f,   MathF.PI/6f);
+        // Impact: weapon punches straight forward into the wall — strongest foreshortening of all clips.
+        float strikeT = Math.Min(Math.Max(impactTime + timePhaseShift * 0.02f, t(0.50f)), T);
+        Kf(strikeT,   halfArc * 0.97f,             halfArc * 0.10f,      raise*0.28f,   MathF.PI/4.2f);
+        Kf(t(0.74f),  halfArc * 0.50f,             halfArc * 0.06f,      raise*0.44f,   MathF.PI/7f);
+        Kf(t(0.90f),  halfArc * 0.12f,             halfArc * 0.02f,      raise*0.06f,   MathF.PI/13f);
+        Kf(T,         halfArc * 0.03f,              0f,                   0f,            0f);
+
+        clip.AddTrack(track);
+    }
+
+    private static void AddMiningOverheadFingerTrack(
+        AnimationClip clip, int sideIndex, float baseDuration, float clipDuration, float impactTime, float timePhaseShift)
+    {
+        float T = clipDuration;
+        float t(float u) => Math.Min(u * baseDuration + timePhaseShift, T);
+
+        var track = new AnimationTrack { PartType = BodyPartType.Finger, SideIndex = sideIndex };
+
+        float tWind = t(0.33f);
+        float tImpactKey = Math.Min(Math.Max(impactTime + timePhaseShift * 0.14f, tWind + 1e-4f), T);
+
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = t(0f), PlaneRotationRadians = 0f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = tWind, PlaneRotationRadians = 0.38f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = tImpactKey, PlaneRotationRadians = -0.14f });
+        track.AddKeyframe(new AnimationKeyframe { PartType = BodyPartType.Finger, SideIndex = sideIndex, TimeSeconds = T, PlaneRotationRadians = 0f });
+
+        clip.AddTrack(track);
+    }
+
+    private static void TryAddFreeArmMiningOverheadCounterpose(
+        AnimationClip clip, CreatureAnimationContext ctx,
+        float baseDuration, float clipDuration, float impactTime, float arcRad)
+    {
+        // Overhead swing: free arm helps stabilise, pulls back slightly then releases forward with weapon.
+        var freeSideNullable = TryGetFreeArmSide(ctx);
+        if (!freeSideNullable.HasValue)
+            return;
+
+        int freeSide = freeSideNullable.Value;
+        float mag = arcRad * 0.22f;
+        float sign = freeSide % 2 == 0 ? 1f : -1f;
+
+        float t0 = 0f;
+        float tLean = baseDuration * 0.10f;
+        float tCounter = baseDuration * 0.34f;
+        float tOpen = baseDuration * 0.42f;
+        float tStrike = impactTime;
+        float tFollow = baseDuration * 0.74f;
+        float tEnd = clipDuration;
+
+        float peakRot = mag * sign;
+
+        AddSimpleArmCounterTrack(clip, BodyPartType.UpperArm, freeSide, t0, tLean, tCounter, tOpen, tStrike, tFollow, tEnd, peakRot * 0.85f);
+        AddSimpleArmCounterTrack(clip, BodyPartType.LowerArm, freeSide, t0, tLean, tCounter, tOpen, tStrike, tFollow, tEnd, peakRot * 0.52f);
+        AddSimpleArmCounterTrack(clip, BodyPartType.Hand,     freeSide, t0, tLean, tCounter, tOpen, tStrike, tFollow, tEnd, peakRot * 0.34f);
+        AddFingerCounterTrack(clip, freeSide, t0, tCounter, tStrike, tEnd);
     }
 
     private static class MathHelper

@@ -56,6 +56,8 @@ internal sealed class MiningSwingHandler
     private readonly List<MiningRaySample> _lastMiningRayContacts = [];
     private readonly List<MeleeWeaponPartHitbox> _lastMiningWeaponHitboxes = [];
     private readonly List<MiningTileDebugHit> _lastMiningTileHits = [];
+    // Alternates between MiningAngled and MiningOverhead on each swing so the player sees both animations.
+    private bool _miningSwingToggle;
     private EntityId? _lastSelectedContactPartId;
     private bool _lastSelectedContactPartWasFinishing;
     private float _lastGripWorldX;
@@ -146,9 +148,12 @@ internal sealed class MiningSwingHandler
                         var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
                         var baseSwingVis = SwingAnimState.Duration / attackSpeedScale;
 
+                        var miningAttackId = _miningSwingToggle ? AttackId.MiningAngled : AttackId.MiningOverhead;
+                        _miningSwingToggle = !_miningSwingToggle;
+
                         if (contacts.Count == 0)
                         {
-                            _swingAnim.Activate(baseSwingVis, AttackId.Forward);
+                            _swingAnim.Activate(baseSwingVis, miningAttackId);
                             _onMiningLimbSwingVisual?.Invoke(1.0f);
                             _soundService?.Play(GameSoundId.PlayerSwing);
                         }
@@ -166,7 +171,7 @@ internal sealed class MiningSwingHandler
                             _lastPrimaryImpactX = primary.ImpactX;
                             _lastPrimaryImpactY = primary.ImpactY;
                             var (effectiveDmg, _) = ExecuteOrchestratedSwing(
-                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground, contactResolution.SelectedContactPartId, impactStopFactor);
+                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground, contactResolution.SelectedContactPartId, impactStopFactor, miningAttackId);
                             _soundService?.Play(GameSoundId.PlayerSwing);
 
                             if (effectiveDmg <= 0)
@@ -1512,7 +1517,8 @@ internal sealed class MiningSwingHandler
     }
 
     private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
-        SwingContext ctx, int tileX, int tileY, bool underground, EntityId? forcedContactPartId, float impactStopFactor)
+        SwingContext ctx, int tileX, int tileY, bool underground, EntityId? forcedContactPartId, float impactStopFactor,
+        AttackId miningAttackId = AttackId.MiningAngled)
     {
         var oreRes = ResolveOreResistance(tileX, tileY, underground);
 
@@ -1557,7 +1563,7 @@ internal sealed class MiningSwingHandler
 
         var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
         vis *= Math.Clamp(impactStopFactor, 0.05f, 1f);
-        _swingAnim.Activate(vis, AttackId.Forward);
+        _swingAnim.Activate(vis, miningAttackId);
         _onMiningLimbSwingVisual?.Invoke(impactStopFactor);
 
         if (swingResult.WeaponBroken)

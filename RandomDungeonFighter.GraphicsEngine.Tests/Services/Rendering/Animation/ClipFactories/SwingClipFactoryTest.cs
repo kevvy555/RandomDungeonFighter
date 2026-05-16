@@ -266,4 +266,217 @@ public sealed class SwingClipFactoryTest
         Assert.That(side.ClipId, Does.EndWith("_side"));
         Assert.That(whirl.ClipId, Does.EndWith("_whirl"));
     }
+
+    // ── Mining Angled ──────────────────────────────────────────────────────────────
+
+    [Test]
+    public void Create_MiningAngled_ValidateWithoutThrowing()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        Assert.DoesNotThrow(() => clip.Validate());
+    }
+
+    [Test]
+    public void Create_MiningAngled_HasExpectedDuration()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        // Duration must be positive and scaled by MiningAngledDurationMultiplier.
+        Assert.That(clip.DurationSeconds, Is.GreaterThan(0f));
+        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium) * SwingClipFactory.MiningAngledDurationMultiplier;
+        Assert.That(clip.DurationSeconds, Is.EqualTo(expected).Within(1e-4f));
+    }
+
+    [Test]
+    public void Create_MiningAngled_HasTorsoAndHeadTracks()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        Assert.That(HasTrack(clip, BodyPartType.Torso, 0), Is.True);
+        Assert.That(HasTrack(clip, BodyPartType.Head, 0), Is.True);
+    }
+
+    [Test]
+    public void Create_MiningAngled_EventOrderingAndImpactInsideClip()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+
+        float swingStart = clip.Events.Single(e => e.EventId == SwingStart).TimeSeconds;
+        float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+        float swingEnd = clip.Events.Single(e => e.EventId == SwingEnd).TimeSeconds;
+
+        Assert.That(swingStart, Is.EqualTo(0f));
+        Assert.That(impact, Is.GreaterThan(swingStart));
+        Assert.That(impact, Is.LessThan(swingEnd));
+        Assert.That(swingEnd, Is.EqualTo(clip.DurationSeconds));
+    }
+
+    [Test]
+    public void Create_MiningAngled_SamplePoseAtImpact_WeaponUpperArmIsEngaged()
+    {
+        var factory = new SwingClipFactory();
+        const int weaponSide = 1;
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled, weaponSide));
+        float impactTime = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+
+        var pose = clip.SamplePose(impactTime);
+        Assert.That(pose.TryGetPartPose(BodyPartType.UpperArm, weaponSide, out var ua), Is.True);
+
+        float motion = MathF.Abs(ua.RotationRadians) + MathF.Abs(ua.PitchRadians);
+        Assert.That(motion, Is.GreaterThan(0.05f), "Upper arm should be engaged at impact time for angled mining swing.");
+    }
+
+    [Test]
+    public void Create_MiningAngled_ImpactPhaseMatchesConstant()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+        var baseProfile = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium);
+        float baseDuration = baseProfile * SwingClipFactory.MiningAngledDurationMultiplier;
+        float expectedImpact = baseDuration * SwingClipFactory.MiningAngledImpactPhase;
+        Assert.That(impact, Is.EqualTo(expectedImpact).Within(1e-4f));
+    }
+
+    [Test]
+    public void Create_MiningAngled_ClipIdEndsWithMiningAngled()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        Assert.That(clip.ClipId, Does.EndWith("_mining_angled"));
+    }
+
+    [Test]
+    public void Create_MiningAngled_DualWield_ValidateWithoutThrowing()
+    {
+        var factory = new SwingClipFactory();
+        var ctx = new CreatureAnimationContext
+        {
+            ArmCount = 2,
+            LegCount = 2,
+            TailCount = 0,
+            WingCount = 0,
+            HeadCount = 1,
+            HandCount = 2,
+            Grip = GripStyle.DualWield,
+            ParticipatingHandSideIndexes = new[] { 0, 1 },
+            AttackId = AttackId.MiningAngled
+        };
+        var clip = factory.Create(ctx);
+        Assert.DoesNotThrow(() => clip.Validate());
+        Assert.That(clip.DurationSeconds, Is.GreaterThan(0.25f * SwingClipFactory.MiningAngledDurationMultiplier));
+    }
+
+    // ── Mining Overhead ────────────────────────────────────────────────────────────
+
+    [Test]
+    public void Create_MiningOverhead_ValidateWithoutThrowing()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        Assert.DoesNotThrow(() => clip.Validate());
+    }
+
+    [Test]
+    public void Create_MiningOverhead_HasExpectedDuration()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        Assert.That(clip.DurationSeconds, Is.GreaterThan(0f));
+        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium) * SwingClipFactory.MiningOverheadDurationMultiplier;
+        Assert.That(clip.DurationSeconds, Is.EqualTo(expected).Within(1e-4f));
+    }
+
+    [Test]
+    public void Create_MiningOverhead_HasTorsoAndHeadTracks()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        Assert.That(HasTrack(clip, BodyPartType.Torso, 0), Is.True);
+        Assert.That(HasTrack(clip, BodyPartType.Head, 0), Is.True);
+    }
+
+    [Test]
+    public void Create_MiningOverhead_EventOrderingAndImpactInsideClip()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+
+        float swingStart = clip.Events.Single(e => e.EventId == SwingStart).TimeSeconds;
+        float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+        float swingEnd = clip.Events.Single(e => e.EventId == SwingEnd).TimeSeconds;
+
+        Assert.That(swingStart, Is.EqualTo(0f));
+        Assert.That(impact, Is.GreaterThan(swingStart));
+        Assert.That(impact, Is.LessThan(swingEnd));
+        Assert.That(swingEnd, Is.EqualTo(clip.DurationSeconds));
+    }
+
+    [Test]
+    public void Create_MiningOverhead_SamplePoseAtImpact_WeaponUpperArmIsEngaged()
+    {
+        var factory = new SwingClipFactory();
+        const int weaponSide = 1;
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead, weaponSide));
+        float impactTime = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+
+        var pose = clip.SamplePose(impactTime);
+        Assert.That(pose.TryGetPartPose(BodyPartType.UpperArm, weaponSide, out var ua), Is.True);
+
+        float motion = MathF.Abs(ua.RotationRadians) + MathF.Abs(ua.PitchRadians);
+        Assert.That(motion, Is.GreaterThan(0.05f), "Upper arm should be engaged at impact time for overhead mining swing.");
+    }
+
+    [Test]
+    public void Create_MiningOverhead_ImpactPhaseMatchesConstant()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
+        var baseProfile = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium);
+        float baseDuration = baseProfile * SwingClipFactory.MiningOverheadDurationMultiplier;
+        float expectedImpact = baseDuration * SwingClipFactory.MiningOverheadImpactPhase;
+        Assert.That(impact, Is.EqualTo(expectedImpact).Within(1e-4f));
+    }
+
+    [Test]
+    public void Create_MiningOverhead_ClipIdEndsWithMiningOverhead()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        Assert.That(clip.ClipId, Does.EndWith("_mining_overhead"));
+    }
+
+    [Test]
+    public void Create_MiningOverhead_DualWield_ValidateWithoutThrowing()
+    {
+        var factory = new SwingClipFactory();
+        var ctx = new CreatureAnimationContext
+        {
+            ArmCount = 2,
+            LegCount = 2,
+            TailCount = 0,
+            WingCount = 0,
+            HeadCount = 1,
+            HandCount = 2,
+            Grip = GripStyle.DualWield,
+            ParticipatingHandSideIndexes = new[] { 0, 1 },
+            AttackId = AttackId.MiningOverhead
+        };
+        var clip = factory.Create(ctx);
+        Assert.DoesNotThrow(() => clip.Validate());
+        Assert.That(clip.DurationSeconds, Is.GreaterThan(0.25f * SwingClipFactory.MiningOverheadDurationMultiplier));
+    }
+
+    [Test]
+    public void Create_MiningOverhead_IsLongerThanMiningAngled()
+    {
+        var factory = new SwingClipFactory();
+        var angled = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        var overhead = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
+        Assert.That(overhead.DurationSeconds, Is.GreaterThan(angled.DurationSeconds),
+            "Overhead mining swing should take longer than angled — it has a deeper wind-up.");
+    }
 }

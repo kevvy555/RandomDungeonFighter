@@ -95,12 +95,62 @@ public static class AttackMotionScripts
         }
     };
 
+    /// <summary>
+    /// Mining angled swing: arms raise from upper-right, then drive weapon forward.
+    /// Uses <see cref="MeleeSwingShape.Forward"/> so OBBs align along the player facing direction.
+    /// </summary>
+    public static readonly AttackMotionScript MiningAngled = new()
+    {
+        AttackId = AttackId.MiningAngled,
+        ClipShapeSuffix = "mining_angled",
+        Phases = new[]
+        {
+            new AttackMotionPhase(
+                PhaseId: "active",
+                DurationFraction: 1f,
+                MotionStart: new MotionDelta(0f, 0f, 0f),
+                MotionEnd: new MotionDelta(0f, 0f, 0f),
+                PostureStart: PostureModifier.Neutral,
+                PostureEnd: PostureModifier.Neutral,
+                HeightAim: AttackHeightAim.Neutral,
+                HitPolicy: HitPolicy.SingleAtPhaseMid,
+                Shape: MeleeSwingShape.Forward,
+                Geometry: StandardMeleeContact)
+        }
+    };
+
+    /// <summary>
+    /// Mining overhead swing: arms lift overhead, then push weapon straight out toward wall.
+    /// Uses <see cref="MeleeSwingShape.Forward"/> so OBBs align along the player facing direction.
+    /// </summary>
+    public static readonly AttackMotionScript MiningOverhead = new()
+    {
+        AttackId = AttackId.MiningOverhead,
+        ClipShapeSuffix = "mining_overhead",
+        Phases = new[]
+        {
+            new AttackMotionPhase(
+                PhaseId: "active",
+                DurationFraction: 1f,
+                MotionStart: new MotionDelta(0f, 0f, 0f),
+                MotionEnd: new MotionDelta(0f, 0f, 0f),
+                PostureStart: PostureModifier.Neutral,
+                PostureEnd: PostureModifier.Neutral,
+                HeightAim: AttackHeightAim.Neutral,
+                HitPolicy: HitPolicy.SingleAtPhaseMid,
+                Shape: MeleeSwingShape.Forward,
+                Geometry: StandardMeleeContact)
+        }
+    };
+
     public static AttackMotionScript Get(AttackId id) =>
         id switch
         {
             AttackId.Forward => Forward,
             AttackId.Side => Side,
             AttackId.Whirl => Whirl,
+            AttackId.MiningAngled => MiningAngled,
+            AttackId.MiningOverhead => MiningOverhead,
             _ => Forward
         };
 
