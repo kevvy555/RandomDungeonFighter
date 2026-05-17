@@ -221,11 +221,11 @@ internal sealed class DungeonMeleeCombatController
     }
 
     /// <summary>Limb swing for mining; <paramref name="wallImpactNormalized01"/> clamps articulated swing clip so motion stops near wall contact.</summary>
-    internal void PlayMiningLimbSwingVisual(float wallImpactNormalized01)
+    internal void PlayMiningLimbSwingVisual(float wallImpactNormalized01, AttackId miningAttackId)
     {
         float? cap = wallImpactNormalized01 < 0.995f ? wallImpactNormalized01 : null;
         _miningLimbWallStopPending = cap.HasValue;
-        PlayerLimbRenderer?.PlaySwing(AttackId.Forward, cap);
+        PlayerLimbRenderer?.PlaySwing(miningAttackId, cap);
     }
 
     /// <summary>After dig swing timer ends: clears mining limb wall freeze if applied.</summary>

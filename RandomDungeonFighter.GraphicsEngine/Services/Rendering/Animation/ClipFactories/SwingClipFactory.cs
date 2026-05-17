@@ -50,6 +50,9 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     /// <summary>Mining overhead swing: arms rise symmetrically overhead then push straight out.</summary>
     public const float MiningOverheadDurationMultiplier = 3.20f;
 
+    /// <summary>Presentation-only scale for mining swing clip length (mirrors Core <see cref="SwingMotionDuration.MiningPresentationDurationScale"/>).</summary>
+    public const float MiningPresentationDurationScale = SwingMotionDuration.MiningPresentationDurationScale;
+
     /// <summary>Impact time within the mining overhead clip (arms fully extended at ~58% of clip duration).</summary>
     public const float MiningOverheadImpactPhase = 0.58f;
 
@@ -80,6 +83,13 @@ public sealed class SwingClipFactory : IAnimationClipFactory
     /// <summary>Returns the base profile duration for a given grip style. For use in unit tests only.</summary>
     internal static float GetProfileDuration(GripStyle grip) =>
         Profiles.TryGetValue(grip, out var p) ? p.Duration : 0.25f;
+
+    /// <summary>Mining presentation length in seconds (matches clip <see cref="AnimationClip.DurationSeconds"/> for the same inputs).</summary>
+    internal static float GetMiningSwingDurationSeconds(
+        GripStyle grip,
+        AttackId miningAttackId,
+        int participatingHandCount = 1) =>
+        SwingMotionDuration.ComputeMiningPresentationSeconds(miningAttackId, grip, participatingHandCount);
 
     public AnimationClip Create(CreatureAnimationContext ctx)
     {
@@ -993,7 +1003,7 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
     private static AnimationClip BuildMiningAngledClip(CreatureAnimationContext ctx, SwingProfile profile)
     {
-        float baseDuration = profile.Duration * MiningAngledDurationMultiplier;
+        float baseDuration = profile.Duration * MiningAngledDurationMultiplier * MiningPresentationDurationScale;
         var hands = ctx.ParticipatingHandSideIndexes;
 
         float clipDuration = baseDuration;
@@ -1242,7 +1252,7 @@ public sealed class SwingClipFactory : IAnimationClipFactory
 
     private static AnimationClip BuildMiningOverheadClip(CreatureAnimationContext ctx, SwingProfile profile)
     {
-        float baseDuration = profile.Duration * MiningOverheadDurationMultiplier;
+        float baseDuration = profile.Duration * MiningOverheadDurationMultiplier * MiningPresentationDurationScale;
         var hands = ctx.ParticipatingHandSideIndexes;
 
         float clipDuration = baseDuration;

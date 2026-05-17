@@ -5,6 +5,7 @@ using Nez;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
@@ -37,6 +38,7 @@ internal sealed class MiningSwingHandler
     // â”€â”€ Services (read-only references) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly MiningYieldService? _miningYield;
     private readonly MiningDamageService? _combatDamage;
+    private readonly GripAssessmentService? _gripAssessment;
     private readonly IMiningSwingOrchestrator? _combatOrchestrator;
     private readonly IDefinitionStore? _definitionStore;
     private readonly CharacterService _characterService;
@@ -71,7 +73,7 @@ internal sealed class MiningSwingHandler
 
     // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
-    private readonly Action<float>? _onMiningLimbSwingVisual;
+    private readonly Action<float, AttackId>? _onMiningLimbSwingVisual;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
@@ -81,6 +83,7 @@ internal sealed class MiningSwingHandler
     public MiningSwingHandler(
         MiningYieldService? miningYield,
         MiningDamageService? combatDamage,
+        GripAssessmentService? gripAssessment,
         IMiningSwingOrchestrator? combatOrchestrator,
         IDefinitionStore? definitionStore,
         CharacterService characterService,
@@ -90,12 +93,13 @@ internal sealed class MiningSwingHandler
         List<DroppedPart> droppedParts,
         SoundService? soundService,
         Func<bool> isMouseOverHud,
-        Action<float>? onMiningLimbSwingVisual,
+        Action<float, AttackId>? onMiningLimbSwingVisual,
         Action invalidateWeaponCache,
         Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null)
     {
         _miningYield = miningYield;
         _combatDamage = combatDamage;
+        _gripAssessment = gripAssessment;
         _combatOrchestrator = combatOrchestrator;
         _definitionStore = definitionStore;
         _characterService = characterService;
@@ -145,19 +149,22 @@ internal sealed class MiningSwingHandler
                         var miningAttackId = _miningSwingToggle ? AttackId.MiningAngled : AttackId.MiningOverhead;
                         _miningSwingToggle = !_miningSwingToggle;
 
+                        var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+                        DigCooldown = ComputeMiningDigCooldown(swingCtx, miningAttackId, attackSpeedScale);
+                        CurrentDigInterval = DigCooldown;
+
                         var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget, miningAttackId);
                         var contacts = contactResolution.Contacts;
 
                         // Always play the swing animation and sound regardless of whether any tile
                         // was hit, matching how combat swings launch unconditionally. The animation
                         // runs at full reach on a miss; impactStopFactor clamps it on a hit.
-                        var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
-                        var baseSwingVis = SwingAnimState.Duration / attackSpeedScale;
+                        var baseSwingVis = ComputeMiningSwingVisualSeconds(swingCtx, miningAttackId, attackSpeedScale);
 
                         if (contacts.Count == 0)
                         {
                             _swingAnim.Activate(baseSwingVis, miningAttackId);
-                            _onMiningLimbSwingVisual?.Invoke(1.0f);
+                            _onMiningLimbSwingVisual?.Invoke(1.0f, miningAttackId);
                             _soundService?.Play(GameSoundId.PlayerSwing);
                         }
                         else
@@ -1515,7 +1522,11 @@ internal sealed class MiningSwingHandler
         // Injury: slower attack rate (longer interval), not less damage
         var injAtk = _sessionController.GetPlayerInjuryAttackSpeedMultiplier();
         interval = interval / MathF.Max(injAtk, 0.1f);
-        interval = MathF.Max(0.08f, MathF.Min(interval, 1.5f));
+        interval = MathF.Max(0.08f, interval);
+
+        var gripAssessment = _gripAssessment?.Assess(character, weapon);
+        var gripStyle = gripAssessment?.Style ?? GripStyle.OneHandMedium;
+        var handCount = Math.Max(1, gripAssessment?.ParticipatingHandSideIndexes.Count ?? 1);
 
         return new SwingContext
         {
@@ -1524,9 +1535,25 @@ internal sealed class MiningSwingHandler
             FallbackDamage = damage,
             Character = character,
             Weapon = weapon,
-            Wielder = wielder
+            Wielder = wielder,
+            GripStyle = gripStyle,
+            ParticipatingHandCount = handCount
         };
     }
+
+    private static float ComputeMiningSwingVisualSeconds(SwingContext ctx, AttackId miningAttackId, float attackSpeedScale) =>
+        SwingMotionDuration.ComputeMiningPresentationSeconds(
+            miningAttackId,
+            ctx.GripStyle,
+            ctx.ParticipatingHandCount) / attackSpeedScale;
+
+    private static float ComputeMiningDigCooldown(SwingContext ctx, AttackId miningAttackId, float attackSpeedScale) =>
+        SwingMotionDuration.ComputeMiningDigCooldownSeconds(
+            ctx.Interval,
+            miningAttackId,
+            attackSpeedScale,
+            ctx.GripStyle,
+            ctx.ParticipatingHandCount);
 
     private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
         SwingContext ctx, int tileX, int tileY, bool underground, EntityId? forcedContactPartId, float impactStopFactor,
@@ -1573,10 +1600,11 @@ internal sealed class MiningSwingHandler
             return (0, oreRes);
         }
 
-        var vis = SwingAnimState.Duration / MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+        var vis = ComputeMiningSwingVisualSeconds(ctx, miningAttackId, attackSpeedScale);
         vis *= Math.Clamp(impactStopFactor, 0.05f, 1f);
         _swingAnim.Activate(vis, miningAttackId);
-        _onMiningLimbSwingVisual?.Invoke(impactStopFactor);
+        _onMiningLimbSwingVisual?.Invoke(impactStopFactor, miningAttackId);
 
         if (swingResult.WeaponBroken)
         {
@@ -1672,5 +1700,7 @@ internal sealed class MiningSwingHandler
         public Character? Character { get; init; }
         public ItemInstance? Weapon { get; init; }
         public ICreatureStats? Wielder { get; init; }
+        public GripStyle GripStyle { get; init; }
+        public int ParticipatingHandCount { get; init; }
     }
 }

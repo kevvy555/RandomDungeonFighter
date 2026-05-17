@@ -284,7 +284,9 @@ public sealed class SwingClipFactoryTest
         var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
         // Duration must be positive and scaled by MiningAngledDurationMultiplier.
         Assert.That(clip.DurationSeconds, Is.GreaterThan(0f));
-        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium) * SwingClipFactory.MiningAngledDurationMultiplier;
+        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium)
+            * SwingClipFactory.MiningAngledDurationMultiplier
+            * SwingClipFactory.MiningPresentationDurationScale;
         Assert.That(clip.DurationSeconds, Is.EqualTo(expected).Within(1e-4f));
     }
 
@@ -335,7 +337,7 @@ public sealed class SwingClipFactoryTest
         var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
         float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
         var baseProfile = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium);
-        float baseDuration = baseProfile * SwingClipFactory.MiningAngledDurationMultiplier;
+        float baseDuration = baseProfile * SwingClipFactory.MiningAngledDurationMultiplier * SwingClipFactory.MiningPresentationDurationScale;
         float expectedImpact = baseDuration * SwingClipFactory.MiningAngledImpactPhase;
         Assert.That(impact, Is.EqualTo(expectedImpact).Within(1e-4f));
     }
@@ -385,7 +387,9 @@ public sealed class SwingClipFactoryTest
         var factory = new SwingClipFactory();
         var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
         Assert.That(clip.DurationSeconds, Is.GreaterThan(0f));
-        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium) * SwingClipFactory.MiningOverheadDurationMultiplier;
+        float expected = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium)
+            * SwingClipFactory.MiningOverheadDurationMultiplier
+            * SwingClipFactory.MiningPresentationDurationScale;
         Assert.That(clip.DurationSeconds, Is.EqualTo(expected).Within(1e-4f));
     }
 
@@ -436,9 +440,18 @@ public sealed class SwingClipFactoryTest
         var clip = factory.Create(OneHandWeaponContext(AttackId.MiningOverhead));
         float impact = clip.Events.Single(e => e.EventId == Impact).TimeSeconds;
         var baseProfile = SwingClipFactory.GetProfileDuration(GripStyle.OneHandMedium);
-        float baseDuration = baseProfile * SwingClipFactory.MiningOverheadDurationMultiplier;
+        float baseDuration = baseProfile * SwingClipFactory.MiningOverheadDurationMultiplier * SwingClipFactory.MiningPresentationDurationScale;
         float expectedImpact = baseDuration * SwingClipFactory.MiningOverheadImpactPhase;
         Assert.That(impact, Is.EqualTo(expectedImpact).Within(1e-4f));
+    }
+
+    [Test]
+    public void GetMiningSwingDurationSeconds_MatchesClipDuration()
+    {
+        var factory = new SwingClipFactory();
+        var clip = factory.Create(OneHandWeaponContext(AttackId.MiningAngled));
+        float helper = SwingClipFactory.GetMiningSwingDurationSeconds(GripStyle.OneHandMedium, AttackId.MiningAngled);
+        Assert.That(helper, Is.EqualTo(clip.DurationSeconds).Within(1e-4f));
     }
 
     [Test]
