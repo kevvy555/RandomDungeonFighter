@@ -174,6 +174,14 @@ public sealed class SegmentWorld
     }
 
     /// <summary>
+    /// Returns whether the integer tile <paramref name="tileX"/>, <paramref name="tileY"/> is walkable
+    /// floor for density purposes (including cross-segment neighbors), matching the delegate passed to
+    /// <see cref="WeaponWorldObbBuilder.IsWeaponClear"/> from <see cref="TryMoveWithWeapon"/>.
+    /// Does not apply distance-field or player-margin rules from <see cref="IsWalkable"/>.
+    /// </summary>
+    public bool IsFloorTile(int tileX, int tileY) => IsTileFloor(tileX, tileY);
+
+    /// <summary>
     /// Returns <c>true</c> if all <paramref name="weaponObbs"/> are clear of wall tiles
     /// at the player's current position. Used to validate a rotation before committing it.
     /// </summary>

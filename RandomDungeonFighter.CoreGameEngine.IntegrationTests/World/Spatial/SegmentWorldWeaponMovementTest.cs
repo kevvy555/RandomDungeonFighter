@@ -167,4 +167,26 @@ internal sealed class SegmentWorldWeaponMovementTest
         Assert.That(world.Player.X, Is.EqualTo(4f).Within(1e-4f));
         Assert.That(world.Player.Y, Is.EqualTo(3f).Within(1e-4f));
     }
+
+    [Test]
+    public void IsFloorTile_OpenMap_ReturnsTrueForInteriorAndFalseForWallColumn()
+    {
+        var world = BuildWorld(BuildMapWithRightWall(), 4f, 4f);
+        Assert.That(world.IsFloorTile(4, 4), Is.True);
+        Assert.That(world.IsFloorTile(9, 4), Is.False);
+    }
+
+    [Test]
+    public void IsFloorTile_MatchesWeaponTileDelegateUsedByTryMoveWithWeapon()
+    {
+        var world = BuildWorld(BuildOpenMap(), 0f, 0f);
+        var obb = new PartRelativeObb(0.5f, 0f, 0.6f, 0.1f, 0f);
+        var clear = WeaponWorldObbBuilder.IsObbClearOfTiles(5f, 5f, obb, world.IsFloorTile);
+        Assert.That(clear, Is.True);
+
+        var walled = BuildWorld(BuildMapWithRightWall(), 6f, 4f);
+        var weaponObbs = new List<PartRelativeObb> { new(1.5f, 0f, 1.5f, 0.05f, 0f) };
+        var blocked = WeaponWorldObbBuilder.IsWeaponClear(6f, 4f, weaponObbs, walled.IsFloorTile);
+        Assert.That(blocked, Is.False);
+    }
 }

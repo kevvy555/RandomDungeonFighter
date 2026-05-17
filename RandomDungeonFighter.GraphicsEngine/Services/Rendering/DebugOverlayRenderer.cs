@@ -203,6 +203,8 @@ internal sealed class DebugOverlayRenderer
                     obb.HalfW * tileSize, obb.HalfH * tileSize,
                     obb.RotationRad, weaponObbColor, thickness: 2f);
             }
+
+            DrawWeaponObbTileCornerSamples(sb, origin, tileSize, world, world.Player.X, world.Player.Y, obbs);
         }
 
         // ── Monster weapon OBBs (orange) ─────────────────────────────────
@@ -227,6 +229,8 @@ internal sealed class DebugOverlayRenderer
             _monsterRenderer?.TryGetCachedMonsterHandTileOffset(
                 monster.Id, new Vector2(mx, my), tileSize, out mhox, out mhoy);
             var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(mWeapon, defs, monster.FacingAngle, mhox, mhoy);
+            var baseLocalX = monster.X - segOffsetX;
+            var baseLocalY = monster.Y - segOffsetY;
             foreach (var obb in obbs)
             {
                 var cx = mx + obb.RelCenterX * tileSize;
@@ -235,7 +239,71 @@ internal sealed class DebugOverlayRenderer
                     obb.HalfW * tileSize, obb.HalfH * tileSize,
                     obb.RotationRad, monsterWeaponObbColor, thickness: 2f);
             }
+
+            DrawWeaponObbTileCornerSamples(sb, origin, tileSize, world, baseLocalX, baseLocalY, obbs);
         }
+    }
+
+    /// <summary>
+    /// Draws the four OBB corner sample points and the integer floor/wall tile each corner maps to
+    /// (same rules as <see cref="WeaponWorldObbBuilder.IsObbClearOfTiles"/>).
+    /// </summary>
+    private void DrawWeaponObbTileCornerSamples(
+        SpriteBatch sb,
+        Vector2 origin,
+        float tileSize,
+        SegmentWorld world,
+        float baseCxTiles,
+        float baseCyTiles,
+        IReadOnlyList<PartRelativeObb> obbs)
+    {
+        if (obbs.Count == 0) return;
+
+        var drawnTiles = new HashSet<(int tx, int ty)>();
+        foreach (var obb in obbs)
+        {
+            var cx = baseCxTiles + obb.RelCenterX;
+            var cy = baseCyTiles + obb.RelCenterY;
+            WeaponWorldObbBuilder.GetCorners(cx, cy, obb.HalfW, obb.HalfH, obb.RotationRad,
+                out var c0, out var c1, out var c2, out var c3);
+            foreach (var c in new[] { c0, c1, c2, c3 })
+            {
+                var tx = (int)MathF.Floor(c.X);
+                var ty = (int)MathF.Floor(c.Y);
+                var isFloor = world.IsFloorTile(tx, ty);
+
+                if (drawnTiles.Add((tx, ty)))
+                {
+                    var r = new Rectangle(
+                        (int)(origin.X + tx * tileSize),
+                        (int)(origin.Y + ty * tileSize),
+                        Math.Max(1, (int)tileSize),
+                        Math.Max(1, (int)tileSize));
+                    var fill = isFloor
+                        ? new Color(0, 255, 100, 45)
+                        : new Color(255, 60, 60, 55);
+                    sb.Draw(_px, r, fill);
+                    var edge = isFloor ? new Color(0, 200, 80, 160) : new Color(255, 80, 80, 200);
+                    DrawAxisAlignedRectOutline(sb, r, edge, thickness: 1.25f);
+                }
+
+                var dotColor = isFloor ? new Color(0, 255, 140, 255) : new Color(255, 40, 40, 255);
+                var screen = new Vector2(origin.X + c.X * tileSize, origin.Y + c.Y * tileSize);
+                sb.DrawCircle(screen, 3.5f, dotColor, thickness: 2f, resolution: 12);
+            }
+        }
+    }
+
+    private static void DrawAxisAlignedRectOutline(SpriteBatch sb, Rectangle r, Color color, float thickness)
+    {
+        var tl = new Vector2(r.Left, r.Top);
+        var tr = new Vector2(r.Right, r.Top);
+        var br = new Vector2(r.Right, r.Bottom);
+        var bl = new Vector2(r.Left, r.Bottom);
+        SpriteBatchExt.DrawLine(sb, tl, tr, color, thickness);
+        SpriteBatchExt.DrawLine(sb, tr, br, color, thickness);
+        SpriteBatchExt.DrawLine(sb, br, bl, color, thickness);
+        SpriteBatchExt.DrawLine(sb, bl, tl, color, thickness);
     }
 
     /// <summary>

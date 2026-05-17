@@ -250,6 +250,21 @@ internal sealed class WeaponWorldObbBuilderTest
     }
 
     [Test]
+    public void IsObbClearOfTiles_CornerUsesFloorOfWorldCoordinate()
+    {
+        // Same as IsObbClearOfTiles_OneCornerOnWall_ReturnsFalse but the wall tile is sampled via
+        // Floor(corner): right edge of axis-aligned OBB at base (5,5), rel (0.5,0), halfW=0.6 has a corner at x=6.1 → tile 6.
+        var obb = new PartRelativeObb(0.5f, 0f, 0.6f, 0.1f, 0f);
+        WeaponWorldObbBuilder.GetCorners(5.5f, 5f, obb.HalfW, obb.HalfH, obb.RotationRad,
+            out var c0, out _, out _, out _);
+        Assert.That((int)MathF.Floor(c0.X), Is.EqualTo(6));
+        Assert.That((int)MathF.Floor(c0.Y), Is.EqualTo(5));
+
+        var clearWhenSixIsWall = WeaponWorldObbBuilder.IsObbClearOfTiles(5f, 5f, obb, (tx, _) => tx != 6);
+        Assert.That(clearWhenSixIsWall, Is.False);
+    }
+
+    [Test]
     public void IsObbClearOfTiles_NoWalls_ReturnsTrue()
     {
         var obb = new PartRelativeObb(0f, 0f, 2f, 2f, 0f);
