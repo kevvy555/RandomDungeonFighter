@@ -5,7 +5,9 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
+using RandomDungeonFighter.GraphicsEngine.Services.Mining;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Handlers;
 
@@ -135,6 +137,24 @@ public sealed class MiningSwingHandlerTest
             Assert.That(first[i].AbsY, Is.EqualTo(second[i].AbsY));
             Assert.That(first[i].HitCount, Is.EqualTo(second[i].HitCount));
         }
+    }
+
+    [Test]
+    public void MiningSwingWallStop_ComputeWeaponLengthScale_GrowsWithSwingProgress()
+    {
+        var early = MiningSwingWallStop.ComputeWeaponLengthScaleForSwingContact(
+            AttackId.MiningAngled, normalizedSwingTime01: 0.2f, liveForeshorteningScale: 0.3f);
+        var late = MiningSwingWallStop.ComputeWeaponLengthScaleForSwingContact(
+            AttackId.MiningAngled, normalizedSwingTime01: 0.7f, liveForeshorteningScale: 0.3f);
+        Assert.That(late, Is.GreaterThan(early));
+    }
+
+    [Test]
+    public void MiningSwingWallStop_ComputeWeaponLengthScale_DoesNotShrinkBelowProgressReachWhenLiveIsSmall()
+    {
+        var scale = MiningSwingWallStop.ComputeWeaponLengthScaleForSwingContact(
+            AttackId.MiningAngled, normalizedSwingTime01: 0.55f, liveForeshorteningScale: 0.15f);
+        Assert.That(scale, Is.GreaterThan(0.4f));
     }
 
     [Test]

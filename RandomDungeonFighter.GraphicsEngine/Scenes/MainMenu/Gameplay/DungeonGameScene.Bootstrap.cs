@@ -367,6 +367,7 @@ public sealed partial class DungeonGameScene
             _floatingTextMgr, _attack.SwingAnim, _drops.DroppedParts, _soundService,
             isMouseOverHud: _hud.IsMouseOverHud,
             onMiningLimbSwingVisual: (factor, attackId) => _combatController.PlayMiningLimbSwingVisual(factor, attackId),
+            onMiningLimbSwingStarted: attackId => _combatController.PlayMiningLimbSwingStrike(attackId),
             invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); },
             tryGetWeaponGripWorldTiles: (character, playerAbsX, playerAbsY, segOffsetX, segOffsetY, facingRadians) =>
             {
@@ -388,6 +389,7 @@ public sealed partial class DungeonGameScene
         _interaction.MiningHandler = _miningHandler;
         _rendering.MiningHandler = _miningHandler;
         _inputController.MiningHandler = _miningHandler;
+        _combatController.MiningHandler = _miningHandler;
 
         _doorHandler ??= new DoorInteractionHandler(
             _sessionController, _characterService, _definitionStore,

@@ -26,6 +26,7 @@ public sealed class CreatureAnimationController
     private const int ClipTypeDungeonHeadNod = 3;
     private const int ClipTypeLegKickRight = 4;
     private const int ClipTypeLegKickLeft = 5;
+    private const int ClipTypeMiningInterruptRecover = 6;
 
     /// <summary>
     /// The walk speed (tiles/sec) that the walk clip's keyframe timing was authored for.
@@ -256,9 +257,60 @@ public sealed class CreatureAnimationController
     /// Triggers a weapon swing animation. Replaces any existing action layer.
     /// The swing style is determined by the current grip context.
     /// </summary>
-    /// <param name="miningWallImpactNormalizedCap">
-    /// Optional mining-only cap on swing clip progress (0..1). When the clip reaches this normalized time, playback freezes until cleared.
-    /// </param>
+    /// <summary>True while the action layer is playing a swing clip (mining or combat).</summary>
+    public bool IsActionSwingActive =>
+        _resolver.TryGetLayer(ActionLayerId, out var layer) && layer is not null && layer.Weight > 0f;
+
+    /// <summary>Normalized playback time of the action swing layer (0..1).</summary>
+    public bool TryGetActionSwingNormalizedTime(out float normalizedTime01)
+    {
+        if (!_resolver.TryGetLayer(ActionLayerId, out var layer) || layer is null)
+        {
+            normalizedTime01 = 0f;
+            return false;
+        }
+
+        var dur = Math.Max(1e-4f, layer.Clip.DurationSeconds);
+        normalizedTime01 = Math.Clamp(layer.CurrentTime / dur, 0f, 1f);
+        return true;
+    }
+
+    /// <summary>Starts a mining swing with no wall-impact cap (per-frame contact handles stops).</summary>
+    public void PlayMiningSwingStrike(AttackId attackId)
+    {
+        PlaySwing(attackId, miningWallImpactNormalizedCap: null);
+    }
+
+    /// <summary>
+    /// Freezes the strike at the current frame and plays a short blend from that pose back to idle.
+    /// </summary>
+    public void InterruptMiningSwingForWallHit(AttackId miningAttackId, AnimationPose? interruptPose = null)
+    {
+        _miningSwingNormalizedCap = null;
+        if (!_resolver.TryGetLayer(ActionLayerId, out var layer) || layer is null)
+            return;
+
+        var strikePose = layer.SamplePose();
+        layer.PlaybackSpeed = 0f;
+
+        _context = _context with { AttackId = miningAttackId };
+        _contextSignature = ComputeContextSignature(_context);
+        var recoverClip = _swingFactory.BuildMiningInterruptRecoverClip(interruptPose ?? strikePose);
+        _clipCache[(ClipTypeMiningInterruptRecover, _contextSignature)] = recoverClip;
+
+        _resolver.RemoveLayer(ActionLayerId);
+        _resolver.AddLayer(new AnimationLayer
+        {
+            LayerId = ActionLayerId,
+            Priority = 10,
+            Clip = recoverClip,
+            Weight = 1.0f,
+            PlaybackSpeed = 1.0f,
+            BlendMode = AnimationBlendMode.Replace,
+            AffectedParts = BodyPartMask.UpperBody(_context.ArmCount)
+        });
+    }
+
     public void PlaySwing(AttackId attackId = AttackId.Forward, float? miningWallImpactNormalizedCap = null)
     {
         if (_context.Grip == GripStyle.None)

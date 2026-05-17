@@ -23,8 +23,10 @@ using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 using RandomDungeonFighter.GraphicsEngine.Services;
+using RandomDungeonFighter.GraphicsEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
+using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -74,6 +76,8 @@ internal sealed class MiningSwingHandler
     // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
     private readonly Action<float, AttackId>? _onMiningLimbSwingVisual;
+    private readonly Action<AttackId>? _onMiningLimbSwingStarted;
+    private UndergroundMiningSwingSession? _undergroundSession;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
@@ -95,7 +99,8 @@ internal sealed class MiningSwingHandler
         Func<bool> isMouseOverHud,
         Action<float, AttackId>? onMiningLimbSwingVisual,
         Action invalidateWeaponCache,
-        Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null)
+        Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null,
+        Action<AttackId>? onMiningLimbSwingStarted = null)
     {
         _miningYield = miningYield;
         _combatDamage = combatDamage;
@@ -110,9 +115,12 @@ internal sealed class MiningSwingHandler
         _soundService = soundService;
         _isMouseOverHud = isMouseOverHud;
         _onMiningLimbSwingVisual = onMiningLimbSwingVisual;
+        _onMiningLimbSwingStarted = onMiningLimbSwingStarted;
         _invalidateWeaponCache = invalidateWeaponCache;
         _tryGetWeaponGripWorldTiles = tryGetWeaponGripWorldTiles;
     }
+
+    public bool HasActiveUndergroundSwing => _undergroundSession is not null;
 
     // â”€â”€ Public entry points â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -153,59 +161,48 @@ internal sealed class MiningSwingHandler
                         DigCooldown = ComputeMiningDigCooldown(swingCtx, miningAttackId, attackSpeedScale);
                         CurrentDigInterval = DigCooldown;
 
-                        var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget, miningAttackId);
-                        var contacts = contactResolution.Contacts;
-
-                        // Always play the swing animation and sound regardless of whether any tile
-                        // was hit, matching how combat swings launch unconditionally. The animation
-                        // runs at full reach on a miss; impactStopFactor clamps it on a hit.
-                        var baseSwingVis = ComputeMiningSwingVisualSeconds(swingCtx, miningAttackId, attackSpeedScale);
-
-                        if (contacts.Count == 0)
+                        if (underground)
                         {
-                            _swingAnim.Activate(baseSwingVis, miningAttackId);
-                            _onMiningLimbSwingVisual?.Invoke(1.0f, miningAttackId);
-                            _soundService?.Play(GameSoundId.PlayerSwing);
+                            if (_undergroundSession is null)
+                                StartUndergroundMiningSwing(swingCtx, miningAttackId, attackSpeedScale);
                         }
                         else
                         {
-                            var primary = contacts[0];
-                            var reachForStop = Math.Max(0.2f, ComputeWeaponReachTiles(swingCtx));
-                            var impactStopFactor = Math.Clamp(
-                                contactResolution.ImpactAlongFacingTiles / reachForStop, 0.05f, 1f);
-                            _lastReachTilesForStop = reachForStop;
-                            _lastImpactStopFactor = impactStopFactor;
-                            _lastImpactAlongFacingTiles = contactResolution.ImpactAlongFacingTiles;
-                            _lastGripWorldX = contactResolution.GripWorldX;
-                            _lastGripWorldY = contactResolution.GripWorldY;
-                            _lastPrimaryImpactX = primary.ImpactX;
-                            _lastPrimaryImpactY = primary.ImpactY;
-                            var (effectiveDmg, _) = ExecuteOrchestratedSwing(
-                                swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground, contactResolution.SelectedContactPartId, impactStopFactor, miningAttackId);
-                            _soundService?.Play(GameSoundId.PlayerSwing);
+                            var contactResolution = CollectMiningContacts(swingCtx, underground, digTarget, miningAttackId);
+                            var contacts = contactResolution.Contacts;
+                            var baseSwingVis = ComputeMiningSwingVisualSeconds(swingCtx, miningAttackId, attackSpeedScale);
 
-                            if (effectiveDmg <= 0)
+                            if (contacts.Count == 0)
                             {
-                                _soundService?.Play(GameSoundId.WeaponMiss);
+                                _swingAnim.Activate(baseSwingVis, miningAttackId);
+                                _onMiningLimbSwingVisual?.Invoke(1.0f, miningAttackId);
+                                _soundService?.Play(GameSoundId.PlayerSwing);
                             }
                             else
                             {
-                                var totalWeight = 0;
-                                foreach (var c in contacts)
-                                    totalWeight += c.HitCount;
-                                totalWeight = Math.Max(1, totalWeight);
+                                var primary = contacts[0];
+                                var reachForStop = Math.Max(0.2f, ComputeWeaponReachTiles(swingCtx));
+                                var impactStopFactor = Math.Clamp(
+                                    contactResolution.ImpactAlongFacingTiles / reachForStop, 0.05f, 1f);
+                                _lastReachTilesForStop = reachForStop;
+                                _lastImpactStopFactor = impactStopFactor;
+                                _lastImpactAlongFacingTiles = contactResolution.ImpactAlongFacingTiles;
+                                _lastGripWorldX = contactResolution.GripWorldX;
+                                _lastGripWorldY = contactResolution.GripWorldY;
+                                _lastPrimaryImpactX = primary.ImpactX;
+                                _lastPrimaryImpactY = primary.ImpactY;
+                                var (effectiveDmg, _) = ExecuteOrchestratedSwing(
+                                    swingCtx, primary.ScreenTileX, primary.ScreenTileY, underground,
+                                    contactResolution.SelectedContactPartId, impactStopFactor, miningAttackId);
+                                _soundService?.Play(GameSoundId.PlayerSwing);
 
-                                foreach (var c in contacts)
+                                if (effectiveDmg <= 0)
                                 {
-                                    var weightedDamage = effectiveDmg * c.HitCount / totalWeight;
-                                    if (weightedDamage <= 0)
-                                        continue;
-
-                                    var oreRes = ResolveOreResistance(c.ScreenTileX, c.ScreenTileY, underground);
-                                    var result = underground
-                                        ? _sessionController.TryDigVoxelAt(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes)
-                                        : _sessionController.TryDigSurfaceTile(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes);
-                                    HandleMineResult(result, c.ImpactX, c.ImpactY);
+                                    _soundService?.Play(GameSoundId.WeaponMiss);
+                                }
+                                else
+                                {
+                                    ApplyDigDamageToContacts(contacts, effectiveDmg, underground);
                                 }
                             }
                         }
@@ -217,6 +214,141 @@ internal sealed class MiningSwingHandler
         {
             DigCooldown = 0f;
         }
+    }
+
+    /// <summary>Per-frame underground mining: weapon OBB vs tiles, interrupt on first hit.</summary>
+    public void TickUndergroundMiningSwing(float deltaSeconds, CreatureLimbRenderer? limbRenderer, float weaponLengthForeshorteningScale)
+    {
+        _ = deltaSeconds;
+        if (_undergroundSession is null)
+            return;
+
+        var session = _undergroundSession;
+
+        if (limbRenderer is null || !limbRenderer.IsActionSwingActive)
+        {
+            _undergroundSession = null;
+            return;
+        }
+
+        if (session.Phase == UndergroundMiningSwingPhase.Recovering)
+            return;
+
+        if (!limbRenderer.TryGetActionSwingNormalizedTime(out var normalizedTime))
+            return;
+
+        var contactResolution = SampleUndergroundWeaponContacts(
+            session, weaponLengthForeshorteningScale, normalizedTime);
+        if (contactResolution.Contacts.Count == 0)
+            return;
+
+        session.DamageResolved = true;
+        var primary = contactResolution.Contacts[0];
+
+        _lastReachTilesForStop = Math.Max(0.2f, ComputeWeaponReachTiles(ToSwingContext(session)));
+        _lastImpactAlongFacingTiles = contactResolution.ImpactAlongFacingTiles;
+        _lastGripWorldX = contactResolution.GripWorldX;
+        _lastGripWorldY = contactResolution.GripWorldY;
+        _lastPrimaryImpactX = primary.ImpactX;
+        _lastPrimaryImpactY = primary.ImpactY;
+        _lastImpactStopFactor = normalizedTime;
+
+        limbRenderer.InterruptMiningSwingForWallHit(session.MiningAttackId);
+        session.Phase = UndergroundMiningSwingPhase.Recovering;
+
+        var swingCtx = ToSwingContext(session);
+        var (effectiveDmg, _) = ExecuteOrchestratedSwing(
+            swingCtx,
+            primary.ScreenTileX,
+            primary.ScreenTileY,
+            underground: true,
+            contactResolution.SelectedContactPartId,
+            impactStopFactor: 1f,
+            session.MiningAttackId,
+            activatePresentation: false);
+
+        _soundService?.Play(GameSoundId.PlayerSwing);
+        if (effectiveDmg <= 0)
+            _soundService?.Play(GameSoundId.WeaponMiss);
+        else
+        {
+            _soundService?.Play(GameSoundId.WeaponHit);
+            ApplyDigDamageToContacts(contactResolution.Contacts, effectiveDmg, underground: true);
+        }
+    }
+
+    private void StartUndergroundMiningSwing(SwingContext swingCtx, AttackId miningAttackId, float attackSpeedScale)
+    {
+        if (swingCtx.Character is null || swingCtx.Weapon is null || swingCtx.Wielder is null)
+            return;
+
+        _undergroundSession = new UndergroundMiningSwingSession
+        {
+            Phase = UndergroundMiningSwingPhase.Striking,
+            MiningAttackId = miningAttackId,
+            AttackSpeedScale = attackSpeedScale,
+            Character = swingCtx.Character,
+            Weapon = swingCtx.Weapon,
+            Wielder = swingCtx.Wielder,
+            Interval = swingCtx.Interval,
+            GripStyle = swingCtx.GripStyle,
+            ParticipatingHandCount = swingCtx.ParticipatingHandCount,
+            DamageResolved = false
+        };
+
+        var baseSwingVis = ComputeMiningSwingVisualSeconds(swingCtx, miningAttackId, attackSpeedScale);
+        _swingAnim.Activate(baseSwingVis, miningAttackId);
+        _onMiningLimbSwingStarted?.Invoke(miningAttackId);
+        _soundService?.Play(GameSoundId.PlayerSwing);
+    }
+
+    private void ApplyDigDamageToContacts(List<MiningTileContact> contacts, double effectiveDmg, bool underground)
+    {
+        var totalWeight = 0;
+        foreach (var c in contacts)
+            totalWeight += c.HitCount;
+        totalWeight = Math.Max(1, totalWeight);
+
+        foreach (var c in contacts)
+        {
+            var weightedDamage = effectiveDmg * c.HitCount / totalWeight;
+            if (weightedDamage <= 0)
+                continue;
+
+            var oreRes = ResolveOreResistance(c.ScreenTileX, c.ScreenTileY, underground);
+            var result = underground
+                ? _sessionController.TryDigVoxelAt(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes)
+                : _sessionController.TryDigSurfaceTile(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes);
+            HandleMineResult(result, c.ImpactX, c.ImpactY);
+        }
+    }
+
+    private static SwingContext ToSwingContext(UndergroundMiningSwingSession session) =>
+        new()
+        {
+            HasWeapon = true,
+            Interval = session.Interval,
+            FallbackDamage = 0,
+            Character = session.Character,
+            Weapon = session.Weapon,
+            Wielder = session.Wielder,
+            GripStyle = session.GripStyle,
+            ParticipatingHandCount = session.ParticipatingHandCount
+        };
+
+    private MiningContactResolution SampleUndergroundWeaponContacts(
+        UndergroundMiningSwingSession session,
+        float weaponLengthForeshorteningScale,
+        float normalizedSwingTime01)
+    {
+        var swingCtx = ToSwingContext(session);
+        return CollectMiningContacts(
+            swingCtx,
+            underground: true,
+            hoverTile: default,
+            session.MiningAttackId,
+            weaponLengthForeshorteningScale,
+            normalizedSwingTime01);
     }
 
     public void ShowNoWeaponMessage()
@@ -415,7 +547,13 @@ internal sealed class MiningSwingHandler
         }
     }
 
-    private MiningContactResolution CollectMiningContacts(SwingContext ctx, bool underground, (int X, int Y) hoverTile, AttackId miningAttackId = AttackId.MiningAngled)
+    private MiningContactResolution CollectMiningContacts(
+        SwingContext ctx,
+        bool underground,
+        (int X, int Y) hoverTile,
+        AttackId miningAttackId = AttackId.MiningAngled,
+        float? liveWeaponLengthScale = null,
+        float? normalizedSwingTime01 = null)
     {
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
@@ -470,7 +608,7 @@ internal sealed class MiningSwingHandler
         if (ctx.Weapon is null || ctx.Character is null || _definitionStore is null)
             return new MiningContactResolution([], null, false, 0f, 0f, 0f);
 
-        var swingScript = AttackMotionScripts.Get(AttackId.Forward);
+        var swingScript = AttackMotionScripts.Get(miningAttackId);
         var phase = swingScript.Phases[0];
         var originX = playerAbsX;
         var originY = playerAbsY;
@@ -496,7 +634,13 @@ internal sealed class MiningSwingHandler
         float impactArmPitch = miningAttackId == AttackId.MiningOverhead
             ? SwingClipFactory.MiningOverheadImpactArmPitchRad
             : SwingClipFactory.MiningAngledImpactArmPitchRad;
-        float weaponLengthScale = MathF.Max(MathF.Cos(MathF.Abs(impactArmPitch)), 0f);
+        float impactPoseScale = MathF.Max(MathF.Cos(MathF.Abs(impactArmPitch)), 0f);
+        float weaponLengthScale = liveWeaponLengthScale.HasValue && normalizedSwingTime01.HasValue
+            ? MiningSwingWallStop.ComputeWeaponLengthScaleForSwingContact(
+                miningAttackId, normalizedSwingTime01.Value, liveWeaponLengthScale.Value)
+            : liveWeaponLengthScale.HasValue
+                ? Math.Clamp(liveWeaponLengthScale.Value, 0.12f, 1f)
+                : impactPoseScale;
 
         var hitboxes = WeaponMeleeHitboxBuilder.BuildFromWeaponParts(
             ctx.Weapon,
@@ -1557,7 +1701,8 @@ internal sealed class MiningSwingHandler
 
     private (double EffectiveDamage, double OreResistance) ExecuteOrchestratedSwing(
         SwingContext ctx, int tileX, int tileY, bool underground, EntityId? forcedContactPartId, float impactStopFactor,
-        AttackId miningAttackId = AttackId.MiningAngled)
+        AttackId miningAttackId = AttackId.MiningAngled,
+        bool activatePresentation = true)
     {
         var oreRes = ResolveOreResistance(tileX, tileY, underground);
 
@@ -1600,11 +1745,14 @@ internal sealed class MiningSwingHandler
             return (0, oreRes);
         }
 
-        var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
-        var vis = ComputeMiningSwingVisualSeconds(ctx, miningAttackId, attackSpeedScale);
-        vis *= Math.Clamp(impactStopFactor, 0.05f, 1f);
-        _swingAnim.Activate(vis, miningAttackId);
-        _onMiningLimbSwingVisual?.Invoke(impactStopFactor, miningAttackId);
+        if (activatePresentation)
+        {
+            var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
+            var vis = ComputeMiningSwingVisualSeconds(ctx, miningAttackId, attackSpeedScale);
+            vis *= Math.Clamp(impactStopFactor, 0.05f, 1f);
+            _swingAnim.Activate(vis, miningAttackId);
+            _onMiningLimbSwingVisual?.Invoke(impactStopFactor, miningAttackId);
+        }
 
         if (swingResult.WeaponBroken)
         {

@@ -1495,6 +1495,60 @@ public sealed class SwingClipFactory : IAnimationClipFactory
         AddFingerCounterTrack(clip, freeSide, t0, tCounter, tStrike, tEnd);
     }
 
+    /// <summary>
+    /// Short blend from an interrupted mining strike pose back to neutral upper-body rest.
+    /// </summary>
+    public AnimationClip BuildMiningInterruptRecoverClip(AnimationPose startPose, float durationSeconds = 0.28f)
+    {
+        durationSeconds = MathF.Max(0.12f, durationSeconds);
+        var clip = new AnimationClip
+        {
+            ClipId = "mining_interrupt_recover",
+            DurationSeconds = durationSeconds,
+            IsLooping = false
+        };
+
+        foreach (var kvp in startPose.AllPoses)
+        {
+            var (partType, sideIndex) = kvp.Key;
+            if (partType is BodyPartType.UpperLeg or BodyPartType.LowerLeg or BodyPartType.Foot or BodyPartType.Toe)
+                continue;
+
+            var p = kvp.Value;
+            var track = new AnimationTrack { PartType = partType, SideIndex = sideIndex };
+
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = partType,
+                SideIndex = sideIndex,
+                TimeSeconds = 0f,
+                PlaneRotationRadians = p.RotationRadians,
+                OffsetX = p.OffsetX,
+                OffsetY = p.OffsetY,
+                ForeshorteningPitchRadians = p.PitchRadians,
+                FacingTiltRadians = p.YawRadians,
+                SideTiltRadians = p.RollRadians
+            });
+
+            track.AddKeyframe(new AnimationKeyframe
+            {
+                PartType = partType,
+                SideIndex = sideIndex,
+                TimeSeconds = durationSeconds,
+                PlaneRotationRadians = 0f,
+                OffsetX = 0f,
+                OffsetY = 0f,
+                ForeshorteningPitchRadians = 0f,
+                FacingTiltRadians = 0f,
+                SideTiltRadians = 0f
+            });
+
+            clip.AddTrack(track);
+        }
+
+        return clip;
+    }
+
     private static class MathHelper
     {
         public static float ToRadians(float degrees) => degrees * MathF.PI / 180f;

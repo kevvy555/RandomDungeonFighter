@@ -220,6 +220,13 @@ internal sealed class DungeonMeleeCombatController
         TryBeginCombatSwingCore(attackWallTile, strikeHoveredDoorUnderground: underground);
     }
 
+    /// <summary>Starts underground mining limb strike (wall contact resolved per frame).</summary>
+    internal void PlayMiningLimbSwingStrike(AttackId miningAttackId)
+    {
+        _miningLimbWallStopPending = false;
+        PlayerLimbRenderer?.PlayMiningSwingStrike(miningAttackId);
+    }
+
     /// <summary>Limb swing for mining; <paramref name="wallImpactNormalized01"/> clamps articulated swing clip so motion stops near wall contact.</summary>
     internal void PlayMiningLimbSwingVisual(float wallImpactNormalized01, AttackId miningAttackId)
     {
@@ -228,10 +235,23 @@ internal sealed class DungeonMeleeCombatController
         PlayerLimbRenderer?.PlaySwing(miningAttackId, cap);
     }
 
+
+    internal MiningSwingHandler? MiningHandler { get; set; }
+
+    internal void TickUndergroundMiningSwing(float deltaSeconds)
+    {
+        MiningHandler?.TickUndergroundMiningSwing(
+            deltaSeconds,
+            PlayerLimbRenderer,
+            _sessionController.PlayerWeaponForeshorteningScale);
+    }
+
     /// <summary>After dig swing timer ends: clears mining limb wall freeze if applied.</summary>
     internal void FinishMiningSwingLimbAfterDigAnim(bool swingAnimIsActive)
     {
         if (!_miningLimbWallStopPending)
+            return;
+        if (MiningHandler?.HasActiveUndergroundSwing == true)
             return;
         if (!swingAnimIsActive)
         {

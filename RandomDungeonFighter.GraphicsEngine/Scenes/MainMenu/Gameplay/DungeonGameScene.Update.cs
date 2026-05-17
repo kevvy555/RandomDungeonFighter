@@ -82,6 +82,7 @@ public sealed partial class DungeonGameScene
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
         _playerLimbRenderer?.Update(Time.DeltaTime, isMoving, _sessionController.EffectiveSpeedTilesPerSecond);
+        _combatController.TickUndergroundMiningSwing(Time.DeltaTime);
         DetectWeaponChangeAndRecalculateGrip();
 
         if (isMoving && _sessionController.IsSurfaceMode)

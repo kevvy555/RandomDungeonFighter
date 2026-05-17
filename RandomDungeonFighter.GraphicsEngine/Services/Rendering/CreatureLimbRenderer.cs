@@ -220,6 +220,19 @@ public sealed class CreatureLimbRenderer
         _animController.PlaySwing(attackId, miningWallImpactNormalizedCap);
     }
 
+    /// <summary>Starts an underground mining strike (per-frame wall contact handles interrupt).</summary>
+    public void PlayMiningSwingStrike(AttackId attackId) => _animController.PlayMiningSwingStrike(attackId);
+
+    public bool IsActionSwingActive => _animController.IsActionSwingActive;
+
+    public bool TryGetActionSwingNormalizedTime(out float normalizedTime01) =>
+        _animController.TryGetActionSwingNormalizedTime(out normalizedTime01);
+
+    public AnimationPose GetCurrentPose() => _animController.GetCurrentPose();
+
+    public void InterruptMiningSwingForWallHit(AttackId miningAttackId) =>
+        _animController.InterruptMiningSwingForWallHit(miningAttackId);
+
     /// <summary>
     /// Ends mining wall-impact clamp and removes the swing layer if still playing (typically after mining swing timer ends).
     /// </summary>
