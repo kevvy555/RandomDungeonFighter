@@ -90,8 +90,8 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.LimbInspectorResetAll]                 = [GameKey.Back],
 
             // Weapon hold tilt
-            [InputAction.RotateWeaponHoldLeft]                  = [GameKey.OemSemicolon, GameKey.OemOpenBrackets],
-            [InputAction.RotateWeaponHoldRight]                 = [GameKey.OemPipe, GameKey.OemCloseBrackets],
+            [InputAction.RotateWeaponHoldLeft]                  = [GameKey.OemOpenBrackets],
+            [InputAction.RotateWeaponHoldRight]                 = [GameKey.OemCloseBrackets],
         };
 
     public IReadOnlyDictionary<InputAction, GameKey[]> Bindings => DefaultBindings;
