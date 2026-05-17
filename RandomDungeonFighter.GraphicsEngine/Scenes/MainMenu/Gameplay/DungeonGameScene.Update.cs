@@ -238,6 +238,7 @@ public sealed partial class DungeonGameScene
         {
             _sessionController.PlayerHandTileOffset = (0f, 0f);
             _sessionController.PlayerWeaponForeshorteningScale = 1f;
+            _sessionController.PlayerWeaponAnimationRotationOffset = 0f;
             return;
         }
 
@@ -246,6 +247,7 @@ public sealed partial class DungeonGameScene
         {
             _sessionController.PlayerHandTileOffset = (0f, 0f);
             _sessionController.PlayerWeaponForeshorteningScale = 1f;
+            _sessionController.PlayerWeaponAnimationRotationOffset = 0f;
             return;
         }
 
@@ -276,6 +278,7 @@ public sealed partial class DungeonGameScene
         }
 
         _sessionController.PlayerWeaponForeshorteningScale = _tileRenderer.PlayerWeaponForeshorteningScale;
+        _sessionController.PlayerWeaponAnimationRotationOffset = _tileRenderer.PlayerWeaponAnimationRotationOffset;
     }
 
     /// <summary>

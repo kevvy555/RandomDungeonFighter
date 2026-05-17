@@ -982,6 +982,7 @@ internal sealed class DungeonTileRenderer
     /// World tile position of the main-hand grip (hand centre), derived from the same limb layout as drawing.
     /// </summary>
     public float PlayerWeaponForeshorteningScale => _limbRenderer?.LastWeaponForeshorteningScale ?? 1f;
+    public float PlayerWeaponAnimationRotationOffset => _limbRenderer?.LastWeaponAnimationRotationOffset ?? 0f;
 
     public bool TryGetPlayerWeaponGripWorldTiles(
         CreatureEntity character,

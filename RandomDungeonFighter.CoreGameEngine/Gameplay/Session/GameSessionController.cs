@@ -421,6 +421,13 @@ public sealed class GameSessionController
     public float PlayerWeaponForeshorteningScale { get; set; } = 1f;
 
     /// <summary>
+    /// Weapon in-plane animation rotation offset (radians) for the current player frame.
+    /// Added to facing when building weapon-world collision OBBs so collision rotates with arm animation.
+    /// Set each frame by GraphicsEngine.
+    /// </summary>
+    public float PlayerWeaponAnimationRotationOffset { get; set; }
+
+    /// <summary>
     /// Captures the current mode and position state into a <see cref="ControllerSnapshot"/>
     /// and stores it on <see cref="Session"/> so it survives scene transitions.
     /// </summary>
@@ -625,7 +632,8 @@ public sealed class GameSessionController
                     FacingAngle,
                     hox,
                     hoy,
-                    PlayerWeaponForeshorteningScale);
+                    PlayerWeaponForeshorteningScale,
+                    PlayerWeaponAnimationRotationOffset);
                 if (!World.IsWeaponObbsClear(obbs))
                     FacingAngle = prevFacing;
             }
@@ -720,7 +728,8 @@ public sealed class GameSessionController
                         FacingAngle,
                         hox,
                         hoy,
-                        PlayerWeaponForeshorteningScale);
+                        PlayerWeaponForeshorteningScale,
+                        PlayerWeaponAnimationRotationOffset);
                     CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds, weaponObbs);
                 }
                 else

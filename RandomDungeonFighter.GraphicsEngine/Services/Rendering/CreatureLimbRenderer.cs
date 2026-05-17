@@ -83,6 +83,13 @@ public sealed class CreatureLimbRenderer
     public float LastWeaponForeshorteningScale { get; private set; } = 1f;
 
     /// <summary>
+    /// Animation rotation offset (radians) applied to the main-hand weapon in the most recent draw.
+    /// This is the hand's animated yaw-in-plane offset and is added to facing for rendering.
+    /// Core reads this to rotate weapon-world collision OBBs with the same arm animation.
+    /// </summary>
+    public float LastWeaponAnimationRotationOffset { get; private set; }
+
+    /// <summary>
     /// Per-frame stride speed multiplier from the walk animation cycle.
     /// </summary>
     public float StrideSpeedMultiplier => _animController.StrideSpeedMultiplier;
@@ -384,6 +391,7 @@ public sealed class CreatureLimbRenderer
         // Pre-pass: draw held weapon at each participating hand BEFORE any limbs so that
         // UpperArm, LowerArm, Hand, Shoulder, and Finger all render on top of the weapon.
         LastWeaponForeshorteningScale = 1f;
+        LastWeaponAnimationRotationOffset = 0f;
         if (effectiveWeaponTex != null)
         {
             foreach (var entry in sortedEntries)
@@ -437,6 +445,7 @@ public sealed class CreatureLimbRenderer
                 float totalWeaponPitch = applied.AnimPitch;
                 float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
                 LastWeaponForeshorteningScale = weaponHeightScale;
+                LastWeaponAnimationRotationOffset = animRotation;
 
                 float totalRotation = facingAngle + animRotation;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,

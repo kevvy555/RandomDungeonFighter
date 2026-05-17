@@ -189,7 +189,8 @@ internal sealed class DebugOverlayRenderer
                 facingAngle,
                 hox,
                 hoy,
-                _sessionController.PlayerWeaponForeshorteningScale);
+                _sessionController.PlayerWeaponForeshorteningScale,
+                _sessionController.PlayerWeaponAnimationRotationOffset);
             var playerScreenX = origin.X + world.Player.X * tileSize;
             var playerScreenY = origin.Y + world.Player.Y * tileSize;
             var weaponObbColor = new Color(0, 220, 200, 200);

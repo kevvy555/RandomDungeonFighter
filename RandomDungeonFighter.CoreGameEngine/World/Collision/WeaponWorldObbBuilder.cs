@@ -63,16 +63,24 @@ public static class WeaponWorldObbBuilder
     /// fully collapses. Derive this from <c>cos(totalArmPitchRadians)</c> at the impact moment,
     /// identical to the formula used by the visual renderer.
     /// </param>
+    /// <param name="weaponAnimationRotationOffsetRad">
+    /// Optional in-plane animation rotation offset (radians) applied at the hand/arm level.
+    /// This is added to <paramref name="facingRad"/> so OBB orientation tracks weapon animation.
+    /// Pass 0 (default) when no animation offset is active.
+    /// </param>
     public static IReadOnlyList<PartRelativeObb> BuildRelativePartObbs(
         ItemInstance weapon,
         IDefinitionStore? defs,
         float facingRad,
         float handOffsetX = 0f,
         float handOffsetY = 0f,
-        float weaponLengthScale = 1f)
+        float weaponLengthScale = 1f,
+        float weaponAnimationRotationOffsetRad = 0f)
     {
         if (weapon is null || weapon.Parts.Count == 0)
             return EmptyObbs;
+
+        var effectiveFacingRad = facingRad + weaponAnimationRotationOffsetRad;
 
         WeaponAssemblyLayout.TryResolvePrimaryGripItemSpaceMetres(
             weapon, defs, out var gripX, out var gripY);
@@ -97,10 +105,10 @@ public static class WeaponWorldObbBuilder
             var dTilesY = dmy / MetresPerTile * clampedScale;
 
             WeaponAssemblyLayout.RotateItemDeltaToWorldTiles(
-                dTilesX, dTilesY, facingRad, out var worldDx, out var worldDy);
+                dTilesX, dTilesY, effectiveFacingRad, out var worldDx, out var worldDy);
 
             var partRotRad = (float)(part.Transform.RotationDeg * (Math.PI / 180.0));
-            var obbRot = facingRad + partRotRad;
+            var obbRot = effectiveFacingRad + partRotRad;
 
             result.Add(new PartRelativeObb(handOffsetX + worldDx, handOffsetY + worldDy, hw, hh, obbRot));
         }

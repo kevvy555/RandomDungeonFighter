@@ -170,6 +170,28 @@ internal sealed class WeaponWorldObbBuilderTest
         Assert.That(scaledDist, Is.EqualTo(unscaledDist * scale).Within(1e-4f));
     }
 
+    [Test]
+    public void BuildRelativePartObbs_WithAnimationRotationOffset_RotatesCenterAndOrientation()
+    {
+        // Facing north (0 rad), part centre is at dTiles = (0, 0.4).
+        // With +90° animation offset the rotated centre becomes (-0.4, 0),
+        // and OBB rotation increases by the same offset.
+        var weapon = BuildSinglePartWeapon();
+        var unrotated = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f);
+        var rotated = WeaponWorldObbBuilder.BuildRelativePartObbs(
+            weapon,
+            null,
+            0f,
+            weaponAnimationRotationOffsetRad: MathF.PI / 2f);
+
+        Assert.That(unrotated[0].RelCenterX, Is.EqualTo(0f).Within(1e-4f));
+        Assert.That(unrotated[0].RelCenterY, Is.EqualTo(0.4f).Within(1e-4f));
+
+        Assert.That(rotated[0].RelCenterX, Is.EqualTo(-0.4f).Within(1e-4f));
+        Assert.That(rotated[0].RelCenterY, Is.EqualTo(0f).Within(1e-4f));
+        Assert.That(rotated[0].RotationRad, Is.EqualTo(unrotated[0].RotationRad + MathF.PI / 2f).Within(1e-4f));
+    }
+
     // ── GetCorners ───────────────────────────────────────────────────
 
     [Test]
