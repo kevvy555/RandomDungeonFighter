@@ -9,7 +9,6 @@ using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;

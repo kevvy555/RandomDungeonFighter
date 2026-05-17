@@ -622,6 +622,7 @@ public static class SaveGameSerializer
             CollisionRadius = m.CollisionRadius,
             CollisionHalfWidth = m.CollisionHalfWidth,
             CollisionHalfDepth = m.CollisionHalfDepth,
+            DominantHandSideIndex = m.DominantHandSideIndex,
         };
 
         // Serialize hand slots
@@ -762,6 +763,7 @@ public static class SaveGameSerializer
             CollisionRadius = dto.CollisionRadius,
             CollisionHalfWidth = dto.CollisionHalfWidth,
             CollisionHalfDepth = dto.CollisionHalfDepth,
+            DominantHandSideIndex = dto.DominantHandSideIndex,
         };
 
         // Restore hand slots

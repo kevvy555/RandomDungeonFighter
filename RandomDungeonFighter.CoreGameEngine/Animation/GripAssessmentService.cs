@@ -43,10 +43,13 @@ public sealed class GripAssessmentService
             participatingIndexes.Add(hand.SideIndex);
         }
 
+        var dominantSide = creature.ResolveDominantParticipatingHandSideIndex(participatingIndexes);
+
         return new GripAssessment
         {
             Style = style,
-            ParticipatingHandSideIndexes = participatingIndexes
+            ParticipatingHandSideIndexes = participatingIndexes,
+            DominantParticipatingHandSideIndex = dominantSide
         };
     }
 
@@ -80,10 +83,13 @@ public sealed class GripAssessmentService
             participatingIndexes.Add(hand.SideIndex);
         }
 
+        var dominantSide = creature.ResolveDominantParticipatingHandSideIndex(participatingIndexes);
+
         return new GripAssessment
         {
             Style = style,
-            ParticipatingHandSideIndexes = participatingIndexes
+            ParticipatingHandSideIndexes = participatingIndexes,
+            DominantParticipatingHandSideIndex = dominantSide
         };
     }
 

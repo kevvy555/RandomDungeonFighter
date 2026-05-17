@@ -44,6 +44,12 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public IReadOnlyList<HandSlot> HandSlots => _handSlots;
 
     /// <summary>
+    /// Preferred dominant hand side index used by grip resolution and animation/collision
+    /// wiring when multiple hands participate. Defaults to left-hand side index (0).
+    /// </summary>
+    public int DominantHandSideIndex { get; set; } = 0;
+
+    /// <summary>
     /// Initialises hand slots to match the given species hand count.
     /// Call after body generation. Replaces any existing slots.
     /// </summary>
@@ -52,6 +58,27 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         _handSlots.Clear();
         for (var i = 0; i < handCount; i++)
             _handSlots.Add(new HandSlot { SlotIndex = i });
+    }
+
+    /// <summary>
+    /// Resolves a valid dominant hand side index from the provided participating hand sides.
+    /// Returns <see cref="DominantHandSideIndex"/> when present; otherwise returns the first
+    /// participating side or 0 when none are available.
+    /// </summary>
+    public int ResolveDominantParticipatingHandSideIndex(IReadOnlyList<int> participatingHandSideIndexes)
+    {
+        if (participatingHandSideIndexes is { Count: > 0 })
+        {
+            for (var i = 0; i < participatingHandSideIndexes.Count; i++)
+            {
+                if (participatingHandSideIndexes[i] == DominantHandSideIndex)
+                    return DominantHandSideIndex;
+            }
+
+            return participatingHandSideIndexes[0];
+        }
+
+        return DominantHandSideIndex;
     }
 
     // ── Body Orientation ─────────────────────────────────────────────

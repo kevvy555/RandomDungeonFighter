@@ -17,4 +17,10 @@ public sealed record GripAssessment
     /// [0, 1, 2] for triple-wield on a multi-armed creature.
     /// </summary>
     public required IReadOnlyList<int> ParticipatingHandSideIndexes { get; init; }
+
+    /// <summary>
+    /// Dominant hand side index selected from <see cref="ParticipatingHandSideIndexes"/>.
+    /// This drives authoritative weapon hold orientation for animation and collision.
+    /// </summary>
+    public int DominantParticipatingHandSideIndex { get; init; }
 }

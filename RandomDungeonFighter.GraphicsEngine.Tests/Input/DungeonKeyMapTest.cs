@@ -32,10 +32,19 @@ public sealed class DungeonKeyMapTest
     }
 
     [Test]
-    public void D9_key_is_not_bound_to_any_action()
+    public void WeaponTestRotate_actions_are_bound_to_bracket_keys()
     {
-        // ToggleArenaParticleProbe was removed from InputAction and its D9 binding must be gone.
-        var allBoundKeys = _sut.Bindings.Values.SelectMany(k => k).ToHashSet();
-        Assert.That(allBoundKeys, Does.Not.Contain(GameKey.D9));
+        Assert.That(_sut.Bindings.TryGetValue(InputAction.WeaponTestRotateLeft, out var leftKeys), Is.True);
+        Assert.That(leftKeys, Does.Contain(GameKey.OemOpenBrackets));
+
+        Assert.That(_sut.Bindings.TryGetValue(InputAction.WeaponTestRotateRight, out var rightKeys), Is.True);
+        Assert.That(rightKeys, Does.Contain(GameKey.OemCloseBrackets));
+    }
+
+    [Test]
+    public void D9_key_is_bound_to_toggle_mining_raycast_debug()
+    {
+        Assert.That(_sut.Bindings.TryGetValue(InputAction.ToggleMiningRaycastDebug, out var keys), Is.True);
+        Assert.That(keys, Does.Contain(GameKey.D9));
     }
 }

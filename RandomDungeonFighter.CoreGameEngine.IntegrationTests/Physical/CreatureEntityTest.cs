@@ -149,4 +149,24 @@ public sealed class CreatureEntityTest
         Assert.That(s.TotalMass, Is.EqualTo(5.0).Within(1e-6));
         Assert.That(s.TotalVolume, Is.EqualTo(chunkA.Volume + chunkB.Volume).Within(1e-9));
     }
+
+    [Test]
+    public void ResolveDominantParticipatingHandSideIndex_WhenDominantParticipates_ReturnsDominant()
+    {
+        var creature = new CreatureEntity { DominantHandSideIndex = 2 };
+
+        var resolved = creature.ResolveDominantParticipatingHandSideIndex(new[] { 1, 2, 3 });
+
+        Assert.That(resolved, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ResolveDominantParticipatingHandSideIndex_WhenDominantMissing_ReturnsFirstParticipating()
+    {
+        var creature = new CreatureEntity { DominantHandSideIndex = 3 };
+
+        var resolved = creature.ResolveDominantParticipatingHandSideIndex(new[] { 0, 1 });
+
+        Assert.That(resolved, Is.EqualTo(0));
+    }
 }

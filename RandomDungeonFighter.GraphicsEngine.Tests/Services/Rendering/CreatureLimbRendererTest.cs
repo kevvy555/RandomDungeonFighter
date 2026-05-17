@@ -85,6 +85,26 @@ public sealed class CreatureLimbRendererTest
     }
 
     [Test]
+    public void WeaponTestRotationOffset_StepAndReset_WorkAsExpected()
+    {
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        const float step = (float)(5.0 * System.Math.PI / 180.0);
+
+        renderer.StepWeaponTestRotation(1);
+        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(step).Within(1e-6f));
+
+        renderer.StepWeaponTestRotation(-1);
+        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
+
+        renderer.StepWeaponTestRotation(0);
+        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
+
+        renderer.StepWeaponTestRotation(1);
+        renderer.ResetWeaponTestRotation();
+        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
+    }
+
+    [Test]
     public void Draw_NullParts_DoesNotThrow()
     {
         var renderer = new CreatureLimbRenderer(_pixel!);

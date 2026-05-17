@@ -55,6 +55,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Dto
         // Hand slots
         public HandSlotDto[] HandSlots { get; set; } = System.Array.Empty<HandSlotDto>();
 
+        // Dominant hand side index (0 = left default)
+        public int DominantHandSideIndex { get; set; } = 0;
+
         // Dungeon completion records
         public List<DungeonCompletionRecordDto> CompletedDungeons { get; set; } = new();
     }

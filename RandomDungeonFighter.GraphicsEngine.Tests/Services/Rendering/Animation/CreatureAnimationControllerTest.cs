@@ -209,9 +209,30 @@ public sealed class CreatureAnimationControllerTest
     {
         var ctrl = new CreatureAnimationController();
         var indexes = new[] { 1, 2 };
-        var grip = new GripAssessment { Style = GripStyle.DualWield, ParticipatingHandSideIndexes = indexes };
+        var grip = new GripAssessment
+        {
+            Style = GripStyle.DualWield,
+            ParticipatingHandSideIndexes = indexes,
+            DominantParticipatingHandSideIndex = 2
+        };
         ctrl.UpdateGrip(grip);
 
         Assert.That(ctrl.ParticipatingHandSideIndexes, Is.SameAs(indexes));
+    }
+
+    [Test]
+    public void DominantParticipatingHandSideIndex_AfterUpdateGrip_ReturnsGripDominantIndex()
+    {
+        var ctrl = new CreatureAnimationController();
+        var grip = new GripAssessment
+        {
+            Style = GripStyle.TwoHandHeavy,
+            ParticipatingHandSideIndexes = new[] { 0, 1 },
+            DominantParticipatingHandSideIndex = 1
+        };
+
+        ctrl.UpdateGrip(grip);
+
+        Assert.That(ctrl.DominantParticipatingHandSideIndex, Is.EqualTo(1));
     }
 }

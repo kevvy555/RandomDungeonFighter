@@ -33,8 +33,6 @@ public sealed class DungeonKeyMap : IKeyMap
             // Menu / UI (arrows reserved for limb inspector; use cluster keys if menu navigation is wired later)
             [InputAction.MenuUp]        = [GameKey.Home],
             [InputAction.MenuDown]      = [GameKey.End],
-            [InputAction.MenuLeft]      = [GameKey.OemOpenBrackets],
-            [InputAction.MenuRight]     = [GameKey.OemCloseBrackets],
             [InputAction.Confirm]       = [GameKey.Enter, GameKey.Space],
             [InputAction.Cancel]        = [GameKey.Escape],
 
@@ -90,6 +88,10 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.LimbInspectorToggleSelectedVisibility] = [GameKey.PageUp],
             [InputAction.LimbInspectorResetSelected]            = [GameKey.Insert],
             [InputAction.LimbInspectorResetAll]                 = [GameKey.Back],
+
+            // Debug weapon hold rotation (testing)
+            [InputAction.WeaponTestRotateLeft]                  = [GameKey.OemOpenBrackets],
+            [InputAction.WeaponTestRotateRight]                 = [GameKey.OemCloseBrackets],
         };
 
     public IReadOnlyDictionary<InputAction, GameKey[]> Bindings => DefaultBindings;

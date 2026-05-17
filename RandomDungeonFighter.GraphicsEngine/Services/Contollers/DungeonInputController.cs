@@ -166,6 +166,14 @@ internal sealed class DungeonInputController
     /// </summary>
     internal void ProcessLimbInspectorKeys(bool popupOpen)
     {
+        if (!popupOpen && PlayerLimbRenderer is not null)
+        {
+            if (_input.WasPressed(InputAction.WeaponTestRotateRight))
+                PlayerLimbRenderer.StepWeaponTestRotation(1);
+            if (_input.WasPressed(InputAction.WeaponTestRotateLeft))
+                PlayerLimbRenderer.StepWeaponTestRotation(-1);
+        }
+
         if (popupOpen || !_renderState.ShowLimbInspectorPanel)
             return;
 

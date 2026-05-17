@@ -81,5 +81,9 @@ public enum InputAction
     LimbInspectorRollRight,
     LimbInspectorToggleSelectedVisibility,
     LimbInspectorResetSelected,
-    LimbInspectorResetAll
+    LimbInspectorResetAll,
+
+    // Debug weapon hold rotation (testing)
+    WeaponTestRotateLeft,
+    WeaponTestRotateRight
 }

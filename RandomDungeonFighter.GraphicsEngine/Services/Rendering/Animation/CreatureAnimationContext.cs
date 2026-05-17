@@ -36,6 +36,12 @@ public sealed record CreatureAnimationContext
     /// <summary>Side indexes of hands currently participating in the grip.</summary>
     public required IReadOnlyList<int> ParticipatingHandSideIndexes { get; init; }
 
+    /// <summary>
+    /// Dominant participating hand side index for weapon hold orientation authority.
+    /// Defaults to 0 (left) when no grip data is available.
+    /// </summary>
+    public int DominantParticipatingHandSideIndex { get; init; }
+
     /// <summary>Requested attack id for the active swing clip (visual only; Core owns motion authority).</summary>
     public required AttackId AttackId { get; init; }
 
@@ -59,6 +65,7 @@ public sealed record CreatureAnimationContext
             HandCount = external.Count(p => p.PartType == BodyPartType.Hand),
             Grip      = grip?.Style ?? GripStyle.None,
             ParticipatingHandSideIndexes = grip?.ParticipatingHandSideIndexes ?? [],
+            DominantParticipatingHandSideIndex = grip?.DominantParticipatingHandSideIndex ?? 0,
             AttackId = AttackId.Forward
         };
     }

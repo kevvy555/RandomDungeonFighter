@@ -309,6 +309,7 @@ public sealed class MonsterInstanceDto
 
     // Hand slots
     public HandSlotDto[] HandSlots { get; set; } = Array.Empty<HandSlotDto>();
+    public int DominantHandSideIndex { get; set; } = 0;
 
     // Death / Decay (null fields indicate still alive)
     public bool IsDead { get; set; }

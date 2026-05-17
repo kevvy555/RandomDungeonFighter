@@ -13,7 +13,6 @@ using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Networking;
@@ -34,7 +33,6 @@ using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
-using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -983,6 +981,20 @@ internal sealed class DungeonTileRenderer
     /// </summary>
     public float PlayerWeaponForeshorteningScale => _limbRenderer?.LastWeaponForeshorteningScale ?? 1f;
     public float PlayerWeaponAnimationRotationOffset => _limbRenderer?.LastWeaponAnimationRotationOffset ?? 0f;
+    public int PlayerWeaponDominantHandSideIndex => _limbRenderer?.DominantWeaponHandSideIndex ?? 0;
+
+    public bool TryGetPlayerWeaponHandPoseSnapshot(
+        int sideIndex,
+        out CreatureLimbRenderer.WeaponHandPoseSnapshot snapshot)
+    {
+        if (_limbRenderer is null)
+        {
+            snapshot = default;
+            return false;
+        }
+
+        return _limbRenderer.TryGetLastWeaponHandPoseSnapshot(sideIndex, out snapshot);
+    }
 
     public bool TryGetPlayerWeaponGripWorldTiles(
         CreatureEntity character,
@@ -1011,7 +1023,19 @@ internal sealed class DungeonTileRenderer
             (float)((playerAbsY - segOffsetY) * tileSize - cameraPx.Y - tileSize * 0.5f));
 
         var sides = _limbRenderer.ParticipatingHandSideIndexes;
-        var handSide = sides.Count > 0 ? sides[0] : 0;
+        var handSide = _limbRenderer.DominantWeaponHandSideIndex;
+        var dominantParticipates = false;
+        for (var i = 0; i < sides.Count; i++)
+        {
+            if (sides[i] == handSide)
+            {
+                dominantParticipates = true;
+                break;
+            }
+        }
+
+        if (sides.Count > 0 && !dominantParticipates)
+            handSide = sides[0];
 
         _limbRenderer.InvalidateLayout();
         if (!_limbRenderer.TryGetCurrentScreenAnchor(

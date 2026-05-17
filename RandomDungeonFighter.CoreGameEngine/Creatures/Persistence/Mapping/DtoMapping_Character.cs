@@ -131,6 +131,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     })
                     .Where(h => h.HeldItemId != null)
                     .ToArray(),
+                DominantHandSideIndex = c.DominantHandSideIndex,
                 CompletedDungeons = c.CompletedDungeons.Select(r => new DungeonCompletionRecordDto
                 {
                     DungeonName = r.DungeonName,
@@ -166,6 +167,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 CurrentCarryMass = dto.CurrentCarryMass,
                 MaxCarryMass = dto.MaxCarryMass
             };
+
+            character.DominantHandSideIndex = dto.DominantHandSideIndex;
 
             // Migration guard: saved characters from before the health system
             // may have Health=0 and MaxHealth=0 — give them full health.

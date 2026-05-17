@@ -160,6 +160,11 @@ public sealed class CreatureAnimationController
     public IReadOnlyList<int> ParticipatingHandSideIndexes => _context.ParticipatingHandSideIndexes;
 
     /// <summary>
+    /// Dominant hand side index selected from the current participating grip hands.
+    /// </summary>
+    public int DominantParticipatingHandSideIndex => _context.DominantParticipatingHandSideIndex;
+
+    /// <summary>
     /// Creates a controller with default clip factories.
     /// Call <see cref="Initialize"/> before using.
     /// </summary>
@@ -175,6 +180,7 @@ public sealed class CreatureAnimationController
             HandCount = 2,
             Grip = GripStyle.None,
             ParticipatingHandSideIndexes = [],
+            DominantParticipatingHandSideIndex = 0,
             AttackId = AttackId.Forward
         };
     }
@@ -203,7 +209,8 @@ public sealed class CreatureAnimationController
         _context = _context with
         {
             Grip = grip?.Style ?? GripStyle.None,
-            ParticipatingHandSideIndexes = grip?.ParticipatingHandSideIndexes ?? []
+            ParticipatingHandSideIndexes = grip?.ParticipatingHandSideIndexes ?? [],
+            DominantParticipatingHandSideIndex = grip?.DominantParticipatingHandSideIndex ?? 0
         };
         var newSig = ComputeContextSignature(_context);
         if (newSig != _contextSignature)
