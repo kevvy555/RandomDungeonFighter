@@ -35,6 +35,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
     // ── Hand Slots ──────────────────────────────────────────────────
     private readonly List<HandSlot> _handSlots = new();
+    private readonly Dictionary<int, float> _weaponHoldTiltByHandSideIndex = new();
 
     /// <summary>
     /// Hand slots available to this creature.
@@ -42,6 +43,13 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// Creatures with 0 hands cannot hold or equip anything.
     /// </summary>
     public IReadOnlyList<HandSlot> HandSlots => _handSlots;
+
+    /// <summary>
+    /// Runtime-only per-hand weapon hold tilt (radians), keyed by <see cref="BodyPartComponent.SideIndex"/>.
+    /// Positive values rotate the held weapon to the wielder's right in-hand; negative to the left.
+    /// This state intentionally does not participate in persistence yet.
+    /// </summary>
+    public IReadOnlyDictionary<int, float> WeaponHoldTiltByHandSideIndex => _weaponHoldTiltByHandSideIndex;
 
     /// <summary>
     /// Preferred dominant hand side index used by grip resolution and animation/collision
@@ -56,8 +64,65 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public void InitialiseHandSlots(int handCount)
     {
         _handSlots.Clear();
+        _weaponHoldTiltByHandSideIndex.Clear();
         for (var i = 0; i < handCount; i++)
             _handSlots.Add(new HandSlot { SlotIndex = i });
+    }
+
+    /// <summary>
+    /// Returns the runtime weapon hold tilt for the given hand side index, or 0 when unset.
+    /// </summary>
+    public float GetWeaponHoldTilt(int handSideIndex)
+        => _weaponHoldTiltByHandSideIndex.TryGetValue(handSideIndex, out var tilt) ? tilt : 0f;
+
+    /// <summary>
+    /// Sets the runtime weapon hold tilt for a specific hand side index.
+    /// Removes the entry when the tilt returns to 0 to keep the runtime map sparse.
+    /// </summary>
+    public void SetWeaponHoldTilt(int handSideIndex, float tiltRadians)
+    {
+        if (Math.Abs(tiltRadians) <= 1e-6f)
+        {
+            _weaponHoldTiltByHandSideIndex.Remove(handSideIndex);
+            return;
+        }
+
+        _weaponHoldTiltByHandSideIndex[handSideIndex] = tiltRadians;
+    }
+
+    /// <summary>
+    /// Adds a delta to the runtime weapon hold tilt for a specific hand side index and returns the new value.
+    /// </summary>
+    public float StepWeaponHoldTilt(int handSideIndex, float deltaRadians)
+    {
+        var newTilt = GetWeaponHoldTilt(handSideIndex) + deltaRadians;
+        SetWeaponHoldTilt(handSideIndex, newTilt);
+        return GetWeaponHoldTilt(handSideIndex);
+    }
+
+    /// <summary>
+    /// Clears the runtime weapon hold tilt for a specific hand side index.
+    /// </summary>
+    public void ResetWeaponHoldTilt(int handSideIndex)
+        => _weaponHoldTiltByHandSideIndex.Remove(handSideIndex);
+
+    /// <summary>
+    /// Clears all runtime weapon hold tilt values across all hands.
+    /// </summary>
+    public void ResetAllWeaponHoldTilts()
+        => _weaponHoldTiltByHandSideIndex.Clear();
+
+    /// <summary>
+    /// Resolves the dominant participating hand and applies a hold-tilt step to that hand.
+    /// Returns the selected hand side index and the updated tilt value.
+    /// </summary>
+    public (int HandSideIndex, float TiltRadians) StepDominantParticipatingWeaponHoldTilt(
+        IReadOnlyList<int> participatingHandSideIndexes,
+        float deltaRadians)
+    {
+        var handSideIndex = ResolveDominantParticipatingHandSideIndex(participatingHandSideIndexes);
+        var tilt = StepWeaponHoldTilt(handSideIndex, deltaRadians);
+        return (handSideIndex, tilt);
     }
 
     /// <summary>

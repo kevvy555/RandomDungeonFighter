@@ -425,7 +425,8 @@ public sealed class MonsterRenderer
 
             limbRenderer.DrawWithPose(sb, screenPos, bodySize, monster.FacingAngle,
                 monster.BodyParts, monster.SpeciesId, pose, isDebugMode, HiddenPartTypes,
-                weaponTex, weaponScale, weaponHandSides, gripPx);
+                weaponTex, weaponScale, weaponHandSides, gripPx,
+                weaponHoldTiltsBySideIndex: monster.WeaponHoldTiltByHandSideIndex);
 
             CacheMonsterPartAnchors(monster, limbRenderer);
         }
@@ -485,7 +486,8 @@ public sealed class MonsterRenderer
             limbRenderer.InvalidateLayout();
             limbRenderer.DrawWithPose(sb, screenPos, scaledSize, facingAngle,
                 corpse.BodyParts, corpse.SpeciesId, deathPose, isDebugMode, HiddenPartTypes,
-                orientation: orientation);
+                orientation: orientation,
+                weaponHoldTiltsBySideIndex: corpse.WeaponHoldTiltByHandSideIndex);
         }
         else
         {

@@ -89,9 +89,9 @@ public sealed class DungeonKeyMap : IKeyMap
             [InputAction.LimbInspectorResetSelected]            = [GameKey.Insert],
             [InputAction.LimbInspectorResetAll]                 = [GameKey.Back],
 
-            // Debug weapon hold rotation (testing)
-            [InputAction.WeaponTestRotateLeft]                  = [GameKey.OemOpenBrackets],
-            [InputAction.WeaponTestRotateRight]                 = [GameKey.OemCloseBrackets],
+            // Weapon hold tilt
+            [InputAction.RotateWeaponHoldLeft]                  = [GameKey.OemSemicolon, GameKey.OemOpenBrackets],
+            [InputAction.RotateWeaponHoldRight]                 = [GameKey.OemPipe, GameKey.OemCloseBrackets],
         };
 
     public IReadOnlyDictionary<InputAction, GameKey[]> Bindings => DefaultBindings;

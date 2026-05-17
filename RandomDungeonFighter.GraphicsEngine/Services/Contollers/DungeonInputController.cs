@@ -166,12 +166,19 @@ internal sealed class DungeonInputController
     /// </summary>
     internal void ProcessLimbInspectorKeys(bool popupOpen)
     {
-        if (!popupOpen && PlayerLimbRenderer is not null)
+        if (!popupOpen)
         {
-            if (_input.WasPressed(InputAction.WeaponTestRotateRight))
-                PlayerLimbRenderer.StepWeaponTestRotation(1);
-            if (_input.WasPressed(InputAction.WeaponTestRotateLeft))
-                PlayerLimbRenderer.StepWeaponTestRotation(-1);
+            var currentCharacter = _characterService.GetCurrentCharacter();
+            if (currentCharacter is not null)
+            {
+                const float weaponHoldTiltStepRadians = (float)(5.0 * Math.PI / 180.0);
+                var participatingHandSideIndexes = PlayerLimbRenderer?.ParticipatingHandSideIndexes ?? [];
+
+                if (_input.WasPressed(InputAction.RotateWeaponHoldRight))
+                    currentCharacter.StepDominantParticipatingWeaponHoldTilt(participatingHandSideIndexes, weaponHoldTiltStepRadians);
+                if (_input.WasPressed(InputAction.RotateWeaponHoldLeft))
+                    currentCharacter.StepDominantParticipatingWeaponHoldTilt(participatingHandSideIndexes, -weaponHoldTiltStepRadians);
+            }
         }
 
         if (popupOpen || !_renderState.ShowLimbInspectorPanel)

@@ -169,4 +169,33 @@ public sealed class CreatureEntityTest
 
         Assert.That(resolved, Is.EqualTo(0));
     }
+
+    [Test]
+    public void WeaponHoldTilt_StateHelpers_SetStepAndResetPerHand()
+    {
+        var creature = new CreatureEntity();
+
+        creature.SetWeaponHoldTilt(1, 0.25f);
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.25f).Within(1e-6f));
+
+        var stepped = creature.StepWeaponHoldTilt(1, 0.1f);
+        Assert.That(stepped, Is.EqualTo(0.35f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.35f).Within(1e-6f));
+
+        creature.ResetWeaponHoldTilt(1);
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0f).Within(1e-6f));
+    }
+
+    [Test]
+    public void StepDominantParticipatingWeaponHoldTilt_UsesResolvedDominantHand()
+    {
+        var creature = new CreatureEntity { DominantHandSideIndex = 1 };
+
+        var result = creature.StepDominantParticipatingWeaponHoldTilt(new[] { 0, 1 }, 0.2f);
+
+        Assert.That(result.HandSideIndex, Is.EqualTo(1));
+        Assert.That(result.TiltRadians, Is.EqualTo(0.2f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.2f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(0), Is.EqualTo(0f).Within(1e-6f));
+    }
 }

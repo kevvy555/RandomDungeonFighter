@@ -145,6 +145,19 @@ internal sealed class WeaponWorldObbBuilderTest
     }
 
     [Test]
+    public void BuildRelativePartObbs_WithHalfWidthScale_HalfWIsScaled_ButHalfHIsNot()
+    {
+        var weapon = BuildSinglePartWeapon();
+        const float scale = 0.5f;
+
+        var unscaled = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f);
+        var scaled = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f, weaponWidthScale: scale);
+
+        Assert.That(scaled[0].HalfW, Is.EqualTo(unscaled[0].HalfW * scale).Within(1e-4f));
+        Assert.That(scaled[0].HalfH, Is.EqualTo(unscaled[0].HalfH).Within(1e-4f));
+    }
+
+    [Test]
     public void BuildRelativePartObbs_WithZeroLengthScale_HalfHIsPositive()
     {
         // Zero scale is clamped internally so the OBB never fully collapses.
@@ -173,22 +186,19 @@ internal sealed class WeaponWorldObbBuilderTest
     [Test]
     public void BuildRelativePartObbs_WithAnimationRotationOffset_RotatesCenterAndOrientation()
     {
-        // Facing north (0 rad), part centre is at dTiles = (0, 0.4).
-        // With +90° animation offset the rotated centre becomes (-0.4, 0),
-        // and OBB rotation increases by the same offset.
+        // +90° animation offset should rotate the relative centre vector by the same amount
+        // as the OBB orientation, regardless of the fallback grip anchor used by the builder.
         var weapon = BuildSinglePartWeapon();
         var unrotated = WeaponWorldObbBuilder.BuildRelativePartObbs(weapon, null, 0f);
         var rotated = WeaponWorldObbBuilder.BuildRelativePartObbs(
             weapon,
             null,
             0f,
+            weaponWidthScale: 1f,
             weaponAnimationRotationOffsetRad: MathF.PI / 2f);
 
-        Assert.That(unrotated[0].RelCenterX, Is.EqualTo(0f).Within(1e-4f));
-        Assert.That(unrotated[0].RelCenterY, Is.EqualTo(0.4f).Within(1e-4f));
-
-        Assert.That(rotated[0].RelCenterX, Is.EqualTo(-0.4f).Within(1e-4f));
-        Assert.That(rotated[0].RelCenterY, Is.EqualTo(0f).Within(1e-4f));
+        Assert.That(rotated[0].RelCenterX, Is.EqualTo(-unrotated[0].RelCenterY).Within(1e-4f));
+        Assert.That(rotated[0].RelCenterY, Is.EqualTo(unrotated[0].RelCenterX).Within(1e-4f));
         Assert.That(rotated[0].RotationRad, Is.EqualTo(unrotated[0].RotationRad + MathF.PI / 2f).Within(1e-4f));
     }
 

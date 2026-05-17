@@ -85,23 +85,46 @@ public sealed class CreatureLimbRendererTest
     }
 
     [Test]
-    public void WeaponTestRotationOffset_StepAndReset_WorkAsExpected()
+    public void DrawWithPose_WithHandHoldTilt_CapturesPerHandWeaponPoseSnapshot()
     {
         var renderer = new CreatureLimbRenderer(_pixel!);
-        const float step = (float)(5.0 * System.Math.PI / 180.0);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0),
+            LowerArm(0),
+            Hand(0),
+        };
+        var holdTilt = MathF.PI / 3f;
 
-        renderer.StepWeaponTestRotation(1);
-        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(step).Within(1e-6f));
+        BeginDraw();
+        try
+        {
+            renderer.DrawWithPose(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                0f,
+                parts,
+                "S",
+                new AnimationPose(),
+                isDebugMode: true,
+                weaponTexture: _weapon,
+                weaponScale: 0.5f,
+                heldItemHandSideIndexes: new[] { 0 },
+                weaponHoldTiltsBySideIndex: new Dictionary<int, float> { [0] = holdTilt });
+        }
+        finally
+        {
+            EndDraw();
+        }
 
-        renderer.StepWeaponTestRotation(-1);
-        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
-
-        renderer.StepWeaponTestRotation(0);
-        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
-
-        renderer.StepWeaponTestRotation(1);
-        renderer.ResetWeaponTestRotation();
-        Assert.That(renderer.WeaponTestRotationOffset, Is.EqualTo(0f).Within(1e-6f));
+        Assert.That(renderer.TryGetLastWeaponHandPoseSnapshot(0, out var snapshot), Is.True);
+        Assert.That(snapshot.HoldTiltRadians, Is.EqualTo(holdTilt).Within(1e-6f));
+        Assert.That(snapshot.WidthForeshorteningScale, Is.EqualTo(0.5f).Within(1e-5f));
+        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
+        Assert.That(renderer.LastWeaponWidthForeshorteningScale, Is.EqualTo(0.5f).Within(1e-5f));
+        Assert.That(renderer.LastWeaponForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
     }
 
     [Test]

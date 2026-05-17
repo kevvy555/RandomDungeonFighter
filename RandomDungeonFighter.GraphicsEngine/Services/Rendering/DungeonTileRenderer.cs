@@ -871,7 +871,8 @@ internal sealed class DungeonTileRenderer
             _limbRenderer.SetHeldItemTexture(weaponTex, _weaponDisplayScale, gripOriginPx);
 
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
-                character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes);
+                character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes,
+                character.WeaponHoldTiltByHandSideIndex);
 
             // Notify body-offset receiver so hitboxes can mirror the visual shift.
             BodyOffsetReceiver?.ApplyBodyOffset(_limbRenderer.LastBodyOffset.X, _limbRenderer.LastBodyOffset.Y);
@@ -980,6 +981,7 @@ internal sealed class DungeonTileRenderer
     /// World tile position of the main-hand grip (hand centre), derived from the same limb layout as drawing.
     /// </summary>
     public float PlayerWeaponForeshorteningScale => _limbRenderer?.LastWeaponForeshorteningScale ?? 1f;
+    public float PlayerWeaponWidthForeshorteningScale => _limbRenderer?.LastWeaponWidthForeshorteningScale ?? 1f;
     public float PlayerWeaponAnimationRotationOffset => _limbRenderer?.LastWeaponAnimationRotationOffset ?? 0f;
     public int PlayerWeaponDominantHandSideIndex => _limbRenderer?.DominantWeaponHandSideIndex ?? 0;
 

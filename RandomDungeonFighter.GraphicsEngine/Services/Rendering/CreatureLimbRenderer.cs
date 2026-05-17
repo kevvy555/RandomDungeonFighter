@@ -26,8 +26,9 @@ public sealed class CreatureLimbRenderer
 {
     public readonly record struct WeaponHandPoseSnapshot(
         float AnimationRotationOffset,
-        float ForeshorteningScale,
-        float TestRotationOffset,
+        float LengthForeshorteningScale,
+        float HoldTiltRadians,
+        float WidthForeshorteningScale,
         float CompositeRotationOffset);
 
     private readonly CreatureBodyLayout _layout = new();
@@ -89,36 +90,17 @@ public sealed class CreatureLimbRenderer
     public float LastWeaponForeshorteningScale { get; private set; } = 1f;
 
     /// <summary>
+    /// Width projection scale used for the most recently drawn main-hand weapon.
+    /// Equals <c>cos(WeaponHoldTilt)</c>: 1.0 when the weapon is flat in-hand, less than 1 when rolled to point down.
+    /// </summary>
+    public float LastWeaponWidthForeshorteningScale { get; private set; } = 1f;
+
+    /// <summary>
     /// Animation rotation offset (radians) applied to the main-hand weapon in the most recent draw.
     /// This is the hand's animated yaw-in-plane offset and is added to facing for rendering.
     /// Core reads this to rotate weapon-world collision OBBs with the same arm animation.
     /// </summary>
     public float LastWeaponAnimationRotationOffset { get; private set; }
-
-    /// <summary>
-    /// Debug/testing additive in-hand weapon rotation offset (radians), independent of animations.
-    /// Applied to held-weapon rendering and propagated to Core OBB rotation via
-    /// <see cref="LastWeaponAnimationRotationOffset"/>.
-    /// </summary>
-    public float WeaponTestRotationOffset { get; private set; }
-
-    /// <summary>
-    /// Steps <see cref="WeaponTestRotationOffset"/> by 5° per call. Positive = rotate right,
-    /// negative = rotate left. Intended for debug/testing input hooks.
-    /// </summary>
-    public void StepWeaponTestRotation(int sign)
-    {
-        if (sign == 0)
-            return;
-
-        const float step = (float)(5.0 * Math.PI / 180.0);
-        WeaponTestRotationOffset += sign * step;
-    }
-
-    /// <summary>
-    /// Clears <see cref="WeaponTestRotationOffset"/> to zero.
-    /// </summary>
-    public void ResetWeaponTestRotation() => WeaponTestRotationOffset = 0f;
 
     /// <summary>
     /// Per-frame stride speed multiplier from the walk animation cycle.
@@ -314,7 +296,8 @@ public sealed class CreatureLimbRenderer
         IReadOnlyList<BodyPartComponent> parts,
         string speciesId,
         bool isDebugMode = true,
-        HashSet<BodyPartType>? hiddenTypes = null)
+        HashSet<BodyPartType>? hiddenTypes = null,
+        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -329,7 +312,8 @@ public sealed class CreatureLimbRenderer
         var pose = _animController.GetCurrentPose();
         LimbInspectorState?.ApplyToPose(pose);
         DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes,
-            weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null, weaponGripOriginPixels: null);
+            weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null, weaponGripOriginPixels: null,
+            weaponHoldTiltsBySideIndex: weaponHoldTiltsBySideIndex);
     }
 
     /// <summary>
@@ -373,7 +357,8 @@ public sealed class CreatureLimbRenderer
         float weaponScale = 1f,
         IReadOnlyList<int>? heldItemHandSideIndexes = null,
         Vector2? weaponGripOriginPixels = null,
-        BodyOrientation orientation = BodyOrientation.Standing)
+        BodyOrientation orientation = BodyOrientation.Standing,
+        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -441,6 +426,7 @@ public sealed class CreatureLimbRenderer
         DominantWeaponHandSideIndex = _animController.DominantParticipatingHandSideIndex;
         _lastWeaponHandPoseBySide.Clear();
         LastWeaponForeshorteningScale = 1f;
+        LastWeaponWidthForeshorteningScale = 1f;
         LastWeaponAnimationRotationOffset = 0f;
         var selectedAggregateWeaponPose = false;
         if (effectiveWeaponTex != null)
@@ -495,24 +481,32 @@ public sealed class CreatureLimbRenderer
                 // weaponHeightScale = cos(AnimPitch): 1.0 at 0°, 0 at 90°.
                 float totalWeaponPitch = applied.AnimPitch;
                 float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
-                var totalWeaponAnimRotationOffset = animRotation + WeaponTestRotationOffset;
+                var holdTiltRadians = weaponHoldTiltsBySideIndex is not null
+                    && weaponHoldTiltsBySideIndex.TryGetValue(entry.Part.SideIndex, out var resolvedHoldTilt)
+                    ? resolvedHoldTilt
+                    : 0f;
+                var weaponWidthScale = MathF.Max(MathF.Cos(MathF.Abs(holdTiltRadians)), 0f);
+                var totalWeaponAnimRotationOffset = animRotation;
 
                 _lastWeaponHandPoseBySide[entry.Part.SideIndex] = new WeaponHandPoseSnapshot(
                     AnimationRotationOffset: animRotation,
-                    ForeshorteningScale: weaponHeightScale,
-                    TestRotationOffset: WeaponTestRotationOffset,
+                    LengthForeshorteningScale: weaponHeightScale,
+                    HoldTiltRadians: holdTiltRadians,
+                    WidthForeshorteningScale: weaponWidthScale,
                     CompositeRotationOffset: totalWeaponAnimRotationOffset);
 
                 if (entry.Part.SideIndex == DominantWeaponHandSideIndex || !selectedAggregateWeaponPose)
                 {
                     LastWeaponForeshorteningScale = weaponHeightScale;
+                    LastWeaponWidthForeshorteningScale = weaponWidthScale;
                     LastWeaponAnimationRotationOffset = totalWeaponAnimRotationOffset;
                     selectedAggregateWeaponPose = true;
                 }
 
                 float totalRotation = facingAngle + totalWeaponAnimRotationOffset;
                 strategy.DrawHeldItem(sb, entry, screenPos, pixelWidth, pixelHeight,
-                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth, effectiveGripOrigin, weaponHeightScale);
+                    totalRotation, effectiveWeaponTex, effectiveWeaponScale, bodyPixelWidth, effectiveGripOrigin,
+                    weaponWidthScale, weaponHeightScale);
             }
         }
 

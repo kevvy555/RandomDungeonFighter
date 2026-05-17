@@ -189,6 +189,7 @@ internal sealed class DebugOverlayRenderer
                 facingAngle,
                 hox,
                 hoy,
+                _sessionController.PlayerWeaponWidthForeshorteningScale,
                 _sessionController.PlayerWeaponForeshorteningScale,
                 _sessionController.PlayerWeaponAnimationRotationOffset);
             var playerScreenX = origin.X + world.Player.X * tileSize;
@@ -228,7 +229,8 @@ internal sealed class DebugOverlayRenderer
             float mhox = 0f, mhoy = 0f;
             _monsterRenderer?.TryGetCachedMonsterHandTileOffset(
                 monster.Id, new Vector2(mx, my), tileSize, out mhox, out mhoy);
-            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(mWeapon, defs, monster.FacingAngle, mhox, mhoy);
+            var monsterWidthScale = MathF.Max(MathF.Cos(MathF.Abs(monster.GetWeaponHoldTilt(monster.DominantHandSideIndex))), 0f);
+            var obbs = WeaponWorldObbBuilder.BuildRelativePartObbs(mWeapon, defs, monster.FacingAngle, mhox, mhoy, monsterWidthScale);
             var baseLocalX = monster.X - segOffsetX;
             var baseLocalY = monster.Y - segOffsetY;
             foreach (var obb in obbs)

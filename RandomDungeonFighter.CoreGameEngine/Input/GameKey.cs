@@ -20,7 +20,7 @@ public enum GameKey
     D0, D1, D2, D3, D4, D5, D6, D7, D8, D9,
 
     // Symbols / punctuation
-    OemPlus, OemMinus, OemOpenBrackets, OemCloseBrackets,
+    OemPlus, OemMinus, OemOpenBrackets, OemCloseBrackets, OemQuotes, OemPipe, OemSemicolon,
 
     // Control keys
     Escape, Enter, Back, Space, Delete,

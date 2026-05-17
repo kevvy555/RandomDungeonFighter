@@ -326,7 +326,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
     public void DrawHeldItem(SpriteBatch sb, LimbLayoutEntry handEntry, Vector2 screenPos,
         float pixelWidth, float pixelHeight, float totalRotation,
         Texture2D? weaponTexture, float weaponScale, float bodyPixelWidth,
-        Vector2? weaponGripOriginPixels = null, float weaponHeightScale = 1f)
+        Vector2? weaponGripOriginPixels = null, float weaponWidthScale = 1f, float weaponHeightScale = 1f)
     {
         if (weaponTexture == null)
             return;
@@ -336,7 +336,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
         var targetMax = bodyPixelWidth * weaponScale;
         var texMax = (float)Math.Max(weaponTexture.Width, weaponTexture.Height);
         var uniform = targetMax / Math.Max(texMax, 1f);
-        int drawW = (int)Math.Max(weaponTexture.Width * uniform, 2f);
+        int drawW = (int)Math.Max(weaponTexture.Width * uniform * weaponWidthScale, 2f);
         int drawH = (int)Math.Max(weaponTexture.Height * uniform * weaponHeightScale, 2f);
 
         var origin = weaponGripOriginPixels

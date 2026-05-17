@@ -83,7 +83,7 @@ public enum InputAction
     LimbInspectorResetSelected,
     LimbInspectorResetAll,
 
-    // Debug weapon hold rotation (testing)
-    WeaponTestRotateLeft,
-    WeaponTestRotateRight
+    // Weapon hold tilt
+    RotateWeaponHoldLeft,
+    RotateWeaponHoldRight
 }

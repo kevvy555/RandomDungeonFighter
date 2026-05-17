@@ -79,6 +79,9 @@ public sealed class NezInputActionSource : IInputActionSource
         [GameKey.OemMinus]         = Keys.OemMinus,
         [GameKey.OemOpenBrackets]  = Keys.OemOpenBrackets,
         [GameKey.OemCloseBrackets] = Keys.OemCloseBrackets,
+        [GameKey.OemQuotes]        = Keys.OemQuotes,
+        [GameKey.OemPipe]          = Keys.OemPipe,
+        [GameKey.OemSemicolon]     = Keys.OemSemicolon,
 
         // Control keys
         [GameKey.Escape]     = Keys.Escape,

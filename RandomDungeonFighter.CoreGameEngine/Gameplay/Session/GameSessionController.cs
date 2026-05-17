@@ -421,6 +421,13 @@ public sealed class GameSessionController
     public float PlayerWeaponForeshorteningScale { get; set; } = 1f;
 
     /// <summary>
+    /// Weapon width projection scale for the current player animation frame.
+    /// Equals <c>cos(WeaponHoldTilt)</c>: 1.0 when the weapon is flat in-hand, less than 1 when rolled to point down.
+    /// Set each frame by GraphicsEngine and used to scale weapon-world collision OBB width.
+    /// </summary>
+    public float PlayerWeaponWidthForeshorteningScale { get; set; } = 1f;
+
+    /// <summary>
     /// Weapon in-plane animation rotation offset (radians) for the current player frame.
     /// Added to facing when building weapon-world collision OBBs so collision rotates with arm animation.
     /// Set each frame by GraphicsEngine.
@@ -632,6 +639,7 @@ public sealed class GameSessionController
                     FacingAngle,
                     hox,
                     hoy,
+                    PlayerWeaponWidthForeshorteningScale,
                     PlayerWeaponForeshorteningScale,
                     PlayerWeaponAnimationRotationOffset);
                 if (!World.IsWeaponObbsClear(obbs))
@@ -728,6 +736,7 @@ public sealed class GameSessionController
                         FacingAngle,
                         hox,
                         hoy,
+                        PlayerWeaponWidthForeshorteningScale,
                         PlayerWeaponForeshorteningScale,
                         PlayerWeaponAnimationRotationOffset);
                     CharacterMovement.Step(World, input, FacingAngle, stridedSpeed, deltaSeconds, weaponObbs);

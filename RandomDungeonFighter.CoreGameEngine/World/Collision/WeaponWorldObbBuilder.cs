@@ -56,6 +56,12 @@ public static class WeaponWorldObbBuilder
     /// Pass 0 (default) to keep the grip at the wielder centre (e.g. for monsters).
     /// </param>
     /// <param name="handOffsetY">See <paramref name="handOffsetX"/>.</param>
+    /// <param name="weaponWidthScale">
+    /// Optional scale factor applied to each part's half-width (across the weapon axis) to simulate
+    /// in-hand roll/tilt when the weapon points down into the scene.
+    /// Pass 1 (default) for no scaling. Clamped to a small positive value internally so the OBB never
+    /// fully collapses. Derive this from <c>cos(weaponHoldTiltRadians)</c>, matching the visual renderer.
+    /// </param>
     /// <param name="weaponLengthScale">
     /// Optional scale factor applied to each part's half-height (depth along weapon axis) to simulate
     /// foreshortening when the arm is pitched toward the facing direction.
@@ -74,6 +80,7 @@ public static class WeaponWorldObbBuilder
         float facingRad,
         float handOffsetX = 0f,
         float handOffsetY = 0f,
+        float weaponWidthScale = 1f,
         float weaponLengthScale = 1f,
         float weaponAnimationRotationOffsetRad = 0f)
     {
@@ -89,7 +96,8 @@ public static class WeaponWorldObbBuilder
 
         foreach (var part in weapon.Parts.Values)
         {
-            var hw = (float)(Math.Abs(part.Width * part.Transform.ScaleX) * 0.5 / MetresPerTile);
+            var clampedWidthScale = (float)Math.Max(weaponWidthScale, 1e-4);
+            var hw = (float)(Math.Abs(part.Width * part.Transform.ScaleX) * 0.5 / MetresPerTile) * clampedWidthScale;
             var clampedScale = (float)Math.Max(weaponLengthScale, 1e-4);
             var hh = (float)(Math.Abs(part.Height * part.Transform.ScaleY) * 0.5 / MetresPerTile) * clampedScale;
 
@@ -99,7 +107,7 @@ public static class WeaponWorldObbBuilder
             var dmx = (float)(part.Transform.X - gripX);
             var dmy = (float)(part.Transform.Y - gripY);
 
-            var dTilesX = dmx / MetresPerTile;
+            var dTilesX = dmx / MetresPerTile * clampedWidthScale;
             // Scale the along-weapon (item Y) component of the centre offset so the OBB
             // centre tracks with the foreshortened tip, not the full-reach position.
             var dTilesY = dmy / MetresPerTile * clampedScale;

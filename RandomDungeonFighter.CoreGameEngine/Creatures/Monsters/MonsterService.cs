@@ -337,8 +337,9 @@ public sealed class MonsterService
             if (monsterWeapon is not null)
             {
                 _monsterHandTileOffsets.TryGetValue(m.Id, out var handOff);
+                var widthScale = MathF.Max(MathF.Cos(MathF.Abs(m.GetWeaponHoldTilt(m.DominantHandSideIndex))), 0f);
                 monsterWeaponObbs = WeaponWorldObbBuilder.BuildRelativePartObbs(
-                    monsterWeapon, _defs, m.FacingAngle, handOff.X, handOff.Y);
+                    monsterWeapon, _defs, m.FacingAngle, handOff.X, handOff.Y, widthScale);
                 var capturedGeometry = geometry;
                 var capturedAbsZ = absZ;
                 monsterTileCheck = (tx, ty) =>
