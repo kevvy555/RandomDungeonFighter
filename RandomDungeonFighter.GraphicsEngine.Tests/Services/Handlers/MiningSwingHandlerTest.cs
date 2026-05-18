@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Services.Mining;
 
@@ -26,6 +27,15 @@ public sealed class MiningSwingHandlerTest
     {
         var side = MiningSwingHandler.ResolveErosionSide(playerAbsX, playerAbsY, voxelAbsX: 10, voxelAbsY: 10);
         Assert.That(side, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ResolveErosionSide_FromTileCenter_DefaultsToSouth()
+    {
+        // Weapon OBB contacts store tile-centre impact coords; using those as the erosion
+        // source zeroes the direction vector and always picks South.
+        var side = MiningSwingHandler.ResolveErosionSide(10.5f, 10.5f, voxelAbsX: 10, voxelAbsY: 10);
+        Assert.That(side, Is.EqualTo(VoxelErosionSide.South));
     }
 
     [Test]
@@ -137,6 +147,19 @@ public sealed class MiningSwingHandlerTest
             Assert.That(first[i].AbsY, Is.EqualTo(second[i].AbsY));
             Assert.That(first[i].HitCount, Is.EqualTo(second[i].HitCount));
         }
+    }
+
+    [TestCase(PlayerSwingKind.MiningAngled, AttackId.MiningAngled)]
+    [TestCase(PlayerSwingKind.MiningOverhead, AttackId.MiningOverhead)]
+    public void ResolveMiningAttackId_UsesSelectedSwingKind(PlayerSwingKind selected, AttackId expected) =>
+        Assert.That(MiningSwingHandler.ResolveMiningAttackId(selected), Is.EqualTo(expected));
+
+    [Test]
+    public void ResolveMiningAttackId_RepeatedCallsWithSameSelection_ReturnSameAttackId()
+    {
+        Assert.That(
+            MiningSwingHandler.ResolveMiningAttackId(PlayerSwingKind.MiningOverhead),
+            Is.EqualTo(MiningSwingHandler.ResolveMiningAttackId(PlayerSwingKind.MiningOverhead)));
     }
 
     [Test]

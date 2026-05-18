@@ -366,6 +366,7 @@ public sealed partial class DungeonGameScene
             _definitionStore, _characterService, _sessionController,
             _floatingTextMgr, _attack.SwingAnim, _drops.DroppedParts, _soundService,
             isMouseOverHud: _hud.IsMouseOverHud,
+            getSelectedSwing: () => _attack.SelectedSwing,
             onMiningLimbSwingVisual: (factor, attackId) => _combatController.PlayMiningLimbSwingVisual(factor, attackId),
             onMiningLimbSwingStarted: attackId => _combatController.PlayMiningLimbSwingStrike(attackId),
             invalidateWeaponCache: () => { _tileRenderer?.InvalidateWeaponCache(); _combatController.RecalculatePlayerGrip(); },

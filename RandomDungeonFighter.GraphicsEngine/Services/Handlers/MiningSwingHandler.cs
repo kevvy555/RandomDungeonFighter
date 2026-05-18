@@ -8,6 +8,7 @@ using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -61,8 +62,6 @@ internal sealed class MiningSwingHandler
     private readonly List<MiningRaySample> _lastMiningRayContacts = [];
     private readonly List<MeleeWeaponPartHitbox> _lastMiningWeaponHitboxes = [];
     private readonly List<MiningTileDebugHit> _lastMiningTileHits = [];
-    // Alternates between MiningAngled and MiningOverhead on each swing so the player sees both animations.
-    private bool _miningSwingToggle;
     private EntityId? _lastSelectedContactPartId;
     private bool _lastSelectedContactPartWasFinishing;
     private float _lastGripWorldX;
@@ -75,6 +74,7 @@ internal sealed class MiningSwingHandler
 
     // â”€â”€ Callbacks into scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     private readonly Func<bool> _isMouseOverHud;
+    private readonly Func<PlayerSwingKind> _getSelectedSwing;
     private readonly Action<float, AttackId>? _onMiningLimbSwingVisual;
     private readonly Action<AttackId>? _onMiningLimbSwingStarted;
     private UndergroundMiningSwingSession? _undergroundSession;
@@ -97,6 +97,7 @@ internal sealed class MiningSwingHandler
         List<DroppedPart> droppedParts,
         SoundService? soundService,
         Func<bool> isMouseOverHud,
+        Func<PlayerSwingKind> getSelectedSwing,
         Action<float, AttackId>? onMiningLimbSwingVisual,
         Action invalidateWeaponCache,
         Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null,
@@ -114,6 +115,7 @@ internal sealed class MiningSwingHandler
         _droppedParts = droppedParts;
         _soundService = soundService;
         _isMouseOverHud = isMouseOverHud;
+        _getSelectedSwing = getSelectedSwing ?? throw new ArgumentNullException(nameof(getSelectedSwing));
         _onMiningLimbSwingVisual = onMiningLimbSwingVisual;
         _onMiningLimbSwingStarted = onMiningLimbSwingStarted;
         _invalidateWeaponCache = invalidateWeaponCache;
@@ -154,8 +156,7 @@ internal sealed class MiningSwingHandler
                         var digTarget = hoverTile.GetValueOrDefault();
                         // Determine the clip type before contact detection so the OBB can be
                         // foreshortened identically to the visual animation at impact time.
-                        var miningAttackId = _miningSwingToggle ? AttackId.MiningAngled : AttackId.MiningOverhead;
-                        _miningSwingToggle = !_miningSwingToggle;
+                        var miningAttackId = ResolveMiningAttackId(_getSelectedSwing());
 
                         var attackSpeedScale = MathF.Max(_sessionController.GetPlayerInjuryAttackSpeedMultiplier(), 0.1f);
                         DigCooldown = ComputeMiningDigCooldown(swingCtx, miningAttackId, attackSpeedScale);
@@ -202,7 +203,12 @@ internal sealed class MiningSwingHandler
                                 }
                                 else
                                 {
-                                    ApplyDigDamageToContacts(contacts, effectiveDmg, underground);
+                                    ApplyDigDamageToContacts(
+                                        contacts,
+                                        effectiveDmg,
+                                        underground,
+                                        contactResolution.GripWorldX,
+                                        contactResolution.GripWorldY);
                                 }
                             }
                         }
@@ -273,7 +279,12 @@ internal sealed class MiningSwingHandler
         else
         {
             _soundService?.Play(GameSoundId.WeaponHit);
-            ApplyDigDamageToContacts(contactResolution.Contacts, effectiveDmg, underground: true);
+            ApplyDigDamageToContacts(
+                contactResolution.Contacts,
+                effectiveDmg,
+                underground: true,
+                contactResolution.GripWorldX,
+                contactResolution.GripWorldY);
         }
     }
 
@@ -302,7 +313,12 @@ internal sealed class MiningSwingHandler
         _soundService?.Play(GameSoundId.PlayerSwing);
     }
 
-    private void ApplyDigDamageToContacts(List<MiningTileContact> contacts, double effectiveDmg, bool underground)
+    private void ApplyDigDamageToContacts(
+        List<MiningTileContact> contacts,
+        double effectiveDmg,
+        bool underground,
+        float erosionSourceAbsX,
+        float erosionSourceAbsY)
     {
         var totalWeight = 0;
         foreach (var c in contacts)
@@ -319,7 +335,7 @@ internal sealed class MiningSwingHandler
             var result = underground
                 ? _sessionController.TryDigVoxelAt(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes)
                 : _sessionController.TryDigSurfaceTile(c.ScreenTileX, c.ScreenTileY, weightedDamage, oreRes);
-            HandleMineResult(result, c.ImpactX, c.ImpactY);
+            HandleMineResult(result, erosionSourceAbsX, erosionSourceAbsY);
         }
     }
 
@@ -370,7 +386,7 @@ internal sealed class MiningSwingHandler
 
     // â”€â”€ Private helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    private void HandleMineResult(MineVoxelResult result, float impactWorldX, float impactWorldY)
+    private void HandleMineResult(MineVoxelResult result, float erosionSourceAbsX, float erosionSourceAbsY)
     {
         if (!result.Success) return;
 
@@ -382,7 +398,7 @@ internal sealed class MiningSwingHandler
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
         // Every hit removes volume and yields material (dimension-based mining)
-        var operationSide = RecordErosionProgress(result, impactWorldX, impactWorldY);
+        var operationSide = RecordErosionProgress(result, erosionSourceAbsX, erosionSourceAbsY);
 
         if (result.RemovedVolume > 0)
             DepositMinedMaterial(result, operationSide);
@@ -781,6 +797,7 @@ internal sealed class MiningSwingHandler
                 if (projected < minProjected)
                     minProjected = projected;
 
+                // ImpactX/Y are tile-centre world coords (collision probe), not the miner position.
                 candidates.Add(new WeaponTileContactCandidate(
                     part.PartId,
                     tx,
@@ -883,6 +900,9 @@ internal sealed class MiningSwingHandler
             internalCandidates.Add(new WeaponTileContactCandidate(c.PartId, c.TileX, c.TileY, c.TileX + 0.5f, c.TileY + 0.5f, c.ProjectedDistance, c.IsFinishing, c.IsStructural));
         return SelectPreferredCollidingPart(internalCandidates);
     }
+
+    internal static AttackId ResolveMiningAttackId(PlayerSwingKind selectedSwing) =>
+        PlayerSwingCatalog.GetMiningAttackId(selectedSwing);
 
     internal static int ComputeAdaptiveRayCountForTest(float reachTiles) => ComputeAdaptiveRayCount(reachTiles);
 

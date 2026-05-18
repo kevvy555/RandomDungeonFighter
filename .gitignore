@@ -148,6 +148,9 @@ coverage*.json
 coverage*.xml
 coverage*.info
 
+# Consolidated local test/build output
+.build-out/
+
 # Visual Studio code coverage results
 *.coverage
 *.coveragexml

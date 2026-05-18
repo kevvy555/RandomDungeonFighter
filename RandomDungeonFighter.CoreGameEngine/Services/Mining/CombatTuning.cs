@@ -68,19 +68,34 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         // ── Joint stress / detachment (7.3) ──────────────────────────────
 
         /// <summary>
-        /// Scales joint capacity: capacity = this * AQnorm * bondStrength * geometry.
+        /// Purpose: How much total joint damage a MAJOR connection can absorb before the child part detaches.
+        /// Higher values mean more wall/combat hits before failure; lower values mean faster loosening and drops.
+        /// Applied as: capacity = JointCapacityScale * AQnorm * bondStrength * geometry.
+        /// Range: Roughly 40-200 for playtesting. Default 80 targets ~75-225 mining hits on iron ore (medium tool, mid AQ, steel+steel).
         /// </summary>
-        public double JointCapacityScale { get; init; } = 80.0;
+        public double JointCapacityScale { get; init; } = 160.0;
 
-        /// <summary>Floor for AQ normalization when computing joint capacity.</summary>
+        /// <summary>
+        /// Purpose: Minimum assembly-quality factor when computing joint capacity (avg parent/child AQ / AQMax, clamped).
+        /// Raises the floor for poorly assembled joints so very low AQ does not collapse capacity toward zero.
+        /// Range: 0.05-0.3. Default 0.1 keeps weak assemblies fragile but not instant-fail; 0.2+ forgives low AQ more.
+        /// </summary>
         public double MinJointAqNorm { get; init; } = 0.1;
 
         /// <summary>
-        /// Per-hit joint damage scale for mining (aligned with swing damage transfer).
+        /// Purpose: How much joint damage each mining wall hit adds (after strike energy, intensity, and ore hardness).
+        /// Should stay aligned with mining swing damage transfer; lowering slows pick head loosening, raising speeds it up.
+        /// Applied as: strikeEnergy = perPartDamagePotential * (Strength/50) * MiningJointDamageScale.
+        /// Range: 0.001-0.01. Default 0.0024 matches MiningDamageScale; halving roughly doubles hits-to-detach.
         /// </summary>
         public double MiningJointDamageScale { get; init; } = 0.0024;
 
-        /// <summary>Per-hit joint damage scale for creature melee.</summary>
+        /// <summary>
+        /// Purpose: How much joint damage each creature melee hit adds (from weapon damage potential and strike intensity).
+        /// Controls weapon-on-target stress separately from mining; melee usually needs higher per-hit damage than mining.
+        /// Applied as: strikeEnergy = perPartDamagePotential * CombatJointDamageScale (combat mode).
+        /// Range: 0.01-0.15. Default 0.05 yields faster joint failure than mining on bone/flesh; above ~0.1 gets very harsh.
+        /// </summary>
         public double CombatJointDamageScale { get; init; } = 0.05;
 
         /// <summary>
