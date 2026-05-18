@@ -587,7 +587,7 @@ internal sealed class DungeonTileRenderer
                 var absZ = (long)System.Math.Round(_sessionController.ZSlice * size);
                 var hpFrac = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
 
-                DrawRockRevealBase(sb, r, depthLevel, absX, absY);
+                DrawRockRevealBase(sb, r, matId, sourceRockTex);
 
                 if (sourceRockTex is null)
                 {
@@ -649,9 +649,7 @@ internal sealed class DungeonTileRenderer
 
             case VoxelTileType.Floor:
             {
-                var tex = _dungeonTextures!.GetCorridorTile(depthLevel, absX, absY) ?? _floorTex;
-                if (tex is not null) sb.Draw(tex, r, Color.White);
-                else if (_px is not null) sb.Draw(_px, r, new Color(128, 0, 200));
+                DrawExcavatedRockTile(sb, map, x, y, r);
                 break;
             }
 
@@ -677,13 +675,28 @@ internal sealed class DungeonTileRenderer
         }
     }
 
-    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, int depthLevel, long absX, long absY)
+    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, DefinitionId matId, Texture2D? resolvedRockTex)
     {
-        var baseTex = _dungeonTextures?.GetCorridorTile(depthLevel, absX, absY) ?? _floorTex;
-        if (baseTex is not null)
-            sb.Draw(baseTex, r, Color.White);
+        var tex = resolvedRockTex
+            ?? _dungeonTextures?.GetMaterialTexture(matId)
+            ?? _dungeonTextures?.DefaultRockTexture
+            ?? _wallTex;
+        if (tex is not null)
+            sb.Draw(tex, r, Color.White);
         else if (_px is not null)
-            sb.Draw(_px, r, new Color(100, 180, 220));
+            sb.Draw(_px, r, new Color(80, 80, 80));
+    }
+
+    private void DrawExcavatedRockTile(SpriteBatch sb, DensityMap map, int x, int y, Rectangle r)
+    {
+        var matId = map.SampleMaterialId(x, y);
+        var tex = _dungeonTextures?.GetMaterialTexture(matId)
+            ?? _dungeonTextures?.DefaultRockTexture
+            ?? _wallTex;
+        if (tex is not null)
+            sb.Draw(tex, r, Color.White);
+        else if (_px is not null)
+            sb.Draw(_px, r, MaterialTileColor(map, x, y, new Color(80, 80, 80)));
     }
 
     private Texture2D GetOrBuildErodedRockTexture(

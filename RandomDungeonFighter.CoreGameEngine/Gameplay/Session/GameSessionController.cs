@@ -1332,7 +1332,8 @@ public sealed class GameSessionController
                         map.AtStructureId(x, y) = digState.GetStructureId(absX, absY, absZ);
 
                         var matId = digState.GetMaterialId(absX, absY, absZ);
-                        if (matId == default && tileType == VoxelTileType.Rock
+                        if (matId == default
+                            && (tileType == VoxelTileType.Rock || tileType == VoxelTileType.Floor)
                             && digState.MaterialProfile is { } resolveProfile)
                         {
                             matId = MaterialResolver.Resolve(resolveProfile, sphere, size, absX, absY, absZ);
@@ -2471,7 +2472,7 @@ public sealed class GameSessionController
 
         digState.SetDug(absX, absY, absZ);
         digState.ClearErosionState(absX, absY, absZ);
-        digState.RemoveMaterialId(absX, absY, absZ);
+        // Keep material id on dug voxels so renderers show excavated rock, not corridor floor.
         ApplyZSlice();
 
         var emittedOnBreak = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: true);
@@ -2582,7 +2583,6 @@ public sealed class GameSessionController
 
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
         digState.ClearErosionState(absX, absY, absZ);
-        digState.RemoveMaterialId(absX, absY, absZ);
         ApplySurfaceProjection(sphere);
 
         var emittedOnBreak = ConsumeEmittableRemovedVolume(key, removedVolumeRaw, flushRemainder: true);
