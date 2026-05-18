@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay.Player;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.RunEnd;
 using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
@@ -111,12 +112,11 @@ internal sealed class DungeonCombatPipeline
         CombatOutcomeProcessor = new CombatOutcomeProcessor(
             severanceService, equipService, criticalInjuryService, itemStorage);
 
-        var materialAggregation = new MaterialAggregationService();
-        var durabilityService = new DurabilityService(materialAggregation);
+        var weaponImpactPipeline = ItemSystemFacadeFactory.CreateWeaponImpactPipeline(definitionStore);
         CombatService = new CombatService(
             damagePipelineService,
             CombatOutcomeProcessor,
-            durabilityService: durabilityService,
+            weaponImpactPipeline: weaponImpactPipeline,
             defs: definitionStore,
             itemStorage: itemStorage);
 

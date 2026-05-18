@@ -7,20 +7,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
         EntityId AttackerCharacterId,
         EntityId ItemId,
 
-        // Lifeforce snapshot (host-authoritative in PvP)
         double LifeforceCurrent,
         double LifeforceMax,
         double LifeforceRegenPerSecond,
 
-        // Player-chosen strike intensity (0..1)
         double StrikeIntensity,
-
-        // Target hardness multiplier (flesh low, armor high)
         double TargetHardnessMultiplier,
 
-        // Deterministic contact selection roll (provided by caller)
         int ContactSelectionRoll,
-        bool IsHeavyStrike);
+        bool IsHeavyStrike,
+
+        /// <summary>When set, stress applies to this part's incoming MAJOR joint (skips contact roll).</summary>
+        EntityId? ContactPartId = null,
+
+        /// <summary>Wielder strength for mining strike-energy scaling.</summary>
+        double WielderStrength = 50.0,
+
+        WeaponImpactMode ImpactMode = WeaponImpactMode.Mining);
 
     public sealed record ImpactResolution(
         EntityId ContactPartId,

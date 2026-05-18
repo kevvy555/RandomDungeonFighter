@@ -12,13 +12,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Simulation;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
-using RandomDungeonFighter.CoreGameEngine.Services.Characters;
-using RandomDungeonFighter.CoreGameEngine.Services.Mining;
-using RandomDungeonFighter.CoreGameEngine.Services.World;
-using RandomDungeonFighter.CoreGameEngine.Services.Time;
-using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
-using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Snapshots;
+using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 {
@@ -30,7 +25,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
         private readonly IMagicCollapseService _magicTick;
         private readonly IEffectsEngine _effects;
         private readonly IItemSerializer _serializer;
-        private readonly ICombatResolutionService _combat;
         private readonly IDurabilityService _durability;
         private readonly IStaminaService _stamina;
 
@@ -41,7 +35,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             IMagicCollapseService magicTick,
             IEffectsEngine effects,
             IItemSerializer serializer,
-            ICombatResolutionService combat,
             IDurabilityService durability,
             IStaminaService stamina)
         {
@@ -51,7 +44,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
             _magicTick = magicTick;
             _effects = effects;
             _serializer = serializer;
-            _combat = combat;
             _durability = durability;
             _stamina = stamina;
         }
@@ -76,12 +68,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Facade
 
         public StressApplyResult ApplyImpact(ItemInstance item, ImpactRequest request, IDefinitionStore defs, IValidationService validation, ValidationContext ctx)
             => _stress.ApplyImpact(item, request, defs, validation, ctx);
-
-        public AttackResult ResolveAttack(AttackContext ctx, IDefinitionStore defs, IValidationService validation)
-            => _combat.ResolveAttack(ctx, defs, validation);
-
-        public UniversalAttackResult ResolveUniversalAttack(UniversalAttackContext ctx, IDefinitionStore defs)
-            => _combat.ResolveUniversalAttack(ctx, defs);
 
         public DurabilityWearResult ApplyDurabilityWear(ItemInstance item, DurabilityWearRequest request, IDefinitionStore defs)
             => _durability.ApplyWear(item, request, defs);

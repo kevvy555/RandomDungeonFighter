@@ -35,5 +35,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
         // ── Armour Coverage (Phase 6) ────────────────────────────────
         public List<ArmourPartCoverageDto>? ArmourCoverage { get; set; }
+
+        /// <summary>Per-joint accumulated impact damage (weapon stress state).</summary>
+        public List<ConnectionStressDto>? ConnectionStress { get; set; }
     }
 }

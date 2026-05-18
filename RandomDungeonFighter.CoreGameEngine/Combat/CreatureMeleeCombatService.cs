@@ -646,7 +646,8 @@ public sealed class CreatureMeleeCombatService
             source,
             speciesDef,
             (EntityId?)scaledAttack.WeaponId,
-            (EntityId?)scaledAttack.ContactPartId);
+            (EntityId?)scaledAttack.ContactPartId,
+            weaponWielder: attacker);
     }
 
     private SpeciesDefinition? ResolveDefenderSpecies(CreatureEntity defender)

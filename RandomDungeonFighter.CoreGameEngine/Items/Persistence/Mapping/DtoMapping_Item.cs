@@ -40,6 +40,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 IsWearable = item.IsWearable,
                 EquipMode = item.EquipMode.ToString(),
                 IsScrap = item.IsScrap,
+                ConnectionStress = item.StressState.ConnectionStress.Count > 0
+                    ? item.StressState.ConnectionStress
+                        .OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Select(kv => new ConnectionStressDto
+                        {
+                            JointKey = kv.Key,
+                            AccumulatedDamage = kv.Value
+                        })
+                        .ToList()
+                    : null,
                 ArmourCoverage = item.ArmourCoverage is { Count: > 0 }
                     ? item.ArmourCoverage.Select(ac => new ArmourPartCoverageDto
                     {
@@ -145,6 +155,15 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             if (!string.IsNullOrWhiteSpace(dto.EquipMode)
                 && Enum.TryParse<EquipMode>(dto.EquipMode, ignoreCase: true, out var equipMode))
                 item.EquipMode = equipMode;
+
+            if (dto.ConnectionStress is { Count: > 0 })
+            {
+                foreach (var cs in dto.ConnectionStress)
+                {
+                    if (!string.IsNullOrWhiteSpace(cs.JointKey))
+                        item.StressState.ConnectionStress[cs.JointKey] = cs.AccumulatedDamage;
+                }
+            }
 
             if (dto.ArmourCoverage is { Count: > 0 })
             {

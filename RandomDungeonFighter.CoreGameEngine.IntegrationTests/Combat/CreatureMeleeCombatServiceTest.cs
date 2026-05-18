@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Facade;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
@@ -629,7 +630,6 @@ public sealed class CreatureMeleeCombatServiceTest
         var severance = new SeveranceService(equip);
         var outcomeProcessor = new CombatOutcomeProcessor(severance, equip, critical, storage);
         var materials = new MaterialAggregationService();
-        var durability = new DurabilityService(materials);
         var damageReportPool = new DamageReportPool();
         var hitLocation = new HitLocationService();
         var wound = new WoundService();
@@ -641,8 +641,9 @@ public sealed class CreatureMeleeCombatServiceTest
         var attackBuilder = new CombatAttackBuilder(new CombatContactPartSelector(), new DerivedStatsService(materials));
         var pipeline = new DamagePipelineService(
             hitLocation, wound, injuryEffect, injuryDefs, critical, speciesDefService, damageReportPool, storage);
+        var weaponImpact = ItemSystemFacadeFactory.CreateWeaponImpactPipeline(defs);
         var combat = new CombatService(pipeline, outcomeProcessor,
-            durabilityService: durability, defs: defs, itemStorage: storage);
+            weaponImpactPipeline: weaponImpact, defs: defs, itemStorage: storage);
         var monsterService = new MonsterService(
             speciesStore,
             defs,

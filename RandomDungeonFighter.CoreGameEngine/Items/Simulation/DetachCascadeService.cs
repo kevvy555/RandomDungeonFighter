@@ -9,26 +9,26 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Validation;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
 {
     /// <summary>
-    /// After an initial detachment, re-evaluates remaining joints.
-    /// If removing parts changed tolerances such that accumulated stress now exceeds tolerance,
-    /// further detachments cascade. Bounded by <see cref="HardLimitsDef.MaxDetachCascadeIterations"/>.
+    /// After an initial detachment, re-evaluates remaining joints whose accumulated damage exceeds capacity.
     /// </summary>
     public sealed class DetachCascadeService : IDetachCascadeService
     {
-        private readonly IMaterialAggregationService _materials;
+        private readonly JointCapacityCalculator _jointCapacity;
         private readonly IDetachmentService _detach;
         private readonly IValidationService _validation;
 
         public DetachCascadeService(
             IMaterialAggregationService materials,
             IDetachmentService detach,
-            IValidationService validation)
+            IValidationService validation,
+            CombatTuning? tuning = null)
         {
-            _materials = materials;
+            _jointCapacity = new JointCapacityCalculator(materials, tuning);
             _detach = detach;
             _validation = validation;
         }
@@ -60,8 +60,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
                 allDetachedRoots.AddRange(result.DetachedRootParts);
                 allEvents.AddRange(result.Events);
 
-                // Clean up stress entries for removed connections
-                CleanupStressForMissingConnections(item);
+                StructuralStressService.CleanupStressForMissingConnections(item);
             }
 
             if (allDetachedRoots.Count > 0)
@@ -76,9 +75,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
             return new DetachCascadeResult(item, allDetachedRoots, allEvents);
         }
 
-        /// <summary>
-        /// Checks all remaining joints: if accumulated stress > recomputed tolerance, the child side fails.
-        /// </summary>
         private List<EntityId> FindOverstressedJoints(ItemInstance item, IDefinitionStore defs)
         {
             var failedChildren = new List<EntityId>();
@@ -88,53 +84,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Simulation
                 if (conn.AnchorKind != AnchorKind.Major)
                     continue;
 
-                var key = ConnectionKey.Of(conn);
-                if (!item.StressState.ConnectionStress.TryGetValue(key, out var stress))
-                    continue;
-
-                if (stress <= 0.0)
-                    continue;
-
-                var tolerance = ComputeJointTolerance(item, conn, defs);
-                if (stress > tolerance)
-                {
+                var capacity = _jointCapacity.ComputeCapacity(item, conn, defs);
+                if (_jointCapacity.IsJointOverCapacity(item, conn, defs, capacity))
                     failedChildren.Add(conn.ChildPartId);
-                }
             }
 
             return failedChildren;
-        }
-
-        private double ComputeJointTolerance(ItemInstance item, ConnectionInstance joint, IDefinitionStore defs)
-        {
-            if (!item.Parts.TryGetValue(joint.ParentPartId, out var parent) ||
-                !item.Parts.TryGetValue(joint.ChildPartId, out var child))
-            {
-                return 0.0;
-            }
-
-            var pEff = _materials.AggregateForPart(parent, null, defs).Effective;
-            var cEff = _materials.AggregateForPart(child, null, defs).Effective;
-
-            var pGeo = Math.Max(0.05, Math.Abs(parent.Transform.ScaleX * parent.Transform.ScaleY));
-            var cGeo = Math.Max(0.05, Math.Abs(child.Transform.ScaleX * child.Transform.ScaleY));
-
-            var strength = (pEff.StructuralStrength + cEff.StructuralStrength) * 0.5;
-            var geo = (pGeo + cGeo) * 0.5;
-            var baseMul = 10.0;
-
-            var tol = Math.Max(1e-6, strength * geo * baseMul);
-            tol = Math.Min(tol, defs.Limits.MaxStress);
-            return tol;
-        }
-
-        private static void CleanupStressForMissingConnections(ItemInstance item)
-        {
-            var existing = item.Connections.Select(ConnectionKey.Of).ToHashSet(StringComparer.Ordinal);
-            var keys = item.StressState.ConnectionStress.Keys.ToList();
-            foreach (var k in keys)
-                if (!existing.Contains(k))
-                    item.StressState.ConnectionStress.Remove(k);
         }
     }
 }

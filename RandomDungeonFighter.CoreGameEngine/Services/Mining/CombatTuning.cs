@@ -65,13 +65,32 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         /// </summary>
         public double InstabilityWearAmplification { get; init; } = 0.5;
 
-        // ── Stress / Breakage (7.3) ────────────────────────────────────
+        // ── Joint stress / detachment (7.3) ──────────────────────────────
+
+        /// <summary>
+        /// Scales joint capacity: capacity = this * AQnorm * bondStrength * geometry.
+        /// </summary>
+        public double JointCapacityScale { get; init; } = 80.0;
+
+        /// <summary>Floor for AQ normalization when computing joint capacity.</summary>
+        public double MinJointAqNorm { get; init; } = 0.1;
+
+        /// <summary>
+        /// Per-hit joint damage scale for mining (aligned with swing damage transfer).
+        /// </summary>
+        public double MiningJointDamageScale { get; init; } = 0.0024;
+
+        /// <summary>Per-hit joint damage scale for creature melee.</summary>
+        public double CombatJointDamageScale { get; init; } = 0.05;
 
         /// <summary>
         /// Base instability added per mining swing for magic-dependent weapons.
         /// Small value so collapse takes many swings.
         /// </summary>
         public double InstabilityPerSwing { get; init; } = 0.05;
+
+        /// <summary>Instability added per melee hit (strike intensity scaled in pipeline).</summary>
+        public double InstabilityPerMeleeHit { get; init; } = 0.05;
 
         /// <summary>
         /// Creates a <see cref="CombatTuning"/> instance with all default values from
