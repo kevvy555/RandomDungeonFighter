@@ -587,8 +587,7 @@ internal sealed class DungeonTileRenderer
                 var absZ = (long)System.Math.Round(_sessionController.ZSlice * size);
                 var hpFrac = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
 
-                var behindMatId = _sessionController.GetMaterialRevealedBehindRock(absX, absY, absZ);
-                DrawRockRevealBase(sb, r, behindMatId);
+                DrawMinedRevealBase(sb, r, matId);
 
                 if (sourceRockTex is null)
                 {
@@ -676,9 +675,10 @@ internal sealed class DungeonTileRenderer
         }
     }
 
-    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, DefinitionId behindMatId)
+    private void DrawMinedRevealBase(SpriteBatch sb, Rectangle r, DefinitionId matId)
     {
-        var tex = _dungeonTextures?.GetMaterialTexture(behindMatId, mined: false)
+        var tex = _dungeonTextures?.GetMaterialTexture(matId, mined: true)
+            ?? _dungeonTextures?.GetMaterialTexture(matId, mined: false)
             ?? _dungeonTextures?.DefaultRockTexture
             ?? _wallTex;
         if (tex is not null)
@@ -729,13 +729,18 @@ internal sealed class DungeonTileRenderer
         var composited = new Color[tileSizePx * tileSizePx];
         for (var i = 0; i < composited.Length; i++)
         {
+            if (alphaMask[i] == 0)
+            {
+                composited[i] = Color.Transparent;
+                continue;
+            }
+
             var tx = i % tileSizePx;
             var ty = i / tileSizePx;
             var sx = tx * sourceRockTexture.Width / tileSizePx;
             var sy = ty * sourceRockTexture.Height / tileSizePx;
             var src = sourcePixels[sy * sourceRockTexture.Width + sx];
-            var alpha = (byte)(src.A * alphaMask[i] / 255);
-            composited[i] = new Color(src.R, src.G, src.B, alpha);
+            composited[i] = new Color(src.R, src.G, src.B, (byte)255);
         }
 
         var tex = new Texture2D(device, tileSizePx, tileSizePx);
