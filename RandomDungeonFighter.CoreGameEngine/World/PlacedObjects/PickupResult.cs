@@ -1,47 +1,47 @@
-using RandomDungeonFighter.CoreGameEngine.World.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World.Regions;
-using RandomDungeonFighter.CoreGameEngine.World.Collision;
-using RandomDungeonFighter.CoreGameEngine.World.Generation;
-using RandomDungeonFighter.CoreGameEngine.World.Entities;
-using RandomDungeonFighter.CoreGameEngine.World.ContentProviders;
-using RandomDungeonFighter.CoreGameEngine.World.Navigation;
-using RandomDungeonFighter.CoreGameEngine.World.Adapters;
 namespace RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 /// <summary>
-/// Reason a <see cref="PlacedPickupService.TryPickup"/> attempt failed.
+/// Reason a world item pickup attempt failed.
 /// </summary>
 public enum PickupFailReason
 {
     None,
     NoSpace,
     InvalidItem,
-    NotPickupable
+    NotPickupable,
+    NoCharacter
 }
 
 /// <summary>
-/// Result of a <see cref="PlacedPickupService.TryPickup"/> call.
+/// Result of a <see cref="Services.World.WorldItemPickupService"/> pickup call.
 /// </summary>
 public sealed class PickupResult
 {
     public static readonly PickupResult NoSpace =
-        new(false, PickupFailReason.NoSpace, "No space!");
+        new(false, PickupFailReason.NoSpace, "No space!", removeFromWorld: false);
 
     public static readonly PickupResult InvalidItem =
-        new(false, PickupFailReason.InvalidItem, "Cannot pick up.");
+        new(false, PickupFailReason.InvalidItem, "Cannot pick up.", removeFromWorld: false);
 
     public static readonly PickupResult NotPickupable =
-        new(false, PickupFailReason.NotPickupable, "Cannot pick that up.");
+        new(false, PickupFailReason.NotPickupable, "Cannot pick that up.", removeFromWorld: false);
 
-    private PickupResult(bool success, PickupFailReason failReason, string message)
+    private PickupResult(bool success, PickupFailReason failReason, string message, bool removeFromWorld)
     {
         Success = success;
         FailReason = failReason;
         Message = message;
+        RemoveFromWorld = removeFromWorld;
     }
 
     public static PickupResult Succeeded(string itemName) =>
-        new(true, PickupFailReason.None, $"Picked up {itemName}!");
+        new(true, PickupFailReason.None, $"Picked up {itemName}!", removeFromWorld: true);
+
+    public static PickupResult SucceededWithMessage(string message) =>
+        new(true, PickupFailReason.None, message, removeFromWorld: true);
+
+    public static PickupResult SalvageWithoutCharacter() =>
+        new(true, PickupFailReason.NoCharacter, "Picked up broken part!", removeFromWorld: true);
 
     /// <summary>Whether the pickup succeeded.</summary>
     public bool Success { get; }
@@ -51,4 +51,7 @@ public sealed class PickupResult
 
     /// <summary>Player-facing message to display as floating text.</summary>
     public string Message { get; }
+
+    /// <summary>Whether the caller should remove the world target after showing feedback.</summary>
+    public bool RemoveFromWorld { get; }
 }

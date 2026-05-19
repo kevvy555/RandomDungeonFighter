@@ -22,6 +22,8 @@ using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
@@ -152,7 +154,8 @@ public sealed partial class DungeonGameScene
             getDebugZOffset: () => _rendering.DebugZOffset,
             syncWorld: SyncWorld,
             tryLoadTexture: TryLoadTexture,
-            getPickedUpLimbs: () => _interaction.PickupHandler?.PickedUpLimbs ?? Array.Empty<DroppedLimb>(),
+            getPickedUpLimbs: () => HeldBodyPartDisplayMapper.ToDroppedLimbs(
+                _characterService.GetHeldBodyPartsForCurrentCharacter()),
             getWornInventoryItems: _inventoryController.GetWornInventoryItems,
             dropInventoryItem: _inventoryController.DropInventoryItemAsync,
             dropInventoryMaterial: _inventoryController.DropInventoryMaterialAsync,
@@ -402,8 +405,10 @@ public sealed partial class DungeonGameScene
             getDoorTex: () => _doorTex);
         _interaction.DoorHandler = _doorHandler;
 
+        var worldItemPickup = new WorldItemPickupService(_characterService);
+        var pickupCoordinator = new WorldPickupCoordinator();
         _pickupHandler ??= new ItemPickupHandler(
-            _sessionController, _characterService, _definitionStore,
+            _sessionController, _characterService, worldItemPickup, pickupCoordinator, _definitionStore,
             _monsterService, _floatingTextMgr,
             _drops.DroppedParts, _drops.DroppedLimbs, _drops.DroppedWeaponTextures,
             _drops.WorldDropService,

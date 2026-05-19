@@ -1,0 +1,39 @@
+# Item Pickup Refactor
+
+Implementation tracking for the [Item Pickup System Deep Dive](../Analysis/Item%20Pickup%20System%20Deep%20Dive/README.md).
+
+## Phase 1 — Core DD-12 policy (complete)
+
+- Added [`WorldItemPickupService`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/WorldItemPickupService.cs) as the single DD-12 authority (container, then hand, then no space).
+- Extended [`PickupResult`](../../../RandomDungeonFighter.CoreGameEngine/World/PlacedObjects/PickupResult.cs) with `RemoveFromWorld` and additional factory methods.
+- Removed unused [`PlacedPickupService`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/PlacedPickupService.cs) (replaced, not kept as legacy).
+- [`ItemPickupHandler`](../../../RandomDungeonFighter.GraphicsEngine/Services/Handlers/ItemPickupHandler.cs) delegates item-like pickup to Core.
+- Tests: [`WorldItemPickupServiceTest`](../../../RandomDungeonFighter.CoreGameEngine.IntegrationTests/Services/World/WorldItemPickupServiceTest.cs).
+
+## Phase 2 — Limbs and pickup targets (complete)
+
+- Runtime [`HeldBodyPart`](../../../RandomDungeonFighter.CoreGameEngine/Physical/HeldBodyPart.cs) list on [`CreatureEntity`](../../../RandomDungeonFighter.CoreGameEngine/Physical/CreatureEntity.cs).
+- [`CharacterService`](../../../RandomDungeonFighter.CoreGameEngine/Services/Characters/CharacterService.cs): `GetHeldBodyPartsForCurrentCharacter`, `TryDropHeldBodyPartAt`.
+- Removed handler-private `_pickedUpLimbs`; UI reads via [`HeldBodyPartDisplayMapper`](../../../RandomDungeonFighter.GraphicsEngine/Services/HeldBodyPartDisplayMapper.cs).
+- Core pickup targets under [`Services/World/Pickup/`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/) and [`WorldPickupCoordinator`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/WorldPickupCoordinator.cs).
+- Tests: [`HeldBodyPartPickupTest`](../../../RandomDungeonFighter.CoreGameEngine.IntegrationTests/Services/World/HeldBodyPartPickupTest.cs).
+
+### Deferred
+
+- Persist `HeldBodyPart` in `CharacterDto` (follow-up).
+- Converge all scene drop lists into Core-only stores (follow-up).
+
+## Phase 3 — Rendering split (complete)
+
+- [`FloorDropRenderer`](../../../RandomDungeonFighter.GraphicsEngine/Services/Rendering/FloorDropRenderer.cs) owns floor draw paths and texture caches.
+- [`ItemPickupHandler`](../../../RandomDungeonFighter.GraphicsEngine/Services/Handlers/ItemPickupHandler.cs) forwards draw calls; pickup logic remains in the handler.
+- Tests: [`FloorDropRendererTest`](../../../RandomDungeonFighter.GraphicsEngine.Tests/Services/Rendering/FloorDropRendererTest.cs).
+
+## Review
+
+- [ImplementationReview](./ImplementationReview.md)
+
+## Behavior notes
+
+- `TryPickupPlacedObject` now returns `false` when acquisition fails (fixes prior always-`true` no-space case).
+- Salvage parts without a current character still remove from the world with the "Picked up broken part!" message.

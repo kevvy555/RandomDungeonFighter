@@ -552,6 +552,28 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         return released;
     }
 
+    // ── Picked-up severed body parts (runtime; persistence deferred) ──
+    private readonly List<HeldBodyPart> _heldBodyParts = new();
+
+    /// <summary>Severed body parts carried by this creature (not in normal item inventory).</summary>
+    public IReadOnlyList<HeldBodyPart> HeldBodyParts => _heldBodyParts;
+
+    public void AddHeldBodyPart(HeldBodyPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        _heldBodyParts.Add(part);
+    }
+
+    public bool RemoveHeldBodyPartAt(int index)
+    {
+        if (index < 0 || index >= _heldBodyParts.Count)
+            return false;
+        _heldBodyParts.RemoveAt(index);
+        return true;
+    }
+
+    public void ClearHeldBodyParts() => _heldBodyParts.Clear();
+
     // ── Resource Chunk Storage (physical resource model) ────────────
     private readonly Dictionary<EntityId, ResourceChunkEntity> _resourceChunks = new();
 

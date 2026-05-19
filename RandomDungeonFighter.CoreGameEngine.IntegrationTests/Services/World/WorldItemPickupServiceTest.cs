@@ -1,0 +1,218 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.Mining;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Services.World;
+
+[TestFixture]
+public sealed class WorldItemPickupServiceTest
+{
+    private sealed class InMemoryCharacterStore : ICharacterStore
+    {
+        private CharactersDocument _doc = new();
+
+        public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(_doc);
+
+        public Task SaveAsync(CharactersDocument doc, CancellationToken cancellationToken = default)
+        {
+            _doc = doc;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static (CharacterService CharacterService, WorldItemPickupService Pickup) CreateServices()
+    {
+        var store = new InMemoryCharacterStore();
+        var itemStorage = new ItemStorageService();
+        var characterService = new CharacterService(store, itemStorage);
+        var pickup = new WorldItemPickupService(characterService);
+        return (characterService, pickup);
+    }
+
+    private static Character CreateCharacterWithHands(int handCount = 1)
+    {
+        var character = new Character
+        {
+            Id = EntityId.New(),
+            Name = "Test",
+            Kind = CharacterKind.Player
+        };
+
+        var hands = new BodyPartComponent[handCount];
+        for (var i = 0; i < handCount; i++)
+        {
+            hands[i] = new BodyPartComponent(
+                EntityId.New(),
+                new DefinitionId("mat_flesh"),
+                BodyPartType.Hand,
+                0.1, 0.1, 0.1);
+        }
+
+        character.SetBodyParts(hands);
+        return character;
+    }
+
+    private static ItemInstance CreateSimpleItem(string name = "Test Item")
+    {
+        var rootId = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("test"), EntityId.New(), rootId)
+        {
+            Name = name,
+            LifecycleState = ItemLifecycleState.Finalized
+        };
+        item.Parts[rootId] = new ItemPartComponent(
+            rootId,
+            new DefinitionId("part_test"),
+            new DefinitionId("mat_iron"),
+            mq: 50,
+            aq: 50,
+            Transform3D.Identity,
+            new DurabilityState(1.0),
+            new InstabilityState(0),
+            0.1, 0.1, 0.1);
+        return item;
+    }
+
+    private static ItemInstance CreateContainerItem(ItemStorageService storage)
+    {
+        var rootId = EntityId.New();
+        var bag = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("test"), EntityId.New(), rootId)
+        {
+            Name = "Bag",
+            LifecycleState = ItemLifecycleState.Finalized
+        };
+        var part = new ItemPartComponent(
+            rootId,
+            new DefinitionId("part_bag"),
+            new DefinitionId("mat_cloth"),
+            mq: 50,
+            aq: 50,
+            Transform3D.Identity,
+            new DurabilityState(1.0),
+            new InstabilityState(0),
+            0.2, 0.2, 0.2)
+        {
+            Compartment = new Compartment { MaxVolume = 100, MaxWeight = 100 }
+        };
+        bag.Parts[rootId] = part;
+        storage.StoreItem(bag);
+        return bag;
+    }
+
+    [Test]
+    public void TryAcquireItem_StoresInContainer_WhenContainerHeld()
+    {
+        var (characterService, pickup) = CreateServices();
+        var character = CreateCharacterWithHands();
+        var bag = CreateContainerItem(characterService.ItemStorage);
+        character.BodyParts.First().HeldItemId = bag.ItemId;
+        character.AddOwnedItem(bag.ItemId);
+        characterService.SetCurrentCharacterLocal(character);
+
+        var item = CreateSimpleItem();
+        var result = pickup.TryAcquireItem(character, item);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(character.OwnsItem(item.ItemId), Is.True);
+        Assert.That(bag.Parts[bag.RootPartId].Compartment!.Contents, Does.Contain(item.ItemId));
+    }
+
+    [Test]
+    public void TryAcquireItem_PlacesInHand_WhenNoContainer()
+    {
+        var (characterService, pickup) = CreateServices();
+        var character = CreateCharacterWithHands();
+        characterService.SetCurrentCharacterLocal(character);
+
+        var item = CreateSimpleItem();
+        var result = pickup.TryAcquireItem(character, item);
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(character.MainHandItemId, Is.EqualTo(item.ItemId));
+    }
+
+    [Test]
+    public void TryAcquireItem_ReturnsNoSpace_WhenNoHandsAndNoContainer()
+    {
+        var (characterService, pickup) = CreateServices();
+        var character = new Character
+        {
+            Id = EntityId.New(),
+            Name = "Test",
+            Kind = CharacterKind.Player
+        };
+        character.SetBodyParts(Array.Empty<BodyPartComponent>());
+        characterService.SetCurrentCharacterLocal(character);
+
+        var item = CreateSimpleItem("New");
+        var result = pickup.TryAcquireItem(character, item);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.FailReason, Is.EqualTo(PickupFailReason.NoSpace));
+    }
+
+    [Test]
+    public void TryPickupSalvagePart_WithoutCharacter_ReturnsBrokenPartMessage()
+    {
+        var (_, pickup) = CreateServices();
+        var part = CreateSimpleItem().Parts.Values.First();
+
+        var result = pickup.TryPickupSalvagePart(null, part, new PickupTestDefinitionStore());
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Message, Is.EqualTo("Picked up broken part!"));
+        Assert.That(result.RemoveFromWorld, Is.True);
+    }
+
+    [Test]
+    public void TryPickupPlacedItem_MissingStorage_ReturnsInvalidItem()
+    {
+        var (characterService, pickup) = CreateServices();
+        var character = CreateCharacterWithHands();
+        characterService.SetCurrentCharacterLocal(character);
+
+        var result = pickup.TryPickupPlacedItem(character, null, "Mystery");
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.FailReason, Is.EqualTo(PickupFailReason.InvalidItem));
+    }
+
+}
+
+file sealed class PickupTestDefinitionStore : IDefinitionStore
+{
+    public DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public HardLimitsDef Limits => throw new NotImplementedException();
+    public MaterialDef GetMaterial(DefinitionId id) => throw new NotImplementedException();
+    public PartDef GetPart(DefinitionId id) => throw new NotImplementedException();
+    public EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetMaterial(DefinitionId id, out MaterialDef material) { material = default!; return false; }
+    public bool TryGetPart(DefinitionId id, out PartDef part) { part = default!; return false; }
+    public bool TryGetEffect(DefinitionId id, out EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
+    public IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
+    public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessingRecipeDef>();
+    public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new NotImplementedException();
+    public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessType>();
+}

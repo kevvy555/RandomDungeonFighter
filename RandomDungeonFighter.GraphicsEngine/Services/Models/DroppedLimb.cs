@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework.Graphics;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.GraphicsEngine.Services.Models;
@@ -9,6 +10,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Services.Models;
 /// </summary>
 public sealed class DroppedLimb
 {
+    /// <summary>Links to <see cref="Physical.HeldBodyPart.ObjectId"/> when shown from character inventory.</summary>
+    public EntityId? SourceObjectId;
+
     public BodyPartType PartType;
     public double Mass;
     public float WorldX;

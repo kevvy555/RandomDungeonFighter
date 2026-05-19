@@ -131,21 +131,20 @@ internal sealed class DungeonInventoryController
 
     internal Task<bool> DropInventoryBodyPartAsync(DroppedLimb limb)
     {
-        var pickupHandler = _getPickupHandler();
-        if (pickupHandler is null)
+        if (limb.SourceObjectId is not { } sourceId)
             return Task.FromResult(false);
 
-        var picked = pickupHandler.PickedUpLimbs;
-        for (var i = 0; i < picked.Count; i++)
-        {
-            var candidate = picked[i];
-            if (!ReferenceEquals(candidate, limb) &&
-                (candidate.PartType != limb.PartType || Math.Abs(candidate.Mass - limb.Mass) > 0.0001))
-            {
-                continue;
-            }
+        var dropService = _drops.WorldDropService;
+        if (dropService is null)
+            return Task.FromResult(false);
 
-            var success = pickupHandler.DropPickedUpLimb(i, GetPlayerDropContext("player"));
+        var held = _characterService.GetHeldBodyPartsForCurrentCharacter();
+        for (var i = 0; i < held.Count; i++)
+        {
+            if (held[i].ObjectId != sourceId)
+                continue;
+
+            var success = _characterService.TryDropHeldBodyPartAt(i, dropService, GetPlayerDropContext("player"));
             return Task.FromResult(success);
         }
 

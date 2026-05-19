@@ -123,6 +123,8 @@ internal sealed class DungeonRenderCoordinator
     internal SpaceRenderer? SpaceRenderer { get; set; }
     internal DungeonTileTextureManager? DungeonTextures { get; set; }
     internal ItemPickupHandler? PickupHandler { get; set; }
+
+    internal Services.Rendering.FloorDropRenderer? FloorDropRenderer => PickupHandler?.FloorRenderer;
     internal DoorInteractionHandler? DoorHandler { get; set; }
     internal MiningSwingHandler? MiningHandler { get; set; }
 

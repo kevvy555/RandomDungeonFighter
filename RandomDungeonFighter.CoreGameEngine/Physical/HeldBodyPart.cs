@@ -33,6 +33,9 @@ public sealed class HeldBodyPart : PhysicalBase, IHoldable
     /// </summary>
     public double SurfaceHardness { get; init; }
 
+    /// <summary>Mass in kg from world pickup (display and drop); not derived from dimensions.</summary>
+    public double PickupMassKg { get; init; }
+
     // ── IIdentifiable ─────────────────────────────────────────────────
     EntityId IIdentifiable.Id => ObjectId;
     string IIdentifiable.Name => DisplayName;

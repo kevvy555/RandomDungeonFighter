@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
@@ -226,6 +227,34 @@ public sealed class CharacterService
     /// merging with an existing compatible chunk if purity is within ±10%.
     /// Returns <c>false</c> if no current character is set.
     /// </summary>
+    /// <summary>
+    /// Severed body parts picked up from the world (runtime only; not persisted yet).
+    /// </summary>
+    public IReadOnlyList<HeldBodyPart> GetHeldBodyPartsForCurrentCharacter()
+    {
+        return _currentCharacter?.HeldBodyParts ?? Array.Empty<HeldBodyPart>();
+    }
+
+    /// <summary>
+    /// Drops a held body part back into the world via <see cref="WorldDropService"/>.
+    /// </summary>
+    public bool TryDropHeldBodyPartAt(int index, WorldDropService dropService, DropActorContext actorContext)
+    {
+        if (_currentCharacter is null || dropService is null)
+            return false;
+
+        if (index < 0 || index >= _currentCharacter.HeldBodyParts.Count)
+            return false;
+
+        var part = _currentCharacter.HeldBodyParts[index];
+        dropService.DropBodyPart(
+            part.PartType,
+            part.PickupMassKg > 0 ? part.PickupMassKg : part.Mass,
+            new DefinitionId(string.IsNullOrWhiteSpace(part.SpeciesId) ? "unknown" : part.SpeciesId),
+            actorContext);
+        return _currentCharacter.RemoveHeldBodyPartAt(index);
+    }
+
     public bool AddResourceChunkToCurrentCharacter(ResourceChunkEntity chunk)
     {
         if (_currentCharacter == null)
