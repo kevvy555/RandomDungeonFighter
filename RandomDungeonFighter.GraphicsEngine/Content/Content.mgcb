@@ -1210,6 +1210,48 @@
 #begin Images/Dungeon/WorldMaterials/tile_sandstone.png
 /build:Images/Dungeon/WorldMaterials/tile_sandstone.png
 
+#begin Images/Dungeon/WorldMaterials/tile_basalt_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_basalt_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_clay_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_clay_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_dirt_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_dirt_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_granite_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_granite_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_gravel_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_gravel_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_limestone_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_limestone_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_obsidian_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_obsidian_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_coal_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_coal_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_copper_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_copper_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_gold_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_gold_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_iron_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_iron_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_ore_obsidian_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_ore_obsidian_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sand_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_sand_mined.png
+
+#begin Images/Dungeon/WorldMaterials/tile_sandstone_mined.png
+/build:Images/Dungeon/WorldMaterials/tile_sandstone_mined.png
+
 #begin Images/Dungeon/Items/Keys/Key1.png
 /build:Images/Dungeon/Items/Keys/Key1.png
 

@@ -179,14 +179,13 @@ internal sealed class DungeonTileTextureManager
 
         foreach (var (matId, texName) in materialMappings)
         {
-            var tex = tryLoadTexture($"Images/Dungeon/WorldMaterials/{texName}");
-            if (tex is not null)
-            {
-                _materialTextures[matId] = tex;
-            }
+            RegisterWorldMaterialTextures(
+                matId,
+                texName,
+                assetName => tryLoadTexture($"Images/Dungeon/WorldMaterials/{assetName}"));
         }
 
-        // Refined metals / structural parts — loaded from Items/Parts/Structural/
+        // Refined metals / structural parts — solid sprites only (no _mined variants).
         var refinedMappings = new Dictionary<string, string>
         {
             ["mat_iron"] = "Iron",
@@ -208,11 +207,27 @@ internal sealed class DungeonTileTextureManager
         foreach (var (matId, texName) in refinedMappings)
         {
             if (_materialTextures.ContainsKey(matId)) continue;
-            var tex = tryLoadTexture($"Images/Items/Parts/Structural/{texName}");
-            if (tex is not null)
-                _materialTextures[matId] = tex;
+            var solid = tryLoadTexture($"Images/Items/Parts/Structural/{texName}");
+            if (solid is not null)
+                _materialTextures[matId] = solid;
         }
     }
+
+    /// <summary>
+    /// Registers solid and optional <c>{assetBaseName}_mined</c> dungeon world-material textures.
+    /// </summary>
+    private void RegisterWorldMaterialTextures(string matId, string assetBaseName, Func<string, Texture2D?> tryLoad)
+    {
+        var solid = tryLoad(assetBaseName);
+        if (solid is not null)
+            _materialTextures[matId] = solid;
+
+        var mined = tryLoad($"{assetBaseName}_mined");
+        if (mined is not null)
+            _materialTextures[MinedTextureKey(matId)] = mined;
+    }
+
+    private static string MinedTextureKey(string materialId) => $"{materialId}_mined";
 
     /// <summary>
     /// Gets the corridor tile set index for a given dungeon depth level.
@@ -271,9 +286,20 @@ internal sealed class DungeonTileTextureManager
     /// Gets the world material texture for a given material DefinitionId.
     /// Returns null if no matching texture is found.
     /// </summary>
-    public Texture2D? GetMaterialTexture(DefinitionId materialId)
+    public Texture2D? GetMaterialTexture(DefinitionId materialId) =>
+        GetMaterialTexture(materialId, mined: false);
+
+    /// <summary>
+    /// Gets the solid or excavated (<c>tile_*_mined</c> world-material) texture.
+    /// Mined is only defined for dungeon world materials; other ids fall back to solid.
+    /// </summary>
+    public Texture2D? GetMaterialTexture(DefinitionId materialId, bool mined)
     {
         if (materialId == default) return null;
+        if (mined
+            && _materialTextures.TryGetValue(MinedTextureKey(materialId.Value), out var minedTex))
+            return minedTex;
+
         return _materialTextures.TryGetValue(materialId.Value, out var tex) ? tex : null;
     }
 

@@ -73,14 +73,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         /// Applied as: capacity = JointCapacityScale * AQnorm * bondStrength * geometry.
         /// Range: Roughly 40-200 for playtesting. Default 80 targets ~75-225 mining hits on iron ore (medium tool, mid AQ, steel+steel).
         /// </summary>
-        public double JointCapacityScale { get; init; } = 160.0;
+        public double JointCapacityScale { get; init; } = 320.0;
 
         /// <summary>
         /// Purpose: Minimum assembly-quality factor when computing joint capacity (avg parent/child AQ / AQMax, clamped).
         /// Raises the floor for poorly assembled joints so very low AQ does not collapse capacity toward zero.
         /// Range: 0.05-0.3. Default 0.1 keeps weak assemblies fragile but not instant-fail; 0.2+ forgives low AQ more.
         /// </summary>
-        public double MinJointAqNorm { get; init; } = 0.1;
+        public double MinJointAqNorm { get; init; } = 0.2;
 
         /// <summary>
         /// Purpose: How much joint damage each mining wall hit adds (after strike energy, intensity, and ore hardness).

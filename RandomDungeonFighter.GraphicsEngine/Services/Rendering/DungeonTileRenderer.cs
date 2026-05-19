@@ -580,14 +580,15 @@ internal sealed class DungeonTileRenderer
             case VoxelTileType.Rock:
             {
                 var matId = map.SampleMaterialId(x, y);
-                var tex = _dungeonTextures!.GetMaterialTexture(matId);
+                var tex = _dungeonTextures!.GetMaterialTexture(matId, mined: false);
                 var fallbackTex = _dungeonTextures.DefaultRockTexture ?? _wallTex;
                 var sourceRockTex = tex ?? fallbackTex;
 
                 var absZ = (long)System.Math.Round(_sessionController.ZSlice * size);
                 var hpFrac = _sessionController.GetVoxelHpFraction(absX, absY, absZ);
 
-                DrawRockRevealBase(sb, r, matId, sourceRockTex);
+                var behindMatId = _sessionController.GetMaterialRevealedBehindRock(absX, absY, absZ);
+                DrawRockRevealBase(sb, r, behindMatId);
 
                 if (sourceRockTex is null)
                 {
@@ -675,10 +676,9 @@ internal sealed class DungeonTileRenderer
         }
     }
 
-    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, DefinitionId matId, Texture2D? resolvedRockTex)
+    private void DrawRockRevealBase(SpriteBatch sb, Rectangle r, DefinitionId behindMatId)
     {
-        var tex = resolvedRockTex
-            ?? _dungeonTextures?.GetMaterialTexture(matId)
+        var tex = _dungeonTextures?.GetMaterialTexture(behindMatId, mined: false)
             ?? _dungeonTextures?.DefaultRockTexture
             ?? _wallTex;
         if (tex is not null)
@@ -690,7 +690,8 @@ internal sealed class DungeonTileRenderer
     private void DrawExcavatedRockTile(SpriteBatch sb, DensityMap map, int x, int y, Rectangle r)
     {
         var matId = map.SampleMaterialId(x, y);
-        var tex = _dungeonTextures?.GetMaterialTexture(matId)
+        var tex = _dungeonTextures?.GetMaterialTexture(matId, mined: true)
+            ?? _dungeonTextures?.GetMaterialTexture(matId, mined: false)
             ?? _dungeonTextures?.DefaultRockTexture
             ?? _wallTex;
         if (tex is not null)

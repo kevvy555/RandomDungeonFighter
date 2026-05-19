@@ -2385,6 +2385,21 @@ public sealed class GameSessionController
     }
 
     /// <summary>
+    /// Resolves the material of the solid rock voxel behind a face being mined at
+    /// <paramref name="absX"/>, <paramref name="absY"/>, <paramref name="absZ"/>.
+    /// Probes toward the sphere centre and along world Z before falling back to the current voxel.
+    /// </summary>
+    public DefinitionId GetMaterialRevealedBehindRock(long absX, long absY, long absZ)
+    {
+        var digState = CurrentDigState;
+        var sphere = FindSphereShape();
+        if (digState is null || sphere is null)
+            return default;
+
+        return RockRevealMaterialResolver.Resolve(digState, sphere, Session.Config.SegmentSizeTiles, absX, absY, absZ);
+    }
+
+    /// <summary>
     /// Digs a voxel at the specified tile position on the current Z slice.
     /// Returns a <see cref="MineVoxelResult"/> indicating success and the material
     /// that occupied the voxel (for inventory yield).
