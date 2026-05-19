@@ -4,27 +4,57 @@ using System.Linq;
 namespace RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 
 /// <summary>
-/// Runs pickup targets in the same priority order as dungeon right-click dispatch.
+/// Single entry point for world floor pickup. When <see cref="PickupTileContext.Filter"/> is set,
+/// dispatches to the matching target only (click-resolved). Otherwise walks targets in fallback order.
 /// </summary>
 public sealed class WorldPickupCoordinator
 {
-    private readonly IReadOnlyList<IWorldPickupTarget> _targets;
-    private readonly CorpseLootPickupTarget _corpse = new();
-    private readonly DroppedWeaponPickupTarget _weapon = new();
-    private readonly ResourceChunkPickupTarget _chunk = new();
-    private readonly PlacedItemPickupTarget _placed = new();
-
-    public WorldPickupCoordinator(IEnumerable<IWorldPickupTarget>? targets = null)
+    private static readonly PickupClickTargetKind[] DefaultFallbackOrder =
     {
-        _targets = targets is not null
-            ? targets.ToList()
-            : new List<IWorldPickupTarget> { _corpse, _weapon, _chunk, _placed };
+        PickupClickTargetKind.Corpse,
+        PickupClickTargetKind.DroppedPart,
+        PickupClickTargetKind.DroppedWeapon,
+        PickupClickTargetKind.ResourceChunk,
+        PickupClickTargetKind.PlacedBodyPart,
+        PickupClickTargetKind.SceneDroppedLimb,
+        PickupClickTargetKind.PlacedItem
+    };
+
+    private readonly IReadOnlyDictionary<PickupClickTargetKind, IWorldPickupTarget> _byKind;
+    private readonly IReadOnlyList<PickupClickTargetKind> _fallbackOrder;
+
+    public WorldPickupCoordinator(
+        IEnumerable<KeyValuePair<PickupClickTargetKind, IWorldPickupTarget>>? targetsByKind = null,
+        IEnumerable<PickupClickTargetKind>? fallbackOrder = null)
+    {
+        _byKind = targetsByKind?.ToDictionary(p => p.Key, p => p.Value)
+            ?? new Dictionary<PickupClickTargetKind, IWorldPickupTarget>
+            {
+                [PickupClickTargetKind.Corpse] = new CorpseLootPickupTarget(),
+                [PickupClickTargetKind.DroppedWeapon] = new DroppedWeaponPickupTarget(),
+                [PickupClickTargetKind.ResourceChunk] = new ResourceChunkPickupTarget(),
+                [PickupClickTargetKind.PlacedItem] = new PlacedItemPickupTarget()
+            };
+        _fallbackOrder = fallbackOrder is not null
+            ? fallbackOrder.ToList()
+            : DefaultFallbackOrder.ToList();
     }
 
     public WorldPickupAttempt TryPickupAt(PickupTileContext context)
     {
-        foreach (var target in _targets)
+        if (context.Filter is { } filter)
         {
+            if (!_byKind.TryGetValue(filter.Kind, out var target))
+                return WorldPickupAttempt.NotInRange;
+
+            return target.TryPickup(context);
+        }
+
+        foreach (var kind in _fallbackOrder)
+        {
+            if (!_byKind.TryGetValue(kind, out var target))
+                continue;
+
             var attempt = target.TryPickup(context);
             if (attempt.Handled)
                 return attempt;
@@ -32,12 +62,4 @@ public sealed class WorldPickupCoordinator
 
         return WorldPickupAttempt.NotInRange;
     }
-
-    public WorldPickupAttempt TryCorpseLoot(PickupTileContext context) => _corpse.TryPickup(context);
-
-    public WorldPickupAttempt TryDroppedWeapon(PickupTileContext context) => _weapon.TryPickup(context);
-
-    public WorldPickupAttempt TryResourceChunk(PickupTileContext context) => _chunk.TryPickup(context);
-
-    public WorldPickupAttempt TryPlacedItem(PickupTileContext context) => _placed.TryPickup(context);
 }

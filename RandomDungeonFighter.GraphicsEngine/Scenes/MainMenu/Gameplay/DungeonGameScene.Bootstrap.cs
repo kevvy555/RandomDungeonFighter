@@ -406,9 +406,8 @@ public sealed partial class DungeonGameScene
         _interaction.DoorHandler = _doorHandler;
 
         var worldItemPickup = new WorldItemPickupService(_characterService);
-        var pickupCoordinator = new WorldPickupCoordinator();
         _pickupHandler ??= new ItemPickupHandler(
-            _sessionController, _characterService, worldItemPickup, pickupCoordinator, _definitionStore,
+            _sessionController, _characterService, worldItemPickup, pickupCoordinator: null, _definitionStore,
             _monsterService, _floatingTextMgr,
             _drops.DroppedParts, _drops.DroppedLimbs, _drops.DroppedWeaponTextures,
             _drops.WorldDropService,

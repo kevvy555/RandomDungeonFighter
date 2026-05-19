@@ -37,8 +37,11 @@ public sealed class CorpseLootPickupTarget : IWorldPickupTarget
             var character = context.Character;
             var messages = new List<string>();
 
-            if (corpse.CarriedKeyId.HasValue && character is not null)
+            if (corpse.CarriedKeyId.HasValue)
             {
+                if (character is null)
+                    return WorldPickupAttempt.Failed("No character!");
+
                 var item = context.CharacterService.ItemStorage.GetItem(corpse.CarriedKeyId.Value);
                 if (item is not null)
                 {
@@ -56,10 +59,13 @@ public sealed class CorpseLootPickupTarget : IWorldPickupTarget
 
             foreach (var chunk in chunksToLoot)
             {
-                context.CharacterService.AddResourceChunkToCurrentCharacter(chunk);
+                if (!context.CharacterService.AddResourceChunkToCurrentCharacter(chunk))
+                    return WorldPickupAttempt.Failed("No space!");
+
                 var chunkName = !string.IsNullOrEmpty(chunk.Name) ? chunk.Name : "Resource";
                 messages.Add($"{chunkName}: {chunk.Volume:0.###} m3, {chunk.Mass:0.###} kg");
             }
+
             corpse.ClearResourceChunks();
 
             if (messages.Count == 0)

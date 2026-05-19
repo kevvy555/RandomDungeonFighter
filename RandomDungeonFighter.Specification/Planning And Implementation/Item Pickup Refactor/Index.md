@@ -47,3 +47,5 @@ Right-click pickup uses **draw-aligned axis-aligned bounds**, not a generous til
 - Core primitive: [`LocalTileBounds`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/LocalTileBounds.cs), [`PickupTileBounds`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupTileBounds.cs).
 - Overlap policy: **topmost drawable** (reverse draw order: placed item > scene limb > placed body part > chunk > weapon > part > corpse), not family priority.
 - Execution: resolved target only, via [`PickupEntityFilter`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupEntityFilter.cs) on [`PickupTileContext`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupTileContext.cs).
+- Runtime entry: [`WorldPickupCoordinator.TryPickupAt`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/WorldPickupCoordinator.cs) (single call from [`ItemPickupHandler.TryPickupAtClick`](../../../RandomDungeonFighter.GraphicsEngine/Services/Handlers/ItemPickupHandler.cs)).
+- Dropped-weapon texture cleanup uses `WorldPickupAttempt.PickedItemId` from the same path that removes the world item.

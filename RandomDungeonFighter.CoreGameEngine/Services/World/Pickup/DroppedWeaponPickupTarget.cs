@@ -33,8 +33,9 @@ public sealed class DroppedWeaponPickupTarget : IWorldPickupTarget
             if (!result.Success)
                 return WorldPickupAttempt.Failed(result.Message);
 
+            var pickedItemId = drop.ItemId;
             monsters.RemoveDroppedItem(i);
-            return WorldPickupAttempt.Succeeded(result.Message);
+            return WorldPickupAttempt.Succeeded(result.Message, pickedItemId);
         }
 
         return WorldPickupAttempt.NotInRange;
