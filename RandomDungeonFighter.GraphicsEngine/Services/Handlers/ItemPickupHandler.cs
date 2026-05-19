@@ -58,6 +58,7 @@ internal sealed class ItemPickupHandler
     private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures;
     private readonly WorldDropService? _worldDropService;
     private readonly Func<float> _getTileSize;
+    private readonly Func<float> _getCreatureSpriteScale;
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
     private readonly FloorDropRenderer _floorDropRenderer;
@@ -77,6 +78,7 @@ internal sealed class ItemPickupHandler
         Dictionary<EntityId, Texture2D?> droppedWeaponTextures,
         WorldDropService? worldDropService,
         Func<float> getTileSize,
+        Func<float> getCreatureSpriteScale,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
         Func<DefinitionId, Texture2D?>? getMaterialTexture = null)
@@ -93,6 +95,7 @@ internal sealed class ItemPickupHandler
         _droppedWeaponTextures = droppedWeaponTextures;
         _worldDropService = worldDropService;
         _getTileSize = getTileSize;
+        _getCreatureSpriteScale = getCreatureSpriteScale;
         _getPx = getPx;
         _getFont = getFont;
         _floorDropRenderer = new FloorDropRenderer(
@@ -123,85 +126,88 @@ internal sealed class ItemPickupHandler
     public void DrawPlacedObjects(SpriteBatch sb, Vector2 origin, int depthLevel, int dungeonIndex, long segX, long segY, int segSize) =>
         _floorDropRenderer.DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize);
 
-    // â”€â”€ Pickup interaction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // -- Pickup interaction (click bounds + topmost draw order) -----------------
 
-    public bool TryPickupDroppedPart(Vector2 canvasClickPos)
+    /// <summary>
+    /// Picks up the topmost floor object whose drawable bounds contain <paramref name="localClickPos"/>.
+    /// </summary>
+    public bool TryPickupAtClick(Vector2 localClickPos)
     {
-        if (_droppedParts.Count == 0 || _definitionStore is null) return false;
+        var target = PickupClickResolver.Resolve(
+            localClickPos.X,
+            localClickPos.Y,
+            _sessionController,
+            _monsterService,
+            _definitionStore,
+            _droppedParts,
+            _droppedLimbs,
+            _getTileSize(),
+            _getCreatureSpriteScale());
 
-        var world = _sessionController.World;
-        var seg = world.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        const float pickupRadius = 1.2f;
+        if (target is null)
+            return false;
 
-        for (var i = _droppedParts.Count - 1; i >= 0; i--)
+        return target.Value.Kind switch
         {
-            var drop = _droppedParts[i];
-            var localX = (float)(drop.WorldX - seg.SegX * segSize);
-            var localY = (float)(drop.WorldY - seg.SegY * segSize);
-            var dx = canvasClickPos.X - localX;
-            var dy = canvasClickPos.Y - localY;
-            if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
-
-            var character = _characterService.GetCurrentCharacter();
-            var result = _worldItemPickup.TryPickupSalvagePart(character, drop.Part, _definitionStore);
-            if (!result.Success)
-            {
-                SpawnMsg(result.Message);
-                return false;
-            }
-
-            SpawnMsg(result.Message);
-            if (!result.RemoveFromWorld)
-                return false;
-
-            drop.Texture?.Dispose();
-            _droppedParts.RemoveAt(i);
-            return true;
-        }
-
-        return false;
+            PickupClickTargetKind.Corpse => ExecuteCorpsePickup(target.Value, localClickPos),
+            PickupClickTargetKind.DroppedPart => ExecuteDroppedPartPickup(target.Value.ListIndex, localClickPos),
+            PickupClickTargetKind.DroppedWeapon => ExecuteDroppedWeaponPickup(target.Value, localClickPos),
+            PickupClickTargetKind.ResourceChunk => ExecuteResourceChunkPickup(target.Value.ListIndex, localClickPos),
+            PickupClickTargetKind.PlacedBodyPart => ExecutePlacedBodyPartPickup(target.Value.ListIndex, localClickPos),
+            PickupClickTargetKind.SceneDroppedLimb => ExecuteSceneDroppedLimbPickup(target.Value.ListIndex, localClickPos),
+            PickupClickTargetKind.PlacedItem => ExecutePlacedItemPickup(target.Value.ListIndex, localClickPos),
+            _ => false
+        };
     }
 
-    public bool TryLootCorpse(Vector2 localClickPos)
+    private bool ExecuteDroppedPartPickup(int index, Vector2 localClickPos)
     {
-        if (!TryBuildPickupContext(localClickPos, out var ctx))
+        if (_definitionStore is null || index < 0 || index >= _droppedParts.Count)
+            return false;
+
+        if (!TryBuildPickupContext(localClickPos, PickupClickTargetKind.DroppedPart, index, out _))
+            return false;
+
+        var drop = _droppedParts[index];
+        var character = _characterService.GetCurrentCharacter();
+        var result = _worldItemPickup.TryPickupSalvagePart(character, drop.Part, _definitionStore);
+        if (!result.Success)
+        {
+            SpawnMsg(result.Message);
+            return false;
+        }
+
+        SpawnMsg(result.Message);
+        if (!result.RemoveFromWorld)
+            return false;
+
+        drop.Texture?.Dispose();
+        _droppedParts.RemoveAt(index);
+        return true;
+    }
+
+    private bool ExecuteCorpsePickup(PickupClickTarget target, Vector2 localClickPos)
+    {
+        if (!TryBuildPickupContext(localClickPos, target, out var ctx))
             return false;
 
         var attempt = _pickupCoordinator.TryCorpseLoot(ctx);
         return ApplyPickupAttempt(attempt, multiLine: true);
     }
 
-    public bool TryPickupDroppedWeapon(Vector2 localClickPos)
+    private bool ExecuteDroppedWeaponPickup(PickupClickTarget target, Vector2 localClickPos)
     {
-        if (_monsterService is null || _monsterService.DroppedItems.Count == 0)
+        if (_monsterService is null)
             return false;
 
-        EntityId? textureItemId = null;
-        if (TryBuildPickupContext(localClickPos, out var ctx))
-        {
-            const float pickupRadius = 1.5f;
-            foreach (var drop in _monsterService.DroppedItems)
-            {
-                if (!drop.IsActive) continue;
-                var localX = (float)(drop.X - ctx.SegX * ctx.SegSize);
-                var localY = (float)(drop.Y - ctx.SegY * ctx.SegSize);
-                if (ctx.IsWithinRadius(localX, localY, pickupRadius))
-                {
-                    textureItemId = drop.ItemId;
-                    break;
-                }
-            }
-        }
-
-        if (!TryBuildPickupContext(localClickPos, out ctx))
+        if (!TryBuildPickupContext(localClickPos, target, out var ctx))
             return false;
 
         var attempt = _pickupCoordinator.TryDroppedWeapon(ctx);
         if (!ApplyPickupAttempt(attempt))
             return false;
 
-        if (textureItemId is { } id && _droppedWeaponTextures.TryGetValue(id, out var tex))
+        if (target.EntityId is { } id && _droppedWeaponTextures.TryGetValue(id, out var tex))
         {
             tex?.Dispose();
             _droppedWeaponTextures.Remove(id);
@@ -210,96 +216,79 @@ internal sealed class ItemPickupHandler
         return true;
     }
 
-    public bool TryPickupFloorChunk(Vector2 localClickPos)
+    private bool ExecuteResourceChunkPickup(int index, Vector2 localClickPos)
     {
-        if (!TryBuildPickupContext(localClickPos, out var ctx))
+        if (!TryBuildPickupContext(localClickPos, PickupClickTargetKind.ResourceChunk, index, out var ctx))
             return false;
 
         var attempt = _pickupCoordinator.TryResourceChunk(ctx);
         return ApplyPickupAttempt(attempt);
     }
 
-    public bool TryPickupDroppedLimb(Vector2 localClickPos)
+    private bool ExecutePlacedBodyPartPickup(int index, Vector2 localClickPos)
     {
         var digState = _sessionController.CurrentDigState;
-        var world = _sessionController.World;
-        var seg = world.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        const float pickupRadius = 1.2f;
+        if (digState is null || index < 0 || index >= digState.PlacedObjects.Count)
+            return false;
 
-        if (digState is not null)
-        {
-            for (var i = digState.PlacedObjects.Count - 1; i >= 0; i--)
-            {
-                var limb = digState.PlacedObjects[i];
-                if (!limb.IsActive || !limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
-                    continue;
+        var limb = digState.PlacedObjects[index];
+        if (!limb.IsActive || !limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
+            return false;
 
-                var localX = (float)(limb.Position.X - seg.SegX * segSize);
-                var localY = (float)(limb.Position.Y - seg.SegY * segSize);
-                var dx = localClickPos.X - localX;
-                var dy = localClickPos.Y - localY;
-                if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
+        if (!TryBuildPickupContext(localClickPos, PickupClickTargetKind.PlacedBodyPart, index, out _))
+            return false;
 
-                var character = _characterService.GetCurrentCharacter();
-                if (character is null)
-                    return false;
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return false;
 
-                var held = WorldItemPickupService.FromPlacedBodyPart(limb);
-                var limbResult = _worldItemPickup.TryPickupHeldBodyPart(character, held);
-                SpawnMsg(limbResult.Message);
-                if (!limbResult.Success)
-                    return false;
+        var held = WorldItemPickupService.FromPlacedBodyPart(limb);
+        var limbResult = _worldItemPickup.TryPickupHeldBodyPart(character, held);
+        SpawnMsg(limbResult.Message);
+        if (!limbResult.Success)
+            return false;
 
-                digState.PlacedObjects.RemoveAt(i);
-                return true;
-            }
-        }
-
-        for (var i = _droppedLimbs.Count - 1; i >= 0; i--)
-        {
-            var limb = _droppedLimbs[i];
-            var localX = limb.WorldX - seg.SegX * segSize;
-            var localY = limb.WorldY - seg.SegY * segSize;
-            var dx = localClickPos.X - localX;
-            var dy = localClickPos.Y - localY;
-            if (dx * dx + dy * dy > pickupRadius * pickupRadius) continue;
-
-            var character = _characterService.GetCurrentCharacter();
-            if (character is null)
-                return false;
-
-            var held = new HeldBodyPart
-            {
-                ObjectId = EntityId.New(),
-                DisplayName = $"Severed {limb.PartType}",
-                SpeciesId = "unknown",
-                PrimaryMaterialId = new DefinitionId("unknown"),
-                PartType = limb.PartType,
-                PickupMassKg = limb.Mass,
-                Width = 0.1,
-                Height = 0.15,
-                Depth = 0.05
-            };
-            var limbResult = _worldItemPickup.TryPickupHeldBodyPart(character, held);
-            SpawnMsg(limbResult.Message);
-            if (!limbResult.Success)
-                return false;
-
-            _droppedLimbs.RemoveAt(i);
-            return true;
-        }
-
-        return false;
+        digState.PlacedObjects.RemoveAt(index);
+        return true;
     }
 
-    /// <summary>
-    /// Attempts to pick up a <see cref="PlacedObject"/> near the click position.
-    /// Delegates storage policy to <see cref="WorldItemPickupService"/> (DD-12).
-    /// </summary>
-    public bool TryPickupPlacedObject(Vector2 localClickPos)
+    private bool ExecuteSceneDroppedLimbPickup(int index, Vector2 localClickPos)
     {
-        if (!TryBuildPickupContext(localClickPos, out var ctx))
+        if (index < 0 || index >= _droppedLimbs.Count)
+            return false;
+
+        if (!TryBuildPickupContext(localClickPos, PickupClickTargetKind.SceneDroppedLimb, index, out _))
+            return false;
+
+        var limb = _droppedLimbs[index];
+        var character = _characterService.GetCurrentCharacter();
+        if (character is null)
+            return false;
+
+        var held = new HeldBodyPart
+        {
+            ObjectId = EntityId.New(),
+            DisplayName = $"Severed {limb.PartType}",
+            SpeciesId = "unknown",
+            PrimaryMaterialId = new DefinitionId("unknown"),
+            PartType = limb.PartType,
+            PickupMassKg = limb.Mass,
+            Width = 0.1,
+            Height = 0.15,
+            Depth = 0.05
+        };
+        var limbResult = _worldItemPickup.TryPickupHeldBodyPart(character, held);
+        SpawnMsg(limbResult.Message);
+        if (!limbResult.Success)
+            return false;
+
+        _droppedLimbs.RemoveAt(index);
+        return true;
+    }
+
+    private bool ExecutePlacedItemPickup(int index, Vector2 localClickPos)
+    {
+        if (!TryBuildPickupContext(localClickPos, PickupClickTargetKind.PlacedItem, index, out var ctx))
             return false;
 
         var attempt = _pickupCoordinator.TryPlacedItem(ctx);
@@ -317,34 +306,45 @@ internal sealed class ItemPickupHandler
 
     // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    private bool TryBuildPickupContext(Vector2 localClickPos, out PickupTileContext context)
+    private bool TryBuildPickupContext(
+        Vector2 localClickPos,
+        PickupClickTarget target,
+        out PickupTileContext context) =>
+        TryBuildPickupContext(localClickPos, target.Kind, target.ListIndex, out context, target);
+
+    private bool TryBuildPickupContext(
+        Vector2 localClickPos,
+        PickupClickTargetKind kind,
+        int listIndex,
+        out PickupTileContext context,
+        PickupClickTarget? fullTarget = null)
     {
         context = null!;
-        var digState = _sessionController.CurrentDigState;
-        var layout = digState?.DungeonLayout;
-        if (layout is null)
+        if (!PickupClickResolver.TryResolveDepth(_sessionController, out var depthLevel, out var dungeonIndex))
             return false;
 
         var world = _sessionController.World;
         var seg = world.Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = layout.ResolveLevelIndex(playerAbsZ);
-        if (depthLevel < 0)
-            return false;
 
         context = new PickupTileContext
         {
             LocalClickX = localClickPos.X,
             LocalClickY = localClickPos.Y,
             DepthLevel = depthLevel,
+            DungeonIndex = dungeonIndex,
             SegX = seg.SegX,
             SegY = seg.SegY,
             SegSize = segSize,
             CharacterService = _characterService,
             ItemPickup = _worldItemPickup,
             MonsterService = _monsterService,
-            DigState = digState
+            DigState = _sessionController.CurrentDigState,
+            TileSize = _getTileSize(),
+            CreatureSpriteScale = _getCreatureSpriteScale(),
+            Filter = fullTarget is not null
+                ? PickupEntityFilter.FromTarget(fullTarget.Value)
+                : PickupEntityFilter.FromTarget(new PickupClickTarget(kind, listIndex))
         };
         return true;
     }

@@ -37,3 +37,13 @@ Implementation tracking for the [Item Pickup System Deep Dive](../Analysis/Item%
 
 - `TryPickupPlacedObject` now returns `false` when acquisition fails (fixes prior always-`true` no-space case).
 - Salvage parts without a current character still remove from the world with the "Picked up broken part!" message.
+
+## Click-targeted pickup (post-refactor)
+
+Right-click pickup uses **draw-aligned axis-aligned bounds**, not a generous tile radius.
+
+- Entry: [`ItemPickupHandler.TryPickupAtClick`](../../../RandomDungeonFighter.GraphicsEngine/Services/Handlers/ItemPickupHandler.cs) via [`DungeonInteractionController`](../../../RandomDungeonFighter.GraphicsEngine/Services/Contollers/DungeonInteractionController.cs).
+- Hit test: [`PickupClickResolver`](../../../RandomDungeonFighter.GraphicsEngine/Services/Rendering/PickupClickResolver.cs) + [`FloorDropPickupBounds`](../../../RandomDungeonFighter.GraphicsEngine/Services/Rendering/FloorDropPickupBounds.cs) (mirrors [`FloorDropRenderer`](../../../RandomDungeonFighter.GraphicsEngine/Services/Rendering/FloorDropRenderer.cs)).
+- Core primitive: [`LocalTileBounds`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/LocalTileBounds.cs), [`PickupTileBounds`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupTileBounds.cs).
+- Overlap policy: **topmost drawable** (reverse draw order: placed item > scene limb > placed body part > chunk > weapon > part > corpse), not family priority.
+- Execution: resolved target only, via [`PickupEntityFilter`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupEntityFilter.cs) on [`PickupTileContext`](../../../RandomDungeonFighter.CoreGameEngine/Services/World/Pickup/PickupTileContext.cs).

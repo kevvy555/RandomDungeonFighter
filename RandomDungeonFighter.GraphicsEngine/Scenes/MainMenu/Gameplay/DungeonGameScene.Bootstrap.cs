@@ -413,6 +413,7 @@ public sealed partial class DungeonGameScene
             _drops.DroppedParts, _drops.DroppedLimbs, _drops.DroppedWeaponTextures,
             _drops.WorldDropService,
             getTileSize: () => _rendering.TileSize,
+            getCreatureSpriteScale: () => _creatureSpriteScale,
             getPx: () => _rendering.Px,
             getFont: () => _rendering.Font,
             getMaterialTexture: matId => _dungeonTextures?.GetMaterialTexture(matId));

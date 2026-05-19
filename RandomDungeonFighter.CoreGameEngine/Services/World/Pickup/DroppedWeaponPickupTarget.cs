@@ -2,25 +2,30 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 
 public sealed class DroppedWeaponPickupTarget : IWorldPickupTarget
 {
-    private const float PickupRadius = 1.5f;
-
     public WorldPickupAttempt TryPickup(PickupTileContext context)
     {
         var monsters = context.MonsterService;
         if (monsters is null || monsters.DroppedItems.Count == 0)
             return WorldPickupAttempt.NotInRange;
 
+        var filter = context.Filter;
         var items = monsters.DroppedItems;
         for (var i = items.Count - 1; i >= 0; i--)
         {
+            if (filter is not null && !filter.Matches(PickupClickTargetKind.DroppedWeapon, i))
+                continue;
+
             var drop = items[i];
             if (!drop.IsActive)
                 continue;
 
-            var localX = (float)(drop.X - context.SegX * context.SegSize);
-            var localY = (float)(drop.Y - context.SegY * context.SegSize);
-            if (!context.IsWithinRadius(localX, localY, PickupRadius))
-                continue;
+            if (filter is null)
+            {
+                var localX = (float)(drop.X - context.SegX * context.SegSize);
+                var localY = (float)(drop.Y - context.SegY * context.SegSize);
+                if (!context.Contains(PickupTileBounds.StandardDropAt(localX, localY)))
+                    continue;
+            }
 
             var character = context.Character;
             var item = monsters.ItemStorage?.GetItem(drop.ItemId);

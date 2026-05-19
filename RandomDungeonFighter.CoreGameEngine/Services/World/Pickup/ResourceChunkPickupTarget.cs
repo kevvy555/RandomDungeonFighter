@@ -2,8 +2,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 
 public sealed class ResourceChunkPickupTarget : IWorldPickupTarget
 {
-    private const float PickupRadius = 1.2f;
-
     public WorldPickupAttempt TryPickup(PickupTileContext context)
     {
         var digState = context.DigState;
@@ -11,9 +9,13 @@ public sealed class ResourceChunkPickupTarget : IWorldPickupTarget
         if (digState is null || digState.ResourceChunks.Count == 0 || layout is null)
             return WorldPickupAttempt.NotInRange;
 
+        var filter = context.Filter;
         var chunks = digState.ResourceChunks;
         for (var i = chunks.Count - 1; i >= 0; i--)
         {
+            if (filter is not null && !filter.Matches(PickupClickTargetKind.ResourceChunk, i))
+                continue;
+
             var chunk = chunks[i];
             if (!chunk.IsActive)
                 continue;
@@ -22,10 +24,13 @@ public sealed class ResourceChunkPickupTarget : IWorldPickupTarget
             if (chunkLevel != context.DepthLevel)
                 continue;
 
-            var localX = (float)(chunk.X - context.SegX * context.SegSize);
-            var localY = (float)(chunk.Y - context.SegY * context.SegSize);
-            if (!context.IsWithinRadius(localX, localY, PickupRadius))
-                continue;
+            if (filter is null)
+            {
+                var localX = (float)(chunk.X - context.SegX * context.SegSize);
+                var localY = (float)(chunk.Y - context.SegY * context.SegSize);
+                if (!context.Contains(PickupTileBounds.ForResourceChunk(localX, localY, chunk.Volume)))
+                    continue;
+            }
 
             if (!context.CharacterService.AddResourceChunkToCurrentCharacter(chunk))
                 return WorldPickupAttempt.Failed("No space!");

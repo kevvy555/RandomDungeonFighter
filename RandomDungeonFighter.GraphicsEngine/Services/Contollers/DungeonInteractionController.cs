@@ -189,18 +189,10 @@ internal sealed class DungeonInteractionController
     }
 
     /// <summary>
-    /// Attempts each pickup type in priority order, stopping at the first success.
+    /// Picks up the topmost floor object under the click (draw-order hit test).
     /// </summary>
-    private void TryPickupAtPosition(Vector2 clickPos)
-    {
-        if (PickupHandler is null) return;
-        if (PickupHandler.TryLootCorpse(clickPos)) return;
-        if (PickupHandler.TryPickupDroppedPart(clickPos)) return;
-        if (PickupHandler.TryPickupDroppedLimb(clickPos)) return;
-        if (PickupHandler.TryPickupDroppedWeapon(clickPos)) return;
-        if (PickupHandler.TryPickupFloorChunk(clickPos)) return;
-        PickupHandler.TryPickupPlacedObject(clickPos);
-    }
+    private void TryPickupAtPosition(Vector2 clickPos) =>
+        PickupHandler?.TryPickupAtClick(clickPos);
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
