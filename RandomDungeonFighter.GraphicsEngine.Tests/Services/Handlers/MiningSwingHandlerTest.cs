@@ -40,34 +40,83 @@ public sealed class MiningSwingHandlerTest
     }
 
     [Test]
-    public void ComputeChunkScatterPosition_PlacesInsideWalkableNeighborTile()
+    public void ComputeChunkScatterPosition_PlacesOnWalkableFloorWithinRadius()
     {
         var digState = new CelestialBodyState();
         const long absZ = 5;
-        digState.SetDug(10, 10, absZ);
-        digState.SetDug(11, 10, absZ);
-        digState.SetStairs(9, 10, absZ);
-        digState.SetShaft(10, 11, absZ);
+        for (var y = 8; y <= 12; y++)
+        for (var x = 8; x <= 12; x++)
+            digState.SetDug(x, y, absZ);
 
+        const float playerAbsX = 10.5f;
+        const float playerAbsY = 10.5f;
         var rng = new System.Random(12345);
         var point = MiningSwingHandler.ComputeChunkScatterPosition(
-            rng,
-            playerAbsX: 10.5f,
-            playerAbsY: 10.5f,
-            absZ,
-            digState);
+            rng, playerAbsX, playerAbsY, absZ, digState);
 
         var tileX = (long)Math.Floor(point.X);
         var tileY = (long)Math.Floor(point.Y);
         Assert.That(MiningSwingHandler.IsWalkableFloorTile(digState, tileX, tileY, absZ), Is.True);
-        Assert.That(tileX, Is.AnyOf(10L, 11L));
-        Assert.That(tileY, Is.EqualTo(10L));
-        Assert.That(point.X, Is.InRange(tileX + 0.15f, tileX + 0.85f));
-        Assert.That(point.Y, Is.InRange(tileY + 0.15f, tileY + 0.85f));
+
+        var dx = point.X - playerAbsX;
+        var dy = point.Y - playerAbsY;
+        var distSq = dx * dx + dy * dy;
+        var maxRadius = MiningSwingHandler.ChunkScatterMaxRadiusTiles + 1e-4f;
+        Assert.That(distSq, Is.LessThanOrEqualTo(maxRadius * maxRadius));
     }
 
     [Test]
-    public void ComputeChunkScatterPosition_NoWalkableTiles_FallsBackToPlayerPosition()
+    public void ComputeChunkScatterPosition_NeverLandsOnWallTiles()
+    {
+        var digState = new CelestialBodyState();
+        const long absZ = 0;
+        digState.SetDug(5, 5, absZ);
+        digState.SetDug(6, 5, absZ);
+        digState.SetDug(5, 6, absZ);
+        digState.SetDug(6, 6, absZ);
+
+        const float playerAbsX = 5.5f;
+        const float playerAbsY = 5.5f;
+        var rng = new System.Random(777);
+        for (var i = 0; i < 200; i++)
+        {
+            var point = MiningSwingHandler.ComputeChunkScatterPosition(
+                rng, playerAbsX, playerAbsY, absZ, digState);
+            var tileX = (long)Math.Floor(point.X);
+            var tileY = (long)Math.Floor(point.Y);
+            Assert.That(MiningSwingHandler.IsWalkableFloorTile(digState, tileX, tileY, absZ), Is.True);
+
+            var dx = point.X - playerAbsX;
+            var dy = point.Y - playerAbsY;
+            var maxRadius = MiningSwingHandler.ChunkScatterMaxRadiusTiles + 1e-4f;
+            Assert.That(dx * dx + dy * dy, Is.LessThanOrEqualTo(maxRadius * maxRadius));
+        }
+    }
+
+    [Test]
+    public void ComputeChunkScatterPosition_FallsBackToPlayerTileCenter()
+    {
+        var digState = new CelestialBodyState();
+        const long absZ = 2;
+        digState.SetDug(4, 7, absZ);
+
+        const float playerAbsX = 4.3f;
+        const float playerAbsY = 7.6f;
+        var point = MiningSwingHandler.ComputeChunkScatterPosition(
+            new System.Random(42),
+            playerAbsX,
+            playerAbsY,
+            absZ,
+            digState,
+            maxAttemptsOverride: 0);
+
+        Assert.That(point.X, Is.EqualTo(4.5f).Within(0.11f));
+        Assert.That(point.Y, Is.EqualTo(7.5f).Within(0.11f));
+        Assert.That(MiningSwingHandler.IsWalkableFloorTile(digState, 4, 7, absZ), Is.True);
+    }
+
+    [Test]
+    public void ComputeChunkScatterPosition_NoWalkableAtAll_FallsBackToPlayerPosition()
     {
         var digState = new CelestialBodyState();
         var point = MiningSwingHandler.ComputeChunkScatterPosition(

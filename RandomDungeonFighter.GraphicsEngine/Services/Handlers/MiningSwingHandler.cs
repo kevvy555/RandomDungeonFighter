@@ -1546,34 +1546,49 @@ internal sealed class MiningSwingHandler
            && !digState.IsStairs(tileX, tileY, absZ)
            && !digState.IsShaft(tileX, tileY, absZ);
 
+    internal const float ChunkScatterBaseRadiusTiles = 1.5f;
+    internal const float ChunkScatterRadiusMinFactor = 0.75f;
+    internal const float ChunkScatterRadiusMaxFactor = 1.25f;
+    internal const float ChunkScatterMaxRadiusTiles = ChunkScatterBaseRadiusTiles * ChunkScatterRadiusMaxFactor;
+    private const int ChunkScatterMaxAttempts = 32;
+    private const float ChunkScatterTileCenterJitter = 0.1f;
+
     internal static Vector2 ComputeChunkScatterPosition(
         System.Random rng,
         float playerAbsX,
         float playerAbsY,
         long absZ,
-        CelestialBodyState digState)
+        CelestialBodyState digState,
+        int? maxAttemptsOverride = null)
     {
-        var playerTileX = (long)Math.Floor(playerAbsX);
-        var playerTileY = (long)Math.Floor(playerAbsY);
-        var candidates = new List<(long X, long Y)>(9);
-        for (var dy = -1; dy <= 1; dy++)
-        for (var dx = -1; dx <= 1; dx++)
+        var radius = ChunkScatterBaseRadiusTiles * (
+            ChunkScatterRadiusMinFactor
+            + (float)rng.NextDouble() * (ChunkScatterRadiusMaxFactor - ChunkScatterRadiusMinFactor));
+
+        var maxAttempts = maxAttemptsOverride ?? ChunkScatterMaxAttempts;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
-            var tileX = playerTileX + dx;
-            var tileY = playerTileY + dy;
+            var angle = (float)(rng.NextDouble() * Math.PI * 2.0);
+            var distance = MathF.Sqrt((float)rng.NextDouble()) * radius;
+            var x = playerAbsX + MathF.Cos(angle) * distance;
+            var y = playerAbsY + MathF.Sin(angle) * distance;
+            var tileX = (long)Math.Floor(x);
+            var tileY = (long)Math.Floor(y);
             if (IsWalkableFloorTile(digState, tileX, tileY, absZ))
-                candidates.Add((tileX, tileY));
+                return new Vector2(x, y);
         }
 
-        if (candidates.Count == 0)
-            return new Vector2(playerAbsX, playerAbsY);
+        var playerTileX = (long)Math.Floor(playerAbsX);
+        var playerTileY = (long)Math.Floor(playerAbsY);
+        if (IsWalkableFloorTile(digState, playerTileX, playerTileY, absZ))
+        {
+            var jitter = ChunkScatterTileCenterJitter;
+            return new Vector2(
+                playerTileX + 0.5f + ((float)rng.NextDouble() * 2f - 1f) * jitter,
+                playerTileY + 0.5f + ((float)rng.NextDouble() * 2f - 1f) * jitter);
+        }
 
-        var pick = candidates[rng.Next(candidates.Count)];
-        const float inset = 0.15f;
-        const float span = 0.7f;
-        return new Vector2(
-            pick.X + inset + (float)rng.NextDouble() * span,
-            pick.Y + inset + (float)rng.NextDouble() * span);
+        return new Vector2(playerAbsX, playerAbsY);
     }
 
     private static Vector2 GetSideUnitVector(VoxelErosionSide side)

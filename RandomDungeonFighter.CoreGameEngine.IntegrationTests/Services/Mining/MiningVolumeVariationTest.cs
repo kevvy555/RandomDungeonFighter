@@ -16,7 +16,7 @@ public sealed class MiningVolumeVariationTest
     }
 
     [Test]
-    public void ApplyJitter_StaysWithinHalfToOneAndAHalfOfBase()
+    public void ApplyJitter_StaysWithinEightyPercentVariationOfBase()
     {
         const double baseVolume = 0.001;
         var rng = new Random(12345);
