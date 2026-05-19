@@ -20,6 +20,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
@@ -398,10 +399,17 @@ internal sealed class MiningSwingHandler
             new Vector2(Screen.Width * 0.5f, Screen.Height * 0.45f), lifetime: 1.0f);
 
         // Every hit removes volume and yields material (dimension-based mining)
-        var operationSide = RecordErosionProgress(result, erosionSourceAbsX, erosionSourceAbsY);
+        var resultForVisuals = result;
+        if (result.RemovedVolume > 0)
+        {
+            var jitteredVolume = MiningVolumeVariation.ApplyJitter(result.RemovedVolume, _depositRng);
+            resultForVisuals = result with { RemovedVolume = jitteredVolume };
+        }
+
+        var operationSide = RecordErosionProgress(resultForVisuals, erosionSourceAbsX, erosionSourceAbsY);
 
         if (result.RemovedVolume > 0)
-            DepositMinedMaterial(result, operationSide);
+            DepositMinedMaterial(resultForVisuals);
     }
 
     private readonly record struct MiningTileContact(
@@ -1502,7 +1510,7 @@ internal sealed class MiningSwingHandler
 
     private static readonly System.Random _depositRng = new();
 
-    private void DepositMinedMaterial(MineVoxelResult result, VoxelErosionSide side)
+    private void DepositMinedMaterial(MineVoxelResult result)
     {
         if (_miningYield is null) return;
         var chunk = _miningYield.CreateChunkYield(result);
@@ -1520,13 +1528,12 @@ internal sealed class MiningSwingHandler
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
         var playerAbsX = (float)(seg.SegX * segSize + world.Player.X);
         var playerAbsY = (float)(seg.SegY * segSize + world.Player.Y);
-        var chunkWorldPos = ComputeChunkSpawnPosition(
+        var chunkWorldPos = ComputeChunkScatterPosition(
             _depositRng,
             playerAbsX,
             playerAbsY,
-            result.AbsX,
-            result.AbsY,
-            side);
+            result.AbsZ,
+            digState);
         chunk.X = chunkWorldPos.X;
         chunk.Y = chunkWorldPos.Y;
         chunk.Z = (float)result.AbsZ;
@@ -1534,23 +1541,39 @@ internal sealed class MiningSwingHandler
         digState.ResourceChunks.Add(chunk);
     }
 
-    internal static Vector2 ComputeChunkSpawnPosition(
+    internal static bool IsWalkableFloorTile(CelestialBodyState digState, long tileX, long tileY, long absZ)
+        => digState.IsDug(tileX, tileY, absZ)
+           && !digState.IsStairs(tileX, tileY, absZ)
+           && !digState.IsShaft(tileX, tileY, absZ);
+
+    internal static Vector2 ComputeChunkScatterPosition(
         System.Random rng,
         float playerAbsX,
         float playerAbsY,
-        long voxelAbsX,
-        long voxelAbsY,
-        VoxelErosionSide? preferredSide = null)
+        long absZ,
+        CelestialBodyState digState)
     {
-        var side = preferredSide ?? ResolveErosionSide(playerAbsX, playerAbsY, voxelAbsX, voxelAbsY);
-        var normal = GetSideUnitVector(side);
-        var tangent = new Vector2(-normal.Y, normal.X);
-        var tileCenter = new Vector2(voxelAbsX + 0.5f, voxelAbsY + 0.5f);
+        var playerTileX = (long)Math.Floor(playerAbsX);
+        var playerTileY = (long)Math.Floor(playerAbsY);
+        var candidates = new List<(long X, long Y)>(9);
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            var tileX = playerTileX + dx;
+            var tileY = playerTileY + dy;
+            if (IsWalkableFloorTile(digState, tileX, tileY, absZ))
+                candidates.Add((tileX, tileY));
+        }
 
-        var normalOffset = 0.46f + (float)(rng.NextDouble() - 0.5) * 0.06f;
-        var tangentOffset = (float)(rng.NextDouble() - 0.5) * 0.18f;
-        var candidate = tileCenter + normal * normalOffset + tangent * tangentOffset;
-        return ClampToEdgeBand(candidate, voxelAbsX, voxelAbsY, side, 0.18f);
+        if (candidates.Count == 0)
+            return new Vector2(playerAbsX, playerAbsY);
+
+        var pick = candidates[rng.Next(candidates.Count)];
+        const float inset = 0.15f;
+        const float span = 0.7f;
+        return new Vector2(
+            pick.X + inset + (float)rng.NextDouble() * span,
+            pick.Y + inset + (float)rng.NextDouble() * span);
     }
 
     private static Vector2 GetSideUnitVector(VoxelErosionSide side)
@@ -1566,54 +1589,6 @@ internal sealed class MiningSwingHandler
             VoxelErosionSide.NorthWest => Vector2.Normalize(new Vector2(-1f, -1f)),
             _ => new Vector2(0f, 1f)
         };
-
-    private static Vector2 ClampToEdgeBand(Vector2 point, long voxelAbsX, long voxelAbsY, VoxelErosionSide side, float bandDepth)
-    {
-        var minX = voxelAbsX;
-        var maxX = voxelAbsX + 1f;
-        var minY = voxelAbsY;
-        var maxY = voxelAbsY + 1f;
-        var edgeMinX = maxX - bandDepth;
-        var edgeMaxX = minX + bandDepth;
-        var edgeMinY = maxY - bandDepth;
-        var edgeMaxY = minY + bandDepth;
-
-        var x = Math.Clamp(point.X, minX, maxX);
-        var y = Math.Clamp(point.Y, minY, maxY);
-        switch (side)
-        {
-            case VoxelErosionSide.North:
-                y = Math.Clamp(y, minY, edgeMaxY);
-                break;
-            case VoxelErosionSide.NorthEast:
-                x = Math.Clamp(x, edgeMinX, maxX);
-                y = Math.Clamp(y, minY, edgeMaxY);
-                break;
-            case VoxelErosionSide.East:
-                x = Math.Clamp(x, edgeMinX, maxX);
-                break;
-            case VoxelErosionSide.SouthEast:
-                x = Math.Clamp(x, edgeMinX, maxX);
-                y = Math.Clamp(y, edgeMinY, maxY);
-                break;
-            case VoxelErosionSide.South:
-                y = Math.Clamp(y, edgeMinY, maxY);
-                break;
-            case VoxelErosionSide.SouthWest:
-                x = Math.Clamp(x, minX, edgeMaxX);
-                y = Math.Clamp(y, edgeMinY, maxY);
-                break;
-            case VoxelErosionSide.West:
-                x = Math.Clamp(x, minX, edgeMaxX);
-                break;
-            case VoxelErosionSide.NorthWest:
-                x = Math.Clamp(x, minX, edgeMaxX);
-                y = Math.Clamp(y, minY, edgeMaxY);
-                break;
-        }
-
-        return new Vector2(x, y);
-    }
 
     private (double Damage, float Interval, bool HasWeapon) ResolveMiningSwing()
     {

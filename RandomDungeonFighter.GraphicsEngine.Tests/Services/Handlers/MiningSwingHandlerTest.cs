@@ -7,6 +7,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Combat.Swing;
+using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.Services.Mining;
 
@@ -39,19 +40,84 @@ public sealed class MiningSwingHandlerTest
     }
 
     [Test]
-    public void ComputeChunkSpawnPosition_AnchorsInsideMatchingEdgeBand()
+    public void ComputeChunkScatterPosition_PlacesInsideWalkableNeighborTile()
     {
-        var rng = new System.Random(12345);
-        var point = MiningSwingHandler.ComputeChunkSpawnPosition(
-            rng,
-            playerAbsX: 12.0f,
-            playerAbsY: 10.5f,
-            voxelAbsX: 10,
-            voxelAbsY: 10,
-            preferredSide: VoxelErosionSide.East);
+        var digState = new CelestialBodyState();
+        const long absZ = 5;
+        digState.SetDug(10, 10, absZ);
+        digState.SetDug(11, 10, absZ);
+        digState.SetStairs(9, 10, absZ);
+        digState.SetShaft(10, 11, absZ);
 
-        Assert.That(point.X, Is.InRange(10.82f, 11f));
-        Assert.That(point.Y, Is.InRange(10f, 11f));
+        var rng = new System.Random(12345);
+        var point = MiningSwingHandler.ComputeChunkScatterPosition(
+            rng,
+            playerAbsX: 10.5f,
+            playerAbsY: 10.5f,
+            absZ,
+            digState);
+
+        var tileX = (long)Math.Floor(point.X);
+        var tileY = (long)Math.Floor(point.Y);
+        Assert.That(MiningSwingHandler.IsWalkableFloorTile(digState, tileX, tileY, absZ), Is.True);
+        Assert.That(tileX, Is.AnyOf(10L, 11L));
+        Assert.That(tileY, Is.EqualTo(10L));
+        Assert.That(point.X, Is.InRange(tileX + 0.15f, tileX + 0.85f));
+        Assert.That(point.Y, Is.InRange(tileY + 0.15f, tileY + 0.85f));
+    }
+
+    [Test]
+    public void ComputeChunkScatterPosition_NoWalkableTiles_FallsBackToPlayerPosition()
+    {
+        var digState = new CelestialBodyState();
+        var point = MiningSwingHandler.ComputeChunkScatterPosition(
+            new System.Random(1),
+            playerAbsX: 3.2f,
+            playerAbsY: 7.8f,
+            absZ: 0,
+            digState);
+
+        Assert.That(point.X, Is.EqualTo(3.2f).Within(1e-5f));
+        Assert.That(point.Y, Is.EqualTo(7.8f).Within(1e-5f));
+    }
+
+    [Test]
+    public void BuildErosionDeltaForTest_LargerRemovedVolume_AddsMorePixels()
+    {
+        const int maskSize = 64;
+        const double quantum = 0.000125;
+        var smallRequest = new ErosionOperationRequest(
+            AbsX: 0,
+            AbsY: 0,
+            AbsZ: 0,
+            RemovedVolume: quantum,
+            Face: ErosionFace.Horizontal8,
+            Mode: ErosionOperationMode.FrontierBiased,
+            MaxStamps: 16,
+            Reverse: false,
+            DirectionX: -1f,
+            DirectionY: 0f);
+        var largeRequest = smallRequest with { RemovedVolume = quantum * 2.0 };
+
+        var smallDelta = MiningSwingHandler.BuildErosionDeltaForTest(smallRequest, existing: null, maskSize, quantum, randomSeed: 42);
+        var largeDelta = MiningSwingHandler.BuildErosionDeltaForTest(largeRequest, existing: null, maskSize, quantum, randomSeed: 42);
+
+        var smallCount = CountRemovedPixels(smallDelta, maskSize);
+        var largeCount = CountRemovedPixels(largeDelta, maskSize);
+        Assert.That(largeCount, Is.GreaterThan(smallCount));
+    }
+
+    private static int CountRemovedPixels(byte[] deltaBits, int maskSize)
+    {
+        var count = 0;
+        for (var y = 0; y < maskSize; y++)
+        for (var x = 0; x < maskSize; x++)
+        {
+            if (VoxelErosionState.IsRemoved(deltaBits, maskSize, x, y))
+                count++;
+        }
+
+        return count;
     }
 
     [Test]
