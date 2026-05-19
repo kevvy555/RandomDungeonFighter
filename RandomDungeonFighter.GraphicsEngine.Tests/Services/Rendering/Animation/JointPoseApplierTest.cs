@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.Strategies;
@@ -107,6 +108,45 @@ public sealed class JointPoseApplierTest
 
         Assert.That(rightEar.AnimRotation, Is.EqualTo(leftEar.AnimRotation).Within(Tol));
         Assert.That(rightEar.AnimRotation, Is.EqualTo(headLocalRotation).Within(Tol));
+    }
+
+    [Test]
+    public void Apply_HandGripYawFromCore_AddsToHandAnimRotationOnly()
+    {
+        var layout = new[]
+        {
+            Entry(BodyPartType.Torso, 0, Vector2.Zero, BodyPartType.Torso),
+            Entry(BodyPartType.UpperArm, 0, new Vector2(-0.5f, 0.2f), BodyPartType.Torso),
+            Entry(BodyPartType.LowerArm, 0, new Vector2(-0.5f, 0.5f), BodyPartType.UpperArm),
+            Entry(BodyPartType.Hand, 0, new Vector2(-0.5f, 0.7f), BodyPartType.LowerArm),
+        };
+
+        const float gripYaw = 0.25f;
+        var gripRotations = new Dictionary<int, float> { [0] = gripYaw };
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(new AnimationPose(), layout, weaponHandGripRotationsBySideIndex: gripRotations);
+
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Hand, 0), out var hand), Is.True);
+        Assert.That(hand.AnimRotation, Is.EqualTo(gripYaw).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.UpperArm, 0)].AnimRotation, Is.EqualTo(0f).Within(Tol));
+    }
+
+    [Test]
+    public void Apply_HandGripPalmPitchFromCore_AddsToHandAnimPitchOnly()
+    {
+        var layout = new[]
+        {
+            Entry(BodyPartType.Torso, 0, Vector2.Zero, BodyPartType.Torso),
+            Entry(BodyPartType.Hand, 0, new Vector2(-0.5f, 0.7f), BodyPartType.Torso),
+        };
+
+        var gripPitches = new Dictionary<int, float> { [0] = WeaponGripDefaults.DefaultHandPalmPitchRadians };
+        var applier = new JointPoseApplier(Array.Empty<IForeshorteningStrategy>());
+        var result = applier.Apply(new AnimationPose(), layout, weaponHandGripPitchesBySideIndex: gripPitches);
+
+        Assert.That(result.Poses.TryGetValue((BodyPartType.Hand, 0), out var hand), Is.True);
+        Assert.That(hand.AnimPitch, Is.EqualTo(WeaponGripDefaults.DefaultHandPalmPitchRadians).Within(Tol));
+        Assert.That(result.Poses[(BodyPartType.Torso, 0)].AnimPitch, Is.EqualTo(0f).Within(Tol));
     }
 
     [Test]

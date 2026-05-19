@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
@@ -310,7 +311,9 @@ public sealed class CreatureLimbRenderer
         string speciesId,
         bool isDebugMode = true,
         HashSet<BodyPartType>? hiddenTypes = null,
-        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null)
+        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null,
+        IReadOnlyDictionary<int, float>? weaponHandGripRotationsBySideIndex = null,
+        IReadOnlyDictionary<int, float>? weaponHandGripPitchesBySideIndex = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -326,7 +329,9 @@ public sealed class CreatureLimbRenderer
         LimbInspectorState?.ApplyToPose(pose);
         DrawWithPose(sb, screenCentre, bodyPixelWidth, facingAngle, parts, speciesId, pose, isDebugMode, hiddenTypes,
             weaponTexture: null, weaponScale: 1f, heldItemHandSideIndexes: null, weaponGripOriginPixels: null,
-            weaponHoldTiltsBySideIndex: weaponHoldTiltsBySideIndex);
+            weaponHoldTiltsBySideIndex: weaponHoldTiltsBySideIndex,
+            weaponHandGripRotationsBySideIndex: weaponHandGripRotationsBySideIndex,
+            weaponHandGripPitchesBySideIndex: weaponHandGripPitchesBySideIndex);
     }
 
     /// <summary>
@@ -371,7 +376,9 @@ public sealed class CreatureLimbRenderer
         IReadOnlyList<int>? heldItemHandSideIndexes = null,
         Vector2? weaponGripOriginPixels = null,
         BodyOrientation orientation = BodyOrientation.Standing,
-        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null)
+        IReadOnlyDictionary<int, float>? weaponHoldTiltsBySideIndex = null,
+        IReadOnlyDictionary<int, float>? weaponHandGripRotationsBySideIndex = null,
+        IReadOnlyDictionary<int, float>? weaponHandGripPitchesBySideIndex = null)
     {
         if (parts == null || parts.Count == 0)
             return;
@@ -399,8 +406,18 @@ public sealed class CreatureLimbRenderer
             _                      => JointConstraints
         };
 
+        var resolvedHandGripRotations = BuildResolvedHandGripRotations(_cachedLayout, weaponHandGripRotationsBySideIndex);
+        var resolvedHandGripPitches = BuildResolvedHandGripPitches(_cachedLayout, weaponHandGripPitchesBySideIndex);
+
         // Apply hierarchical pivot accumulation with optional joint constraint clamping.
-        var poseResult = _poseApplier.Apply(externalPose, _cachedLayout, GroundContactProvider, activeConstraints, orientation);
+        var poseResult = _poseApplier.Apply(
+            externalPose,
+            _cachedLayout,
+            GroundContactProvider,
+            activeConstraints,
+            orientation,
+            weaponHandGripRotationsBySideIndex: resolvedHandGripRotations,
+            weaponHandGripPitchesBySideIndex: resolvedHandGripPitches);
         var appliedPoses = poseResult.Poses;
         LastBodyOffset = poseResult.BodyOffset;
 
@@ -480,24 +497,19 @@ public sealed class CreatureLimbRenderer
                     screenPos += weaponFacingDir * armForwardDepth * bodyPixelWidth;
                 }
 
+                var palmPitchRadians = weaponHandGripPitchesBySideIndex is not null
+                    ? ResolveWeaponHandGripPitch(entry.Part.SideIndex, weaponHandGripPitchesBySideIndex)
+                    : 0f;
+                float clipPitchRadians = animPitch - palmPitchRadians;
+
                 float pixelWidth = entry.NormSize.X * bodyPixelWidth;
                 float pixelHeight = entry.NormSize.Y * bodyPixelWidth;
-                if (animPitch != 0f)
-                    pixelHeight *= Math.Max(MathF.Cos(MathF.Abs(animPitch)), 0.1f);
+                if (clipPitchRadians != 0f)
+                    pixelHeight *= Math.Max(MathF.Cos(MathF.Abs(clipPitchRadians)), 0.1f);
 
-                // Compute weapon foreshortening scale from the hand's own pitch.
-                // Each arm segment has an absolute screen-space pitch (not relative to parent),
-                // so the weapon foreshortening is driven solely by the Hand segment's pitch.
-                // Summing parent pitches (ArmChainPitchSum) would incorrectly over-foreshorten
-                // when all segments share a similar pitch value (e.g. mining animations),
-                // collapsing the weapon to 2px across most of the swing.
-                // weaponHeightScale = cos(AnimPitch): 1.0 at 0°, 0 at 90°.
-                float totalWeaponPitch = applied.AnimPitch;
-                float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(totalWeaponPitch)), 0f);
-                var holdTiltRadians = weaponHoldTiltsBySideIndex is not null
-                    && weaponHoldTiltsBySideIndex.TryGetValue(entry.Part.SideIndex, out var resolvedHoldTilt)
-                    ? resolvedHoldTilt
-                    : 0f;
+                // weaponHeightScale = cos(clip pitch): exclude rest palm pitch so idle grip does not collapse length.
+                float weaponHeightScale = MathF.Max(MathF.Cos(MathF.Abs(clipPitchRadians)), 0f);
+                var holdTiltRadians = ResolveWeaponHoldTilt(entry.Part.SideIndex, weaponHoldTiltsBySideIndex);
                 var weaponWidthScale = MathF.Max(MathF.Cos(MathF.Abs(holdTiltRadians)), 0f);
                 var totalWeaponAnimRotationOffset = animRotation;
 
@@ -640,7 +652,13 @@ public sealed class CreatureLimbRenderer
         if (externalPose is null)
             LimbInspectorState?.ApplyToPose(pose);
 
-        var poseResult = _poseApplier.Apply(pose, _cachedLayout, GroundContactProvider, JointConstraints);
+        var resolvedHandGripRotations = BuildResolvedHandGripRotations(_cachedLayout, source: null);
+        var poseResult = _poseApplier.Apply(
+            pose,
+            _cachedLayout,
+            GroundContactProvider,
+            JointConstraints,
+            weaponHandGripRotationsBySideIndex: resolvedHandGripRotations);
         var appliedPoses = poseResult.Poses;
         var effectiveCentre = screenCentre;
         if (poseResult.BodyOffset != Vector2.Zero)
@@ -722,6 +740,70 @@ public sealed class CreatureLimbRenderer
         float cos = MathF.Cos(angle);
         float sin = MathF.Sin(angle);
         return new Vector2(v.X * cos - v.Y * sin, v.X * sin + v.Y * cos);
+    }
+
+    private static IReadOnlyDictionary<int, float>? BuildResolvedHandGripRotations(
+        IReadOnlyList<LimbLayoutEntry> layout,
+        IReadOnlyDictionary<int, float>? source)
+    {
+        if (source is null)
+            return null;
+
+        Dictionary<int, float>? resolved = null;
+        foreach (var entry in layout)
+        {
+            if (entry.Part.PartType != BodyPartType.Hand)
+                continue;
+
+            resolved ??= new Dictionary<int, float>();
+            resolved[entry.SideIndex] = ResolveWeaponHandGripRotation(entry.SideIndex, source);
+        }
+
+        return resolved;
+    }
+
+    private static float ResolveWeaponHandGripRotation(int sideIndex, IReadOnlyDictionary<int, float>? source)
+    {
+        if (source is not null && source.TryGetValue(sideIndex, out var rotation))
+            return rotation;
+
+        return WeaponGripDefaults.GetSideSignedGripYaw(sideIndex);
+    }
+
+    private static IReadOnlyDictionary<int, float>? BuildResolvedHandGripPitches(
+        IReadOnlyList<LimbLayoutEntry> layout,
+        IReadOnlyDictionary<int, float>? source)
+    {
+        if (source is null)
+            return null;
+
+        Dictionary<int, float>? resolved = null;
+        foreach (var entry in layout)
+        {
+            if (entry.Part.PartType != BodyPartType.Hand)
+                continue;
+
+            resolved ??= new Dictionary<int, float>();
+            resolved[entry.SideIndex] = ResolveWeaponHandGripPitch(entry.SideIndex, source);
+        }
+
+        return resolved;
+    }
+
+    private static float ResolveWeaponHandGripPitch(int sideIndex, IReadOnlyDictionary<int, float>? source)
+    {
+        if (source is not null && source.TryGetValue(sideIndex, out var pitch))
+            return pitch;
+
+        return WeaponGripDefaults.DefaultHandPalmPitchRadians;
+    }
+
+    private static float ResolveWeaponHoldTilt(int sideIndex, IReadOnlyDictionary<int, float>? source)
+    {
+        if (source is not null && source.TryGetValue(sideIndex, out var tilt))
+            return tilt;
+
+        return WeaponGripDefaults.DefaultGripTiltRadians;
     }
 
 }

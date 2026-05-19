@@ -78,13 +78,22 @@ public sealed class JointPoseApplier
     /// When true, leg foreshortening may shift the whole-body draw anchor from planted feet.
     /// Leave false for a fixed torso during leg pitch (default gameplay and limb inspector).
     /// </param>
+    /// <param name="weaponHandGripRotationsBySideIndex">
+    /// Per-hand grip yaw from Core (<see cref="RandomDungeonFighter.CoreGameEngine.Physical.CreatureEntity"/>).
+    /// Applied only to <see cref="BodyPartType.Hand"/> entries so held weapons follow hand orientation.
+    /// </param>
+    /// <param name="weaponHandGripPitchesBySideIndex">
+    /// Per-hand palm pitch from Core. Applied only to <see cref="BodyPartType.Hand"/> for limb visuals.
+    /// </param>
     public PoseApplicationResult Apply(
         AnimationPose pose,
         IReadOnlyList<LimbLayoutEntry> layout,
         IGroundContactProvider? groundContactProvider = null,
         IReadOnlyDictionary<BodyPartType, JointConstraint>? constraints = null,
         BodyOrientation orientation = BodyOrientation.Standing,
-        bool applyLegPlantBodyShift = false)
+        bool applyLegPlantBodyShift = false,
+        IReadOnlyDictionary<int, float>? weaponHandGripRotationsBySideIndex = null,
+        IReadOnlyDictionary<int, float>? weaponHandGripPitchesBySideIndex = null)
     {
         var result = new Dictionary<(BodyPartType, int), AppliedPose>();
 
@@ -281,10 +290,29 @@ public sealed class JointPoseApplier
                 poseRoll = constraint.ClampRoll(poseRoll);
             }
 
-            // Total rotation: parent rotation cascades + clamped own rotation
-            float totalRotation = parentAccumulatedRotation + poseRotation;
+            float handGripRotation = 0f;
+            if (entry.Part.PartType == BodyPartType.Hand
+                && weaponHandGripRotationsBySideIndex is not null
+                && weaponHandGripRotationsBySideIndex.TryGetValue(entry.SideIndex, out var gripRot))
+                handGripRotation = gripRot;
 
-            result[key] = new AppliedPose(totalOffset, totalRotation, posePitch + entry.RestPitchRadians, AnimYaw: poseYaw, AnimRoll: poseRoll, ArmChainForwardDepth: parentForwardDepth, ArmChainPitchSum: armChainPitchSum);
+            float handGripPitch = 0f;
+            if (entry.Part.PartType == BodyPartType.Hand
+                && weaponHandGripPitchesBySideIndex is not null
+                && weaponHandGripPitchesBySideIndex.TryGetValue(entry.SideIndex, out var gripPitch))
+                handGripPitch = gripPitch;
+
+            // Total rotation: parent rotation cascades + clamped own rotation + Core hand grip yaw
+            float totalRotation = parentAccumulatedRotation + poseRotation + handGripRotation;
+
+            result[key] = new AppliedPose(
+                totalOffset,
+                totalRotation,
+                posePitch + entry.RestPitchRadians + handGripPitch,
+                AnimYaw: poseYaw,
+                AnimRoll: poseRoll,
+                ArmChainForwardDepth: parentForwardDepth,
+                ArmChainPitchSum: armChainPitchSum);
         }
 
         // Build ground-contact info by sampling UpperLeg elevations from the result.

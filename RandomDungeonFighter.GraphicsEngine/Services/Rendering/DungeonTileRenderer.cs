@@ -891,7 +891,9 @@ internal sealed class DungeonTileRenderer
 
             _limbRenderer.Draw(sb, centre, bodySize, _sessionController.FacingAngle,
                 character.BodyParts, speciesId, _getIsCreatureDebugMode(), HiddenPartTypes,
-                character.WeaponHoldTiltByHandSideIndex);
+                character.WeaponHoldTiltByHandSideIndex,
+                character.WeaponHandGripRotationByHandSideIndex,
+                character.WeaponHandGripPitchByHandSideIndex);
 
             // Notify body-offset receiver so hitboxes can mirror the visual shift.
             BodyOffsetReceiver?.ApplyBodyOffset(_limbRenderer.LastBodyOffset.X, _limbRenderer.LastBodyOffset.Y);

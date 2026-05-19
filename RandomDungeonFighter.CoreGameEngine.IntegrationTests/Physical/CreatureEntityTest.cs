@@ -171,9 +171,28 @@ public sealed class CreatureEntityTest
     }
 
     [Test]
+    public void InitialiseHandSlots_SeedsDefaultGripTiltYawAndPalmPitch()
+    {
+        var creature = new CreatureEntity();
+        creature.InitialiseHandSlots(2);
+
+        Assert.That(creature.GetWeaponHoldTilt(0), Is.EqualTo(WeaponGripDefaults.DefaultGripTiltRadians).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(WeaponGripDefaults.DefaultGripTiltRadians).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripRotation(0),
+            Is.EqualTo(WeaponGripDefaults.DefaultWeaponGripYawRadians).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripRotation(1),
+            Is.EqualTo(WeaponGripDefaults.DefaultWeaponGripYawRadians).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripPitch(0),
+            Is.EqualTo(WeaponGripDefaults.DefaultHandPalmPitchRadians).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripPitch(1),
+            Is.EqualTo(WeaponGripDefaults.DefaultHandPalmPitchRadians).Within(1e-6f));
+    }
+
+    [Test]
     public void WeaponHoldTilt_StateHelpers_SetStepAndResetPerHand()
     {
         var creature = new CreatureEntity();
+        creature.InitialiseHandSlots(2);
 
         creature.SetWeaponHoldTilt(1, 0.25f);
         Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.25f).Within(1e-6f));
@@ -183,19 +202,57 @@ public sealed class CreatureEntityTest
         Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.35f).Within(1e-6f));
 
         creature.ResetWeaponHoldTilt(1);
-        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(WeaponGripDefaults.DefaultGripTiltRadians).Within(1e-6f));
+    }
+
+    [Test]
+    public void WeaponHandGripRotation_StateHelpers_SetStepAndResetPerHand()
+    {
+        var creature = new CreatureEntity();
+        creature.InitialiseHandSlots(2);
+
+        creature.SetWeaponHandGripRotation(1, 0.25f);
+        Assert.That(creature.GetWeaponHandGripRotation(1), Is.EqualTo(0.25f).Within(1e-6f));
+
+        var stepped = creature.StepWeaponHandGripRotation(1, 0.1f);
+        Assert.That(stepped, Is.EqualTo(0.35f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripRotation(1), Is.EqualTo(0.35f).Within(1e-6f));
+
+        creature.ResetWeaponHandGripRotation(1);
+        Assert.That(creature.GetWeaponHandGripRotation(1),
+            Is.EqualTo(WeaponGripDefaults.DefaultWeaponGripYawRadians).Within(1e-6f));
+    }
+
+    [Test]
+    public void WeaponHandGripPitch_StateHelpers_SetStepAndResetPerHand()
+    {
+        var creature = new CreatureEntity();
+        creature.InitialiseHandSlots(2);
+
+        creature.SetWeaponHandGripPitch(1, 0.25f);
+        Assert.That(creature.GetWeaponHandGripPitch(1), Is.EqualTo(0.25f).Within(1e-6f));
+
+        var stepped = creature.StepWeaponHandGripPitch(1, 0.1f);
+        Assert.That(stepped, Is.EqualTo(0.35f).Within(1e-6f));
+        Assert.That(creature.GetWeaponHandGripPitch(1), Is.EqualTo(0.35f).Within(1e-6f));
+
+        creature.ResetWeaponHandGripPitch(1);
+        Assert.That(creature.GetWeaponHandGripPitch(1),
+            Is.EqualTo(WeaponGripDefaults.DefaultHandPalmPitchRadians).Within(1e-6f));
     }
 
     [Test]
     public void StepDominantParticipatingWeaponHoldTilt_UsesResolvedDominantHand()
     {
         var creature = new CreatureEntity { DominantHandSideIndex = 1 };
+        creature.InitialiseHandSlots(2);
 
+        var expected = WeaponGripDefaults.DefaultGripTiltRadians + 0.2f;
         var result = creature.StepDominantParticipatingWeaponHoldTilt(new[] { 0, 1 }, 0.2f);
 
         Assert.That(result.HandSideIndex, Is.EqualTo(1));
-        Assert.That(result.TiltRadians, Is.EqualTo(0.2f).Within(1e-6f));
-        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(0.2f).Within(1e-6f));
-        Assert.That(creature.GetWeaponHoldTilt(0), Is.EqualTo(0f).Within(1e-6f));
+        Assert.That(result.TiltRadians, Is.EqualTo(expected).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(1), Is.EqualTo(expected).Within(1e-6f));
+        Assert.That(creature.GetWeaponHoldTilt(0), Is.EqualTo(WeaponGripDefaults.DefaultGripTiltRadians).Within(1e-6f));
     }
 }

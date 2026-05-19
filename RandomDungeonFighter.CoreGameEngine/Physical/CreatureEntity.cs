@@ -36,6 +36,8 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     // ── Hand Slots ──────────────────────────────────────────────────
     private readonly List<HandSlot> _handSlots = new();
     private readonly Dictionary<int, float> _weaponHoldTiltByHandSideIndex = new();
+    private readonly Dictionary<int, float> _weaponHandGripRotationByHandSideIndex = new();
+    private readonly Dictionary<int, float> _weaponHandGripPitchByHandSideIndex = new();
 
     /// <summary>
     /// Hand slots available to this creature.
@@ -52,6 +54,19 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     public IReadOnlyDictionary<int, float> WeaponHoldTiltByHandSideIndex => _weaponHoldTiltByHandSideIndex;
 
     /// <summary>
+    /// Runtime-only per-hand grip yaw (radians), keyed by <see cref="BodyPartComponent.SideIndex"/>.
+    /// Added on top of animation clip rotation at the hand joint so the held weapon follows hand orientation.
+    /// This state intentionally does not participate in persistence yet.
+    /// </summary>
+    public IReadOnlyDictionary<int, float> WeaponHandGripRotationByHandSideIndex => _weaponHandGripRotationByHandSideIndex;
+
+    /// <summary>
+    /// Runtime-only per-hand palm pitch (radians) for hand foreshortening at rest.
+    /// Does not collapse weapon length; see <see cref="WeaponGripDefaults.DefaultHandPalmPitchRadians"/>.
+    /// </summary>
+    public IReadOnlyDictionary<int, float> WeaponHandGripPitchByHandSideIndex => _weaponHandGripPitchByHandSideIndex;
+
+    /// <summary>
     /// Preferred dominant hand side index used by grip resolution and animation/collision
     /// wiring when multiple hands participate. Defaults to left-hand side index (0).
     /// </summary>
@@ -65,23 +80,32 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     {
         _handSlots.Clear();
         _weaponHoldTiltByHandSideIndex.Clear();
+        _weaponHandGripRotationByHandSideIndex.Clear();
+        _weaponHandGripPitchByHandSideIndex.Clear();
         for (var i = 0; i < handCount; i++)
+        {
             _handSlots.Add(new HandSlot { SlotIndex = i });
+            _weaponHoldTiltByHandSideIndex[i] = WeaponGripDefaults.DefaultGripTiltRadians;
+            _weaponHandGripRotationByHandSideIndex[i] = WeaponGripDefaults.GetSideSignedGripYaw(i);
+            _weaponHandGripPitchByHandSideIndex[i] = WeaponGripDefaults.DefaultHandPalmPitchRadians;
+        }
     }
 
     /// <summary>
-    /// Returns the runtime weapon hold tilt for the given hand side index, or 0 when unset.
+    /// Returns the runtime weapon hold tilt for the given hand side index, or the default grip tilt when unset.
     /// </summary>
     public float GetWeaponHoldTilt(int handSideIndex)
-        => _weaponHoldTiltByHandSideIndex.TryGetValue(handSideIndex, out var tilt) ? tilt : 0f;
+        => _weaponHoldTiltByHandSideIndex.TryGetValue(handSideIndex, out var tilt)
+            ? tilt
+            : WeaponGripDefaults.DefaultGripTiltRadians;
 
     /// <summary>
     /// Sets the runtime weapon hold tilt for a specific hand side index.
-    /// Removes the entry when the tilt returns to 0 to keep the runtime map sparse.
+    /// Removes the entry when the tilt matches the default to keep the runtime map sparse.
     /// </summary>
     public void SetWeaponHoldTilt(int handSideIndex, float tiltRadians)
     {
-        if (Math.Abs(tiltRadians) <= 1e-6f)
+        if (WeaponGripDefaults.IsDefaultValue(tiltRadians, WeaponGripDefaults.DefaultGripTiltRadians))
         {
             _weaponHoldTiltByHandSideIndex.Remove(handSideIndex);
             return;
@@ -101,16 +125,107 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     }
 
     /// <summary>
-    /// Clears the runtime weapon hold tilt for a specific hand side index.
+    /// Restores the default weapon hold tilt for a specific hand side index.
     /// </summary>
     public void ResetWeaponHoldTilt(int handSideIndex)
         => _weaponHoldTiltByHandSideIndex.Remove(handSideIndex);
 
     /// <summary>
-    /// Clears all runtime weapon hold tilt values across all hands.
+    /// Restores default weapon hold tilt values across all hands.
     /// </summary>
     public void ResetAllWeaponHoldTilts()
         => _weaponHoldTiltByHandSideIndex.Clear();
+
+    /// <summary>
+    /// Returns the runtime hand grip yaw for the given hand side index, or the default when unset.
+    /// </summary>
+    public float GetWeaponHandGripRotation(int handSideIndex)
+        => _weaponHandGripRotationByHandSideIndex.TryGetValue(handSideIndex, out var rotation)
+            ? rotation
+            : WeaponGripDefaults.GetSideSignedGripYaw(handSideIndex);
+
+    /// <summary>
+    /// Sets the runtime hand grip yaw for a specific hand side index.
+    /// Removes the entry when the yaw matches the default for that side.
+    /// </summary>
+    public void SetWeaponHandGripRotation(int handSideIndex, float rotationRadians)
+    {
+        var defaultRotation = WeaponGripDefaults.GetSideSignedGripYaw(handSideIndex);
+        if (WeaponGripDefaults.IsDefaultValue(rotationRadians, defaultRotation))
+        {
+            _weaponHandGripRotationByHandSideIndex.Remove(handSideIndex);
+            return;
+        }
+
+        _weaponHandGripRotationByHandSideIndex[handSideIndex] = rotationRadians;
+    }
+
+    /// <summary>
+    /// Adds a delta to the runtime hand grip rotation for a specific hand side index and returns the new value.
+    /// </summary>
+    public float StepWeaponHandGripRotation(int handSideIndex, float deltaRadians)
+    {
+        var newRotation = GetWeaponHandGripRotation(handSideIndex) + deltaRadians;
+        SetWeaponHandGripRotation(handSideIndex, newRotation);
+        return GetWeaponHandGripRotation(handSideIndex);
+    }
+
+    /// <summary>
+    /// Restores the default hand grip rotation for a specific hand side index.
+    /// </summary>
+    public void ResetWeaponHandGripRotation(int handSideIndex)
+        => _weaponHandGripRotationByHandSideIndex.Remove(handSideIndex);
+
+    /// <summary>
+    /// Restores default hand grip rotation values across all hands.
+    /// </summary>
+    public void ResetAllWeaponHandGripRotations()
+        => _weaponHandGripRotationByHandSideIndex.Clear();
+
+    /// <summary>
+    /// Returns the runtime hand palm pitch for the given hand side index, or the default when unset.
+    /// </summary>
+    public float GetWeaponHandGripPitch(int handSideIndex)
+        => _weaponHandGripPitchByHandSideIndex.TryGetValue(handSideIndex, out var pitch)
+            ? pitch
+            : WeaponGripDefaults.DefaultHandPalmPitchRadians;
+
+    /// <summary>
+    /// Sets the runtime hand palm pitch for a specific hand side index.
+    /// Removes the entry when the pitch matches the default.
+    /// </summary>
+    public void SetWeaponHandGripPitch(int handSideIndex, float pitchRadians)
+    {
+        if (WeaponGripDefaults.IsDefaultValue(pitchRadians, WeaponGripDefaults.DefaultHandPalmPitchRadians))
+        {
+            _weaponHandGripPitchByHandSideIndex.Remove(handSideIndex);
+            return;
+        }
+
+        _weaponHandGripPitchByHandSideIndex[handSideIndex] = pitchRadians;
+    }
+
+    /// <summary>
+    /// Adds a delta to the runtime hand palm pitch for a specific hand side index and returns the new value.
+    /// </summary>
+    public float StepWeaponHandGripPitch(int handSideIndex, float deltaRadians)
+    {
+        var newPitch = GetWeaponHandGripPitch(handSideIndex) + deltaRadians;
+        SetWeaponHandGripPitch(handSideIndex, newPitch);
+        return GetWeaponHandGripPitch(handSideIndex);
+    }
+
+    /// <summary>
+    /// Restores the default hand palm pitch for a specific hand side index.
+    /// </summary>
+    public void ResetWeaponHandGripPitch(int handSideIndex)
+        => _weaponHandGripPitchByHandSideIndex.Remove(handSideIndex);
+
+    /// <summary>
+    /// Restores default hand palm pitch values across all hands.
+    /// </summary>
+    public void ResetAllWeaponHandGripPitches()
+        => _weaponHandGripPitchByHandSideIndex.Clear();
 
     /// <summary>
     /// Resolves the dominant participating hand and applies a hold-tilt step to that hand.

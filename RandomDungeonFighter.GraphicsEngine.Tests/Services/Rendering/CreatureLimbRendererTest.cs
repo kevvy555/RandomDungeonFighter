@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
@@ -125,6 +126,143 @@ public sealed class CreatureLimbRendererTest
         Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
         Assert.That(renderer.LastWeaponWidthForeshorteningScale, Is.EqualTo(0.5f).Within(1e-5f));
         Assert.That(renderer.LastWeaponForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
+    }
+
+    [Test]
+    public void DrawWithPose_WithCoreSeededGripState_AppliesDefaultTiltYawAndPalmPitch()
+    {
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0),
+            LowerArm(0),
+            Hand(0),
+        };
+
+        BeginDraw();
+        try
+        {
+            renderer.DrawWithPose(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                0f,
+                parts,
+                "S",
+                new AnimationPose(),
+                isDebugMode: true,
+                weaponTexture: _weapon,
+                weaponScale: 0.5f,
+                heldItemHandSideIndexes: new[] { 0 },
+                weaponHoldTiltsBySideIndex: new Dictionary<int, float>
+                {
+                    [0] = WeaponGripDefaults.DefaultGripTiltRadians,
+                },
+                weaponHandGripRotationsBySideIndex: new Dictionary<int, float>
+                {
+                    [0] = WeaponGripDefaults.DefaultWeaponGripYawRadians,
+                },
+                weaponHandGripPitchesBySideIndex: new Dictionary<int, float>
+                {
+                    [0] = WeaponGripDefaults.DefaultHandPalmPitchRadians,
+                });
+        }
+        finally
+        {
+            EndDraw();
+        }
+
+        Assert.That(renderer.TryGetLastWeaponHandPoseSnapshot(0, out var snapshot), Is.True);
+        Assert.That(snapshot.HoldTiltRadians, Is.EqualTo(WeaponGripDefaults.DefaultGripTiltRadians).Within(1e-6f));
+        Assert.That(snapshot.WidthForeshorteningScale,
+            Is.EqualTo(MathF.Cos(WeaponGripDefaults.DefaultGripTiltRadians)).Within(1e-5f));
+        Assert.That(snapshot.CompositeRotationOffset,
+            Is.EqualTo(WeaponGripDefaults.DefaultWeaponGripYawRadians).Within(1e-6f));
+        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(1f).Within(1e-5f),
+            "Palm pitch must not collapse weapon length at idle.");
+    }
+
+    [Test]
+    public void DrawWithPose_ZeroGripYaw_FacingLeft_CompositeRotationMatchesFacing()
+    {
+        const float facingLeft = -MathF.PI / 2f;
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0),
+            LowerArm(0),
+            Hand(0),
+        };
+
+        BeginDraw();
+        try
+        {
+            renderer.DrawWithPose(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                facingLeft,
+                parts,
+                "S",
+                new AnimationPose(),
+                isDebugMode: true,
+                weaponTexture: _weapon,
+                weaponScale: 0.5f,
+                heldItemHandSideIndexes: new[] { 0 },
+                weaponHandGripRotationsBySideIndex: new Dictionary<int, float> { [0] = 0f },
+                weaponHandGripPitchesBySideIndex: new Dictionary<int, float>
+                {
+                    [0] = WeaponGripDefaults.DefaultHandPalmPitchRadians,
+                });
+        }
+        finally
+        {
+            EndDraw();
+        }
+
+        Assert.That(renderer.TryGetLastWeaponHandPoseSnapshot(0, out var snapshot), Is.True);
+        Assert.That(snapshot.CompositeRotationOffset, Is.EqualTo(0f).Within(1e-6f));
+        Assert.That(facingLeft + snapshot.CompositeRotationOffset, Is.EqualTo(facingLeft).Within(1e-6f));
+    }
+
+    [Test]
+    public void DrawWithPose_ZeroGripYaw_FacingUp_CompositeRotationOffsetIsZero()
+    {
+        var renderer = new CreatureLimbRenderer(_pixel!);
+        var parts = new List<BodyPartComponent>
+        {
+            Torso(),
+            UpperArm(0),
+            LowerArm(0),
+            Hand(0),
+        };
+
+        BeginDraw();
+        try
+        {
+            renderer.DrawWithPose(
+                _spriteBatch!,
+                new Vector2(64f, 64f),
+                100f,
+                0f,
+                parts,
+                "S",
+                new AnimationPose(),
+                isDebugMode: true,
+                weaponTexture: _weapon,
+                weaponScale: 0.5f,
+                heldItemHandSideIndexes: new[] { 0 },
+                weaponHandGripRotationsBySideIndex: new Dictionary<int, float> { [0] = 0f });
+        }
+        finally
+        {
+            EndDraw();
+        }
+
+        Assert.That(renderer.TryGetLastWeaponHandPoseSnapshot(0, out var snapshot), Is.True);
+        Assert.That(snapshot.CompositeRotationOffset, Is.EqualTo(0f).Within(1e-6f));
     }
 
     [Test]
