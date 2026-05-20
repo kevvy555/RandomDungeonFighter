@@ -22,6 +22,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Time;
 using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 
@@ -36,7 +37,6 @@ public sealed class MonsterRenderer
     private readonly Dictionary<string, CharacterBodyRenderer> _bodyRenderers = [];
     private readonly Dictionary<string, CreatureLimbRenderer> _limbRenderers = [];
     private readonly Dictionary<string, Texture2D?> _deadSprites = [];
-    private readonly Dictionary<EntityId, RenderTarget2D> _weaponTextureCache = [];
     private readonly Dictionary<(EntityId CreatureId, BodyPartType PartType, int SideIndex, BodyPartAnchorPoint AnchorPoint), Vector2> _lastPartAnchors = [];
 
     /// <summary>Per-monster animation controllers so each monster animates independently.</summary>
@@ -67,7 +67,7 @@ public sealed class MonsterRenderer
     public HashSet<BodyPartType>? HiddenPartTypes { get; set; }
     private Texture2D? _circleTexture;
     private SpriteFont? _font;
-    private ItemRenderer? _itemRenderer;
+    private ItemVisualCacheService? _itemVisualCache;
     private IDefinitionStore? _definitionStore;
     private ItemStorageService? _itemStorage;
 
@@ -89,6 +89,9 @@ public sealed class MonsterRenderer
     /// <summary>
     /// Initialises the renderer with a 1×1 white pixel texture for health bars / fallback.
     /// </summary>
+    public void SetItemVisualCache(ItemVisualCacheService? itemVisualCache) =>
+        _itemVisualCache = itemVisualCache;
+
     public void Init(Texture2D pixel, IDefinitionStore? definitionStore = null,
         ItemStorageService? itemStorage = null, SpriteFont? font = null)
     {
@@ -650,11 +653,8 @@ public sealed class MonsterRenderer
     /// </summary>
     private Texture2D? GetOrRenderMonsterWeapon(GraphicsDevice gd, MonsterInstance monster)
     {
-        // Check cache first
-        if (_weaponTextureCache.TryGetValue(monster.Id, out var cached))
-            return cached;
-
-        if (_definitionStore is null || _itemStorage is null)
+        _ = gd;
+        if (_itemVisualCache is null || _itemStorage is null)
             return null;
 
         var weaponId = monster.MainHandItemId;
@@ -665,14 +665,7 @@ public sealed class MonsterRenderer
         if (weapon is null || weapon.Parts.Count == 0)
             return null;
 
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
-
-        const int texSize = 128;
-        var tex = _itemRenderer.RenderItem(weapon, texSize, texSize);
-        if (tex is not null)
-            _weaponTextureCache[monster.Id] = tex;
-
-        return tex;
+        return _itemVisualCache.GetOrBakeAssembly(weapon);
     }
 
     /// <summary>

@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 /// <summary>
 /// Resolves content asset paths for flat UI (compact combat armour cells, crafting canvas, item previews).
 /// Structural parts use <see cref="MaterialDef.StructuralSwatchSprites"/> from <see cref="IDefinitionStore"/>; finishing
-/// and augment parts use <see cref="PartDef.DefaultSprite"/> only.
+/// parts may use <see cref="PartDef.VisualVariants"/> (deterministic pick) then <see cref="PartDef.DefaultSprite"/>.
 /// </summary>
 public static class ItemPartFlatSpritePathResolver
 {
@@ -59,7 +59,33 @@ public static class ItemPartFlatSpritePathResolver
             if (!string.IsNullOrEmpty(matPath))
                 return matPath;
         }
+        else
+        {
+            var variantPath = ResolveVisualVariantAssetPath(partDef, part.PartId.Value);
+            if (!string.IsNullOrEmpty(variantPath))
+                return variantPath;
+        }
 
         return partDef.DefaultSprite?.AssetPath;
+    }
+
+    /// <summary>
+    /// Picks one variant asset path deterministically from <paramref name="partInstanceId"/>, or null when none.
+    /// </summary>
+    public static string? ResolveVisualVariantAssetPath(PartDef partDef, Guid partInstanceId)
+    {
+        ArgumentNullException.ThrowIfNull(partDef);
+        var variants = partDef.VisualVariants;
+        if (variants is null || variants.Count == 0)
+            return null;
+
+        var idx = (int)((uint)partInstanceId.GetHashCode()
+                        ^ (uint)StringComparer.OrdinalIgnoreCase.GetHashCode(partDef.Id.Value))
+                  % variants.Count;
+        if (idx < 0)
+            idx += variants.Count;
+
+        var path = variants[idx].AssetPath;
+        return string.IsNullOrEmpty(path) ? null : path;
     }
 }

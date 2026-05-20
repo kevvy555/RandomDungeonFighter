@@ -94,6 +94,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultDepth: dto.DefaultDepth,
                 Anchors: anchors,
                 DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
+                VisualVariants: MapVariantPaths(dto.VisualVariantAssetPaths),
                 AllowedMaterialCategories: allowedCategories,
                 StructuralAssemblyRole: Enum.TryParse<StructuralAssemblyRole>(dto.StructuralAssemblyRole, out var structuralRole)
                     ? structuralRole
@@ -116,6 +117,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultHeight = def.DefaultHeight,
                 DefaultDepth = def.DefaultDepth,
                 SpriteAssetPath = def.DefaultSprite?.AssetPath,
+                VisualVariantAssetPaths = def.VisualVariants?.Select(v => v.AssetPath).ToList(),
                 AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
                 StructuralAssemblyRole = def.StructuralAssemblyRole.ToString(),
                 FinishingAssemblyRole = def.FinishingAssemblyRole.ToString(),
@@ -137,6 +139,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                     IsPrimaryGrip = a.IsPrimaryGrip
                 }).ToList()
             };
+        }
+
+        private static IReadOnlyList<SpriteRef>? MapVariantPaths(List<string>? paths)
+        {
+            if (paths is null || paths.Count == 0)
+                return null;
+
+            var list = new List<SpriteRef>();
+            foreach (var path in paths)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                    list.Add(new SpriteRef(path));
+            }
+
+            return list.Count > 0 ? list : null;
         }
     }
 }

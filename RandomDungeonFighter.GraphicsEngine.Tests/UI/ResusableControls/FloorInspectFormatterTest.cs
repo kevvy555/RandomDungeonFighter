@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -90,7 +91,7 @@ public sealed class FloorInspectFormatterTest
         digState.PlacedObjects.Add(new PlacedObject
         {
             Category = PlacedObjectCategory.BodyPart,
-            PartType = nameof(BodyPartType.Arm),
+            PartType = nameof(BodyPartType.UpperArm),
             SpeciesId = new DefinitionId("human"),
             MaterialId = new DefinitionId("mat_flesh"),
             Mass = 2.5f,
@@ -107,7 +108,7 @@ public sealed class FloorInspectFormatterTest
         Assert.That(title, Is.EqualTo("INSPECT BODY PART"));
         var labels = sections[0].Lines.Select(l => l.Label).ToList();
         Assert.That(labels, Does.Contain("Part type"));
-        Assert.That(sections[0].Lines.First(l => l.Label == "Part type").Value, Is.EqualTo(nameof(BodyPartType.Arm)));
+        Assert.That(sections[0].Lines.First(l => l.Label == "Part type").Value, Is.EqualTo(nameof(BodyPartType.UpperArm)));
     }
 
     [Test]
@@ -163,7 +164,7 @@ public sealed class FloorInspectFormatterTest
 
         var target = new PickupClickTarget(PickupClickTargetKind.Corpse, 0);
         var ok = FloorInspectFormatter.TryBuildSections(
-            target, null, monsters, characterService, null, out var sections, out var title);
+            target, (CelestialBodyState?)null, monsters, characterService, null, out var sections, out var title);
 
         Assert.That(ok, Is.True);
         Assert.That(title, Is.EqualTo("INSPECT CORPSE LOOT"));

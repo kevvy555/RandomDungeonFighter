@@ -3,338 +3,142 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nez;
-using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
-using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 
-namespace RandomDungeonFighter.GraphicsEngine.Rendering
+namespace RandomDungeonFighter.GraphicsEngine.Rendering;
+
+/// <summary>
+/// Bakes an <see cref="ItemInstance"/> into a <see cref="RenderTarget2D"/>.
+/// Prefer <see cref="ItemVisualCacheService"/> for cached master-resolution assemblies.
+/// Per-part rotation is baked here; hand/facing rotation is applied in <see cref="CreatureLimbRenderer"/>.
+/// </summary>
+public sealed class ItemRenderer : IDisposable
 {
-    /// <summary>
-    /// Renders an <see cref="ItemInstance"/> (all parts with material textures) into a
-    /// <see cref="RenderTarget2D"/>. Reusable for inventory previews, dropped-part sprites,
-    /// and equipped-weapon display.
-    /// </summary>
-    public sealed class ItemRenderer : IDisposable
+    private readonly IDefinitionStore _definitionStore;
+    private readonly ItemContentTextureCache _textureCache;
+    private readonly ItemPartSpriteResolver _spriteResolver;
+    private readonly ItemPartDrawer _partDrawer;
+
+    public ItemRenderer(IDefinitionStore definitionStore)
+        : this(definitionStore, new ItemContentTextureCache())
     {
-        private static readonly System.Random _rng = new();
+    }
 
-        // ── Finishing part texture map (keyed by PartDef definition id) ──────────────
-        private static readonly Dictionary<string, string[]> FinishingTextureMap = new(StringComparer.OrdinalIgnoreCase)
+    internal ItemRenderer(IDefinitionStore definitionStore, ItemContentTextureCache textureCache)
+    {
+        _definitionStore = definitionStore;
+        _textureCache = textureCache;
+        _spriteResolver = new ItemPartSpriteResolver(definitionStore, textureCache);
+        _partDrawer = new ItemPartDrawer();
+    }
+
+    internal ItemContentTextureCache ContentTextures => _textureCache;
+
+    internal ItemPartSpriteResolver CreateSpriteResolver() => _spriteResolver;
+
+    internal ItemPartDrawer CreatePartDrawer() => _partDrawer;
+
+    /// <summary>
+    /// Bakes the item at master or custom resolution. Caller owns the RT unless obtained via cache service.
+    /// </summary>
+    public RenderTarget2D? BakeAssembly(ItemInstance item, int width, int height)
+    {
+        if (item is null || item.Parts.Count == 0)
+            return null;
+
+        ItemPartLibraryExtents.RehydrateFromDefinitions(item, _definitionStore);
+
+        if (!ItemAssemblyLayout.TryBuildItemLayout(item, width, height, 1f, _definitionStore, out var entries))
+            return null;
+
+        return BakeParts(entries, width, height);
+    }
+
+    /// <summary>
+    /// Legacy API: renders at the given size. Prefer <see cref="BakeAssembly"/> or cache service.
+    /// </summary>
+    public RenderTarget2D? RenderItem(ItemInstance item, int width, int height) =>
+        BakeAssembly(item, width, height);
+
+    /// <summary>
+    /// Bakes a single part into a render target (dropped-part sprites, previews).
+    /// </summary>
+    public RenderTarget2D? RenderPart(ItemPartComponent part, int width, int height)
+    {
+        if (part is null)
+            return null;
+
+        if (!_definitionStore.TryGetPart(part.DefinitionId, out _))
+            return null;
+
+        ItemPartLibraryExtents.TryApplyCanonicalExtents(part, _definitionStore);
+
+        if (!ItemAssemblyLayout.TryBuildSinglePartLayout(part, width, height, 0.85f, _definitionStore, out var entry))
+            return null;
+
+        return BakeParts(new[] { entry }, width, height);
+    }
+
+    private RenderTarget2D? BakeParts(IReadOnlyList<PartLayoutEntry> entries, int width, int height)
+    {
+        var gd = Core.GraphicsDevice;
+        var rt = new RenderTarget2D(gd, width, height, false, SurfaceFormat.Color,
+            DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+
+        var oldTargets = gd.GetRenderTargets();
+        gd.SetRenderTarget(rt);
+        gd.Clear(Color.Transparent);
+
+        var batcher = Graphics.Instance.Batcher;
+        batcher.End();
+        batcher.Begin(BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None,
+            RasterizerState.CullCounterClockwise, null, Matrix.Identity);
+
+        var partsDrawn = 0;
+        foreach (var entry in entries)
         {
-            // Short and long blades → sword blade variants
-            { "finish_blade_short", new[] { "SwordBlade1", "SwordBlade2", "SwordBlade3", "SwordBlade4" } },
-            { "finish_blade_long",  new[] { "SwordBlade5", "SwordBlade6", "SwordBlade7", "SwordBlade8" } },
-            // Axe head variants
-            { "finish_axe_head",    new[] { "AxeHead", "AxeHead2", "AxeHead3" } },
-            // Spear / halberd points
-            { "finish_spear_point", new[] { "Spearhead1", "Spearhead2", "Spearhead3", "Spearhead4" } },
-        };
+            if (entry.Part is null)
+                continue;
 
-        private readonly IDefinitionStore _definitionStore;
-        private readonly Dictionary<string, Texture2D> _spriteCache = new();
-        private readonly Dictionary<Guid, string> _partTextureAssignment = new();
-        private Texture2D _pixelTexture;
+            if (!_definitionStore.TryGetPart(entry.Part.DefinitionId, out var partDef))
+                continue;
 
-        public ItemRenderer(IDefinitionStore definitionStore)
-        {
-            _definitionStore = definitionStore;
+            _partDrawer.DrawPart(
+                batcher,
+                _spriteResolver,
+                partDef,
+                entry.Part,
+                new Vector2(entry.ScreenX, entry.ScreenY),
+                entry.WidthPx,
+                entry.HeightPx,
+                entry.RotationDeg);
+            partsDrawn++;
         }
 
-        /// <summary>
-        /// Renders the given item into a <see cref="RenderTarget2D"/> of the specified size.
-        /// All parts are drawn centred and auto-scaled to fit. Returns null if the item has no parts.
-        /// The caller owns the returned RenderTarget2D and should dispose it when done.
-        /// </summary>
-        public RenderTarget2D RenderItem(ItemInstance item, int width, int height)
+        batcher.End();
+
+        if (oldTargets is { Length: > 0 })
+            gd.SetRenderTargets(oldTargets);
+        else
+            gd.SetRenderTarget(null);
+
+        if (partsDrawn == 0)
         {
-            if (item == null || item.Parts.Count == 0)
-                return null;
-
-            EnsurePixelTexture();
-
-            // ── 1. Axis-aligned union of all parts in item definition space (metres) ──
-            if (!WeaponAssemblyBounds.TryGetUnionAabbPx(item, out var minX, out var minY, out var maxX, out var maxY))
-                return null;
-
-            var boundsW = maxX - minX;
-            var boundsH = maxY - minY;
-            var centreX = (minX + maxX) / 2f;
-            var centreY = (minY + maxY) / 2f;
-
-            // ── 2. Scale to fit render target (no arbitrary shrink; full span uses RT size) ──
-            const float padded = 1f;
-            var scale = MathF.Min(width * padded / boundsW, height * padded / boundsH);
-
-            // ── 3. Render into a RenderTarget2D ──
-            var gd = Core.GraphicsDevice;
-            var rt = new RenderTarget2D(gd, width, height, false, SurfaceFormat.Color,
-                DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-
-            var oldTargets = gd.GetRenderTargets();
-            gd.SetRenderTarget(rt);
-            gd.Clear(Color.Transparent);
-
-            var batcher = Graphics.Instance.Batcher;
-            batcher.Begin();
-
-            var halfW = width / 2f;
-            var halfH = height / 2f;
-
-            foreach (var (partId, part) in item.Parts)
-            {
-                if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
-                    continue;
-
-                // Transform canvas coords → render-target coords
-                var screenX = halfW + (float)(part.Transform.X - centreX) * scale;
-                var screenY = halfH + (float)(part.Transform.Y - centreY) * scale;
-                var pw = MathF.Max((float)(part.Width * part.Transform.ScaleX) * scale, 4f);
-                var ph = MathF.Max((float)(part.Height * part.Transform.ScaleY) * scale, 4f);
-
-                var screenPos = new Vector2(screenX, screenY);
-                var rotDeg = (float)part.Transform.RotationDeg;
-
-                var partColor = partDef.Category switch
-                {
-                    PartCategory.Structural => new Color(100, 120, 180),
-                    PartCategory.Finishing => new Color(180, 100, 100),
-                    PartCategory.Augment => new Color(100, 180, 120),
-                    _ => Color.Gray
-                };
-
-                DrawPartWithTexture(batcher, screenPos, pw, ph, rotDeg, partColor, partDef, part);
-            }
-
-            batcher.End();
-
-            // Restore previous render targets
-            if (oldTargets != null && oldTargets.Length > 0)
-                gd.SetRenderTargets(oldTargets);
-            else
-                gd.SetRenderTarget(null);
-
-            return rt;
+            rt.Dispose();
+            return null;
         }
 
-        /// <summary>
-        /// Renders a single part into a <see cref="RenderTarget2D"/>.
-        /// Used for dropped-part sprites on the dungeon floor.
-        /// </summary>
-        public RenderTarget2D RenderPart(ItemPartComponent part, int width, int height)
-        {
-            if (part == null)
-                return null;
+        return rt;
+    }
 
-            if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
-                return null;
-
-            EnsurePixelTexture();
-
-            var gd = Core.GraphicsDevice;
-            var rt = new RenderTarget2D(gd, width, height, false, SurfaceFormat.Color,
-                DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-
-            var oldTargets = gd.GetRenderTargets();
-            gd.SetRenderTarget(rt);
-            gd.Clear(Color.Transparent);
-
-            var batcher = Graphics.Instance.Batcher;
-            batcher.Begin();
-
-            var centre = new Vector2(width / 2f, height / 2f);
-            var pw = (float)(part.Width * part.Transform.ScaleX);
-            var ph = (float)(part.Height * part.Transform.ScaleY);
-            var scale = MathF.Min(width * 0.85f / pw, height * 0.85f / ph);
-            pw *= scale;
-            ph *= scale;
-
-            var partColor = partDef.Category switch
-            {
-                PartCategory.Structural => new Color(100, 120, 180),
-                PartCategory.Finishing => new Color(180, 100, 100),
-                PartCategory.Augment => new Color(100, 180, 120),
-                _ => Color.Gray
-            };
-
-            DrawPartWithTexture(batcher, centre, pw, ph, (float)part.Transform.RotationDeg, partColor, partDef, part);
-
-            batcher.End();
-
-            if (oldTargets != null && oldTargets.Length > 0)
-                gd.SetRenderTargets(oldTargets);
-            else
-                gd.SetRenderTarget(null);
-
-            return rt;
-        }
-
-        // ════════════════════════════════════════════════════════════════
-        //  DRAWING HELPERS (adapted from CanvasElement)
-        // ════════════════════════════════════════════════════════════════
-
-        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h,
-            float rotationDeg, Color fallbackColor, PartDef partDef, ItemPartComponent part)
-        {
-            Texture2D spriteTexture = null;
-
-            // For Structural parts, resolve texture based on the assigned material
-            if (partDef.Category == PartCategory.Structural && part != null && !string.IsNullOrEmpty(part.MaterialId.Value))
-            {
-                spriteTexture = ResolveStructuralMaterialTexture(part);
-            }
-
-            // For Finishing parts, resolve texture based on the part definition id
-            if (spriteTexture == null && partDef.Category == PartCategory.Finishing && part != null)
-            {
-                spriteTexture = ResolveFinishingTexture(partDef, part);
-            }
-
-            // Fall back to the part definition's default sprite
-            if (spriteTexture == null && partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
-            {
-                spriteTexture = LoadSprite(partDef.DefaultSprite.AssetPath);
-            }
-
-            if (spriteTexture != null)
-            {
-                var rotation = MathHelper.ToRadians(rotationDeg);
-                var origin = new Vector2(spriteTexture.Width / 2f, spriteTexture.Height / 2f);
-                var scale = new Vector2(w / spriteTexture.Width, h / spriteTexture.Height);
-                batcher.Draw(spriteTexture, center, null, Color.White, rotation, origin, scale, SpriteEffects.None, 0);
-            }
-            else
-            {
-                DrawRotatedRect(batcher, center, w, h, rotationDeg, fallbackColor);
-
-                var patternColor = Color.White * 0.3f;
-                switch (partDef.Category)
-                {
-                    case PartCategory.Structural:
-                        DrawRotatedRect(batcher, center, w * 0.7f, 3, rotationDeg, patternColor);
-                        DrawRotatedRect(batcher, center, 3, h * 0.7f, rotationDeg, patternColor);
-                        break;
-                    case PartCategory.Finishing:
-                        DrawRotatedRect(batcher, center, w - 6, h - 6, rotationDeg, patternColor);
-                        break;
-                    case PartCategory.Augment:
-                        DrawRotatedRect(batcher, center, w * 0.5f, h * 0.5f, rotationDeg + 45, patternColor);
-                        break;
-                }
-            }
-        }
-
-        private Texture2D ResolveFinishingTexture(PartDef partDef, ItemPartComponent part)
-        {
-            var defId = partDef.Id.Value;
-            if (string.IsNullOrEmpty(defId))
-                return null;
-
-            if (!_partTextureAssignment.TryGetValue(part.PartId.Value, out var textureName))
-            {
-                if (!FinishingTextureMap.TryGetValue(defId, out var textureNames))
-                    return null;
-
-                textureName = textureNames.Length == 1
-                    ? textureNames[0]
-                    : textureNames[_rng.Next(textureNames.Length)];
-
-                _partTextureAssignment[part.PartId.Value] = textureName;
-            }
-
-            var assetPath = $"Images/Items/Parts/Finishing/{textureName}";
-            return LoadSprite(assetPath);
-        }
-
-        private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
-        {
-            var assetPath = ItemPartFlatSpritePathResolver.ResolveStructuralMaterialSpriteAssetPath(
-                part.MaterialId.Value,
-                part.PartId.Value,
-                _definitionStore);
-            return string.IsNullOrEmpty(assetPath) ? null : LoadSprite(assetPath);
-        }
-
-        private Texture2D LoadSprite(string assetPath)
-        {
-            if (string.IsNullOrEmpty(assetPath)) return null;
-
-            if (_spriteCache.TryGetValue(assetPath, out var cached))
-                return cached;
-
-            try
-            {
-                var texture = Core.Scene?.Content?.LoadTexture(assetPath);
-                if (texture != null)
-                    _spriteCache[assetPath] = texture;
-                return texture;
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private void DrawRotatedRect(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color col)
-        {
-            if (MathF.Abs(rotationDeg) < 0.1f)
-            {
-                batcher.Draw(_pixelTexture,
-                    new Rectangle((int)(center.X - w / 2), (int)(center.Y - h / 2), (int)w, (int)h), col);
-            }
-            else
-            {
-                batcher.Draw(_pixelTexture,
-                    new Rectangle((int)(center.X - w / 2), (int)(center.Y - h / 2), (int)w, (int)h), col * 0.8f);
-
-                var rotation = MathHelper.ToRadians(rotationDeg);
-                var halfW = w / 2;
-                var halfH = h / 2;
-                var cos = MathF.Cos(rotation);
-                var sin = MathF.Sin(rotation);
-
-                var c0 = RotatePoint(new Vector2(-halfW, -halfH), cos, sin, center);
-                var c1 = RotatePoint(new Vector2(halfW, -halfH), cos, sin, center);
-                var c2 = RotatePoint(new Vector2(halfW, halfH), cos, sin, center);
-                var c3 = RotatePoint(new Vector2(-halfW, halfH), cos, sin, center);
-
-                DrawLine(batcher, c0, c1, col, 2);
-                DrawLine(batcher, c1, c2, col, 2);
-                DrawLine(batcher, c2, c3, col, 2);
-                DrawLine(batcher, c3, c0, col, 2);
-            }
-        }
-
-        private static Vector2 RotatePoint(Vector2 point, float cos, float sin, Vector2 center)
-        {
-            var rx = point.X * cos - point.Y * sin;
-            var ry = point.X * sin + point.Y * cos;
-            return new Vector2(center.X + rx, center.Y + ry);
-        }
-
-        private void DrawLine(Batcher batcher, Vector2 start, Vector2 end, Color col, float thickness = 1)
-        {
-            var distance = Vector2.Distance(start, end);
-            var angle = MathF.Atan2(end.Y - start.Y, end.X - start.X);
-            batcher.Draw(_pixelTexture, start, null, col, angle, Vector2.Zero,
-                new Vector2(distance, thickness), SpriteEffects.None, 0);
-        }
-
-        private void EnsurePixelTexture()
-        {
-            if (_pixelTexture != null) return;
-            _pixelTexture = new Texture2D(Core.GraphicsDevice, 1, 1);
-            _pixelTexture.SetData(new[] { Color.White });
-        }
-
-        public void Dispose()
-        {
-            _pixelTexture?.Dispose();
-            _pixelTexture = null;
-        }
+    public void Dispose()
+    {
+        _partDrawer.Dispose();
+        _spriteResolver.ClearAssignmentCache();
+        _textureCache.Clear();
     }
 }

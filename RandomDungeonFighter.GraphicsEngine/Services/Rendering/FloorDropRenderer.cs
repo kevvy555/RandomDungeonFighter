@@ -14,6 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 
@@ -32,7 +33,7 @@ internal sealed class FloorDropRenderer
     private readonly MonsterService? _monsterService;
     private readonly List<DroppedPart> _droppedParts;
     private readonly List<DroppedLimb> _droppedLimbs;
-    private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures;
+    private readonly Func<ItemVisualCacheService?>? _getItemVisualCache;
     private readonly Func<float> _getTileSize;
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
@@ -40,7 +41,6 @@ internal sealed class FloorDropRenderer
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
     private readonly Func<string, Texture2D?>? _tryLoadTexture;
     private readonly LimbTextureCache _limbTextureCache = new();
-    private ItemRenderer? _itemRenderer;
     private Color[][]? _splatMasks;
     private readonly Dictionary<(string matId, int maskIdx), Texture2D> _compositedChunks = new();
     private readonly Dictionary<string, Color[]> _materialPixelCache = new();
@@ -52,7 +52,7 @@ internal sealed class FloorDropRenderer
         MonsterService? monsterService,
         List<DroppedPart> droppedParts,
         List<DroppedLimb> droppedLimbs,
-        Dictionary<EntityId, Texture2D?> droppedWeaponTextures,
+        Func<ItemVisualCacheService?>? getItemVisualCache,
         Func<float> getTileSize,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
@@ -65,7 +65,7 @@ internal sealed class FloorDropRenderer
         _monsterService = monsterService;
         _droppedParts = droppedParts;
         _droppedLimbs = droppedLimbs;
-        _droppedWeaponTextures = droppedWeaponTextures;
+        _getItemVisualCache = getItemVisualCache;
         _getTileSize = getTileSize;
         _getPx = getPx;
         _getFont = getFont;
@@ -215,12 +215,14 @@ internal sealed class FloorDropRenderer
     }
 
     public void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin,
-        int depthLevel, long segX, long segY, int segSize, Func<string, Texture2D?> tryLoadTexture)
+        int depthLevel, long segX, long segY, int segSize,
+        Func<string, Texture2D?> tryLoadTexture,
+        SamplerState resumeSampler)
     {
         var digState = _sessionController.CurrentDigState;
         var dungeonIndex = digState?.DungeonLayout?.ResolveLevelInfo(
             (long)Math.Round(_sessionController.ZSlice * _sessionController.Session.Config.SegmentSizeTiles))?.DungeonIndex ?? 0;
-        DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize);
+        DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize, resumeSampler);
     }
 
     public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel)
@@ -288,7 +290,8 @@ internal sealed class FloorDropRenderer
     /// Renders all active PlacedObject items on the floor for the current depth/dungeon.
     /// </summary>
     public void DrawPlacedObjects(SpriteBatch sb, Vector2 origin,
-        int depthLevel, int dungeonIndex, long segX, long segY, int segSize)
+        int depthLevel, int dungeonIndex, long segX, long segY, int segSize,
+        SamplerState resumeSampler)
     {
         var digState = _sessionController.CurrentDigState;
         if (digState is null || digState.PlacedObjects.Count == 0) return;
@@ -301,6 +304,29 @@ internal sealed class FloorDropRenderer
         var activeLocation = _sessionController.IsSurfaceMode
             ? PlacedLocationContext.Surface
             : PlacedLocationContext.Dungeon;
+
+        // Baking uses SetRenderTarget; MonoGame requires the outer SpriteBatch to be ended first.
+        sb.End();
+        try
+        {
+            foreach (var obj in digState.PlacedObjects)
+            {
+                if (!obj.IsActive || obj.Location != activeLocation) continue;
+                if (obj.Location == PlacedLocationContext.Dungeon
+                    && (obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex))
+                    continue;
+                if (!obj.Category.HasFlag(PlacedObjectCategory.Item)
+                    && !obj.Category.HasFlag(PlacedObjectCategory.Debris))
+                    continue;
+
+                if (obj.LinkedItemId is { } bakeItemId)
+                    EnsureFloorItemTexture(bakeItemId);
+            }
+        }
+        finally
+        {
+            sb.Begin(samplerState: resumeSampler);
+        }
 
         foreach (var obj in digState.PlacedObjects)
         {
@@ -338,26 +364,34 @@ internal sealed class FloorDropRenderer
         }
     }
 
+    private ItemVisualCacheService? ItemVisualCache => _getItemVisualCache?.Invoke();
+
+    private void EnsureFloorItemTexture(EntityId itemId)
+    {
+        if (_resolveItem is null)
+            return;
+
+        var item = _resolveItem(itemId);
+        if (item is null)
+            return;
+
+        ItemVisualCache?.GetOrBakeForEntity(itemId, item);
+    }
+
     private bool TryGetFloorItemTexture(EntityId itemId, out Texture2D texture)
     {
         texture = null!;
-        if (_resolveItem is null || _definitionStore is null)
+        if (_resolveItem is null)
             return false;
-
-        if (_droppedWeaponTextures.TryGetValue(itemId, out var cached) && cached is not null)
-        {
-            texture = cached;
-            return true;
-        }
 
         var item = _resolveItem(itemId);
         if (item is null)
             return false;
 
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
-        const int texSize = 64;
-        var rendered = _itemRenderer.RenderItem(item, texSize, texSize);
-        _droppedWeaponTextures[itemId] = rendered;
+        var rendered = ItemVisualCache?.GetOrBakeForEntity(itemId, item);
+        if (rendered is null)
+            return false;
+
         texture = rendered;
         return true;
     }

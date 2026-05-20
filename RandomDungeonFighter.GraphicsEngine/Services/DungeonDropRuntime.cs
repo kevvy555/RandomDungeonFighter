@@ -1,10 +1,12 @@
 using Microsoft.Xna.Framework.Graphics;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
+using System;
 using System.Collections.Generic;
 
 namespace RandomDungeonFighter.GraphicsEngine.Services;
@@ -38,6 +40,19 @@ internal sealed class DungeonDropRuntime
     /// <summary>Severed limbs dropped into the world before the blood drain system claimed them.</summary>
     internal List<DroppedLimb> DroppedLimbs { get; } = new();
 
-    /// <summary>Cached weapon textures for dropped weapons, keyed by entity ID.</summary>
-    internal Dictionary<EntityId, Texture2D?> DroppedWeaponTextures { get; } = new();
+    /// <summary>Master-resolution item assembly cache (content + baked assemblies).</summary>
+    internal ItemVisualCacheService? ItemVisualCache { get; private set; }
+
+    internal void EnsureItemVisualCache(IDefinitionStore definitionStore, Func<string, Texture2D?>? tryLoadTexture = null)
+    {
+        if (definitionStore is null)
+            return;
+        ItemVisualCache ??= new ItemVisualCacheService(definitionStore, tryLoadTexture);
+    }
+
+    internal void DisposeItemVisualCache()
+    {
+        ItemVisualCache?.Dispose();
+        ItemVisualCache = null;
+    }
 }

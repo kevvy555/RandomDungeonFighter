@@ -34,6 +34,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using PlacedLocationContext = RandomDungeonFighter.CoreGameEngine.World.PlacedObjects.PlacedLocationContext;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services.World.Pickup;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
@@ -58,7 +59,7 @@ internal sealed class ItemPickupHandler
     private readonly FloatingTextManager _floatingTextMgr;
     private readonly List<DroppedPart> _droppedParts;
     private readonly List<DroppedLimb> _droppedLimbs;
-    private readonly Dictionary<EntityId, Texture2D?> _droppedWeaponTextures;
+    private readonly Func<ItemVisualCacheService?>? _getItemVisualCache;
     private readonly WorldDropService? _worldDropService;
     private readonly Func<float> _getTileSize;
     private readonly Func<float> _getCreatureSpriteScale;
@@ -82,7 +83,7 @@ internal sealed class ItemPickupHandler
         FloatingTextManager floatingTextMgr,
         List<DroppedPart> droppedParts,
         List<DroppedLimb> droppedLimbs,
-        Dictionary<EntityId, Texture2D?> droppedWeaponTextures,
+        Func<ItemVisualCacheService?>? getItemVisualCache,
         WorldDropService? worldDropService,
         Func<float> getTileSize,
         Func<float> getCreatureSpriteScale,
@@ -100,7 +101,7 @@ internal sealed class ItemPickupHandler
         _floatingTextMgr = floatingTextMgr;
         _droppedParts = droppedParts;
         _droppedLimbs = droppedLimbs;
-        _droppedWeaponTextures = droppedWeaponTextures;
+        _getItemVisualCache = getItemVisualCache;
         _worldDropService = worldDropService;
         _getTileSize = getTileSize;
         _getCreatureSpriteScale = getCreatureSpriteScale;
@@ -112,7 +113,7 @@ internal sealed class ItemPickupHandler
             monsterService,
             droppedParts,
             droppedLimbs,
-            droppedWeaponTextures,
+            getItemVisualCache,
             getTileSize,
             getPx,
             getFont,
@@ -127,14 +128,16 @@ internal sealed class ItemPickupHandler
     public void DrawFloorChunks(SpriteBatch sb, Vector2 origin) =>
         _floorDropRenderer.DrawFloorChunks(sb, origin);
 
-    public void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin, int depthLevel, long segX, long segY, int segSize, Func<string, Texture2D?> tryLoadTexture) =>
-        _floorDropRenderer.DrawDroppedWeapons(sb, origin, depthLevel, segX, segY, segSize, tryLoadTexture);
+    public void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin, int depthLevel, long segX, long segY, int segSize,
+        Func<string, Texture2D?> tryLoadTexture, SamplerState resumeSampler) =>
+        _floorDropRenderer.DrawDroppedWeapons(sb, origin, depthLevel, segX, segY, segSize, tryLoadTexture, resumeSampler);
 
     public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel) =>
         _floorDropRenderer.DrawDroppedLimbs(sb, origin, segX, segY, segSize, depthLevel);
 
-    public void DrawPlacedObjects(SpriteBatch sb, Vector2 origin, int depthLevel, int dungeonIndex, long segX, long segY, int segSize) =>
-        _floorDropRenderer.DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize);
+    public void DrawPlacedObjects(SpriteBatch sb, Vector2 origin, int depthLevel, int dungeonIndex, long segX, long segY, int segSize,
+        SamplerState resumeSampler) =>
+        _floorDropRenderer.DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize, resumeSampler);
 
     // -- Pickup interaction (click bounds + topmost draw order) -----------------
 
@@ -212,14 +215,8 @@ internal sealed class ItemPickupHandler
             new(PickupClickTargetKind.PlacedItem, new PlacedItemPickupTarget())
         });
 
-    private void DisposeDroppedWeaponTexture(EntityId itemId)
-    {
-        if (_droppedWeaponTextures.TryGetValue(itemId, out var tex))
-        {
-            tex?.Dispose();
-            _droppedWeaponTextures.Remove(itemId);
-        }
-    }
+    private void DisposeDroppedWeaponTexture(EntityId itemId) =>
+        _getItemVisualCache?.Invoke()?.RemoveEntity(itemId);
 
     // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

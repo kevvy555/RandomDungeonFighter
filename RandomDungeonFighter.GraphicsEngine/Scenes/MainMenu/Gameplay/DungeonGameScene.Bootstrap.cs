@@ -363,6 +363,9 @@ public sealed partial class DungeonGameScene
 
     private void InitInteractionHandlers()
     {
+        if (_definitionStore is not null)
+            _drops.EnsureItemVisualCache(_definitionStore, TryLoadTexture);
+
         _miningHandler ??= new MiningSwingHandler(
             _miningYield, _combatDamage, _gripAssessmentService, _combatOrchestrator,
             _definitionStore, _characterService, _sessionController,
@@ -431,7 +434,7 @@ public sealed partial class DungeonGameScene
         _pickupHandler ??= new ItemPickupHandler(
             _sessionController, _characterService, worldItemPickup, pickupCoordinator: null, _definitionStore,
             _monsterService, _floatingTextMgr,
-            _drops.DroppedParts, _drops.DroppedLimbs, _drops.DroppedWeaponTextures,
+            _drops.DroppedParts, _drops.DroppedLimbs, () => _drops.ItemVisualCache,
             _drops.WorldDropService,
             getTileSize: () => _rendering.TileSize,
             getCreatureSpriteScale: () => _creatureSpriteScale,
@@ -442,6 +445,7 @@ public sealed partial class DungeonGameScene
         if (_hud.ItemPartInspectOverlay is not null)
             _pickupHandler.SetItemPartInspectOverlay(_hud.ItemPartInspectOverlay);
         _interaction.PickupHandler = _pickupHandler;
+        _hud.SetItemVisualCache(_drops.ItemVisualCache);
     }
 
     private void InitTextures()
@@ -599,9 +603,11 @@ public sealed partial class DungeonGameScene
             getShowCorpses: () => _renderState.Corpses != ComponentRenderMode.Invisible,
             getIsCreatureDebugMode: () => _renderState.IsCreatureDebugMode);
 
+        _tileRenderer.SetItemVisualCache(_drops.ItemVisualCache);
         _tileRenderer.SetTextures(
             _rendering.Px, _rendering.WallTex, _rendering.FloorTex, _rendering.StairsTex, _rendering.Font, _playerTex,
             _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
+        _monsterRenderer?.SetItemVisualCache(_drops.ItemVisualCache);
         _tileRenderer.BloodPoolManager = _effects.BloodPoolManager;
         _tileRenderer.CreatureDripManager = _effects.CreatureDripManager;
         _tileRenderer.CreatureBleedScreenCamera = _creatureBleedScreenCamera;

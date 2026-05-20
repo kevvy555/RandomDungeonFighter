@@ -1,7 +1,7 @@
 using NUnit.Framework;
-using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.GraphicsEngine.Services;
-using System;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services;
 
@@ -42,9 +42,19 @@ public sealed class DungeonDropRuntimeTest
     }
 
     [Test]
-    public void DroppedWeaponTextures_InitiallyEmpty()
+    public void ItemVisualCache_InitiallyNull()
     {
-        Assert.That(_sut.DroppedWeaponTextures, Is.Empty);
+        Assert.That(_sut.ItemVisualCache, Is.Null);
+    }
+
+    [Test]
+    public void EnsureItemVisualCache_CreatesService()
+    {
+        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        _sut.EnsureItemVisualCache(defs);
+        Assert.That(_sut.ItemVisualCache, Is.Not.Null);
+        _sut.EnsureItemVisualCache(defs);
+        Assert.That(_sut.ItemVisualCache, Is.Not.Null);
     }
 
     [Test]
@@ -62,10 +72,11 @@ public sealed class DungeonDropRuntimeTest
     }
 
     [Test]
-    public void DroppedWeaponTextures_KeyedByEntityId()
+    public void DisposeItemVisualCache_ClearsService()
     {
-        var id = new EntityId(Guid.NewGuid());
-        _sut.DroppedWeaponTextures[id] = null;
-        Assert.That(_sut.DroppedWeaponTextures.ContainsKey(id), Is.True);
+        var defs = new StubDefinitionStore(new StubPartDefinitionService(), new StubMaterialDefinitionService());
+        _sut.EnsureItemVisualCache(defs);
+        _sut.DisposeItemVisualCache();
+        Assert.That(_sut.ItemVisualCache, Is.Null);
     }
 }

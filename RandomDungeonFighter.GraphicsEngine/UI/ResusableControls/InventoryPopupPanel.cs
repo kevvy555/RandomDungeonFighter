@@ -20,7 +20,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Services.Time;
 using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
-using RandomDungeonFighter.GraphicsEngine.Rendering;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
@@ -159,12 +159,14 @@ public sealed class InventoryPopupPanel
     // Sprite cache for item part textures
     private readonly Dictionary<string, Texture2D> _spriteTextureCache = new();
 
-    // Item renderer for full assembled weapon preview
-    private ItemRenderer _itemRenderer;
-    private Texture2D _cachedItemPreview;
+    private ItemVisualCacheService? _itemVisualCache;
+    private Texture2D? _cachedItemPreview;
     private EntityId? _cachedPreviewItemId;
 
     public bool IsVisible => _root?.IsVisible() ?? false;
+
+    public void SetItemVisualCache(ItemVisualCacheService? itemVisualCache) =>
+        _itemVisualCache = itemVisualCache;
 
     public InventoryPopupPanel(
         CharacterService characterService,
@@ -939,7 +941,6 @@ public sealed class InventoryPopupPanel
             var keyTex = LoadSpriteTexture($"Images/Dungeon/Items/Keys/Key{graphicIndex + 1}");
             if (keyTex is not null)
             {
-                _cachedItemPreview?.Dispose();
                 _cachedItemPreview = keyTex;
                 _cachedPreviewItemId = item.ItemId;
                 _previewImage.SetDrawable(new SpriteDrawable(keyTex));
@@ -947,15 +948,12 @@ public sealed class InventoryPopupPanel
             }
         }
 
-        // Render the full assembled weapon into a texture
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
-        var rt = _itemRenderer.RenderItem(item, (int)IconSize * 2, (int)IconSize * 2);
-        if (rt != null)
+        var assemblyTex = _itemVisualCache?.GetOrBakeAssembly(item);
+        if (assemblyTex is not null)
         {
-            _cachedItemPreview?.Dispose();
-            _cachedItemPreview = rt;
+            _cachedItemPreview = assemblyTex;
             _cachedPreviewItemId = item.ItemId;
-            _previewImage.SetDrawable(new SpriteDrawable(rt));
+            _previewImage.SetDrawable(new SpriteDrawable(assemblyTex));
             return;
         }
 

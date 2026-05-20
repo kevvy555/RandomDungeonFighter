@@ -1,20 +1,35 @@
 using System;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 
 /// <summary>
 /// Axis-aligned bounds of an assembled item in item space (metres): each part's
-/// <see cref="Physical.PhysicalBase.Width"/> / <c>Height</c> (canonical copy of part-library extents) with instance scale.
+/// width/height with instance scale, resolved via <see cref="ItemPartDisplayExtents"/>.
 /// </summary>
 public static class WeaponAssemblyBounds
 {
     /// <summary>
     /// Union of per-part axis-aligned boxes in metres: center each part's transform with
-    /// half-extents from <see cref="Physical.PhysicalBase.Width"/> / <c>Height</c> and instance scale.
+    /// half-extents from resolved width/height and instance scale.
     /// </summary>
     public static bool TryGetUnionAabbPx(
         ItemInstance? item,
+        out float minX,
+        out float minY,
+        out float maxX,
+        out float maxY) =>
+        TryGetUnionAabbPx(item, defs: null, out minX, out minY, out maxX, out maxY);
+
+    /// <summary>
+    /// Same as <see cref="TryGetUnionAabbPx(ItemInstance?, out float, out float, out float, out float)"/>,
+    /// using <paramref name="defs"/> to fill missing instance extents from the part library.
+    /// </summary>
+    public static bool TryGetUnionAabbPx(
+        ItemInstance? item,
+        IDefinitionStore? defs,
         out float minX,
         out float minY,
         out float maxX,
@@ -32,10 +47,17 @@ public static class WeaponAssemblyBounds
 
         foreach (var part in item.Parts.Values)
         {
+            if (part is null)
+                continue;
+
+            var (widthMetres, heightMetres, _) = ItemPartDisplayExtents.ResolveMetres(part, defs);
+            if (widthMetres < 1e-6 && heightMetres < 1e-6)
+                continue;
+
             var cx = (float)part.Transform.X;
             var cy = (float)part.Transform.Y;
-            var hw = (float)(Math.Abs(part.Width * part.Transform.ScaleX) * 0.5);
-            var hh = (float)(Math.Abs(part.Height * part.Transform.ScaleY) * 0.5);
+            var hw = (float)(Math.Abs(widthMetres * part.Transform.ScaleX) * 0.5);
+            var hh = (float)(Math.Abs(heightMetres * part.Transform.ScaleY) * 0.5);
 
             minXv = MathF.Min(minXv, cx - hw);
             minYv = MathF.Min(minYv, cy - hh);

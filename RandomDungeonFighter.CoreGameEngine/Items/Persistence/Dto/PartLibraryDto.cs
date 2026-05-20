@@ -4,7 +4,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 {
     public sealed class PartLibraryDto
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = 2;
         public List<PartDefinitionDto> Parts { get; set; } = new();
     }
 
@@ -17,6 +17,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public double DefaultHeight { get; set; }
         public double DefaultDepth { get; set; } = 1.0;
         public string? SpriteAssetPath { get; set; }
+        public List<string>? VisualVariantAssetPaths { get; set; }
         public List<string>? AllowedMaterialCategories { get; set; }
         public string StructuralAssemblyRole { get; set; } = "Unspecified";
         public string FinishingAssemblyRole { get; set; } = "Unspecified";

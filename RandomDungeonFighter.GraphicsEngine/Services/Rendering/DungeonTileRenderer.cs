@@ -31,6 +31,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 
@@ -110,11 +111,7 @@ internal sealed class DungeonTileRenderer
     // ── Swing animation (shared with MiningSwingHandler) ─────────────────────
     private readonly SwingAnimState _swingAnim;
 
-    // ── Mutable weapon render cache ───────────────────────────────────────────
-    private ItemRenderer? _itemRenderer;
-    private RenderTarget2D? _weaponDisplayTex;
-    private EntityId? _weaponDisplayCacheId;
-    private int _weaponDisplayPartCount;
+    private ItemVisualCacheService? _itemVisualCache;
     private float _weaponDisplayScale = 1f;
     private EntityId? _weaponScaleLockedId;
 
@@ -179,6 +176,9 @@ internal sealed class DungeonTileRenderer
     }
 
     // ── Texture injection (called from EnsureLoadedContent) ──────────────────
+
+    public void SetItemVisualCache(ItemVisualCacheService? itemVisualCache) =>
+        _itemVisualCache = itemVisualCache;
 
     public void SetTextures(
         Texture2D? px, Texture2D? wallTex, Texture2D? floorTex,
@@ -1092,9 +1092,6 @@ internal sealed class DungeonTileRenderer
         var weaponId = character.MainHandItemId;
         if (weaponId is null)
         {
-            _weaponDisplayTex?.Dispose();
-            _weaponDisplayTex = null;
-            _weaponDisplayCacheId = null;
             _weaponScaleLockedId = null;
             return null;
         }
@@ -1102,50 +1099,24 @@ internal sealed class DungeonTileRenderer
         var weapon = _characterService.GetItem(weaponId.Value);
         if (weapon is null || weapon.Parts.Count == 0)
         {
-            _weaponDisplayTex?.Dispose();
-            _weaponDisplayTex = null;
-            _weaponDisplayCacheId = null;
             _weaponScaleLockedId = null;
             return null;
         }
 
-        if (_weaponDisplayTex is not null
-            && _weaponDisplayCacheId == weaponId.Value
-            && _weaponDisplayPartCount == weapon.Parts.Count)
-        {
-            return _weaponDisplayTex;
-        }
-
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
-
         if (_weaponScaleLockedId != weaponId.Value)
         {
-            // Use metresPerTile as the reference denominator so the rendered weapon
-            // spans the same tile-space as the melee hitbox geometry (both derived
-            // from part dimensions in metres divided by DefinitionMetresPerWorldTile).
             _weaponDisplayScale = HeldItemLimbDisplayScale.Compute(
                 _definitionStore, weapon, WorldLayoutConstants.DefinitionMetresPerWorldTile);
             _weaponScaleLockedId = weaponId.Value;
         }
 
-        const int texSize = 128;
-        _weaponDisplayTex?.Dispose();
-        _weaponDisplayTex = _itemRenderer.RenderItem(weapon, texSize, texSize);
-        _weaponDisplayCacheId = weaponId.Value;
-        _weaponDisplayPartCount = weapon.Parts.Count;
-
-        return _weaponDisplayTex;
+        return _itemVisualCache?.GetOrBakeAssembly(weapon);
     }
 
     /// <summary>
-    /// Clears the cached weapon render texture. Call when the equipped weapon changes.
+    /// Call when the equipped weapon changes so grip scale is recomputed on next draw.
     /// </summary>
-    public void InvalidateWeaponCache()
-    {
-        _weaponDisplayTex?.Dispose();
-        _weaponDisplayTex = null;
-        _weaponDisplayCacheId = null;
-    }
+    public void InvalidateWeaponCache() => _weaponScaleLockedId = null;
 
     public void DrawRemotePlayers(SpriteBatch sb, Vector2 origin)
     {
@@ -1262,7 +1233,7 @@ internal sealed class DungeonTileRenderer
 
         // Draw dropped world objects after floor blood so severed limbs sit above the pool.
         _pickupHandler?.DrawDroppedParts(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel, renderDungeonIndex);
-        _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture);
+        _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture, resumeParentSpriteSampler);
 
         foreach (var monster in _monsterService.Monsters)
         {

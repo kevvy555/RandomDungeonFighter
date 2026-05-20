@@ -332,7 +332,7 @@ internal sealed class TextureLimbDrawStrategy : ILimbDrawStrategy
             return;
 
         // Match CharacterBodyRenderer: weapon fits within bodyPixelWidth * weaponScale
-        // (render target is 128^2; scale uniformly so the larger tex dimension hits the target).
+        // (master assembly bake RT; scale uniformly so the larger tex dimension hits the target).
         var targetMax = bodyPixelWidth * weaponScale;
         var texMax = (float)Math.Max(weaponTexture.Width, weaponTexture.Height);
         var uniform = targetMax / Math.Max(texMax, 1f);

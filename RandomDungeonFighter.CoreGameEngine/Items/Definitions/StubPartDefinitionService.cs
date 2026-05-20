@@ -230,7 +230,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.018,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.9,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade2")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade2"),
+                visualVariants: FinishingVariants("SwordBlade1", "SwordBlade2", "SwordBlade3", "SwordBlade4")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_blade_long",
@@ -245,7 +246,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.02,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.9,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade6")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/SwordBlade6"),
+                visualVariants: FinishingVariants("SwordBlade5", "SwordBlade6", "SwordBlade7", "SwordBlade8")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_axe_head",
@@ -260,7 +262,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.095,
                 combatDamageType: WeaponType.Slashing,
                 contactWeight: 0.85,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/AxeHead"),
+                visualVariants: FinishingVariants("AxeHead", "AxeHead2", "AxeHead3")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_spear_point",
@@ -275,7 +278,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 depth: 0.028,
                 combatDamageType: WeaponType.Piercing,
                 contactWeight: 0.9,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Finishing/Spearhead2"),
+                visualVariants: FinishingVariants("Spearhead1", "Spearhead2", "Spearhead3", "Spearhead4")));
 
             _parts.Add(CreateDefaultPart(
                 id: "finish_hammer_head",
@@ -785,6 +789,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double? compartmentMaxVolume = null,
         double? compartmentMaxWeight = null,
         SpriteRef? defaultSprite = null,
+        IReadOnlyList<SpriteRef>? visualVariants = null,
         bool addPrimaryGripAnchor = false,
         IReadOnlyList<Physical.Components.BodyPartType>? wearableOnBodyParts = null)
         {
@@ -854,6 +859,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 DefaultDepth: depth,
                 Anchors: anchors,
                 DefaultSprite: defaultSprite,
+                VisualVariants: visualVariants,
                 AllowedMaterialCategories: allowedCategories,
                 StructuralAssemblyRole: structuralAssemblyRole,
                 FinishingAssemblyRole: finishingAssemblyRole,
@@ -863,6 +869,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 CompartmentMaxVolume: compartmentMaxVolume,
                 CompartmentMaxWeight: compartmentMaxWeight,
                 WearableOnBodyParts: wearableOnBodyParts);
+        }
+
+        private static IReadOnlyList<SpriteRef> FinishingVariants(params string[] textureNames)
+        {
+            var list = new List<SpriteRef>(textureNames.Length);
+            foreach (var name in textureNames)
+                list.Add(new SpriteRef($"Images/Items/Parts/Finishing/{name}"));
+            return list;
         }
     }
 }

@@ -18,6 +18,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         IReadOnlyList<AnchorDef> Anchors,
         IReadOnlyList<EffectBinding> Effects,
         SpriteRef? DefaultSprite,
+        /// <summary>
+        /// Optional alternate sprites (e.g. finishing blade variants). When set, one is chosen
+        /// deterministically from the part instance id at render time.
+        /// </summary>
+        IReadOnlyList<SpriteRef>? VisualVariants = null,
         IReadOnlySet<MaterialCategory>? AllowedMaterialCategories = null,
         StructuralAssemblyRole StructuralAssemblyRole = StructuralAssemblyRole.Unspecified,
         FinishingAssemblyRole FinishingAssemblyRole = FinishingAssemblyRole.Unspecified,

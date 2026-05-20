@@ -21,7 +21,13 @@ public static class ItemPartLibraryExtents
             return;
 
         foreach (var part in item.Parts.Values)
-            TryApplyCanonicalExtents(part, defs);
+        {
+            if (part is null)
+                continue;
+
+            if (part.Width < 1e-6 || part.Height < 1e-6 || part.Depth < 1e-6)
+                TryApplyCanonicalExtents(part, defs);
+        }
     }
 
     /// <summary>
