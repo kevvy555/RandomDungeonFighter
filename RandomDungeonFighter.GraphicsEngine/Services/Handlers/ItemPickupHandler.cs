@@ -39,6 +39,7 @@ using RandomDungeonFighter.GraphicsEngine.Services.World.Pickup;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 
 namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 
@@ -64,8 +65,12 @@ internal sealed class ItemPickupHandler
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
     private readonly FloorDropRenderer _floorDropRenderer;
+    private ItemPartInspectOverlay? _itemPartInspectOverlay;
 
     internal FloorDropRenderer FloorRenderer => _floorDropRenderer;
+
+    internal void SetItemPartInspectOverlay(ItemPartInspectOverlay overlay) =>
+        _itemPartInspectOverlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
 
     public ItemPickupHandler(
         GameSessionController sessionController,
@@ -132,6 +137,42 @@ internal sealed class ItemPickupHandler
         _floorDropRenderer.DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize);
 
     // -- Pickup interaction (click bounds + topmost draw order) -----------------
+
+    /// <summary>
+    /// Shows the shared inspect overlay for the topmost floor target at <paramref name="localClickPos"/>.
+    /// Does not pick up the object.
+    /// </summary>
+    public bool TryInspectAtClick(Vector2 localClickPos)
+    {
+        if (_itemPartInspectOverlay is null)
+            return false;
+
+        var target = PickupClickResolver.Resolve(
+            localClickPos.X,
+            localClickPos.Y,
+            _sessionController,
+            _monsterService,
+            _definitionStore,
+            _getTileSize(),
+            _getCreatureSpriteScale(),
+            resolveItem: id => _characterService.ItemStorage.GetItem(id));
+
+        if (target is null)
+            return false;
+
+        if (!FloorInspectFormatter.TryBuildSections(
+                target.Value,
+                _sessionController.CurrentDigState,
+                _monsterService,
+                _characterService,
+                _definitionStore,
+                out var sections,
+                out var title))
+            return false;
+
+        _itemPartInspectOverlay.Show(sections, title);
+        return true;
+    }
 
     /// <summary>
     /// Picks up the topmost floor object whose drawable bounds contain <paramref name="localClickPos"/>.

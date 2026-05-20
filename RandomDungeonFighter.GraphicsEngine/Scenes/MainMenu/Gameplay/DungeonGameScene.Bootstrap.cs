@@ -439,6 +439,8 @@ public sealed partial class DungeonGameScene
             getFont: () => _rendering.Font,
             getMaterialTexture: matId => _dungeonTextures?.GetMaterialTexture(matId),
             tryLoadTexture: TryLoadTexture);
+        if (_hud.ItemPartInspectOverlay is not null)
+            _pickupHandler.SetItemPartInspectOverlay(_hud.ItemPartInspectOverlay);
         _interaction.PickupHandler = _pickupHandler;
     }
 

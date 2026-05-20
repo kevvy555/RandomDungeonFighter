@@ -180,12 +180,23 @@ internal sealed class DungeonInteractionController
     {
         if (doorClickedThisFrame) return;
         if (mouse.RightButton != ButtonState.Pressed || prevMouse.RightButton != ButtonState.Released) return;
-        if (!_hasPickupTargets()) return;
         if (_isMouseOverHud()) return;
 
         var worldX = (mouse.X + cameraPx.X) / tileSize;
         var worldY = (mouse.Y + cameraPx.Y) / tileSize;
-        TryPickupAtPosition(new Vector2(worldX, worldY));
+        var clickPos = new Vector2(worldX, worldY);
+
+        var shiftHeld = IsShiftHeld();
+        if (ShouldRouteShiftRightClickToInspect(doorClickedThisFrame, isNewRightClick: true, _isMouseOverHud(), shiftHeld))
+        {
+            PickupHandler?.TryInspectAtClick(clickPos);
+            return;
+        }
+
+        if (!ShouldRouteRightClickToPickup(doorClickedThisFrame, isNewRightClick: true, _isMouseOverHud(), shiftHeld, _hasPickupTargets()))
+            return;
+
+        TryPickupAtPosition(clickPos);
     }
 
     /// <summary>
@@ -195,6 +206,27 @@ internal sealed class DungeonInteractionController
         PickupHandler?.TryPickupAtClick(clickPos);
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    internal static bool IsShiftHeld()
+    {
+        var keys = Keyboard.GetState();
+        return keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
+    }
+
+    internal static bool ShouldRouteShiftRightClickToInspect(
+        bool doorClickedThisFrame,
+        bool isNewRightClick,
+        bool isMouseOverHud,
+        bool shiftHeld) =>
+        !doorClickedThisFrame && isNewRightClick && !isMouseOverHud && shiftHeld;
+
+    internal static bool ShouldRouteRightClickToPickup(
+        bool doorClickedThisFrame,
+        bool isNewRightClick,
+        bool isMouseOverHud,
+        bool shiftHeld,
+        bool hasPickupTargets) =>
+        !doorClickedThisFrame && isNewRightClick && !isMouseOverHud && !shiftHeld && hasPickupTargets;
 
     /// <summary>
     /// Returns <c>true</c> on the first frame the left mouse button is pressed and not over the HUD.

@@ -104,11 +104,7 @@ public sealed class InventoryPopupPanel
     private AtlasTextButton? _btnEquip;
     private AtlasTextButton? _btnUnequip;
     private AtlasTextButton? _btnInspect;
-
-    // Item part inspect overlay (stacked above inventory panel)
-    private Table? _inspectOverlayRoot;
-    private Table? _inspectBodyTable;
-    private AtlasTextButton? _btnInspectClose;
+    private readonly ItemPartInspectOverlay _itemPartInspectOverlay;
 
     // ── Selection state ─────────────────────────────────────────────
     private EntityId? _selectedItemId;
@@ -178,6 +174,7 @@ public sealed class InventoryPopupPanel
         LabelStyle fontMedStyle,
         SpriteAtlas? forgeAtlas,
         GameSkin skin,
+        ItemPartInspectOverlay itemPartInspectOverlay,
         Func<IReadOnlyList<DroppedLimb>>? getPickedUpLimbs = null,
         Func<IReadOnlyList<ItemInstance>>? getWornItems = null,
         Func<ItemInstance, Task<bool>>? dropItemAction = null,
@@ -194,6 +191,7 @@ public sealed class InventoryPopupPanel
         _fontMedStyle = fontMedStyle;
         _forgeAtlas = forgeAtlas;
         _skin = skin;
+        _itemPartInspectOverlay = itemPartInspectOverlay ?? throw new ArgumentNullException(nameof(itemPartInspectOverlay));
         _getPickedUpLimbs = getPickedUpLimbs;
         _getWornItems = getWornItems;
         _dropItemAction = dropItemAction;
@@ -248,7 +246,6 @@ public sealed class InventoryPopupPanel
             .SetMaxWidth(popupW).SetMaxHeight(popupH);
 
         stack.Add(inventoryHost);
-        BuildInspectOverlay(stack, popupW, popupH);
 
         _root.Add(stack).Expand().Fill();
     }
@@ -262,7 +259,7 @@ public sealed class InventoryPopupPanel
 
     public void Hide()
     {
-        CloseInspectPopup();
+        _itemPartInspectOverlay.Close();
         _root?.SetVisible(false);
     }
 
@@ -338,7 +335,7 @@ public sealed class InventoryPopupPanel
         _materialTable = new InventoryTableComponent<MaterialSummary>(materialColumns, _skin);
         _materialTable.OnItemSelected += stack =>
         {
-            CloseInspectPopup();
+            _itemPartInspectOverlay.Close();
             var idx = -1;
             for (var i = 0; i < _cachedMaterials.Count; i++)
                 if (ReferenceEquals(_cachedMaterials[i], stack) || _cachedMaterials[i] == stack) { idx = i; break; }
@@ -360,7 +357,7 @@ public sealed class InventoryPopupPanel
         _itemTable = new InventoryTableComponent<ItemInstance>(itemColumns, _skin);
         _itemTable.OnItemSelected += item =>
         {
-            CloseInspectPopup();
+            _itemPartInspectOverlay.Close();
             _selectedItemId = item.ItemId;
             _selectedMaterialIndex = -1;
             _selectedBodyPartIndex = -1;
@@ -375,7 +372,7 @@ public sealed class InventoryPopupPanel
         _wornTable = new InventoryTableComponent<ItemInstance>(itemColumns, _skin);
         _wornTable.OnItemSelected += item =>
         {
-            CloseInspectPopup();
+            _itemPartInspectOverlay.Close();
             _selectedItemId = item.ItemId;
             _selectedMaterialIndex = -1;
             _selectedBodyPartIndex = -1;
@@ -396,7 +393,7 @@ public sealed class InventoryPopupPanel
         _bodyPartTable = new InventoryTableComponent<DroppedLimb>(bodyPartColumns, _skin);
         _bodyPartTable.OnItemSelected += limb =>
         {
-            CloseInspectPopup();
+            _itemPartInspectOverlay.Close();
             var idx = -1;
             for (var i = 0; i < _cachedBodyParts.Count; i++)
                 if (ReferenceEquals(_cachedBodyParts[i], limb)) { idx = i; break; }
@@ -548,115 +545,13 @@ public sealed class InventoryPopupPanel
         parent.Add(row).Center().SetExpandX();
     }
 
-    private void BuildInspectOverlay(Stack stack, float popupW, float popupH)
-    {
-        var screenW = Screen.Width;
-        var screenH = Screen.Height;
-
-        _inspectOverlayRoot = new Table();
-        _inspectOverlayRoot.SetFillParent(true);
-        _inspectOverlayRoot.SetVisible(false);
-        _inspectOverlayRoot.SetTouchable(Touchable.Disabled);
-        _inspectOverlayRoot.SetBackground(new PrimitiveDrawable(new Color(0, 0, 0, 150)));
-
-        var inner = new Table();
-        inner.Top().Left();
-        inner.Pad(Pad);
-        var innerBorder = UIDrawableManager.GetNineSlice(
-            "Content/Images/UI/ForgeAtlas.atlas", "ColumnBorder", 87, 97, 87, 97);
-        if (innerBorder != null)
-        {
-            innerBorder.MinWidth = 0;
-            innerBorder.MinHeight = 0;
-            inner.SetBackground(innerBorder);
-        }
-        else
-        {
-            inner.SetBackground(new PrimitiveDrawable(new Color(30, 27, 22)));
-        }
-
-        var title = new FancyLabel("INSPECT ITEM PARTS", _skin);
-        title.SetFontColor(GoldColor);
-        inner.Add(title).Center().SetExpandX();
-        inner.Row().SetPadTop(SectionGap);
-
-        _inspectBodyTable = new Table();
-        _inspectBodyTable.Top().Left();
-        var scroll = new ScrollPane(_inspectBodyTable, _skin);
-        scroll.SetFadeScrollBars(true);
-        inner.Add(scroll).Expand().Fill()
-            .SetMinHeight(Math.Min(screenH * 0.5f, 420f));
-        inner.Row().SetPadTop(SectionGap);
-
-        var footer = new Table();
-        footer.Left();
-        footer.Add().SetExpandX().SetFillX();
-        _btnInspectClose = MakeButton("Close");
-        _btnInspectClose.OnClicked += _ => CloseInspectPopup();
-        footer.Add(_btnInspectClose).Right()
-            .SetMinWidth(InventoryInspectLayout.CloseButtonMinWidth)
-            .SetMinHeight(InventoryInspectLayout.CloseButtonMinHeight);
-        inner.Add(footer).SetExpandX().SetFillX();
-
-        var maxInnerW = Math.Min(screenW * 0.85f, popupW + 120f);
-        var maxInnerH = Math.Min(screenH * 0.85f, popupH + 120f);
-        _inspectOverlayRoot.Add(inner).Center()
-            .SetMaxWidth(maxInnerW).SetMaxHeight(maxInnerH);
-
-        stack.Add(_inspectOverlayRoot);
-    }
-
     private void ShowInspectPopup()
     {
-        if (_inspectOverlayRoot == null || _inspectBodyTable == null)
-            return;
-
         var item = GetSelectedItemInstance();
         if (item == null)
             return;
 
-        var sections = InventoryPartInspectFormatter.BuildSections(item, _definitionStore);
-        PopulateInspectBody(sections);
-
-        _inspectOverlayRoot.SetVisible(true);
-        _inspectOverlayRoot.SetTouchable(Touchable.Enabled);
-    }
-
-    private void CloseInspectPopup()
-    {
-        _inspectOverlayRoot?.SetVisible(false);
-        _inspectOverlayRoot?.SetTouchable(Touchable.Disabled);
-    }
-
-    private void PopulateInspectBody(IReadOnlyList<PartInspectSection> sections)
-    {
-        if (_inspectBodyTable == null)
-            return;
-
-        _inspectBodyTable.ClearChildren();
-        foreach (var section in sections)
-        {
-            var head = new FancyLabel(section.Heading, _skin);
-            head.SetFontColor(GoldColor);
-            _inspectBodyTable.Add(head).Left().SetExpandX();
-            _inspectBodyTable.Row().SetPadTop(4);
-
-            foreach (var line in section.Lines)
-            {
-                var row = new Table();
-                row.Left();
-                var lbl = new FancyLabel(line.Label, _skin);
-                lbl.SetFontColor(AttrLabelColor);
-                row.Add(lbl).Left().SetExpandX().SetPadRight(8);
-                var val = new FancyLabel(line.Value, _skin);
-                val.SetFontColor(AttrValueColor);
-                row.Add(val).Right();
-                _inspectBodyTable.Add(row).SetExpandX().SetFillX();
-                _inspectBodyTable.Row().SetPadTop(2);
-            }
-
-            _inspectBodyTable.Row().SetPadTop(12);
-        }
+        _itemPartInspectOverlay.ShowItem(item, _definitionStore);
     }
 
     private ItemInstance? GetSelectedItemInstance()
@@ -801,7 +696,7 @@ public sealed class InventoryPopupPanel
 
     private void ClearSelection()
     {
-        CloseInspectPopup();
+        _itemPartInspectOverlay.Close();
         _selectedItemId = null;
         _selectedMaterialIndex = -1;
         _selectedBodyPartIndex = -1;
@@ -1431,110 +1326,5 @@ public sealed class InventoryPopupPanel
         }
 
         return new AtlasTextButton(text, style, Color.Black, new Vector2(2f, 2f), enableChecked: false);
-    }
-}
-
-/// <summary>Layout constants for the inventory item inspect overlay.</summary>
-internal static class InventoryInspectLayout
-{
-    internal const float CloseButtonMinWidth = 100f;
-    internal const float CloseButtonMinHeight = 150f;
-}
-
-internal sealed record PartInspectLine(string Label, string Value);
-
-internal sealed record PartInspectSection(string Heading, IReadOnlyList<PartInspectLine> Lines);
-
-/// <summary>
-/// Builds structured inspect text for an <see cref="ItemInstance"/> from definitions and part instances.
-/// </summary>
-internal static class InventoryPartInspectFormatter
-{
-    internal static IReadOnlyList<PartInspectSection> BuildSections(ItemInstance item, IDefinitionStore? store)
-    {
-        if (item.Parts.Count == 0)
-        {
-            return new[]
-            {
-                new PartInspectSection(
-                    "Item",
-                    new[] { new PartInspectLine("Parts", "None") })
-            };
-        }
-
-        var sections = new List<PartInspectSection>();
-        foreach (var kvp in item.Parts.OrderBy(p => p.Key.Value.ToString(), StringComparer.Ordinal))
-        {
-            var part = kvp.Value;
-            sections.Add(BuildPartSection(part, store));
-        }
-
-        return sections;
-    }
-
-    private static PartInspectSection BuildPartSection(ItemPartComponent part, IDefinitionStore? store)
-    {
-        string partName;
-        string categoryText;
-        string effectsText;
-
-        if (store != null && store.TryGetPart(part.DefinitionId, out var partDef))
-        {
-            partName = string.IsNullOrWhiteSpace(partDef.DisplayName) ? part.DefinitionId.Value : partDef.DisplayName;
-            categoryText = partDef.Category.ToString();
-            effectsText = FormatEffects(partDef, store);
-        }
-        else
-        {
-            partName = string.IsNullOrWhiteSpace(part.DefinitionId.Value) ? "N/A" : part.DefinitionId.Value;
-            categoryText = "N/A";
-            effectsText = store == null ? "N/A" : "None";
-        }
-
-        var materialName = ResolveMaterialDisplayName(store, part.MaterialId);
-
-        var lines = new List<PartInspectLine>
-        {
-            new("Material", materialName),
-            new("AQ", $"{part.AQ}"),
-            new("MQ", $"{part.MQ}"),
-            new("Durability", $"{part.Durability.Current01:P0}"),
-            new("Mass", PhysicalQuantityFormatter.FormatMassKg(part.Mass)),
-            new("Dimensions (m)", $"{part.Width:F3} x {part.Height:F3} x {part.Depth:F3}"),
-            new("Part category", categoryText),
-            new("Effects", effectsText),
-            new("Instability", $"{part.Instability.Current}")
-        };
-
-        return new PartInspectSection(partName, lines);
-    }
-
-    private static string ResolveMaterialDisplayName(IDefinitionStore? store, DefinitionId materialId)
-    {
-        if (store == null)
-            return "N/A";
-
-        if (store.TryGetMaterial(materialId, out var mat) && !string.IsNullOrWhiteSpace(mat.DisplayName))
-            return mat.DisplayName;
-
-        return string.IsNullOrWhiteSpace(materialId.Value) ? "N/A" : materialId.Value;
-    }
-
-    private static string FormatEffects(PartDef partDef, IDefinitionStore store)
-    {
-        if (partDef.Effects == null || partDef.Effects.Count == 0)
-            return "None";
-
-        var parts = new List<string>();
-        foreach (var binding in partDef.Effects)
-        {
-            if (store.TryGetEffect(binding.EffectDefId, out var effect) &&
-                !string.IsNullOrWhiteSpace(effect.DisplayName))
-                parts.Add(effect.DisplayName);
-            else
-                parts.Add(binding.EffectDefId.Value);
-        }
-
-        return parts.Count == 0 ? "None" : string.Join(", ", parts);
     }
 }

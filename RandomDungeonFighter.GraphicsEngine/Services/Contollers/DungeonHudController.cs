@@ -107,6 +107,7 @@ internal sealed class DungeonHudController
     internal AtlasTextButton? BackButton => _backButton;
     internal Table? BottomRightHud => _bottomRightHud;
     internal InventoryPopupPanel? InventoryPopup => _inventoryPopup;
+    internal ItemPartInspectOverlay? ItemPartInspectOverlay => _itemPartInspectOverlay;
     internal LimbInspectorPanel? LimbInspectorPanel => _limbInspectorPanel;
     internal LimbInspectorRuntimeState LimbInspectorRuntime => _limbInspectorRuntime;
     internal Table? DebugWindowRoot => _debugWindowRoot;
@@ -152,6 +153,7 @@ internal sealed class DungeonHudController
     private LimbInspectorPanel? _limbInspectorPanel;
     private readonly LimbInspectorRuntimeState _limbInspectorRuntime = new();
 
+    private ItemPartInspectOverlay? _itemPartInspectOverlay;
     private InventoryPopupPanel? _inventoryPopup;
 
     private FancyLabel? _modeValue;
@@ -581,6 +583,9 @@ internal sealed class DungeonHudController
         _limbInspectorPanel = new LimbInspectorPanel();
         _limbInspectorPanel.AddToStage(_hudStage!, checkBoxStyle);
 
+        // ── Item inspect overlay (inventory Inspect + floor Shift+right-click) ──
+        _itemPartInspectOverlay = new ItemPartInspectOverlay((GameSkin)skin, _fontSmallStyle, _forgeAtlas);
+
         // ── Inventory popup ──────────────────────────────────────────────
         _inventoryPopup = new InventoryPopupPanel(
             _characterService,
@@ -590,6 +595,7 @@ internal sealed class DungeonHudController
             _fontMedStyle,
             _forgeAtlas,
             (GameSkin)skin,
+            _itemPartInspectOverlay,
             getPickedUpLimbs: _getPickedUpLimbs,
             getWornItems: _getWornInventoryItems,
             dropItemAction: _dropInventoryItem,
@@ -599,6 +605,7 @@ internal sealed class DungeonHudController
             unequipItemAction: _unequipInventoryItem,
             isItemEquipped: _isInventoryItemEquipped);
         _inventoryPopup.AddToStage(_hudStage!);
+        _itemPartInspectOverlay.AddToStage(_hudStage!);
 
         // ── Compact combat condition panel ───────────────────────────────
         var compactCombatTextButtonStyle = tbStyle.Clone();
