@@ -48,6 +48,23 @@ public sealed class WorldItemPickupService
     }
 
     /// <summary>
+    /// Builds a finalized salvage <see cref="ItemInstance"/> for a detached weapon part.
+    /// </summary>
+    public static ItemInstance CreateSalvageItem(ItemPartComponent part, IDefinitionStore definitions)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentNullException.ThrowIfNull(definitions);
+
+        var partId = part.PartId;
+        var itemId = EntityId.New();
+        var salvageItem = new ItemInstance(new SchemaVersion(1), definitions.DefinitionVersion, itemId, partId);
+        salvageItem.Parts[partId] = part;
+        salvageItem.Name = "Salvaged Part";
+        salvageItem.LifecycleState = ItemLifecycleState.Finalized;
+        return salvageItem;
+    }
+
+    /// <summary>
     /// Creates a salvage <see cref="ItemInstance"/> from a detached part and acquires it when a character exists.
     /// </summary>
     public PickupResult TryPickupSalvagePart(Character? character, ItemPartComponent part, IDefinitionStore definitions)
@@ -58,16 +75,8 @@ public sealed class WorldItemPickupService
         if (character is null)
             return PickupResult.SalvageWithoutCharacter();
 
-        var partId = part.PartId;
-        var defVersion = definitions.DefinitionVersion;
-        var schemaVersion = new SchemaVersion(1);
-        var itemId = EntityId.New();
-
-        var salvageItem = new ItemInstance(schemaVersion, defVersion, itemId, partId);
-        salvageItem.Parts[partId] = part;
-        salvageItem.Name = "Salvaged Part";
+        var salvageItem = CreateSalvageItem(part, definitions);
         salvageItem.OwnerCharacterId = character.Id;
-        salvageItem.LifecycleState = ItemLifecycleState.Finalized;
 
         var acquire = TryAcquireItem(character, salvageItem);
         if (acquire.Success)

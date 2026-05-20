@@ -18,9 +18,13 @@ public sealed class PlacedItemPickupTarget : IWorldPickupTarget
                 continue;
 
             var obj = objects[i];
-            if (!obj.IsActive || obj.DepthLevel != context.DepthLevel || obj.DungeonIndex != context.DungeonIndex)
+            if (!obj.IsActive || obj.Location != context.ActiveLocation)
                 continue;
-            if (!obj.Category.HasFlag(PlacedObjectCategory.Item))
+            if (obj.Location == PlacedLocationContext.Dungeon
+                && (obj.DepthLevel != context.DepthLevel || obj.DungeonIndex != context.DungeonIndex))
+                continue;
+            if (!obj.Category.HasFlag(PlacedObjectCategory.Item)
+                && !obj.Category.HasFlag(PlacedObjectCategory.Debris))
                 continue;
 
             if (filter is null)

@@ -304,7 +304,7 @@ public static class SaveGameSerializer
                 : null,
             Monsters = state.Monsters.Select(SerializeMonster).ToList(),
             DeadMonsters = state.DeadMonsters.Select(SerializeMonster).ToList(),
-            DroppedItems = state.DroppedItems.Select(d => SerializeDroppedItem(d)).ToList(),
+            DroppedItems = [],
             Doors = state.Doors.AllDoors.Select(SerializeDoor).ToList(),
             DoorLevelConfigs = state.Doors.AllLevelConfigs.Select(SerializeDoorLevelConfig).ToList(),
             ResourceChunks = state.ResourceChunks.Select(SerializeResourceChunk).ToList(),
@@ -340,10 +340,7 @@ public static class SaveGameSerializer
                 state.DeadMonsters.Add(DeserializeMonster(mDto, definitionStore));
         }
         // Legacy corpse data ignored (Q8=B complete save reset)
-
-        // Dropped items
-        foreach (var dDto in dto.DroppedItems)
-            state.DroppedItems.Add(DeserializeDroppedItem(dDto));
+        // Legacy DroppedItems ignored — floor items persist via PlacedObjects only.
 
         // Doors
         foreach (var doorDto in dto.Doors)
@@ -908,33 +905,6 @@ public static class SaveGameSerializer
 
     // Legacy CorpseEntity serialization removed — dead monsters are now serialized
     // as MonsterInstance via SerializeMonster/DeserializeMonster.
-
-    private static DroppedItemEntityDto SerializeDroppedItem(DroppedItemEntity d)
-    {
-        return new DroppedItemEntityDto
-        {
-            Id = d.Id.Value,
-            Position = ToSpatialCoordinateDto(d.Position),
-            X = d.X,
-            Y = d.Y,
-            DepthLevel = d.DepthLevel,
-            ItemId = d.ItemId.Value,
-            SourceSpeciesId = d.SourceSpeciesId,
-        };
-    }
-
-    private static DroppedItemEntity DeserializeDroppedItem(DroppedItemEntityDto dto)
-    {
-        return new DroppedItemEntity
-        {
-            Id = new EntityId(dto.Id),
-            Position = dto.Position is { } p
-                ? FromSpatialCoordinateDto(p)
-                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
-            ItemId = new EntityId(dto.ItemId),
-            SourceSpeciesId = dto.SourceSpeciesId,
-        };
-    }
 
     // ── Resource chunks ──
 

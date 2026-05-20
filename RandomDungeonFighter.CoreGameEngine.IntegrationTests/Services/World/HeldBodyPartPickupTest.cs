@@ -85,7 +85,6 @@ public sealed class HeldBodyPartPickupTest
 
         var placed = new List<PlacedObject>();
         var dropService = new WorldDropService(
-            new List<DroppedItemEntity>(),
             new List<ResourceChunkEntity>(),
             placed);
 

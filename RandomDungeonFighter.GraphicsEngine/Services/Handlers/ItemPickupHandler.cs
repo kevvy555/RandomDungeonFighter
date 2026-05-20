@@ -32,6 +32,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using PlacedLocationContext = RandomDungeonFighter.CoreGameEngine.World.PlacedObjects.PlacedLocationContext;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services.World.Pickup;
@@ -140,8 +141,6 @@ internal sealed class ItemPickupHandler
             _sessionController,
             _monsterService,
             _definitionStore,
-            _droppedParts,
-            _droppedLimbs,
             _getTileSize(),
             _getCreatureSpriteScale());
 
@@ -162,14 +161,9 @@ internal sealed class ItemPickupHandler
         new(new KeyValuePair<PickupClickTargetKind, IWorldPickupTarget>[]
         {
             new(PickupClickTargetKind.Corpse, new CorpseLootPickupTarget()),
-            new(PickupClickTargetKind.DroppedPart, new DroppedSalvagePartPickupTarget(
-                _droppedParts, _definitionStore, _worldItemPickup, _characterService)),
-            new(PickupClickTargetKind.DroppedWeapon, new DroppedWeaponPickupTarget()),
             new(PickupClickTargetKind.ResourceChunk, new ResourceChunkPickupTarget()),
             new(PickupClickTargetKind.PlacedBodyPart, new PlacedBodyPartPickupTarget(
                 _characterService, _worldItemPickup)),
-            new(PickupClickTargetKind.SceneDroppedLimb, new SceneDroppedLimbPickupTarget(
-                _droppedLimbs, _characterService, _worldItemPickup)),
             new(PickupClickTargetKind.PlacedItem, new PlacedItemPickupTarget())
         });
 
@@ -211,6 +205,9 @@ internal sealed class ItemPickupHandler
             LocalClickY = localClickPos.Y,
             DepthLevel = depthLevel,
             DungeonIndex = dungeonIndex,
+            ActiveLocation = _sessionController.IsSurfaceMode
+                ? PlacedLocationContext.Surface
+                : PlacedLocationContext.Dungeon,
             SegX = seg.SegX,
             SegY = seg.SegY,
             SegSize = segSize,

@@ -1,6 +1,7 @@
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
@@ -21,6 +22,7 @@ public sealed class PickupTileContext
     public MonsterService? MonsterService { get; init; }
     public CelestialBodyState? DigState { get; init; }
     public int DungeonIndex { get; init; }
+    public PlacedLocationContext ActiveLocation { get; init; } = PlacedLocationContext.Dungeon;
     public float TileSize { get; init; } = 72f;
     public float CreatureSpriteScale { get; init; } = 1f;
 

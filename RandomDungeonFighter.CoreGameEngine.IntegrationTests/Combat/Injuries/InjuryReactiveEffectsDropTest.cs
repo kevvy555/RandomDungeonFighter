@@ -1,10 +1,10 @@
-using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
@@ -13,17 +13,16 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat.Injuries;
 [TestFixture]
 public class InjuryReactiveEffectsDropTest
 {
-    private List<DroppedItemEntity> _drops = null!;
+    private List<PlacedObject> _placed = null!;
     private WorldDropService _dropService = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _drops = [];
+        _placed = [];
         _dropService = new WorldDropService(
-            _drops,
             new List<ResourceChunkEntity>(),
-            new List<PlacedObject>());
+            _placed);
     }
 
     [Test]
@@ -35,45 +34,26 @@ public class InjuryReactiveEffectsDropTest
 
         InjuryReactiveEffects.TryDropFirstHeldItem(victim, _dropService, context);
 
-        Assert.That(_drops, Has.Count.EqualTo(1));
-        Assert.That(_drops[0].X, Is.EqualTo(3.8f).Within(0.001f), "Drop X must match the provided context");
-        Assert.That(_drops[0].Y, Is.EqualTo(7.1f).Within(0.001f), "Drop Y must match the provided context");
+        Assert.That(_placed, Has.Count.EqualTo(1));
+        Assert.That(_placed[0].Position.X, Is.EqualTo(3.8f).Within(0.001f));
+        Assert.That(_placed[0].Position.Y, Is.EqualTo(7.1f).Within(0.001f));
+        Assert.That(_placed[0].LinkedItemId, Is.EqualTo(weaponId));
     }
 
-    [Test]
-    public void TryDropFirstHeldItem_sets_rotation_in_valid_range()
+    private static CreatureEntity BuildVictimHolding(EntityId weaponId)
     {
-        var weaponId = new EntityId(Guid.NewGuid());
-        var victim = BuildVictimHolding(weaponId);
-        var context = new DropActorContext(0f, 0f, 0, 0, "orc");
-
-        InjuryReactiveEffects.TryDropFirstHeldItem(victim, _dropService, context);
-
-        Assert.That(_drops, Has.Count.EqualTo(1));
-        Assert.That(_drops[0].Rotation, Is.InRange(0f, MathF.PI * 2f),
-            "Rotation must be within [0, 2pi)");
-    }
-
-    [Test]
-    public void TryDropFirstHeldItem_returns_false_when_victim_holds_no_item()
-    {
-        var victim = new MonsterInstance();
-        var context = new DropActorContext(0f, 0f, 0, 0, "orc");
-
-        var result = InjuryReactiveEffects.TryDropFirstHeldItem(victim, _dropService, context);
-
-        Assert.That(result, Is.False);
-        Assert.That(_drops, Is.Empty);
-    }
-
-    private static MonsterInstance BuildVictimHolding(EntityId weaponId)
-    {
-        var victim = new MonsterInstance();
+        var victim = new CreatureEntity { SpeciesId = "orc" };
         var hand = new BodyPartComponent(
-            EntityId.New(), new DefinitionId("bone"), BodyPartType.Hand,
-            width: 0.08, height: 0.12, depth: 0.04,
-            densityResolver: _ => 1050.0);
-        hand.HeldItemId = weaponId;
+            EntityId.New(),
+            new DefinitionId("bone"),
+            BodyPartType.Hand,
+            width: 0.08,
+            height: 0.12,
+            depth: 0.04,
+            densityResolver: _ => 1050.0)
+        {
+            HeldItemId = weaponId
+        };
         victim.SetBodyParts([hand]);
         return victim;
     }

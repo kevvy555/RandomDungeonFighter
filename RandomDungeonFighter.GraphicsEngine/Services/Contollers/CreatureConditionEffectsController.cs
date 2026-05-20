@@ -101,14 +101,14 @@ internal sealed class CreatureConditionEffectsController
     internal void RegisterLimbDrainOnLanded(
         SeveredLimbManager severedLimbMgr,
         int particleRenderLayer,
-        Action<RandomDungeonFighter.CoreGameEngine.Physical.Components.BodyPartType, double, float, float, int, int> onLimbLandedDropPart)
+        Action<RandomDungeonFighter.CoreGameEngine.Physical.Components.BodyPartType, double, float, float, int, int, string, string> onLimbLandedDropPart)
     {
         if (severedLimbMgr.OnLanded is not null)
             return;
 
-        severedLimbMgr.OnLanded = (worldX, worldY, depthLevel, dungeonIndex, partType, mass, bloodVolumeLitres, bloodColorPacked) =>
+        severedLimbMgr.OnLanded = (worldX, worldY, depthLevel, dungeonIndex, partType, mass, speciesId, primaryMaterialId, bloodVolumeLitres, bloodColorPacked) =>
         {
-            onLimbLandedDropPart(partType, mass, worldX, worldY, depthLevel, dungeonIndex);
+            onLimbLandedDropPart(partType, mass, worldX, worldY, depthLevel, dungeonIndex, speciesId, primaryMaterialId);
 
             if (bloodVolumeLitres <= 0.0)
                 return;

@@ -251,6 +251,7 @@ public sealed class CharacterService
             part.PartType,
             part.PickupMassKg > 0 ? part.PickupMassKg : part.Mass,
             new DefinitionId(string.IsNullOrWhiteSpace(part.SpeciesId) ? "unknown" : part.SpeciesId),
+            part.PrimaryMaterialId,
             actorContext);
         return _currentCharacter.RemoveHeldBodyPartAt(index);
     }

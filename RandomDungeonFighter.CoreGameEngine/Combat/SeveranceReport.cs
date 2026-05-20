@@ -49,7 +49,8 @@ public sealed class SeveranceReport
     /// </summary>
     /// <param name="damageDealt">Effective damage that caused the severing (drives arc intensity).</param>
     /// <param name="speciesId">Species identifier for per-species texture lookup.</param>
-    public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt, string speciesId = "") =>
+    /// <param name="primaryMaterialId">Default body material from species definition.</param>
+    public SeveredLimbInfo ToSeveredLimbInfo(double damageDealt, string speciesId = "", string primaryMaterialId = "") =>
         new(
             SeveredPart.PartType,
             DetachedParts.Count > 0 ? SumDetachedMass(DetachedParts) : SeveredPart.Mass,
@@ -59,7 +60,8 @@ public sealed class SeveranceReport
             BloodColorPacked,
             SeveredPart.ComponentId,
             SeveredPart.SideIndex,
-            DetachedParts.Count > 0 ? DetachedParts.ConvertAll(p => p.PartType.ToString()) : new List<string> { SeveredPart.PartType.ToString() });
+            DetachedParts.Count > 0 ? DetachedParts.ConvertAll(p => p.PartType.ToString()) : new List<string> { SeveredPart.PartType.ToString() },
+            primaryMaterialId);
 
     private static double SumDetachedMass(IReadOnlyList<BodyPartComponent> detachedParts)
     {

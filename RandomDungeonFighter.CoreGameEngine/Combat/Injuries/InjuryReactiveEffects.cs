@@ -52,8 +52,7 @@ public static class InjuryReactiveEffects
         if (!victim.TryReleaseItem(heldId.Value))
             return false;
 
-        var drop = worldDropService.DropItemById(heldId.Value, dropContext);
-        drop.Rotation = Random.Shared.NextSingle() * MathF.PI * 2f;
+        worldDropService.DropItemById(heldId.Value, dropContext);
         return true;
     }
 }

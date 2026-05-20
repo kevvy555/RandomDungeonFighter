@@ -167,6 +167,7 @@ internal sealed class DungeonCombatPresentationController
                     ctx.DepthLevel, outcome.Monster.DungeonIndex,
                     tileSize,
                     limb.SpeciesId,
+                    limb.PrimaryMaterialId,
                     limb.BloodVolumeLitres,
                     limb.BloodColorPacked);
 
@@ -246,6 +247,7 @@ internal sealed class DungeonCombatPresentationController
                     ctx.DepthLevel, ctx.DungeonIndex,
                     tileSize,
                     limb.SpeciesId,
+                    limb.PrimaryMaterialId,
                     limb.BloodVolumeLitres,
                     limb.BloodColorPacked);
                 _floatingTextMgr.Spawn($"{limb.PartType} severed!",

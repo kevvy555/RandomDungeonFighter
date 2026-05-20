@@ -69,35 +69,7 @@ internal sealed class FloorDropRenderer
 
     public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex)
     {
-        if (_droppedParts.Count == 0) return;
-        var px = _getPx();
-        if (px is null) return;
-
-        var tileSize = _getTileSize();
-        var dropSize = (int)(tileSize * 0.5f);
-        var halfDrop = dropSize / 2;
-
-        foreach (var drop in _droppedParts)
-        {
-            if (drop.DepthLevel != depthLevel || drop.DungeonIndex != dungeonIndex || !drop.IsActive) continue;
-
-            var localX = drop.WorldX - segX * segSize;
-            var localY = drop.WorldY - segY * segSize;
-            var screenX = origin.X + localX * tileSize - halfDrop;
-            var screenY = origin.Y + localY * tileSize - halfDrop;
-            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
-
-            if (drop.Texture is not null)
-                sb.Draw(drop.Texture, rect, Color.White);
-            else
-            {
-                var font = _getFont();
-                if (font is not null)
-                    MissingTextureRenderer.Draw(sb, px, font, drop.Part.PartId.ToString(), rect);
-                else
-                    sb.Draw(px, rect, Color.OrangeRed);
-            }
-        }
+        // Mining salvage and floor items render via DrawPlacedObjects (DrawDroppedWeapons).
     }
 
     public void DrawFloorChunks(SpriteBatch sb, Vector2 origin)
@@ -238,85 +210,10 @@ internal sealed class FloorDropRenderer
     public void DrawDroppedWeapons(SpriteBatch sb, Vector2 origin,
         int depthLevel, long segX, long segY, int segSize, Func<string, Texture2D?> tryLoadTexture)
     {
-        if (_monsterService is null || _monsterService.DroppedItems.Count == 0) return;
-        var px = _getPx();
-        if (px is null || _definitionStore is null) return;
-
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
-
-        var tileSize = _getTileSize();
-        // Fallback drop size for keys and items without parts.
-        var dropSize = (int)(tileSize * 0.5f);
-        var halfDrop = dropSize / 2;
-        // Texture resolution matches the held-weapon path in DungeonTileRenderer.
-        const int weaponTexSize = 128;
-
-        foreach (var drop in _monsterService.DroppedItems)
-        {
-            if (drop.DepthLevel != depthLevel || !drop.IsActive) continue;
-
-            var item = _monsterService.ItemStorage?.GetItem(drop.ItemId);
-
-            if (!_droppedWeaponTextures.TryGetValue(drop.ItemId, out var tex))
-            {
-                if (item is not null)
-                {
-                    var keyGraphicTag = item.Tags.FirstOrDefault(t =>
-                        t.StartsWith("KeyGraphic:", StringComparison.OrdinalIgnoreCase));
-                    if (keyGraphicTag is not null || item.Tags.Contains("key") || item.Tags.Contains("Key"))
-                    {
-                        var graphicIndex = 0;
-                        if (keyGraphicTag is not null)
-                        {
-                            var parts = keyGraphicTag.Split(':');
-                            if (parts.Length == 2 && int.TryParse(parts[1], out var idx))
-                                graphicIndex = idx;
-                        }
-                        tex = tryLoadTexture($"Images/Dungeon/Items/Keys/Key{graphicIndex + 1}");
-                    }
-                    else if (item.Parts.Count > 0)
-                    {
-                        // Use the same texture resolution as the held-weapon path so the
-                        // scaling formula below produces an identical visual result.
-                        tex = _itemRenderer.RenderItem(item, weaponTexSize, weaponTexSize);
-                    }
-                }
-                _droppedWeaponTextures[drop.ItemId] = tex;
-            }
-
-            var localX = drop.X - segX * segSize;
-            var localY = drop.Y - segY * segSize;
-            var center = new Vector2(origin.X + localX * tileSize, origin.Y + localY * tileSize);
-
-            if (tex is not null)
-            {
-                // Mirror DrawHeldItem exactly:
-                //   targetMax = bodyPixelWidth * weaponScale
-                // where bodyPixelWidth = tileSize (creatureSpriteScale = 1)
-                // and weaponScale = assemblySpan / DefinitionMetresPerWorldTile.
-                var weaponScale = item is not null
-                    ? HeldItemLimbDisplayScale.Compute(_definitionStore, item, WorldLayoutConstants.DefinitionMetresPerWorldTile)
-                    : 1f;
-                var targetMax = tileSize * weaponScale;
-                var texMax = (float)Math.Max(tex.Width, tex.Height);
-                var uniform = targetMax / Math.Max(texMax, 1f);
-
-                var texOrigin = new Vector2(tex.Width / 2f, tex.Height / 2f);
-                sb.Draw(tex, center, null, Color.White, drop.Rotation, texOrigin, uniform, SpriteEffects.None, 0f);
-            }
-            else
-            {
-                var screenX = center.X - halfDrop;
-                var screenY = center.Y - halfDrop;
-                var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
-                var font = _getFont();
-                var itemName = item?.Name ?? "item";
-                if (font is not null)
-                    MissingTextureRenderer.Draw(sb, px, font, itemName, rect);
-                else
-                    sb.Draw(px, rect, Color.OrangeRed);
-            }
-        }
+        var digState = _sessionController.CurrentDigState;
+        var dungeonIndex = digState?.DungeonLayout?.ResolveLevelInfo(
+            (long)Math.Round(_sessionController.ZSlice * _sessionController.Session.Config.SegmentSizeTiles))?.DungeonIndex ?? 0;
+        DrawPlacedObjects(sb, origin, depthLevel, dungeonIndex, segX, segY, segSize);
     }
 
     public void DrawDroppedLimbs(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel)
@@ -387,11 +284,19 @@ internal sealed class FloorDropRenderer
         const int drawSize = 24;
         const int halfDraw = drawSize / 2;
 
+        var activeLocation = _sessionController.IsSurfaceMode
+            ? PlacedLocationContext.Surface
+            : PlacedLocationContext.Dungeon;
+
         foreach (var obj in digState.PlacedObjects)
         {
-            if (!obj.IsActive) continue;
-            if (obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex) continue;
-            if (!obj.Category.HasFlag(PlacedObjectCategory.Item)) continue;
+            if (!obj.IsActive || obj.Location != activeLocation) continue;
+            if (obj.Location == PlacedLocationContext.Dungeon
+                && (obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex))
+                continue;
+            if (!obj.Category.HasFlag(PlacedObjectCategory.Item)
+                && !obj.Category.HasFlag(PlacedObjectCategory.Debris))
+                continue;
 
             var localX = obj.Position.X - (segX * segSize);
             var localY = obj.Position.Y - (segY * segSize);

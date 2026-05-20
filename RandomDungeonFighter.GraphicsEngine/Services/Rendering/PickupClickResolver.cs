@@ -24,13 +24,15 @@ internal static class PickupClickResolver
         GameSessionController session,
         MonsterService? monsterService,
         IDefinitionStore? definitionStore,
-        IReadOnlyList<DroppedPart> droppedParts,
-        IReadOnlyList<DroppedLimb> droppedLimbs,
         float tileSize,
         float creatureSpriteScale)
     {
         if (!TryResolveDepth(session, out var depthLevel, out var dungeonIndex))
             return null;
+
+        var activeLocation = session.IsSurfaceMode
+            ? PlacedLocationContext.Surface
+            : PlacedLocationContext.Dungeon;
 
         var world = session.World;
         var seg = world.Player.Position.Segment;
@@ -43,9 +45,13 @@ internal static class PickupClickResolver
             for (var i = placed.Count - 1; i >= 0; i--)
             {
                 var obj = placed[i];
-                if (!obj.IsActive || obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex)
+                if (!obj.IsActive || obj.Location != activeLocation)
                     continue;
-                if (!obj.Category.HasFlag(PlacedObjectCategory.Item))
+                if (obj.Location == PlacedLocationContext.Dungeon
+                    && (obj.DepthLevel != depthLevel || obj.DungeonIndex != dungeonIndex))
+                    continue;
+                if (!obj.Category.HasFlag(PlacedObjectCategory.Item)
+                    && !obj.Category.HasFlag(PlacedObjectCategory.Debris))
                     continue;
 
                 var localX = obj.Position.X - seg.SegX * segSize;
@@ -56,27 +62,16 @@ internal static class PickupClickResolver
             }
         }
 
-        for (var i = droppedLimbs.Count - 1; i >= 0; i--)
-        {
-            var limb = droppedLimbs[i];
-            if (limb.DepthLevel != depthLevel)
-                continue;
-
-            var localX = limb.WorldX - seg.SegX * segSize;
-            var localY = limb.WorldY - seg.SegY * segSize;
-            var drawPx = FloorDropPickupBounds.LimbDrawSizePx(limb.PartType, limb.DrawSize);
-            var bounds = FloorDropPickupBounds.ForLimb(localX, localY, drawPx, tileSize);
-            if (bounds.Contains(clickX, clickY))
-                return new PickupClickTarget(PickupClickTargetKind.SceneDroppedLimb, i);
-        }
-
         if (digState is not null)
         {
             var placed = digState.PlacedObjects;
             for (var i = placed.Count - 1; i >= 0; i--)
             {
                 var limb = placed[i];
-                if (!limb.IsActive || limb.DepthLevel != depthLevel)
+                if (!limb.IsActive || limb.Location != activeLocation)
+                    continue;
+                if (limb.Location == PlacedLocationContext.Dungeon
+                    && limb.DepthLevel != depthLevel)
                     continue;
                 if (!limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
                     continue;
@@ -113,37 +108,6 @@ internal static class PickupClickResolver
                         return new PickupClickTarget(PickupClickTargetKind.ResourceChunk, i);
                 }
             }
-        }
-
-        if (monsterService is not null)
-        {
-            var weapons = monsterService.DroppedItems;
-            for (var i = weapons.Count - 1; i >= 0; i--)
-            {
-                var drop = weapons[i];
-                if (!drop.IsActive || drop.DepthLevel != depthLevel)
-                    continue;
-
-                var localX = (float)(drop.X - seg.SegX * segSize);
-                var localY = (float)(drop.Y - seg.SegY * segSize);
-                var item = monsterService.ItemStorage?.GetItem(drop.ItemId);
-                var bounds = FloorDropPickupBounds.ForDroppedWeapon(localX, localY, definitionStore, item);
-                if (bounds.Contains(clickX, clickY))
-                    return new PickupClickTarget(PickupClickTargetKind.DroppedWeapon, i, EntityId: drop.ItemId);
-            }
-        }
-
-        for (var i = droppedParts.Count - 1; i >= 0; i--)
-        {
-            var drop = droppedParts[i];
-            if (!drop.IsActive || drop.DepthLevel != depthLevel || drop.DungeonIndex != dungeonIndex)
-                continue;
-
-            var localX = drop.WorldX - seg.SegX * segSize;
-            var localY = drop.WorldY - seg.SegY * segSize;
-            var bounds = FloorDropPickupBounds.StandardDropAt(localX, localY);
-            if (bounds.Contains(clickX, clickY))
-                return new PickupClickTarget(PickupClickTargetKind.DroppedPart, i);
         }
 
         if (monsterService is not null)

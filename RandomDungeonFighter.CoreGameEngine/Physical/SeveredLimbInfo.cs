@@ -16,6 +16,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Physical;
 /// <param name="BloodColorPacked">Packed RGBA colour of the blood (0xRRGGBBAA) for species-specific drain visuals.</param>
 /// <param name="SeveredComponentId">Identity of the directly severed root component.</param>
 /// <param name="SideIndex">Side index of the severed root component.</param>
+/// <param name="PrimaryMaterialId">Species default flesh/body material for pickup and crafting.</param>
 /// <param name="DetachedPartTypes">Flattened detached chain part types for composite-limb VFX/examine naming.</param>
 public readonly record struct SeveredLimbInfo(
     BodyPartType PartType,
@@ -26,4 +27,5 @@ public readonly record struct SeveredLimbInfo(
     uint BloodColorPacked = 0xFF0000FF,
     EntityId? SeveredComponentId = null,
     int SideIndex = 0,
-    IReadOnlyList<string>? DetachedPartTypes = null);
+    IReadOnlyList<string>? DetachedPartTypes = null,
+    string PrimaryMaterialId = "");

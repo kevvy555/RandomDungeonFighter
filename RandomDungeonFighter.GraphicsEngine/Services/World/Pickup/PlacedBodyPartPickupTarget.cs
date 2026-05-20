@@ -40,7 +40,10 @@ internal sealed class PlacedBodyPartPickupTarget : IWorldPickupTarget
                 continue;
 
             var limb = objects[i];
-            if (!limb.IsActive || limb.DepthLevel != context.DepthLevel)
+            if (!limb.IsActive || limb.Location != context.ActiveLocation)
+                continue;
+            if (limb.Location == PlacedLocationContext.Dungeon
+                && limb.DepthLevel != context.DepthLevel)
                 continue;
             if (!limb.Category.HasFlag(PlacedObjectCategory.BodyPart))
                 continue;

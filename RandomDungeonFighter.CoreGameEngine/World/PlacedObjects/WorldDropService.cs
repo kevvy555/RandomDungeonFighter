@@ -4,14 +4,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World.Regions;
-using RandomDungeonFighter.CoreGameEngine.World.Collision;
-using RandomDungeonFighter.CoreGameEngine.World.Generation;
-
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
-using RandomDungeonFighter.CoreGameEngine.World.ContentProviders;
-using RandomDungeonFighter.CoreGameEngine.World.Navigation;
-using RandomDungeonFighter.CoreGameEngine.World.Adapters;
+
 namespace RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 public enum DropPlacementMode
@@ -25,7 +19,8 @@ public readonly record struct DropActorContext(
     float WorldY,
     int DepthLevel,
     int DungeonIndex,
-    string SourceSpeciesId);
+    string SourceSpeciesId,
+    PlacedLocationContext Location = PlacedLocationContext.Dungeon);
 
 public readonly record struct DropLocation(
     float WorldX,
@@ -34,23 +29,20 @@ public readonly record struct DropLocation(
     int DungeonIndex);
 
 /// <summary>
-/// Shared drop pipeline for item/material/body-part world placement.
-/// Keeps Core-side drop registration in one location.
+/// Shared drop pipeline for item/material/body-part world placement on a celestial body.
+/// All persistent floor content is written to <see cref="PlacedObject"/> and resource chunk lists.
 /// </summary>
 public sealed class WorldDropService
 {
-    private readonly IList<DroppedItemEntity> _droppedItems;
     private readonly IList<ResourceChunkEntity> _resourceChunks;
     private readonly IList<PlacedObject> _placedObjects;
     private readonly Func<float, float, int, int, DropLocation>? _ballisticResolver;
 
     public WorldDropService(
-        IList<DroppedItemEntity> droppedItems,
         IList<ResourceChunkEntity> resourceChunks,
         IList<PlacedObject> placedObjects,
         Func<float, float, int, int, DropLocation>? ballisticResolver = null)
     {
-        _droppedItems = droppedItems ?? throw new ArgumentNullException(nameof(droppedItems));
         _resourceChunks = resourceChunks ?? throw new ArgumentNullException(nameof(resourceChunks));
         _placedObjects = placedObjects ?? throw new ArgumentNullException(nameof(placedObjects));
         _ballisticResolver = ballisticResolver;
@@ -64,44 +56,29 @@ public sealed class WorldDropService
         return new DropLocation(actor.WorldX, actor.WorldY, actor.DepthLevel, actor.DungeonIndex);
     }
 
-    public DroppedItemEntity DropItem(
+    public PlacedObject DropItem(
         ItemInstance item,
         DropActorContext actor,
         DropPlacementMode mode = DropPlacementMode.ImmediatePoint)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var location = ResolveLocation(actor, mode);
-        var dropped = new DroppedItemEntity
-        {
-            ItemId = item.ItemId,
-            SourceSpeciesId = actor.SourceSpeciesId,
-            X = location.WorldX,
-            Y = location.WorldY,
-            DepthLevel = location.DepthLevel,
-            IsActive = true
-        };
-        dropped.AttachItem(item);
-        _droppedItems.Add(dropped);
-        return dropped;
+        return DropItemById(item.ItemId, actor, mode, ResolveDisplayName(item));
     }
 
-    public DroppedItemEntity DropItemById(
+    public PlacedObject DropItemById(
         EntityId itemId,
         DropActorContext actor,
-        DropPlacementMode mode = DropPlacementMode.ImmediatePoint)
+        DropPlacementMode mode = DropPlacementMode.ImmediatePoint,
+        string? displayName = null)
     {
         var location = ResolveLocation(actor, mode);
-        var dropped = new DroppedItemEntity
-        {
-            ItemId = itemId,
-            SourceSpeciesId = actor.SourceSpeciesId,
-            X = location.WorldX,
-            Y = location.WorldY,
-            DepthLevel = location.DepthLevel,
-            IsActive = true
-        };
-        _droppedItems.Add(dropped);
-        return dropped;
+        var placed = CreateItemPlacedObject(
+            itemId,
+            location,
+            actor,
+            displayName ?? "item");
+        _placedObjects.Add(placed);
+        return placed;
     }
 
     public ResourceChunkEntity DropResourceChunk(
@@ -123,6 +100,7 @@ public sealed class WorldDropService
         BodyPartType partType,
         double mass,
         DefinitionId speciesId,
+        DefinitionId primaryMaterialId,
         DropActorContext actor,
         DropPlacementMode mode = DropPlacementMode.ImmediatePoint)
     {
@@ -131,7 +109,7 @@ public sealed class WorldDropService
         {
             ObjectId = Guid.NewGuid(),
             Category = PlacedObjectCategory.BodyPart,
-            Location = PlacedLocationContext.Dungeon,
+            Location = actor.Location,
             Position = new LocalPosition(location.WorldX, location.WorldY, location.DepthLevel),
             DepthLevel = location.DepthLevel,
             DungeonIndex = location.DungeonIndex,
@@ -139,9 +117,51 @@ public sealed class WorldDropService
             DisplayName = $"Severed {partType}",
             IsActive = true,
             PartType = partType.ToString(),
-            SpeciesId = speciesId
+            SpeciesId = speciesId,
+            MaterialId = primaryMaterialId
         };
         _placedObjects.Add(placed);
         return placed;
     }
+
+    /// <summary>
+    /// Places a finalized salvage item (e.g. detached weapon part) on the floor.
+    /// </summary>
+    public PlacedObject DropSalvageItem(
+        ItemInstance salvageItem,
+        DropActorContext actor,
+        DropPlacementMode mode = DropPlacementMode.ImmediatePoint)
+    {
+        ArgumentNullException.ThrowIfNull(salvageItem);
+        var location = ResolveLocation(actor, mode);
+        var placed = CreateItemPlacedObject(
+            salvageItem.ItemId,
+            location,
+            actor,
+            string.IsNullOrWhiteSpace(salvageItem.Name) ? "Salvaged Part" : salvageItem.Name);
+        placed.Category = PlacedObjectCategory.Debris | PlacedObjectCategory.Item;
+        _placedObjects.Add(placed);
+        return placed;
+    }
+
+    private static PlacedObject CreateItemPlacedObject(
+        EntityId itemId,
+        DropLocation location,
+        DropActorContext actor,
+        string displayName) =>
+        new()
+        {
+            ObjectId = Guid.NewGuid(),
+            Category = PlacedObjectCategory.Item,
+            Location = actor.Location,
+            Position = new LocalPosition(location.WorldX, location.WorldY, location.DepthLevel),
+            DepthLevel = location.DepthLevel,
+            DungeonIndex = location.DungeonIndex,
+            DisplayName = displayName,
+            IsActive = true,
+            LinkedItemId = itemId
+        };
+
+    private static string ResolveDisplayName(ItemInstance item) =>
+        string.IsNullOrWhiteSpace(item.Name) ? "item" : item.Name;
 }

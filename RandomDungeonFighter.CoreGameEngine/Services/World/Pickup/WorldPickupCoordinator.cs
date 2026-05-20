@@ -12,11 +12,8 @@ public sealed class WorldPickupCoordinator
     private static readonly PickupClickTargetKind[] DefaultFallbackOrder =
     {
         PickupClickTargetKind.Corpse,
-        PickupClickTargetKind.DroppedPart,
-        PickupClickTargetKind.DroppedWeapon,
         PickupClickTargetKind.ResourceChunk,
         PickupClickTargetKind.PlacedBodyPart,
-        PickupClickTargetKind.SceneDroppedLimb,
         PickupClickTargetKind.PlacedItem
     };
 
@@ -31,7 +28,6 @@ public sealed class WorldPickupCoordinator
             ?? new Dictionary<PickupClickTargetKind, IWorldPickupTarget>
             {
                 [PickupClickTargetKind.Corpse] = new CorpseLootPickupTarget(),
-                [PickupClickTargetKind.DroppedWeapon] = new DroppedWeaponPickupTarget(),
                 [PickupClickTargetKind.ResourceChunk] = new ResourceChunkPickupTarget(),
                 [PickupClickTargetKind.PlacedItem] = new PlacedItemPickupTarget()
             };

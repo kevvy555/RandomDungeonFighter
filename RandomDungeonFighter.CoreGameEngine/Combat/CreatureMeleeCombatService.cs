@@ -727,12 +727,19 @@ public sealed class CreatureMeleeCombatService
             return;
 
         defender.ClearRecentlySeveredParts();
+        var primaryMaterialId = ResolveSpeciesDefaultMaterialId(defender.SpeciesId);
         var limbInfo = severanceReport.ToSeveredLimbInfo(
-            outcome.DamageAfterArmour, defender.SpeciesId);
+            outcome.DamageAfterArmour, defender.SpeciesId, primaryMaterialId);
         defender.InjectSeveredPart(limbInfo);
+    }
 
-        if (severanceReport.CreatedPlacedObject is not null)
-            _monsterService.PlacedObjectSink?.Add(severanceReport.CreatedPlacedObject);
+    private string ResolveSpeciesDefaultMaterialId(string speciesId)
+    {
+        if (string.IsNullOrWhiteSpace(speciesId))
+            return string.Empty;
+
+        var speciesDef = _speciesStore.HasSpecies(speciesId) ? _speciesStore.GetSpecies(speciesId) : null;
+        return speciesDef?.DefaultBodyMaterialId.Value ?? string.Empty;
     }
 
     private static MeleeStrikeOutcomeKind ClassifyStrikeOutcome(CombatHitOutcome outcome, CreatureEntity defender)

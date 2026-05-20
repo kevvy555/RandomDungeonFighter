@@ -133,7 +133,8 @@ public sealed partial class DungeonGameScene
             _drops,
             getPickupHandler: () => _pickupHandler,
             _definitionStore,
-            _combatPipeline);
+            _combatPipeline,
+            getWorldDropProvider: () => _worldDropProvider);
 
         _hud = new DungeonHudController(
             _characterService,
@@ -174,9 +175,7 @@ public sealed partial class DungeonGameScene
             isMiningSwingSelected: () => PlayerSwingCatalog.IsMiningKind(_attack.SelectedSwing),
             tryBeginPlayerCombatSwing: (attackWallTile, ug) => _combatController.TryBeginPlayerCombatSwing(attackWallTile, ug),
             hasPickupTargets: () =>
-                _drops.DroppedParts.Count > 0 || _drops.DroppedLimbs.Count > 0
-                || (_monsterService is not null
-                    && (_monsterService.DroppedItems.Count > 0 || _monsterService.DeadMonsters.Count > 0))
+                (_monsterService is not null && _monsterService.DeadMonsters.Count > 0)
                 || (_sessionController.CurrentDigState?.ResourceChunks.Count > 0)
                 || (_sessionController.CurrentDigState?.PlacedObjects.Count > 0));
 
@@ -368,6 +367,20 @@ public sealed partial class DungeonGameScene
             _miningYield, _combatDamage, _gripAssessmentService, _combatOrchestrator,
             _definitionStore, _characterService, _sessionController,
             _floatingTextMgr, _attack.SwingAnim, _drops.DroppedParts, _soundService,
+            getDropService: () => _worldDropProvider?.GetOrCreate(),
+            getPlayerDropContext: () =>
+            {
+                var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+                var playerSeg = _sessionController.World.Player.Position.Segment;
+                var absX = (float)(playerSeg.SegX * segSize + _sessionController.World.Player.X);
+                var absY = (float)(playerSeg.SegY * segSize + _sessionController.World.Player.Y);
+                var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
+                var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+                var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
+                var location = _worldDropProvider?.ResolveDropLocationContext()
+                    ?? (_sessionController.IsSurfaceMode ? PlacedLocationContext.Surface : PlacedLocationContext.Dungeon);
+                return new DropActorContext(absX, absY, depth, dungeonIndex, "player", location);
+            },
             isMouseOverHud: _hud.IsMouseOverHud,
             getSelectedSwing: () => _attack.SelectedSwing,
             onMiningLimbSwingVisual: (factor, attackId) => _combatController.PlayMiningLimbSwingVisual(factor, attackId),
@@ -525,31 +538,24 @@ public sealed partial class DungeonGameScene
         _effects.RegisterLimbDrainOnLanded(
             _severedLimbMgr,
             ParticleRenderLayer,
-            onLimbLandedDropPart: (partType, mass, worldX, worldY, depthLevel, dungeonIndex) =>
+            onLimbLandedDropPart: (partType, mass, worldX, worldY, depthLevel, dungeonIndex, speciesId, primaryMaterialId) =>
             {
-                if (_sessionController.CurrentDigState is not null && _drops.WorldDropService is not null)
-                {
-                    _drops.WorldDropService.DropBodyPart(
-                        partType,
-                        mass,
-                        new DefinitionId("orc"),
-                        new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, "ballistic"),
-                        DropPlacementMode.ImmediatePoint);
-                }
-                else
-                {
-                    _drops.DroppedLimbs.Add(new DroppedLimb
-                    {
-                        PartType = partType,
-                        Mass = mass,
-                        WorldX = worldX,
-                        WorldY = worldY,
-                        DepthLevel = depthLevel,
-                        DungeonIndex = dungeonIndex,
-                        Texture = _severedLimbMgr.GetTexture(partType),
-                        DrawSize = SeveredLimbManager.PartTypeToSize(partType)
-                    });
-                }
+                var dropService = _worldDropProvider?.GetOrCreate();
+                if (dropService is null)
+                    return;
+
+                var species = string.IsNullOrWhiteSpace(speciesId) ? "unknown" : speciesId;
+                var material = string.IsNullOrWhiteSpace(primaryMaterialId)
+                    ? new DefinitionId("unknown")
+                    : new DefinitionId(primaryMaterialId);
+                var location = _worldDropProvider!.ResolveDropLocationContext();
+                dropService.DropBodyPart(
+                    partType,
+                    mass,
+                    new DefinitionId(species),
+                    material,
+                    new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, species, location),
+                    DropPlacementMode.BallisticLanding);
             });
     }
 

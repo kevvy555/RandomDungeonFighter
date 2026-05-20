@@ -30,6 +30,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using RandomDungeonFighter.GraphicsEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
@@ -179,6 +180,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private DoorInteractionHandler? _doorHandler;
     private ItemPickupHandler? _pickupHandler;
     private readonly DungeonDropRuntime _drops = new();
+    private DungeonWorldDropProvider? _worldDropProvider;
     private readonly DungeonPlayerAttackState _attack = new();
     private Rendering.DungeonTileRenderer? _tileRenderer;
     /// <summary>Base seconds between free-roam melee attempts at injury attack speed 1.0; injury slows by lengthening recovery.</summary>
@@ -297,21 +299,20 @@ public sealed partial class DungeonGameScene : BaseScene
             session.LastControllerSnapshot = null;
         }
 
-        // Wire the drop service and combat outcome processor.
-        // WorldDropService must always be wired so monsters can drop items on death,
-        // even when CurrentDigState is not yet available (use fallback sinks in that case).
-        if (_monsterService is not null && combatOutcomeProcessor is not null)
+        _world = _sessionController.World;
+
+        _worldDropProvider = new DungeonWorldDropProvider(
+            _sessionController,
+            _drops,
+            _monsterService,
+            combatOutcomeProcessor);
+        _worldDropProvider.GetOrCreate();
+
+        if (combatOutcomeProcessor is not null)
         {
-            var resourceSink = _sessionController.CurrentDigState?.ResourceChunks ?? _drops.FallbackDroppedResourceChunks;
-            var placedSink = _sessionController.CurrentDigState?.PlacedObjects ?? _drops.FallbackPlacedObjects;
-            _drops.WorldDropService = new WorldDropService(
-                _monsterService.DroppedItemSink,
-                resourceSink,
-                placedSink);
-            _monsterService.WorldDropService = _drops.WorldDropService;
-            combatOutcomeProcessor.WorldDropService = _drops.WorldDropService;
             combatOutcomeProcessor.ResolveDropContext = target =>
             {
+                var location = _worldDropProvider!.ResolveDropLocationContext();
                 if (target is MonsterInstance monster)
                 {
                     return new DropActorContext(
@@ -319,31 +320,26 @@ public sealed partial class DungeonGameScene : BaseScene
                         monster.Y,
                         monster.DepthLevel,
                         monster.DungeonIndex,
-                        string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+                        string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
+                        location);
                 }
 
                 var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-                var playerSeg = _world.Player.Position.Segment;
-                var absX = (float)(playerSeg.SegX * segSize + _world.Player.X);
-                var absY = (float)(playerSeg.SegY * segSize + _world.Player.Y);
+                var playerSeg = _sessionController.World.Player.Position.Segment;
+                var absX = (float)(playerSeg.SegX * segSize + _sessionController.World.Player.X);
+                var absY = (float)(playerSeg.SegY * segSize + _sessionController.World.Player.Y);
                 var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
                 var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
+                var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
                 return new DropActorContext(
                     absX,
                     absY,
                     depth,
-                    0,
-                    string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+                    dungeonIndex,
+                    string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
+                    location);
             };
         }
-
-        // Wire severed-limb PlacedObject storage into the current celestial body state (requires dig state).
-        if (_monsterService is not null && _sessionController.CurrentDigState is { } digState)
-        {
-            _monsterService.PlacedObjectSink = digState.PlacedObjects;
-        }
-
-        _world = _sessionController.World; // initial sync before SyncWorld() is available via Update
 
         SyncPlayerCollisionFromCharacter();
 

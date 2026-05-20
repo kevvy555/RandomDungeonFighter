@@ -25,6 +25,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
+using RandomDungeonFighter.GraphicsEngine.Services.World;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,6 +46,7 @@ internal sealed class DungeonInventoryController
     private readonly Func<ItemPickupHandler?> _getPickupHandler;
     private readonly IDefinitionStore? _definitionStore;
     private readonly DungeonCombatPipeline? _combatPipeline;
+    private readonly Func<DungeonWorldDropProvider?> _getWorldDropProvider;
 
     internal DungeonInventoryController(
         CharacterService characterService,
@@ -53,7 +55,8 @@ internal sealed class DungeonInventoryController
         DungeonDropRuntime drops,
         Func<ItemPickupHandler?> getPickupHandler,
         IDefinitionStore? definitionStore,
-        DungeonCombatPipeline? combatPipeline)
+        DungeonCombatPipeline? combatPipeline,
+        Func<DungeonWorldDropProvider?>? getWorldDropProvider = null)
     {
         _characterService = characterService;
         _sessionController = sessionController;
@@ -62,6 +65,7 @@ internal sealed class DungeonInventoryController
         _getPickupHandler = getPickupHandler;
         _definitionStore = definitionStore;
         _combatPipeline = combatPipeline;
+        _getWorldDropProvider = getWorldDropProvider ?? (() => null);
     }
 
     // ── Public API (passed as callbacks to DungeonHudController) ────────
@@ -134,7 +138,7 @@ internal sealed class DungeonInventoryController
         if (limb.SourceObjectId is not { } sourceId)
             return Task.FromResult(false);
 
-        var dropService = _drops.WorldDropService;
+        var dropService = GetOrCreateDropService();
         if (dropService is null)
             return Task.FromResult(false);
 
@@ -306,23 +310,14 @@ internal sealed class DungeonInventoryController
         var absY = (float)(playerSeg.SegY * segSize + _sessionController.World.Player.Y);
         var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
         var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
-        return new DropActorContext(absX, absY, depth, 0, sourceSpeciesId);
+        var location = _getWorldDropProvider()?.ResolveDropLocationContext()
+            ?? (_sessionController.IsSurfaceMode ? PlacedLocationContext.Surface : PlacedLocationContext.Dungeon);
+        var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
+        return new DropActorContext(absX, absY, depth, dungeonIndex, sourceSpeciesId, location);
     }
 
-    private WorldDropService? GetOrCreateDropService()
-    {
-        if (_drops.WorldDropService is not null)
-            return _drops.WorldDropService;
-
-        if (_monsterService is null)
-            return null;
-
-        var resourceSink = _sessionController.CurrentDigState?.ResourceChunks ?? _drops.FallbackDroppedResourceChunks;
-        var placedSink = _sessionController.CurrentDigState?.PlacedObjects ?? _drops.FallbackPlacedObjects;
-        _drops.WorldDropService = new WorldDropService(_monsterService.DroppedItemSink, resourceSink, placedSink);
-        _monsterService.WorldDropService = _drops.WorldDropService;
-        return _drops.WorldDropService;
-    }
+    private WorldDropService? GetOrCreateDropService() =>
+        _getWorldDropProvider()?.GetOrCreate() ?? _drops.WorldDropService;
 
     private string ResolveWearMaterialCategory(ItemInstance item)
     {

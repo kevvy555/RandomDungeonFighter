@@ -72,6 +72,9 @@ internal struct SeveredLimbProjectile
     /// <summary>Species identifier for per-species texture lookup.</summary>
     public string SpeciesId;
 
+    /// <summary>Primary flesh material id for floor placement and pickup.</summary>
+    public string PrimaryMaterialId;
+
     /// <summary>Blood volume contained in the severed limb (litres) for drain effects on landing.</summary>
     public double BloodVolumeLitres;
 
@@ -103,10 +106,9 @@ internal sealed class SeveredLimbManager
     private const float MaxDeltaTime = 0.05f;
 
     /// <summary>
-    /// Callback invoked when a projectile lands, providing world position, part info, and blood data.
-    /// Parameters: worldX, worldY, depthLevel, dungeonIndex, partType, mass, bloodVolumeLitres, bloodColorPacked.
+    /// Callback invoked when a projectile lands, providing world position, part info, species/material, and blood data.
     /// </summary>
-    public Action<float, float, int, int, BodyPartType, double, double, uint>? OnLanded { get; set; }
+    public Action<float, float, int, int, BodyPartType, double, string, string, double, uint>? OnLanded { get; set; }
 
     /// <summary>Active projectiles that are still in flight.</summary>
     public IReadOnlyList<SeveredLimbProjectile> Projectiles => _projectiles;
@@ -187,6 +189,7 @@ internal sealed class SeveredLimbManager
         int depthLevel, int dungeonIndex,
         float tileSize,
         string speciesId = "",
+        string primaryMaterialId = "",
         double bloodVolumeLitres = 0.0,
         uint bloodColorPacked = 0xFF0000FF)
     {
@@ -231,6 +234,7 @@ internal sealed class SeveredLimbManager
             DepthLevel = depthLevel,
             DungeonIndex = dungeonIndex,
             SpeciesId = speciesId,
+            PrimaryMaterialId = primaryMaterialId,
             BloodVolumeLitres = bloodVolumeLitres,
             BloodColorPacked = bloodColorPacked
         };
@@ -291,7 +295,7 @@ internal sealed class SeveredLimbManager
 
                 OnLanded?.Invoke(landingWorldX, landingWorldY,
                     p.DepthLevel, p.DungeonIndex, p.PartType, p.Mass,
-                    p.BloodVolumeLitres, p.BloodColorPacked);
+                    p.SpeciesId, p.PrimaryMaterialId, p.BloodVolumeLitres, p.BloodColorPacked);
 
                 _projectiles.RemoveAt(i);
                 continue;

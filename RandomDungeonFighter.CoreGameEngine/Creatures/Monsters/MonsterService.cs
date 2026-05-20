@@ -62,9 +62,6 @@ public sealed class MonsterService
     /// <summary>AI decision update interval in seconds (spec 2.19.3: 10 times per second).</summary>
     private const float AiUpdateInterval = 0.1f;
 
-    /// <summary>Dropped items from monster deaths (weapons, etc.).</summary>
-    private readonly List<DroppedItemEntity> _droppedItems = [];
-
     /// <summary>Corpse stack heights per tile (spec 2.17: max 3 high). Key: (tileX, tileY, depthLevel).</summary>
     private readonly Dictionary<(int, int, int), int> _corpseStackGrid = new();
 
@@ -152,14 +149,6 @@ public sealed class MonsterService
     /// <summary>All dead monsters in the world (corpses).</summary>
     public IReadOnlyList<MonsterInstance> DeadMonsters => _deadMonsters;
 
-    /// <summary>All dropped items on the ground (from monster deaths).</summary>
-    public IReadOnlyList<DroppedItemEntity> DroppedItems => _droppedItems;
-
-    /// <summary>
-    /// Mutable sink for systems that need to register dropped items (combat side effects, injury reactions).
-    /// </summary>
-    public IList<DroppedItemEntity> DroppedItemSink => _droppedItems;
-
     /// <summary>One-shot blood burst requests from combat hits, consumed each frame by the renderer.</summary>
     public IReadOnlyList<HitBloodBurstRequest> PendingHitBursts => _hitBurstRequests;
 
@@ -172,11 +161,6 @@ public sealed class MonsterService
     /// <summary>Backing item storage for monster weapons (may be null if not available).</summary>
     public ItemStorageService? ItemStorage => _itemStorage;
 
-    /// <summary>
-    /// Optional sink for <see cref="PlacedObject"/> instances created during combat
-    /// (e.g. severed limbs). Set from <see cref="CelestialBodyState.PlacedObjects"/> at session start.
-    /// </summary>
-    public IList<PlacedObject>? PlacedObjectSink { get; set; }
     public WorldDropService? WorldDropService { get; set; }
 
     private StatModifierSet GetCreatureInjuryModifiers(CreatureEntity creature)
@@ -515,9 +499,8 @@ public sealed class MonsterService
             var mainHandId = m.MainHandItemId;
             if (mainHandId.HasValue && WorldDropService is not null)
             {
-                var weaponDrop = WorldDropService.DropItemById(mainHandId.Value,
+                WorldDropService.DropItemById(mainHandId.Value,
                     new DropActorContext(deathX, deathY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
-                weaponDrop.Rotation = (float)(_rng.NextDouble() * Math.PI * 2);
             }
 
             // Check if this dead monster is a boss that completes a dungeon objective
@@ -581,9 +564,8 @@ public sealed class MonsterService
                 // Drop all carried items on the floor
                 if (c.CarriedKeyId.HasValue && WorldDropService is not null)
                 {
-                    var keyDrop = WorldDropService.DropItemById(c.CarriedKeyId.Value,
+                    WorldDropService.DropItemById(c.CarriedKeyId.Value,
                         new DropActorContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
-                    keyDrop.Rotation = (float)(_rng.NextDouble() * Math.PI * 2);
                 }
 
                 // Spill all carried chunks onto the floor
@@ -641,24 +623,6 @@ public sealed class MonsterService
     }
 
     /// <summary>
-    /// Loads previously saved dropped items into the service (for save/load support).
-    /// </summary>
-    public void LoadDroppedItems(IEnumerable<DroppedItemEntity> items)
-    {
-        foreach (var item in items)
-            _droppedItems.Add(item);
-    }
-
-    /// <summary>
-    /// Removes a dropped item at the given index (e.g. when picked up by the player).
-    /// </summary>
-    public void RemoveDroppedItem(int index)
-    {
-        if (index >= 0 && index < _droppedItems.Count)
-            _droppedItems.RemoveAt(index);
-    }
-
-    /// <summary>
     /// Tries to hit the nearest attackable dead monster within melee range of the player.
     /// Applies damage and increments the corpse's HitCount for blood splatter visuals.
     /// Returns the dead monster and actual damage dealt, or null if no corpse was in range.
@@ -706,11 +670,6 @@ public sealed class MonsterService
     /// Returns all dead monsters for serialization.
     /// </summary>
     public IReadOnlyList<MonsterInstance> GetDeadMonstersForSave() => _deadMonsters;
-
-    /// <summary>
-    /// Returns all dropped items for serialization.
-    /// </summary>
-    public IReadOnlyList<DroppedItemEntity> GetDroppedItemsForSave() => _droppedItems;
 
     /// <summary>
     /// Returns the corpse stack height at a given tile (spec 2.17).
@@ -1016,12 +975,11 @@ public sealed class MonsterService
     /// </summary>
     public bool RestoreFromDigState(CelestialBodyState digState)
     {
-        if (digState.Monsters.Count == 0 && digState.DeadMonsters.Count == 0 && digState.DroppedItems.Count == 0)
+        if (digState.Monsters.Count == 0 && digState.DeadMonsters.Count == 0)
             return false;
 
         LoadMonsters(digState.Monsters);
         LoadDeadMonsters(digState.DeadMonsters);
-        LoadDroppedItems(digState.DroppedItems);
 
         // Clear the transient bridge lists so they don't persist into the next save
         // without being refreshed by PersistToDigState().
@@ -1170,8 +1128,6 @@ public sealed class MonsterService
             digState.DeadMonsters.Add(c);
 
         digState.DroppedItems.Clear();
-        foreach (var d in _droppedItems)
-            digState.DroppedItems.Add(d);
     }
 
     /// <summary>

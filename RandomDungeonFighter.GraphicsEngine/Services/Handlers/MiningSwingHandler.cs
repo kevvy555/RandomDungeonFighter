@@ -16,11 +16,13 @@ using RandomDungeonFighter.CoreGameEngine.Items.Events;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
@@ -78,6 +80,8 @@ internal sealed class MiningSwingHandler
     private readonly Func<PlayerSwingKind> _getSelectedSwing;
     private readonly Action<float, AttackId>? _onMiningLimbSwingVisual;
     private readonly Action<AttackId>? _onMiningLimbSwingStarted;
+    private readonly Func<WorldDropService?>? _getDropService;
+    private readonly Func<DropActorContext> _getPlayerDropContext;
     private UndergroundMiningSwingSession? _undergroundSession;
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
@@ -102,7 +106,9 @@ internal sealed class MiningSwingHandler
         Action<float, AttackId>? onMiningLimbSwingVisual,
         Action invalidateWeaponCache,
         Func<Character, float, float, double, double, float, (bool Success, float GripX, float GripY)>? tryGetWeaponGripWorldTiles = null,
-        Action<AttackId>? onMiningLimbSwingStarted = null)
+        Action<AttackId>? onMiningLimbSwingStarted = null,
+        Func<WorldDropService?>? getDropService = null,
+        Func<DropActorContext>? getPlayerDropContext = null)
     {
         _miningYield = miningYield;
         _combatDamage = combatDamage;
@@ -121,6 +127,8 @@ internal sealed class MiningSwingHandler
         _onMiningLimbSwingStarted = onMiningLimbSwingStarted;
         _invalidateWeaponCache = invalidateWeaponCache;
         _tryGetWeaponGripWorldTiles = tryGetWeaponGripWorldTiles;
+        _getDropService = getDropService;
+        _getPlayerDropContext = getPlayerDropContext ?? (() => new DropActorContext(0, 0, 0, 0, "player"));
     }
 
     public bool HasActiveUndergroundSwing => _undergroundSession is not null;
@@ -1814,37 +1822,28 @@ internal sealed class MiningSwingHandler
 
     private void SpawnDroppedParts(IReadOnlyList<DetachedPartSnapshot> snapshots)
     {
-        if (snapshots.Count == 0 || _definitionStore is null) return;
+        if (snapshots.Count == 0 || _definitionStore is null)
+            return;
 
-        _itemRenderer ??= new ItemRenderer(_definitionStore);
+        var dropService = _getDropService?.Invoke();
+        if (dropService is null)
+            return;
 
         var rng = new System.Random();
-        var seg = _sessionController.World.Player.Position.Segment;
-        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
-        var playerAbsX = (float)(seg.SegX * segSize + _sessionController.World.Player.X);
-        var playerAbsY = (float)(seg.SegY * segSize + _sessionController.World.Player.Y);
-
-        var digState = _sessionController.CurrentDigState;
-        var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-        var depthLevel = digState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
-        var dungeonIndex = digState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
+        var baseContext = _getPlayerDropContext();
+        var offsetContext = new DropActorContext(
+            baseContext.WorldX + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
+            baseContext.WorldY + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
+            baseContext.DepthLevel,
+            baseContext.DungeonIndex,
+            baseContext.SourceSpeciesId,
+            baseContext.Location);
 
         foreach (var snap in snapshots)
         {
-            var offsetX = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
-            var offsetY = (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f;
-            var rt = _itemRenderer.RenderPart(snap.Part, 48, 48);
-
-            _droppedParts.Add(new DroppedPart
-            {
-                Part = snap.Part,
-                WorldX = playerAbsX + offsetX,
-                WorldY = playerAbsY + offsetY,
-                Texture = rt,
-                DepthLevel = depthLevel,
-                DungeonIndex = dungeonIndex,
-                IsActive = true
-            });
+            var salvageItem = WorldItemPickupService.CreateSalvageItem(snap.Part, _definitionStore);
+            _characterService.ItemStorage.StoreItem(salvageItem);
+            dropService.DropSalvageItem(salvageItem, offsetContext);
         }
     }
 
