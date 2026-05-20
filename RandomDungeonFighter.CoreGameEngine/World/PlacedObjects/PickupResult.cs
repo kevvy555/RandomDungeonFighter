@@ -40,6 +40,9 @@ public sealed class PickupResult
     public static PickupResult SucceededWithMessage(string message) =>
         new(true, PickupFailReason.None, message, removeFromWorld: true);
 
+    public static PickupResult WearFailed(string message) =>
+        new(false, PickupFailReason.NoSpace, message, removeFromWorld: false);
+
     public static PickupResult SalvageWithoutCharacter() =>
         new(true, PickupFailReason.NoCharacter, "Picked up broken part!", removeFromWorld: true);
 

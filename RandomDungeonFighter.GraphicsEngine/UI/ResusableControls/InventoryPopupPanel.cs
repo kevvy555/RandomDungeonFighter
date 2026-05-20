@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
@@ -869,7 +870,7 @@ public sealed class InventoryPopupPanel
         var aq = item.Parts.TryGetValue(item.RootPartId, out var aqPart) ? aqPart.AQ : 0;
         var mq = item.Parts.TryGetValue(item.RootPartId, out var mqPart) ? mqPart.MQ : 0;
 
-        var values = new[]
+        var values = new List<string>
         {
             stats != null ? $"{stats.DamagePotential:F1}" : "N/A",
             stats != null ? $"{stats.AttackSpeedFactor:F2}" : "N/A",
@@ -879,7 +880,28 @@ public sealed class InventoryPopupPanel
             stats != null ? PhysicalQuantityFormatter.FormatMassKg(stats.TotalMass) : "N/A",
         };
 
-        BuildAttrRows(ItemAttrDefs, values);
+        var attrDefs = new List<(string Label, Color IconColor)>(ItemAttrDefs);
+        if (IsContainerItem(item))
+        {
+            var (used, max) = ContainerLocationFormatter.GetContainerCapacity(
+                item, _characterService.ItemStorage);
+            var remaining = Math.Max(0, max - used);
+            attrDefs.Add(("Capacity", new Color(100, 160, 200)));
+            values.Add($"{PhysicalQuantityFormatter.FormatVolumeLitres(remaining)} / {PhysicalQuantityFormatter.FormatVolumeLitres(max)}");
+        }
+
+        BuildAttrRows(attrDefs.ToArray(), values.ToArray());
+    }
+
+    private bool IsContainerItem(ItemInstance item)
+    {
+        foreach (var part in item.Parts.Values)
+        {
+            if (part.Compartment is not null)
+                return true;
+        }
+
+        return false;
     }
 
     private void RefreshMaterialSummary()
@@ -1356,13 +1378,34 @@ public sealed class InventoryPopupPanel
     private string BuildItemRowDisplayName(ItemInstance item)
     {
         var baseName = BuildItemDisplayName(item);
-        if (!IsItemEquipped(item))
+        if (IsItemEquipped(item))
+        {
+            var character = _characterService.GetCurrentCharacter();
+            if (character is not null)
+            {
+                var locations = ItemEquipmentLocationFormatter.FormatLocations(character, item.ItemId);
+                if (!string.IsNullOrEmpty(locations))
+                    return $"{baseName} ({locations})";
+            }
+
             return baseName;
+        }
+
+        var containerLabel = ResolveContainerLocationLabel(item);
+        return string.IsNullOrEmpty(containerLabel) ? baseName : $"{baseName} ({containerLabel})";
+    }
+
+    private string? ResolveContainerLocationLabel(ItemInstance item)
+    {
         var character = _characterService.GetCurrentCharacter();
         if (character is null)
-            return baseName;
-        var locations = ItemEquipmentLocationFormatter.FormatLocations(character, item.ItemId);
-        return string.IsNullOrEmpty(locations) ? baseName : $"{baseName} ({locations})";
+            return null;
+
+        return ContainerLocationFormatter.FormatContainerLocation(
+            character,
+            item.ItemId,
+            _characterService.ItemStorage,
+            _definitionStore);
     }
 
     private string GetMaterialDisplayName(DefinitionId materialId)

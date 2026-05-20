@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
@@ -21,10 +22,17 @@ public static class PickupTileBounds
         return LocalTileBounds.FromUniformHalfExtent(localX, localY, System.Math.Max(half, minHalf));
     }
 
-    public const float PlacedItemDrawPixels = 24f;
+    /// <summary>Legacy fallback draw size in pixels when item metrics are unavailable.</summary>
+    public const float PlacedItemFallbackDrawPixels = 24f;
 
-    public static LocalTileBounds ForPlacedItem(float localX, float localY, float tileSizePx) =>
-        LocalTileBounds.FromPixelDrawSize(localX, localY, PlacedItemDrawPixels, tileSizePx);
+    public static LocalTileBounds ForPlacedItem(float localX, float localY, float halfExtentTiles) =>
+        LocalTileBounds.FromUniformHalfExtent(
+            localX,
+            localY,
+            Math.Max(halfExtentTiles, FloorDropDisplayMetrics.MinHalfExtentTiles));
+
+    public static LocalTileBounds ForBodyPart(float localX, float localY, float halfExtentTiles) =>
+        ForPlacedItem(localX, localY, halfExtentTiles);
 
     public static LocalTileBounds ForCorpse(float localX, float localY, float tileSizePx, float creatureSpriteScale)
     {

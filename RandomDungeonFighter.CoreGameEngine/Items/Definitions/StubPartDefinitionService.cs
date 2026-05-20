@@ -531,7 +531,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 compartmentMaxVolume: 10.0,
                 compartmentMaxWeight: 15.0,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/AshWood"),
+                wearableOnBodyParts: new[] { Physical.Components.BodyPartType.Torso }));
 
             _parts.Add(CreateDefaultPart(
                 id: "container_cloth_bag",
@@ -546,7 +547,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 compartmentMaxVolume: 5.0,
                 compartmentMaxWeight: 6.0,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood"),
+                wearableOnBodyParts: new[] { Physical.Components.BodyPartType.Torso }));
 
             _parts.Add(CreateDefaultPart(
                 id: "container_sack",
@@ -561,7 +563,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 compartmentMaxVolume: 30.0,
                 compartmentMaxWeight: 40.0,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/OakWood"),
+                wearableOnBodyParts: new[] { Physical.Components.BodyPartType.Torso }));
 
             _parts.Add(CreateDefaultPart(
                 id: "container_backpack",
@@ -576,7 +579,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 compartmentMaxVolume: 25.0,
                 compartmentMaxWeight: 30.0,
-                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew")));
+                defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Yew"),
+                wearableOnBodyParts: new[] { Physical.Components.BodyPartType.Torso }));
 
             // Augment parts (each needs at least 1 augment anchor as its attach point)
             _parts.Add(CreateDefaultPart(
@@ -781,7 +785,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double? compartmentMaxVolume = null,
         double? compartmentMaxWeight = null,
         SpriteRef? defaultSprite = null,
-        bool addPrimaryGripAnchor = false)
+        bool addPrimaryGripAnchor = false,
+        IReadOnlyList<Physical.Components.BodyPartType>? wearableOnBodyParts = null)
         {
             var anchors = new List<AnchorAuthoringDef>();
 
@@ -856,7 +861,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 ContactWeight: contactWeight,
                 Thickness: thickness,
                 CompartmentMaxVolume: compartmentMaxVolume,
-                CompartmentMaxWeight: compartmentMaxWeight);
+                CompartmentMaxWeight: compartmentMaxWeight,
+                WearableOnBodyParts: wearableOnBodyParts);
         }
     }
 }

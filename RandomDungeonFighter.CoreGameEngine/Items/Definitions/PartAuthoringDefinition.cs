@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 {
@@ -22,7 +23,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double ContactWeight = 0.2,
         double Thickness = 0.0,
         double? CompartmentMaxVolume = null,
-        double? CompartmentMaxWeight = null)
+        double? CompartmentMaxWeight = null,
+        IReadOnlyList<BodyPartType>? WearableOnBodyParts = null)
     {
         public PartDef ToPartDef()
         {
@@ -67,7 +69,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 ContactWeight: ContactWeight,
                 Thickness: Thickness,
                 CompartmentMaxVolume: CompartmentMaxVolume,
-                CompartmentMaxWeight: CompartmentMaxWeight);
+                CompartmentMaxWeight: CompartmentMaxWeight,
+                WearableOnBodyParts: WearableOnBodyParts);
         }
 
         public override string ToString() => DisplayName;

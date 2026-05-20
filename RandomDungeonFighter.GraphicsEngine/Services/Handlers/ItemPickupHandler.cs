@@ -83,7 +83,8 @@ internal sealed class ItemPickupHandler
         Func<float> getCreatureSpriteScale,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
-        Func<DefinitionId, Texture2D?>? getMaterialTexture = null)
+        Func<DefinitionId, Texture2D?>? getMaterialTexture = null,
+        Func<string, Texture2D?>? tryLoadTexture = null)
     {
         _sessionController = sessionController;
         _characterService = characterService;
@@ -111,7 +112,8 @@ internal sealed class ItemPickupHandler
             getPx,
             getFont,
             getMaterialTexture,
-            resolveItem: id => characterService.ItemStorage.GetItem(id));
+            resolveItem: id => characterService.ItemStorage.GetItem(id),
+            tryLoadTexture: tryLoadTexture);
     }
 
     public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex) =>
@@ -143,7 +145,8 @@ internal sealed class ItemPickupHandler
             _monsterService,
             _definitionStore,
             _getTileSize(),
-            _getCreatureSpriteScale());
+            _getCreatureSpriteScale(),
+            resolveItem: id => _characterService.ItemStorage.GetItem(id));
 
         if (target is null)
             return false;

@@ -54,7 +54,7 @@ public static class StarterLoadoutItems
             MaterialId = mat,
             MQ = mq,
             AQ = 50,
-            IsWearable = false,
+            IsWearable = true,
         };
 
         var gen = new ItemGenerator(defs, new Random(rng.Next()));

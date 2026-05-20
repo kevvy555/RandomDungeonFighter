@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -531,6 +534,56 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
                 return true;
             }
         }
+        return false;
+    }
+
+    /// <summary>
+    /// Wears <paramref name="item"/> on the first body part matching <paramref name="slotPriority"/>
+    /// that accepts equipment per <paramref name="wearCapabilities"/>.
+    /// </summary>
+    public bool TryWearItemOnFirstAvailableBodyPart(
+        ItemInstance item,
+        IReadOnlyList<BodyPartType> slotPriority,
+        EquipService equipService,
+        IReadOnlyDictionary<BodyPartType, BodyPartWearCapability> wearCapabilities,
+        string materialCategory,
+        out string? failureMessage)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(slotPriority);
+        ArgumentNullException.ThrowIfNull(equipService);
+        ArgumentNullException.ThrowIfNull(wearCapabilities);
+
+        if (!item.Parts.TryGetValue(item.RootPartId, out var rootPart))
+        {
+            failureMessage = "Item has no root part.";
+            return false;
+        }
+
+        foreach (var slot in slotPriority)
+        {
+            foreach (var bodyPart in _bodyParts)
+            {
+                if (bodyPart.PartType != slot || bodyPart.IsSevered || bodyPart.ParentBodyPartId is not null)
+                    continue;
+
+                var result = equipService.Equip(
+                    bodyPart,
+                    item.ItemId,
+                    rootPart.ComponentId,
+                    materialCategory,
+                    wearCapabilities);
+
+                if (result.Success)
+                {
+                    failureMessage = null;
+                    return true;
+                }
+            }
+        }
+
+        var slotNames = string.Join(", ", slotPriority.Select(s => s.ToString()));
+        failureMessage = $"No availible: {slotNames} to wear item on.";
         return false;
     }
 

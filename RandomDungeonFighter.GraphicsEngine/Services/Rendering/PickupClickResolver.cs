@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 using RandomDungeonFighter.CoreGameEngine.Items;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
@@ -25,7 +27,8 @@ internal static class PickupClickResolver
         MonsterService? monsterService,
         IDefinitionStore? definitionStore,
         float tileSize,
-        float creatureSpriteScale)
+        float creatureSpriteScale,
+        Func<EntityId, ItemInstance?>? resolveItem = null)
     {
         if (!TryResolveDepth(session, out var depthLevel, out var dungeonIndex))
             return null;
@@ -56,7 +59,8 @@ internal static class PickupClickResolver
 
                 var localX = obj.Position.X - seg.SegX * segSize;
                 var localY = obj.Position.Y - seg.SegY * segSize;
-                var bounds = FloorDropPickupBounds.ForPlacedItem(localX, localY, tileSize);
+                var item = obj.LinkedItemId is { } linkedId ? resolveItem?.Invoke(linkedId) : null;
+                var bounds = FloorDropPickupBounds.ForPlacedItem(localX, localY, item);
                 if (bounds.Contains(clickX, clickY))
                     return new PickupClickTarget(PickupClickTargetKind.PlacedItem, i, PlacedObjectId: obj.ObjectId);
             }
@@ -81,8 +85,7 @@ internal static class PickupClickResolver
                 var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
                     ? parsed
                     : BodyPartType.Head;
-                var drawPx = SeveredLimbManager.PartTypeToSize(partType);
-                var bounds = FloorDropPickupBounds.ForLimb(localX, localY, drawPx, tileSize);
+                var bounds = FloorDropPickupBounds.ForBodyPart(localX, localY, partType);
                 if (bounds.Contains(clickX, clickY))
                     return new PickupClickTarget(PickupClickTargetKind.PlacedBodyPart, i, PlacedObjectId: limb.ObjectId);
             }

@@ -10,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
@@ -60,6 +61,19 @@ public sealed class WorldItemPickupService
         item.OwnerCharacterId = character.Id;
         _characterService.ItemStorage.StoreItem(item);
 
+        if (_definitionStore is not null
+            && ContainerWearSlots.TryGetWearSlots(item, _definitionStore, out var containerSlots))
+        {
+            item.IsWearable = true;
+            if (TryWearContainer(character, item, containerSlots, out var wearMsg))
+            {
+                character.AddOwnedItem(item.ItemId);
+                return PickupResult.Succeeded(ResolveDisplayName(item));
+            }
+
+            return PickupResult.WearFailed(wearMsg ?? "No availible body part to wear item on.");
+        }
+
         if (item.IsWearable && TryAutoWear(character, item))
         {
             character.AddOwnedItem(item.ItemId);
@@ -76,6 +90,27 @@ public sealed class WorldItemPickupService
         }
 
         return PickupResult.NoSpace;
+    }
+
+    private bool TryWearContainer(
+        Character character,
+        ItemInstance item,
+        IReadOnlyList<BodyPartType> slots,
+        out string? failureMessage)
+    {
+        failureMessage = "No availible body part to wear item on.";
+        var capabilities = ResolveWearCapabilities(character.SpeciesId);
+        if (capabilities is null || !item.Parts.TryGetValue(item.RootPartId, out var rootPart))
+            return false;
+
+        var materialCategory = ResolveWearMaterialCategory(rootPart.MaterialId);
+        return character.TryWearItemOnFirstAvailableBodyPart(
+            item,
+            slots,
+            _equipService,
+            capabilities,
+            materialCategory,
+            out failureMessage);
     }
 
     private bool TryAutoWear(Character character, ItemInstance item)

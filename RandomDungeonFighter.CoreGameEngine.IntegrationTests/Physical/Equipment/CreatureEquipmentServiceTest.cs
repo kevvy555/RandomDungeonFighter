@@ -128,7 +128,8 @@ public sealed class CreatureEquipmentServiceTest
     {
         var defs = CreateStubDefinitions();
         var storage = new ItemStorageService();
-        var equipService = new CreatureEquipmentService(storage, new ContainerEquipStrategy());
+        var wearEquip = new EquipService();
+        var equipService = new CreatureEquipmentService(storage, new ContainerEquipStrategy(defs, wearEquip));
         var generator = new ItemGenerator(defs, seed: 1234);
         var profile = new ContainerGenerationProfile(
             ContainerPartCandidates.FromDefinitionStore(defs),

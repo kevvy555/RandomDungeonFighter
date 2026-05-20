@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
 namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
 {
@@ -47,7 +48,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         /// Optional max supported weight in kilograms for container parts.
         /// Null for non-container parts.
         /// </summary>
-        double? CompartmentMaxWeight = null);
+        double? CompartmentMaxWeight = null,
+        /// <summary>
+        /// Body parts this container may be worn on (priority order). Null when not wearable.
+        /// </summary>
+        IReadOnlyList<BodyPartType>? WearableOnBodyParts = null);
 
     /// <summary>
     /// Defines an attachment slot on a part.

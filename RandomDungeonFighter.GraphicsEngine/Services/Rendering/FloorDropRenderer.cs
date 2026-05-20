@@ -38,6 +38,8 @@ internal sealed class FloorDropRenderer
     private readonly Func<SpriteFont?> _getFont;
     private readonly Func<DefinitionId, Texture2D?>? _getMaterialTexture;
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
+    private readonly Func<string, Texture2D?>? _tryLoadTexture;
+    private readonly LimbTextureCache _limbTextureCache = new();
     private ItemRenderer? _itemRenderer;
     private Color[][]? _splatMasks;
     private readonly Dictionary<(string matId, int maskIdx), Texture2D> _compositedChunks = new();
@@ -55,7 +57,8 @@ internal sealed class FloorDropRenderer
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
         Func<DefinitionId, Texture2D?>? getMaterialTexture = null,
-        Func<EntityId, ItemInstance?>? resolveItem = null)
+        Func<EntityId, ItemInstance?>? resolveItem = null,
+        Func<string, Texture2D?>? tryLoadTexture = null)
     {
         _sessionController = sessionController;
         _definitionStore = definitionStore;
@@ -68,6 +71,7 @@ internal sealed class FloorDropRenderer
         _getFont = getFont;
         _getMaterialTexture = getMaterialTexture;
         _resolveItem = resolveItem;
+        _tryLoadTexture = tryLoadTexture;
     }
 
     public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex)
@@ -241,15 +245,20 @@ internal sealed class FloorDropRenderer
                 var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
                     ? parsed
                     : BodyPartType.Head;
-                var drawSize = SeveredLimbManager.PartTypeToSize(partType);
+                var speciesId = limb.SpeciesId.Value;
+                if (_tryLoadTexture is not null)
+                    _limbTextureCache.EnsureSpeciesLoaded(speciesId, _tryLoadTexture);
+
+                var halfTiles = FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(partType);
+                var drawSize = FloorDropDisplayMetrics.ComputeDrawPixels(halfTiles, tileSize);
                 var halfSize = drawSize * 0.5f;
                 var screenX = origin.X + localX * tileSize - halfSize;
                 var screenY = origin.Y + localY * tileSize - halfSize;
-                var rect = new Rectangle((int)screenX, (int)screenY, (int)drawSize, (int)drawSize);
+                var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
 
-                var matTex = _getMaterialTexture?.Invoke(limb.MaterialId);
-                if (matTex is not null)
-                    sb.Draw(matTex, rect, Color.White);
+                var limbTex = _limbTextureCache.TryGet(speciesId, partType);
+                if (limbTex is not null)
+                    sb.Draw(limbTex, rect, Color.White);
                 else
                     sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
             }
@@ -288,8 +297,6 @@ internal sealed class FloorDropRenderer
         if (px is null) return;
 
         var tileSize = _getTileSize();
-        const int drawSize = 24;
-        const int halfDraw = drawSize / 2;
 
         var activeLocation = _sessionController.IsSurfaceMode
             ? PlacedLocationContext.Surface
@@ -307,12 +314,17 @@ internal sealed class FloorDropRenderer
 
             var localX = obj.Position.X - (segX * segSize);
             var localY = obj.Position.Y - (segY * segSize);
+
+            var item = obj.LinkedItemId is { } linkedId ? _resolveItem?.Invoke(linkedId) : null;
+            var halfTiles = FloorDropDisplayMetrics.ComputeItemHalfExtentTiles(item);
+            var drawSize = FloorDropDisplayMetrics.ComputeDrawPixels(halfTiles, tileSize);
+            var halfDraw = drawSize / 2;
             var screenX = origin.X + localX * tileSize - halfDraw;
             var screenY = origin.Y + localY * tileSize - halfDraw;
             var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
 
-            if (obj.LinkedItemId is { } linkedId
-                && TryGetFloorItemTexture(linkedId, out var itemTex))
+            if (obj.LinkedItemId is { } itemId
+                && TryGetFloorItemTexture(itemId, out var itemTex))
             {
                 sb.Draw(itemTex, rect, Color.White);
                 continue;

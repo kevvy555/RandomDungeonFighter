@@ -27,15 +27,16 @@ public sealed class PlacedItemPickupTarget : IWorldPickupTarget
                 && !obj.Category.HasFlag(PlacedObjectCategory.Debris))
                 continue;
 
+            var item = context.CharacterService.ItemStorage.GetItem(obj.LinkedItemId);
+
             if (filter is null)
             {
                 var localX = obj.Position.X - context.SegX * context.SegSize;
                 var localY = obj.Position.Y - context.SegY * context.SegSize;
-                if (!context.Contains(PickupTileBounds.ForPlacedItem(localX, localY, context.TileSize)))
+                var halfTiles = FloorDropDisplayMetrics.ComputeItemHalfExtentTiles(item);
+                if (!context.Contains(PickupTileBounds.ForPlacedItem(localX, localY, halfTiles)))
                     continue;
             }
-
-            var item = context.CharacterService.ItemStorage.GetItem(obj.LinkedItemId);
             var result = context.ItemPickup.TryPickupPlacedItem(context.Character, item, obj.DisplayName);
 
             if (result.FailReason == PickupFailReason.InvalidItem)

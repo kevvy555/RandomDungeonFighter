@@ -414,7 +414,7 @@ public sealed class CreatureFactory
         ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
         var weaponStrat = new WeaponEquipStrategy();
         var armourStrat = new ArmourEquipStrategy(_defs, _equipService);
-        var containerStrat = new ContainerEquipStrategy();
+        var containerStrat = new ContainerEquipStrategy(_defs, _equipService);
         var kit = new CreatureEquipmentService(_itemStorage!, weaponStrat, armourStrat, containerStrat);
 
         var parts = WeaponPartCandidates.FromDefinitionStore(_defs);

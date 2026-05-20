@@ -38,23 +38,36 @@ public sealed class WorldDropService
     private readonly IList<ResourceChunkEntity> _resourceChunks;
     private readonly IList<PlacedObject> _placedObjects;
     private readonly Func<float, float, int, int, DropLocation>? _ballisticResolver;
+    private readonly Func<float, float, int, int, (float X, float Y)>? _scatterAroundOrigin;
 
     public WorldDropService(
         IList<ResourceChunkEntity> resourceChunks,
         IList<PlacedObject> placedObjects,
-        Func<float, float, int, int, DropLocation>? ballisticResolver = null)
+        Func<float, float, int, int, DropLocation>? ballisticResolver = null,
+        Func<float, float, int, int, (float X, float Y)>? scatterAroundOrigin = null)
     {
         _resourceChunks = resourceChunks ?? throw new ArgumentNullException(nameof(resourceChunks));
         _placedObjects = placedObjects ?? throw new ArgumentNullException(nameof(placedObjects));
         _ballisticResolver = ballisticResolver;
+        _scatterAroundOrigin = scatterAroundOrigin;
     }
 
     public DropLocation ResolveLocation(DropActorContext actor, DropPlacementMode mode)
     {
-        if (mode == DropPlacementMode.BallisticLanding && _ballisticResolver is not null)
-            return _ballisticResolver(actor.WorldX, actor.WorldY, actor.DepthLevel, actor.DungeonIndex);
+        var worldX = actor.WorldX;
+        var worldY = actor.WorldY;
 
-        return new DropLocation(actor.WorldX, actor.WorldY, actor.DepthLevel, actor.DungeonIndex);
+        if (_scatterAroundOrigin is not null)
+        {
+            var scattered = _scatterAroundOrigin(worldX, worldY, actor.DepthLevel, actor.DungeonIndex);
+            worldX = scattered.X;
+            worldY = scattered.Y;
+        }
+
+        if (mode == DropPlacementMode.BallisticLanding && _ballisticResolver is not null)
+            return _ballisticResolver(worldX, worldY, actor.DepthLevel, actor.DungeonIndex);
+
+        return new DropLocation(worldX, worldY, actor.DepthLevel, actor.DungeonIndex);
     }
 
     public PlacedObject DropItem(

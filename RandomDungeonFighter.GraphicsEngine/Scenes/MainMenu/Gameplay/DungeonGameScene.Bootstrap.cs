@@ -437,7 +437,8 @@ public sealed partial class DungeonGameScene
             getCreatureSpriteScale: () => _creatureSpriteScale,
             getPx: () => _rendering.Px,
             getFont: () => _rendering.Font,
-            getMaterialTexture: matId => _dungeonTextures?.GetMaterialTexture(matId));
+            getMaterialTexture: matId => _dungeonTextures?.GetMaterialTexture(matId),
+            tryLoadTexture: TryLoadTexture);
         _interaction.PickupHandler = _pickupHandler;
     }
 

@@ -40,7 +40,8 @@ internal sealed class DungeonWorldDropProvider
             ?? _drops.FallbackPlacedObjects;
 
         var ballisticResolver = BallisticDropLandingResolver.Create(_sessionController);
-        var service = new WorldDropService(resourceSink, placedSink, ballisticResolver);
+        var scatterResolver = FloorDropScatterBridge.Create(_sessionController);
+        var service = new WorldDropService(resourceSink, placedSink, ballisticResolver, scatterResolver);
         _drops.WorldDropService = service;
 
         if (_monsterService is not null)

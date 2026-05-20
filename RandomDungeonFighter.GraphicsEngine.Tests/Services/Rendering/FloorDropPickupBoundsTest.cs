@@ -23,7 +23,7 @@ public sealed class FloorDropPickupBoundsTest
         const float tileSize = 72f;
 
         var part = FloorDropPickupBounds.StandardDropAt(clickX, clickY);
-        var item = FloorDropPickupBounds.ForPlacedItem(clickX, clickY, tileSize);
+        var item = FloorDropPickupBounds.ForPlacedItem(clickX, clickY, item: null);
 
         Assert.That(part.Contains(clickX, clickY), Is.True);
         Assert.That(item.Contains(clickX, clickY), Is.True);

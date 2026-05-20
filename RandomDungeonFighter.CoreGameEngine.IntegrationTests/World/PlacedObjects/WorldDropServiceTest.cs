@@ -66,6 +66,27 @@ public class WorldDropServiceTest
     }
 
     [Test]
+    public void DropItem_WithScatterResolver_OffsetsFromActorCenter()
+    {
+        var placedObjects = new List<PlacedObject>();
+        var svc = new WorldDropService(
+            new List<ResourceChunkEntity>(),
+            placedObjects,
+            scatterAroundOrigin: (_, _, _, _) => (99f, 88f));
+
+        var item = new ItemInstance(
+            new SchemaVersion(1),
+            new DefinitionVersion("1"),
+            EntityId.New(),
+            EntityId.New());
+        var actor = new DropActorContext(10f, 20f, 0, 0, "player");
+        var placed = svc.DropItem(item, actor);
+
+        Assert.That(placed.Position.X, Is.EqualTo(99f));
+        Assert.That(placed.Position.Y, Is.EqualTo(88f));
+    }
+
+    [Test]
     public void DropResourceChunk_UsesWorldAbsZForChunkPosition()
     {
         var chunks = new List<ResourceChunkEntity>();

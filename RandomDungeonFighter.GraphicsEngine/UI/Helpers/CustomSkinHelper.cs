@@ -370,6 +370,9 @@ namespace RandomDungeonFighter.GraphicsEngine.UI.Helpers
         public static string FormatVolumeM3(double volumeM3)
             => $"{FormatSignificant(volumeM3, 3)} m3";
 
+        public static string FormatVolumeLitres(double litres)
+            => $"{FormatSignificant(litres, 3)} L";
+
         private static string FormatSignificant(double value, int significantDigits)
         {
             if (double.IsNaN(value) || double.IsInfinity(value))
