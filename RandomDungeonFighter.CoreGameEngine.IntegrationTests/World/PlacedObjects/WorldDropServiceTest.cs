@@ -64,4 +64,23 @@ public class WorldDropServiceTest
         Assert.That(placed.SpeciesId.Value, Is.EqualTo("orc"));
         Assert.That(placed.MaterialId.Value, Is.EqualTo("mat_flesh"));
     }
+
+    [Test]
+    public void DropResourceChunk_UsesWorldAbsZForChunkPosition()
+    {
+        var chunks = new List<ResourceChunkEntity>();
+        var svc = new WorldDropService(chunks, new List<PlacedObject>());
+        var chunk = new ResourceChunkEntity(
+            new DefinitionId("mat_iron"),
+            0.1, 0.1, 0.1,
+            0.9, 1.0);
+
+        var actor = new DropActorContext(5f, 6f, 2, 0, "player", PlacedLocationContext.Dungeon, WorldAbsZ: 48);
+        svc.DropResourceChunk(chunk, actor);
+
+        Assert.That(chunk.Z, Is.EqualTo(48));
+        Assert.That(chunk.X, Is.EqualTo(5f).Within(0.001f));
+        Assert.That(chunk.Y, Is.EqualTo(6f).Within(0.001f));
+        Assert.That(chunks, Has.Count.EqualTo(1));
+    }
 }

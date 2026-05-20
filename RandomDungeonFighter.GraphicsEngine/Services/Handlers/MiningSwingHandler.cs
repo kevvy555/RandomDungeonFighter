@@ -1831,16 +1831,18 @@ internal sealed class MiningSwingHandler
 
         var rng = new System.Random();
         var baseContext = _getPlayerDropContext();
-        var offsetContext = new DropActorContext(
-            baseContext.WorldX + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
-            baseContext.WorldY + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
-            baseContext.DepthLevel,
-            baseContext.DungeonIndex,
-            baseContext.SourceSpeciesId,
-            baseContext.Location);
 
         foreach (var snap in snapshots)
         {
+            var offsetContext = new DropActorContext(
+                baseContext.WorldX + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
+                baseContext.WorldY + (float)(rng.NextDouble() * 2.0 - 1.0) * 1.5f,
+                baseContext.DepthLevel,
+                baseContext.DungeonIndex,
+                baseContext.SourceSpeciesId,
+                baseContext.Location,
+                baseContext.WorldAbsZ);
+
             var salvageItem = WorldItemPickupService.CreateSalvageItem(snap.Part, _definitionStore);
             _characterService.ItemStorage.StoreItem(salvageItem);
             dropService.DropSalvageItem(salvageItem, offsetContext);

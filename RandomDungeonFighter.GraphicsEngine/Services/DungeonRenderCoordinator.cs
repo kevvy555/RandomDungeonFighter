@@ -318,9 +318,9 @@ internal sealed class DungeonRenderCoordinator
                 var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                     (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
+                PickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 TileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
                 TileRenderer?.DrawPlayerSprite(sb, origin);
-                PickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 sb.End();
             }
 
@@ -511,8 +511,13 @@ internal sealed class DungeonRenderCoordinator
                 drawFloorChunks: () =>
                 {
                     if (PickupHandler is null) return;
+                    var dlSeg = _world.Player.Position.Segment;
+                    var dlSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+                    var dlDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                        (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
                     sb.Begin(samplerState: SamplerState.PointClamp);
                     PickupHandler.DrawFloorChunks(sb, origin);
+                    PickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
                     sb.End();
                 },
                 drawPlayerPass: () =>
@@ -523,16 +528,6 @@ internal sealed class DungeonRenderCoordinator
                     TileRenderer?.DrawRemotePlayers(sb, origin);
                     sb.End();
                 });
-            if (PickupHandler is not null)
-            {
-                var dlSeg = _world.Player.Position.Segment;
-                var dlSegSize = _sessionController.Session.Config.SegmentSizeTiles;
-                var dlDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
-                    (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
-                sb.Begin(samplerState: SamplerState.PointClamp);
-                PickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
-                sb.End();
-            }
         }
 
         device.DepthStencilState = DepthStencilState.None;
@@ -727,7 +722,16 @@ internal sealed class DungeonRenderCoordinator
             }
 
             DrawFloorChunksAndPlayerInOrder(
-                drawFloorChunks: () => PickupHandler?.DrawFloorChunks(sb, origin),
+                drawFloorChunks: () =>
+                {
+                    if (PickupHandler is null) return;
+                    var limbSeg = _world.Player.Position.Segment;
+                    var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
+                    var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
+                        (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
+                    PickupHandler.DrawFloorChunks(sb, origin);
+                    PickupHandler.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
+                },
                 drawPlayerPass: () =>
                 {
                     if (!_renderState.ShowPlayer) return;
@@ -735,12 +739,6 @@ internal sealed class DungeonRenderCoordinator
                     TileRenderer?.DrawPlayerSprite(sb, origin);
                     TileRenderer?.DrawRemotePlayers(sb, origin);
                 });
-
-            var limbSeg = _world.Player.Position.Segment;
-            var limbSegSize = _sessionController.Session.Config.SegmentSizeTiles;
-            var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
-                (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
-            PickupHandler?.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
         }
 
         sb.End();

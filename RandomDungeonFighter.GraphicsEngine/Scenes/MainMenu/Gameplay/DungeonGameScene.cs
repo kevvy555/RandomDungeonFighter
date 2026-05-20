@@ -313,6 +313,8 @@ public sealed partial class DungeonGameScene : BaseScene
             combatOutcomeProcessor.ResolveDropContext = target =>
             {
                 var location = _worldDropProvider!.ResolveDropLocationContext();
+                var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+                var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
                 if (target is MonsterInstance monster)
                 {
                     return new DropActorContext(
@@ -321,14 +323,13 @@ public sealed partial class DungeonGameScene : BaseScene
                         monster.DepthLevel,
                         monster.DungeonIndex,
                         string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
-                        location);
+                        location,
+                        playerAbsZ);
                 }
 
-                var segSize = _sessionController.Session.Config.SegmentSizeTiles;
                 var playerSeg = _sessionController.World.Player.Position.Segment;
                 var absX = (float)(playerSeg.SegX * segSize + _sessionController.World.Player.X);
                 var absY = (float)(playerSeg.SegY * segSize + _sessionController.World.Player.Y);
-                var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
                 var depth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(playerAbsZ) ?? 0;
                 var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
                 return new DropActorContext(
@@ -337,7 +338,8 @@ public sealed partial class DungeonGameScene : BaseScene
                     depth,
                     dungeonIndex,
                     string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
-                    location);
+                    location,
+                    playerAbsZ);
             };
         }
 

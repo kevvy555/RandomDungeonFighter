@@ -313,7 +313,7 @@ internal sealed class DungeonInventoryController
         var location = _getWorldDropProvider()?.ResolveDropLocationContext()
             ?? (_sessionController.IsSurfaceMode ? PlacedLocationContext.Surface : PlacedLocationContext.Dungeon);
         var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
-        return new DropActorContext(absX, absY, depth, dungeonIndex, sourceSpeciesId, location);
+        return new DropActorContext(absX, absY, depth, dungeonIndex, sourceSpeciesId, location, playerAbsZ);
     }
 
     private WorldDropService? GetOrCreateDropService() =>

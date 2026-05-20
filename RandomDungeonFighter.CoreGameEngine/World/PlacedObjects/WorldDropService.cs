@@ -20,7 +20,8 @@ public readonly record struct DropActorContext(
     int DepthLevel,
     int DungeonIndex,
     string SourceSpeciesId,
-    PlacedLocationContext Location = PlacedLocationContext.Dungeon);
+    PlacedLocationContext Location = PlacedLocationContext.Dungeon,
+    long WorldAbsZ = 0);
 
 public readonly record struct DropLocation(
     float WorldX,
@@ -90,7 +91,7 @@ public sealed class WorldDropService
         var location = ResolveLocation(actor, mode);
         chunk.X = location.WorldX;
         chunk.Y = location.WorldY;
-        chunk.Z = location.DepthLevel;
+        chunk.Z = actor.WorldAbsZ;
         chunk.IsActive = true;
         _resourceChunks.Add(chunk);
         return chunk;

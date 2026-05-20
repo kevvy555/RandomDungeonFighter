@@ -37,6 +37,7 @@ internal sealed class FloorDropRenderer
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
     private readonly Func<DefinitionId, Texture2D?>? _getMaterialTexture;
+    private readonly Func<EntityId, ItemInstance?>? _resolveItem;
     private ItemRenderer? _itemRenderer;
     private Color[][]? _splatMasks;
     private readonly Dictionary<(string matId, int maskIdx), Texture2D> _compositedChunks = new();
@@ -53,7 +54,8 @@ internal sealed class FloorDropRenderer
         Func<float> getTileSize,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
-        Func<DefinitionId, Texture2D?>? getMaterialTexture = null)
+        Func<DefinitionId, Texture2D?>? getMaterialTexture = null,
+        Func<EntityId, ItemInstance?>? resolveItem = null)
     {
         _sessionController = sessionController;
         _definitionStore = definitionStore;
@@ -65,6 +67,7 @@ internal sealed class FloorDropRenderer
         _getPx = getPx;
         _getFont = getFont;
         _getMaterialTexture = getMaterialTexture;
+        _resolveItem = resolveItem;
     }
 
     public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex)
@@ -244,7 +247,11 @@ internal sealed class FloorDropRenderer
                 var screenY = origin.Y + localY * tileSize - halfSize;
                 var rect = new Rectangle((int)screenX, (int)screenY, (int)drawSize, (int)drawSize);
 
-                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
+                var matTex = _getMaterialTexture?.Invoke(limb.MaterialId);
+                if (matTex is not null)
+                    sb.Draw(matTex, rect, Color.White);
+                else
+                    sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
             }
         }
 
@@ -304,12 +311,43 @@ internal sealed class FloorDropRenderer
             var screenY = origin.Y + localY * tileSize - halfDraw;
             var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
 
+            if (obj.LinkedItemId is { } linkedId
+                && TryGetFloorItemTexture(linkedId, out var itemTex))
+            {
+                sb.Draw(itemTex, rect, Color.White);
+                continue;
+            }
+
             var font = _getFont();
             if (font is not null)
                 MissingTextureRenderer.Draw(sb, px, font, obj.DisplayName.Length > 0 ? obj.DisplayName : "?", rect);
             else
                 sb.Draw(px, rect, Color.Goldenrod);
         }
+    }
+
+    private bool TryGetFloorItemTexture(EntityId itemId, out Texture2D texture)
+    {
+        texture = null!;
+        if (_resolveItem is null || _definitionStore is null)
+            return false;
+
+        if (_droppedWeaponTextures.TryGetValue(itemId, out var cached) && cached is not null)
+        {
+            texture = cached;
+            return true;
+        }
+
+        var item = _resolveItem(itemId);
+        if (item is null)
+            return false;
+
+        _itemRenderer ??= new ItemRenderer(_definitionStore);
+        const int texSize = 64;
+        var rendered = _itemRenderer.RenderItem(item, texSize, texSize);
+        _droppedWeaponTextures[itemId] = rendered;
+        texture = rendered;
+        return true;
     }
 
 }

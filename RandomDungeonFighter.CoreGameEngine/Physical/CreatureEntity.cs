@@ -705,7 +705,16 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
 
     // ── Body Material & Surface Hardness ────────────────────────────
     /// <summary>Primary body material (e.g. mat_flesh). Used for surface hardness in combat.</summary>
-    public DefinitionId BodyMaterialId { get; set; } = new DefinitionId("mat_flesh");
+        private DefinitionId _bodyMaterialId = new DefinitionId("mat_flesh");
+        public DefinitionId BodyMaterialId
+        {
+            get => _bodyMaterialId;
+            set
+            {
+                _bodyMaterialId = value;
+                _resolvedSurfaceHardness = null;
+            }
+        }
 
     private double? _resolvedSurfaceHardness;
     public double SurfaceHardness => _resolvedSurfaceHardness ?? Strength;
@@ -716,6 +725,7 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// </summary>
     public void ResolveSurfaceHardness(Items.Definitions.IDefinitionStore defs)
     {
+        _resolvedSurfaceHardness = null;
         if (defs.TryGetMaterial(BodyMaterialId, out var mat))
             _resolvedSurfaceHardness = mat.BaseProps.StructuralStrength;
     }

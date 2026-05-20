@@ -12,6 +12,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Combat;
 
@@ -80,6 +81,8 @@ public sealed class PlayerMeleeAttackRequest
 
     /// <summary>Monsters already processed this attack window (e.g. whirl once-per-target).</summary>
     public IReadOnlyCollection<EntityId>? ExcludedDefenderIds { get; init; }
+
+    public PlacedLocationContext DropLocation { get; init; } = PlacedLocationContext.Dungeon;
 }
 
 /// <summary>
@@ -129,6 +132,8 @@ public sealed class MonsterMeleeAttackRequest
     public MeleeShapeGeometry ShapeGeometry { get; init; }
     public AttackHeightAim HeightAim { get; init; }
     public PostureModifier Posture { get; init; }
+
+    public PlacedLocationContext DropLocation { get; init; } = PlacedLocationContext.Dungeon;
 }
 
 /// <summary>

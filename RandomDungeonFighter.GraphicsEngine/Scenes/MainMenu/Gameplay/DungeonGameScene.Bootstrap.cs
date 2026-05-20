@@ -379,7 +379,7 @@ public sealed partial class DungeonGameScene
                 var dungeonIndex = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelInfo(playerAbsZ)?.DungeonIndex ?? 0;
                 var location = _worldDropProvider?.ResolveDropLocationContext()
                     ?? (_sessionController.IsSurfaceMode ? PlacedLocationContext.Surface : PlacedLocationContext.Dungeon);
-                return new DropActorContext(absX, absY, depth, dungeonIndex, "player", location);
+                return new DropActorContext(absX, absY, depth, dungeonIndex, "player", location, playerAbsZ);
             },
             isMouseOverHud: _hud.IsMouseOverHud,
             getSelectedSwing: () => _attack.SelectedSwing,
@@ -418,7 +418,16 @@ public sealed partial class DungeonGameScene
             getDoorTex: () => _doorTex);
         _interaction.DoorHandler = _doorHandler;
 
-        var worldItemPickup = new WorldItemPickupService(_characterService);
+        var worldItemPickup = new WorldItemPickupService(
+            _characterService,
+            _definitionStore,
+            speciesId =>
+            {
+                var store = _combatPipeline?.SpeciesStore;
+                return store is not null && store.HasSpecies(speciesId)
+                    ? store.GetSpecies(speciesId)
+                    : null;
+            });
         _pickupHandler ??= new ItemPickupHandler(
             _sessionController, _characterService, worldItemPickup, pickupCoordinator: null, _definitionStore,
             _monsterService, _floatingTextMgr,
@@ -549,12 +558,14 @@ public sealed partial class DungeonGameScene
                     ? new DefinitionId("unknown")
                     : new DefinitionId(primaryMaterialId);
                 var location = _worldDropProvider!.ResolveDropLocationContext();
+                var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+                var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
                 dropService.DropBodyPart(
                     partType,
                     mass,
                     new DefinitionId(species),
                     material,
-                    new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, species, location),
+                    new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, species, location, playerAbsZ),
                     DropPlacementMode.BallisticLanding);
             });
     }

@@ -10,7 +10,10 @@ using RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
 using RandomDungeonFighter.CoreGameEngine.Services.Mining;
 using RandomDungeonFighter.CoreGameEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -50,9 +53,15 @@ public sealed class WorldItemPickupServiceTest
         {
             Id = EntityId.New(),
             Name = "Test",
-            Kind = CharacterKind.Player
+            Kind = CharacterKind.Player,
+            SpeciesId = InitialSpeciesData.Human.Id
         };
 
+        var torso = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Torso,
+            0.4, 0.6, 0.2);
         var hands = new BodyPartComponent[handCount];
         for (var i = 0; i < handCount; i++)
         {
@@ -63,8 +72,47 @@ public sealed class WorldItemPickupServiceTest
                 0.1, 0.1, 0.1);
         }
 
-        character.SetBodyParts(hands);
+        var parts = new List<BodyPartComponent> { torso };
+        parts.AddRange(hands);
+        character.SetBodyParts(parts);
         return character;
+    }
+
+    private static (CharacterService, WorldItemPickupService) CreateServicesWithSpecies()
+    {
+        var store = new InMemoryCharacterStore();
+        var itemStorage = new ItemStorageService();
+        var characterService = new CharacterService(store, itemStorage);
+        var speciesStore = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(speciesStore);
+        var defs = new ArmourPickupDefinitionStore();
+        var pickup = new WorldItemPickupService(
+            characterService,
+            defs,
+            id => speciesStore.HasSpecies(id) ? speciesStore.GetSpecies(id) : null);
+        return (characterService, pickup);
+    }
+
+    private static ItemInstance CreateWearableArmourItem()
+    {
+        var rootId = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("test"), EntityId.New(), rootId)
+        {
+            Name = "Iron Chest",
+            LifecycleState = ItemLifecycleState.Finalized,
+            IsWearable = true
+        };
+        item.Parts[rootId] = new ItemPartComponent(
+            rootId,
+            new DefinitionId("armour_chestplate"),
+            new DefinitionId("mat_iron"),
+            mq: 50,
+            aq: 50,
+            Transform3D.Identity,
+            new DurabilityState(1.0),
+            new InstabilityState(0),
+            0.3, 0.4, 0.15);
+        return item;
     }
 
     private static ItemInstance CreateSimpleItem(string name = "Test Item")
@@ -180,6 +228,46 @@ public sealed class WorldItemPickupServiceTest
     }
 
     [Test]
+    public void TryAcquireItem_AutoWearsArmourOnTorso_WhenWearable()
+    {
+        var (characterService, pickup) = CreateServicesWithSpecies();
+        var character = CreateCharacterWithHands();
+        characterService.SetCurrentCharacterLocal(character);
+
+        var armour = CreateWearableArmourItem();
+        var result = pickup.TryAcquireItem(character, armour);
+
+        Assert.That(result.Success, Is.True);
+        var torso = character.BodyParts.First(bp => bp.PartType == BodyPartType.Torso);
+        Assert.That(torso.WornItems.Any(w => w.ItemId == armour.ItemId), Is.True);
+    }
+
+    [Test]
+    public void TryAcquireItem_WearableWithNoSlots_ReturnsNoSpace()
+    {
+        var (characterService, pickup) = CreateServicesWithSpecies();
+        var character = CreateCharacterWithHands();
+        var torso = character.BodyParts.First(bp => bp.PartType == BodyPartType.Torso);
+        for (var i = 0; i < 6; i++)
+        {
+            torso.WornItems.Add(new WornItemEntry
+            {
+                ItemId = EntityId.New(),
+                ItemPartId = EntityId.New(),
+                LayerIndex = i,
+                MaterialCategory = "Metal"
+            });
+        }
+
+        characterService.SetCurrentCharacterLocal(character);
+        var armour = CreateWearableArmourItem();
+        var result = pickup.TryAcquireItem(character, armour);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Message, Is.EqualTo("No space to carry"));
+    }
+
+    [Test]
     public void TryPickupPlacedItem_MissingStorage_ReturnsInvalidItem()
     {
         var (characterService, pickup) = CreateServices();
@@ -192,6 +280,41 @@ public sealed class WorldItemPickupServiceTest
         Assert.That(result.FailReason, Is.EqualTo(PickupFailReason.InvalidItem));
     }
 
+}
+
+file sealed class ArmourPickupDefinitionStore : IDefinitionStore
+{
+    public DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public HardLimitsDef Limits => throw new NotImplementedException();
+
+    public MaterialDef GetMaterial(DefinitionId id) =>
+        TryGetMaterial(id, out var mat) ? mat : throw new KeyNotFoundException(id.Value);
+
+    public bool TryGetMaterial(DefinitionId id, out MaterialDef material)
+    {
+        material = new MaterialDef(
+            id,
+            "Iron",
+            new MaterialProps(7800, 1, 1, 1, 0, 0, 1, 0),
+            CategoryGroup: MaterialCategoryGroup.HeavyLayer);
+        return true;
+    }
+
+    public PartDef GetPart(DefinitionId id) => throw new NotImplementedException();
+    public EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetPart(DefinitionId id, out PartDef part) { part = default!; return false; }
+    public bool TryGetEffect(DefinitionId id, out EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out ProcessingStationDef station) { station = default!; return false; }
+    public IReadOnlyList<MaterialDef> GetAllMaterials() => Array.Empty<MaterialDef>();
+    public IReadOnlyList<PartDef> GetAllParts() => Array.Empty<PartDef>();
+    public IEnumerable<ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessingRecipeDef>();
+    public ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, ProcessType processType) => throw new NotImplementedException();
+    public IEnumerable<ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<ProcessType>();
 }
 
 file sealed class PickupTestDefinitionStore : IDefinitionStore

@@ -1,30 +1,56 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Physical;
-using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Services.World;
 
 /// <summary>
-/// Core authority for DD-12 item acquisition: container first, then hand, then no space.
+/// Core authority for floor item acquisition: wear armour when possible, else bag, else hold weapon, else no space.
 /// </summary>
 public sealed class WorldItemPickupService
 {
-    private readonly CharacterService _characterService;
+    private static readonly BodyPartType[] ArmourEquipOrder =
+    [
+        BodyPartType.Torso,
+        BodyPartType.Head,
+        BodyPartType.UpperArm,
+        BodyPartType.LowerArm,
+        BodyPartType.UpperLeg,
+        BodyPartType.LowerLeg,
+        BodyPartType.Hand,
+        BodyPartType.Foot
+    ];
 
-    public WorldItemPickupService(CharacterService characterService)
+    private readonly CharacterService _characterService;
+    private readonly IDefinitionStore? _definitionStore;
+    private readonly Func<string, SpeciesDefinition?>? _resolveSpecies;
+    private readonly EquipService _equipService;
+
+    public WorldItemPickupService(
+        CharacterService characterService,
+        IDefinitionStore? definitionStore = null,
+        Func<string, SpeciesDefinition?>? resolveSpecies = null)
     {
         _characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        _definitionStore = definitionStore;
+        _resolveSpecies = resolveSpecies;
+        _equipService = new EquipService();
+        ArmourPartEquipBinding.ApplyStandardWearLayerResolver(_equipService);
     }
 
     /// <summary>
-    /// DD-12: store in container, else hold in hand, else fail with no space.
+    /// Wearable armour first, then container storage, then main hand for weapons/tools, else no space.
     /// </summary>
     public PickupResult TryAcquireItem(Character character, ItemInstance item)
     {
@@ -32,19 +58,87 @@ public sealed class WorldItemPickupService
         ArgumentNullException.ThrowIfNull(item);
 
         item.OwnerCharacterId = character.Id;
+        _characterService.ItemStorage.StoreItem(item);
 
-        var stored = _characterService.StoreItemForCurrentCharacter(item);
-        if (stored)
-            return PickupResult.Succeeded(ResolveDisplayName(item));
-
-        if (character.TryHoldItem(item.ItemId))
+        if (item.IsWearable && TryAutoWear(character, item))
         {
             character.AddOwnedItem(item.ItemId);
-            _characterService.ItemStorage.StoreItem(item);
+            return PickupResult.Succeeded(ResolveDisplayName(item));
+        }
+
+        if (_characterService.StoreItemForCurrentCharacter(item))
+            return PickupResult.Succeeded(ResolveDisplayName(item));
+
+        if (!item.IsWearable && character.MainHandItemId is null && character.TryHoldItem(item.ItemId))
+        {
+            character.AddOwnedItem(item.ItemId);
             return PickupResult.Succeeded(ResolveDisplayName(item));
         }
 
         return PickupResult.NoSpace;
+    }
+
+    private bool TryAutoWear(Character character, ItemInstance item)
+    {
+        if (_definitionStore is null || _resolveSpecies is null)
+            return false;
+
+        var capabilities = ResolveWearCapabilities(character.SpeciesId);
+        if (capabilities is null)
+            return false;
+
+        if (!item.Parts.TryGetValue(item.RootPartId, out var rootPart))
+            return false;
+
+        var materialCategory = ResolveWearMaterialCategory(rootPart.MaterialId);
+        var wornPartId = item.RootPartId;
+
+        foreach (var partType in ArmourEquipOrder)
+        {
+            foreach (var bodyPart in character.BodyParts)
+            {
+                if (bodyPart.PartType != partType || bodyPart.IsSevered)
+                    continue;
+
+                var result = _equipService.Equip(
+                    bodyPart,
+                    item.ItemId,
+                    wornPartId,
+                    materialCategory,
+                    capabilities);
+
+                if (result.Success)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string ResolveWearMaterialCategory(DefinitionId materialId)
+    {
+        if (_definitionStore is not null &&
+            _definitionStore.TryGetMaterial(materialId, out var matDef))
+        {
+            return matDef.CategoryGroup switch
+            {
+                MaterialCategoryGroup.LightLayer => "Cloth",
+                MaterialCategoryGroup.MediumLayer => "Leather",
+                MaterialCategoryGroup.HeavyLayer => "Metal",
+                _ => "Cloth"
+            };
+        }
+
+        return "Cloth";
+    }
+
+    private IReadOnlyDictionary<BodyPartType, BodyPartWearCapability>? ResolveWearCapabilities(string speciesId)
+    {
+        if (_resolveSpecies is null || string.IsNullOrWhiteSpace(speciesId))
+            return null;
+
+        var species = _resolveSpecies(speciesId);
+        return species?.WearCapabilities;
     }
 
     /// <summary>

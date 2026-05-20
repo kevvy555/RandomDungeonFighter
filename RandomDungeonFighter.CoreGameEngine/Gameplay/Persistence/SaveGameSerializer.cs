@@ -827,6 +827,8 @@ public static class SaveGameSerializer
                     part.CurrentWound = (WoundSeverity)bpDto.WoundSeverity;
                 }
 
+                part.MaterialId = new DefinitionId(bpDto.MaterialId ?? "mat_flesh");
+
                 // Restore worn items
                 if (bpDto.WornItems is { Count: > 0 })
                 {
@@ -853,6 +855,11 @@ public static class SaveGameSerializer
 
             monster.SetBodyParts(parts);
             monster.AttachBodyPartDensityResolvers(BodyPartDensityResolverFactory.Create(definitionStore));
+            var primaryBodyPart = parts.FirstOrDefault(p => !p.IsOrgan);
+            if (primaryBodyPart is not null)
+                monster.BodyMaterialId = primaryBodyPart.MaterialId;
+            if (definitionStore is not null)
+                monster.ResolveSurfaceHardness(definitionStore);
 
             // Restore blood state (SetBodyParts recalculates to full — override with saved values)
                 if (dto.Blood is not null)

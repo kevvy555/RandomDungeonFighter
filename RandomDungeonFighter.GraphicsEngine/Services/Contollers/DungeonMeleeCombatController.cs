@@ -29,6 +29,7 @@ using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
 using RandomDungeonFighter.CoreGameEngine.World.Generation;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using System;
@@ -510,7 +511,10 @@ internal sealed class DungeonMeleeCombatController
             ShapeGeometry = phase.Geometry,
             HeightAim = phase.HeightAim,
             Posture = posture,
-            ExcludedDefenderIds = excluded
+            ExcludedDefenderIds = excluded,
+            DropLocation = _sessionController.IsSurfaceMode
+                ? PlacedLocationContext.Surface
+                : PlacedLocationContext.Dungeon
         };
     }
 
@@ -634,7 +638,10 @@ internal sealed class DungeonMeleeCombatController
             SwingShape = tick.SwingShape,
             ShapeGeometry = tick.ShapeGeometry,
             HeightAim = tick.Phase.HeightAim,
-            Posture = posture
+            Posture = posture,
+            DropLocation = _sessionController.IsSurfaceMode
+                ? PlacedLocationContext.Surface
+                : PlacedLocationContext.Dungeon
         };
     }
 

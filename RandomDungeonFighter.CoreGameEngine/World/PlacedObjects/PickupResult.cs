@@ -18,7 +18,7 @@ public enum PickupFailReason
 public sealed class PickupResult
 {
     public static readonly PickupResult NoSpace =
-        new(false, PickupFailReason.NoSpace, "No space!", removeFromWorld: false);
+        new(false, PickupFailReason.NoSpace, "No space to carry", removeFromWorld: false);
 
     public static readonly PickupResult InvalidItem =
         new(false, PickupFailReason.InvalidItem, "Cannot pick up.", removeFromWorld: false);

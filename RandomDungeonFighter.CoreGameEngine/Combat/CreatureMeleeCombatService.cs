@@ -212,7 +212,9 @@ public sealed class CreatureMeleeCombatService
                     request.PlayerAbsY,
                     request.DepthLevel,
                     request.PlayerDungeonIndex >= 0 ? request.PlayerDungeonIndex : 0,
-                    string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId);
+                    string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId,
+                    request.DropLocation,
+                    request.PlayerAbsZ);
                 weaponDropped = _monsterService.TryFinalizeHeldWeaponAsScrapDrop(attacker, dropCtx);
                 attackerWeaponDroppedAsScrap |= weaponDropped;
             }
@@ -385,7 +387,9 @@ public sealed class CreatureMeleeCombatService
                 attacker.Y,
                 request.DepthLevel,
                 attacker.DungeonIndex,
-                string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId);
+                string.IsNullOrWhiteSpace(attacker.SpeciesId) ? "generic" : attacker.SpeciesId,
+                request.DropLocation,
+                request.PlayerAbsZ);
             _monsterService.TryFinalizeHeldWeaponAsScrapDrop(attacker, dropCtx);
         }
 

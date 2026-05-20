@@ -34,6 +34,7 @@ public sealed class CombatOutcomeProcessor
     private readonly ItemStorageService? _itemStorage;
     public WorldDropService? WorldDropService { get; set; }
     public Func<CreatureEntity, DropActorContext>? ResolveDropContext { get; set; }
+    public Func<PlacedLocationContext>? ResolveDropLocation { get; set; }
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
@@ -190,8 +191,9 @@ public sealed class CombatOutcomeProcessor
         // for this hit (scrap / UI consume them). Durability application above is authoritative.
     }
 
-    private static DropActorContext ResolveDefaultDropContext(CreatureEntity target)
+    private DropActorContext ResolveDefaultDropContext(CreatureEntity target)
     {
+        var location = ResolveDropLocation?.Invoke() ?? PlacedLocationContext.Dungeon;
         if (target is MonsterInstance monster)
         {
             return new DropActorContext(
@@ -199,7 +201,8 @@ public sealed class CombatOutcomeProcessor
                 monster.Y,
                 monster.DepthLevel,
                 monster.DungeonIndex,
-                string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+                string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
+                location);
         }
 
         return new DropActorContext(
@@ -207,6 +210,7 @@ public sealed class CombatOutcomeProcessor
             target.Y,
             (int)MathF.Round(target.Z),
             0,
-            string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId);
+            string.IsNullOrWhiteSpace(target.SpeciesId) ? "generic" : target.SpeciesId,
+            location);
     }
 }

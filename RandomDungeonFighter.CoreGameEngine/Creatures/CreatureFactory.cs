@@ -526,6 +526,8 @@ public sealed class CreatureFactory
         var bodyParts = _bodyGenerator.Generate(speciesDef, bodySeed, densityResolver);
         creature.SetBodyParts(bodyParts);
         creature.AttachBodyPartDensityResolvers(densityResolver);
+        creature.BodyMaterialId = speciesDef.DefaultBodyMaterialId;
+        creature.ResolveSurfaceHardness(_defs);
         creature.InitialiseHandSlots(speciesDef.HandCount);
     }
 

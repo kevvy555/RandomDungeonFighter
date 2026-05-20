@@ -44,10 +44,16 @@ internal sealed class DungeonWorldDropProvider
         _drops.WorldDropService = service;
 
         if (_monsterService is not null)
+        {
             _monsterService.WorldDropService = service;
+            _monsterService.ResolveDropLocation = ResolveDropLocationContext;
+        }
 
         if (_combatOutcomeProcessor is not null)
+        {
             _combatOutcomeProcessor.WorldDropService = service;
+            _combatOutcomeProcessor.ResolveDropLocation = ResolveDropLocationContext;
+        }
 
         return service;
     }

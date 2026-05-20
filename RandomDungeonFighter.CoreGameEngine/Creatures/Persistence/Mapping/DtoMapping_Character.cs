@@ -271,6 +271,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 }
             }
 
+            if (definitionStore is not null)
+                character.ResolveSurfaceHardness(definitionStore);
+
             // Restore stats from DTO (replaces defaults)
             if (dto.Stats.TryGetValue("Strength", out var str)) character.Strength = str;
             if (dto.Stats.TryGetValue("Dexterity", out var dex)) character.Dexterity = dex;

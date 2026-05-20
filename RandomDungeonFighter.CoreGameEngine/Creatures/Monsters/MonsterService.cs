@@ -163,6 +163,27 @@ public sealed class MonsterService
 
     public WorldDropService? WorldDropService { get; set; }
 
+    /// <summary>
+    /// Resolves surface vs dungeon for drops when set by gameplay (Graphics session).
+    /// </summary>
+    public Func<PlacedLocationContext>? ResolveDropLocation { get; set; }
+
+    private DropActorContext BuildDropContext(
+        float worldX,
+        float worldY,
+        int depthLevel,
+        int dungeonIndex,
+        string speciesId,
+        long worldAbsZ = 0) =>
+        new(
+            worldX,
+            worldY,
+            depthLevel,
+            dungeonIndex,
+            string.IsNullOrWhiteSpace(speciesId) ? "generic" : speciesId,
+            ResolveDropLocation?.Invoke() ?? PlacedLocationContext.Dungeon,
+            worldAbsZ);
+
     private StatModifierSet GetCreatureInjuryModifiers(CreatureEntity creature)
     {
         if (_injuryEffectService is null || _injuryDefService is null || creature.BodyParts.Count == 0)
@@ -187,7 +208,7 @@ public sealed class MonsterService
             outcome.InjuryEffectsTriggered,
             victim,
             WorldDropService,
-            new DropActorContext(
+            BuildDropContext(
                 atX,
                 atY,
                 depthLevel,
@@ -500,7 +521,7 @@ public sealed class MonsterService
             if (mainHandId.HasValue && WorldDropService is not null)
             {
                 WorldDropService.DropItemById(mainHandId.Value,
-                    new DropActorContext(deathX, deathY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
+                    BuildDropContext(deathX, deathY, m.DepthLevel, m.DungeonIndex, m.SpeciesId));
             }
 
             // Check if this dead monster is a boss that completes a dungeon objective
@@ -565,7 +586,7 @@ public sealed class MonsterService
                 if (c.CarriedKeyId.HasValue && WorldDropService is not null)
                 {
                     WorldDropService.DropItemById(c.CarriedKeyId.Value,
-                        new DropActorContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
+                        BuildDropContext(c.X, c.Y, c.DepthLevel, c.DungeonIndex, c.SpeciesId));
                 }
 
                 // Spill all carried chunks onto the floor
@@ -1108,7 +1129,7 @@ public sealed class MonsterService
                 if (WorldDropService is not null)
                     WorldDropService.DropItemById(
                         keyId,
-                        new DropActorContext(dropX, dropY, depthLevel, 0, "key"));
+                        BuildDropContext(dropX, dropY, depthLevel, 0, "key"));
             }
         }
     }

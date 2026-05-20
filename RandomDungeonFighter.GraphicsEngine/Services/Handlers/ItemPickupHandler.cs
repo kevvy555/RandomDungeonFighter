@@ -110,7 +110,8 @@ internal sealed class ItemPickupHandler
             getTileSize,
             getPx,
             getFont,
-            getMaterialTexture);
+            getMaterialTexture,
+            resolveItem: id => characterService.ItemStorage.GetItem(id));
     }
 
     public void DrawDroppedParts(SpriteBatch sb, Vector2 origin, long segX, long segY, int segSize, int depthLevel, int dungeonIndex) =>
