@@ -54,15 +54,19 @@ The architecture keeps **Core** portable so it can survive a future engine chang
    - Never use non-ASCII characters when outputting text on a user interface.
 
 10. **Specification / planning docs**
-    - When starting analysis on a new feature or system refinement, create a folder under `RandomDungeonFighter.Specification/` for all documents for that effort. Match the parent folder naming used by nearby work (`Planning And Implmentation/` or `Planning And Implementation/`).
+    - When starting analysis on a new feature or system refinement, create a folder under `RandomDungeonFighter.Specification/Planning And Implementation` for all documents for that effort.
 
 11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
 
-12. Always write a unit test when we add new code. Always write new or modify existing unit test swhen we change existing code. 
+12. Always write a unit test when we add new code. Always write new or modify existing unit tests when we change existing code. 
 
 13. Always replace old systems and services rather than add a legacy support path.
 
 14. When implemeting a new service make sure we arent duplicating existing systems to avoid multiple legacy and new systems doing the same work.
+
+15. Once an implmentation is completed and ready for testing run the full unit test suite to ensure no regression. Any regressions which have happened must be investigated and fixed.
+
+16. Never make commits to the git repository. Never added todo in implmentation plans to make commits.
 
 ## Definitions and presentation (avoid tactical debt)
 

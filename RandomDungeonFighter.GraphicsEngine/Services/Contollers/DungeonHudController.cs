@@ -107,6 +107,9 @@ internal sealed class DungeonHudController
     internal AtlasTextButton? BackButton => _backButton;
     internal Table? BottomRightHud => _bottomRightHud;
     internal InventoryPopupPanel? InventoryPopup => _inventoryPopup;
+
+    internal void SetItemVisualCache(Rendering.Items.ItemVisualCacheService? itemVisualCache) =>
+        _inventoryPopup?.SetItemVisualCache(itemVisualCache);
     internal ItemPartInspectOverlay? ItemPartInspectOverlay => _itemPartInspectOverlay;
     internal LimbInspectorPanel? LimbInspectorPanel => _limbInspectorPanel;
     internal LimbInspectorRuntimeState LimbInspectorRuntime => _limbInspectorRuntime;

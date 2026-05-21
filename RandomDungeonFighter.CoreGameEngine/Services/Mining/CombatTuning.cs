@@ -50,7 +50,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         /// Base durability wear fraction per swing on the contact part.
         /// 0.001 = 0.1% per hit ≈ 1000 swings at full durability.
         /// </summary>
-        public double BaseWearPerSwing { get; init; } = 0.001;
+        public double BaseWearPerSwing { get; init; } = 0.0001;
 
         /// <summary>
         /// Vibration falloff per hop in the BFS propagation.

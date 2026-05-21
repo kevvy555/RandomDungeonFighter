@@ -7,8 +7,8 @@ using Nez;
 using Nez.UI;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
-using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting.Queries;
@@ -30,8 +30,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         private Texture2D _circleTexture;
         private SnapCandidate _snapCandidate;
 
-        // Sprite texture cache
-        private readonly Dictionary<string, Texture2D> _spriteCache = new Dictionary<string, Texture2D>();
+        private readonly ItemContentTextureCache _textureCache = new();
+        private readonly ItemPartSpriteResolver _spriteResolver;
+        private readonly ItemPartDrawer _partDrawer = new();
 
         // Visibility flags
         private bool _showAnchors = true;
@@ -53,6 +54,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         {
             _item = item;
             _definitionStore = definitionStore;
+            _spriteResolver = new ItemPartSpriteResolver(definitionStore, _textureCache);
             _selectedPartId = new EntityId(Guid.Empty);
             touchable = Touchable.Disabled; // mouse input handled by the scene
         }
@@ -189,89 +191,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 DrawRotatedRect(batcher, screenPos, w + 8, h + 8, (float)part.Transform.RotationDeg, Color.Yellow * 0.6f);
             }
 
-            DrawPartWithTexture(batcher, screenPos, w, h, (float)part.Transform.RotationDeg, partColor, partDef, part);
+            _partDrawer.DrawPart(batcher, _spriteResolver, partDef, part, screenPos, w, h, (float)part.Transform.RotationDeg);
 
             if (_showAnchors)
             {
                 DrawAnchors(batcher, partId, part, partDef, isSelected);
-            }
-        }
-
-        private void DrawPartWithTexture(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color fallbackColor, PartDef partDef, ItemPartComponent part)
-        {
-            Texture2D spriteTexture = null;
-
-            // For Structural parts, resolve texture based on the assigned material
-            if (partDef.Category == PartCategory.Structural && part != null && !string.IsNullOrEmpty(part.MaterialId.Value))
-            {
-                spriteTexture = ResolveStructuralMaterialTexture(part);
-            }
-
-            // Fall back to the part definition's default sprite
-            if (spriteTexture == null && partDef.DefaultSprite != null && !string.IsNullOrEmpty(partDef.DefaultSprite.AssetPath))
-            {
-                spriteTexture = LoadSprite(partDef.DefaultSprite.AssetPath);
-            }
-
-            if (spriteTexture != null)
-            {
-                var rotation = MathHelper.ToRadians(rotationDeg);
-                var origin = new Vector2(spriteTexture.Width / 2f, spriteTexture.Height / 2f);
-                var scale = new Vector2(w / spriteTexture.Width, h / spriteTexture.Height);
-                batcher.Draw(spriteTexture, center, null, Color.White, rotation, origin, scale, SpriteEffects.None, 0);
-            }
-            else
-            {
-                DrawRotatedRect(batcher, center, w, h, rotationDeg, fallbackColor);
-
-                var patternColor = Color.White * 0.3f;
-                switch (partDef.Category)
-                {
-                    case PartCategory.Structural:
-                        DrawRotatedRect(batcher, center, w * 0.7f, 3, rotationDeg, patternColor);
-                        DrawRotatedRect(batcher, center, 3, h * 0.7f, rotationDeg, patternColor);
-                        break;
-                    case PartCategory.Finishing:
-                        DrawRotatedRect(batcher, center, w - 6, h - 6, rotationDeg, patternColor);
-                        break;
-                    case PartCategory.Augment:
-                        DrawRotatedRect(batcher, center, w * 0.5f, h * 0.5f, rotationDeg + 45, patternColor);
-                        break;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Resolves the correct structural texture for a part based on its MaterialId
-        /// (shared rules with <see cref="ItemPartFlatSpritePathResolver"/>).
-        /// </summary>
-        private Texture2D ResolveStructuralMaterialTexture(ItemPartComponent part)
-        {
-            var assetPath = ItemPartFlatSpritePathResolver.ResolveStructuralMaterialSpriteAssetPath(
-                part.MaterialId.Value,
-                part.PartId.Value,
-                _definitionStore);
-            return string.IsNullOrEmpty(assetPath) ? null : LoadSprite(assetPath);
-        }
-
-        private Texture2D LoadSprite(string assetPath)
-        {
-            if (string.IsNullOrEmpty(assetPath))
-                return null;
-
-            if (_spriteCache.TryGetValue(assetPath, out var cached))
-                return cached;
-
-            try
-            {
-                var texture = Core.Scene?.Content?.LoadTexture(assetPath);
-                _spriteCache[assetPath] = texture;
-                return texture;
-            }
-            catch (Exception ex)
-            {
-                Debug.Error($"Failed to load sprite: {assetPath}, Error: {ex.Message}");
-                return null;
             }
         }
 

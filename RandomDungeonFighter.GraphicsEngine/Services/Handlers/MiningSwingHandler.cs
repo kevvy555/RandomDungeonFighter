@@ -86,9 +86,6 @@ internal sealed class MiningSwingHandler
     private readonly Action _invalidateWeaponCache;
     private readonly SoundService? _soundService;
 
-    // â”€â”€ Rendering helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    private ItemRenderer? _itemRenderer;
-
     public MiningSwingHandler(
         MiningYieldService? miningYield,
         MiningDamageService? combatDamage,
