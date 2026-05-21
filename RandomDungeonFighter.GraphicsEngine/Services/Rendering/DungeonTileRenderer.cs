@@ -1231,7 +1231,8 @@ internal sealed class DungeonTileRenderer
             sb.Begin(samplerState: resumeSampler);
         }
 
-        // Draw dropped world objects after floor blood so severed limbs sit above the pool.
+        // Draw severed limbs above floor blood pools; items/keys render in DrawDroppedWeapons after limbs.
+        _pickupHandler?.DrawDroppedLimbs(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel);
         _pickupHandler?.DrawDroppedParts(sb, origin, seg.SegX, seg.SegY, segSize, depthLevel, renderDungeonIndex);
         _pickupHandler?.DrawDroppedWeapons(sb, origin, depthLevel, seg.SegX, seg.SegY, segSize, _tryLoadTexture, resumeParentSpriteSampler);
 

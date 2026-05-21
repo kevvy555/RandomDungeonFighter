@@ -552,6 +552,9 @@ public sealed partial class DungeonGameScene
         }
         _effects.Init(_rendering.Px);
 
+        _severedLimbMgr.SnapLandingWorld = (x, y, depth, dungeon) =>
+            Services.World.BallisticDropLandingResolver.SnapWorld(_sessionController, x, y, depth, dungeon);
+
         _effects.RegisterLimbDrainOnLanded(
             _severedLimbMgr,
             ParticleRenderLayer,

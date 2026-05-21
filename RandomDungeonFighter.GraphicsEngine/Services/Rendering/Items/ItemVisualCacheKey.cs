@@ -37,7 +37,22 @@ public static class ItemVisualCacheKey
 
         parts.Sort((a, b) => a.PartId.CompareTo(b.PartId));
 
+        var tags = new List<string>();
+        if (item.Tags.Count > 0)
+        {
+            foreach (var tag in item.Tags)
+            {
+                if (!string.IsNullOrEmpty(tag))
+                    tags.Add(tag);
+            }
+
+            tags.Sort(StringComparer.Ordinal);
+        }
+
         var sb = new StringBuilder(256);
+        foreach (var tag in tags)
+            sb.Append("tag:").Append(tag).Append(';');
+
         foreach (var t in parts)
         {
             sb.Append(t.PartId).Append('|')

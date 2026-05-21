@@ -251,18 +251,23 @@ internal sealed class FloorDropRenderer
                 if (_tryLoadTexture is not null)
                     _limbTextureCache.EnsureSpeciesLoaded(speciesId, _tryLoadTexture);
 
-                var halfTiles = FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(partType);
-                var drawSize = FloorDropDisplayMetrics.ComputeDrawPixels(halfTiles, tileSize);
+                var drawSize = SeveredLimbDisplaySize.ComputeDrawPixels(partType, tileSize, _definitionStore);
                 var halfSize = drawSize * 0.5f;
-                var screenX = origin.X + localX * tileSize - halfSize;
-                var screenY = origin.Y + localY * tileSize - halfSize;
-                var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
+                var centerX = origin.X + localX * tileSize;
+                var centerY = origin.Y + localY * tileSize;
 
                 var limbTex = _limbTextureCache.TryGet(speciesId, partType);
                 if (limbTex is not null)
-                    sb.Draw(limbTex, rect, Color.White);
+                    DrawLimbTextureCentered(sb, limbTex, centerX, centerY, drawSize);
                 else
+                {
+                    var rect = new Rectangle(
+                        (int)(centerX - halfSize),
+                        (int)(centerY - halfSize),
+                        (int)drawSize,
+                        (int)drawSize);
                     sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
+                }
             }
         }
 
@@ -349,6 +354,9 @@ internal sealed class FloorDropRenderer
             var screenY = origin.Y + localY * tileSize - halfDraw;
             var rect = new Rectangle((int)screenX, (int)screenY, drawSize, drawSize);
 
+            if (TryDrawDungeonKeyFloorSprite(sb, item, rect))
+                continue;
+
             if (obj.LinkedItemId is { } itemId
                 && TryGetFloorItemTexture(itemId, out var itemTex))
             {
@@ -376,6 +384,39 @@ internal sealed class FloorDropRenderer
             return;
 
         ItemVisualCache?.GetOrBakeForEntity(itemId, item);
+    }
+
+    private bool TryDrawDungeonKeyFloorSprite(SpriteBatch sb, ItemInstance? item, Rectangle rect)
+    {
+        if (item is null || _tryLoadTexture is null || !FloorDropDisplayMetrics.IsDungeonKeyItem(item))
+            return false;
+
+        var path = ItemPartFlatSpritePathResolver.ResolveDungeonKeySpritePath(item.Tags.ToList());
+        if (string.IsNullOrEmpty(path))
+            return false;
+
+        var tex = _tryLoadTexture(path);
+        if (tex is null)
+            return false;
+
+        DrawTextureUniformInRect(sb, tex, rect);
+        return true;
+    }
+
+    private static void DrawLimbTextureCentered(SpriteBatch sb, Texture2D tex, float centerX, float centerY, float targetSize)
+    {
+        var scale = Math.Max(targetSize / tex.Width, targetSize / tex.Height);
+        var origin = new Vector2(tex.Width * 0.5f, tex.Height * 0.5f);
+        sb.Draw(tex, new Vector2(centerX, centerY), null, Color.White, 0f, origin, scale, SpriteEffects.None, 0f);
+    }
+
+    private static void DrawTextureUniformInRect(SpriteBatch sb, Texture2D tex, Rectangle rect)
+    {
+        var scale = Math.Max((float)rect.Width / tex.Width, (float)rect.Height / tex.Height);
+        var drawW = tex.Width * scale;
+        var drawH = tex.Height * scale;
+        var pos = new Vector2(rect.X + (rect.Width - drawW) * 0.5f, rect.Y + (rect.Height - drawH) * 0.5f);
+        sb.Draw(tex, pos, null, Color.White, 0f, Vector2.Zero, new Vector2(scale, scale), SpriteEffects.None, 0f);
     }
 
     private bool TryGetFloorItemTexture(EntityId itemId, out Texture2D texture)

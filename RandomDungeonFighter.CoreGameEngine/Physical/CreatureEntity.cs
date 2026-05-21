@@ -506,6 +506,8 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// Returns the entity ID of the item held in the creature's main hand
     /// (first <see cref="BodyPartType.Hand"/> body part with a non-null <see cref="BodyPartComponent.HeldItemId"/>).
     /// Returns <see langword="null"/> if no weapon is held.
+    /// Future natural melee (fist, foot, head) may attack without <see cref="MainHandItemId"/> via
+    /// <see cref="Combat.IPlayerNaturalMeleeAttackSource"/>.
     /// </summary>
     public EntityId? MainHandItemId
     {

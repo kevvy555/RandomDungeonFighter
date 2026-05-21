@@ -318,7 +318,6 @@ internal sealed class DungeonRenderCoordinator
                 var dl2 = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                     (long)System.Math.Round(_sessionController.ZSlice * segSize2)) ?? 0;
                 sb.Begin(samplerState: SamplerState.PointClamp);
-                PickupHandler?.DrawDroppedLimbs(sb, origin, seg2.SegX, seg2.SegY, segSize2, dl2);
                 TileRenderer?.DrawMonsters(sb, origin, SamplerState.PointClamp);
                 TileRenderer?.DrawPlayerSprite(sb, origin);
                 sb.End();
@@ -517,7 +516,6 @@ internal sealed class DungeonRenderCoordinator
                         (long)System.Math.Round(_sessionController.ZSlice * dlSegSize)) ?? 0;
                     sb.Begin(samplerState: SamplerState.PointClamp);
                     PickupHandler.DrawFloorChunks(sb, origin);
-                    PickupHandler.DrawDroppedLimbs(sb, origin, dlSeg.SegX, dlSeg.SegY, dlSegSize, dlDepth);
                     sb.End();
                 },
                 drawPlayerPass: () =>
@@ -730,7 +728,6 @@ internal sealed class DungeonRenderCoordinator
                     var limbDepth = _sessionController.CurrentDigState?.DungeonLayout?.ResolveLevelIndex(
                         (long)System.Math.Round(_sessionController.ZSlice * limbSegSize)) ?? 0;
                     PickupHandler.DrawFloorChunks(sb, origin);
-                    PickupHandler.DrawDroppedLimbs(sb, origin, limbSeg.SegX, limbSeg.SegY, limbSegSize, limbDepth);
                 },
                 drawPlayerPass: () =>
                 {

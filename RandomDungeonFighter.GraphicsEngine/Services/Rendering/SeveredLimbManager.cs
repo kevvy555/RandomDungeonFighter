@@ -97,10 +97,10 @@ internal sealed class SeveredLimbManager
     private const float Gravity = 600f;
 
     /// <summary>Base launch speed multiplier — scales with damage.</summary>
-    private const float BaseLaunchSpeed = 300f;
+    internal const float BaseLaunchSpeed = 300f;
 
     /// <summary>Base upward velocity in pixels/sec.</summary>
-    private const float BaseUpwardSpeed = 600f;
+    internal const float BaseUpwardSpeed = 600f;
 
     /// <summary>Maximum physics time-step to prevent projectiles skipping their entire arc.</summary>
     private const float MaxDeltaTime = 0.05f;
@@ -109,6 +109,9 @@ internal sealed class SeveredLimbManager
     /// Callback invoked when a projectile lands, providing world position, part info, species/material, and blood data.
     /// </summary>
     public Action<float, float, int, int, BodyPartType, double, string, string, double, uint>? OnLanded { get; set; }
+
+    /// <summary>Optional snap of landing world position to walkable floor tiles before <see cref="OnLanded"/>.</summary>
+    public Func<float, float, int, int, (float WorldX, float WorldY)>? SnapLandingWorld { get; set; }
 
     /// <summary>Active projectiles that are still in flight.</summary>
     public IReadOnlyList<SeveredLimbProjectile> Projectiles => _projectiles;
@@ -195,10 +198,6 @@ internal sealed class SeveredLimbManager
     {
         var rng = new Random();
 
-        // Scale launch intensity with damage (clamped to reasonable range)
-        var intensity = (float)Math.Clamp(damageDealt / 20.0, 0.3, 3.0);
-
-        // Add some random scatter to the direction
         var scatter = (float)(rng.NextDouble() - 0.5) * 0.6f;
         var launchDirX = directionX + scatter;
         var launchDirY = directionY + scatter * 0.5f;
@@ -209,17 +208,19 @@ internal sealed class SeveredLimbManager
             launchDirY /= dirLen;
         }
 
-        // Compute size from body part type
-        var size = PartTypeToSize(partType);
+        var launch = SeveredLimbLaunchPhysics.ComputeLaunchVelocities(
+            damageDealt, launchDirX, launchDirY, rng.NextDouble());
+
+        var size = SeveredLimbDisplaySize.ComputeDrawPixels(partType, tileSize);
 
         var proj = new SeveredLimbProjectile
         {
             ScreenX = screenX,
             ScreenY = screenY,
             Height = 0f,
-            VelocityX = launchDirX * BaseLaunchSpeed * intensity,
-            VelocityY = launchDirY * BaseLaunchSpeed * intensity * 0.5f,
-            VelocityZ = BaseUpwardSpeed * intensity * (0.7f + (float)rng.NextDouble() * 0.6f),
+            VelocityX = launch.VelocityX,
+            VelocityY = launch.VelocityY,
+            VelocityZ = launch.VelocityZ,
             Rotation = 0f,
             RotationSpeed = (3f + (float)rng.NextDouble() * 8f) * (rng.NextDouble() < 0.5 ? -1f : 1f),
             Size = size,
@@ -285,13 +286,22 @@ internal sealed class SeveredLimbManager
                 p.Height = 0f;
                 p.HasLanded = true;
 
-                // Compute actual landing world position from screen-space drift
+                var (clampedScreenX, clampedScreenY) = SeveredLimbLaunchPhysics.ClampScreenDrift(
+                    p.InitialScreenX, p.InitialScreenY, p.ScreenX, p.ScreenY, p.TileSize);
+
                 var landingWorldX = p.TileSize > 0f
-                    ? p.WorldOriginX + (p.ScreenX - p.InitialScreenX) / p.TileSize
+                    ? p.WorldOriginX + (clampedScreenX - p.InitialScreenX) / p.TileSize
                     : p.WorldOriginX;
                 var landingWorldY = p.TileSize > 0f
-                    ? p.WorldOriginY + (p.ScreenY - p.InitialScreenY) / p.TileSize
+                    ? p.WorldOriginY + (clampedScreenY - p.InitialScreenY) / p.TileSize
                     : p.WorldOriginY;
+
+                if (SnapLandingWorld is not null)
+                {
+                    var snapped = SnapLandingWorld(landingWorldX, landingWorldY, p.DepthLevel, p.DungeonIndex);
+                    landingWorldX = snapped.WorldX;
+                    landingWorldY = snapped.WorldY;
+                }
 
                 OnLanded?.Invoke(landingWorldX, landingWorldY,
                     p.DepthLevel, p.DungeonIndex, p.PartType, p.Mass,

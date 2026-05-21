@@ -64,6 +64,8 @@ internal sealed class DungeonMeleeCombatController
     private readonly DungeonCombatPipeline? _combatPipeline;
     private readonly Func<SegmentWorld> _getWorld;
     private readonly Func<double, bool> _tryAttackHoveredDoor;
+    private readonly IPlayerNaturalMeleeAttackSource _naturalMeleeSource;
+    private float _noWeaponMessageCooldown;
 
     internal const float PlayerMeleeBaseRecoverySeconds = 0.35f;
 
@@ -83,7 +85,8 @@ internal sealed class DungeonMeleeCombatController
         DungeonHudController hud,
         DungeonCombatPipeline? combatPipeline,
         Func<SegmentWorld> getWorld,
-        Func<double, bool> tryAttackHoveredDoor)
+        Func<double, bool> tryAttackHoveredDoor,
+        IPlayerNaturalMeleeAttackSource? naturalMeleeSource = null)
     {
         _characterService = characterService;
         _sessionController = sessionController;
@@ -101,6 +104,7 @@ internal sealed class DungeonMeleeCombatController
         _combatPipeline = combatPipeline;
         _getWorld = getWorld;
         _tryAttackHoveredDoor = tryAttackHoveredDoor;
+        _naturalMeleeSource = naturalMeleeSource ?? NullPlayerNaturalMeleeAttackSource.Instance;
     }
 
     // ── Late-initialized (set after content load) ────────────────────────
@@ -710,6 +714,12 @@ internal sealed class DungeonMeleeCombatController
         if (c is null || !c.IsActive)
             return false;
 
+        if (!PlayerMeleeSwingEligibility.HasWeaponOrNaturalAttack(c, _naturalMeleeSource))
+        {
+            ShowNoWeaponForCombatMessage();
+            return false;
+        }
+
         if (c.MainHandItemId is { } weaponId)
         {
             var weapon = _characterService.GetItem(weaponId);
@@ -723,6 +733,22 @@ internal sealed class DungeonMeleeCombatController
 
         character = c;
         return true;
+    }
+
+    private void ShowNoWeaponForCombatMessage()
+    {
+        if (_noWeaponMessageCooldown > 0f)
+            return;
+
+        _noWeaponMessageCooldown = 1.5f;
+        _floatingTextMgr.Spawn("No weapon equipped",
+            new Vector2(Screen.Width * 0.5f, Screen.Height * 0.4f), lifetime: 1.5f, driftLeft: false);
+    }
+
+    internal void TickNoWeaponMessageCooldown(float deltaTime)
+    {
+        if (_noWeaponMessageCooldown > 0f)
+            _noWeaponMessageCooldown -= deltaTime;
     }
 
     /// <summary>

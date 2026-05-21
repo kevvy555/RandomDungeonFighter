@@ -112,6 +112,7 @@ public sealed partial class DungeonGameScene
             _monsters.Update(Time.DeltaTime);
         }
 
+        _combatController.TickNoWeaponMessageCooldown(Time.DeltaTime);
         _combatController.TickCombatServices();
 
         // ── UI & Effects ───────────────────────────────────────────────────
@@ -183,7 +184,7 @@ public sealed partial class DungeonGameScene
             _monsterRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
 
         _severedLimbMgr.Update(Time.DeltaTime);
-        _effects.TickLimbBloodDrain(Time.DeltaTime);
+        _effects.TickLimbBloodDrain(Time.DeltaTime, _rendering.LastRenderOrigin);
 
         if (_hud.CompletionOverlayTimer > 0f)
             _hud.CompletionOverlayTimer -= Time.DeltaTime;

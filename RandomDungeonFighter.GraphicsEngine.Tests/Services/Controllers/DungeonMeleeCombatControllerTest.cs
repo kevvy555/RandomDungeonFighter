@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.GraphicsEngine.Scenes;
 
 namespace RandomDungeonFighter.GraphicsEngine.Tests.Services.Controllers;
@@ -32,5 +34,16 @@ public sealed class DungeonMeleeCombatControllerTest
     {
         // Ensures the recovery window stays within a responsive combat feel (<=0.5s).
         Assert.That(DungeonMeleeCombatController.PlayerMeleeBaseRecoverySeconds, Is.LessThanOrEqualTo(0.5f));
+    }
+
+    [Test]
+    public void Unarmed_character_cannot_begin_melee_without_natural_attack_source()
+    {
+        var character = new Character { IsActive = true };
+        Assert.That(
+            PlayerMeleeSwingEligibility.HasWeaponOrNaturalAttack(
+                character,
+                NullPlayerNaturalMeleeAttackSource.Instance),
+            Is.False);
     }
 }

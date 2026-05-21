@@ -40,3 +40,13 @@
 - `DungeonKeyMassTest`
 - `ItemPartFlatSpritePathResolverKeyTest`
 - `WorldItemPickupServiceTest.TryAcquireItem_EquipsGreaveOnUpperLeg_NotTorso`
+- `FloorDropDisplayMetricsTest` (key minimum floor size)
+- `ItemVisualCacheKeyTest` (KeyGraphic tag hashing)
+- `PlayerMeleeSwingEligibilityTest`
+- `SeveredLimbDisplaySizeTest`, `SeveredLimbLaunchPhysicsTest`
+
+## Gore / floor render order (manual)
+
+1. Sever a limb: blood pool draws under the landed part sprite.
+2. Move the player: limb drip particles stay on the part, not on the player.
+3. Limb lands only on walkable tiles (not inside rock).

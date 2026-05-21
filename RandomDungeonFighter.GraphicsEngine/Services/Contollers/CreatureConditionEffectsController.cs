@@ -54,7 +54,16 @@ internal sealed class CreatureConditionEffectsController
     internal const int CreatureBleedFloorParticleRenderLayer = -100;
 
     private readonly SeveredLimbBloodDrainService _limbDrainService = new();
-    private readonly Dictionary<Guid, (Nez.Particles.ParticleEmitter Emitter, Nez.Particles.ParticleEmitterConfig Config, double InitialBlood)> _bloodDripEmitters = new();
+    private readonly Dictionary<Guid, LimbBloodDripEmitterState> _bloodDripEmitters = new();
+
+    private sealed class LimbBloodDripEmitterState
+    {
+        public required Nez.Particles.ParticleEmitter Emitter { get; init; }
+        public required Nez.Particles.ParticleEmitterConfig Config { get; init; }
+        public required double InitialBlood { get; init; }
+        public required float WorldX { get; init; }
+        public required float WorldY { get; init; }
+    }
     private CreatureBleedSnapshot? _playerBleedSnapshot;
 
     // ── Settable resources (populated by Bootstrap/EnsureLoadedContent) ────
@@ -147,9 +156,16 @@ internal sealed class CreatureConditionEffectsController
             emitterEntity.Position = DungeonTileScreenMath.WorldTileToScreenPixel(
                 drainWorldX, drainWorldY, seg.SegX, seg.SegY, segSize, tileSize, renderOrigin);
             emitterEntity.AddComponent(emitter);
-            emitter.RenderLayer = particleRenderLayer;
+            emitter.RenderLayer = CreatureBleedFloorParticleRenderLayer;
             emitter.Play();
-            _bloodDripEmitters[limbId] = (emitter, config, bloodVolumeLitres);
+            _bloodDripEmitters[limbId] = new LimbBloodDripEmitterState
+            {
+                Emitter = emitter,
+                Config = config,
+                InitialBlood = bloodVolumeLitres,
+                WorldX = drainWorldX,
+                WorldY = drainWorldY
+            };
         };
     }
 
@@ -158,10 +174,24 @@ internal sealed class CreatureConditionEffectsController
     /// <summary>
     /// Ticks severed limb blood drain, updates pool sizes, and adjusts particle emitter rates.
     /// </summary>
-    internal void TickLimbBloodDrain(float deltaTime)
+    internal void TickLimbBloodDrain(float deltaTime, Vector2 renderOrigin)
     {
         var drainResults = _limbDrainService.Update(deltaTime);
         BloodPoolManager.Update(drainResults);
+
+        var tileSize = _getTileSize();
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+
+        foreach (var kv in _bloodDripEmitters)
+        {
+            var entry = kv.Value;
+            if (entry.Emitter.Entity is not null)
+            {
+                entry.Emitter.Entity.Position = DungeonTileScreenMath.WorldTileToScreenPixel(
+                    entry.WorldX, entry.WorldY, seg.SegX, seg.SegY, segSize, tileSize, renderOrigin);
+            }
+        }
 
         foreach (var result in drainResults)
         {

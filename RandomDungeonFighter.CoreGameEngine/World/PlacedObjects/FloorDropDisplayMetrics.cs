@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -14,6 +15,9 @@ namespace RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 public static class FloorDropDisplayMetrics
 {
     public const float MinHalfExtentTiles = 0.01f;
+
+    /// <summary>Minimum half-extent for dungeon keys on the floor so art stays visible.</summary>
+    public const float MinKeyHalfExtentTiles = 0.12f;
 
     /// <summary>Fallback half-extent when item span cannot be resolved (0.5 m cube).</summary>
     public const float FallbackItemHalfExtentTiles =
@@ -35,8 +39,15 @@ public static class FloorDropDisplayMetrics
             return Math.Max(FallbackItemHalfExtentTiles, MinHalfExtentTiles);
 
         var half = 0.5f * spanMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
-        return Math.Max(half, MinHalfExtentTiles);
+        half = Math.Max(half, MinHalfExtentTiles);
+        if (IsDungeonKeyItem(item))
+            half = Math.Max(half, MinKeyHalfExtentTiles);
+        return half;
     }
+
+    /// <summary>True when the item is tagged as a dungeon key.</summary>
+    public static bool IsDungeonKeyItem(ItemInstance? item) =>
+        item?.Tags.Any(t => t.Equals("key", StringComparison.OrdinalIgnoreCase)) == true;
 
     /// <summary>
     /// Half-extent in world tiles for a severed body part from part-library defaults when available.
