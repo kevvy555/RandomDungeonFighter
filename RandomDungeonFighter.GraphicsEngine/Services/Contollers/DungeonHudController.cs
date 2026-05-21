@@ -36,6 +36,7 @@ using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using RandomDungeonFighter.GraphicsEngine.UI;
+using RandomDungeonFighter.GraphicsEngine.Scenes;
 using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using System;
 using System.Collections.Generic;
@@ -111,6 +112,25 @@ internal sealed class DungeonHudController
     internal void SetItemVisualCache(Rendering.Items.ItemVisualCacheService? itemVisualCache) =>
         _inventoryPopup?.SetItemVisualCache(itemVisualCache);
     internal ItemPartInspectOverlay? ItemPartInspectOverlay => _itemPartInspectOverlay;
+    internal MultiItemPickupPopup? MultiItemPickupPopup => _multiItemPickupPopup;
+    private MultiItemPickupPopup? _multiItemPickupPopup;
+    private GameSkin? _hudGameSkin;
+
+    /// <summary>True when a modal HUD panel should block dungeon gameplay input (movement, combat, world clicks).</summary>
+    internal bool IsBlockingGameplayUiOpen =>
+        IsInventoryModalOpen || IsPickupChoicePopupOpen;
+
+    internal bool IsInventoryModalOpen => _inventoryPopup?.IsVisible ?? false;
+
+    internal bool IsPickupChoicePopupOpen => _multiItemPickupPopup?.IsOpen ?? false;
+
+    internal void WirePickupChoiceHandler(ItemPickupHandler pickupHandler)
+    {
+        if (_multiItemPickupPopup is null)
+            return;
+
+        pickupHandler.InitializePickupChoice(_multiItemPickupPopup);
+    }
     internal LimbInspectorPanel? LimbInspectorPanel => _limbInspectorPanel;
     internal LimbInspectorRuntimeState LimbInspectorRuntime => _limbInspectorRuntime;
     internal Table? DebugWindowRoot => _debugWindowRoot;
@@ -588,6 +608,9 @@ internal sealed class DungeonHudController
 
         // ── Item inspect overlay (inventory Inspect + floor Shift+right-click) ──
         _itemPartInspectOverlay = new ItemPartInspectOverlay((GameSkin)skin, _fontSmallStyle, _forgeAtlas);
+        _hudGameSkin = (GameSkin)skin;
+        _multiItemPickupPopup = new MultiItemPickupPopup(_hudGameSkin, _fontSmallStyle, buttonStyle);
+        _multiItemPickupPopup.AddToStage(_hudStage!);
 
         // ── Inventory popup ──────────────────────────────────────────────
         _inventoryPopup = new InventoryPopupPanel(
@@ -822,7 +845,15 @@ internal sealed class DungeonHudController
         if (_hudStage is null) return false;
         var mousePos = _hudStage.GetMousePosition();
         var stageCoords = _hudStage.ScreenToStageCoordinates(mousePos);
-        return _hudStage.Hit(stageCoords) is not null;
+        var hit = _hudStage.Hit(stageCoords);
+        if (hit is null)
+            return false;
+
+        if (_multiItemPickupPopup is not null && _multiItemPickupPopup.IsOpen
+            && !_multiItemPickupPopup.ContainsHitTarget(hit))
+            return false;
+
+        return true;
     }
 
     // ── Debug log (moved from DungeonGameScene.Debug.cs) ───────────────────

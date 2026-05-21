@@ -40,4 +40,43 @@ public static class PickupTileBounds
         var halfTiles = (bodyPx * 0.5f) / tileSizePx;
         return LocalTileBounds.FromUniformHalfExtent(localX, localY, halfTiles);
     }
+
+    /// <summary>
+    /// Max Chebyshev distance (tiles) from player to corpse centre for loot interaction.
+    /// Matches adjacent-tile rules used elsewhere (including diagonals).
+    /// </summary>
+    public const float CorpseLootMaxChebyshevTiles = 1f;
+
+    /// <summary>
+    /// True when the player (segment-local) and corpse (world tile coords, same as <see cref="Creatures.Monsters.MonsterInstance"/>)
+    /// are within <see cref="CorpseLootMaxChebyshevTiles"/> Chebyshev distance.
+    /// </summary>
+    public static bool IsPlayerWithinCorpseLootRange(
+        float playerSegmentLocalX,
+        float playerSegmentLocalY,
+        float corpseWorldTileX,
+        float corpseWorldTileY,
+        long playerSegmentX,
+        long playerSegmentY,
+        int segmentSizeTiles,
+        float maxChebyshevTiles = CorpseLootMaxChebyshevTiles)
+    {
+        var playerWorldX = playerSegmentLocalX + playerSegmentX * segmentSizeTiles;
+        var playerWorldY = playerSegmentLocalY + playerSegmentY * segmentSizeTiles;
+        return MathF.Abs(corpseWorldTileX - playerWorldX) <= maxChebyshevTiles
+            && MathF.Abs(corpseWorldTileY - playerWorldY) <= maxChebyshevTiles;
+    }
+
+    /// <summary>
+    /// Converts corpse world tile coords to the same view-local space used by
+    /// <c>DungeonTileRenderer</c> and floor click hit tests.
+    /// </summary>
+    public static (float ViewLocalX, float ViewLocalY) CorpseViewLocalPosition(
+        float corpseWorldTileX,
+        float corpseWorldTileY,
+        long playerSegX,
+        long playerSegY,
+        int segmentSizeTiles) =>
+        (corpseWorldTileX - playerSegX * segmentSizeTiles,
+            corpseWorldTileY - playerSegY * segmentSizeTiles);
 }

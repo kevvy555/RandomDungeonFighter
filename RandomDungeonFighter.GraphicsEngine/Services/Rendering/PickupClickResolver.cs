@@ -60,8 +60,7 @@ internal static class PickupClickResolver
                 var localX = obj.Position.X - seg.SegX * segSize;
                 var localY = obj.Position.Y - seg.SegY * segSize;
                 var item = obj.LinkedItemId is { } linkedId ? resolveItem?.Invoke(linkedId) : null;
-                var bounds = FloorDropPickupBounds.ForPlacedItem(localX, localY, item);
-                if (bounds.Contains(clickX, clickY))
+                if (FloorDropItemPartHitTest.ContainsAnyPart(clickX, clickY, localX, localY, item, definitionStore))
                     return new PickupClickTarget(PickupClickTargetKind.PlacedItem, i, PlacedObjectId: obj.ObjectId);
             }
         }
@@ -115,24 +114,102 @@ internal static class PickupClickResolver
 
         if (monsterService is not null)
         {
+            var player = world.Player;
+            var playerLocalX = player.X;
+            var playerLocalY = player.Y;
             var corpses = monsterService.DeadMonsters;
             for (var i = corpses.Count - 1; i >= 0; i--)
             {
                 var corpse = corpses[i];
                 if (!corpse.IsActive || corpse.DepthLevel != depthLevel)
                     continue;
-                if (!corpse.CarriedKeyId.HasValue && corpse.ResourceChunks.Count == 0)
+                if (corpse.DungeonIndex != dungeonIndex)
+                    continue;
+                if (!CorpseHasPickupEntries(corpse))
                     continue;
 
-                var localX = (float)(corpse.X - seg.SegX * segSize);
-                var localY = (float)(corpse.Y - seg.SegY * segSize);
-                var bounds = FloorDropPickupBounds.ForCorpse(localX, localY, tileSize, creatureSpriteScale);
-                if (bounds.Contains(clickX, clickY))
-                    return new PickupClickTarget(PickupClickTargetKind.Corpse, i, EntityId: corpse.Id);
+                var (viewLocalX, viewLocalY) = PickupTileBounds.CorpseViewLocalPosition(
+                    corpse.X, corpse.Y, seg.SegX, seg.SegY, segSize);
+                var bounds = FloorDropPickupBounds.ForCorpse(viewLocalX, viewLocalY, tileSize, creatureSpriteScale);
+                if (!bounds.Contains(clickX, clickY))
+                    continue;
+
+                if (!PickupTileBounds.IsPlayerWithinCorpseLootRange(
+                        playerLocalX,
+                        playerLocalY,
+                        corpse.X,
+                        corpse.Y,
+                        seg.SegX,
+                        seg.SegY,
+                        segSize))
+                    continue;
+
+                return new PickupClickTarget(PickupClickTargetKind.Corpse, i, EntityId: corpse.Id);
             }
         }
 
         return null;
+    }
+
+    internal static bool CorpseHasPickupEntries(RandomDungeonFighter.CoreGameEngine.Creatures.Monsters.MonsterInstance corpse)
+    {
+        if (corpse.CarriedKeyId.HasValue || corpse.ResourceChunks.Count > 0)
+            return true;
+
+        foreach (var bodyPart in corpse.BodyParts)
+        {
+            if (bodyPart.WornItems.Count > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True when a corpse is under the click but the player is not within loot range.
+    /// </summary>
+    internal static bool IsCorpseClickOutOfLootRange(
+        float clickX,
+        float clickY,
+        GameSessionController session,
+        MonsterService? monsterService,
+        float tileSize,
+        float creatureSpriteScale)
+    {
+        if (monsterService is null || !TryResolveDepth(session, out var depthLevel, out var dungeonIndex))
+            return false;
+
+        var world = session.World;
+        var seg = world.Player.Position.Segment;
+        var segSize = session.Session.Config.SegmentSizeTiles;
+        var player = world.Player;
+
+        foreach (var corpse in monsterService.DeadMonsters)
+        {
+            if (!corpse.IsActive || corpse.DepthLevel != depthLevel)
+                continue;
+            if (corpse.DungeonIndex != dungeonIndex)
+                continue;
+            if (!CorpseHasPickupEntries(corpse))
+                continue;
+
+            var (viewLocalX, viewLocalY) = PickupTileBounds.CorpseViewLocalPosition(
+                corpse.X, corpse.Y, seg.SegX, seg.SegY, segSize);
+            var bounds = FloorDropPickupBounds.ForCorpse(viewLocalX, viewLocalY, tileSize, creatureSpriteScale);
+            if (!bounds.Contains(clickX, clickY))
+                continue;
+
+            return !PickupTileBounds.IsPlayerWithinCorpseLootRange(
+                player.X,
+                player.Y,
+                corpse.X,
+                corpse.Y,
+                seg.SegX,
+                seg.SegY,
+                segSize);
+        }
+
+        return false;
     }
 
     internal static bool TryResolveDepth(

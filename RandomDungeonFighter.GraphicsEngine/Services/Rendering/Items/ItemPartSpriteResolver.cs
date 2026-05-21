@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework.Graphics;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -16,6 +18,7 @@ public sealed class ItemPartSpriteResolver
     private readonly IDefinitionStore _definitionStore;
     private readonly ItemContentTextureCache _textureCache;
     private readonly Dictionary<Guid, string?> _resolvedAssetPathByPartId = new();
+    private IReadOnlyList<string>? _currentItemTags;
 
     public ItemPartSpriteResolver(IDefinitionStore definitionStore, ItemContentTextureCache textureCache)
     {
@@ -26,6 +29,10 @@ public sealed class ItemPartSpriteResolver
     /// <summary>Stable asset path for this part instance (cached per <see cref="ItemPartComponent.PartId"/>).</summary>
     public string? ResolveSpriteAssetPath(PartDef partDef, ItemPartComponent part) =>
         ResolveAssetPath(partDef, part);
+
+    /// <summary>Sets item-level tags used for the next bake (e.g. dungeon key graphic index).</summary>
+    public void SetItemTagsForBake(ItemInstance? item) =>
+        _currentItemTags = item?.Tags.Count > 0 ? item.Tags.ToList() : null;
 
     public Texture2D? ResolveTexture(PartDef partDef, ItemPartComponent part)
     {
@@ -39,10 +46,15 @@ public sealed class ItemPartSpriteResolver
         if (_resolvedAssetPathByPartId.TryGetValue(partId, out var cachedPath))
             return cachedPath;
 
-        var path = ItemPartFlatSpritePathResolver.ResolveSpriteAssetPath(partDef, part, _definitionStore);
+        var path = ItemPartFlatSpritePathResolver.ResolveSpriteAssetPath(
+            partDef, part, _definitionStore, _currentItemTags);
         _resolvedAssetPathByPartId[partId] = path;
         return path;
     }
 
-    public void ClearAssignmentCache() => _resolvedAssetPathByPartId.Clear();
+    public void ClearAssignmentCache()
+    {
+        _resolvedAssetPathByPartId.Clear();
+        _currentItemTags = null;
+    }
 }

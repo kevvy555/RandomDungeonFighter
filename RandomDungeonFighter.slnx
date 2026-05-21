@@ -8,7 +8,7 @@
   <Project Path="RandomDungeonFighter.Automation/RandomDungeonFighter.Automation.csproj" Id="db3750ec-dcee-4208-8a14-7fa842a6e790" />
   <Project Path="RandomDungeonFighter.Common.Tests/RandomDungeonFighter.Common.Tests.csproj" Id="b046661a-0c3f-4a6e-af53-3af3b47b43f0" />
   <Project Path="RandomDungeonFighter.Common/RandomDungeonFighter.Common.csproj" Id="eb27adbe-f6e4-4c45-93bb-e9c75bd587ed" />
-  <Project Path="RandomDungeonFighter.CoreGameEngine.IntegrationTests/RandomDungeonFighter.CoreGameEngine.IntegrationTests.csproj" Id="ae285aca-07e4-47f2-9fce-3448644452bb" />
+  <Project Path="RandomDungeonFighter.CoreGameEngine.IntegrationTests/RandomDungeonFighter.CoreGameEngine.Tests.csproj" Id="ae285aca-07e4-47f2-9fce-3448644452bb" />
   <Project Path="RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" Id="054601a4-5d11-464f-9192-5b8cdaf552cc" />
   <Project Path="RandomDungeonFighter.DAL.Tests/RandomDungeonFighter.DAL.Tests.csproj" />
   <Project Path="RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />

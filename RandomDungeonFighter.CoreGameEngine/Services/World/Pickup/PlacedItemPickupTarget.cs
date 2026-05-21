@@ -33,8 +33,8 @@ public sealed class PlacedItemPickupTarget : IWorldPickupTarget
             {
                 var localX = obj.Position.X - context.SegX * context.SegSize;
                 var localY = obj.Position.Y - context.SegY * context.SegSize;
-                var halfTiles = FloorDropDisplayMetrics.ComputeItemHalfExtentTiles(item);
-                if (!context.Contains(PickupTileBounds.ForPlacedItem(localX, localY, halfTiles)))
+                if (!FloorDropItemPartHitTest.ContainsAnyPart(
+                        context.LocalClickX, context.LocalClickY, localX, localY, item))
                     continue;
             }
             var result = context.ItemPickup.TryPickupPlacedItem(context.Character, item, obj.DisplayName);

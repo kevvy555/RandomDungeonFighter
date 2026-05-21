@@ -51,6 +51,7 @@ public sealed class ItemRenderer : IDisposable
             return null;
 
         ItemPartLibraryExtents.RehydrateFromDefinitions(item, _definitionStore);
+        _spriteResolver.SetItemTagsForBake(item);
 
         if (!ItemAssemblyLayout.TryBuildItemLayout(item, width, height, 1f, _definitionStore, out var entries))
             return null;

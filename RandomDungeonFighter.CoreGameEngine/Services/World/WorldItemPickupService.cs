@@ -21,18 +21,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.World;
 /// </summary>
 public sealed class WorldItemPickupService
 {
-    private static readonly BodyPartType[] ArmourEquipOrder =
-    [
-        BodyPartType.Torso,
-        BodyPartType.Head,
-        BodyPartType.UpperArm,
-        BodyPartType.LowerArm,
-        BodyPartType.UpperLeg,
-        BodyPartType.LowerLeg,
-        BodyPartType.Hand,
-        BodyPartType.Foot
-    ];
-
     private readonly CharacterService _characterService;
     private readonly IDefinitionStore? _definitionStore;
     private readonly Func<string, SpeciesDefinition?>? _resolveSpecies;
@@ -128,25 +116,42 @@ public sealed class WorldItemPickupService
         var materialCategory = ResolveWearMaterialCategory(rootPart.MaterialId);
         var wornPartId = item.RootPartId;
 
-        foreach (var partType in ArmourEquipOrder)
+        if (!TryResolveArmourTargetBodyPart(rootPart.DefinitionId, out var targetBodyPart))
+            return false;
+
+        foreach (var bodyPart in character.BodyParts)
         {
-            foreach (var bodyPart in character.BodyParts)
-            {
-                if (bodyPart.PartType != partType || bodyPart.IsSevered)
-                    continue;
+            if (bodyPart.PartType != targetBodyPart || bodyPart.IsSevered)
+                continue;
 
-                var result = _equipService.Equip(
-                    bodyPart,
-                    item.ItemId,
-                    wornPartId,
-                    materialCategory,
-                    capabilities);
+            var result = _equipService.Equip(
+                bodyPart,
+                item.ItemId,
+                wornPartId,
+                materialCategory,
+                capabilities);
 
-                if (result.Success)
-                    return true;
-            }
+            if (result.Success)
+                return true;
         }
 
+        return false;
+    }
+
+    private bool TryResolveArmourTargetBodyPart(DefinitionId armourPartDefinitionId, out BodyPartType targetBodyPart)
+    {
+        if (ArmourPartEquipBinding.TryResolveBodyPartType(armourPartDefinitionId, out targetBodyPart))
+            return true;
+
+        if (_definitionStore is not null
+            && _definitionStore.TryGetPart(armourPartDefinitionId, out var partDef)
+            && partDef.WearableOnBodyParts is { Count: > 0 } wearable)
+        {
+            targetBodyPart = wearable[0];
+            return true;
+        }
+
+        targetBodyPart = default;
         return false;
     }
 

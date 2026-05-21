@@ -45,7 +45,10 @@ public sealed partial class DungeonGameScene
         var mouse = Mouse.GetState();
         _input.Update();
 
-        var popupOpen = _hud.InventoryPopup?.IsVisible ?? false;
+        // Run before modal check so a popup closed by mouse-leave does not block this frame's clicks.
+        _pickupHandler?.UpdatePickupChoiceFocus();
+
+        var popupOpen = _hud.IsBlockingGameplayUiOpen;
         _inputController.ProcessKeyboardToggles();
         _inputController.ProcessInventoryAndMenuKeys();
         _inputController.ProcessLimbInspectorKeys(popupOpen);
@@ -63,6 +66,7 @@ public sealed partial class DungeonGameScene
         _interaction.TickMiningCooldown();
         TickAttackRecovery();
         _interaction.ProcessMouseInteractions(mouse, _prevMouse, popupOpen);
+        _pickupHandler?.UpdatePickupChoiceFocus();
 
         // ── Session Update ─────────────────────────────────────────────────
         var prevSegment = _world.Player.Position.Segment;
@@ -82,7 +86,8 @@ public sealed partial class DungeonGameScene
         var isMoving = input.Up || input.Down || input.StrafeLeft || input.StrafeRight;
         _bodyRenderer?.Update(Time.DeltaTime, isMoving);
         _playerLimbRenderer?.Update(Time.DeltaTime, isMoving, _sessionController.EffectiveSpeedTilesPerSecond);
-        _combatController.TickUndergroundMiningSwing(Time.DeltaTime);
+        if (!popupOpen)
+            _combatController.TickUndergroundMiningSwing(Time.DeltaTime);
         DetectWeaponChangeAndRecalculateGrip();
 
         if (isMoving && _sessionController.IsSurfaceMode)
@@ -92,7 +97,8 @@ public sealed partial class DungeonGameScene
 
         // ── Post-Session World Sync & Combat ───────────────────────────────
         SyncWorld();
-        _combatController.ProcessPlayerAttackMotion(Time.DeltaTime);
+        if (!popupOpen)
+            _combatController.ProcessPlayerAttackMotion(Time.DeltaTime);
         _world.Player.Rotation = _sessionController.FacingAngle;
         HandleSegmentSwapCamera(prevSegment, _world.Player.Position.Segment);
 

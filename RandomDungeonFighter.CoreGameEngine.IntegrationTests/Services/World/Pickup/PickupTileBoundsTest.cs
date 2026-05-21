@@ -40,4 +40,39 @@ public sealed class PickupTileBoundsTest
         var bounds = PickupTileBounds.ForPlacedItem(0f, 0f, 0f);
         Assert.That(bounds.HalfWidth, Is.EqualTo(FloorDropDisplayMetrics.MinHalfExtentTiles));
     }
+
+    [Test]
+    public void IsPlayerWithinCorpseLootRange_allows_adjacent_including_diagonal()
+    {
+        Assert.That(PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 6f, 6f, 0, 0, 64), Is.True);
+        Assert.That(PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 6f, 5f, 0, 0, 64), Is.True);
+    }
+
+    [Test]
+    public void IsPlayerWithinCorpseLootRange_rejects_two_tiles_away()
+    {
+        Assert.That(PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 7f, 5f, 0, 0, 64), Is.False);
+        Assert.That(PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 5f, 7f, 0, 0, 64), Is.False);
+    }
+
+    [Test]
+    public void IsPlayerWithinCorpseLootRange_compares_world_corpse_to_segment_local_player()
+    {
+        const int segSize = 64;
+        // Player at segment (1,0) local (5,5) -> world (69,5); corpse uses same world space as monsters.
+        Assert.That(
+            PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 69f, 5f, 1, 0, segSize),
+            Is.True);
+        Assert.That(
+            PickupTileBounds.IsPlayerWithinCorpseLootRange(5f, 5f, 71f, 5f, 1, 0, segSize),
+            Is.False);
+    }
+
+    [Test]
+    public void CorpseViewLocalPosition_matches_renderer_formula()
+    {
+        var (x, y) = PickupTileBounds.CorpseViewLocalPosition(35f, 20f, 1, 0, 64);
+        Assert.That(x, Is.EqualTo(35f - 64f).Within(1e-5f));
+        Assert.That(y, Is.EqualTo(20f));
+    }
 }

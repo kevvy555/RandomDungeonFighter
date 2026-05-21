@@ -196,14 +196,14 @@ internal sealed class DungeonInteractionController
         if (!ShouldRouteRightClickToPickup(doorClickedThisFrame, isNewRightClick: true, _isMouseOverHud(), shiftHeld, _hasPickupTargets()))
             return;
 
-        TryPickupAtPosition(clickPos);
+        TryPickupAtPosition(clickPos, new Point(mouse.X, mouse.Y));
     }
 
     /// <summary>
     /// Picks up the topmost floor object under the click (draw-order hit test).
     /// </summary>
-    private void TryPickupAtPosition(Vector2 clickPos) =>
-        PickupHandler?.TryPickupAtClick(clickPos);
+    private void TryPickupAtPosition(Vector2 clickPos, Point screenPosition) =>
+        PickupHandler?.TryPickupAtClick(clickPos, screenPosition);
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 

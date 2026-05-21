@@ -1085,7 +1085,7 @@ public sealed class MonsterService
                 Transform3D.From2D(new Items.Common.Transform2D(0, 0, 0, keyScale, keyScale)),
                 new Items.Common.DurabilityState(1.0),
                 new Items.Common.InstabilityState(0),
-                width: 1.0, height: 1.0, depth: 1.0);
+                width: 0.02, height: 0.03, depth: 0.005);
             keyItem.Parts[rootPartId] = keyPart;
 
             itemStorage.StoreItem(keyItem);

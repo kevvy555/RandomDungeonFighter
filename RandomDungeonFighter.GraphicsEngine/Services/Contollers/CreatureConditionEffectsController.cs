@@ -18,6 +18,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.World;
 using RandomDungeonFighter.CoreGameEngine.Services.Time;
 using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Services.Stamina;
+using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
@@ -101,40 +102,50 @@ internal sealed class CreatureConditionEffectsController
     internal void RegisterLimbDrainOnLanded(
         SeveredLimbManager severedLimbMgr,
         int particleRenderLayer,
-        Action<RandomDungeonFighter.CoreGameEngine.Physical.Components.BodyPartType, double, float, float, int, int, string, string> onLimbLandedDropPart)
+        Func<BodyPartType, double, float, float, int, int, string, string, PlacedObject?> onLimbLandedDropPart,
+        Func<Vector2> getRenderOrigin)
     {
         if (severedLimbMgr.OnLanded is not null)
             return;
 
         severedLimbMgr.OnLanded = (worldX, worldY, depthLevel, dungeonIndex, partType, mass, speciesId, primaryMaterialId, bloodVolumeLitres, bloodColorPacked) =>
         {
-            onLimbLandedDropPart(partType, mass, worldX, worldY, depthLevel, dungeonIndex, speciesId, primaryMaterialId);
+            var placed = onLimbLandedDropPart(partType, mass, worldX, worldY, depthLevel, dungeonIndex, speciesId, primaryMaterialId);
 
-            if (bloodVolumeLitres <= 0.0)
+            if (bloodVolumeLitres <= 0.0 || placed is null)
                 return;
 
-            var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(worldX, worldY, dungeonIndex);
-            var limbId = Guid.NewGuid();
+            var drainWorldX = placed.Position.X;
+            var drainWorldY = placed.Position.Y;
+            var limbId = placed.ObjectId;
+
+            var (flowDirX, flowDirY) = RoomFlowDirection.GetFlowVector(drainWorldX, drainWorldY, dungeonIndex);
 
             var limbDrain = new SeveredLimbBloodDrain
             {
                 LimbObjectId = limbId,
                 InitialBloodLitres = bloodVolumeLitres,
                 RemainingBloodLitres = bloodVolumeLitres,
-                WorldX = worldX,
-                WorldY = worldY,
+                WorldX = drainWorldX,
+                WorldY = drainWorldY,
                 DepthLevel = depthLevel,
                 DungeonIndex = dungeonIndex,
                 BloodColorPacked = bloodColorPacked
             };
             _limbDrainService.AddDrain(limbDrain);
 
-            BloodPoolManager.SpawnPool(limbId, worldX, worldY, depthLevel, dungeonIndex,
+            BloodPoolManager.SpawnPool(limbId, drainWorldX, drainWorldY, depthLevel, dungeonIndex,
                 bloodVolumeLitres, bloodColorPacked, flowDirX, flowDirY);
 
             var initialFlowRate = limbDrain.DecayConstant * limbDrain.InitialBloodLitres;
             var (emitter, config) = BloodDripEmitterFactory.Create(bloodColorPacked, flowDirX, flowDirY, initialFlowRate);
             var emitterEntity = _createEntity($"blood-drip-{limbId:N}");
+            var tileSize = _getTileSize();
+            var seg = _world.Player.Position.Segment;
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var renderOrigin = getRenderOrigin();
+            emitterEntity.Position = DungeonTileScreenMath.WorldTileToScreenPixel(
+                drainWorldX, drainWorldY, seg.SegX, seg.SegY, segSize, tileSize, renderOrigin);
             emitterEntity.AddComponent(emitter);
             emitter.RenderLayer = particleRenderLayer;
             emitter.Play();

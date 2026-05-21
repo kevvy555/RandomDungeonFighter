@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -45,10 +47,21 @@ public static class ItemPartFlatSpritePathResolver
     /// Sprite path for flat HUD-style rendering: structural from material swatches (fallback
     /// <see cref="PartDef.DefaultSprite"/>), finishing and augment from part default sprite only.
     /// </summary>
-    public static string? ResolveSpriteAssetPath(PartDef partDef, ItemPartComponent part, IDefinitionStore? defs)
+    public static string? ResolveSpriteAssetPath(
+        PartDef partDef,
+        ItemPartComponent part,
+        IDefinitionStore? defs,
+        IReadOnlyList<string>? itemTags = null)
     {
         ArgumentNullException.ThrowIfNull(partDef);
         ArgumentNullException.ThrowIfNull(part);
+
+        if (partDef.Id.Value.Equals("key", StringComparison.OrdinalIgnoreCase))
+        {
+            var keyPath = ResolveDungeonKeySpritePath(itemTags);
+            if (!string.IsNullOrEmpty(keyPath))
+                return keyPath;
+        }
 
         if (partDef.Category == PartCategory.Structural)
         {
@@ -67,6 +80,27 @@ public static class ItemPartFlatSpritePathResolver
         }
 
         return partDef.DefaultSprite?.AssetPath;
+    }
+
+    /// <summary>
+    /// Dungeon key art from <c>KeyGraphic:N</c> item tag (same paths as inventory preview).
+    /// </summary>
+    public static string? ResolveDungeonKeySpritePath(IReadOnlyList<string>? itemTags)
+    {
+        var graphicIndex = 0;
+        if (itemTags is not null)
+        {
+            var keyGraphicTag = itemTags.FirstOrDefault(t =>
+                t.StartsWith("KeyGraphic:", StringComparison.OrdinalIgnoreCase));
+            if (keyGraphicTag is not null)
+            {
+                var parts = keyGraphicTag.Split(':');
+                if (parts.Length == 2 && int.TryParse(parts[1], out var idx))
+                    graphicIndex = Math.Clamp(idx, 0, 2);
+            }
+        }
+
+        return $"Images/Dungeon/Items/Keys/Key{graphicIndex + 1}";
     }
 
     /// <summary>

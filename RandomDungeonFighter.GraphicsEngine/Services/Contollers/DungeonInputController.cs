@@ -218,7 +218,7 @@ internal sealed class DungeonInputController
         if (_input.WasPressed(InputAction.ToggleInventory))
             _hud.InventoryPopup?.Toggle();
 
-        var combatPanelBlocked = _hud.InventoryPopup?.IsVisible ?? false;
+        var combatPanelBlocked = _hud.IsBlockingGameplayUiOpen;
         if (!combatPanelBlocked && _input.WasPressed(InputAction.ToggleCombatConditionPanel))
             _hud.ToggleCompactCombatPanel();
 
@@ -260,6 +260,9 @@ internal sealed class DungeonInputController
     /// </summary>
     internal void ProcessMovementInput()
     {
+        if (_hud.IsBlockingGameplayUiOpen)
+            return;
+
         if (_sessionController.IsSpaceMode)
         {
             if (_input.IsPressed(InputAction.MoveZUp))

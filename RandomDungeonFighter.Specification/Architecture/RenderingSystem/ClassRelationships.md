@@ -1,117 +1,196 @@
 # Rendering System Class Relationships
 
+The diagram below shows ownership and draw-time delegation in the current GraphicsEngine runtime. Solid arrows represent direct ownership or invocation during bootstrapping or rendering. The largest architectural bypasses are `ScreenSpaceRenderer` and the Nez `Stage`, which sit outside `DungeonRenderCoordinator`.
+
 ```mermaid
 classDiagram
-    class DungeonRenderCoordinator {
-        -GameSessionController _sessionController
-        -DungeonHudController _hud
-        -ComponentRenderState _renderState
-        -CharacterService _characterService
-        -FloatingTextManager _floatingTextMgr
-        -SeveredLimbManager _severedLimbMgr
-        +float TileSize
+    class DungeonGameScene {
+        +Initialize()
+        +OnStart()
         +Update()
-        +Draw(SpriteBatch)
-    }
-    class MonsterRenderer {
-        -Dictionary~string, CreatureLimbRenderer~ _limbRenderers
-        -Dictionary~EntityId, CreatureAnimationController~ _perMonsterAnimControllers
-        -Dictionary~EntityId, RenderTarget2D~ _weaponTextureCache
-        +OnMonsterAnimationEvent Event
-        +RenderMonster(SpriteBatch, MonsterInstance)
-        +RenderCorpse()
-    }
-    class CreatureLimbRenderer {
-        -CreatureBodyLayout _layout
-        -ILimbDrawStrategy _drawStrategy
-        -WoundLineRenderer _woundRenderer
-        +Render(SpriteBatch, CreatureInstance, AnimationPose)
-    }
-    class SpaceRenderer {
-        -GameSessionController _sessionController
-        -SegmentWorld _world
-        +DrawDepartureTransition(SpriteBatch)
-        +DrawStarField()
-        +DrawPlanetDisc()
-    }
-    class ILimbDrawStrategy {
-        +DrawLimb()
-        +DrawOrgan()
-        +DrawEquipment()
-        +DrawWeapon()
-    }
-    class TextureLimbDrawStrategy {
-        -ItemRenderer _itemRenderer
-        +DrawLimb()
-        +DrawOrgan()
-        +DrawEquipment()
-    }
-    class DebugLimbDrawStrategy {
-        +DrawLimb()
-        +DrawOrgan()
-    }
-    class CreatureBodyLayout {
-        +ComputeLayout(parts)
-        +GetDrawOrder()
-    }
-    class LimbLayoutEntry {
-        +BodyPartType PartType
-        +int SideIndex
-        +Vector2 NormPos
-        +Vector2 NormSize
-        +int DrawOrder
-    }
-    class WoundLineRenderer {
-        +DrawWoundLines(sb, position, width, height, rotation, scratchCount, cutCount)
-    }
-    class ProceduralSplatMaskFactory {
-        +static BuildAlphaMasks(maskSize, variants)
-    }
-    class SeveredLimbManager {
-        -List~SeveredLimbProjectile~ _projectiles
-        +AddSeveredLimb()
-        +Update()
-        +Render()
-    }
-    class AnimationResolver {
-        +AddLayer()
-        +UpdateLayers(deltaTime)
-        +ResolveFinalPose()
-    }
-    class AnimationPose {
-        +SetPartPose()
-        +TryGetPartPose()
-        +Blend()
-    }
-    class ItemRenderer {
-        +RenderWeapon()
-        +RenderArmour()
-    }
-    class FloatingTextManager {
-        +AddFloatingText()
-        +Update()
-        +Render()
-    }
-    class ComponentRenderState {
-        +BodyPartComponent[] Parts
-        +int[] WoundCounts
+        +RenderDungeon(SpriteBatch)
     }
 
-    DungeonRenderCoordinator --> MonsterRenderer
-    DungeonRenderCoordinator --> SpaceRenderer
-    DungeonRenderCoordinator --> FloatingTextManager
-    DungeonRenderCoordinator --> SeveredLimbManager
-    DungeonRenderCoordinator --> ComponentRenderState
-    MonsterRenderer --> CreatureLimbRenderer
-    MonsterRenderer --> ItemRenderer
-    CreatureLimbRenderer --> ILimbDrawStrategy
-    CreatureLimbRenderer --> CreatureBodyLayout
-    CreatureLimbRenderer --> WoundLineRenderer
-    CreatureLimbRenderer --> AnimationResolver
-    CreatureLimbRenderer --> AnimationPose
-    ILimbDrawStrategy <|.. TextureLimbDrawStrategy
-    ILimbDrawStrategy <|.. DebugLimbDrawStrategy
-    TextureLimbDrawStrategy --> ItemRenderer
-    CreatureBodyLayout --> LimbLayoutEntry
-    WoundLineRenderer --> ProceduralSplatMaskFactory
+    class DungeonRenderer {
+        +Render(Scene)
+    }
+
+    class ScreenSpaceRenderer
+
+    class DungeonRenderCoordinator {
+        +TileSize
+        +Render(SpriteBatch)
+        -DrawBasicTilePath()
+        -DrawContourMaskPath()
+        -DrawLayerDebugView()
+    }
+
+    class DungeonTileRenderer {
+        +DrawNeighborSegments()
+        +DrawPlayerSprite()
+        +DrawMonsters()
+        +DrawRemotePlayers()
+        +DrawFloorHoles()
+    }
+
+    class MonsterRenderer {
+        +Update()
+        +DrawMonster()
+        +DrawCorpse()
+        +EnsureSpeciesLoaded()
+    }
+
+    class CreatureLimbRenderer {
+        +Update()
+        +Draw()
+        +DrawWithPose()
+    }
+
+    class CharacterBodyRenderer {
+        +Draw()
+    }
+
+    class CreatureAnimationController {
+        +Update()
+        +GetCurrentPose()
+    }
+
+    class CreatureBodyLayout {
+        +ComputeLayout()
+    }
+
+    class JointPoseApplier {
+        +Apply()
+    }
+
+    class TextureLimbDrawStrategy {
+        +DrawLimb()
+        +DrawHeldItem()
+    }
+
+    class DebugLimbDrawStrategy {
+        +DrawLimb()
+    }
+
+    class ItemRenderer {
+        +BakeAssembly()
+        +RenderPart()
+    }
+
+    class ItemVisualCacheService
+
+    class ItemPickupHandler {
+        +DrawFloorChunks()
+        +DrawDroppedLimbs()
+        +DrawDroppedWeapons()
+        +DrawPlacedObjects()
+        +TryPickupAtClick()
+    }
+
+    class FloorDropRenderer {
+        +DrawFloorChunks()
+        +DrawDroppedLimbs()
+        +DrawPlacedObjects()
+    }
+
+    class DoorInteractionHandler {
+        +DrawDoorInstances()
+        +TryClickDoor()
+        +TryAttackHoveredDoor()
+    }
+
+    class DebugOverlayRenderer {
+        +DrawCollisionDebug()
+        +DrawLosDebug()
+        +DrawTileDurability()
+    }
+
+    class ContourRenderer {
+        +Draw()
+        +DrawStencilMask()
+    }
+
+    class SpaceRenderer {
+        +DrawSpaceView()
+        +DrawDepartureTransition()
+    }
+
+    class CreatureConditionEffectsController {
+        +TickLimbBloodDrain()
+        +TickCreatureDrips()
+        +ConsumeHitBursts()
+        +RegisterLimbDrainOnLanded()
+    }
+
+    class BloodPoolManager {
+        +SpawnPool()
+        +Update()
+        +Draw()
+    }
+
+    class CreatureDripManager {
+        +Update()
+        +RenderBloodDripsBelowSpritePass()
+    }
+
+    class SeveredLimbManager {
+        +Spawn()
+        +Update()
+        +Draw()
+    }
+
+    class FloatingTextManager {
+        +Spawn()
+        +Update()
+        +Draw()
+    }
+
+    class DungeonHudController {
+        +SetupHudUi()
+        +UpdateHud()
+    }
+
+    class Stage
+
+    DungeonGameScene --> DungeonRenderer : registers
+    DungeonGameScene --> ScreenSpaceRenderer : registers
+    DungeonRenderer --> DungeonGameScene : calls RenderDungeon
+    DungeonGameScene --> DungeonRenderCoordinator : owns
+    DungeonGameScene --> DungeonHudController : owns
+    DungeonGameScene --> CreatureConditionEffectsController : owns
+    DungeonGameScene --> MonsterRenderer : bootstraps
+    DungeonGameScene --> CreatureLimbRenderer : player renderer
+    DungeonRenderCoordinator --> DungeonTileRenderer : world pass
+    DungeonRenderCoordinator --> SpaceRenderer : space path
+    DungeonRenderCoordinator --> ContourRenderer : contour path
+    DungeonRenderCoordinator --> DebugOverlayRenderer : diagnostics
+    DungeonRenderCoordinator --> ItemPickupHandler : floor-drop path
+    DungeonRenderCoordinator --> DoorInteractionHandler : door path
+    DungeonRenderCoordinator --> FloatingTextManager : overlay
+    DungeonRenderCoordinator --> SeveredLimbManager : overlay
+    DungeonTileRenderer --> MonsterRenderer : creature pass
+    DungeonTileRenderer --> CreatureLimbRenderer : player pass
+    DungeonTileRenderer --> CharacterBodyRenderer : legacy fallback
+    DungeonTileRenderer --> BloodPoolManager : floor blood
+    DungeonTileRenderer --> CreatureDripManager : under-sprite particles
+    MonsterRenderer --> CreatureAnimationController : per-monster state
+    MonsterRenderer --> CreatureLimbRenderer : articulated species renderers
+    MonsterRenderer --> CharacterBodyRenderer : legacy species renderers
+    CreatureLimbRenderer --> CreatureBodyLayout : layout
+    CreatureLimbRenderer --> JointPoseApplier : pose application
+    CreatureLimbRenderer --> TextureLimbDrawStrategy : textured mode
+    CreatureLimbRenderer --> DebugLimbDrawStrategy : debug mode
+    TextureLimbDrawStrategy --> ItemRenderer : held items
+    ItemPickupHandler --> FloorDropRenderer : delegates drawing
+    CreatureConditionEffectsController --> BloodPoolManager : owns
+    CreatureConditionEffectsController --> CreatureDripManager : owns
+    CreatureConditionEffectsController --> SeveredLimbManager : landing hook
+    DungeonHudController --> Stage : builds Nez UI
 ```
+
+## Key relationship takeaways
+
+- `DungeonRenderCoordinator` is the authoritative world-pass selector.
+- `DungeonTileRenderer` is not only a tile renderer; it also owns player, monster, blood-pool, and floor-drop sequencing.
+- `CreatureLimbRenderer` is the new articulated body pipeline, but `CharacterBodyRenderer` still remains in the runtime as a legacy fallback.
+- HUD and particle layers remain on a separate Nez render path.

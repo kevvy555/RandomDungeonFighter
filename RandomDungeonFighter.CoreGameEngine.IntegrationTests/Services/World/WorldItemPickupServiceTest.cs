@@ -47,6 +47,52 @@ public sealed class WorldItemPickupServiceTest
         return (characterService, pickup);
     }
 
+    private static Character CreateCharacterWithUpperLeg()
+    {
+        var character = new Character
+        {
+            Id = EntityId.New(),
+            Name = "Test",
+            Kind = CharacterKind.Player,
+            SpeciesId = InitialSpeciesData.Human.Id
+        };
+
+        var torso = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("mat_flesh"),
+            BodyPartType.Torso,
+            0.4, 0.6, 0.2);
+        var upperLeg = new BodyPartComponent(
+            EntityId.New(),
+            new DefinitionId("mat_flesh"),
+            BodyPartType.UpperLeg,
+            0.2, 0.5, 0.2);
+        character.SetBodyParts([torso, upperLeg]);
+        return character;
+    }
+
+    private static ItemInstance CreateWearableGreaveItem()
+    {
+        var rootId = EntityId.New();
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("test"), EntityId.New(), rootId)
+        {
+            Name = "Greave",
+            LifecycleState = ItemLifecycleState.Finalized,
+            IsWearable = true
+        };
+        item.Parts[rootId] = new ItemPartComponent(
+            rootId,
+            new DefinitionId("armour_greave"),
+            new DefinitionId("mat_iron"),
+            mq: 50,
+            aq: 50,
+            Transform3D.Identity,
+            new DurabilityState(1.0),
+            new InstabilityState(0),
+            0.21, 0.6, 0.21);
+        return item;
+    }
+
     private static Character CreateCharacterWithHands(int handCount = 1)
     {
         var character = new Character
@@ -240,6 +286,23 @@ public sealed class WorldItemPickupServiceTest
         Assert.That(result.Success, Is.True);
         var torso = character.BodyParts.First(bp => bp.PartType == BodyPartType.Torso);
         Assert.That(torso.WornItems.Any(w => w.ItemId == armour.ItemId), Is.True);
+    }
+
+    [Test]
+    public void TryAcquireItem_EquipsGreaveOnUpperLeg_NotTorso()
+    {
+        var (characterService, pickup) = CreateServicesWithSpecies();
+        var character = CreateCharacterWithUpperLeg();
+        characterService.SetCurrentCharacterLocal(character);
+
+        var greave = CreateWearableGreaveItem();
+        var result = pickup.TryAcquireItem(character, greave);
+
+        Assert.That(result.Success, Is.True);
+        var upperLeg = character.BodyParts.First(bp => bp.PartType == BodyPartType.UpperLeg);
+        Assert.That(upperLeg.WornItems.Any(w => w.ItemId == greave.ItemId), Is.True);
+        var torso = character.BodyParts.First(bp => bp.PartType == BodyPartType.Torso);
+        Assert.That(torso.WornItems.Any(w => w.ItemId == greave.ItemId), Is.False);
     }
 
     [Test]

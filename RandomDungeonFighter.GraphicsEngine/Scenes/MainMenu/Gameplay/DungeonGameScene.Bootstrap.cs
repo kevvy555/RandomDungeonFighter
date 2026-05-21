@@ -444,6 +444,7 @@ public sealed partial class DungeonGameScene
             tryLoadTexture: TryLoadTexture);
         if (_hud.ItemPartInspectOverlay is not null)
             _pickupHandler.SetItemPartInspectOverlay(_hud.ItemPartInspectOverlay);
+        _hud.WirePickupChoiceHandler(_pickupHandler);
         _interaction.PickupHandler = _pickupHandler;
         _hud.SetItemVisualCache(_drops.ItemVisualCache);
     }
@@ -558,7 +559,7 @@ public sealed partial class DungeonGameScene
             {
                 var dropService = _worldDropProvider?.GetOrCreate();
                 if (dropService is null)
-                    return;
+                    return null;
 
                 var species = string.IsNullOrWhiteSpace(speciesId) ? "unknown" : speciesId;
                 var material = string.IsNullOrWhiteSpace(primaryMaterialId)
@@ -567,14 +568,15 @@ public sealed partial class DungeonGameScene
                 var location = _worldDropProvider!.ResolveDropLocationContext();
                 var segSize = _sessionController.Session.Config.SegmentSizeTiles;
                 var playerAbsZ = (long)Math.Round(_sessionController.ZSlice * segSize);
-                dropService.DropBodyPart(
+                return dropService.DropBodyPart(
                     partType,
                     mass,
                     new DefinitionId(species),
                     material,
                     new DropActorContext(worldX, worldY, depthLevel, dungeonIndex, species, location, playerAbsZ),
                     DropPlacementMode.BallisticLanding);
-            });
+            },
+            getRenderOrigin: () => _rendering.LastRenderOrigin);
     }
 
     private void InitTileSystem(GraphicsDevice device)

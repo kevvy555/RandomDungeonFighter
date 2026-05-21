@@ -37,31 +37,9 @@ public sealed class CorpseLootPickupTargetTest
     }
 
     [Test]
-    public void TryPickup_when_resource_transfer_fails_does_not_clear_corpse_chunks()
+    public void TryPickup_delegates_to_popup_path_and_returns_not_in_range()
     {
-        var characterService = new CharacterService(new InMemoryCharacterStore(), new ItemStorageService());
-        var pickup = new WorldItemPickupService(characterService);
         var target = new CorpseLootPickupTarget();
-
-        var corpse = new MonsterInstance
-        {
-            X = 5f,
-            Y = 5f,
-            DepthLevel = 0,
-            IsActive = true
-        };
-        var chunk = new ResourceChunkEntity(
-            new DefinitionId("mat_iron"), 0.1, 0.1, 0.1, purity: 1.0, yield: 1.0)
-        {
-            Name = "Ore"
-        };
-        corpse.AddResourceChunk(chunk);
-
-        var speciesStore = new SpeciesDefinitionStore();
-        InitialSpeciesData.SeedAll(speciesStore);
-        var monsters = new MonsterService(speciesStore, new PickupTestDefinitionStore(), seed: 42);
-        monsters.LoadDeadMonsters(new[] { corpse });
-
         var context = new PickupTileContext
         {
             LocalClickX = 5f,
@@ -73,22 +51,15 @@ public sealed class CorpseLootPickupTargetTest
             SegSize = 64,
             TileSize = 72f,
             CreatureSpriteScale = 1f,
-            CharacterService = characterService,
-            ItemPickup = pickup,
-            MonsterService = monsters,
-            Filter = new PickupEntityFilter
-            {
-                Kind = PickupClickTargetKind.Corpse,
-                ListIndex = 0
-            }
+            CharacterService = new CharacterService(new InMemoryCharacterStore(), new ItemStorageService()),
+            ItemPickup = new WorldItemPickupService(new CharacterService(new InMemoryCharacterStore(), new ItemStorageService())),
+            Filter = new PickupEntityFilter { Kind = PickupClickTargetKind.Corpse, ListIndex = 0 }
         };
 
         var attempt = target.TryPickup(context);
 
-        Assert.That(attempt.Handled, Is.True);
+        Assert.That(attempt.Handled, Is.False);
         Assert.That(attempt.Success, Is.False);
-        Assert.That(attempt.Message, Is.EqualTo("No space!"));
-        Assert.That(corpse.ResourceChunks.Count, Is.EqualTo(1));
     }
 
     private sealed class PickupTestDefinitionStore : IDefinitionStore

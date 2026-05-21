@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Services.Characters;
 using RandomDungeonFighter.CoreGameEngine.Services.World.Pickup;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
+using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
 using System;
 using System.Collections.Generic;
@@ -187,7 +188,7 @@ internal static class FloorInspectFormatter
         if (!corpse.IsActive)
             return false;
 
-        if (!corpse.CarriedKeyId.HasValue && corpse.ResourceChunks.Count == 0)
+        if (!PickupClickResolver.CorpseHasPickupEntries(corpse))
             return false;
 
         var sectionsList = new List<PartInspectSection>();
@@ -217,6 +218,20 @@ internal static class FloorInspectFormatter
                 sectionsList.Add(new PartInspectSection(
                     "Key",
                     new[] { new PartInspectLine("Item id", keyId.Value.ToString()) }));
+            }
+        }
+
+        foreach (var bodyPart in corpse.BodyParts)
+        {
+            foreach (var worn in bodyPart.WornItems)
+            {
+                var wornItem = characters.ItemStorage.GetItem(worn.ItemId);
+                if (wornItem is null)
+                    continue;
+
+                var wornSections = InventoryPartInspectFormatter.BuildSections(wornItem, store);
+                foreach (var s in wornSections)
+                    sectionsList.Add(new PartInspectSection($"Worn - {s.Heading}", s.Lines));
             }
         }
 

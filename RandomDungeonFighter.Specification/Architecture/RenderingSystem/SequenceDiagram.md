@@ -1,91 +1,70 @@
 # Rendering System Sequence Diagrams
 
-## Frame Rendering Sequence
+## First render bootstrap sequence
 
 ```mermaid
 sequenceDiagram
-    participant GameLoop
-    participant DungeonRenderCoordinator
-    participant AnimationResolver
-    participant MonsterRenderer
-    participant CreatureLimbRenderer
-    participant ILimbDrawStrategy
-    participant SpriteBatch
-    participant Graphics
+    participant Nez as Nez Scene Loop
+    participant WorldRenderer as DungeonRenderer
+    participant Scene as DungeonGameScene
+    participant Load as EnsureLoadedContent
+    participant Effects as CreatureConditionEffectsController
+    participant Tile as DungeonTileRenderer
+    participant Coord as DungeonRenderCoordinator
 
-    GameLoop->>AnimationResolver: UpdateLayers(deltaTime)
-    AnimationResolver->>AnimationResolver: Tick all layers
-    AnimationResolver-->>GameLoop: Updated
-    GameLoop->>DungeonRenderCoordinator: Draw()
-    DungeonRenderCoordinator->>DungeonRenderCoordinator: Smooth camera
-    DungeonRenderCoordinator->>SpriteBatch: Begin(samplerState)
-    DungeonRenderCoordinator->>DungeonRenderCoordinator: DrawTiles()
-    DungeonRenderCoordinator->>MonsterRenderer: RenderMonsters(sb, monsters)
-    MonsterRenderer->>CreatureLimbRenderer: Render(sb, creature, pose)
-    CreatureLimbRenderer->>CreatureBodyLayout: ComputeLayout(parts)
-    CreatureBodyLayout-->>CreatureLimbRenderer: LimbLayoutEntries
-    loop For each body part
-        CreatureLimbRenderer->>ILimbDrawStrategy: DrawLimb(sb, entry, ...)
-        ILimbDrawStrategy->>SpriteBatch: Draw(texture, position, ...)
-        CreatureLimbRenderer->>WoundLineRenderer: DrawWoundLines()
-        WoundLineRenderer->>SpriteBatch: Draw(lines)
-    end
-    DungeonRenderCoordinator->>FloatingTextManager: Render(sb)
-    DungeonRenderCoordinator->>SeveredLimbManager: Render(sb)
-    DungeonRenderCoordinator->>SpriteBatch: End()
-    SpriteBatch->>Graphics: Flush to GPU
+    Nez->>WorldRenderer: Render(scene)
+    WorldRenderer->>Scene: RenderDungeon(spriteBatch)
+    Scene->>Load: EnsureLoadedContent()
+    Load->>Load: InitCoreResources()
+    Load->>Load: InitInteractionHandlers()
+    Load->>Load: InitTextures()
+    Load->>Load: InitCharacterRenderer()
+    Load->>Load: InitMonsterRenderer()
+    Load->>Effects: Init(pixel)
+    Load->>Effects: RegisterLimbDrainOnLanded(severedLimbMgr)
+    Load->>Tile: SetTextures(...)
+    Load->>Tile: Attach blood pools and drip manager
+    Load-->>Scene: Rendering dependencies wired
+    Scene->>Coord: Render(spriteBatch)
 ```
 
-## Creature Rendering Pipeline
+## Frame render sequence
 
 ```mermaid
 sequenceDiagram
-    participant AnimationResolver
-    participant MonsterRenderer
-    participant CreatureLimbRenderer
-    participant CreatureBodyLayout
-    participant ItemRenderer
-    participant TextureLimbDrawStrategy
+    participant Update as DungeonGameScene.Update
+    participant Coord as DungeonRenderCoordinator
+    participant Tile as DungeonTileRenderer
+    participant Monster as MonsterRenderer
+    participant Effects as CreatureConditionEffectsController
+    participant Drops as ItemPickupHandler
+    participant Debug as DebugOverlayRenderer
+    participant Screen as ScreenSpaceRenderer
+    participant GPU as Back buffer
 
-    AnimationResolver->>AnimationResolver: ResolveFinalPose()
-    AnimationResolver-->>MonsterRenderer: AnimationPose
-    MonsterRenderer->>CreatureLimbRenderer: Render(creature, pose)
-    CreatureLimbRenderer->>CreatureBodyLayout: ComputeLayout(bodyParts)
-    CreatureBodyLayout->>CreatureBodyLayout: Sort by draw order
-    CreatureBodyLayout-->>CreatureLimbRenderer: Layout entries
-    loop For each layout entry
-        CreatureLimbRenderer->>TextureLimbDrawStrategy: DrawLimb(entry, screenPos)
-        TextureLimbDrawStrategy->>ItemRenderer: GetItemTexture(equipment)
-        alt Has equipment
-            ItemRenderer-->>TextureLimbDrawStrategy: EquipmentTexture
-            TextureLimbDrawStrategy->>TextureLimbDrawStrategy: DrawEquipment()
-        end
-        TextureLimbDrawStrategy->>TextureLimbDrawStrategy: DrawLimbTexture()
+    Update->>Effects: TickLimbBloodDrain()
+    Update->>Monster: Update(deltaTime, monsters)
+    Update->>Coord: next frame uses updated camera, world, and render state
+    Coord->>Coord: Read current world, compute camera, snap origin
+    Coord->>Effects: TickCreatureDrips(deltaTime, origin)
+    Coord->>Effects: ConsumeHitBursts(origin)
+    alt Space mode
+        Coord->>Coord: Draw space path
+    else Layer debug mode
+        Coord->>Tile: DrawLayerDebugView()
+        Coord->>Debug: Draw tile durability and debug overlays
+    else Contour mask mode
+        Coord->>Coord: DrawContourMaskPath()
+    else Standard world path
+        Coord->>Tile: DrawNeighborSegments()
+        Coord->>Tile: Draw tiles and surface or underground layers
+        Coord->>Drops: DrawFloorChunks and DrawDroppedLimbs
+        Coord->>Monster: DrawCorpse()
+        Coord->>Tile: DrawMonsters()
+        Coord->>Drops: DrawDroppedParts and DrawDroppedWeapons
+        Coord->>Debug: Draw diagnostics
     end
-```
-
-## Strategy Pattern: Limb Draw Strategy Selection
-
-```mermaid
-sequenceDiagram
-    participant CreatureLimbRenderer
-    participant StrategySelector
-    participant TextureLimbDrawStrategy
-    participant DebugLimbDrawStrategy
-    participant WoundLineRenderer
-
-    CreatureLimbRenderer->>StrategySelector: GetStrategy(debugMode)
-    alt Debug Mode Enabled
-        StrategySelector->>DebugLimbDrawStrategy: Select
-        DebugLimbDrawStrategy-->>CreatureLimbRenderer: Strategy
-        CreatureLimbRenderer->>DebugLimbDrawStrategy: DrawLimb(box outline)
-    else Normal Mode
-        StrategySelector->>TextureLimbDrawStrategy: Select
-        TextureLimbDrawStrategy-->>CreatureLimbRenderer: Strategy
-        CreatureLimbRenderer->>TextureLimbDrawStrategy: DrawLimb(texture)
-    end
-    
-    CreatureLimbRenderer->>WoundLineRenderer: DrawWoundLines()
-    WoundLineRenderer->>ProceduralSplatMaskFactory: GetWoundMask()
-    WoundLineRenderer->>WoundLineRenderer: DrawWoundCurves()
+    Coord->>Coord: Draw floating text, severed limbs, completion overlay, and swing overlay
+    Coord->>GPU: Flush world SpriteBatch passes
+    Screen->>GPU: Draw HUD stage and particle layers
 ```

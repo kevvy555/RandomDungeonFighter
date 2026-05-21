@@ -751,6 +751,25 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                 finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
                 defaultSprite: new SpriteRef("Images/Items/Parts/Structural/Leather")));
             _parts.Add(CreateDefaultPart(
+                id: "key",
+                name: "Dungeon Key",
+                category: PartCategory.Finishing,
+                width: 0.02,
+                height: 0.03,
+                majorAnchors: 0,
+                augmentAnchors: 0,
+                depth: 0.005,
+                structuralAssemblyRole: StructuralAssemblyRole.Unspecified,
+                finishingAssemblyRole: FinishingAssemblyRole.Unspecified,
+                defaultSprite: new SpriteRef("Images/Dungeon/Items/Keys/Key1"),
+                visualVariants:
+                [
+                    new SpriteRef("Images/Dungeon/Items/Keys/Key1"),
+                    new SpriteRef("Images/Dungeon/Items/Keys/Key2"),
+                    new SpriteRef("Images/Dungeon/Items/Keys/Key3"),
+                ]));
+
+            _parts.Add(CreateDefaultPart(
                 id: "armour_finger_wrap",
                 name: "Finger Wrap",
                 category: PartCategory.Structural,

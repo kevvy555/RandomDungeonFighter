@@ -37,6 +37,7 @@ using RandomDungeonFighter.GraphicsEngine.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Rendering.Items;
 using RandomDungeonFighter.GraphicsEngine.Services.Rendering;
 using RandomDungeonFighter.GraphicsEngine.Services.World.Pickup;
+using RandomDungeonFighter.GraphicsEngine.UI.ResusableControls;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.GraphicsEngine.Services.Models;
 using RandomDungeonFighter.GraphicsEngine.UI.Helpers;
@@ -67,11 +68,17 @@ internal sealed class ItemPickupHandler
     private readonly Func<SpriteFont?> _getFont;
     private readonly FloorDropRenderer _floorDropRenderer;
     private ItemPartInspectOverlay? _itemPartInspectOverlay;
+    private PickupChoiceCoordinator? _pickupChoiceCoordinator;
 
     internal FloorDropRenderer FloorRenderer => _floorDropRenderer;
 
     internal void SetItemPartInspectOverlay(ItemPartInspectOverlay overlay) =>
         _itemPartInspectOverlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
+
+    internal void InitializePickupChoice(MultiItemPickupPopup popup) =>
+        _pickupChoiceCoordinator = new PickupChoiceCoordinator(popup, SpawnMsg);
+
+    internal void UpdatePickupChoiceFocus() => _pickupChoiceCoordinator?.UpdateFocus();
 
     public ItemPickupHandler(
         GameSessionController sessionController,
@@ -180,7 +187,7 @@ internal sealed class ItemPickupHandler
     /// <summary>
     /// Picks up the topmost floor object whose drawable bounds contain <paramref name="localClickPos"/>.
     /// </summary>
-    public bool TryPickupAtClick(Vector2 localClickPos)
+    public bool TryPickupAtClick(Vector2 localClickPos, Point screenPosition)
     {
         var target = PickupClickResolver.Resolve(
             localClickPos.X,
@@ -193,7 +200,51 @@ internal sealed class ItemPickupHandler
             resolveItem: id => _characterService.ItemStorage.GetItem(id));
 
         if (target is null)
+        {
+            if (PickupClickResolver.IsCorpseClickOutOfLootRange(
+                    localClickPos.X,
+                    localClickPos.Y,
+                    _sessionController,
+                    _monsterService,
+                    _getTileSize(),
+                    _getCreatureSpriteScale()))
+            {
+                SpawnMsg("Too far to loot.");
+                return true;
+            }
+
             return false;
+        }
+
+        if (target.Value.Kind == PickupClickTargetKind.Corpse)
+        {
+            if (_pickupChoiceCoordinator is null)
+            {
+                SpawnMsg("Loot menu unavailable.");
+                return true;
+            }
+
+            var player = _sessionController.World.Player;
+            var seg = player.Position.Segment;
+            var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+            var choiceCtx = new PickupChoiceContext
+            {
+                Character = _characterService.GetCurrentCharacter(),
+                CharacterService = _characterService,
+                ItemPickup = _worldItemPickup,
+                MonsterService = _monsterService,
+                CorpseListIndex = target.Value.ListIndex,
+                PlayerLocalX = player.X,
+                PlayerLocalY = player.Y,
+                PlayerSegmentX = seg.SegX,
+                PlayerSegmentY = seg.SegY,
+                SegmentSizeTiles = segSize
+            };
+            return _pickupChoiceCoordinator.TryHandleClick(
+                target.Value,
+                choiceCtx,
+                new Vector2(screenPosition.X, screenPosition.Y));
+        }
 
         if (!TryBuildPickupContext(localClickPos, target.Value, out var ctx))
             return false;
