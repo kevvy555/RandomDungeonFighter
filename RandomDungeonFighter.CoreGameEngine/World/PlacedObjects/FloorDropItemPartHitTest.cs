@@ -17,6 +17,24 @@ public static class FloorDropItemPartHitTest
     /// Returns true when <paramref name="clickLocalX"/>/<paramref name="clickLocalY"/> lies inside
     /// any part axis-aligned box of <paramref name="item"/> centered at the drop tile.
     /// </summary>
+    public static bool ContainsPickupTarget(
+        float clickLocalX,
+        float clickLocalY,
+        float dropLocalX,
+        float dropLocalY,
+        ItemInstance? item,
+        IDefinitionStore? definitionStore = null)
+    {
+        if (FloorDropDisplayMetrics.IsDungeonKeyItem(item))
+        {
+            var half = FloorDropDisplayMetrics.MinKeyPickupHalfExtentTiles;
+            return Math.Abs(clickLocalX - dropLocalX) <= half
+                && Math.Abs(clickLocalY - dropLocalY) <= half;
+        }
+
+        return ContainsAnyPart(clickLocalX, clickLocalY, dropLocalX, dropLocalY, item, definitionStore);
+    }
+
     public static bool ContainsAnyPart(
         float clickLocalX,
         float clickLocalY,

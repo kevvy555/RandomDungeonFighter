@@ -183,6 +183,16 @@ public sealed partial class DungeonGameScene
         if (_monsterRenderer is not null)
             _monsterRenderer.HiddenPartTypes = _hud.LimbInspectorPanel?.HiddenTypes;
 
+        var tileSize = _rendering.TileSize;
+        var seg = _world.Player.Position.Segment;
+        var segSize = _sessionController.Session.Config.SegmentSizeTiles;
+        var renderOrigin = _rendering.LastRenderOrigin;
+        _severedLimbMgr.WorldToScreen = (wx, wy) =>
+        {
+            var p = DungeonTileScreenMath.WorldTileToScreenPixel(
+                wx, wy, seg.SegX, seg.SegY, segSize, tileSize, renderOrigin);
+            return (p.X, p.Y);
+        };
         _severedLimbMgr.Update(Time.DeltaTime);
         _effects.TickLimbBloodDrain(Time.DeltaTime, _rendering.LastRenderOrigin);
 

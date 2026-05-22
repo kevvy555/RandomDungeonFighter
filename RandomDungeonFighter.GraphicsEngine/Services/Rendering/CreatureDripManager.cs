@@ -253,40 +253,10 @@ internal sealed class CreatureDripManager
         if (_emitters.Count == 0)
             return;
 
-        var matrix = (Matrix)camera.TransformMatrix;
-        var currentMaterial = Material.DefaultMaterial;
-        var batchBegun = false;
-
-        foreach (var kv in _emitters)
-        {
-            var emitter = kv.Value.Emitter;
-            if (!emitter.Enabled)
-                continue;
-
-            var nextMaterial = emitter.Material ?? Material.DefaultMaterial;
-            if (!batchBegun)
-            {
-                batcher.End();
-                batcher.Begin(nextMaterial, matrix);
-                if (nextMaterial.Effect != null)
-                    nextMaterial.OnPreRender(camera);
-                currentMaterial = nextMaterial;
-                batchBegun = true;
-            }
-            else if (nextMaterial != currentMaterial)
-            {
-                currentMaterial = nextMaterial;
-                if (currentMaterial.Effect != null)
-                    currentMaterial.OnPreRender(camera);
-                batcher.End();
-                batcher.Begin(currentMaterial, matrix);
-            }
-
-            emitter.Render(batcher, camera);
-        }
-
-        if (batchBegun)
-            batcher.End();
+        BloodDripParticlePass.Render(
+            System.Linq.Enumerable.Select(_emitters, kv => kv.Value.Emitter),
+            batcher,
+            camera);
     }
 
     /// <summary>Removes all emitters (e.g. on room/level transition).</summary>

@@ -34,7 +34,10 @@ public sealed class ItemVisualCacheKeyTest
             aq: 50,
             Transform3D.Identity,
             new DurabilityState(1.0),
-            new InstabilityState(0));
+            new InstabilityState(0),
+            width: 0.02,
+            height: 0.03,
+            depth: 0.01);
         item.Tags.Add("key");
         item.Tags.Add(keyGraphicTag);
         return item;

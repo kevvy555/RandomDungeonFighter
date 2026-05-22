@@ -6,29 +6,45 @@ using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 namespace RandomDungeonFighter.GraphicsEngine.Services.World;
 
 /// <summary>
-/// Snaps ballistic drop targets to the nearest walkable floor tile in the active segment.
+/// Snaps ballistic drop targets to walkable floor tiles near the requested origin.
 /// </summary>
 internal static class BallisticDropLandingResolver
 {
     private const int MaxSearchRadiusTiles = 12;
+
+    /// <summary>Default severed-limb scatter uses a tight radius so parts stay in the current room.</summary>
+    internal const float SeveredLimbScatterRadiusTiles = 2f;
 
     public static DropLocation Resolve(
         GameSessionController session,
         float worldX,
         float worldY,
         int depthLevel,
-        int dungeonIndex)
+        int dungeonIndex) =>
+        ResolveNear(session, worldX, worldY, depthLevel, dungeonIndex, MaxSearchRadiusTiles);
+
+    /// <summary>
+    /// Snaps to walkable floor within <paramref name="maxRadiusTiles"/> of the origin (never teleports to distant rooms).
+    /// </summary>
+    public static DropLocation ResolveNear(
+        GameSessionController session,
+        float worldX,
+        float worldY,
+        int depthLevel,
+        int dungeonIndex,
+        float maxRadiusTiles)
     {
         var world = session.World;
         var segSize = session.Session.Config.SegmentSizeTiles;
         var seg = world.Player.Position.Segment;
         var localX = worldX - seg.SegX * segSize;
         var localY = worldY - seg.SegY * segSize;
+        var maxRadius = Math.Max(0, (int)Math.Ceiling(maxRadiusTiles));
 
         if (world.IsWalkable(localX, localY))
             return new DropLocation(worldX, worldY, depthLevel, dungeonIndex);
 
-        for (var radius = 1; radius <= MaxSearchRadiusTiles; radius++)
+        for (var radius = 1; radius <= maxRadius; radius++)
         {
             for (var dx = -radius; dx <= radius; dx++)
             {
@@ -47,7 +63,7 @@ internal static class BallisticDropLandingResolver
             }
         }
 
-        if (TryFindNearestWalkable(world, localX, localY, MaxSearchRadiusTiles, out var nearestLocalX, out var nearestLocalY))
+        if (TryFindNearestWalkable(world, localX, localY, maxRadius, out var nearestLocalX, out var nearestLocalY))
             return ToWorldDropLocation(seg, segSize, nearestLocalX, nearestLocalY, depthLevel, dungeonIndex);
 
         return new DropLocation(worldX, worldY, depthLevel, dungeonIndex);
@@ -61,9 +77,18 @@ internal static class BallisticDropLandingResolver
         float worldX,
         float worldY,
         int depthLevel,
-        int dungeonIndex)
+        int dungeonIndex) =>
+        SnapWorldNear(session, worldX, worldY, depthLevel, dungeonIndex, MaxSearchRadiusTiles);
+
+    public static (float WorldX, float WorldY) SnapWorldNear(
+        GameSessionController session,
+        float worldX,
+        float worldY,
+        int depthLevel,
+        int dungeonIndex,
+        float maxRadiusTiles)
     {
-        var loc = Resolve(session, worldX, worldY, depthLevel, dungeonIndex);
+        var loc = ResolveNear(session, worldX, worldY, depthLevel, dungeonIndex, maxRadiusTiles);
         return (loc.WorldX, loc.WorldY);
     }
 

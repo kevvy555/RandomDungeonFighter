@@ -55,7 +55,8 @@ internal sealed class PlacedBodyPartPickupTarget : IWorldPickupTarget
                 var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
                     ? parsed
                     : BodyPartType.Head;
-                if (!context.Contains(FloorDropPickupBounds.ForBodyPart(localX, localY, partType)))
+                if (!context.Contains(FloorDropPickupBounds.ForBodyPart(
+                        localX, localY, partType, context.TileSize, context.CreatureSpriteScale)))
                     continue;
             }
 

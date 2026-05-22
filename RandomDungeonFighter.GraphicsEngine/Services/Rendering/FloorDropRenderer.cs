@@ -35,6 +35,7 @@ internal sealed class FloorDropRenderer
     private readonly List<DroppedLimb> _droppedLimbs;
     private readonly Func<ItemVisualCacheService?>? _getItemVisualCache;
     private readonly Func<float> _getTileSize;
+    private readonly Func<float> _getCreatureSpriteScale;
     private readonly Func<Texture2D?> _getPx;
     private readonly Func<SpriteFont?> _getFont;
     private readonly Func<DefinitionId, Texture2D?>? _getMaterialTexture;
@@ -54,6 +55,7 @@ internal sealed class FloorDropRenderer
         List<DroppedLimb> droppedLimbs,
         Func<ItemVisualCacheService?>? getItemVisualCache,
         Func<float> getTileSize,
+        Func<float> getCreatureSpriteScale,
         Func<Texture2D?> getPx,
         Func<SpriteFont?> getFont,
         Func<DefinitionId, Texture2D?>? getMaterialTexture = null,
@@ -67,6 +69,7 @@ internal sealed class FloorDropRenderer
         _droppedLimbs = droppedLimbs;
         _getItemVisualCache = getItemVisualCache;
         _getTileSize = getTileSize;
+        _getCreatureSpriteScale = getCreatureSpriteScale;
         _getPx = getPx;
         _getFont = getFont;
         _getMaterialTexture = getMaterialTexture;
@@ -251,7 +254,8 @@ internal sealed class FloorDropRenderer
                 if (_tryLoadTexture is not null)
                     _limbTextureCache.EnsureSpeciesLoaded(speciesId, _tryLoadTexture);
 
-                var drawSize = SeveredLimbDisplaySize.ComputeDrawPixels(partType, tileSize, _definitionStore);
+                var drawSize = SeveredLimbDisplaySize.ComputeDrawPixels(
+                    partType, tileSize, _getCreatureSpriteScale(), _definitionStore);
                 var halfSize = drawSize * 0.5f;
                 var centerX = origin.X + localX * tileSize;
                 var centerY = origin.Y + localY * tileSize;

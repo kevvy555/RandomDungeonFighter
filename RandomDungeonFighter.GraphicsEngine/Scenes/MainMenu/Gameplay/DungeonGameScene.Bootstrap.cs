@@ -185,6 +185,7 @@ public sealed partial class DungeonGameScene
             _floatingTextMgr,
             _severedLimbMgr,
             getTileSize: () => _rendering.TileSize,
+            getCreatureSpriteScale: () => _creatureSpriteScale,
             getCameraPx: () => _rendering.CameraPx,
             applyPlayerKnockback: (dx, dy) =>
             {
@@ -552,8 +553,11 @@ public sealed partial class DungeonGameScene
         }
         _effects.Init(_rendering.Px);
 
-        _severedLimbMgr.SnapLandingWorld = (x, y, depth, dungeon) =>
-            Services.World.BallisticDropLandingResolver.SnapWorld(_sessionController, x, y, depth, dungeon);
+        _severedLimbMgr.SetTextureLoader(TryLoadTexture);
+        _severedLimbMgr.ResolveLandingNear = (x, y, depth, dungeon) =>
+            Services.World.BallisticDropLandingResolver.SnapWorldNear(
+                _sessionController, x, y, depth, dungeon,
+                Services.World.BallisticDropLandingResolver.SeveredLimbScatterRadiusTiles);
 
         _effects.RegisterLimbDrainOnLanded(
             _severedLimbMgr,
@@ -614,6 +618,7 @@ public sealed partial class DungeonGameScene
             _dungeonTextures, _monsterRenderer, _bodyRenderer, _playerLimbRenderer);
         _monsterRenderer?.SetItemVisualCache(_drops.ItemVisualCache);
         _tileRenderer.BloodPoolManager = _effects.BloodPoolManager;
+        _tileRenderer.ConditionEffects = _effects;
         _tileRenderer.CreatureDripManager = _effects.CreatureDripManager;
         _tileRenderer.CreatureBleedScreenCamera = _creatureBleedScreenCamera;
         _effects.TileRenderer = _tileRenderer;

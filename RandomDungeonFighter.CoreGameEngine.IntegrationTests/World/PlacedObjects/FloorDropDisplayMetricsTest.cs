@@ -33,11 +33,22 @@ public sealed class FloorDropDisplayMetricsTest
     }
 
     [Test]
-    public void ComputeBodyPartHalfExtentTiles_TorsoUsesDefaultSpan()
+    public void ComputeBodyPartDrawPixels_TorsoMatchesCreatureNormScale()
     {
-        var half = FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(BodyPartType.Torso);
-        var expected = 0.5f * 0.5f / WorldLayoutConstants.DefinitionMetresPerWorldTile;
-        Assert.That(half, Is.EqualTo(expected).Within(1e-4f));
+        const float tileSize = 64f;
+        const float scale = 1f;
+        var px = FloorDropDisplayMetrics.ComputeBodyPartDrawPixels(BodyPartType.Torso, tileSize, scale);
+        var expectedNorm = 1f;
+        Assert.That(px, Is.EqualTo(expectedNorm * tileSize * scale).Within(0.5f));
+    }
+
+    [Test]
+    public void ComputeItemPickupHalfExtentTiles_Key_UsesGenerousPickupBox()
+    {
+        var item = new ItemInstance(new SchemaVersion(1), new DefinitionVersion("1"), EntityId.New(), EntityId.New());
+        item.Tags.Add("key");
+        var pickupHalf = FloorDropDisplayMetrics.ComputeItemPickupHalfExtentTiles(item);
+        Assert.That(pickupHalf, Is.GreaterThanOrEqualTo(FloorDropDisplayMetrics.MinKeyPickupHalfExtentTiles));
     }
 
     [Test]

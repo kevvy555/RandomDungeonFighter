@@ -10,15 +10,20 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering;
 /// </summary>
 internal static class SeveredLimbDisplaySize
 {
-    /// <summary>Draw diameter in pixels for a body part at the given tile size.</summary>
     public static float ComputeDrawPixels(
         BodyPartType partType,
         float tileSizePx,
+        float creatureSpriteScale = 1f,
         IDefinitionStore? definitionStore = null,
-        DefinitionId? partDefinitionId = null)
-    {
-        var halfTiles = FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(
-            partType, definitionStore, partDefinitionId);
-        return FloorDropDisplayMetrics.ComputeDrawPixels(halfTiles, tileSizePx);
-    }
+        DefinitionId? partDefinitionId = null,
+        double? widthMetres = null,
+        double? heightMetres = null) =>
+        FloorDropDisplayMetrics.ComputeBodyPartDrawPixels(
+            partType,
+            tileSizePx,
+            creatureSpriteScale,
+            widthMetres,
+            heightMetres,
+            definitionStore,
+            partDefinitionId);
 }

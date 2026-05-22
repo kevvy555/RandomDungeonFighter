@@ -40,6 +40,7 @@ internal sealed class DungeonCombatPresentationController
     private readonly FloatingTextManager _floatingTextMgr;
     private readonly SeveredLimbManager _severedLimbMgr;
     private readonly Func<float> _getTileSize;
+    private readonly Func<float> _getCreatureSpriteScale;
     private readonly Func<Vector2> _getCameraPx;
 
     /// <summary>
@@ -57,6 +58,7 @@ internal sealed class DungeonCombatPresentationController
         FloatingTextManager floatingTextMgr,
         SeveredLimbManager severedLimbMgr,
         Func<float> getTileSize,
+        Func<float> getCreatureSpriteScale,
         Func<Vector2> getCameraPx,
         Action<float, float> applyPlayerKnockback,
         Action<CombatHitOutcome> setLastPlayerCombatOutcome)
@@ -66,6 +68,7 @@ internal sealed class DungeonCombatPresentationController
         _floatingTextMgr = floatingTextMgr;
         _severedLimbMgr = severedLimbMgr;
         _getTileSize = getTileSize;
+        _getCreatureSpriteScale = getCreatureSpriteScale;
         _getCameraPx = getCameraPx;
         _applyPlayerKnockback = applyPlayerKnockback;
         _setLastPlayerCombatOutcome = setLastPlayerCombatOutcome;
@@ -169,7 +172,8 @@ internal sealed class DungeonCombatPresentationController
                     limb.SpeciesId,
                     limb.PrimaryMaterialId,
                     limb.BloodVolumeLitres,
-                    limb.BloodColorPacked);
+                    limb.BloodColorPacked,
+                    _getCreatureSpriteScale());
 
                 _floatingTextMgr.Spawn($"{limb.PartType} severed!",
                     new Vector2(screenX, screenY - 20f), lifetime: SeverKillTextLifetime + 0.2f);
@@ -249,7 +253,8 @@ internal sealed class DungeonCombatPresentationController
                     limb.SpeciesId,
                     limb.PrimaryMaterialId,
                     limb.BloodVolumeLitres,
-                    limb.BloodColorPacked);
+                    limb.BloodColorPacked,
+                    _getCreatureSpriteScale());
                 _floatingTextMgr.Spawn($"{limb.PartType} severed!",
                     new Vector2(screenX, screenY - 20f), lifetime: SeverKillTextLifetime + 0.2f);
             }

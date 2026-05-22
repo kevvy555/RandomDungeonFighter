@@ -1,3 +1,4 @@
+using System;
 using RandomDungeonFighter.CoreGameEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
@@ -36,13 +37,22 @@ internal static class FloorDropPickupBounds
     }
 
     public static LocalTileBounds ForPlacedItem(float localX, float localY, ItemInstance? item) =>
-        PickupTileBounds.ForPlacedItem(localX, localY, FloorDropDisplayMetrics.ComputeItemHalfExtentTiles(item));
+        PickupTileBounds.ForPlacedItem(localX, localY, FloorDropDisplayMetrics.ComputeItemPickupHalfExtentTiles(item));
 
-    public static LocalTileBounds ForBodyPart(float localX, float localY, BodyPartType partType) =>
-        PickupTileBounds.ForBodyPart(localX, localY, FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(partType));
+    public static LocalTileBounds ForBodyPart(
+        float localX,
+        float localY,
+        BodyPartType partType,
+        float tileSize,
+        float creatureSpriteScale = 1f)
+    {
+        var halfTiles = FloorDropDisplayMetrics.ComputeBodyPartDrawPixels(
+                partType, tileSize, creatureSpriteScale)
+            * 0.5f
+            / Math.Max(tileSize, 1f);
+        return PickupTileBounds.ForBodyPart(localX, localY, halfTiles);
+    }
 
-    public static int LimbDrawSizePx(BodyPartType partType, float tileSize) =>
-        FloorDropDisplayMetrics.ComputeDrawPixels(
-            FloorDropDisplayMetrics.ComputeBodyPartHalfExtentTiles(partType),
-            tileSize);
+    public static int LimbDrawSizePx(BodyPartType partType, float tileSize, float creatureSpriteScale = 1f) =>
+        (int)Math.Round(FloorDropDisplayMetrics.ComputeBodyPartDrawPixels(partType, tileSize, creatureSpriteScale));
 }

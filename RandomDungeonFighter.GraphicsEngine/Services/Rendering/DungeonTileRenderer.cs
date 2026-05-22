@@ -69,6 +69,8 @@ internal sealed class DungeonTileRenderer
     /// <summary>Optional blood pool manager for severed limb drain visuals.</summary>
     public BloodPoolManager? BloodPoolManager { get; set; }
 
+    public CreatureConditionEffectsController? ConditionEffects { get; set; }
+
     /// <summary>Wound drip emitters; drawn manually in <see cref="DrawMonsters"/> under the player.</summary>
     public CreatureDripManager? CreatureDripManager { get; set; }
 
@@ -1222,11 +1224,16 @@ internal sealed class DungeonTileRenderer
             }
         }
 
-        if (showBlood && CreatureDripManager is not null && CreatureBleedScreenCamera is not null
-            && CreatureDripManager.HasActiveEmitters)
+        var hasWoundDrips = showBlood && CreatureDripManager is not null && CreatureDripManager.HasActiveEmitters;
+        var hasLimbDrips = showBlood && ConditionEffects is not null && ConditionEffects.HasLimbDripEmitters;
+        if (showBlood && CreatureBleedScreenCamera is not null && (hasWoundDrips || hasLimbDrips))
         {
             sb.End();
-            CreatureDripManager.RenderBloodDripsBelowSpritePass(Graphics.Instance.Batcher, CreatureBleedScreenCamera);
+            var bleedBatcher = Graphics.Instance.Batcher;
+            if (hasWoundDrips)
+                CreatureDripManager!.RenderBloodDripsBelowSpritePass(bleedBatcher, CreatureBleedScreenCamera);
+            if (hasLimbDrips)
+                ConditionEffects!.RenderLimbDripsBelowSpritePass(bleedBatcher, CreatureBleedScreenCamera);
             var resumeSampler = drewBloodPools ? SamplerState.PointClamp : resumeParentSpriteSampler;
             sb.Begin(samplerState: resumeSampler);
         }

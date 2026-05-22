@@ -70,6 +70,8 @@ internal sealed class CreatureConditionEffectsController
 
     internal BloodPoolManager BloodPoolManager { get; } = new();
     internal CreatureDripManager CreatureDripManager { get; } = new() { RenderLayer = CreatureBleedFloorParticleRenderLayer };
+
+    internal bool HasLimbDripEmitters => _bloodDripEmitters.Count > 0;
     internal DungeonTileRenderer? TileRenderer { get; set; }
 
     // ── Constructor ─────────────────────────────────────────────────────────
@@ -211,6 +213,21 @@ internal sealed class CreatureConditionEffectsController
                 _bloodDripEmitters.Remove(result.LimbObjectId);
             }
         }
+    }
+
+    /// <summary>
+    /// Renders severed-limb floor drips in the dungeon pass (same camera as wound drips).
+    /// </summary>
+    internal void RenderLimbDripsBelowSpritePass(Nez.Batcher batcher, Nez.Camera camera)
+    {
+        if (_bloodDripEmitters.Count == 0)
+            return;
+
+        var emitters = new List<Nez.Particles.ParticleEmitter>(_bloodDripEmitters.Count);
+        foreach (var kv in _bloodDripEmitters)
+            emitters.Add(kv.Value.Emitter);
+
+        BloodDripParticlePass.Render(emitters, batcher, camera);
     }
 
     /// <summary>

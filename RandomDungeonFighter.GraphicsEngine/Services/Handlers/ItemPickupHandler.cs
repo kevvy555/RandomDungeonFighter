@@ -122,6 +122,7 @@ internal sealed class ItemPickupHandler
             droppedLimbs,
             getItemVisualCache,
             getTileSize,
+            getCreatureSpriteScale,
             getPx,
             getFont,
             getMaterialTexture,

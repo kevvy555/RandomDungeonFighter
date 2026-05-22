@@ -60,7 +60,7 @@ internal static class PickupClickResolver
                 var localX = obj.Position.X - seg.SegX * segSize;
                 var localY = obj.Position.Y - seg.SegY * segSize;
                 var item = obj.LinkedItemId is { } linkedId ? resolveItem?.Invoke(linkedId) : null;
-                if (FloorDropItemPartHitTest.ContainsAnyPart(clickX, clickY, localX, localY, item, definitionStore))
+                if (FloorDropItemPartHitTest.ContainsPickupTarget(clickX, clickY, localX, localY, item, definitionStore))
                     return new PickupClickTarget(PickupClickTargetKind.PlacedItem, i, PlacedObjectId: obj.ObjectId);
             }
         }
@@ -84,7 +84,7 @@ internal static class PickupClickResolver
                 var partType = Enum.TryParse<BodyPartType>(limb.PartType, out var parsed)
                     ? parsed
                     : BodyPartType.Head;
-                var bounds = FloorDropPickupBounds.ForBodyPart(localX, localY, partType);
+                var bounds = FloorDropPickupBounds.ForBodyPart(localX, localY, partType, tileSize, creatureSpriteScale);
                 if (bounds.Contains(clickX, clickY))
                     return new PickupClickTarget(PickupClickTargetKind.PlacedBodyPart, i, PlacedObjectId: limb.ObjectId);
             }
