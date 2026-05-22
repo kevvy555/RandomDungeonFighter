@@ -287,7 +287,15 @@ public sealed partial class DungeonGameScene
             yield break;
         }
 
-        _characterService.ItemStorage.FlushToDisk();
+        var flushTask = _characterService.ItemStorage.FlushToDiskAsync();
+        while (!flushTask.IsCompleted)
+            yield return null;
+        if (flushTask.IsFaulted)
+        {
+            CoreGameEngine.Debugging.DebugLog.Log(
+                $"[Arena] Failed to flush items: {flushTask.Exception?.GetBaseException().Message}",
+                CoreGameEngine.Debugging.DebugLogSeverity.Warning);
+        }
         _characterService.SetCurrentCharacter(character);
     }
 

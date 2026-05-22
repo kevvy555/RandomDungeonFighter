@@ -168,11 +168,11 @@ public sealed class GameStartPipeline
 
     // -- Steps 8+9: Generate Dungeons and Build Scenarios --
 
-    private static (Dictionary<Guid, CelestialBodyState> DigStates, Dictionary<int, DungeonScenario> Scenarios)
+    private static (Dictionary<Guid, CelestialBodyState> DigStates, Dictionary<DungeonScenarioKey, DungeonScenario> Scenarios)
         GenerateDungeonsAndScenarios(List<Region> bodies, SessionConfig config)
     {
         var digStates = new Dictionary<Guid, CelestialBodyState>();
-        var allScenarios = new Dictionary<int, DungeonScenario>();
+        var allScenarios = new Dictionary<DungeonScenarioKey, DungeonScenario>();
 
         foreach (var body in bodies)
         {
@@ -185,7 +185,7 @@ public sealed class GameStartPipeline
                 if (dungeonResult.Layout.Dungeons.Count > 0)
                 {
                     var scenarios = DungeonScenarioBuilder.BuildScenarios(
-                        dungeonResult.Layout, body.DerivedSeed);
+                        body.Id, dungeonResult.Layout, body.DerivedSeed);
                     foreach (var kvp in scenarios)
                         allScenarios[kvp.Key] = kvp.Value;
                 }
@@ -233,7 +233,7 @@ public sealed class GameStartPipeline
         SegmentContent content,
         SpatialManager spatial,
         Dictionary<Guid, CelestialBodyState> digStates,
-        Dictionary<int, DungeonScenario> scenarios)
+        Dictionary<DungeonScenarioKey, DungeonScenario> scenarios)
     {
         var session = new GameSession(
             characterId,
@@ -259,8 +259,8 @@ public sealed class GameStartPipeline
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
 
-        foreach (var (index, scenario) in scenarios)
-            session.DungeonScenarios[index] = scenario;
+        foreach (var (key, scenario) in scenarios)
+            session.DungeonScenarios[key] = scenario;
 
         return session;
     }

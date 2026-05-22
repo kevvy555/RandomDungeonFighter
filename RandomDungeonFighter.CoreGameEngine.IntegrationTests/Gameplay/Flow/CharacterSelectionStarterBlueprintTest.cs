@@ -79,12 +79,17 @@ public sealed class CharacterSelectionStarterBlueprintTest
 
         var finishingWeaponish = items.Count(i =>
             i.Parts.Values.Any(p => p.DefinitionId.Value.StartsWith("finish_", StringComparison.Ordinal)));
-        Assert.That(finishingWeaponish, Is.EqualTo(2), "Expected catalog weapon plus starter mining pick.");
+        Assert.That(finishingWeaponish, Is.EqualTo(4),
+            "Expected catalog weapon in inventory plus three starter mining picks.");
 
-        var hasMiningPick = items.Any(i =>
+        var miningPickCount = items.Count(i =>
+            i.Parts.Values.Any(p => p.DefinitionId.Value.StartsWith("finish_pick_head", StringComparison.Ordinal)));
+        Assert.That(miningPickCount, Is.EqualTo(3), "Expected small, medium, and large starter mining picks.");
+
+        var hasMiningPickSmall = items.Any(i =>
             i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickFinishPartIdSmall) &&
             i.Parts.Values.Any(p => p.DefinitionId.Value == StarterLoadoutItems.StarterMiningPickStructPartHaftSmallId) &&
             i.Name == StarterLoadoutItems.StarterMiningPickDisplayNameSmall);
-        Assert.That(hasMiningPick, Is.True, "Expected starter mining pick in inventory.");
+        Assert.That(hasMiningPickSmall, Is.True, "Expected small starter mining pick in inventory.");
     }
 }

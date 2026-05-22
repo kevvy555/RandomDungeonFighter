@@ -1,13 +1,9 @@
-using NUnit.Framework;
-using RandomDungeonFighter.CoreGameEngine.World.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World.Regions;
 using RandomDungeonFighter.CoreGameEngine.World.Collision;
-using RandomDungeonFighter.CoreGameEngine.World.Generation;
 
-namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.World.Collision;
+namespace RandomDungeonFighter.CoreGameEngine.Tests.World.Collision;
 
 [TestFixture]
-internal sealed class AabbSeparation2DTest
+public sealed class AabbSeparation2DTest
 {
     [Test]
     public void ResolveInterpenetration_SeparatesAlongAxisWithSmallerPenetration()

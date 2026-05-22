@@ -79,6 +79,7 @@ namespace RandomDungeonFighter.GraphicsEngine
         private SpeciesDefinitionStore _speciesStore;
 
         // Save system
+        private GameTimeService _gameTimeService;
         private GameSaveService _saveService;
         private GameDefinitionsStorage _definitionsStorage;
         private GameDefinitionsDocument _definitionsDocument;
@@ -163,16 +164,18 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _desktopStorage = new DesktopStorageClient();
                 _characterStore = new LocalCharacterStore(_desktopStorage);
                 var itemStore = new LocalItemStore(_desktopStorage);
-                var itemStorage = new ItemStorageService(itemStore, _definitionStore);
-                _characterService = new CharacterService(_characterStore, itemStorage, _definitionStore);
+                var persistenceWriteGate = new PersistenceWriteGate();
+                var itemStorage = new ItemStorageService(itemStore, _definitionStore, persistenceWriteGate);
+                _characterService = new CharacterService(_characterStore, itemStorage, _definitionStore, persistenceWriteGate);
                 _multiplayer = new MultiplayerManager();
+                _gameTimeService = new GameTimeService(new GameTimeSettings());
                 _saveService = new GameSaveService(
                     _characterService,
                     _definitionsStorage,
                     _definitionsDocument,
                     saveSaveGame: (doc, ct) => _desktopStorage.SaveSaveGameAsync(doc, ct),
-                    saveSessionDocument: (doc, ct) => _desktopStorage.SaveSessionSaveAsync(doc, ct),
-                    saveWorldDocument: (doc, ct) => _desktopStorage.SaveWorldSaveAsync(doc, ct));
+                    gameTimeService: _gameTimeService,
+                    saveSessionBundle: (session, world, ct) => _desktopStorage.SaveSessionBundleAsync(session, world, ct));
 
                 // Load persisted items
                 _ = itemStorage.LoadAsync();
@@ -261,6 +264,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 definitionStore: _definitionStore,
                 derivedStatsService: _derivedStatsService,
                 audioSettings: _gameSettings,
+                gameTimeService: _gameTimeService,
                 arenaConfig: config,
                 onReturnToArenaSetup: GoToArenaSetup);
 
@@ -390,17 +394,10 @@ namespace RandomDungeonFighter.GraphicsEngine
                 GameSession session;
                 EntityId characterId;
 
-                if (_desktopStorage.SplitSaveGameExists())
+                var splitSave = await _desktopStorage.TryLoadValidSplitSaveAsync();
+                if (splitSave is not null)
                 {
-                    // Preferred: split-file load
-                    var sessionDoc = await _desktopStorage.LoadSessionSaveAsync();
-                    var worldDoc = await _desktopStorage.LoadWorldSaveAsync();
-                    if (sessionDoc is null || worldDoc is null)
-                    {
-                        System.Diagnostics.Debug.WriteLine("Split save files missing or corrupt.");
-                        return;
-                    }
-
+                    var (sessionDoc, worldDoc) = splitSave.Value;
                     session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
                     GameSessionStore.Current = session;
                     characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
@@ -439,7 +436,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                     derivedStatsService: _derivedStatsService,
                     onOpenCrafting: () => GoToCraftingFromGame(characterId),
                     onOpenSaveGame: () => GoToSaveGameScene(characterId),
-                    audioSettings: _gameSettings);
+                    audioSettings: _gameSettings,
+                    gameTimeService: _gameTimeService);
 
                 System.Diagnostics.Debug.WriteLine("Save game loaded successfully!");
             }
@@ -495,7 +493,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 derivedStatsService: _derivedStatsService,
                 onOpenCrafting: () => GoToCraftingFromGame(request.CharacterId),
                 onOpenSaveGame: () => GoToSaveGameScene(request.CharacterId),
-                audioSettings: _gameSettings);
+                audioSettings: _gameSettings,
+                gameTimeService: _gameTimeService);
         }
 
         private void ReturnToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
@@ -508,7 +507,8 @@ namespace RandomDungeonFighter.GraphicsEngine
                 derivedStatsService: _derivedStatsService,
                 onOpenCrafting: () => GoToCraftingFromGame(characterId),
                 onOpenSaveGame: () => GoToSaveGameScene(characterId),
-                audioSettings: _gameSettings);
+                audioSettings: _gameSettings,
+                gameTimeService: _gameTimeService);
         }
 
         private void LaunchStride3D(SessionConfig config)

@@ -145,7 +145,7 @@ public sealed class ItemGeneratorTest
         Assert.That(parts.StructuralWeaponFrames, Does.Contain(new DefinitionId("struct_staff")));
         Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_blade_great")));
         Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_flail_head")));
-        Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_pick_head")));
+        Assert.That(parts.FinishingWeaponStriking, Does.Contain(new DefinitionId("finish_pick_head_medium")));
     }
 
     [Test]

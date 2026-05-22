@@ -10,7 +10,7 @@ public sealed class TextButtonStyleCloneTest
     [Test]
     public void Clone_ProducesIndependentUpDrawable()
     {
-        var original = TextButtonStyle.Create(Color.Red, Color.Green, Color.Blue);
+        var original = ButtonStyle.Create(Color.Red, Color.Green, Color.Blue);
         var copy = original.Clone();
         copy.Up = new PrimitiveDrawable(Color.Yellow);
 

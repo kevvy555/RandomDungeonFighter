@@ -23,6 +23,9 @@ using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using ResourceChunkEntity = RandomDungeonFighter.CoreGameEngine.World.Entities.ResourceChunkEntity;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Persistence.Dto;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Layout;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
 
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Flow;
@@ -78,6 +81,11 @@ public static class SaveGameSerializer
         foreach (var (regionId, bodyState) in session.SphereDigStates)
             doc.SphereDigStates[regionId.ToString()] = SerializeCelestialBodyState(bodyState);
 
+        if (session.LastControllerSnapshot is { } snapshot)
+            doc.ControllerState = ToControllerStateDto(snapshot);
+
+        doc.DungeonScenarios = SerializeDungeonScenarios(session.DungeonScenarios);
+
         return doc;
     }
 
@@ -112,6 +120,8 @@ public static class SaveGameSerializer
                 LocalY = player.Position.Local.Y,
                 LocalZ = player.Position.Local.Z,
             },
+            ControllerState = session.LastControllerSnapshot is { } snap ? ToControllerStateDto(snap) : null,
+            DungeonScenarios = SerializeDungeonScenarios(session.DungeonScenarios),
         };
     }
 
@@ -147,6 +157,8 @@ public static class SaveGameSerializer
             PlayerPosition = session.PlayerPosition,
             SpatialManager = session.SpatialManager,
             SphereDigStates = world.CelestialBodyStates,
+            ControllerState = session.ControllerState,
+            DungeonScenarios = session.DungeonScenarios,
         };
 
         return FromDocument(combined, definitionStore);
@@ -228,7 +240,150 @@ public static class SaveGameSerializer
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
 
+        if (doc.ControllerState is { } controllerDto)
+            session.LastControllerSnapshot = FromControllerStateDto(controllerDto);
+
+        RestoreDungeonScenarios(session, doc.DungeonScenarios);
+
         return session;
+    }
+
+    // ───────────────────────── Controller / scenario serialization ─────────────────────────
+
+    private static ControllerStateDto ToControllerStateDto(ControllerSnapshot snapshot) => new()
+    {
+        SurfaceMode = snapshot.SurfaceMode,
+        SurfaceModeChecked = snapshot.SurfaceModeChecked,
+        UndergroundMode = snapshot.UndergroundMode,
+        SpaceMode = snapshot.SpaceMode,
+        ZSliceZ = snapshot.ZSliceZ,
+        SphereTheta = snapshot.SphereTheta,
+        SpherePhi = snapshot.SpherePhi,
+        SurfaceAltitude = snapshot.SurfaceAltitude,
+        SurfaceCollisionRadius = snapshot.SurfaceCollisionRadius,
+        UnwrappedPhi = snapshot.UnwrappedPhi,
+        UnwrappedTheta = snapshot.UnwrappedTheta,
+        DigEntryTheta = snapshot.DigEntryTheta,
+        DigEntryPhi = snapshot.DigEntryPhi,
+        DigEntrySegX = snapshot.DigEntrySegX,
+        DigEntrySegY = snapshot.DigEntrySegY,
+        DigEntryCenterTileX = snapshot.DigEntryCenterTileX,
+        DigEntryCenterTileY = snapshot.DigEntryCenterTileY,
+        DigEntryZSlice = snapshot.DigEntryZSlice,
+        DigEntryDepthSign = snapshot.DigEntryDepthSign,
+        LastDigInwardTiles = snapshot.LastDigInwardTiles,
+        DigEntryUnwrappedPhi = snapshot.DigEntryUnwrappedPhi,
+        DigEntryUnwrappedTheta = snapshot.DigEntryUnwrappedTheta,
+        SurfaceFracPhi = snapshot.SurfaceFracPhi,
+        SurfaceFracTheta = snapshot.SurfaceFracTheta,
+        SpaceX = snapshot.SpaceX,
+        SpaceY = snapshot.SpaceY,
+        SpaceZ = snapshot.SpaceZ,
+        SpaceVX = snapshot.SpaceVX,
+        SpaceVY = snapshot.SpaceVY,
+        SpaceVZ = snapshot.SpaceVZ,
+        PlayerX = snapshot.PlayerX,
+        PlayerY = snapshot.PlayerY,
+    };
+
+    private static ControllerSnapshot FromControllerStateDto(ControllerStateDto dto) => new()
+    {
+        SurfaceMode = dto.SurfaceMode,
+        SurfaceModeChecked = dto.SurfaceModeChecked,
+        UndergroundMode = dto.UndergroundMode,
+        SpaceMode = dto.SpaceMode,
+        ZSliceZ = dto.ZSliceZ,
+        SphereTheta = dto.SphereTheta,
+        SpherePhi = dto.SpherePhi,
+        SurfaceAltitude = dto.SurfaceAltitude,
+        SurfaceCollisionRadius = dto.SurfaceCollisionRadius,
+        UnwrappedPhi = dto.UnwrappedPhi,
+        UnwrappedTheta = dto.UnwrappedTheta,
+        DigEntryTheta = dto.DigEntryTheta,
+        DigEntryPhi = dto.DigEntryPhi,
+        DigEntrySegX = dto.DigEntrySegX,
+        DigEntrySegY = dto.DigEntrySegY,
+        DigEntryCenterTileX = dto.DigEntryCenterTileX,
+        DigEntryCenterTileY = dto.DigEntryCenterTileY,
+        DigEntryZSlice = dto.DigEntryZSlice,
+        DigEntryDepthSign = dto.DigEntryDepthSign,
+        LastDigInwardTiles = dto.LastDigInwardTiles,
+        DigEntryUnwrappedPhi = dto.DigEntryUnwrappedPhi,
+        DigEntryUnwrappedTheta = dto.DigEntryUnwrappedTheta,
+        SurfaceFracPhi = dto.SurfaceFracPhi,
+        SurfaceFracTheta = dto.SurfaceFracTheta,
+        SpaceX = dto.SpaceX,
+        SpaceY = dto.SpaceY,
+        SpaceZ = dto.SpaceZ,
+        SpaceVX = dto.SpaceVX,
+        SpaceVY = dto.SpaceVY,
+        SpaceVZ = dto.SpaceVZ,
+        PlayerX = dto.PlayerX,
+        PlayerY = dto.PlayerY,
+    };
+
+    private static List<DungeonScenarioStateDto> SerializeDungeonScenarios(
+        Dictionary<DungeonScenarioKey, DungeonScenario> scenarios)
+    {
+        var list = new List<DungeonScenarioStateDto>(scenarios.Count);
+        foreach (var (_, scenario) in scenarios)
+        {
+            list.Add(new DungeonScenarioStateDto
+            {
+                CelestialBodyRegionId = scenario.CelestialBodyRegionId,
+                DungeonIndex = scenario.DungeonIndex,
+                DungeonName = scenario.DungeonName,
+                Theme = (int)scenario.Theme,
+                Difficulty = scenario.Difficulty,
+                ObjectiveType = (int)scenario.Objective.Type,
+                ObjectiveState = (int)scenario.Objective.State,
+                TargetRoomId = scenario.Objective.TargetRoomId,
+                TargetMonsterId = scenario.Objective.TargetMonsterId?.Value,
+                DisplayText = scenario.Objective.DisplayText,
+                IsCompleted = scenario.IsCompleted,
+                BossSpawned = scenario.BossSpawned,
+                BossName = scenario.BossName,
+                BossStrength = scenario.BossStrength,
+                RoomRoles = scenario.RoomRoles.ToDictionary(kvp => kvp.Key, kvp => (int)kvp.Value),
+            });
+        }
+
+        return list;
+    }
+
+    private static void RestoreDungeonScenarios(GameSession session, List<DungeonScenarioStateDto>? dtos)
+    {
+        if (dtos is null || dtos.Count == 0)
+            return;
+
+        foreach (var dto in dtos)
+        {
+            var objective = new DungeonObjective(
+                (ObjectiveType)dto.ObjectiveType,
+                dto.TargetRoomId,
+                dto.DisplayText);
+            objective.RestoreSavedState(
+                (ObjectiveState)dto.ObjectiveState,
+                dto.TargetMonsterId.HasValue ? new EntityId(dto.TargetMonsterId.Value) : null,
+                dto.DisplayText);
+
+            var roomRoles = dto.RoomRoles.ToDictionary(
+                kvp => kvp.Key,
+                kvp => (RoomType)kvp.Value);
+
+            var scenario = new DungeonScenario(
+                dto.CelestialBodyRegionId,
+                dto.DungeonIndex,
+                dto.DungeonName,
+                (DungeonTheme)dto.Theme,
+                dto.Difficulty,
+                objective,
+                roomRoles);
+
+            scenario.RestoreSavedProgress(dto.IsCompleted, dto.BossSpawned, dto.BossName, dto.BossStrength);
+
+            session.DungeonScenarios[new DungeonScenarioKey(dto.CelestialBodyRegionId, dto.DungeonIndex)] = scenario;
+        }
     }
 
     // ───────────────────────── Region serialization ─────────────────────────
@@ -309,7 +464,41 @@ public static class SaveGameSerializer
             DoorLevelConfigs = state.Doors.AllLevelConfigs.Select(SerializeDoorLevelConfig).ToList(),
             ResourceChunks = state.ResourceChunks.Select(SerializeResourceChunk).ToList(),
             PlacedObjects = state.PlacedObjects.Select(PlacedObjectMapper.Serialize).ToList(),
+            PartialVoxelDamage = SerializePartialVoxelDamage(state),
         };
+    }
+
+    private static List<PartialVoxelDamageDto> SerializePartialVoxelDamage(CelestialBodyState state)
+    {
+        var list = new List<PartialVoxelDamageDto>(state.PartialVoxelHp.Count);
+        foreach (var ((x, y, z), (current, max)) in state.PartialVoxelHp)
+        {
+            state.PendingRemovedVolume.TryGetValue((x, y, z), out var pending);
+            list.Add(new PartialVoxelDamageDto
+            {
+                AbsX = x,
+                AbsY = y,
+                AbsZ = z,
+                CurrentHp = current,
+                MaxHp = max,
+                PendingRemovedVolume = pending,
+            });
+        }
+
+        return list;
+    }
+
+    private static void RestorePartialVoxelDamage(CelestialBodyState state, List<PartialVoxelDamageDto>? entries)
+    {
+        if (entries is null)
+            return;
+
+        foreach (var entry in entries)
+        {
+            state.SetVoxelHp(entry.AbsX, entry.AbsY, entry.AbsZ, entry.CurrentHp, entry.MaxHp);
+            if (entry.PendingRemovedVolume > 1e-12)
+                state.SetPendingRemovedVolume(entry.AbsX, entry.AbsY, entry.AbsZ, entry.PendingRemovedVolume);
+        }
     }
 
     private static CelestialBodyState DeserializeCelestialBodyState(CelestialBodyStateDto dto, IDefinitionStore? definitionStore)
@@ -356,6 +545,8 @@ public static class SaveGameSerializer
         // Placed objects
         foreach (var poDto in dto.PlacedObjects)
             state.PlacedObjects.Add(PlacedObjectMapper.Deserialize(poDto));
+
+        RestorePartialVoxelDamage(state, dto.PartialVoxelDamage);
 
         return state;
     }

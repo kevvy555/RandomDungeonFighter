@@ -13,6 +13,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Services.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Storage;
 using RandomDungeonFighter.CoreGameEngine.World.Entities;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
@@ -24,6 +25,7 @@ public sealed class CharacterService
     private readonly ICharacterStore _store;
     private readonly ItemStorageService _itemStorage;
     private readonly IDefinitionStore? _definitionStore;
+    private readonly PersistenceWriteGate _writeGate;
     private readonly CommandDispatcher _dispatcher;
     private Character? _currentCharacter;
 
@@ -31,11 +33,12 @@ public sealed class CharacterService
     public ItemStorageService ItemStorage => _itemStorage;
     public CommandDispatcher Dispatcher => _dispatcher;
 
-    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, IDefinitionStore? definitionStore = null)
+    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, IDefinitionStore? definitionStore = null, PersistenceWriteGate? writeGate = null)
     {
         _store = store;
         _itemStorage = itemStorage;
         _definitionStore = definitionStore;
+        _writeGate = writeGate ?? new PersistenceWriteGate();
 
         var containerService = new ContainerService(itemStorage);
         var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, containerService);
@@ -283,22 +286,23 @@ public sealed class CharacterService
     /// </summary>
     public async Task SaveCurrentCharacterAsync(CancellationToken cancellationToken = default)
     {
-        // Capture in a local to avoid a race where SetCurrentCharacterLocal(null)
-        // clears the field while this async method is awaiting.
         var character = _currentCharacter;
         if (character == null)
             return;
 
-        var doc = await _store.GetAsync(cancellationToken);
-        var dto = character.ToDto();
+        await _writeGate.RunAsync(async () =>
+        {
+            var doc = await _store.GetAsync(cancellationToken);
+            var dto = character.ToDto();
 
-        var index = doc.Characters.FindIndex(c => c.CharacterId == dto.CharacterId);
-        if (index >= 0)
-            doc.Characters[index] = dto;
-        else
-            doc.Characters.Add(dto);
+            var index = doc.Characters.FindIndex(c => c.CharacterId == dto.CharacterId);
+            if (index >= 0)
+                doc.Characters[index] = dto;
+            else
+                doc.Characters.Add(dto);
 
-        await _store.SaveAsync(doc, cancellationToken);
-        System.Diagnostics.Debug.WriteLine($"CharacterService: Saved character '{character.Name}' ({character.Id})");
+            await _store.SaveAsync(doc, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"CharacterService: Saved character '{character.Name}' ({character.Id})");
+        }, cancellationToken);
     }
 }

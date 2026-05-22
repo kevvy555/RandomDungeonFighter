@@ -58,4 +58,12 @@ public sealed class DungeonObjective
         State = ObjectiveState.Completed;
         return true;
     }
+
+    /// <summary>Restores objective progression from a save.</summary>
+    public void RestoreSavedState(ObjectiveState state, EntityId? targetMonsterId, string displayText)
+    {
+        State = state;
+        TargetMonsterId = targetMonsterId;
+        DisplayText = displayText;
+    }
 }

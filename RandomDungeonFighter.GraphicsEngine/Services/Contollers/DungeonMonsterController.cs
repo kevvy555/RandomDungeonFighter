@@ -165,8 +165,10 @@ internal sealed class DungeonMonsterController
         // Notify scene when the player enters a new dungeon section
         var session = _sessionController.Session;
         DungeonScenario? activeScenario = null;
-        if (currentDungeonIndex >= 0
-            && session.DungeonScenarios.TryGetValue(currentDungeonIndex, out activeScenario))
+        var bodyRegionId = _sessionController.GetCurrentCelestialBodyRegionId();
+        if (bodyRegionId.HasValue
+            && currentDungeonIndex >= 0
+            && session.TryGetDungeonScenario(bodyRegionId.Value, currentDungeonIndex, out activeScenario))
         {
             if (_getActiveDungeonIndex() != currentDungeonIndex)
                 _onDungeonActivating(currentDungeonIndex, activeScenario);

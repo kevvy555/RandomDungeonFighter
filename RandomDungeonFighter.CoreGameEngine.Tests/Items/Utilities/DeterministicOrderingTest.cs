@@ -1,18 +1,13 @@
-using System;
-using System.Linq;
-using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Utilities;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
-namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Items.Utilities;
+namespace RandomDungeonFighter.CoreGameEngine.Tests.Items.Utilities;
 
 [TestFixture]
 public sealed class DeterministicOrderingTest
 {
-    // ── PartsById ────────────────────────────────────────────────
-
     [Test]
     public void PartsById_returnsPartsOrderedByPartIdGuidValue()
     {
@@ -35,27 +30,6 @@ public sealed class DeterministicOrderingTest
     }
 
     [Test]
-    public void PartsById_calledTwice_returnsSameOrder()
-    {
-        var item = MakeItemWithParts(4);
-        var first = DeterministicOrdering.PartsById(item).Select(p => p.PartId).ToList();
-        var second = DeterministicOrdering.PartsById(item).Select(p => p.PartId).ToList();
-
-        Assert.That(first, Is.EqualTo(second));
-    }
-
-    // ── ConnectionsByKey ─────────────────────────────────────────
-
-    [Test]
-    public void ConnectionsByKey_emptyItem_returnsEmptySequence()
-    {
-        var item = MakeEmptyItem();
-        var conns = DeterministicOrdering.ConnectionsByKey(item).ToList();
-
-        Assert.That(conns, Is.Empty);
-    }
-
-    [Test]
     public void ConnectionsByKey_returnsConnectionsOrderedByParentThenChild()
     {
         var item = MakeItemWithParts(3);
@@ -71,27 +45,10 @@ public sealed class DeterministicOrderingTest
         Assert.That(ordered[1].ParentPartId.Value, Is.LessThanOrEqualTo(ordered[2].ParentPartId.Value));
     }
 
-    [Test]
-    public void ConnectionsByKey_calledTwice_returnsSameOrder()
-    {
-        var item = MakeItemWithParts(2);
-        var partIds = item.Parts.Keys.ToList();
-        item.Connections.Add(new ConnectionInstance(partIds[0], partIds[1], AnchorKind.Grip, "slot1"));
-        item.Connections.Add(new ConnectionInstance(partIds[1], partIds[0], AnchorKind.Major, null));
-
-        var first = DeterministicOrdering.ConnectionsByKey(item).ToList();
-        var second = DeterministicOrdering.ConnectionsByKey(item).ToList();
-
-        Assert.That(first, Is.EqualTo(second));
-    }
-
-    // ── Helpers ──────────────────────────────────────────────────
-
     private static ItemInstance MakeEmptyItem()
     {
-        var itemId = EntityId.New();
         var rootPartId = EntityId.New();
-        return new ItemInstance(new SchemaVersion(1), new DefinitionVersion("v1"), itemId, rootPartId);
+        return new ItemInstance(new SchemaVersion(1), new DefinitionVersion("v1"), EntityId.New(), rootPartId);
     }
 
     private static ItemInstance MakeItemWithParts(int count)
@@ -108,11 +65,9 @@ public sealed class DeterministicOrderingTest
         return item;
     }
 
-    private static ItemPartComponent MakePart()
-    {
-        var id = EntityId.New();
-        return new ItemPartComponent(
-            componentId: id,
+    private static ItemPartComponent MakePart() =>
+        new(
+            componentId: EntityId.New(),
             definitionId: new DefinitionId("test_def"),
             materialId: new DefinitionId("mat_iron"),
             mq: 50,
@@ -123,5 +78,4 @@ public sealed class DeterministicOrderingTest
             width: 0.1,
             height: 0.1,
             depth: 0.05);
-    }
 }

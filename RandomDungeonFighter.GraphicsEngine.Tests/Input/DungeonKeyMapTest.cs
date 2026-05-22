@@ -32,15 +32,15 @@ public sealed class DungeonKeyMapTest
     }
 
     [Test]
-    public void RotateWeaponHold_actions_include_semicolon_and_bracket_bindings()
+    public void RotateWeaponHold_actions_use_bracket_bindings()
     {
         Assert.That(_sut.Bindings.TryGetValue(InputAction.RotateWeaponHoldLeft, out var leftKeys), Is.True);
-        Assert.That(leftKeys, Does.Contain(GameKey.OemSemicolon));
         Assert.That(leftKeys, Does.Contain(GameKey.OemOpenBrackets));
+        Assert.That(leftKeys, Does.Not.Contain(GameKey.OemSemicolon));
 
         Assert.That(_sut.Bindings.TryGetValue(InputAction.RotateWeaponHoldRight, out var rightKeys), Is.True);
         Assert.That(rightKeys, Does.Contain(GameKey.OemCloseBrackets));
-        Assert.That(rightKeys, Does.Contain(GameKey.OemPipe));
+        Assert.That(rightKeys, Does.Not.Contain(GameKey.OemPipe));
     }
 
     [Test]

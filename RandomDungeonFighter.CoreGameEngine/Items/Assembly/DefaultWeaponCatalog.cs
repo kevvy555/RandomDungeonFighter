@@ -42,7 +42,7 @@ public static class DefaultWeaponCatalog
     private const string FinishMaceHead = "finish_mace_head";
     private const string FinishMaceSmall = "finish_mace_small";
     private const string FinishFlailHead = "finish_flail_head";
-    private const string FinishPickHead = "finish_pick_head";
+    private const string FinishPickHead = "finish_pick_head_medium";
 
     // ── Weapon archetypes ──────────────────────────────────────────────
 

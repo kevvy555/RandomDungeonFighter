@@ -11,4 +11,10 @@ public sealed class MainMenuSceneTest
     {
         Assert.That(MainMenuScene.ButtonRowHeightPixels, Is.EqualTo(50f));
     }
+
+    [Test]
+    public void Button_row_height_is_positive_for_layout()
+    {
+        Assert.That(MainMenuScene.ButtonRowHeightPixels, Is.GreaterThan(0f));
+    }
 }

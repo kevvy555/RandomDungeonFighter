@@ -17,12 +17,7 @@ public sealed class MiningDamageService
 {
     private readonly IDefinitionStore _defs;
     private readonly IDerivedStatsService _derived;
-
-    /// <summary>
-    /// Maps material SI properties into voxel resistance. Resistance scales with voxel mass
-    /// and material toughness so dense/strong ores require many more swings from baseline tools.
-    /// </summary>
-    private const double OreResistanceScale = 10.0;
+    private readonly CombatTuning _tuning;
 
     /// <summary>
     /// Base swing interval (seconds) when AttackSpeedFactor == 1.0.
@@ -36,15 +31,11 @@ public sealed class MiningDamageService
     /// <summary>Maximum interval so slow weapons are still usable.</summary>
     private const double MaxSwingInterval = 4.0;
 
-    /// <summary>
-    /// Converts combat-scale weapon damage into mining fracture work.
-    /// </summary>
-    private const double MiningDamageScale = 0.0024;
-
-    public MiningDamageService(IDefinitionStore defs, IDerivedStatsService derived)
+    public MiningDamageService(IDefinitionStore defs, IDerivedStatsService derived, CombatTuning? tuning = null)
     {
         _defs = defs;
         _derived = derived;
+        _tuning = tuning ?? CombatTuning.Default;
     }
 
     /// <summary>
@@ -58,7 +49,7 @@ public sealed class MiningDamageService
         var voxelMassKg = p.Density * WorldLayoutConstants.VoxelVolumeCubicMetres;
         var structuralFactor = 0.25 + (p.StructuralStrength * 2.75);
         var durabilityFactor = 0.25 + (p.Durability * 1.75);
-        var resistance = OreResistanceScale
+        var resistance = _tuning.OreResistanceScale
             * Math.Max(1e-9, voxelMassKg)
             * Math.Max(0.1, structuralFactor)
             * Math.Max(0.1, durabilityFactor);
@@ -94,7 +85,7 @@ public sealed class MiningDamageService
 
         // Mining uses a much smaller energy transfer than creature combat.
         var strengthMul = Math.Max(0.0, wielder.Strength / 50.0 * Math.Max(0.0, injuryStrengthMultiplier));
-        var damage = baseDamage * strengthMul * MiningDamageScale;
+        var damage = baseDamage * strengthMul * _tuning.MiningDamageScale;
         return Math.Max(0.0, damage);
     }
 

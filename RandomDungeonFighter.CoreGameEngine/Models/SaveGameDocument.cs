@@ -19,6 +19,8 @@ public sealed class SaveGameDocument
     public SpatialManagerDto SpatialManager { get; set; } = new();
     public Dictionary<string, CelestialBodyStateDto> SphereDigStates { get; set; } = [];
     public PlayerPositionDto PlayerPosition { get; set; } = new();
+    public ControllerStateDto? ControllerState { get; set; }
+    public List<DungeonScenarioStateDto> DungeonScenarios { get; set; } = [];
 }
 
 /// <summary>
@@ -79,6 +81,68 @@ public sealed class PlayerPositionDto
 }
 
 /// <summary>
+/// Persisted traversal and controller mode state for save/continue.
+/// Mirrors <see cref="Gameplay.Session.ControllerSnapshot"/>.
+/// </summary>
+public sealed class ControllerStateDto
+{
+    public bool SurfaceMode { get; set; }
+    public bool SurfaceModeChecked { get; set; }
+    public bool UndergroundMode { get; set; }
+    public bool SpaceMode { get; set; }
+    public double ZSliceZ { get; set; }
+    public double SphereTheta { get; set; }
+    public double SpherePhi { get; set; }
+    public double SurfaceAltitude { get; set; }
+    public float SurfaceCollisionRadius { get; set; }
+    public double UnwrappedPhi { get; set; }
+    public double UnwrappedTheta { get; set; }
+    public double DigEntryTheta { get; set; }
+    public double DigEntryPhi { get; set; }
+    public long DigEntrySegX { get; set; }
+    public long DigEntrySegY { get; set; }
+    public int DigEntryCenterTileX { get; set; }
+    public int DigEntryCenterTileY { get; set; }
+    public double DigEntryZSlice { get; set; }
+    public int DigEntryDepthSign { get; set; }
+    public int LastDigInwardTiles { get; set; }
+    public double DigEntryUnwrappedPhi { get; set; }
+    public double DigEntryUnwrappedTheta { get; set; }
+    public float SurfaceFracPhi { get; set; }
+    public float SurfaceFracTheta { get; set; }
+    public double SpaceX { get; set; }
+    public double SpaceY { get; set; }
+    public double SpaceZ { get; set; }
+    public double SpaceVX { get; set; }
+    public double SpaceVY { get; set; }
+    public double SpaceVZ { get; set; }
+    public float PlayerX { get; set; }
+    public float PlayerY { get; set; }
+}
+
+/// <summary>
+/// Persisted dungeon scenario and objective progress.
+/// </summary>
+public sealed class DungeonScenarioStateDto
+{
+    public Guid CelestialBodyRegionId { get; set; }
+    public int DungeonIndex { get; set; }
+    public string DungeonName { get; set; } = string.Empty;
+    public int Theme { get; set; }
+    public int Difficulty { get; set; }
+    public int ObjectiveType { get; set; }
+    public int ObjectiveState { get; set; }
+    public int TargetRoomId { get; set; }
+    public Guid? TargetMonsterId { get; set; }
+    public string DisplayText { get; set; } = string.Empty;
+    public bool IsCompleted { get; set; }
+    public bool BossSpawned { get; set; }
+    public string? BossName { get; set; }
+    public double BossStrength { get; set; }
+    public Dictionary<int, int> RoomRoles { get; set; } = [];
+}
+
+/// <summary>
 /// Serializable spatial coordinate: segment address + local offset.
 /// Mirrors <see cref="RandomDungeonFighter.CoreGameEngine.Spatial.SpatialCoordinate"/>.
 /// </summary>
@@ -108,6 +172,20 @@ public sealed class CelestialBodyStateDto
     public List<DoorLevelConfigDto> DoorLevelConfigs { get; set; } = [];
     public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = [];
     public List<PlacedObjectDto> PlacedObjects { get; set; } = [];
+    public List<PartialVoxelDamageDto> PartialVoxelDamage { get; set; } = [];
+}
+
+/// <summary>
+/// In-progress mining damage for a single voxel (not yet fully dug).
+/// </summary>
+public sealed class PartialVoxelDamageDto
+{
+    public long AbsX { get; set; }
+    public long AbsY { get; set; }
+    public long AbsZ { get; set; }
+    public double CurrentHp { get; set; }
+    public double MaxHp { get; set; }
+    public double PendingRemovedVolume { get; set; }
 }
 
 /// <summary>

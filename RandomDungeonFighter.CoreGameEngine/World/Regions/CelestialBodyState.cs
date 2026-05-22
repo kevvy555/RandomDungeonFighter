@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Doors;
@@ -93,6 +94,46 @@ public sealed class CelestialBodyState
     /// Transferred to the player's inventory when the session starts.
     /// </summary>
     public List<ItemInstance> GeneratedKeys { get; } = [];
+
+    /// <summary>Partial HP for voxels that have been hit but not fully mined.</summary>
+    public Dictionary<(long X, long Y, long Z), (double Current, double Max)> PartialVoxelHp { get; } = new();
+
+    /// <summary>Removed volume queued for chunk emission per partially mined voxel.</summary>
+    public Dictionary<(long X, long Y, long Z), double> PendingRemovedVolume { get; } = new();
+
+    public double GetVoxelHpFraction(long absX, long absY, long absZ)
+    {
+        var key = (absX, absY, absZ);
+        if (!PartialVoxelHp.TryGetValue(key, out var entry) || entry.Max <= 0)
+            return 1.0;
+        return Math.Clamp(entry.Current / entry.Max, 0.0, 1.0);
+    }
+
+    public bool TryGetVoxelHp(long absX, long absY, long absZ, out (double Current, double Max) entry)
+        => PartialVoxelHp.TryGetValue((absX, absY, absZ), out entry);
+
+    public void SetVoxelHp(long absX, long absY, long absZ, double current, double max)
+        => PartialVoxelHp[(absX, absY, absZ)] = (current, max);
+
+    public void RemoveVoxelHp(long absX, long absY, long absZ)
+    {
+        PartialVoxelHp.Remove((absX, absY, absZ));
+        PendingRemovedVolume.Remove((absX, absY, absZ));
+    }
+
+    public bool TryGetPendingRemovedVolume(long absX, long absY, long absZ, out double pending)
+        => PendingRemovedVolume.TryGetValue((absX, absY, absZ), out pending);
+
+    public void SetPendingRemovedVolume(long absX, long absY, long absZ, double pending)
+    {
+        if (pending > 1e-12)
+            PendingRemovedVolume[(absX, absY, absZ)] = pending;
+        else
+            PendingRemovedVolume.Remove((absX, absY, absZ));
+    }
+
+    public void ClearPendingRemovedVolume(long absX, long absY, long absZ)
+        => PendingRemovedVolume.Remove((absX, absY, absZ));
 
     // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     //  Geometry delegates

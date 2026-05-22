@@ -85,9 +85,15 @@ public sealed class GameSession
     public Dictionary<Guid, CelestialBodyState> SphereDigStates { get; } = [];
 
     /// <summary>
-    /// Dungeon scenario data keyed by <c>DungeonIndex</c>. Populated after dungeon generation.
+    /// Dungeon scenario data keyed by celestial body region and dungeon index. Populated after dungeon generation or load.
     /// </summary>
-    public Dictionary<int, DungeonScenario> DungeonScenarios { get; } = new();
+    public Dictionary<DungeonScenarioKey, DungeonScenario> DungeonScenarios { get; } = new();
+
+    /// <summary>
+    /// Looks up a scenario for the given body and dungeon index.
+    /// </summary>
+    public bool TryGetDungeonScenario(Guid celestialBodyRegionId, int dungeonIndex, out DungeonScenario? scenario)
+        => DungeonScenarios.TryGetValue(new DungeonScenarioKey(celestialBodyRegionId, dungeonIndex), out scenario);
 
     /// <summary>
     /// Snapshot of <see cref="GameSessionController"/> mode/position state.

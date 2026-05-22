@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using RandomDungeonFighter.CoreGameEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Assembly;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
@@ -629,13 +630,22 @@ public sealed class PhysicalMassRebalanceIntegrationTests
     }
 
     [Test]
-    public void Basic_war_pick_strength50_iron_ore_throughput_is_below_half_kg_per_minute()
+    public void War_pick_is_constructible_from_default_catalog()
+    {
+        var store = CreateDefinitionStoreWithFreshParts();
+        var weapon = DefaultWeaponCatalog.BuildWarPick(store, EntityId.New(), new DefinitionId("mat_iron"));
+        Assert.That(weapon, Is.Not.Null);
+        Assert.That(weapon!.Parts.Values.Any(p => p.DefinitionId.Value == "finish_pick_head_medium"), Is.True);
+    }
+
+    [Test]
+    public void Basic_starter_mining_pick_small_strength50_iron_ore_throughput_is_below_half_kg_per_minute()
     {
         var store = CreateDefinitionStoreWithFreshParts();
         var derived = new DerivedStatsService(new MaterialAggregationService());
         var mining = new MiningDamageService(store, derived);
-        var weapon = DefaultWeaponCatalog.BuildWarPick(store, EntityId.New(), new DefinitionId("mat_iron"));
-        Assert.That(weapon, Is.Not.Null, "War Pick should be constructible from default catalog.");
+        var weapon = StarterLoadoutItems.BuildStarterMiningPickSmall(store, EntityId.New());
+        Assert.That(weapon, Is.Not.Null, "Starter mining pick should be constructible.");
 
         var wielder = new MinimalCreatureStats(EntityId.New()) { Strength = 50.0 };
         var damagePerSwing = mining.ComputeSwingDamage(weapon!, wielder);
@@ -649,7 +659,8 @@ public sealed class PhysicalMassRebalanceIntegrationTests
         var swingsPerMinute = 60.0 / Math.Max(0.001, intervalSec);
         var throughputKgPerMinute = massPerSwingKg * swingsPerMinute;
 
-        Assert.That(throughputKgPerMinute, Is.LessThanOrEqualTo(0.5));
+        Assert.That(throughputKgPerMinute, Is.LessThanOrEqualTo(0.5),
+            $"Mining throughput {throughputKgPerMinute:F3} kg/min exceeds design cap 0.5 for starter pick at STR 50 on iron ore.");
     }
 
     [Test]

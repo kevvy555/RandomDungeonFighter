@@ -338,7 +338,7 @@ const double OreResistanceScale = 10.0;
 const double BaseSwingInterval = 1.1;
 const double MinSwingInterval = 0.35;
 const double MaxSwingInterval = 4.0;
-const double MiningDamageScale = 0.0024;
+const double MiningDamageScale = 0.00115; // CombatTuning default; ~0.5 kg/min starter pick on iron ore
 
 // MiningYieldService
 const double MinRawPurity = 0.3;

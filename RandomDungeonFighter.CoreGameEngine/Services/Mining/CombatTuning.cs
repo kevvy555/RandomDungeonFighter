@@ -65,6 +65,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         /// </summary>
         public double InstabilityWearAmplification { get; init; } = 0.5;
 
+        // ── Mining fracture (ore removal rate) ───────────────────────────
+
+        /// <summary>
+        /// Scales material voxel resistance (with density, structural strength, durability).
+        /// Raising this slows all mining; lowering speeds it up uniformly across ores.
+        /// </summary>
+        public double OreResistanceScale { get; init; } = 10.0;
+
+        /// <summary>
+        /// Converts weapon damage potential into mining fracture work per swing.
+        /// Calibrated so starter small mithril pick at STR 50 yields about 0.5 kg/min on iron ore.
+        /// Keep aligned with <see cref="MiningJointDamageScale"/>.
+        /// </summary>
+        public double MiningDamageScale { get; init; } = 0.00115;
+
         // ── Joint stress / detachment (7.3) ──────────────────────────────
 
         /// <summary>
@@ -86,9 +101,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Services.Mining
         /// Purpose: How much joint damage each mining wall hit adds (after strike energy, intensity, and ore hardness).
         /// Should stay aligned with mining swing damage transfer; lowering slows pick head loosening, raising speeds it up.
         /// Applied as: strikeEnergy = perPartDamagePotential * (Strength/50) * MiningJointDamageScale.
-        /// Range: 0.001-0.01. Default 0.0024 matches MiningDamageScale; halving roughly doubles hits-to-detach.
+        /// Range: 0.001-0.01. Default matches <see cref="MiningDamageScale"/>; halving roughly doubles hits-to-detach.
         /// </summary>
-        public double MiningJointDamageScale { get; init; } = 0.0024;
+        public double MiningJointDamageScale { get; init; } = 0.00115;
 
         /// <summary>
         /// Purpose: How much joint damage each creature melee hit adds (from weapon damage potential and strike intensity).

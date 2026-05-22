@@ -81,7 +81,8 @@ internal sealed class DungeonCombatPipeline
     internal DungeonCombatPipeline(
         IDefinitionStore definitionStore,
         ItemStorageService itemStorage,
-        GameSettings? audioSettings)
+        GameSettings? audioSettings,
+        GameTimeService? gameTimeService = null)
     {
         var speciesStore = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(speciesStore);
@@ -124,7 +125,7 @@ internal sealed class DungeonCombatPipeline
         // This was previously done in the scene constructor immediately after building the service.
         CreatureEntity.SetPipelineService(damagePipelineService);
 
-        GameTimeService = new GameTimeService(new GameTimeSettings());
+        GameTimeService = gameTimeService ?? new GameTimeService(new GameTimeSettings());
 
         if (audioSettings is not null)
             CorpseDecayService = new CorpseDecayService(GameTimeService, audioSettings);

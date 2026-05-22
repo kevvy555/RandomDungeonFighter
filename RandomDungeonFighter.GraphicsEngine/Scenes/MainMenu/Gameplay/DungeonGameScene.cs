@@ -211,7 +211,7 @@ public sealed partial class DungeonGameScene : BaseScene
     /// </summary>
     private SamplerState TileSamplerState => _renderState.Environment == ComponentRenderMode.FullGraphics ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
-    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null, ArenaConfig? arenaConfig = null, Action? onReturnToArenaSetup = null)
+    public DungeonGameScene(CharacterService characterService, MultiplayerManager multiplayer, Action backToDungeonGen, IDefinitionStore? definitionStore = null, IDerivedStatsService? derivedStatsService = null, Action? onOpenCrafting = null, Action? onOpenSaveGame = null, GameSettings? audioSettings = null, GameTimeService? gameTimeService = null, ArenaConfig? arenaConfig = null, Action? onReturnToArenaSetup = null)
     {
         _characterService = characterService;
         _backToDungeonGen = backToDungeonGen;
@@ -238,7 +238,8 @@ public sealed partial class DungeonGameScene : BaseScene
             _combatPipeline = new DungeonCombatPipeline(
                 definitionStore,
                 _characterService.ItemStorage,
-                audioSettings);
+                audioSettings,
+                gameTimeService);
             combatOutcomeProcessor = _combatPipeline.CombatOutcomeProcessor;
 
             // Build an attack builder so monsters use their actual weapon type (not hardcoded Blunt).

@@ -190,3 +190,38 @@ This was a static audit only. No code was implemented. The analysis compared sou
 - CoreGameEngine has useful breadth, but it is missing a true unit-test layer and still has several completely uncovered areas.
 - GraphicsEngine has a respectable rendering-focused suite, but orchestration and UI-facing logic are under-tested.
 - DAL is the clearest gap in the solution and should be treated as effectively untested until DAL production types are exercised directly.
+
+---
+
+## Implementation status (2026-05-22)
+
+Phases 0-5 of the gap-closure plan are in progress. See [TestLayerConventions.md](TestLayerConventions.md).
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 0 Infrastructure | Done | `RandomDungeonFighter.CoreGameEngine.Tests` added; integration csproj renamed to `RandomDungeonFighter.CoreGameEngine.IntegrationTests.csproj`; `Services/Contollers` test folder fixed |
+| 1 DAL | Done | `DesktopStorageClient(string? appDataRoot)`; placeholder removed; 26 DAL behavioral tests |
+| 2 Core zero-coverage | Done | Doors, Input, Networking, Debugging, Sound, Storage, Crafting graph; migrated pure tests from IntegrationTests |
+| 3 Core backfill | Partial (continued) | Facade factory/facade, `LifeforceService`, `WorldAdapter`, `PickupTileBounds`, `PersistenceWriteGate`, `CharacterService`; ~99 Core unit tests |
+| 4 Graphics | Done (suite green) | Fixed 7 stale tests (key map, shift-inspect routing, weapon foreshortening, `ButtonStyle` clone, floor inspect stub defs); Gfx suite 452 pass |
+| 5 Tracking | Updated | Gate (2026-05-22 pass 2): DAL 26; Core unit 80; Integration 800; Gfx 452 |
+
+### Integration fixes (catalog alignment)
+
+- `DefaultWeaponCatalog.FinishPickHead` uses `finish_pick_head_medium` (matches stub/definitions).
+- `CharacterSelectionStarterBlueprintTest` expects catalog weapon plus three starter mining picks (4 finishing items in inventory).
+- Mining balance: `CombatTuning.MiningDamageScale` / `MiningJointDamageScale` set to `0.00115` (~0.49 kg/min starter small pick, STR 50, iron ore).
+
+### Test project layout (after)
+
+| Project | Role |
+| --- | --- |
+| `RandomDungeonFighter.CoreGameEngine.Tests` | Fast unit tests (~99) |
+| `RandomDungeonFighter.CoreGameEngine.IntegrationTests` | Workflow/integration tests (~800) |
+| `RandomDungeonFighter.DAL.Tests` | Direct DAL tests (~26) |
+| `RandomDungeonFighter.GraphicsEngine.Tests` | Graphics unit tests (~452) |
+
+### Remaining backlog
+
+- Core: Simulation depth (`EffectsEngine`, `DetachCascadeService`), World entity types beyond adapters, `GameSaveService` orchestration.
+- Graphics: optional scene-bootstrap policy extraction (Phase 4b).

@@ -123,9 +123,10 @@ public sealed class CreatureLimbRendererTest
         Assert.That(renderer.TryGetLastWeaponHandPoseSnapshot(0, out var snapshot), Is.True);
         Assert.That(snapshot.HoldTiltRadians, Is.EqualTo(holdTilt).Within(1e-6f));
         Assert.That(snapshot.WidthForeshorteningScale, Is.EqualTo(0.5f).Within(1e-5f));
-        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
+        var expectedLengthScale = MathF.Max(MathF.Cos(MathF.Abs(WeaponGripDefaults.DefaultHandPalmPitchRadians)), 0f);
+        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(expectedLengthScale).Within(1e-5f));
         Assert.That(renderer.LastWeaponWidthForeshorteningScale, Is.EqualTo(0.5f).Within(1e-5f));
-        Assert.That(renderer.LastWeaponForeshorteningScale, Is.EqualTo(1f).Within(1e-5f));
+        Assert.That(renderer.LastWeaponForeshorteningScale, Is.EqualTo(expectedLengthScale).Within(1e-5f));
     }
 
     [Test]
@@ -179,8 +180,11 @@ public sealed class CreatureLimbRendererTest
             Is.EqualTo(MathF.Cos(WeaponGripDefaults.DefaultGripTiltRadians)).Within(1e-5f));
         Assert.That(snapshot.CompositeRotationOffset,
             Is.EqualTo(WeaponGripDefaults.DefaultWeaponGripYawRadians).Within(1e-6f));
-        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(1f).Within(1e-5f),
-            "Palm pitch must not collapse weapon length at idle.");
+        var expectedLengthScale = MathF.Max(
+            MathF.Cos(MathF.Abs(WeaponGripDefaults.DefaultHandPalmPitchRadians)),
+            0f);
+        Assert.That(snapshot.LengthForeshorteningScale, Is.EqualTo(expectedLengthScale).Within(1e-5f),
+            "Length scale uses clip pitch with default palm pitch subtracted from anim pitch.");
     }
 
     [Test]

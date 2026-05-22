@@ -93,6 +93,13 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     Max = c.LifeforceMax,
                     RegenPerSecond = c.LifeforceRegenPerSecond
                 },
+                Stamina = new StaminaDto
+                {
+                    Current = c.StaminaCurrent,
+                    Max = c.StaminaMax,
+                    RegenPerSecond = c.StaminaRegenPerSecond,
+                    ExhaustionDebt = c.ExhaustionDebt
+                },
                 CurrentCarryMass = c.CurrentCarryMass,
                 MaxCarryMass = c.MaxCarryMass,
                 Stats = new Dictionary<string, double>
@@ -164,6 +171,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 LifeforceCurrent = dto.Lifeforce.Current,
                 LifeforceMax = dto.Lifeforce.Max,
                 LifeforceRegenPerSecond = dto.Lifeforce.RegenPerSecond,
+                StaminaCurrent = dto.Stamina.Max > 0 ? dto.Stamina.Current : 100.0,
+                StaminaMax = dto.Stamina.Max > 0 ? dto.Stamina.Max : 100.0,
+                StaminaRegenPerSecond = dto.Stamina.Max > 0 ? dto.Stamina.RegenPerSecond : 30.0,
+                ExhaustionDebt = dto.Stamina.ExhaustionDebt,
                 CurrentCarryMass = dto.CurrentCarryMass,
                 MaxCarryMass = dto.MaxCarryMass
             };

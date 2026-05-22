@@ -15,4 +15,6 @@ public sealed class SessionSaveDocument
     public int MaxRadius { get; set; }
     public SpatialManagerDto SpatialManager { get; set; } = new();
     public PlayerPositionDto PlayerPosition { get; set; } = new();
+    public ControllerStateDto? ControllerState { get; set; }
+    public List<DungeonScenarioStateDto> DungeonScenarios { get; set; } = [];
 }

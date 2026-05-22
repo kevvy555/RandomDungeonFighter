@@ -28,6 +28,7 @@ public sealed class DesktopStorageClient
     private readonly SemaphoreSlim _saveGameGate = new(1, 1);
     private readonly SemaphoreSlim _sessionSaveGate = new(1, 1);
     private readonly SemaphoreSlim _worldSaveGate = new(1, 1);
+    private readonly SemaphoreSlim _saveBundleGate = new(1, 1);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -40,16 +41,25 @@ public sealed class DesktopStorageClient
     private string SaveGameFilePath => Path.Combine(_appDataPath, "savegame.json");
     private string SessionSaveFilePath => Path.Combine(_appDataPath, "savegame-session.json");
     private string WorldSaveFilePath => Path.Combine(_appDataPath, "savegame-world.json");
+    private string SaveBundleManifestFilePath => Path.Combine(_appDataPath, "savegame-manifest.json");
 
     /// <summary>Path to the species JSON data subfolder.</summary>
     public string SpeciesDataPath => Path.Combine(_appDataPath, "species");
 
     public DesktopStorageClient()
+        : this(null)
     {
-        _appDataPath = Path.Combine(
+    }
+
+    /// <param name="appDataRoot">
+    /// Optional root directory for storage files. When null, uses
+    /// %AppData%/RandomDungeonFighter (production default).
+    /// </param>
+    public DesktopStorageClient(string? appDataRoot)
+    {
+        _appDataPath = appDataRoot ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "RandomDungeonFighter"
-        );
+            "RandomDungeonFighter");
 
         EnsureStorageDirectory();
     }
@@ -311,9 +321,99 @@ public sealed class DesktopStorageClient
 
     // ========== Split Save Game Storage ==========
 
-    /// <summary>Returns true if both split save files exist.</summary>
-    public bool SplitSaveGameExists() =>
-        File.Exists(SessionSaveFilePath) && File.Exists(WorldSaveFilePath);
+    /// <summary>Returns true when a valid split save bundle is available.</summary>
+    public bool SplitSaveGameExists()
+    {
+        if (File.Exists(SaveBundleManifestFilePath))
+            return ValidateManifestOnDisk() is not null;
+
+        return File.Exists(SessionSaveFilePath) && File.Exists(WorldSaveFilePath);
+    }
+
+    /// <summary>
+    /// Loads a validated split save pair. Returns null when the bundle is incomplete or corrupt.
+    /// </summary>
+    public async Task<(SessionSaveDocument Session, WorldSaveDocument World)?> TryLoadValidSplitSaveAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (!SplitSaveGameExists())
+            return null;
+
+        var sessionDoc = await LoadSessionSaveAsync(cancellationToken);
+        var worldDoc = await LoadWorldSaveAsync(cancellationToken);
+        if (sessionDoc is null || worldDoc is null)
+            return null;
+
+        if (File.Exists(SaveBundleManifestFilePath))
+        {
+            var manifest = await LoadSaveBundleManifestAsync(cancellationToken);
+            if (manifest is null || !ValidateManifestMatchesFiles(manifest))
+                return null;
+        }
+
+        return (sessionDoc, worldDoc);
+    }
+
+    /// <summary>
+    /// Writes session and world documents as one published generation (manifest written last).
+    /// </summary>
+    public async Task SaveSessionBundleAsync(
+        SessionSaveDocument sessionDoc,
+        WorldSaveDocument worldDoc,
+        CancellationToken cancellationToken = default)
+    {
+        await _saveBundleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EnsureStorageDirectory();
+
+            var sessionTemp = SessionSaveFilePath + ".tmp";
+            var worldTemp = WorldSaveFilePath + ".tmp";
+
+            await WriteJsonToPathAsync(sessionTemp, sessionDoc, cancellationToken);
+            await WriteJsonToPathAsync(worldTemp, worldDoc, cancellationToken);
+
+            var sessionInfo = new FileInfo(sessionTemp);
+            var worldInfo = new FileInfo(worldTemp);
+            if (!sessionInfo.Exists || !worldInfo.Exists)
+                throw new IOException("Split save temp files were not created.");
+
+            await using (var sessionStream = File.OpenRead(sessionTemp))
+            {
+                _ = await JsonSerializer.DeserializeAsync<SessionSaveDocument>(sessionStream, JsonOptions, cancellationToken)
+                    ?? throw new InvalidDataException("Session save temp file failed validation.");
+            }
+
+            await using (var worldStream = File.OpenRead(worldTemp))
+            {
+                _ = await JsonSerializer.DeserializeAsync<WorldSaveDocument>(worldStream, JsonOptions, cancellationToken)
+                    ?? throw new InvalidDataException("World save temp file failed validation.");
+            }
+
+            File.Move(sessionTemp, SessionSaveFilePath, overwrite: true);
+            File.Move(worldTemp, WorldSaveFilePath, overwrite: true);
+
+            var manifest = new SaveBundleManifest
+            {
+                GenerationId = Guid.NewGuid(),
+                CreatedUtc = DateTime.UtcNow,
+                SessionByteLength = new FileInfo(SessionSaveFilePath).Length,
+                WorldByteLength = new FileInfo(WorldSaveFilePath).Length,
+            };
+
+            await WriteAtomicAsync(SaveBundleManifestFilePath, manifest, cancellationToken);
+            System.Diagnostics.Debug.WriteLine($"Save bundle published generation {manifest.GenerationId}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error saving session bundle: {ex.Message}");
+            throw;
+        }
+        finally
+        {
+            _saveBundleGate.Release();
+        }
+    }
 
     public async Task<SessionSaveDocument?> LoadSessionSaveAsync(CancellationToken cancellationToken = default)
     {
@@ -408,11 +508,49 @@ public sealed class DesktopStorageClient
     private static async Task WriteAtomicAsync<T>(string targetPath, T document, CancellationToken cancellationToken)
     {
         string tempPath = targetPath + ".tmp";
-        await using (var stream = File.Create(tempPath))
-        {
-            await JsonSerializer.SerializeAsync(stream, document, JsonOptions, cancellationToken).ConfigureAwait(false);
-        }
-
+        await WriteJsonToPathAsync(tempPath, document, cancellationToken);
         File.Move(tempPath, targetPath, overwrite: true);
+    }
+
+    private static async Task WriteJsonToPathAsync<T>(string path, T document, CancellationToken cancellationToken)
+    {
+        await using var stream = File.Create(path);
+        await JsonSerializer.SerializeAsync(stream, document, JsonOptions, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<SaveBundleManifest?> LoadSaveBundleManifestAsync(CancellationToken cancellationToken)
+    {
+        if (!File.Exists(SaveBundleManifestFilePath))
+            return null;
+
+        await using var stream = File.OpenRead(SaveBundleManifestFilePath);
+        return await JsonSerializer.DeserializeAsync<SaveBundleManifest>(stream, JsonOptions, cancellationToken);
+    }
+
+    private SaveBundleManifest? ValidateManifestOnDisk()
+    {
+        try
+        {
+            if (!File.Exists(SaveBundleManifestFilePath))
+                return null;
+
+            var json = File.ReadAllText(SaveBundleManifestFilePath);
+            var manifest = JsonSerializer.Deserialize<SaveBundleManifest>(json, JsonOptions);
+            return manifest is not null && ValidateManifestMatchesFiles(manifest) ? manifest : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private bool ValidateManifestMatchesFiles(SaveBundleManifest manifest)
+    {
+        if (!File.Exists(SessionSaveFilePath) || !File.Exists(WorldSaveFilePath))
+            return false;
+
+        var sessionLen = new FileInfo(SessionSaveFilePath).Length;
+        var worldLen = new FileInfo(WorldSaveFilePath).Length;
+        return sessionLen == manifest.SessionByteLength && worldLen == manifest.WorldByteLength;
     }
 }

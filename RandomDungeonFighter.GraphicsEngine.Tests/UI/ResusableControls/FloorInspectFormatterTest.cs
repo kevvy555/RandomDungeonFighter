@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Creatures.Characters;
 using RandomDungeonFighter.CoreGameEngine.Creatures.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Services.Characters;
@@ -23,6 +25,16 @@ namespace RandomDungeonFighter.GraphicsEngine.Tests.UI.ResusableControls;
 [TestFixture]
 public sealed class FloorInspectFormatterTest
 {
+    private static StubDefinitionStore CreateStubDefinitions()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "rdf-floor-inspect-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var libPath = Path.Combine(dir, "part-library.json");
+        File.WriteAllText(libPath, """{"Version":1,"Parts":[]}""");
+        var partSvc = new StubPartDefinitionService(new PartLibraryStorage(libPath));
+        return new StubDefinitionStore(partSvc, new StubMaterialDefinitionService());
+    }
+
     private sealed class InMemoryCharacterStore : ICharacterStore
     {
         private CharactersDocument _doc = new();
@@ -159,7 +171,8 @@ public sealed class FloorInspectFormatterTest
 
         var speciesStore = new RandomDungeonFighter.CoreGameEngine.Physical.Species.SpeciesDefinitionStore();
         RandomDungeonFighter.CoreGameEngine.Physical.Species.InitialSpeciesData.SeedAll(speciesStore);
-        var monsters = new MonsterService(speciesStore, null, seed: 1);
+        var defs = CreateStubDefinitions();
+        var monsters = new MonsterService(speciesStore, defs, seed: 1);
         monsters.LoadDeadMonsters(new[] { corpse });
 
         var target = new PickupClickTarget(PickupClickTargetKind.Corpse, 0);

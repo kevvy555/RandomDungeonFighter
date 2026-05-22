@@ -966,7 +966,8 @@ internal sealed class DungeonHudController
                 var dungeonIdx = _enteredDungeonIndices[i];
                 var (nameLabel, detailLabel) = _objectiveRows[i];
 
-                if (!session.DungeonScenarios.TryGetValue(dungeonIdx, out var sc))
+                var bodyId = _sessionController.GetCurrentCelestialBodyRegionId();
+                if (!bodyId.HasValue || !session.TryGetDungeonScenario(bodyId.Value, dungeonIdx, out var sc))
                     continue;
 
                 nameLabel.SetText($"{sc.DungeonName} - {sc.Objective.DisplayText}");
@@ -995,7 +996,10 @@ internal sealed class DungeonHudController
                 RefreshDungeonBrowserButtons(session);
             }
 
-            if (SurfaceInfoDungeonIndex < 0 || !session.DungeonScenarios.TryGetValue(SurfaceInfoDungeonIndex, out var scenario))
+            var surfaceBodyId = _sessionController.GetCurrentCelestialBodyRegionId();
+            if (SurfaceInfoDungeonIndex < 0
+                || !surfaceBodyId.HasValue
+                || !session.TryGetDungeonScenario(surfaceBodyId.Value, SurfaceInfoDungeonIndex, out var scenario))
             {
                 _dungeonInfoPanel.SetVisible(false);
                 return;
@@ -1042,7 +1046,9 @@ internal sealed class DungeonHudController
         {
             if (!addedIndices.Add(entry.DungeonIndex)) continue;
 
-            var dungeonName = session.DungeonScenarios.TryGetValue(entry.DungeonIndex, out var sc)
+            var browserBodyId = _sessionController.GetCurrentCelestialBodyRegionId();
+            var dungeonName = browserBodyId.HasValue
+                && session.TryGetDungeonScenario(browserBodyId.Value, entry.DungeonIndex, out var sc)
                 ? sc.DungeonName
                 : $"Dungeon {entry.DungeonIndex}";
 

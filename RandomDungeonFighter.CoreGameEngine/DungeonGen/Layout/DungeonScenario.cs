@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
@@ -10,6 +11,9 @@ namespace RandomDungeonFighter.CoreGameEngine.DungeonGen.Layout;
 /// </summary>
 public sealed class DungeonScenario
 {
+    /// <summary>Region id of the celestial body that owns this dungeon.</summary>
+    public Guid CelestialBodyRegionId { get; }
+
     /// <summary>Index of this dungeon within the celestial body (matches <c>DungeonIndex</c> in layout data).</summary>
     public int DungeonIndex { get; }
 
@@ -19,7 +23,7 @@ public sealed class DungeonScenario
     /// <summary>Thematic identity of the dungeon.</summary>
     public DungeonTheme Theme { get; }
 
-    /// <summary>Overall dungeon difficulty (1ñ10).</summary>
+    /// <summary>Overall dungeon difficulty (1ù10).</summary>
     public int Difficulty { get; }
 
     /// <summary>The primary objective for this dungeon.</summary>
@@ -41,6 +45,7 @@ public sealed class DungeonScenario
     public IReadOnlyDictionary<int, RoomType> RoomRoles { get; }
 
     public DungeonScenario(
+        Guid celestialBodyRegionId,
         int dungeonIndex,
         string dungeonName,
         DungeonTheme theme,
@@ -48,6 +53,7 @@ public sealed class DungeonScenario
         DungeonObjective objective,
         IReadOnlyDictionary<int, RoomType> roomRoles)
     {
+        CelestialBodyRegionId = celestialBodyRegionId;
         DungeonIndex = dungeonIndex;
         DungeonName = dungeonName;
         Theme = theme;
@@ -63,5 +69,15 @@ public sealed class DungeonScenario
     {
         if (!IsCompleted)
             IsCompleted = true;
+    }
+
+    /// <summary>Restores completion and boss metadata from a save (idempotent).</summary>
+    public void RestoreSavedProgress(bool isCompleted, bool bossSpawned, string? bossName, double bossStrength)
+    {
+        if (isCompleted && !IsCompleted)
+            IsCompleted = true;
+        BossSpawned = bossSpawned;
+        BossName = bossName;
+        BossStrength = bossStrength;
     }
 }

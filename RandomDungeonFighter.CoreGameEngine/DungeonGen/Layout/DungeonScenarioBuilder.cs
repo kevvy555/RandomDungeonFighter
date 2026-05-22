@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
 
@@ -17,12 +18,13 @@ public static class DungeonScenarioBuilder
     /// Creates one <see cref="DungeonScenario"/> per dungeon in the layout.
     /// Returns a dictionary keyed by <c>DungeonIndex</c>.
     /// </summary>
-    public static Dictionary<int, DungeonScenario> BuildScenarios(
+    public static Dictionary<DungeonScenarioKey, DungeonScenario> BuildScenarios(
+        Guid celestialBodyRegionId,
         SphereDungeonLayout layout,
         int seed)
     {
         var rng = new Random(seed);
-        var result = new Dictionary<int, DungeonScenario>();
+        var result = new Dictionary<DungeonScenarioKey, DungeonScenario>();
 
         // Get distinct dungeon indices from the layout
         var dungeonIndices = layout.Dungeons
@@ -62,6 +64,7 @@ public static class DungeonScenarioBuilder
 
             // 6. Build the scenario
             var scenario = new DungeonScenario(
+                celestialBodyRegionId,
                 dungeonIndex,
                 dungeonName,
                 DungeonTheme.OrcLair,
@@ -69,7 +72,7 @@ public static class DungeonScenarioBuilder
                 objective,
                 roomRoles);
 
-            result[dungeonIndex] = scenario;
+            result[new DungeonScenarioKey(celestialBodyRegionId, dungeonIndex)] = scenario;
         }
 
         return result;

@@ -1,10 +1,8 @@
-using System.Collections.Generic;
-using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Combat.Height;
 using RandomDungeonFighter.CoreGameEngine.Combat.Motion;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 
-namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat.Height;
+namespace RandomDungeonFighter.CoreGameEngine.Tests.Combat.Height;
 
 [TestFixture]
 public sealed class AttackVerticalRangeCalculatorTest

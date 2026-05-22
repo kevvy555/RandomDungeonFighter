@@ -4,7 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.World.PlacedObjects;
 using RandomDungeonFighter.CoreGameEngine.World.Spatial;
 
-namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.World.PlacedObjects;
+namespace RandomDungeonFighter.CoreGameEngine.Tests.World.PlacedObjects;
 
 [TestFixture]
 public sealed class FloorDropDisplayMetricsTest
@@ -70,7 +70,7 @@ public sealed class FloorDropDisplayMetricsTest
             new DefinitionId("mat_iron"),
             mq: 50,
             aq: 50,
-            Transform3D.From2D(new RandomDungeonFighter.CoreGameEngine.Items.Common.Transform2D(0, 0, 0, 0.12, 0.12)),
+            Transform3D.From2D(new Transform2D(0, 0, 0, 0.12, 0.12)),
             new DurabilityState(1.0),
             new InstabilityState(0),
             width: 0.02,
