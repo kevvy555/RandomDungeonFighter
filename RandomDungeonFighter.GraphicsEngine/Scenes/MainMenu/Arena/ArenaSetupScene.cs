@@ -145,8 +145,8 @@ public sealed class ArenaSetupScene : BaseScene
         _characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
         _speciesStore = speciesStore ?? throw new ArgumentNullException(nameof(speciesStore));
         _seed = new System.Random().Next(0, 99999);
-        InitialiseDefaultArmourSelections(_playerArmourToggles);
-        InitialiseDefaultArmourSelections(_monsterArmourToggles);
+        ArenaSetupScenePolicy.ApplyDefaultArmourSelections(_playerArmourToggles);
+        ArenaSetupScenePolicy.ApplyDefaultArmourSelections(_monsterArmourToggles);
     }
 
     public override void OnStart()
@@ -453,21 +453,6 @@ public sealed class ArenaSetupScene : BaseScene
     //  Armour Grid Builder
     // ──────────────────────────────────────────────────────────────
 
-    private sealed record ArmourGridRow(BodyPartType PartType, string Label, bool SplitSides);
-
-    private static readonly ArmourGridRow[] ArmourGridRows =
-    {
-        new(BodyPartType.Torso, "Torso", false),
-        new(BodyPartType.Head, "Head", false),
-        new(BodyPartType.Hand, "Hand", true),
-        new(BodyPartType.Finger, "Finger", true),
-        new(BodyPartType.UpperArm, "Upper Arm", true),
-        new(BodyPartType.LowerArm, "Lower Arm", true),
-        new(BodyPartType.UpperLeg, "Upper Leg", true),
-        new(BodyPartType.LowerLeg, "Lower Leg", true),
-        new(BodyPartType.Foot, "Foot", true),
-    };
-
     private void BuildArmourGrid(Table parent, Skin skin, bool isPlayer)
     {
         var checkboxMap = isPlayer ? _playerArmourCheckboxes : _monsterArmourCheckboxes;
@@ -489,7 +474,7 @@ public sealed class ArenaSetupScene : BaseScene
         parent.Add(header).SetExpandX().Fill().Left();
         parent.Row().SetPadTop(2);
 
-        foreach (var row in ArmourGridRows)
+        foreach (var row in ArenaSetupScenePolicy.ArmourGridRows)
         {
             if (row.SplitSides)
             {
@@ -513,21 +498,21 @@ public sealed class ArenaSetupScene : BaseScene
         row.Add(nameLabel).Width(118).Right().SetPadRight(4);
 
         var cbCloth = new CheckBox("", skin);
-        var clothKey = BuildToggleKey(partType, sideIndex, "Cloth");
+        var clothKey = ArenaSetupScenePolicy.BuildToggleKey(partType, sideIndex, "Cloth");
         cbCloth.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Cloth");
         cbCloth.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Cloth", isChecked);
         row.Add(cbCloth).Width(70).Center();
         checkboxMap[clothKey] = cbCloth;
 
         var cbLeather = new CheckBox("", skin);
-        var leatherKey = BuildToggleKey(partType, sideIndex, "Leather");
+        var leatherKey = ArenaSetupScenePolicy.BuildToggleKey(partType, sideIndex, "Leather");
         cbLeather.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Leather");
         cbLeather.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Leather", isChecked);
         row.Add(cbLeather).Width(70).Center();
         checkboxMap[leatherKey] = cbLeather;
 
         var cbMetal = new CheckBox("", skin);
-        var metalKey = BuildToggleKey(partType, sideIndex, "Metal");
+        var metalKey = ArenaSetupScenePolicy.BuildToggleKey(partType, sideIndex, "Metal");
         cbMetal.IsChecked = GetArmourToggle(isPlayer, partType, sideIndex, "Metal");
         cbMetal.OnChanged += isChecked => SetArmourToggle(isPlayer, partType, sideIndex, "Metal", isChecked);
         row.Add(cbMetal).Width(70).Center();
@@ -539,34 +524,18 @@ public sealed class ArenaSetupScene : BaseScene
 
     private bool GetArmourToggle(bool isPlayer, BodyPartType bodyPart, int? sideIndex, string layer)
     {
-        var key = BuildToggleKey(bodyPart, sideIndex, layer);
+        var key = ArenaSetupScenePolicy.BuildToggleKey(bodyPart, sideIndex, layer);
         var source = isPlayer ? _playerArmourToggles : _monsterArmourToggles;
         return source.TryGetValue(key, out var value) && value;
     }
 
     private void SetArmourToggle(bool isPlayer, BodyPartType bodyPart, int? sideIndex, string layer, bool value)
     {
-        var key = BuildToggleKey(bodyPart, sideIndex, layer);
+        var key = ArenaSetupScenePolicy.BuildToggleKey(bodyPart, sideIndex, layer);
         if (isPlayer)
             _playerArmourToggles[key] = value;
         else
             _monsterArmourToggles[key] = value;
-    }
-
-    private static string BuildToggleKey(BodyPartType bodyPart, int? sideIndex, string layer)
-    {
-        var sideToken = sideIndex.HasValue
-            ? sideIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : "*";
-        return string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"{bodyPart}:{sideToken}:{layer}");
-    }
-
-    private void InitialiseDefaultArmourSelections(Dictionary<string, bool> toggles)
-    {
-        toggles[BuildToggleKey(BodyPartType.Torso, null, "Metal")] = true;
-        toggles[BuildToggleKey(BodyPartType.Head, null, "Metal")] = true;
     }
 
     private void AddLayerBulkToggleRows(Table parent, Skin skin, bool isPlayer)
@@ -600,12 +569,12 @@ public sealed class ArenaSetupScene : BaseScene
         var toggles = isPlayer ? _playerArmourToggles : _monsterArmourToggles;
         var checkboxMap = isPlayer ? _playerArmourCheckboxes : _monsterArmourCheckboxes;
 
-        foreach (var row in ArmourGridRows)
+        foreach (var row in ArenaSetupScenePolicy.ArmourGridRows)
         {
             var sides = row.SplitSides ? new int?[] { 0, 1 } : new int?[] { null };
             foreach (var side in sides)
             {
-                var key = BuildToggleKey(row.PartType, side, layer);
+                var key = ArenaSetupScenePolicy.BuildToggleKey(row.PartType, side, layer);
                 toggles[key] = enabled;
                 if (checkboxMap.TryGetValue(key, out var cb))
                     cb.IsChecked = enabled;
@@ -706,7 +675,7 @@ public sealed class ArenaSetupScene : BaseScene
 
     private ArenaArmourConfig BuildPlayerArmourConfig()
     {
-        var layerSelections = BuildLayerSelectionsFromToggles(_playerArmourToggles);
+        var layerSelections = ArenaSetupScenePolicy.BuildLayerSelectionsFromToggles(_playerArmourToggles);
         return new ArenaArmourConfig(
             ClothMaterialId: _playerClothMaterial,
             LeatherMaterialId: _playerLeatherMaterial,
@@ -716,44 +685,12 @@ public sealed class ArenaSetupScene : BaseScene
 
     private ArenaArmourConfig BuildMonsterArmourConfig()
     {
-        var layerSelections = BuildLayerSelectionsFromToggles(_monsterArmourToggles);
+        var layerSelections = ArenaSetupScenePolicy.BuildLayerSelectionsFromToggles(_monsterArmourToggles);
         return new ArenaArmourConfig(
             ClothMaterialId: _monsterClothMaterial,
             LeatherMaterialId: _monsterLeatherMaterial,
             MetalMaterialId: _monsterMetalMaterial,
             LayerSelections: layerSelections);
-    }
-
-    private static Dictionary<string, ArenaArmourLayerSelection> BuildLayerSelectionsFromToggles(IReadOnlyDictionary<string, bool> toggles)
-    {
-        var result = new Dictionary<string, ArenaArmourLayerSelection>(StringComparer.Ordinal);
-        foreach (var row in ArmourGridRows)
-        {
-            var sides = row.SplitSides ? new int?[] { 0, 1 } : new int?[] { null };
-            foreach (var side in sides)
-            {
-                var cloth = TryGetToggle(toggles, row.PartType, side, "Cloth");
-                var leather = TryGetToggle(toggles, row.PartType, side, "Leather");
-                var metal = TryGetToggle(toggles, row.PartType, side, "Metal");
-                if (!cloth && !leather && !metal)
-                    continue;
-
-                result[ArenaArmourConfig.BuildSelectionKey(row.PartType, side)] = new ArenaArmourLayerSelection(
-                    Cloth: cloth,
-                    Leather: leather,
-                    Metal: metal);
-            }
-        }
-        return result;
-    }
-
-    private static bool TryGetToggle(IReadOnlyDictionary<string, bool> toggles, BodyPartType bodyPart, int? side, string layer)
-    {
-        var sideToken = side.HasValue
-            ? side.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : "*";
-        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bodyPart}:{sideToken}:{layer}");
-        return toggles.TryGetValue(key, out var enabled) && enabled;
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -798,87 +735,12 @@ public sealed class ArenaSetupScene : BaseScene
         var request = new GameStartRequest(
             CharacterId: rosterId.Value,
             SessionSeed: _seed,
-            Config: BuildArenaSessionConfig(_seed, _roomSize, _monsterCount),
+            Config: ArenaSetupScenePolicy.BuildArenaSessionConfig(_seed, _roomSize, _monsterCount),
             RunMode: GameRunMode.Arena,
             MinPlanetSize: 2,
             MaxPlanetSize: 4);
 
         _onFight(request, config);
-    }
-
-    private static SessionConfig BuildArenaSessionConfig(int seed, int roomSize, int monsterCount)
-    {
-        var monsterBaseBudget = monsterCount == 0 ? 0 : 100000;
-        return new SessionConfig(
-            SegmentSizeTiles: SegmentSize.AtIndex(3),
-            Seed: seed,
-            PlayerSpeedTilesPerSecond: 5f,
-            RoomCount: 1,
-            MinRoomCount: 1,
-            MinRoomSize: roomSize,
-            MaxRoomSize: roomSize,
-            MinRoomSpacing: 10,
-            MaxRoomSpacing: 100,
-            EnableCircles: false,
-            EnableSquares: true,
-            EnableRectangles: false,
-            EnablePolygons: false,
-            MinPassageWidth: 2,
-            MaxPassageWidth: 6,
-            MinCorridorLength: 10,
-            MaxCorridorLength: 10,
-            MinCorridorWidth: 1,
-            MaxCorridorWidth: 1,
-            JunctionRoomChancePercent: 0,
-            CrossJunctionPercent: 0,
-            TJunctionPercent: 0,
-            RightTurnPercent: 0,
-            LeftTurnPercent: 0,
-            DeadEndPercent: 100,
-            MinDoorsPerCorridor: 0,
-            MaxDoorsPerCorridor: 0,
-            MinDoorsPerRoom: 1,
-            MaxDoorsPerRoom: 4,
-            MinDoorWidth: 1,
-            MaxDoorWidth: 1,
-            MinimumDoorSpacing: 3,
-            LockedDoorPercent: 15,
-            DoorSwingMode: 2,
-            MinPolygonVertices: 5,
-            MaxPolygonVertices: 12,
-            MinimumStructureSpacing: 2,
-            MaxPlacementAttempts: 20,
-            DungeonSeed: 1680518671,
-            MinLevelSpacing: 1,
-            MaxLevelSpacing: 3,
-            MinLevel: -224,
-            MaxLevel: 288,
-            MinSegments: 1,
-            MaxSegments: 729,
-            AllSegments: true,
-            RandomSegments: false,
-            MinDungeonCount: 1,
-            MaxDungeonCount: 1,
-            MinDungeonLevels: 1,
-            MaxDungeonLevels: 1,
-            StairChancePercent: 15,
-            MonsterBaseBudget: monsterBaseBudget,
-            MaxMonstersPerRoom: monsterCount,
-            MaxMonstersPerCorridor: 0,
-            MonsterMaxPerLevel: monsterCount,
-            MinLevelCount: 1,
-            MaxLevelCount: 1,
-            MinDungeonWidth: 1,
-            MaxDungeonWidth: 1,
-            MinDungeonLength: 1,
-            MaxDungeonLength: 1,
-            MinDungeonHeight: 1,
-            MaxDungeonHeight: 1,
-            MaxDungeonSegments: 1,
-            GalaxyName: "Default Galaxy",
-            SolarSystemName: "Default System",
-            CelestialBodyName: "Dungeon Planet",
-            DungeonName: "Arena");
     }
 
     private CreatureBlueprint BuildPlayerCreatureBlueprint()

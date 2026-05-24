@@ -109,17 +109,10 @@ internal sealed class FloorDropRenderer
             var localX = chunk.X - seg.SegX * segSize;
             var localY = chunk.Y - seg.SegY * segSize;
 
-            var sideMetres = Math.Cbrt(Math.Max(0.0, chunk.Volume));
-            var tileFraction = sideMetres / WorldLayoutConstants.DefinitionMetresPerWorldTile;
-            var dropSize = Math.Max(1, (int)Math.Round(tileSize * tileFraction));
-            var halfDrop = dropSize / 2;
+            var dropSize = DungeonTileDrawPolicy.ComputeResourceChunkDropPixels(tileSize, chunk.Volume);
+            var rect = DungeonTileDrawPolicy.ComputeChunkScreenRect(origin, localX, localY, tileSize, dropSize);
 
-            var screenX = origin.X + localX * tileSize - halfDrop;
-            var screenY = origin.Y + localY * tileSize - halfDrop;
-            var rect = new Rectangle((int)screenX, (int)screenY, dropSize, dropSize);
-
-            // Pick a deterministic mask variant based on chunk position
-            var maskIndex = Math.Abs(HashChunkSeed(chunk.X, chunk.Y)) % _splatMasks!.Length;
+            var maskIndex = FloorDropDrawPolicy.ResolveSplatMaskIndex(chunk.X, chunk.Y, _splatMasks!.Length);
 
             var matTex = _getMaterialTexture?.Invoke(chunk.MaterialId);
             if (matTex is not null)
@@ -139,15 +132,8 @@ internal sealed class FloorDropRenderer
         }
     }
 
-    private static int HashChunkSeed(float x, float y)
-    {
-        unchecked
-        {
-            var hx = (int)(x * 1000f);
-            var hy = (int)(y * 1000f);
-            return hx * 374761393 + hy * 668265263 + 17;
-        }
-    }
+    private static int HashChunkSeed(float x, float y) =>
+        FloorDropDrawPolicy.HashChunkSeed(x, y);
 
     /// <summary>
     /// Returns a cached Texture2D of the material texture masked by the given splatter shape.
@@ -187,8 +173,8 @@ internal sealed class FloorDropRenderer
         return tex;
     }
 
-    private const int SplatMaskSize = 48;
-    private const int SplatVariants = 8;
+    private const int SplatMaskSize = FloorDropDrawPolicy.SplatMaskSize;
+    private const int SplatVariants = FloorDropDrawPolicy.SplatVariants;
 
     /// <summary>
     /// Lazily generates procedural splatter-shaped alpha masks â€” irregular blobs
@@ -270,7 +256,7 @@ internal sealed class FloorDropRenderer
                         (int)(centerY - halfSize),
                         (int)drawSize,
                         (int)drawSize);
-                    sb.Draw(px, rect, SeveredLimbManager.GetPartColor(partType));
+                    sb.Draw(px, rect, SeveredLimbDrawPolicy.GetPartColor(partType));
                 }
             }
         }
@@ -291,7 +277,7 @@ internal sealed class FloorDropRenderer
             if (limb.Texture is not null)
                 sb.Draw(limb.Texture, rect, Color.White);
             else
-                sb.Draw(px, rect, SeveredLimbManager.GetPartColor(limb.PartType));
+                sb.Draw(px, rect, SeveredLimbDrawPolicy.GetPartColor(limb.PartType));
         }
     }
 

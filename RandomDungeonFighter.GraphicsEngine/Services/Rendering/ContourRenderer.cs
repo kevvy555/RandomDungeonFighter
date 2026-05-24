@@ -61,14 +61,12 @@ public sealed class ContourRenderer
         // Draw smoothed contours
         foreach (var contour in contours)
         {
-            if (contour.Count < 3) continue;
+            if (ContourRendererPolicy.ShouldSkipContour(contour.Count)) continue;
 
-            var smoothed = contour.Count switch
-            {
-                <= 6 => SmoothContour(contour, iterations: 1),
-                > 8 => SmoothContour(contour, iterations: 2),
-                _ => contour
-            };
+            var iterations = ContourRendererPolicy.ResolveSmoothIterations(contour.Count);
+            var smoothed = iterations > 0
+                ? ContourRendererPolicy.SmoothContour(contour, iterations)
+                : contour;
             DrawContour(spriteBatch, smoothed, origin, Color.Cyan, thickness: 2f);
         }
     }
@@ -89,7 +87,7 @@ public sealed class ContourRenderer
         // Sort contours by area to identify exterior vs interior
         // Larger contours are likely exterior boundaries, smaller ones are interior islands
         var contoursWithArea = contours
-            .Select(c => new { Contour = c, Area = MathF.Abs(SignedArea(c)) })
+            .Select(c => new { Contour = c, Area = MathF.Abs(ContourRendererPolicy.SignedArea(c)) })
             .OrderByDescending(x => x.Area)
             .ToList();
 
@@ -97,7 +95,7 @@ public sealed class ContourRenderer
 
         // The largest contour is the main exterior boundary
         var largestArea = contoursWithArea[0].Area;
-        var areaThreshold = largestArea * 0.5f; // Contours > 50% of largest are considered exterior
+        var areaThreshold = largestArea * ContourRendererPolicy.ExteriorAreaThresholdRatio;
 
         foreach (var item in contoursWithArea)
         {
@@ -105,23 +103,16 @@ public sealed class ContourRenderer
             if (contour.Count < 3) continue;
 
             // Determine if this is exterior or interior based on relative size
-            bool isThisExterior = item.Area > areaThreshold;
+            bool isThisExterior = ContourRendererPolicy.IsExteriorContour(item.Area, largestArea);
 
             // Only render contours matching the requested type
             if (isThisExterior != isExterior) continue;
 
-            var smoothed = SmoothContour(contour, iterations: 2);
-            
-            // All contours should be counter-clockwise for consistent stencil rendering
-            EnsureCounterClockwise(smoothed);
-            
-            // Offset the contour to ensure it properly covers edge tiles
-            // Exterior contours: slight outward expansion
-            // Interior contours: slight inward contraction
-            float offset = isExterior ? tileSize * 0.25f : -tileSize * 0.25f;
-            var offsetContour = OffsetContour(smoothed, offset);
-            
-            var triangles = TriangulatePolygon(offsetContour);
+            var smoothed = ContourRendererPolicy.SmoothContour(contour, iterations: 2);
+            ContourRendererPolicy.EnsureCounterClockwise(smoothed);
+            var offset = ContourRendererPolicy.ResolveStencilOffsetTiles(isThisExterior, tileSize);
+            var offsetContour = ContourRendererPolicy.OffsetContour(smoothed, offset);
+            var triangles = ContourRendererPolicy.TriangulatePolygon(offsetContour);
             if (triangles.Count == 0) continue;
 
             var vertices = new VertexPositionColor[triangles.Count];
@@ -154,7 +145,7 @@ public sealed class ContourRenderer
             for (int x = 0; x < map.Width; x++)
             {
                 int cellCase = GetCellCase(map, x, y);
-                if (cellCase == 0 || cellCase == 15) continue; // No edges
+                if (ContourRendererPolicy.IsSolidCellCase(cellCase)) continue;
 
                 var edges = GetCellEdges(cellCase);
 
@@ -167,7 +158,7 @@ public sealed class ContourRenderer
                     // Start tracing a new contour from this edge
                     // The tracing will mark both sides of edges as visited
                     var contour = TraceContour(map, x, y, edge, visitedEdges, tileSize);
-                    if (contour.Count > 2)
+                    if (ContourRendererPolicy.ShouldAddExtractedContour(contour.Count))
                         contours.Add(contour);
                 }
             }
@@ -201,15 +192,8 @@ public sealed class ContourRenderer
     /// <summary>
     /// Get the marching squares case (0-15) for a 2x2 cell.
     /// </summary>
-    private int GetCellCase(DensityMap map, int x, int y)
-    {
-        int caseIndex = 0;
-        if (map.Sample(x, y) > 0) caseIndex |= 1;           // top-left
-        if (map.Sample(x + 1, y) > 0) caseIndex |= 2;       // top-right
-        if (map.Sample(x + 1, y + 1) > 0) caseIndex |= 4;   // bottom-right
-        if (map.Sample(x, y + 1) > 0) caseIndex |= 8;       // bottom-left
-        return caseIndex;
-    }
+    private int GetCellCase(DensityMap map, int x, int y) =>
+        ContourRendererPolicy.GetCellCase(map.Sample, x, y);
 
     /// <summary>
     /// Get edge directions for a given marching squares case.
@@ -392,34 +376,6 @@ public sealed class ContourRenderer
     }
 
     /// <summary>
-    /// Smooth a contour using simple averaging.
-    /// </summary>
-    private List<Vector2> SmoothContour(List<Vector2> contour, int iterations)
-    {
-        if (contour.Count < 3) return contour;
-
-        var smoothed = new List<Vector2>(contour);
-
-        for (int iter = 0; iter < iterations; iter++)
-        {
-            var temp = new List<Vector2>();
-            for (int i = 0; i < smoothed.Count; i++)
-            {
-                var prev = smoothed[(i - 1 + smoothed.Count) % smoothed.Count];
-                var curr = smoothed[i];
-                var next = smoothed[(i + 1) % smoothed.Count];
-
-                // Simple average smoothing
-                var avg = (prev + curr + curr + next) * 0.25f;
-                temp.Add(avg);
-            }
-            smoothed = temp;
-        }
-
-        return smoothed;
-    }
-
-    /// <summary>
     /// Draw a contour as a connected line.
     /// </summary>
     private void DrawContour(SpriteBatch spriteBatch, List<Vector2> points, Vector2 origin, Color color, float thickness)
@@ -460,144 +416,4 @@ public sealed class ContourRenderer
             0);
     }
 
-    private void EnsureCounterClockwise(List<Vector2> polygon)
-    {
-        if (polygon.Count < 3) return;
-        if (SignedArea(polygon) < 0)
-            polygon.Reverse();
-    }
-
-    private float SignedArea(List<Vector2> polygon)
-    {
-        float area = 0f;
-        for (int i = 0; i < polygon.Count; i++)
-        {
-            var a = polygon[i];
-            var b = polygon[(i + 1) % polygon.Count];
-            area += (a.X * b.Y) - (b.X * a.Y);
-        }
-        return area * 0.5f;
-    }
-
-    private List<Vector2> TriangulatePolygon(List<Vector2> polygon)
-    {
-        var triangles = new List<Vector2>();
-        if (polygon.Count < 3)
-            return triangles;
-
-        var remaining = new List<int>(polygon.Count);
-        for (int i = 0; i < polygon.Count; i++)
-            remaining.Add(i);
-
-        int guard = 0;
-        while (remaining.Count > 3 && guard < 10000)
-        {
-            bool earFound = false;
-            for (int i = 0; i < remaining.Count; i++)
-            {
-                int prev = remaining[(i - 1 + remaining.Count) % remaining.Count];
-                int curr = remaining[i];
-                int next = remaining[(i + 1) % remaining.Count];
-
-                if (!IsEar(polygon, remaining, prev, curr, next))
-                    continue;
-
-                triangles.Add(polygon[prev]);
-                triangles.Add(polygon[curr]);
-                triangles.Add(polygon[next]);
-                remaining.RemoveAt(i);
-                earFound = true;
-                break;
-            }
-
-            if (!earFound)
-                break;
-
-            guard++;
-        }
-
-        if (remaining.Count == 3)
-        {
-            triangles.Add(polygon[remaining[0]]);
-            triangles.Add(polygon[remaining[1]]);
-            triangles.Add(polygon[remaining[2]]);
-        }
-
-        return triangles;
-    }
-
-    private bool IsEar(List<Vector2> polygon, List<int> remaining, int prevIdx, int currIdx, int nextIdx)
-    {
-        var a = polygon[prevIdx];
-        var b = polygon[currIdx];
-        var c = polygon[nextIdx];
-
-        if (Cross2D(b - a, c - b) <= 0)
-            return false;
-
-        for (int i = 0; i < remaining.Count; i++)
-        {
-            int idx = remaining[i];
-            if (idx == prevIdx || idx == currIdx || idx == nextIdx)
-                continue;
-
-            if (IsPointInTriangle(polygon[idx], a, b, c))
-                return false;
-        }
-
-        return true;
-    }
-
-    private float Cross2D(Vector2 a, Vector2 b) => (a.X * b.Y) - (a.Y * b.X);
-
-    private bool IsPointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
-    {
-        float d1 = Cross2D(p - a, b - a);
-        float d2 = Cross2D(p - b, c - b);
-        float d3 = Cross2D(p - c, a - c);
-
-        bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-        bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-
-        return !(hasNeg && hasPos);
-    }
-
-    /// <summary>
-    /// Offset a contour outward (positive) or inward (negative) along its normals.
-    /// </summary>
-    private List<Vector2> OffsetContour(List<Vector2> contour, float distance)
-    {
-        if (contour.Count < 3) return contour;
-
-        var offsetPoints = new List<Vector2>();
-
-        for (int i = 0; i < contour.Count; i++)
-        {
-            var prev = contour[(i - 1 + contour.Count) % contour.Count];
-            var curr = contour[i];
-            var next = contour[(i + 1) % contour.Count];
-
-            // Calculate edge normals
-            var edge1 = curr - prev;
-            var edge2 = next - curr;
-
-            // Perpendicular vectors (90° rotation, pointing outward for CCW contours)
-            var normal1 = new Vector2(-edge1.Y, edge1.X);
-            var normal2 = new Vector2(-edge2.Y, edge2.X);
-
-            // Normalize
-            if (normal1.Length() > 0.001f) normal1.Normalize();
-            if (normal2.Length() > 0.001f) normal2.Normalize();
-
-            // Average normal at this vertex
-            var avgNormal = (normal1 + normal2);
-            if (avgNormal.Length() > 0.001f) avgNormal.Normalize();
-            else avgNormal = normal1; // Fallback to edge normal
-
-            // Offset the point
-            offsetPoints.Add(curr + avgNormal * distance);
-        }
-
-        return offsetPoints;
-    }
 }

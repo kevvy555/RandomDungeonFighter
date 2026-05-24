@@ -325,15 +325,18 @@ internal sealed class DungeonInventoryController
             item.Parts.TryGetValue(item.RootPartId, out var rootPart) &&
             _definitionStore.TryGetMaterial(rootPart.MaterialId, out var matDef))
         {
-            return matDef.CategoryGroup switch
-            {
-                MaterialCategoryGroup.LightLayer => "Cloth",
-                MaterialCategoryGroup.MediumLayer => "Leather",
-                MaterialCategoryGroup.HeavyLayer => "Metal",
-                _ => "Metal"
-            };
+            return MapWearCategoryGroup(matDef.CategoryGroup);
         }
 
         return "Metal";
     }
+
+    internal static string MapWearCategoryGroup(MaterialCategoryGroup group) =>
+        group switch
+        {
+            MaterialCategoryGroup.LightLayer => "Cloth",
+            MaterialCategoryGroup.MediumLayer => "Leather",
+            MaterialCategoryGroup.HeavyLayer => "Metal",
+            _ => "Metal"
+        };
 }

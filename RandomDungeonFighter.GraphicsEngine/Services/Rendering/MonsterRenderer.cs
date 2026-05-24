@@ -288,9 +288,10 @@ public sealed class MonsterRenderer
 
             // A monster is visually moving only when it has a live path to follow
             // AND is not in Attack state (Attack = standing still to fight).
-            var isMoving = m.Behavior != AiBehavior.Attack
-                && m.CurrentPath is not null
-                && m.PathIndex < m.CurrentPath.Length;
+            var isMoving = MonsterPresentationPolicy.IsMonsterVisuallyMoving(
+                m.Behavior,
+                m.CurrentPath?.Length,
+                m.PathIndex);
 
             var monsterSpeed = isMoving ? m.SpeedTilesPerSecond * (float)m.BloodSpeedMultiplier : 0f;
             controller.SetMovementSpeed(monsterSpeed);
@@ -356,16 +357,9 @@ public sealed class MonsterRenderer
             return null;
 
         var grip = ComputeMonsterGrip(monster);
-        if (grip is not null)
-            return grip.ParticipatingHandSideIndexes;
-
-        foreach (var p in monster.BodyParts)
-        {
-            if (p.PartType == BodyPartType.Hand && !p.IsSevered)
-                return new[] { p.SideIndex };
-        }
-
-        return null;
+        return MonsterPresentationPolicy.ResolveHeldItemHandSides(
+            grip?.ParticipatingHandSideIndexes,
+            monster.BodyParts);
     }
 
     /// <summary>
@@ -379,14 +373,9 @@ public sealed class MonsterRenderer
     public void DrawMonster(SpriteBatch sb, MonsterInstance monster, Vector2 screenPos, float bodySize, bool isDebugMode = false)
     {
         // Compute weapon swing rotation from monster's swing timer (legacy path only)
-        float swingRot = 0f;
-        const float swingArcDeg = 90f;
-        if (monster.SwingTimer > 0f && monster.SwingDuration > 0f)
-        {
-            var t = 1f - (monster.SwingTimer / monster.SwingDuration);
-            var halfArc = MathHelper.ToRadians(swingArcDeg * 0.5f);
-            swingRot = MathHelper.Lerp(-halfArc, halfArc, t);
-        }
+        var swingRot = MonsterPresentationPolicy.ComputeLegacySwingRotation(
+            monster.SwingTimer,
+            monster.SwingDuration);
 
         // Per-limb renderer path (new articulated system)
         if (_limbRenderers.TryGetValue(monster.SpeciesId, out var limbRenderer)

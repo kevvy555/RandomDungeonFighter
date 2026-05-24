@@ -36,22 +36,14 @@ internal static class MissingTextureRenderer
         sb.Draw(px, new Rectangle(rect.X, rect.Y, 1, rect.Height), border);
         sb.Draw(px, new Rectangle(rect.Right - 1, rect.Y, 1, rect.Height), border);
 
-        // Measure and scale text to fit inside the box with some padding
-        if (string.IsNullOrEmpty(textureName)) return;
-
         var textSize = font.MeasureString(textureName);
-        if (textSize.X <= 0 || textSize.Y <= 0) return;
-
         var padded = new Vector2(rect.Width - 4, rect.Height - 4);
-        if (padded.X <= 0 || padded.Y <= 0) return;
+        if (MissingTextureRendererPolicy.ShouldSkipDraw(textureName, textSize, padded))
+            return;
 
-        var scale = System.Math.Min(padded.X / textSize.X, padded.Y / textSize.Y);
-        scale = System.Math.Min(scale, 1f); // Never scale up
-
+        var scale = MissingTextureRendererPolicy.ComputeTextScale(textSize, padded);
         var scaledSize = textSize * scale;
-        var textPos = new Vector2(
-            rect.X + (rect.Width - scaledSize.X) * 0.5f,
-            rect.Y + (rect.Height - scaledSize.Y) * 0.5f);
+        var textPos = MissingTextureRendererPolicy.ComputeCenteredTextPosition(rect, scaledSize);
 
         sb.DrawString(font, textureName, textPos, Color.White, 0f, Vector2.Zero,
             scale, SpriteEffects.None, 0f);

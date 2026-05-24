@@ -144,7 +144,7 @@ internal sealed class SeveredLimbManager
             ScreenX = screenX,
             ScreenY = screenY,
             Rotation = 0f,
-            RotationSpeed = (2f + (float)rng.NextDouble() * 6f) * (rng.NextDouble() < 0.5 ? -1f : 1f),
+            RotationSpeed = SeveredLimbTravelPolicy.ComputeRotationSpeed(rng.NextDouble(), rng.NextDouble()),
             Size = size,
             PartType = partType,
             Mass = mass,
@@ -176,18 +176,15 @@ internal sealed class SeveredLimbManager
             var remaining = deltaTime;
             while (remaining > 0f && !p.HasLanded)
             {
-                var dt = Math.Min(remaining, MaxDeltaTime);
+                var dt = SeveredLimbTravelPolicy.ClampDeltaTimeStep(remaining);
                 remaining -= dt;
 
                 p.TravelElapsedSec += dt;
                 p.Rotation += p.RotationSpeed * dt;
 
-                var t = p.TravelDurationSec > 0f
-                    ? Math.Clamp(p.TravelElapsedSec / p.TravelDurationSec, 0f, 1f)
-                    : 1f;
-
-                var worldX = p.WorldOriginX + (p.LandingWorldX - p.WorldOriginX) * t;
-                var worldY = p.WorldOriginY + (p.LandingWorldY - p.WorldOriginY) * t;
+                var t = SeveredLimbTravelPolicy.ComputeTravelT(p.TravelElapsedSec, p.TravelDurationSec);
+                var (worldX, worldY) = SeveredLimbTravelPolicy.InterpolateWorldPosition(
+                    p.WorldOriginX, p.WorldOriginY, p.LandingWorldX, p.LandingWorldY, t);
 
                 if (WorldToScreen is not null)
                 {
@@ -196,7 +193,7 @@ internal sealed class SeveredLimbManager
                     p.ScreenY = screen.ScreenY;
                 }
 
-                if (t >= 1f)
+                if (SeveredLimbTravelPolicy.HasReachedLanding(t))
                 {
                     p.HasLanded = true;
                     OnLanded?.Invoke(p.LandingWorldX, p.LandingWorldY,
@@ -234,7 +231,7 @@ internal sealed class SeveredLimbManager
                     (int)p.ScreenX - chunkSize / 2,
                     (int)p.ScreenY - chunkSize / 2,
                     chunkSize, chunkSize);
-                sb.Draw(_pixel, chunkRect, GetPartColor(p.PartType));
+                sb.Draw(_pixel, chunkRect, SeveredLimbDrawPolicy.GetPartColor(p.PartType));
                 continue;
             }
 
@@ -253,24 +250,10 @@ internal sealed class SeveredLimbManager
                     (int)p.ScreenX - chunkSize / 2,
                     (int)p.ScreenY - chunkSize / 2,
                     chunkSize, chunkSize);
-                sb.Draw(_pixel, chunkRect, GetPartColor(p.PartType));
+                sb.Draw(_pixel, chunkRect, SeveredLimbDrawPolicy.GetPartColor(p.PartType));
             }
         }
     }
-
-    internal static Color GetPartColor(BodyPartType partType) =>
-        partType switch
-        {
-            BodyPartType.Head => new Color(180, 140, 110),
-            BodyPartType.Torso => new Color(160, 80, 80),
-            BodyPartType.UpperArm or BodyPartType.LowerArm => new Color(140, 100, 80),
-            BodyPartType.Hand or BodyPartType.Finger => new Color(170, 130, 100),
-            BodyPartType.UpperLeg or BodyPartType.LowerLeg => new Color(130, 90, 70),
-            BodyPartType.Foot or BodyPartType.Toe => new Color(150, 110, 90),
-            BodyPartType.Ear or BodyPartType.Nose => new Color(190, 140, 120),
-            BodyPartType.Eye => new Color(200, 200, 180),
-            _ => new Color(140, 60, 60)
-        };
 
     [Obsolete("Use SeveredLimbDisplaySize.ComputeDrawPixels for floor and flight sizing.")]
     internal static float PartTypeToSize(BodyPartType partType) =>

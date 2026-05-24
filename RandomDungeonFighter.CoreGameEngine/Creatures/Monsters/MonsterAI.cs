@@ -33,12 +33,6 @@ public static class MonsterAI
     /// <summary>Stamina cost per attack swing.</summary>
     private const float AttackStaminaCost = 10f;
 
-    /// <summary>Stamina ratio (0-1) below which the monster enters CombatRecovery (10% of max = Spent zone threshold).</summary>
-    private const float StaminaLowRatio = 0.10f;
-
-    /// <summary>Stamina ratio (0-1) needed to re-engage after CombatRecovery (60% of max = Fresh zone threshold).</summary>
-    private const float StaminaRecoveryRatio = 0.60f;
-
     /// <summary>Distance in tiles the monster tries to retreat during CombatRecovery.</summary>
     private const float CombatRetreatDistance = 5f;
 
@@ -78,7 +72,7 @@ public static class MonsterAI
         var canSeePlayer = false;
         if (monster.DepthLevel == playerDepthLevel)
         {
-            canSeePlayer = CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
+            canSeePlayer = MonsterAIDecisionPolicy.CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                 geometry, absZ, isCorpseBlocking, doors);
         }
 
@@ -111,8 +105,8 @@ public static class MonsterAI
                 if (monster.WasRecentlyHit)
                 {
                     monster.WasRecentlyHit = false;
-                    FaceToward(monster, playerX, playerY);
-                    if (CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
+                    MonsterAIDecisionPolicy.FaceToward(monster, playerX, playerY);
+                    if (MonsterAIDecisionPolicy.CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                             geometry, absZ, isCorpseBlocking, doors))
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     else
@@ -163,8 +157,8 @@ public static class MonsterAI
                 {
                     monster.WasRecentlyHit = false;
                     monster.CurrentPath = null;
-                    FaceToward(monster, playerX, playerY);
-                    if (CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
+                    MonsterAIDecisionPolicy.FaceToward(monster, playerX, playerY);
+                    if (MonsterAIDecisionPolicy.CanSee(monster, playerX, playerY, effectiveVisionRange, monster.VisionArcDegrees,
                             geometry, absZ, isCorpseBlocking, doors))
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     else
@@ -222,9 +216,7 @@ public static class MonsterAI
                     monster.StateTimer = ChaseTimeout; // Reset chase timer while we can see
 
                     // Check if in attack range — transition to Attack
-                    var adx = playerX - monster.X;
-                    var ady = playerY - monster.Y;
-                    if (adx * adx + ady * ady <= monster.AttackRange * monster.AttackRange)
+                    if (MonsterAIDecisionPolicy.IsWithinAttackRange(monster.X, monster.Y, playerX, playerY, monster.AttackRange))
                     {
                         monster.Behavior = AiBehavior.Attack;
                         // Stop moving when entering combat — prevents jitter from
@@ -246,7 +238,7 @@ public static class MonsterAI
                 }
 
                 // Stamina low — retreat to recover
-                if (monster.StaminaCurrent < monster.StaminaMax * StaminaLowRatio)
+                if (MonsterAIDecisionPolicy.ShouldRetreatForStamina(monster.StaminaCurrent, monster.StaminaMax))
                 {
                     monster.Behavior = AiBehavior.CombatRecovery;
                     monster.CurrentPath = null;
@@ -266,9 +258,7 @@ public static class MonsterAI
                     monster.LastKnownTargetPos = (playerX, playerY);
 
                     // Move back to Chase if player moved out of range
-                    var atkDx = playerX - monster.X;
-                    var atkDy = playerY - monster.Y;
-                    if (atkDx * atkDx + atkDy * atkDy > monster.AttackRange * monster.AttackRange)
+                    if (!MonsterAIDecisionPolicy.IsWithinAttackRange(monster.X, monster.Y, playerX, playerY, monster.AttackRange))
                     {
                         monster.Behavior = AiBehavior.Chase;
                         monster.StateTimer = ChaseTimeout;
@@ -276,7 +266,7 @@ public static class MonsterAI
                     }
 
                     // Stamina low — retreat to recover
-                    if (monster.StaminaCurrent < monster.StaminaMax * StaminaLowRatio)
+                    if (MonsterAIDecisionPolicy.ShouldRetreatForStamina(monster.StaminaCurrent, monster.StaminaMax))
                     {
                         monster.Behavior = AiBehavior.CombatRecovery;
                         monster.CurrentPath = null;
@@ -299,7 +289,7 @@ public static class MonsterAI
                     }
                 }
                 // Stamina recovered enough to re-engage?
-                else if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
+                else if (MonsterAIDecisionPolicy.HasRecoveredStamina(monster.StaminaCurrent, monster.StaminaMax))
                 {
                     if (canSeePlayer)
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
@@ -320,7 +310,7 @@ public static class MonsterAI
                 if (canSeePlayer)
                 {
                     // Re-acquired target
-                    if (monster.StaminaCurrent >= monster.StaminaMax * StaminaRecoveryRatio)
+                    if (MonsterAIDecisionPolicy.HasRecoveredStamina(monster.StaminaCurrent, monster.StaminaMax))
                     {
                         TransitionToChase(monster, playerX, playerY, ref repathTimer);
                     }
@@ -561,7 +551,7 @@ public static class MonsterAI
             if (faceDx * faceDx + faceDy * faceDy > 0.01f)
             {
                 var targetAngle = MathF.Atan2(faceDx, -faceDy);
-                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                monster.FacingAngle = MonsterAIDecisionPolicy.LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * 2f * deltaTime);
             }
         }
@@ -579,7 +569,7 @@ public static class MonsterAI
             else
             {
                 var targetAngle = MathF.Atan2(dx, -dy);
-                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                monster.FacingAngle = MonsterAIDecisionPolicy.LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
                 var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier
@@ -617,7 +607,7 @@ public static class MonsterAI
             if (distSq > WaypointReachedSq)
             {
                 var targetAngle = MathF.Atan2(dx, -dy);
-                monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                monster.FacingAngle = MonsterAIDecisionPolicy.LerpAngle(monster.FacingAngle, targetAngle,
                     TurnSpeedRadiansPerSec * deltaTime);
 
                 var speed = monster.SpeedTilesPerSecond * (float)monster.BloodSpeedMultiplier
@@ -678,26 +668,26 @@ public static class MonsterAI
                 var blocked = false;
                 if (allMonsters is not null)
                 {
-                    blocked = IsAllyBlocking(monster, playerX, playerY, allMonsters);
+                    blocked = MonsterAIDecisionPolicy.IsAllyBlocking(monster, playerX, playerY, allMonsters);
                 }
 
                 // Door blocking check: closed doors block melee attacks (spec 7.1)
                 if (!blocked && doors is not null)
                 {
-                    blocked = IsDoorBlockingAttack(monster.X, monster.Y, playerX, playerY, doors, absZ);
+                    blocked = MonsterAIDecisionPolicy.IsDoorBlockingAttack(monster.X, monster.Y, playerX, playerY, doors, absZ);
                 }
 
                 // Terrain / door LOS (same semantics as player swings) when geometry is available
                 if (!blocked && meleeLosGeometry is not null)
                 {
-                    blocked = IsLosBlocked(monster.X, monster.Y, playerX, playerY, meleeLosGeometry, absZ,
+                    blocked = MonsterAIDecisionPolicy.IsLosBlocked(monster.X, monster.Y, playerX, playerY, meleeLosGeometry, absZ,
                         isExtraBlocked: null, doors);
                 }
 
                 if (!blocked)
                 {
                     var targetAngle = MathF.Atan2(aDx, -aDy);
-                    monster.FacingAngle = LerpAngle(monster.FacingAngle, targetAngle,
+                    monster.FacingAngle = MonsterAIDecisionPolicy.LerpAngle(monster.FacingAngle, targetAngle,
                         TurnSpeedRadiansPerSec * 2f * deltaTime);
                     monster.StaminaCurrent -= AttackStaminaCost;
 
@@ -719,18 +709,6 @@ public static class MonsterAI
     }
 
     // ── State transition helpers ─────────────────────────────────────
-
-    /// <summary>
-    /// Instantly faces the monster toward a target position.
-    /// Used when reacting to being attacked from behind.
-    /// </summary>
-    private static void FaceToward(MonsterInstance monster, float targetX, float targetY)
-    {
-        var dx = targetX - monster.X;
-        var dy = targetY - monster.Y;
-        if (dx * dx + dy * dy > 0.01f)
-            monster.FacingAngle = MathF.Atan2(dx, -dy);
-    }
 
     private static void TransitionToChase(MonsterInstance monster, float playerX, float playerY, ref float repathTimer)
     {
@@ -756,216 +734,21 @@ public static class MonsterAI
         repathTimer = 0;
     }
 
-    // ── Ally blocking (spec 2.15.3) ─────────────────────────────────
+    // ── Vision / LOS (forwards to <see cref="MonsterAIDecisionPolicy"/>) ──
 
-    /// <summary>
-    /// Checks if any ally monster is between this monster and the player,
-    /// blocking the attack (spec 2.15.3).
-    /// </summary>
-    private static bool IsAllyBlocking(MonsterInstance attacker, float playerX, float playerY,
-        IReadOnlyList<MonsterInstance> allMonsters)
-    {
-        var dx = playerX - attacker.X;
-        var dy = playerY - attacker.Y;
-        var distToPlayer = MathF.Sqrt(dx * dx + dy * dy);
-        if (distToPlayer < 0.01f) return false;
-
-        var dirX = dx / distToPlayer;
-        var dirY = dy / distToPlayer;
-
-        for (var i = 0; i < allMonsters.Count; i++)
-        {
-            var other = allMonsters[i];
-            if (ReferenceEquals(other, attacker)) continue;
-            if (other.State != MonsterState.Alive) continue;
-            if (other.DepthLevel != attacker.DepthLevel) continue;
-            if (other.DungeonIndex != attacker.DungeonIndex) continue;
-
-            // Project the other monster onto the line from attacker to player
-            var ox = other.X - attacker.X;
-            var oy = other.Y - attacker.Y;
-            var proj = ox * dirX + oy * dirY;
-
-            // Must be between attacker and player
-            if (proj < 0.3f || proj > distToPlayer - 0.3f) continue;
-
-            // Check perpendicular distance
-            var perpX = ox - proj * dirX;
-            var perpY = oy - proj * dirY;
-            if (perpX * perpX + perpY * perpY < 0.64f) // Within 0.8 tiles of the line
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Bresenham door-only LOS check for melee attacks. Returns true if any closed
-    /// door tile lies on the line between attacker and target, blocking the attack.
-    /// Does not require VoxelGeometryState — only checks doors.
-    /// Uses strict diagonal blocking to prevent attacks through door corners.
-    /// </summary>
-    private static bool IsDoorBlockingAttack(float fromX, float fromY, float toX, float toY,
-        DoorManager doors, long absZ)
-    {
-        var x0 = (int)MathF.Round(fromX);
-        var y0 = (int)MathF.Round(fromY);
-        var x1 = (int)MathF.Round(toX);
-        var y1 = (int)MathF.Round(toY);
-
-        var sdx = Math.Abs(x1 - x0);
-        var sdy = Math.Abs(y1 - y0);
-        var sx = x0 < x1 ? 1 : -1;
-        var sy = y0 < y1 ? 1 : -1;
-        var err = sdx - sdy;
-
-        while (true)
-        {
-            if (x0 == x1 && y0 == y1) break;
-
-            var e2 = err * 2;
-            var stepX = e2 > -sdy;
-            var stepY = e2 < sdx;
-
-            // Diagonal step: check both orthogonal neighbours
-            if (stepX && stepY)
-            {
-                if (doors.IsDoorBlockingLos(x0 + sx, y0, absZ) ||
-                    doors.IsDoorBlockingLos(x0, y0 + sy, absZ))
-                    return true;
-            }
-
-            if (stepX) { err -= sdy; x0 += sx; }
-            if (stepY) { err += sdx; y0 += sy; }
-
-            if (x0 == x1 && y0 == y1) break;
-
-            if (doors.IsDoorBlockingLos(x0, y0, absZ))
-                return true;
-        }
-
-        return false;
-    }
-
-    // ── Vision / LOS ────────────────────────────────────────────────
-
-    /// <summary>
-    /// Checks if the monster can see the given world position, using distance,
-    /// forward-arc cone check, and line-of-sight wall occlusion via the voxel geometry.
-    /// </summary>
+    /// <inheritdoc cref="MonsterAIDecisionPolicy.CanSee"/>
     public static bool CanSee(MonsterInstance monster, float targetX, float targetY, float range, float arcDegrees,
         VoxelGeometryState geometry, long absZ,
         Func<int, int, bool>? isExtraBlocked = null,
-        DoorManager? doors = null)
-    {
-        var dx = targetX - monster.X;
-        var dy = targetY - monster.Y;
-        var distSq = dx * dx + dy * dy;
+        DoorManager? doors = null) =>
+        MonsterAIDecisionPolicy.CanSee(monster, targetX, targetY, range, arcDegrees, geometry, absZ, isExtraBlocked, doors);
 
-        if (distSq > range * range)
-            return false;
-
-        // Cone check
-        var angleToTarget = MathF.Atan2(dx, -dy);
-        var angleDiff = MathF.Abs(NormalizeAngle(angleToTarget - monster.FacingAngle));
-        var halfArc = arcDegrees * 0.5f * (MathF.PI / 180f);
-
-        if (angleDiff > halfArc)
-            return false;
-
-        // Wall occlusion — Bresenham line (with optional corpse stack blocking)
-        return !IsLosBlocked(monster.X, monster.Y, targetX, targetY, geometry, absZ, isExtraBlocked, doors);
-    }
-
-    /// <summary>
-    /// Bresenham LOS check. Returns true if any solid tile (wall), blocking corpse stack, or closed door blocks the line.
-    /// Uses strict diagonal blocking: when the line steps diagonally, BOTH adjacent
-    /// orthogonal tiles must be passable; if either is blocked the line cannot squeeze
-    /// through the corner. This prevents LOS leaking through wall/door corners.
-    /// </summary>
+    /// <inheritdoc cref="MonsterAIDecisionPolicy.IsLosBlocked"/>
     public static bool IsLosBlocked(float fromX, float fromY, float toX, float toY,
         VoxelGeometryState geometry, long absZ,
         Func<int, int, bool>? isExtraBlocked = null,
-        DoorManager? doors = null)
-    {
-        var x0 = (int)MathF.Round(fromX);
-        var y0 = (int)MathF.Round(fromY);
-        var x1 = (int)MathF.Round(toX);
-        var y1 = (int)MathF.Round(toY);
-
-        var sdx = Math.Abs(x1 - x0);
-        var sdy = Math.Abs(y1 - y0);
-        var sx = x0 < x1 ? 1 : -1;
-        var sy = y0 < y1 ? 1 : -1;
-        var err = sdx - sdy;
-
-        while (true)
-        {
-            if (x0 == x1 && y0 == y1)
-                break;
-
-            var e2 = err * 2;
-            var stepX = e2 > -sdy;
-            var stepY = e2 < sdx;
-
-            // Diagonal step: check both orthogonal neighbours to prevent
-            // LOS leaking through corners where wall meets wall or door.
-            if (stepX && stepY)
-            {
-                // Check tile (x0+sx, y0) and tile (x0, y0+sy)
-                if (IsTileBlocking(x0 + sx, y0, geometry, absZ, isExtraBlocked, doors) ||
-                    IsTileBlocking(x0, y0 + sy, geometry, absZ, isExtraBlocked, doors))
-                    return true;
-            }
-
-            if (stepX) { err -= sdy; x0 += sx; }
-            if (stepY) { err += sdx; y0 += sy; }
-
-            if (x0 == x1 && y0 == y1)
-                break;
-
-            if (IsTileBlocking(x0, y0, geometry, absZ, isExtraBlocked, doors))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Returns true if a single tile blocks line of sight (wall, corpse stack, or closed door).
-    /// </summary>
-    private static bool IsTileBlocking(int x, int y,
-        VoxelGeometryState geometry, long absZ,
-        Func<int, int, bool>? isExtraBlocked,
-        DoorManager? doors)
-    {
-        if (!geometry.IsDug(x, y, absZ))
-            return true;
-        if (isExtraBlocked is not null && isExtraBlocked(x, y))
-            return true;
-        if (doors is not null && doors.IsDoorBlockingLos(x, y, absZ))
-            return true;
-        return false;
-    }
-
-    private static float NormalizeAngle(float angle)
-    {
-        while (angle > MathF.PI) angle -= MathF.PI * 2;
-        while (angle < -MathF.PI) angle += MathF.PI * 2;
-        return angle;
-    }
-
-    /// <summary>
-    /// Smoothly interpolates the current angle toward a target using shortest-arc rotation.
-    /// Returns the new angle, clamped so it never overshoots the target.
-    /// </summary>
-    private static float LerpAngle(float current, float target, float maxDeltaRadians)
-    {
-        var diff = NormalizeAngle(target - current);
-        if (MathF.Abs(diff) <= maxDeltaRadians)
-            return target;
-        return NormalizeAngle(current + MathF.Sign(diff) * maxDeltaRadians);
-    }
+        DoorManager? doors = null) =>
+        MonsterAIDecisionPolicy.IsLosBlocked(fromX, fromY, toX, toY, geometry, absZ, isExtraBlocked, doors);
 
     /// <summary>
     /// Applies a movement step to a monster with optional weapon-wall OBB collision.

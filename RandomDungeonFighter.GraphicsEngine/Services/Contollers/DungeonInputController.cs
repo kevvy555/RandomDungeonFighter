@@ -32,6 +32,9 @@ internal sealed class DungeonInputController
     internal const float ZoomStep = 4f;
     internal const float DebugCameraSpeed = 15f;
 
+    internal static float ClampTileSizeAfterScroll(float currentTileSize, int scrollDelta) =>
+        Math.Clamp(currentTileSize + MathF.Sign(scrollDelta) * ZoomStep, MinTileSize, MaxTileSize);
+
     // ── Dependencies ─────────────────────────────────────────────────────────
     private readonly IInputActionSource _input;
     private readonly DungeonHudController _hud;
@@ -249,7 +252,7 @@ internal sealed class DungeonInputController
     internal void ProcessCameraAndZoom(int scrollDelta, bool popupOpen, bool blockScrollZoomForGameView)
     {
         if (!popupOpen && scrollDelta != 0 && !blockScrollZoomForGameView)
-            _rendering.TileSize = Math.Clamp(_rendering.TileSize + (MathF.Sign(scrollDelta) * ZoomStep), MinTileSize, MaxTileSize);
+            _rendering.TileSize = ClampTileSizeAfterScroll(_rendering.TileSize, scrollDelta);
     }
 
     // ── Z movement / stair transitions ───────────────────────────────────────

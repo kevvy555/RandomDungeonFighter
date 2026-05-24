@@ -38,7 +38,7 @@ public sealed class ItemPartDrawer
             return;
         }
 
-        var fallbackColor = GetCategoryFallbackColor(partDef.Category);
+        var fallbackColor = ItemPartDrawerPolicy.GetCategoryFallbackColor(partDef.Category);
         DrawRotatedRect(batcher, center, widthPx, heightPx, rotationDeg, fallbackColor);
 
         var patternColor = Color.White * 0.3f;
@@ -56,15 +56,6 @@ public sealed class ItemPartDrawer
                 break;
         }
     }
-
-    private static Color GetCategoryFallbackColor(PartCategory category) =>
-        category switch
-        {
-            PartCategory.Structural => new Color(100, 120, 180),
-            PartCategory.Finishing => new Color(180, 100, 100),
-            PartCategory.Augment => new Color(100, 180, 120),
-            _ => Color.Gray
-        };
 
     private void DrawRotatedRect(Batcher batcher, Vector2 center, float w, float h, float rotationDeg, Color col)
     {

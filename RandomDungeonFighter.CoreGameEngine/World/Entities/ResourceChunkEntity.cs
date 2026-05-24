@@ -63,6 +63,12 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
         DensityResolver = densityResolver;
     }
 
+    /// <summary>
+    /// Restores mass calculation after persistence reload (DTOs do not store the resolver delegate).
+    /// </summary>
+    public void AttachDensityResolver(Func<DefinitionId, double> densityResolver)
+        => DensityResolver = densityResolver;
+
     // -- IDamageable --
     EntityId IDamageable.DamageableId => Id;
     double IDamageable.SurfaceHardness => ChunkSurfaceHardness;

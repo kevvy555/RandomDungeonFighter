@@ -103,6 +103,12 @@ public sealed class GameSession
     public ControllerSnapshot? LastControllerSnapshot { get; set; }
 
     /// <summary>
+    /// Set when the session was reconstructed from a save that included persisted controller state.
+    /// Cleared after the gameplay scene finishes resume bootstrap.
+    /// </summary>
+    public bool ResumedFromSave { get; set; }
+
+    /// <summary>
     /// Returns the <see cref="CelestialBodyState"/> for a given sphere region, or null if not tracked.
     /// </summary>
     public CelestialBodyState? GetDigState(Guid regionId)

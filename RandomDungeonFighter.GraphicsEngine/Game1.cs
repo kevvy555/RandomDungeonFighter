@@ -96,6 +96,10 @@ namespace RandomDungeonFighter.GraphicsEngine
         private int _windowedHeight = 1000;
         private KeyboardState _previousKeyboardState;
 
+        /// <summary>When true, crafting hub Back returns to the active dungeon instead of the main menu.</summary>
+        private bool _craftingReturnToGameplay;
+        private CoreGameEngine.Items.Common.EntityId _craftingReturnCharacterId;
+
         public Game1() : base(
             width: 1920,
             height: 1000,
@@ -132,11 +136,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                 _definitionsStorage = new GameDefinitionsStorage(GameDefinitionsStorage.GetDefaultPath());
                 _definitionsDocument = _definitionsStorage.Load();
                 var seedDoc = GameDataSeeder.CreateSeedDocument();
-                if (_definitionsDocument.Materials.Count == 0
-                    || !_definitionsDocument.Materials.Exists(m => m.MapColor != 0)
-                    || _definitionsDocument.Recipes.Count < seedDoc.Recipes.Count
-                    || _definitionsDocument.Materials.Count < seedDoc.Materials.Count
-                    || !_definitionsDocument.Materials.Exists(m => m.Category == MaterialCategory.RefinedMetal))
+                if (GameBootstrapPolicy.ShouldReseedDefinitions(_definitionsDocument, seedDoc))
                 {
                     _definitionsDocument = seedDoc;
                     _definitionsStorage.Save(_definitionsDocument);
@@ -202,7 +202,9 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void GoToMainMenu()
         {
-            var hasSaveGame = _desktopStorage.SplitSaveGameExists() || _desktopStorage.SaveGameExists();
+            var hasSaveGame = GameBootstrapPolicy.HasContinueSave(
+                _desktopStorage.SplitSaveGameExists(),
+                _desktopStorage.SaveGameExists());
             Scene = new MainMenuScene(
                 hasSaveGame: hasSaveGame,
                 continueGame: OnContinueGame,
@@ -237,7 +239,7 @@ namespace RandomDungeonFighter.GraphicsEngine
 
                 var all = await _characterService.GetAllAsync().ConfigureAwait(true);
                 var found = all.FirstOrDefault(c => c.Id == request.CharacterId);
-                if (found is null)
+                if (GameBootstrapPolicy.ShouldAbortArenaFightToSetup(found is not null))
                 {
                     System.Diagnostics.Debug.WriteLine($"GoToArenaFight: roster character {request.CharacterId} not found");
                     GoToArenaSetup();
@@ -370,15 +372,14 @@ namespace RandomDungeonFighter.GraphicsEngine
                 SaveGameSettingsAsync();
             }
 
-            if (_isFullscreenBorderless) return;
+            if (GameBootstrapPolicy.ShouldSkipWindowedResizeWhenFullscreen(_isFullscreenBorderless)) return;
 
             try
             {
                 Screen.SetSize(width, height);
                 var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
-                Window.Position = new Point(
-                    (displayMode.Width - width) / 2,
-                    (displayMode.Height - height) / 2);
+                Window.Position = GameBootstrapPolicy.ComputeCenteredWindowPosition(
+                    displayMode.Width, displayMode.Height, width, height);
             }
             catch (Exception ex)
             {
@@ -395,30 +396,49 @@ namespace RandomDungeonFighter.GraphicsEngine
                 EntityId characterId;
 
                 var splitSave = await _desktopStorage.TryLoadValidSplitSaveAsync();
-                if (splitSave is not null)
+                if (splitSave is null && _desktopStorage.SplitSaveFilesExist())
                 {
-                    var (sessionDoc, worldDoc) = splitSave.Value;
-                    session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
-                    GameSessionStore.Current = session;
-                    characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
-
-                    _saveService.RestoreGameTime(sessionDoc);
+                    splitSave = await _desktopStorage.TryLoadSplitSavePairAsync();
+                    if (splitSave is not null)
+                        System.Diagnostics.Debug.WriteLine("Continue: loaded split save pair without valid manifest.");
                 }
-                else
+
+                var saveDoc = splitSave is null && !_desktopStorage.SplitSaveFilesExist()
+                    ? await _desktopStorage.LoadSaveGameAsync()
+                    : null;
+
+                var continueOutcome = GameBootstrapPolicy.ResolveContinueLoad(
+                    splitSaveLoaded: splitSave is not null,
+                    splitSaveFilesExist: _desktopStorage.SplitSaveFilesExist(),
+                    legacySaveLoaded: saveDoc is not null);
+
+                switch (continueOutcome)
                 {
-                    // Legacy: single-file load
-                    var saveDoc = await _desktopStorage.LoadSaveGameAsync();
-                    if (saveDoc is null)
+                    case GameBootstrapPolicy.ContinueLoadOutcome.SuccessFromSplit:
                     {
+                        var (sessionDoc, worldDoc) = splitSave!.Value;
+                        session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocuments(sessionDoc, worldDoc, _definitionStore);
+                        GameSessionStore.Current = session;
+                        characterId = new CoreGameEngine.Items.Common.EntityId(sessionDoc.CharacterId);
+                        _saveService.RestoreGameTime(sessionDoc);
+                        break;
+                    }
+                    case GameBootstrapPolicy.ContinueLoadOutcome.SuccessFromLegacy:
+                    {
+                        session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocument(saveDoc!, _definitionStore);
+                        GameSessionStore.Current = session;
+                        characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc!.CharacterId);
+                        _saveService.RestoreGameTime(saveDoc!);
+                        break;
+                    }
+                    case GameBootstrapPolicy.ContinueLoadOutcome.NoLegacySaveFound:
                         System.Diagnostics.Debug.WriteLine("No save game found.");
                         return;
-                    }
-
-                    session = CoreGameEngine.Gameplay.Persistence.SaveGameSerializer.FromDocument(saveDoc, _definitionStore);
-                    GameSessionStore.Current = session;
-                    characterId = new CoreGameEngine.Items.Common.EntityId(saveDoc.CharacterId);
-
-                    _saveService.RestoreGameTime(saveDoc);
+                    case GameBootstrapPolicy.ContinueLoadOutcome.SplitFilesPresentButUnloadable:
+                        System.Diagnostics.Debug.WriteLine("Split save files exist but could not be loaded.");
+                        return;
+                    default:
+                        return;
                 }
 
                 // Ensure items are loaded and character is resolved
@@ -452,8 +472,8 @@ namespace RandomDungeonFighter.GraphicsEngine
         {
             System.Diagnostics.Debug.WriteLine("Single Player clicked - opening dungeon generation");
 
-            var currentCharacter = _characterService.GetCurrentCharacter();
-            var characterId = currentCharacter?.Id ?? CoreGameEngine.Items.Common.EntityId.New();
+            var characterId = GameBootstrapPolicy.ResolveSinglePlayerCharacterId(
+                _characterService.GetCurrentCharacter()?.Id);
 
             GoToDungeonGeneration(characterId);
         }
@@ -497,8 +517,32 @@ namespace RandomDungeonFighter.GraphicsEngine
                 gameTimeService: _gameTimeService);
         }
 
+        private void NavigateBackFromCraftingHub()
+        {
+            if (_craftingReturnToGameplay && GameSessionStore.Current is not null)
+            {
+                ReturnToDungeonGame(_craftingReturnCharacterId);
+                return;
+            }
+
+            if (_craftingReturnToGameplay)
+                System.Diagnostics.Debug.WriteLine("Crafting back: no active session; cannot return to dungeon.");
+
+            _craftingReturnToGameplay = false;
+            GoToMainMenu();
+        }
+
         private void ReturnToDungeonGame(CoreGameEngine.Items.Common.EntityId characterId)
         {
+            _craftingReturnToGameplay = false;
+
+            if (GameSessionStore.Current is null)
+            {
+                System.Diagnostics.Debug.WriteLine("ReturnToDungeonGame: no active session.");
+                GoToMainMenu();
+                return;
+            }
+
             Scene = new DungeonGameScene(
                 characterService: _characterService,
                 multiplayer: _multiplayer,
@@ -618,6 +662,9 @@ namespace RandomDungeonFighter.GraphicsEngine
         private void GoToCraftingFromGame(CoreGameEngine.Items.Common.EntityId characterId)
         {
             System.Diagnostics.Debug.WriteLine("Opening Crafting Hub from gameplay");
+            _craftingReturnToGameplay = true;
+            _craftingReturnCharacterId = characterId;
+
             // All sub-scene "Back" buttons must return to this hub (which itself goes back to the dungeon),
             // not the main-menu-targeted GoToCraftingHub().
             void BackToThisHub() => GoToCraftingFromGame(characterId);
@@ -674,7 +721,7 @@ namespace RandomDungeonFighter.GraphicsEngine
                     System.Diagnostics.Debug.WriteLine("Forge clicked (from game)");
                     Scene = new ForgeScene(onBack: BackToThisHub);
                 },
-                onBack: () => ReturnToDungeonGame(characterId));
+                onBack: NavigateBackFromCraftingHub);
         }
 
         private void OnOpenSettings()
@@ -739,13 +786,14 @@ namespace RandomDungeonFighter.GraphicsEngine
 
         private void GoToCraftingHub()
         {
+            _craftingReturnToGameplay = false;
             Scene = new CraftingHubScene(
                 onCreateNewItem: OnCreateNewItem,
                 onBrowseTemplates: OnBrowseTemplates,
                 onManageMaterials: OnManageMaterials,
                 onBuildParts: OnBuildParts,
                 onForge: OnForge,
-                onBack: GoToMainMenu
+                onBack: NavigateBackFromCraftingHub
             );
         }
 
@@ -825,7 +873,10 @@ namespace RandomDungeonFighter.GraphicsEngine
                 System.Diagnostics.Debug.WriteLine("No current character set - item stored but not assigned");
             }
 
-            GoToCraftingHub();
+            if (_craftingReturnToGameplay)
+                GoToCraftingFromGame(_craftingReturnCharacterId);
+            else
+                GoToCraftingHub();
         }
 
         private void OnBrowseTemplates()

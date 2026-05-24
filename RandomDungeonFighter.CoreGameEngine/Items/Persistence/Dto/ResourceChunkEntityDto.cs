@@ -22,5 +22,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public string MaterialId { get; set; } = string.Empty;
         public double Purity { get; set; }
         public double Yield { get; set; }
+
+        /// <summary>False when picked up or destroyed. Defaults to true for legacy saves.</summary>
+        public bool IsActive { get; set; } = true;
     }
 }

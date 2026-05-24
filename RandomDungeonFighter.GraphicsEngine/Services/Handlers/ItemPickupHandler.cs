@@ -318,7 +318,14 @@ internal sealed class ItemPickupHandler
         return true;
     }
 
-    private bool ApplyPickupAttempt(WorldPickupAttempt attempt, PickupClickTargetKind kind)
+    private bool ApplyPickupAttempt(WorldPickupAttempt attempt, PickupClickTargetKind kind) =>
+        EvaluatePickupAttemptResult(attempt, kind, SpawnMsg, SpawnMsgOffset);
+
+    internal static bool EvaluatePickupAttemptResult(
+        WorldPickupAttempt attempt,
+        PickupClickTargetKind kind,
+        Action<string>? showMessage = null,
+        Action<string, int>? showMessageOffset = null)
     {
         if (!attempt.Handled)
             return false;
@@ -330,11 +337,11 @@ internal sealed class ItemPickupHandler
             {
                 var lines = attempt.Message.Split('\n');
                 for (var i = 0; i < lines.Length; i++)
-                    SpawnMsgOffset(lines[i], i);
+                    showMessageOffset?.Invoke(lines[i], i);
             }
             else
             {
-                SpawnMsg(attempt.Message);
+                showMessage?.Invoke(attempt.Message);
             }
         }
 

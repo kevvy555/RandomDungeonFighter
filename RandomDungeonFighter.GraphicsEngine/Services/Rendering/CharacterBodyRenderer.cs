@@ -355,26 +355,9 @@ public sealed class CharacterBodyRenderer
     /// <summary>
     /// Advances the walk cycle animation. Call once per frame from Update().
     /// </summary>
-    public void Update(float deltaTime, bool isMoving)
-    {
-        if (isMoving)
-        {
-            _walkCycleT += WalkCycleSpeed * deltaTime;
-            // Keep in [0, 2π) to avoid float drift
-            if (_walkCycleT > MathHelper.TwoPi)
-                _walkCycleT -= MathHelper.TwoPi;
-        }
-        else
-        {
-            // Smoothly return to rest pose
-            if (_walkCycleT != 0f)
-            {
-                _walkCycleT += WalkCycleSpeed * deltaTime;
-                if (_walkCycleT > MathHelper.TwoPi)
-                    _walkCycleT = 0f;
-            }
-        }
-    }
+    public void Update(float deltaTime, bool isMoving) =>
+        _walkCycleT = CharacterWalkCyclePolicy.AdvanceWalkCyclePhase(
+            _walkCycleT, deltaTime, isMoving, WalkCycleSpeed);
 
     /// <summary>
     /// Draws the full character at the given screen position.
@@ -407,22 +390,12 @@ public sealed class CharacterBodyRenderer
         {
             // Fallback: draw an orange rectangle like the old code
             if (fallbackPixel is not null)
-            {
-                var rect = new Rectangle(
-                    (int)(centre.X - bodySize * 0.5f),
-                    (int)(centre.Y - bodySize * 0.5f),
-                    (int)bodySize, (int)bodySize);
-                sb.Draw(fallbackPixel, rect, Color.Orange);
-            }
+                sb.Draw(fallbackPixel, CharacterWalkCyclePolicy.ComputeFallbackBodyRect(centre, bodySize), Color.Orange);
             return;
         }
 
         // Jump scale: sprite grows to 1.3× at apex (progress=0.5) then shrinks back
-        if (jumpProgress > 0f && jumpProgress < 1f)
-        {
-            var jumpScale = 1f + 0.3f * MathF.Sin(MathF.PI * jumpProgress);
-            bodySize *= jumpScale;
-        }
+        bodySize *= CharacterWalkCyclePolicy.ComputeJumpBodyScale(jumpProgress);
 
         // facingAngle is already in radians (0 = up, clockwise)
         var facingRot = facingAngle;

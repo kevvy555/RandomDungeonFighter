@@ -43,4 +43,81 @@ public sealed class DoorManagerTest
 
         Assert.That(manager.IsDirty, Is.False);
     }
+
+    [Test]
+    public void OpenDoor_and_CloseDoor_update_state_and_angle()
+    {
+        var manager = new DoorManager();
+        var door = new DoorInstance(EntityId.New())
+        {
+            Position = new SpatialCoordinate(new SegmentAddress(2, 3, 0), LocalPosition.Zero),
+            Width = 1,
+            FaceDirection = CardinalDirection.East,
+            State = DoorState.Closed,
+        };
+        manager.AddDoor(door);
+
+        manager.OpenDoor(door.DoorId);
+        Assert.That(door.State, Is.EqualTo(DoorState.Opening).Or.EqualTo(DoorState.Open));
+
+        manager.SetDoorAngle(door.DoorId, 90f);
+        Assert.That(door.CurrentAngleDegrees, Is.EqualTo(90f).Within(0.1f));
+
+        manager.CloseDoor(door.DoorId);
+        Assert.That(door.State, Is.EqualTo(DoorState.Closing).Or.EqualTo(DoorState.Closed));
+    }
+
+    [Test]
+    public void IsDoorBlockingMovement_closed_door_blocks_registered_tile()
+    {
+        var manager = new DoorManager();
+        var door = new DoorInstance(EntityId.New())
+        {
+            Position = new SpatialCoordinate(new SegmentAddress(5, 5, 0), LocalPosition.Zero),
+            Width = 1,
+            FaceDirection = CardinalDirection.North,
+            State = DoorState.Closed,
+        };
+        manager.AddDoor(door);
+
+        Assert.That(manager.IsDoorBlockingMovement(5, 5, 0), Is.True);
+        Assert.That(manager.IsClosedDoorAt(5, 5, 0), Is.True);
+    }
+
+    [Test]
+    public void IsDoorBlockingLos_open_door_does_not_block()
+    {
+        var manager = new DoorManager();
+        var door = new DoorInstance(EntityId.New())
+        {
+            Position = new SpatialCoordinate(new SegmentAddress(1, 1, 0), LocalPosition.Zero),
+            Width = 1,
+            FaceDirection = CardinalDirection.West,
+            State = DoorState.Open,
+            CurrentAngleDegrees = 85f,
+        };
+        manager.AddDoor(door);
+
+        Assert.That(manager.IsDoorBlockingLos(1, 1, 0), Is.False);
+    }
+
+    [Test]
+    public void UpdateSwingAnimations_advances_opening_door_toward_target()
+    {
+        var manager = new DoorManager();
+        var door = new DoorInstance(EntityId.New())
+        {
+            Position = new SpatialCoordinate(new SegmentAddress(0, 0, 0), LocalPosition.Zero),
+            Width = 1,
+            FaceDirection = CardinalDirection.South,
+            State = DoorState.Opening,
+            CurrentAngleDegrees = 0f,
+            TargetAngleDegrees = 90f,
+        };
+        manager.AddDoor(door);
+
+        manager.UpdateSwingAnimations(0.5f);
+
+        Assert.That(door.CurrentAngleDegrees, Is.GreaterThan(0f));
+    }
 }

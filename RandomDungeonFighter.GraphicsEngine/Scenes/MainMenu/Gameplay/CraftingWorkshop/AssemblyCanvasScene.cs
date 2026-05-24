@@ -167,7 +167,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         private MouseState _previousMouseState;
 
         // Snap state
-        private const double SnapDistance = 50.0;  // Max distance from cursor to anchor for snap detection
+        private const double SnapDistance = AssemblyCanvasScenePolicy.DefaultSnapDistanceWorld;
         private SnapCandidate _currentSnapCandidate;
 
         // Keyboard state
@@ -275,34 +275,31 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
         private void DeleteSelectedPart()
         {
-            if (_item == null || IsEmptyId(_selectedPartId))
+            if (!AssemblyCanvasScenePolicy.CanAttemptDeletePart(_item, _selectedPartId))
                 return;
 
-            // Prevent deletion of the root part
-            if (_selectedPartId == _item.RootPartId)
+            if (AssemblyCanvasScenePolicy.IsRootPart(_selectedPartId, _item.RootPartId))
             {
-                UpdateStatusLabel("Cannot delete root part");
+                UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatCannotDeleteRootMessage());
                 return;
             }
+
+            if (!AssemblyCanvasScenePolicy.PartExists(_item, _selectedPartId))
+                return;
 
             if (!_item.Parts.TryGetValue(_selectedPartId, out var partToDelete))
                 return;
 
             var partName = GetPartDisplayName(_selectedPartId);
 
-            // Check if the part is connected (has any connections referencing it)
-            var isConnected = _item.Connections.Any(c =>
-                c.ParentPartId == _selectedPartId || c.ChildPartId == _selectedPartId);
-
-            if (isConnected)
+            var isConnected = AssemblyCanvasScenePolicy.PartHasConnections(_item.Connections, _selectedPartId);
+            if (AssemblyCanvasScenePolicy.ResolveDeleteStrategy(isConnected) == AssemblyCanvasScenePolicy.DeletePartStrategy.DetachViaService)
             {
-                // Use the Core Engine Detach service which handles orphan detection and cleanup
                 var result = _assemblyService.Detach(_item, _selectedPartId, _definitionStore, _validationService, _validationContext);
                 _item = result.Item;
             }
             else
             {
-                // Loose unconnected part — remove directly
                 _item.Parts.Remove(_selectedPartId);
             }
 
@@ -322,7 +319,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
 
             // Deselect and refresh
-            _selectedPartId = _item.RootPartId;
+            _selectedPartId = AssemblyCanvasScenePolicy.ResolveSelectionAfterDelete(_item.RootPartId);
             _canvasElement?.SetSelectedPart(_selectedPartId);
             _eventLogEntries.Add($"[Deleted] {partName} (materials refunded)");
             UpdateFinalizeButtonState();
@@ -333,7 +330,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
         private void RotateSelectedPart(double degrees)
         {
-            if (_item == null || IsEmptyId(_selectedPartId))
+            if (_item == null || AssemblyCanvasScenePolicy.IsEmptyEntityId(_selectedPartId))
                 return;
 
             if (!_item.Parts.TryGetValue(_selectedPartId, out var selectedPart))
@@ -412,8 +409,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             Debug.Log("Created item with root part: " + _initialPart.DisplayName);
         }
 
-        private const int PanelMargin = 10;
-        private const int PanelGap = 8;
+        private const int PanelMargin = AssemblyCanvasScenePolicy.DefaultPanelMargin;
+        private const int PanelGap = AssemblyCanvasScenePolicy.DefaultPanelGap;
         private int _summaryPanelWidth;
         private int _leftPanelWidth;
         private int _leftPanelX;
@@ -508,7 +505,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
 
             // Dragging
-            if (_isDragging && mouseState.LeftButton == ButtonState.Pressed && !IsEmptyId(_selectedPartId))
+            if (_isDragging && mouseState.LeftButton == ButtonState.Pressed && !AssemblyCanvasScenePolicy.IsEmptyEntityId(_selectedPartId))
             {
                 var canvasPos = ScreenToCanvas(mousePos);
                 var dragDelta = canvasPos - _dragStartCanvasPos;
@@ -533,11 +530,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
                 if (_currentSnapCandidate != null)
                 {
-                    UpdateStatusLabel("Snap to " + GetPartDisplayName(_currentSnapCandidate.Slot.PartId));
+                    UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatSnapStatusMessage(
+                        GetPartDisplayName(_currentSnapCandidate.Slot.PartId)));
                 }
                 else
                 {
-                    UpdateStatusLabel("Dragging: " + GetPartDisplayName(_selectedPartId));
+                    UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatDraggingStatusMessage(
+                        GetPartDisplayName(_selectedPartId)));
                 }
             }
 
@@ -552,9 +551,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                     {
                         ApplySnap();
                     }
-                    else if (!IsEmptyId(_selectedPartId))
+                    else if (!AssemblyCanvasScenePolicy.IsEmptyEntityId(_selectedPartId))
                     {
-                        UpdateStatusLabel("Placed: " + GetPartDisplayName(_selectedPartId));
+                        UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatPlacedStatusMessage(
+                            GetPartDisplayName(_selectedPartId)));
                     }
 
                     _currentSnapCandidate = null;
@@ -568,14 +568,15 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
         private void CheckSnapPreview(Vector2 mouseCanvasPos)
         {
-            if (IsEmptyId(_selectedPartId) || !_item.Parts.ContainsKey(_selectedPartId))
+            if (AssemblyCanvasScenePolicy.ShouldSkipSnapPreview(
+                AssemblyCanvasScenePolicy.IsEmptyEntityId(_selectedPartId),
+                !_item.Parts.ContainsKey(_selectedPartId)))
             {
                 _currentSnapCandidate = null;
                 _canvasElement?.SetSnapPreview(null);
                 return;
             }
 
-            // Determine anchor kind based on the part being dragged
             var anchorKind = GetAnchorKindForPart(_selectedPartId);
             if (!anchorKind.HasValue)
             {
@@ -648,19 +649,12 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             if (!_definitionStore.TryGetPart(part.DefinitionId, out var partDef))
                 return null;
 
-            // Determine anchor kind based on part category
-            return partDef.Category switch
-            {
-                PartCategory.Structural => AnchorKind.Major,
-                PartCategory.Finishing => AnchorKind.Major,  // Finishing parts attach to major anchors
-                PartCategory.Augment => AnchorKind.Augment,  // Augments use augment anchors
-                _ => AnchorKind.Major  // Default to major
-            };
+            return AssemblyCanvasScenePolicy.ResolveAnchorKindForCategory(partDef.Category);
         }
 
         private void ApplySnap()
         {
-            if (_currentSnapCandidate == null || IsEmptyId(_selectedPartId))
+            if (!AssemblyCanvasScenePolicy.CanApplySnap(_currentSnapCandidate, _selectedPartId))
                 return;
 
             // Determine anchor kind based on the part being dragged
@@ -688,37 +682,30 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
             else
             {
-                var message = "Cannot snap: " + string.Join(", ", result.Validation.Violations.Select(v => v.Message));
-                UpdateStatusLabel(message);
+                UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatSnapFailureMessage(
+                    result.Validation.Violations.Select(v => v.Message)));
             }
         }
 
         private EntityId? GetPartAtPosition(Vector2 canvasPos)
         {
-            EntityId? closestPart = null;
-            double closestDistance = double.MaxValue;
-
+            var probes = new List<AssemblyCanvasScenePolicy.PartHitProbe>();
             foreach (var kvp in _item.Parts)
             {
                 if (!_definitionStore.TryGetPart(kvp.Value.DefinitionId, out var partDef))
                     continue;
 
-                var partPos = new Vector2((float)kvp.Value.Transform.X, (float)kvp.Value.Transform.Y);
-                var distance = Vector2.Distance(canvasPos, partPos);
-                
-                var halfWidth = Math.Max((float)(partDef.DefaultWidth * kvp.Value.Transform.ScaleX / 2.0), 6f);
-                var halfHeight = Math.Max((float)(partDef.DefaultHeight * kvp.Value.Transform.ScaleY / 2.0), 6f);
-
-                if (Math.Abs(canvasPos.X - partPos.X) <= halfWidth &&
-                    Math.Abs(canvasPos.Y - partPos.Y) <= halfHeight &&
-                    distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    closestPart = kvp.Key;
-                }
+                probes.Add(new AssemblyCanvasScenePolicy.PartHitProbe(
+                    kvp.Key,
+                    (float)kvp.Value.Transform.X,
+                    (float)kvp.Value.Transform.Y,
+                    AssemblyCanvasScenePolicy.ComputeHitHalfExtent(
+                        partDef.DefaultWidth, kvp.Value.Transform.ScaleX),
+                    AssemblyCanvasScenePolicy.ComputeHitHalfExtent(
+                        partDef.DefaultHeight, kvp.Value.Transform.ScaleY)));
             }
 
-            return closestPart;
+            return AssemblyCanvasScenePolicy.TrySelectClosestPart(canvasPos.X, canvasPos.Y, probes);
         }
 
         private string GetPartDisplayName(EntityId partId)
@@ -743,15 +730,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // Material consumption — deduct mass from character's resource chunks
             if (_character != null && materialSummary != null && !string.IsNullOrEmpty(materialId.Value))
             {
-                var materialCost = Math.Max(1.0, partDef.DefaultWidth * partDef.DefaultHeight * 100.0);
-                if (materialSummary.TotalMass < materialCost)
+                var materialCost = AssemblyCanvasScenePolicy.ComputePartMaterialCost(
+                    partDef.DefaultWidth, partDef.DefaultHeight);
+                if (!AssemblyCanvasScenePolicy.HasSufficientMaterial(materialSummary.TotalMass, materialCost))
                 {
-                    UpdateStatusLabel($"Insufficient material (need {materialCost:F1}, have {materialSummary.TotalMass:F1})");
+                    UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatInsufficientMaterialMessage(
+                        materialCost, materialSummary.TotalMass));
                     return;
                 }
 
                 var consumed = _character.DeductChunkMass(materialId, materialCost);
-                if (consumed < materialCost * 0.99)
+                if (!AssemblyCanvasScenePolicy.MaterialDeductionSucceeded(consumed, materialCost))
                 {
                     UpdateStatusLabel("Failed to deduct material");
                     return;
@@ -761,20 +750,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 RefreshMaterialPicker();
             }
 
-            // Calculate placement position
-            var placementOffset = new Vector2(100, 100);
-
-            if (_item.Parts.Count > 0)
-            {
-                var offsetIndex = _item.Parts.Count;
-                var angle = (offsetIndex * 60) % 360;
-                var distance = 150f + (offsetIndex / 6) * 50f;
-                var radians = MathHelper.ToRadians(angle);
-
-                placementOffset = new Vector2(
-                    (float)Math.Cos(radians) * distance,
-                    (float)Math.Sin(radians) * distance);
-            }
+            var placement = AssemblyCanvasScenePolicy.ComputeLoosePartPlacementOffset(_item.Parts.Count);
+            var placementOffset = new Vector2(placement.X, placement.Y);
 
             // Create new PartInstance via fabrication service
             var craftingAQ = (int)Math.Clamp(_character?.CraftingSkill ?? 0, 0, 100);
@@ -821,7 +798,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _item.Parts[newPart.PartId] = newPart;
 
             // Promote to root if the item has no valid root yet
-            if (!_item.Parts.ContainsKey(_item.RootPartId))
+            if (AssemblyCanvasScenePolicy.ShouldPromoteNewPartToRoot(_item, newPart.PartId))
                 _item.RootPartId = newPart.PartId;
 
             // Select the newly added part
@@ -849,24 +826,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             foreach (var evt in craftResult.Events)
                 _eventLogEntries.Add($"[{evt.EventType}] {string.Join(", ", evt.Data.Values)}");
 
-            UpdateStatusLabel("Added " + partDef.DisplayName + " - drag to snap");
+            UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatAddedPartStatusMessage(partDef.DisplayName));
             UpdateFinalizeButtonState();
             RefreshSummary();
-        }
-
-        private Vector2 CalculatePlacementOffset()
-        {
-            if (_item.Parts.Count == 0)
-                return new Vector2(100, 100);
-
-            var index = _item.Parts.Count;
-            var angle = (index * 60) % 360;
-            var distance = 150f + (index / 6) * 50f;
-            var radians = MathHelper.ToRadians(angle);
-            
-            return new Vector2(
-                (float)Math.Cos(radians) * distance,
-                (float)Math.Sin(radians) * distance);
         }
 
         private void UpdateFinalizeButtonState()
@@ -875,22 +837,22 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 return;
 
             var validation = _validationService.ValidateItemGraph(_item, _validationContext);
-            _finalizeBtn.SetDisabled(!validation.IsValid);
+            _finalizeBtn.SetDisabled(!AssemblyCanvasScenePolicy.ShouldEnableFinalizeButton(validation.IsValid));
         }
 
         private void OnFinalizeItem()
         {
             var name = _itemNameTextField?.GetText()?.Trim() ?? string.Empty;
-            if (string.IsNullOrEmpty(name))
+            var nameError = AssemblyCanvasScenePolicy.ValidateFinalizeItemName(name);
+            if (nameError != null)
             {
-                _itemNameErrorLabel?.SetText("Name is required.");
+                _itemNameErrorLabel?.SetText(nameError);
                 return;
             }
 
-            if (_item.LifecycleState == ItemLifecycleState.Invalid ||
-                _item.LifecycleState == ItemLifecycleState.Broken)
+            if (AssemblyCanvasScenePolicy.ShouldBlockFinalizeForLifecycle(_item.LifecycleState))
             {
-                UpdateStatusLabel($"Cannot finalize: item is {_item.LifecycleState}");
+                UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatBlockedFinalizeLifecycleMessage(_item.LifecycleState));
                 return;
             }
 
@@ -907,15 +869,10 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
             else
             {
-                var issues = string.Join(", ", result.Validation.Violations.Select(v => v.Message));
-                _eventLogEntries.Add($"[Finalize Failed] {issues}");
-                UpdateStatusLabel("Cannot finalize: " + issues);
+                var issues = result.Validation.Violations.Select(v => v.Message);
+                _eventLogEntries.Add($"[Finalize Failed] {string.Join(", ", issues)}");
+                UpdateStatusLabel(AssemblyCanvasScenePolicy.FormatFinalizeFailureMessage(issues));
             }
-        }
-
-        private bool IsEmptyId(EntityId id)
-        {
-            return id.Value == Guid.Empty;
         }
 
         private void RefreshMaterialPicker()
@@ -938,14 +895,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _materialTableComponent.SetItems(summaries);
 
             // Clear selection if the previously selected material is no longer available
-            if (_selectedMaterialSummary != null)
-            {
-                var stillExists = summaries.Any(s =>
-                    s.MaterialId == _selectedMaterialSummary.MaterialId &&
-                    s.TotalMass > 0);
-                if (!stillExists)
-                    _selectedMaterialSummary = null;
-            }
+            if (!AssemblyCanvasScenePolicy.MaterialSummaryStillAvailable(summaries, _selectedMaterialSummary))
+                _selectedMaterialSummary = null;
         }
 
         #region UI Setup
@@ -962,15 +913,13 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             var screenW = (int)Screen.Size.X;
             var screenH = (int)Screen.Size.Y;
 
-            // Layout: 25% left | 37.5% canvas | 37.5% summary
-            var totalGap = PanelMargin * 2 + PanelGap * 2;
-            var usable = screenW - totalGap;
-            _leftPanelWidth    = (int)(usable * 0.25);
-            var canvasW        = (int)(usable * 0.375);
-            _summaryPanelWidth = usable - _leftPanelWidth - canvasW;
-            _leftPanelX        = PanelMargin;
-            _canvasPanelX      = _leftPanelX + _leftPanelWidth + PanelGap;
-            _summaryPanelX     = _canvasPanelX + canvasW + PanelGap;
+            var layout = AssemblyCanvasScenePolicy.ComputeThreeColumnLayout(screenW, PanelMargin, PanelGap);
+            _leftPanelWidth = layout.LeftPanelWidth;
+            var canvasW = layout.CanvasWidth;
+            _summaryPanelWidth = layout.SummaryPanelWidth;
+            _leftPanelX = layout.LeftPanelX;
+            _canvasPanelX = layout.CanvasPanelX;
+            _summaryPanelX = layout.SummaryPanelX;
 
             CreateLeftPanel(stage, skin);
             CreateCanvasColumn(stage, canvasW, screenH);

@@ -54,14 +54,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes;
 internal sealed class DungeonHudController
 {
     // ── Constants ──────────────────────────────────────────────────────────
-    internal const float CompletionOverlayDuration = 5f;
-    internal const float CompletionFadeStart = 2f;
+    internal const float CompletionOverlayDuration = DungeonHudLayoutPolicy.CompletionOverlayDuration;
+    internal const float CompletionFadeStart = DungeonHudLayoutPolicy.CompletionFadeStart;
 
     /// <summary>Top padding (px) for the underground objectives panel from the screen edge.</summary>
-    public const float ObjectivesPanelTopPaddingPx = 24f;
+    public const float ObjectivesPanelTopPaddingPx = DungeonHudLayoutPolicy.ObjectivesPanelTopPaddingPx;
 
     /// <summary>Bottom padding (px) for the walk tuning panel from the screen edge.</summary>
-    public const float WalkTuningPanelBottomPaddingPx = 24f;
+    public const float WalkTuningPanelBottomPaddingPx = DungeonHudLayoutPolicy.WalkTuningPanelBottomPaddingPx;
 
     // ── Injected stable services ───────────────────────────────────────────
     private readonly CharacterService _characterService;
@@ -344,7 +344,7 @@ internal sealed class DungeonHudController
 
         _walkTuningPanelRoot = _hudStage.AddElement(new Table());
         _walkTuningPanelRoot.SetFillParent(true);
-        _walkTuningPanelRoot.Bottom().Center().PadBottom(WalkTuningPanelBottomPaddingPx);
+        _walkTuningPanelRoot.Bottom().Center().PadBottom(DungeonHudLayoutPolicy.WalkTuningPanelBottomPaddingPx);
         _walkTuningPanelRoot.SetTouchable(Touchable.ChildrenOnly);
         _walkTuningPanelRoot.Add(walkTuningPanel).Center().SetMinWidth(HudPanelChrome.ContentMinWidth);
         _walkTuningPanelRoot.SetVisible(false);
@@ -355,7 +355,7 @@ internal sealed class DungeonHudController
         {
             var centreTop = _hudStage.AddElement(new Table());
             centreTop.SetFillParent(true);
-            centreTop.Top().Pad(20);
+            centreTop.Top().Pad(DungeonHudLayoutPolicy.DungeonInfoPanelEdgePaddingPx);
             centreTop.SetTouchable(Touchable.ChildrenOnly);
 
             _dungeonInfoPanel = new Table();
@@ -392,7 +392,9 @@ internal sealed class DungeonHudController
                     _syncWorld();
                 }
             };
-            _dungeonInfoPanel.Add(_dungeonEnterButton).Center().SetMinWidth(160).SetMinHeight(36);
+            _dungeonInfoPanel.Add(_dungeonEnterButton).Center()
+                .SetMinWidth(DungeonHudLayoutPolicy.DungeonEnterButtonMinWidthPx)
+                .SetMinHeight(DungeonHudLayoutPolicy.DungeonEnterButtonMinHeightPx);
             _dungeonInfoPanel.SetVisible(false);
 
             centreTop.Add(_dungeonInfoPanel).Center();
@@ -401,7 +403,7 @@ internal sealed class DungeonHudController
             _objectivesPanel = _hudStage.AddElement(new Table());
             _objectivesPanel.SetFillParent(true);
             // Top() then Center() would reset _align to center-only and vertically center the table on screen.
-            _objectivesPanel.Align((int)(Align.Top | Align.Center)).PadTop(ObjectivesPanelTopPaddingPx);
+            _objectivesPanel.Align(DungeonHudLayoutPolicy.ObjectivesPanelAlign).PadTop(DungeonHudLayoutPolicy.ObjectivesPanelTopPaddingPx);
             _objectivesPanel.SetTouchable(Touchable.ChildrenOnly);
 
             var objPanel = new Table();
@@ -450,7 +452,9 @@ internal sealed class DungeonHudController
                     _syncWorld();
                 }
             };
-            _leaveDungeonPopup.Add(leaveBtn).Center().SetMinWidth(200).SetMinHeight(40);
+            _leaveDungeonPopup.Add(leaveBtn).Center()
+                .SetMinWidth(DungeonHudLayoutPolicy.LeaveDungeonButtonMinWidthPx)
+                .SetMinHeight(DungeonHudLayoutPolicy.LeaveDungeonButtonMinHeightPx);
             _leaveDungeonPopup.SetVisible(false);
             centrePopup.Add(_leaveDungeonPopup);
 
@@ -482,7 +486,7 @@ internal sealed class DungeonHudController
                 .SetFillX()
                 .GrowY()
                 .SetMinWidth(HudPanelChrome.ContentMinWidth)
-                .SetMinHeight(80f);
+                .SetMinHeight(DungeonHudLayoutPolicy.DungeonBrowserScrollMinHeightPx);
 
             _dungeonBrowserContainer.SetVisible(false);
         }
@@ -499,19 +503,19 @@ internal sealed class DungeonHudController
         AddFancyStatusHeader(statusPanel, "Character");
 
         _staminaBar = new StatusBar(Color.Green, _fontSmallStyle);
-        statusPanel.Add(_staminaBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
+        statusPanel.Add(_staminaBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(DungeonHudLayoutPolicy.StatusBarMinHeightPx).Left();
         statusPanel.Row().SetPadTop(3);
 
         _lifeforceBar = new StatusBar(Color.CornflowerBlue, _fontSmallStyle);
-        statusPanel.Add(_lifeforceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
+        statusPanel.Add(_lifeforceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(DungeonHudLayoutPolicy.StatusBarMinHeightPx).Left();
         statusPanel.Row().SetPadTop(3);
 
         _encumbranceBar = new StatusBar(Color.Gray, _fontSmallStyle);
-        statusPanel.Add(_encumbranceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
+        statusPanel.Add(_encumbranceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(DungeonHudLayoutPolicy.StatusBarMinHeightPx).Left();
         statusPanel.Row().SetPadTop(3);
 
         _essenceBar = new StatusBar(new Color(160, 90, 220), _fontSmallStyle);
-        statusPanel.Add(_essenceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(30).Left();
+        statusPanel.Add(_essenceBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(DungeonHudLayoutPolicy.StatusBarMinHeightPx).Left();
         statusPanel.Row().SetPadTop(6);
 
         AddFancyStatusHeader(statusPanel, "Weapon");
@@ -521,7 +525,7 @@ internal sealed class DungeonHudController
         statusPanel.Row().SetPadTop(2);
 
         _weaponOverallBar = new StatusBar(Color.LightGreen, _fontSmallStyle);
-        statusPanel.Add(_weaponOverallBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(15).Left();
+        statusPanel.Add(_weaponOverallBar).SetMinWidth(HudPanelChrome.ContentMinWidth).SetMinHeight(DungeonHudLayoutPolicy.WeaponOverallBarMinHeightPx).Left();
         statusPanel.Row().SetPadTop(3);
 
         _weaponPartsContainer = new Table();
@@ -572,7 +576,7 @@ internal sealed class DungeonHudController
         var rightHudColumn = _hudStage.AddElement(new Table());
         rightHudColumn.SetFillParent(true);
         // Table position: top-right of the stage (do not leave default Center on table _align).
-        rightHudColumn.Align((int)(Align.Top | Align.Right)).Pad(20);
+        rightHudColumn.Align(DungeonHudLayoutPolicy.RightHudColumnAlign).Pad(DungeonHudLayoutPolicy.RightHudColumnEdgePaddingPx);
         rightHudColumn.SetTouchable(Touchable.ChildrenOnly);
         // Cells default to centering children horizontally; with a full-width column that puts panels in the middle.
         rightHudColumn.Add(statusPanel).Top().Right().SetExpandX().SetMinWidth(HudPanelChrome.OuterMinWidth);
@@ -591,12 +595,14 @@ internal sealed class DungeonHudController
         {
             _bottomRightHud = _hudStage.AddElement(new Table());
             _bottomRightHud.SetFillParent(true);
-            _bottomRightHud.Bottom().Right().Pad(20);
+            _bottomRightHud.Bottom().Right().Pad(DungeonHudLayoutPolicy.BottomRightHudEdgePaddingPx);
             _bottomRightHud.SetTouchable(Touchable.ChildrenOnly);
 
             _backButton = new AtlasTextButton("Back to Lobby", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
             _backButton.OnClicked += _ => _backToDungeonGen();
-            _bottomRightHud.Add(_backButton).SetMinWidth(180).SetMinHeight(40);
+            _bottomRightHud.Add(_backButton)
+                .SetMinWidth(DungeonHudLayoutPolicy.ArenaBackButtonMinWidthPx)
+                .SetMinHeight(DungeonHudLayoutPolicy.ArenaBackButtonMinHeightPx);
         }
 
         // ── Debug window (hidden by default, toggled with F12) ───────────
@@ -911,7 +917,7 @@ internal sealed class DungeonHudController
 
     internal void OnDungeonObjectiveCompleted(DungeonScenario scenario)
     {
-        CompletionOverlayTimer = CompletionOverlayDuration;
+        CompletionOverlayTimer = DungeonHudLayoutPolicy.CompletionOverlayDuration;
 
         var character = _characterService.GetCurrentCharacter();
         if (character is not null)
@@ -1176,7 +1182,7 @@ internal sealed class DungeonHudController
 
         var current = character.StaminaCurrent;
         var max = character.StaminaMax;
-        var ratio = max > 0 ? (float)(current / max) : 0f;
+        var ratio = DungeonHudLayoutPolicy.ComputeStatusBarFillRatio(current, max);
 
         _staminaBar.SetValue(ratio);
         _staminaBar.SetLabel($"Stamina: {current:F0}/{max:F0}");
@@ -1207,7 +1213,7 @@ internal sealed class DungeonHudController
 
         var current = character.LifeforceCurrent;
         var max = character.LifeforceMax;
-        var ratio = max > 0 ? (float)(current / max) : 0f;
+        var ratio = DungeonHudLayoutPolicy.ComputeStatusBarFillRatio(current, max);
 
         _lifeforceBar.SetValue(ratio);
         _lifeforceBar.SetLabel($"Lifeforce: {current:F0}/{max:F0}");
@@ -1231,7 +1237,7 @@ internal sealed class DungeonHudController
         // (DungeonGameScene.Update.cs) before the session update each frame.
         var current = character.CurrentCarryMass;
         var max = character.MaxCarryMass;
-        var ratio = max > 0 ? (float)(current / max) : 0f;
+        var ratio = DungeonHudLayoutPolicy.ComputeStatusBarFillRatio(current, max);
 
         _encumbranceBar.SetValue(ratio);
         _encumbranceBar.SetLabel($"Encumbrance: {current:F1}/{max:F0} kg");
@@ -1491,9 +1497,11 @@ internal sealed class DungeonHudController
 
     // ── Floating messages ───────────────────────────────────────────────────
 
-    private void ShowFloatingMessage(string message, float yRatio = 0.35f)
-        => _floatingTextMgr.Spawn(message,
-            new Vector2(Screen.Width * 0.5f, Screen.Height * yRatio), lifetime: 1.2f);
+    private void ShowFloatingMessage(string message, float yRatio = DungeonHudLayoutPolicy.DefaultFloatingMessageYRatio)
+        => _floatingTextMgr.Spawn(
+            message,
+            DungeonHudLayoutPolicy.ComputeFloatingTextScreenPosition(Screen.Width, Screen.Height, yRatio),
+            lifetime: 1.2f);
 
     // ── Compact combat panel helpers (called from Update.cs) ────────────────
 

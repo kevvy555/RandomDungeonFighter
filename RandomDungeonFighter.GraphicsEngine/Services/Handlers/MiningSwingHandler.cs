@@ -61,8 +61,8 @@ internal sealed class MiningSwingHandler
     public float CurrentDigInterval = 0.15f;
     public float NoWeaponMessageCooldown;
     public bool ShowRaycastDebug { get; private set; }
-    private readonly List<MiningRayTrace> _lastMiningRayTraces = [];
-    private readonly List<MiningRaySample> _lastMiningRayContacts = [];
+    private readonly List<MiningSwingRayPolicy.MiningRayTrace> _lastMiningRayTraces = [];
+    private readonly List<MiningSwingRayPolicy.MiningRaySample> _lastMiningRayContacts = [];
     private readonly List<MeleeWeaponPartHitbox> _lastMiningWeaponHitboxes = [];
     private readonly List<MiningTileDebugHit> _lastMiningTileHits = [];
     private EntityId? _lastSelectedContactPartId;
@@ -145,7 +145,7 @@ internal sealed class MiningSwingHandler
                 var swingCtx = PrepareSwingContext(underground);
                 if (!swingCtx.HasWeapon)
                 {
-                    DigCooldown = 0.25f;
+                    DigCooldown = MiningSwingPhasePolicy.NoWeaponDigCooldownSeconds;
                     ShowNoWeaponMessage();
                 }
                 else
@@ -156,7 +156,10 @@ internal sealed class MiningSwingHandler
                     // facing angle only — the hover tile is not needed and must not block the swing.
                     // Surface mode: hover tile is used directly to identify the target tile so it
                     // is still required there.
-                    var canSwing = !_isMouseOverHud() && (underground || hoverTile.HasValue);
+                    var canSwing = MiningSwingPhasePolicy.CanExecuteSwing(
+                        _isMouseOverHud(),
+                        underground,
+                        hoverTile.HasValue);
                     if (canSwing)
                     {
                         var digTarget = hoverTile.GetValueOrDefault();
@@ -188,7 +191,7 @@ internal sealed class MiningSwingHandler
                             else
                             {
                                 var primary = contacts[0];
-                                var reachForStop = Math.Max(0.2f, ComputeWeaponReachTiles(swingCtx));
+                                var reachForStop = Math.Max(0.2f, ComputeWeaponReachTilesFromContext(swingCtx));
                                 var impactStopFactor = Math.Clamp(
                                     contactResolution.ImpactAlongFacingTiles / reachForStop, 0.05f, 1f);
                                 _lastReachTilesForStop = reachForStop;
@@ -237,13 +240,13 @@ internal sealed class MiningSwingHandler
 
         var session = _undergroundSession;
 
-        if (limbRenderer is null || !limbRenderer.IsActionSwingActive)
+        if (MiningSwingPhasePolicy.ShouldClearUndergroundSession(limbRenderer is not null && limbRenderer.IsActionSwingActive))
         {
             _undergroundSession = null;
             return;
         }
 
-        if (session.Phase == UndergroundMiningSwingPhase.Recovering)
+        if (MiningSwingPhasePolicy.ShouldSkipRecoveringContactSampling(session.Phase))
             return;
 
         if (!limbRenderer.TryGetActionSwingNormalizedTime(out var normalizedTime))
@@ -257,7 +260,7 @@ internal sealed class MiningSwingHandler
         session.DamageResolved = true;
         var primary = contactResolution.Contacts[0];
 
-        _lastReachTilesForStop = Math.Max(0.2f, ComputeWeaponReachTiles(ToSwingContext(session)));
+        _lastReachTilesForStop = Math.Max(0.2f, ComputeWeaponReachTilesFromContext(ToSwingContext(session)));
         _lastImpactAlongFacingTiles = contactResolution.ImpactAlongFacingTiles;
         _lastGripWorldX = contactResolution.GripWorldX;
         _lastGripWorldY = contactResolution.GripWorldY;
@@ -265,8 +268,8 @@ internal sealed class MiningSwingHandler
         _lastPrimaryImpactY = primary.ImpactY;
         _lastImpactStopFactor = normalizedTime;
 
-        limbRenderer.InterruptMiningSwingForWallHit(session.MiningAttackId);
-        session.Phase = UndergroundMiningSwingPhase.Recovering;
+        limbRenderer!.InterruptMiningSwingForWallHit(session.MiningAttackId);
+        session.Phase = MiningSwingPhasePolicy.PhaseAfterWallHit;
 
         var swingCtx = ToSwingContext(session);
         var (effectiveDmg, _) = ExecuteOrchestratedSwing(
@@ -301,7 +304,7 @@ internal sealed class MiningSwingHandler
 
         _undergroundSession = new UndergroundMiningSwingSession
         {
-            Phase = UndergroundMiningSwingPhase.Striking,
+            Phase = MiningSwingPhasePolicy.InitialUndergroundPhase,
             MiningAttackId = miningAttackId,
             AttackSpeedScale = attackSpeedScale,
             Character = swingCtx.Character,
@@ -439,23 +442,6 @@ internal sealed class MiningSwingHandler
         long TileY,
         EntityId PartId,
         bool IsFinishing);
-
-    internal readonly record struct MiningRaySample(
-        long AbsX,
-        long AbsY,
-        float ImpactX,
-        float ImpactY,
-        int HitCount,
-        float Distance);
-
-    private readonly record struct MiningRayTrace(
-        float StartX,
-        float StartY,
-        float EndX,
-        float EndY,
-        bool Hit,
-        long HitTileX,
-        long HitTileY);
 
     private readonly record struct WeaponTileContactCandidate(
         EntityId PartId,
@@ -620,7 +606,7 @@ internal sealed class MiningSwingHandler
                 along);
         }
 
-        var reachTiles = ComputeWeaponReachTiles(ctx);
+        var reachTiles = ComputeWeaponReachTilesFromContext(ctx);
 
         var absZ = (long)Math.Round(_sessionController.ZSlice * segSize);
         var digState = _sessionController.CurrentDigState;
@@ -744,7 +730,7 @@ internal sealed class MiningSwingHandler
         if (ShowRaycastDebug)
         {
             foreach (var c in contacts)
-                _lastMiningRayContacts.Add(new MiningRaySample(0, 0, c.ImpactX, c.ImpactY, c.HitCount, c.Distance));
+                _lastMiningRayContacts.Add(new MiningSwingRayPolicy.MiningRaySample(0, 0, c.ImpactX, c.ImpactY, c.HitCount, c.Distance));
             _lastGripWorldX = originX;
             _lastGripWorldY = originY;
             _lastPrimaryImpactX = primaryContact.ImpactX;
@@ -915,154 +901,17 @@ internal sealed class MiningSwingHandler
     }
 
     internal static AttackId ResolveMiningAttackId(PlayerSwingKind selectedSwing) =>
-        PlayerSwingCatalog.GetMiningAttackId(selectedSwing);
+        MiningSwingHandlerPolicy.ResolveMiningAttackId(selectedSwing);
 
-    internal static int ComputeAdaptiveRayCountForTest(float reachTiles) => ComputeAdaptiveRayCount(reachTiles);
-
-    private static int ComputeAdaptiveRayCount(float reachTiles)
-    {
-        if (reachTiles < 1.4f) return 5;
-        if (reachTiles < 2.4f) return 7;
-        if (reachTiles < 3.4f) return 9;
-        return 11;
-    }
-
-    internal static float ComputeAdaptiveFanHalfAngleDegForTest(float reachTiles) => ComputeAdaptiveFanHalfAngleDeg(reachTiles);
-
-    private static float ComputeAdaptiveFanHalfAngleDeg(float reachTiles)
-    {
-        if (reachTiles < 1.4f) return 10f;
-        if (reachTiles < 2.4f) return 14f;
-        if (reachTiles < 3.4f) return 18f;
-        return 22f;
-    }
-
-    private static float ComputeWeaponReachTiles(SwingContext ctx)
+    private static float ComputeWeaponReachTilesFromContext(SwingContext ctx)
     {
         if (ctx.Weapon is null || ctx.Weapon.Parts.Count == 0)
-            return 1.5f;
+            return MiningSwingRayPolicy.ComputeWeaponReachTiles(0);
 
         var metres = 0.0;
         foreach (var part in ctx.Weapon.Parts.Values)
             metres += Math.Max(0.0, part.Height);
-        var tiles = (float)(metres / WorldLayoutConstants.DefinitionMetresPerWorldTile);
-        return Math.Clamp(tiles, 1.0f, 6.0f);
-    }
-
-    private readonly record struct RayVoxelHit(long AbsX, long AbsY, float ImpactX, float ImpactY, float Distance);
-
-    internal static List<MiningRaySample> SampleMiningContactsForTest(
-        float originX,
-        float originY,
-        Vector2 forward,
-        float reachTiles,
-        int? rayCountOverride,
-        Func<long, long, bool> isBlocking)
-        => SampleMiningContacts(originX, originY, forward, reachTiles, rayCountOverride, isBlocking, rayTraceSink: null);
-
-    private static List<MiningRaySample> SampleMiningContacts(
-        float originX,
-        float originY,
-        Vector2 forward,
-        float reachTiles,
-        int? rayCountOverride,
-        Func<long, long, bool> isBlocking,
-        List<MiningRayTrace>? rayTraceSink)
-    {
-        rayTraceSink?.Clear();
-        var dir = forward;
-        if (dir.LengthSquared() < 1e-6f)
-            dir = new Vector2(0f, -1f);
-        else
-            dir.Normalize();
-
-        var rayCount = rayCountOverride.GetValueOrDefault(ComputeAdaptiveRayCount(reachTiles));
-        rayCount = Math.Max(1, rayCount);
-        var fanHalfAngleDeg = ComputeAdaptiveFanHalfAngleDeg(reachTiles);
-        var maxDistance = Math.Max(1.0f, reachTiles);
-        const float rayStep = 0.08f;
-        const float minDistance = 0.28f;
-
-        var byTile = new Dictionary<(long X, long Y), MiningRaySample>();
-        for (var i = 0; i < rayCount; i++)
-        {
-            var t = rayCount == 1 ? 0.5f : i / (float)(rayCount - 1);
-            var angleOffset = MathHelper.Lerp(-fanHalfAngleDeg, fanHalfAngleDeg, t) * (MathF.PI / 180f);
-            var rayDir = Rotate(dir, angleOffset);
-            if (rayDir.LengthSquared() < 1e-6f)
-                continue;
-            rayDir.Normalize();
-
-            var hit = TraceFirstBlockingVoxel(originX, originY, rayDir, minDistance, maxDistance, rayStep, isBlocking);
-            if (!hit.HasValue)
-            {
-                var missEnd = new Vector2(originX, originY) + rayDir * maxDistance;
-                rayTraceSink?.Add(new MiningRayTrace(originX, originY, missEnd.X, missEnd.Y, false, 0, 0));
-                continue;
-            }
-
-            var h = hit.Value;
-            rayTraceSink?.Add(new MiningRayTrace(originX, originY, h.ImpactX, h.ImpactY, true, h.AbsX, h.AbsY));
-            var key = (h.AbsX, h.AbsY);
-            if (byTile.TryGetValue(key, out var existing))
-            {
-                byTile[key] = existing with { HitCount = existing.HitCount + 1 };
-            }
-            else
-            {
-                byTile[key] = new MiningRaySample(h.AbsX, h.AbsY, h.ImpactX, h.ImpactY, 1, h.Distance);
-            }
-        }
-
-        var ordered = byTile.Values.ToList();
-        ordered.Sort((a, b) =>
-        {
-            var countCmp = b.HitCount.CompareTo(a.HitCount);
-            if (countCmp != 0) return countCmp;
-            var distCmp = a.Distance.CompareTo(b.Distance);
-            if (distCmp != 0) return distCmp;
-            var xCmp = a.AbsX.CompareTo(b.AbsX);
-            return xCmp != 0 ? xCmp : a.AbsY.CompareTo(b.AbsY);
-        });
-        return ordered;
-    }
-
-    private static RayVoxelHit? TraceFirstBlockingVoxel(
-        float originX,
-        float originY,
-        Vector2 dir,
-        float minDistance,
-        float maxDistance,
-        float rayStep,
-        Func<long, long, bool> isBlocking)
-    {
-        var lastX = long.MinValue;
-        var lastY = long.MinValue;
-        for (var d = minDistance; d <= maxDistance; d += rayStep)
-        {
-            var px = originX + dir.X * d;
-            var py = originY + dir.Y * d;
-            var tileX = (long)Math.Floor(px);
-            var tileY = (long)Math.Floor(py);
-            if (tileX == lastX && tileY == lastY)
-                continue;
-
-            lastX = tileX;
-            lastY = tileY;
-            if (!isBlocking(tileX, tileY))
-                continue;
-
-            return new RayVoxelHit(tileX, tileY, px, py, d);
-        }
-
-        return null;
-    }
-
-    private static Vector2 Rotate(Vector2 v, float radians)
-    {
-        var c = MathF.Cos(radians);
-        var s = MathF.Sin(radians);
-        return new Vector2(v.X * c - v.Y * s, v.X * s + v.Y * c);
+        return MiningSwingRayPolicy.ComputeWeaponReachTiles(metres);
     }
 
     private static void DrawLine(SpriteBatch sb, Texture2D px, Vector2 start, Vector2 end, Color color, float thickness)
@@ -1156,14 +1005,8 @@ internal sealed class MiningSwingHandler
         return built.PrimarySide;
     }
 
-    internal static VoxelErosionSide ResolveErosionSide(float playerAbsX, float playerAbsY, long voxelAbsX, long voxelAbsY)
-    {
-        var centerX = voxelAbsX + 0.5f;
-        var centerY = voxelAbsY + 0.5f;
-        var dx = playerAbsX - centerX;
-        var dy = playerAbsY - centerY;
-        return ResolveErosionSideFromVector(dx, dy);
-    }
+    internal static VoxelErosionSide ResolveErosionSide(float playerAbsX, float playerAbsY, long voxelAbsX, long voxelAbsY) =>
+        MiningSwingHandlerPolicy.ResolveErosionSide(playerAbsX, playerAbsY, voxelAbsX, voxelAbsY);
 
     private const int ErosionStampMaskSize = 48;
     private const int ErosionStampVariants = 8;
@@ -1171,24 +1014,8 @@ internal sealed class MiningSwingHandler
         ProceduralSplatMaskFactory.BuildAlphaMasks(ErosionStampMaskSize, ErosionStampVariants);
     private static readonly System.Random _erosionStampRng = new();
 
-    internal static VoxelErosionSide ResolveErosionSideFromVector(float dx, float dy)
-    {
-        var absDx = Math.Abs(dx);
-        var absDy = Math.Abs(dy);
-        if (absDx < 1e-5f && absDy < 1e-5f)
-            return VoxelErosionSide.South;
-
-        const float tan22_5 = 0.41421356f;
-        const float tan67_5 = 2.41421356f;
-        if (absDy <= absDx * tan22_5)
-            return dx >= 0 ? VoxelErosionSide.East : VoxelErosionSide.West;
-        if (absDy >= absDx * tan67_5)
-            return dy >= 0 ? VoxelErosionSide.South : VoxelErosionSide.North;
-        if (dx >= 0 && dy < 0) return VoxelErosionSide.NorthEast;
-        if (dx >= 0 && dy >= 0) return VoxelErosionSide.SouthEast;
-        if (dx < 0 && dy >= 0) return VoxelErosionSide.SouthWest;
-        return VoxelErosionSide.NorthWest;
-    }
+    internal static VoxelErosionSide ResolveErosionSideFromVector(float dx, float dy) =>
+        MiningSwingHandlerPolicy.ResolveErosionSideFromVector(dx, dy);
 
     private readonly record struct ErosionMaskBuildResult(
         byte[] MaskBits,
@@ -1546,15 +1373,13 @@ internal sealed class MiningSwingHandler
         digState.ResourceChunks.Add(chunk);
     }
 
-    internal static bool IsWalkableFloorTile(CelestialBodyState digState, long tileX, long tileY, long absZ)
-        => digState.IsDug(tileX, tileY, absZ)
-           && !digState.IsStairs(tileX, tileY, absZ)
-           && !digState.IsShaft(tileX, tileY, absZ);
+    internal static bool IsWalkableFloorTile(CelestialBodyState digState, long tileX, long tileY, long absZ) =>
+        MiningSwingHandlerPolicy.IsWalkableFloorTile(digState, tileX, tileY, absZ);
 
-    internal const float ChunkScatterBaseRadiusTiles = FloorDropScatterResolver.BaseRadiusTiles;
-    internal const float ChunkScatterRadiusMinFactor = FloorDropScatterResolver.RadiusMinFactor;
-    internal const float ChunkScatterRadiusMaxFactor = FloorDropScatterResolver.RadiusMaxFactor;
-    internal const float ChunkScatterMaxRadiusTiles = FloorDropScatterResolver.MaxRadiusTiles;
+    internal const float ChunkScatterBaseRadiusTiles = MiningSwingHandlerPolicy.ChunkScatterBaseRadiusTiles;
+    internal const float ChunkScatterRadiusMinFactor = MiningSwingHandlerPolicy.ChunkScatterRadiusMinFactor;
+    internal const float ChunkScatterRadiusMaxFactor = MiningSwingHandlerPolicy.ChunkScatterRadiusMaxFactor;
+    internal const float ChunkScatterMaxRadiusTiles = MiningSwingHandlerPolicy.ChunkScatterMaxRadiusTiles;
 
     internal static Vector2 ComputeChunkScatterPosition(
         System.Random rng,
@@ -1562,22 +1387,8 @@ internal sealed class MiningSwingHandler
         float playerAbsY,
         long absZ,
         CelestialBodyState digState,
-        int? maxAttemptsOverride = null)
-    {
-        var (x, y) = FloorDropScatterResolver.ScatterAroundOrigin(
-            rng,
-            playerAbsX,
-            playerAbsY,
-            (wx, wy) =>
-            {
-                var tileX = (long)Math.Floor(wx);
-                var tileY = (long)Math.Floor(wy);
-                return IsWalkableFloorTile(digState, tileX, tileY, absZ);
-            },
-            maxAttemptsOverride);
-
-        return new Vector2(x, y);
-    }
+        int? maxAttemptsOverride = null) =>
+        MiningSwingHandlerPolicy.ComputeChunkScatterPosition(rng, playerAbsX, playerAbsY, absZ, digState, maxAttemptsOverride);
 
     private static Vector2 GetSideUnitVector(VoxelErosionSide side)
         => side switch

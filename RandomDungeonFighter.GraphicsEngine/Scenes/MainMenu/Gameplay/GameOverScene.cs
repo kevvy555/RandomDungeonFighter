@@ -25,7 +25,7 @@ public sealed class GameOverScene : BaseScene
     public override void Initialize()
     {
         base.Initialize();
-        ClearColor = new Color(20, 0, 0);
+        ClearColor = GameOverScenePolicy.BackgroundColor;
         AddRenderer(new DefaultRenderer());
 
         InitializeMenuScene(ClearColor);

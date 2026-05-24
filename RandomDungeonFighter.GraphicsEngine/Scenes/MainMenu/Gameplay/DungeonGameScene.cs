@@ -294,13 +294,26 @@ public sealed partial class DungeonGameScene : BaseScene
         }
 
         // Restore mode/position state from a previous scene transition (save, crafting, etc.)
+        var restoredController = false;
         if (session.LastControllerSnapshot is { } snapshot)
         {
             _sessionController.RestoreSnapshot(snapshot);
             session.LastControllerSnapshot = null;
+            restoredController = true;
         }
 
+        var resumedFromSave = session.ResumedFromSave;
+        if (restoredController || resumedFromSave)
+            _sessionController.ResumeFromPersistedState();
+
+        session.ResumedFromSave = false;
+
+        RegisterPreSaveCapture(session);
+
         _world = _sessionController.World;
+
+        if (resumedFromSave)
+            BootstrapWorldEntitiesFromSave();
 
         _worldDropProvider = new DungeonWorldDropProvider(
             _sessionController,
@@ -349,6 +362,38 @@ public sealed partial class DungeonGameScene : BaseScene
         SubscribeSpatialEvents();
     }
 
+
+    private void RegisterPreSaveCapture(GameSession session)
+    {
+        _ = session;
+        GameSessionStore.PreSaveCapture = _ => FlushWorldRuntimeToDigState();
+    }
+
+    /// <summary>
+    /// Copies live dungeon world state into the session dig state for persistence.
+    /// Used when opening the menu, before save, and when the dungeon scene unloads.
+    /// </summary>
+    private void FlushWorldRuntimeToDigState()
+    {
+        _sessionController.SaveSnapshot();
+        var digState = _sessionController.CurrentDigState;
+        if (_monsterService is not null && digState is not null)
+            _monsterService.PersistToDigState(digState);
+    }
+
+    /// <summary>
+    /// Hydrates live monster/corpse lists from persisted dig state before the first monster update tick.
+    /// </summary>
+    private void BootstrapWorldEntitiesFromSave()
+    {
+        if (_monsterService is null)
+            return;
+
+        _monsterService.ResetWorldEntityRestoreState();
+        var digState = _sessionController.CurrentDigState;
+        if (digState is not null)
+            _monsterService.RestoreFromDigState(digState);
+    }
 
     // ── Shared combat context ───────────────────────────────────────────
 

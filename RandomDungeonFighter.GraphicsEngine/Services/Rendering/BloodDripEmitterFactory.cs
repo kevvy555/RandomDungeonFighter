@@ -30,7 +30,6 @@ internal static class BloodDripEmitterFactory
     private const float SpawnSpreadXMax = 11.5f;
     private const float SpawnSpreadYMin = 1.2f;
     private const float SpawnSpreadYMax = 10f;
-    private const float MaxExpectedFlowRateLitresPerSec = 0.12f;
 
     /// <summary>
     /// Creates a configured <see cref="ParticleEmitter"/> and its config for blood drip particles.
@@ -184,12 +183,16 @@ internal static class BloodDripEmitterFactory
     private static void ApplyFlowDrivenTuning(ParticleEmitterConfig config, double bleedRate, int cuts, int deepWounds)
     {
         var visualScale = VisualScaleCap;
-        var flowT = ComputeFlowT(bleedRate, cuts, deepWounds);
-        var baseFinish = MathHelper.Lerp(BaseFinishParticleSizeMin, BaseFinishParticleSizeMax, flowT);
-        var speed = MathHelper.Lerp(SpeedMin, SpeedMax, flowT);
-        var spreadX = MathHelper.Lerp(SpawnSpreadXMin, SpawnSpreadXMax, flowT);
-        var spreadY = MathHelper.Lerp(SpawnSpreadYMin, SpawnSpreadYMax, flowT);
-        var emission = MathHelper.Lerp(EmissionRateMin, EmissionRateMax, flowT);
+        var (emission, speed, spreadX, spreadY, baseFinish) = BloodDripEmitterPolicy.ResolveTuning(
+            bleedRate,
+            cuts,
+            deepWounds,
+            SpawnSpreadXMin,
+            SpawnSpreadXMax,
+            SpawnSpreadYMin,
+            SpawnSpreadYMax,
+            BaseFinishParticleSizeMin,
+            BaseFinishParticleSizeMax);
 
         config.EmissionRate = emission;
         config.Speed = speed;
@@ -201,12 +204,8 @@ internal static class BloodDripEmitterFactory
         config.FinishParticleSizeVariance = BaseFinishParticleSizeVariance * visualScale;
     }
 
-    private static float ComputeFlowT(double bleedRate, int cuts, int deepWounds)
-    {
-        var rateT = (float)Math.Clamp(bleedRate / MaxExpectedFlowRateLitresPerSec, 0.0, 1.0);
-        var woundAmplifier = 1f + cuts * 0.04f + deepWounds * 0.12f;
-        return Math.Clamp(rateT * woundAmplifier, 0f, 1f);
-    }
+    private static float ComputeFlowT(double bleedRate, int cuts, int deepWounds) =>
+        BloodDripEmitterPolicy.ComputeFlowT(bleedRate, cuts, deepWounds);
 
     private static void ApplyCollisionDefaults(ref ParticleCollisionConfig collision)
     {

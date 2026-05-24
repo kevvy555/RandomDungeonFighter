@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.GraphicsEngine
             base.Initialize();
 
             // Set the background color
-            ClearColor = new Color(45, 45, 48);
+            ClearColor = EmptyScenePolicy.BackgroundColor;
 
             // Add a default renderer
             AddRenderer(new DefaultRenderer());

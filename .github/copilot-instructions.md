@@ -54,7 +54,7 @@ The architecture keeps **Core** portable so it can survive a future engine chang
    - Never use non-ASCII characters when outputting text on a user interface.
 
 10. **Specification / planning docs**
-    - When starting analysis on a new feature or system refinement, create a folder under `RandomDungeonFighter.Specification/Planning And Implementation` for all documents for that effort.
+    - When starting analysis on a new feature or system refinement, create a folder under `Documentation/Planning And Implementation` for all documents for that effort.
 
 11. When writing unit tests, always create a folder structure (if it doesnt exist) and file to match the file been tested, format: {nameoffilebeentested}Test.{extension}
 
@@ -67,6 +67,8 @@ The architecture keeps **Core** portable so it can survive a future engine chang
 15. Once an implmentation is completed and ready for testing run the full unit test suite to ensure no regression. Any regressions which have happened must be investigated and fixed.
 
 16. Never make commits to the git repository. Never added todo in implmentation plans to make commits.
+
+17. If you need to create scripts, test file or any temporary data put it in the `AI Temp` folder
 
 ## Definitions and presentation (avoid tactical debt)
 
@@ -82,7 +84,7 @@ The architecture keeps **Core** portable so it can survive a future engine chang
     - Arbitrary MonoGame content paths may live in definitions or Graphics-side registries that **read** definitions; do not treat ad hoc path strings in Core services as the long-term source of truth without an explicit rule exception from the user.
 
 18. **Pause and propose before tactical shortcuts**
-    - Before introducing a new cross-cutting static map, hidden defaults, or "resolver" that encodes content policy in code, **stop** and either: extend `MaterialDef` / `PartDef` / game definitions JSON, or add a short note in `RandomDungeonFighter.Specification/` explaining why data cannot move yet and a follow-up to remove the map. Prefer the data move unless the user explicitly asks for the smallest possible patch only.
+    - Before introducing a new cross-cutting static map, hidden defaults, or "resolver" that encodes content policy in code, **stop** and either: extend `MaterialDef` / `PartDef` / game definitions JSON, or add a short note in `Documentation/` explaining why data cannot move yet and a follow-up to remove the map. Prefer the data move unless the user explicitly asks for the smallest possible patch only.
 
 ## How the agent should work
 

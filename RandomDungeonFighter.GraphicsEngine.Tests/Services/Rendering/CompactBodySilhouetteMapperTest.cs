@@ -117,4 +117,61 @@ public sealed class CompactBodySilhouetteMapperTest
 
         Assert.That(color, Is.EqualTo(baseColor));
     }
+
+    [Test]
+    public void Build_MapsTorsoAndBilateralLimbs()
+    {
+        var torsoId = EntityId.New();
+        var snapshot = new CompactCombatConditionSnapshot
+        {
+            Blood = new CompactBloodSnapshot { BloodLossState = CompactBloodLossState.Stable },
+            BodyPartStates =
+            [
+                new CompactBodyPartStateSnapshot
+                {
+                    BodyPartId = torsoId,
+                    PartType = BodyPartType.Torso,
+                    SideIndex = 0,
+                    InstanceOrdinalWithinType = 0,
+                    DisplayName = "Torso",
+                    IsPresent = true,
+                    IsSevered = false,
+                    HasArmour = false,
+                    ArmourState = CompactArmourState.Absent,
+                    WorstVisibleWoundState = CompactBodyPartVisibleState.Healthy,
+                    IsClickable = true
+                },
+                new CompactBodyPartStateSnapshot
+                {
+                    BodyPartId = EntityId.New(),
+                    PartType = BodyPartType.UpperArm,
+                    SideIndex = 0,
+                    InstanceOrdinalWithinType = 0,
+                    DisplayName = "Left upper arm",
+                    IsPresent = true,
+                    IsSevered = false,
+                    HasArmour = false,
+                    ArmourState = CompactArmourState.Absent,
+                    WorstVisibleWoundState = CompactBodyPartVisibleState.Cut,
+                    IsClickable = true
+                }
+            ]
+        };
+
+        var map = CompactBodySilhouetteMapper.Build(snapshot);
+
+        Assert.That(map[CompactBodyRegion.Torso].PrimaryPart?.BodyPartId, Is.EqualTo(torsoId));
+        Assert.That(map[CompactBodyRegion.LeftUpperArm].PrimaryPart?.WorstVisibleWoundState,
+            Is.EqualTo(CompactBodyPartVisibleState.Cut));
+        Assert.That(map[CompactBodyRegion.RightUpperArm].PrimaryPart?.WorstVisibleWoundState,
+            Is.EqualTo(CompactBodyPartVisibleState.Cut));
+    }
+
+    [Test]
+    public void BaseColorForArmourState_DamagedIsLighterThanIntact()
+    {
+        var intact = CompactBodySilhouetteMapper.BaseColorForArmourState(CompactArmourState.Intact);
+        var damaged = CompactBodySilhouetteMapper.BaseColorForArmourState(CompactArmourState.Damaged);
+        Assert.That(damaged.R + damaged.G + damaged.B, Is.GreaterThan(intact.R + intact.G + intact.B));
+    }
 }

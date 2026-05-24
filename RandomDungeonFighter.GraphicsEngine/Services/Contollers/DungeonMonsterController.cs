@@ -190,7 +190,12 @@ internal sealed class DungeonMonsterController
             _lastDepthLevel = depthLevel;
             _lastDungeonIndex = currentDungeonIndex;
 
-            if (!_monsterService.RestoreFromDigState(digState))
+            var restoredFromSave = _monsterService.RestoreFromDigState(digState);
+            var hasWorldEntities = restoredFromSave
+                || _monsterService.Monsters.Count > 0
+                || _monsterService.DeadMonsters.Count > 0;
+
+            if (!hasWorldEntities)
             {
                 int? excludeRoomId = null;
                 if (activeScenario is not null)

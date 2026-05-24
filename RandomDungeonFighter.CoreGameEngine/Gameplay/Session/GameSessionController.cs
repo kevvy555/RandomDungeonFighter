@@ -89,14 +89,7 @@ public sealed class GameSessionController
     private double _spaceX, _spaceY, _spaceZ;
     private double _spaceVX, _spaceVY, _spaceVZ; // velocity (segment-coordinate units/sec)
     private double _spaceEntryGraceTimer;            // seconds remaining before re-entry is allowed
-    private const double SpaceTransitionAltitude = 10.0;
     private const double SurfaceReentryDistance = 0.3;
-    private const double SpaceSpeedMultiplier = 10.0;
-    private const double GravityStrength = 0.1;     // gravitational force multiplier
-    private const double SpaceFriction = 0.5;        // velocity damping factor per second
-    private const double MaxSpaceSpeed = 5.0;        // max velocity magnitude (segment-coord units/sec)
-    private const double SpaceEntryGracePeriod = 2.0; // seconds after entering space before re-entry can trigger
-    private const double EscapeVelocityMultiplier = 0.5; // outward velocity given on space entry (segment-units/sec)
 
     // Emit chunks at a fixed sub-voxel resolution derived from world voxel size.
     private const int ChunkEmissionSubdivisionsPerAxis = 16;
@@ -107,50 +100,25 @@ public sealed class GameSessionController
     /// coordinates. Returns 1.0 if the voxel has never been hit or is not tracked.
     /// </summary>
     public double GetVoxelHpFraction(long absX, long absY, long absZ)
-        => CurrentDigState?.GetVoxelHpFraction(absX, absY, absZ) ?? 1.0;
+        => GameSessionVoxelPolicy.GetVoxelHpFraction(CurrentDigState, absX, absY, absZ);
 
     /// <summary>
     /// Applies a packed erosion stamp mask to the voxel erosion state.
     /// </summary>
     public ErosionMaskMutationResult ApplyVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] stampBits)
-    {
-        if (stampBits.Length == 0)
-            return new ErosionMaskMutationResult(false, 0);
-
-        var digState = CurrentDigState;
-        if (digState is null || digState.IsDug(absX, absY, absZ))
-            return new ErosionMaskMutationResult(false, 0);
-
-        return digState.ApplyErosionMask(absX, absY, absZ, width, height, stampBits);
-    }
+        => GameSessionVoxelPolicy.ApplyVoxelErosionMask(CurrentDigState, absX, absY, absZ, width, height, stampBits);
 
     /// <summary>
     /// Applies a reverse packed erosion mask (restoration) to a voxel.
     /// </summary>
     public ErosionMaskMutationResult RestoreVoxelErosionMask(long absX, long absY, long absZ, int width, int height, byte[] restoreBits)
-    {
-        if (restoreBits.Length == 0)
-            return new ErosionMaskMutationResult(false, 0);
-
-        var digState = CurrentDigState;
-        if (digState is null || digState.IsDug(absX, absY, absZ))
-            return new ErosionMaskMutationResult(false, 0);
-
-        return digState.RestoreErosionMask(absX, absY, absZ, width, height, restoreBits);
-    }
+        => GameSessionVoxelPolicy.RestoreVoxelErosionMask(CurrentDigState, absX, absY, absZ, width, height, restoreBits);
 
     /// <summary>
     /// Gets persisted erosion state for a voxel if available.
     /// </summary>
     public bool TryGetVoxelErosionState(long absX, long absY, long absZ, out VoxelErosionState state)
-    {
-        state = null!;
-        var digState = CurrentDigState;
-        if (digState is null)
-            return false;
-
-        return digState.TryGetErosionState(absX, absY, absZ, out state);
-    }
+        => GameSessionVoxelPolicy.TryGetVoxelErosionState(CurrentDigState, absX, absY, absZ, out state);
 
     private static double GetChunkEmissionQuantumVolume()
     {
@@ -221,14 +189,12 @@ public sealed class GameSessionController
     public float TurnSpeed { get; set; } = 4f;
 
     // ?? Sprint / Stamina / Jump ??
-    private const float RunSpeedMultiplier = 3f;   // 3x walk speed when sprinting
-    private const float WalkStaminaDrain = 6f;      // stamina/sec while walking
-    private const float RunStaminaDrain = 20f;      // 20/sec while sprinting
+    private const float RunSpeedMultiplier = GameSessionStaminaPolicy.RunSpeedMultiplier;
     private const float JumpSpeedMultiplier = 6f;   // 6x walk speed during leap
     private const float JumpBaseDuration = 0.35f;   // seconds for a base-strength jump
     private const float JumpBaseDistance = 2f;       // tiles for a base-strength jump (Strength=10)
     private const float JumpStrengthScale = 0.1f;   // extra tiles per Strength point above 10
-    private const float SecondWindIdleThreshold = 2.5f; // seconds idle before Second Wind fires
+    private const float SecondWindIdleThreshold = GameSessionStaminaPolicy.SecondWindIdleThreshold;
 
     private readonly IStaminaService _staminaService;
     private float _idleStaminaTimer; // seconds since last stamina-draining action
@@ -363,7 +329,6 @@ public sealed class GameSessionController
     public (double VX, double VY, double VZ) SpaceVelocity => (_spaceVX, _spaceVY, _spaceVZ);
 
     private float _stairTransitionCooldown;
-    private const float StairTransitionCooldownSecs = 0.15f;
 
     // Door push-to-open tracking
     private EntityId? _pushingDoorId;
@@ -515,6 +480,33 @@ public sealed class GameSessionController
         _spaceVZ = snapshot.SpaceVZ;
         World.Player.X = snapshot.PlayerX;
         World.Player.Y = snapshot.PlayerY;
+
+        if (_undergroundMode && !_surfaceModeChecked)
+            _surfaceModeChecked = true;
+    }
+
+    /// <summary>
+    /// Rebuilds density maps and movement context after loading a save or returning from a menu scene.
+    /// </summary>
+    public void ResumeFromPersistedState()
+    {
+        _surfaceModeChecked = true;
+
+        if (_spaceMode)
+        {
+            ApplySpaceMap();
+            return;
+        }
+
+        if (_undergroundMode)
+        {
+            World.Player.CollisionRadius = GameSessionUndergroundEntryPolicy.UndergroundTunnelCollisionRadius;
+            ApplyZSlice();
+            return;
+        }
+
+        if (_surfaceMode && FindSphereShape() is { } sphere)
+            ApplySurfaceProjection(sphere);
     }
 
     public void Update(InputState input, float deltaSeconds)
@@ -525,8 +517,9 @@ public sealed class GameSessionController
         if (_stairTransitionCooldown > 0f)
             _stairTransitionCooldown -= deltaSeconds;
 
-        // One-time check: activate surface mode when on a sphere (skip when restored from save snapshot)
-        if (!_surfaceModeChecked && Spatial is not null && Session.LastControllerSnapshot is null)
+        // One-time check: activate surface mode when on a sphere (skip when restored from save)
+        if (!_surfaceModeChecked && Spatial is not null && Session.LastControllerSnapshot is null
+            && !_undergroundMode && !_spaceMode && !Session.ResumedFromSave)
         {
             _surfaceModeChecked = true;
             if (FindSphereShape() is not null)
@@ -703,21 +696,7 @@ public sealed class GameSessionController
                 var totalDistance = JumpBaseDistance + Math.Max(0f, extraDistance);
                 _jumpDuration = totalDistance / (SpeedTilesPerSecond * JumpSpeedMultiplier);
 
-                // Lock jump direction based on current movement input
-                var forwardX = MathF.Sin(FacingAngle);
-                var forwardY = -MathF.Cos(FacingAngle);
-                var rightX = MathF.Cos(FacingAngle);
-                var rightY = MathF.Sin(FacingAngle);
-
-                _jumpDirX = 0f;
-                _jumpDirY = 0f;
-                if (input.Up) { _jumpDirX += forwardX; _jumpDirY += forwardY; }
-                if (input.Down) { _jumpDirX -= forwardX; _jumpDirY -= forwardY; }
-                if (input.StrafeLeft) { _jumpDirX -= rightX; _jumpDirY -= rightY; }
-                if (input.StrafeRight) { _jumpDirX += rightX; _jumpDirY += rightY; }
-
-                var jumpLen = MathF.Sqrt(_jumpDirX * _jumpDirX + _jumpDirY * _jumpDirY);
-                if (jumpLen > 0f) { _jumpDirX /= jumpLen; _jumpDirY /= jumpLen; }
+                (_jumpDirX, _jumpDirY) = GameSessionInputMovementPolicy.ComputeJumpDirection(input, FacingAngle);
 
                 EffectiveSpeedTilesPerSecond = SpeedTilesPerSecond * JumpSpeedMultiplier;
             }
@@ -812,25 +791,18 @@ public sealed class GameSessionController
         var py = World.Player.Y;
         var seg = World.Player.Position.Segment;
 
-        long dsx = 0, dsy = 0;
-        if (px < 0) dsx = -1;
-        else if (px >= size) dsx = 1;
-        if (py < 0) dsy = -1;
-        else if (py >= size) dsy = 1;
-
-        if (dsx == 0 && dsy == 0)
+        if (!GameSessionSegmentBoundaryPolicy.TryGetSegmentCrossing(px, py, size, out var crossing))
         {
             CheckSegmentTransition(previousSegment);
             return;
         }
 
-        var newSegAddr = seg.Offset(dsx, dsy, 0);
-        var wrappedX = px - (dsx * size);
-        var wrappedY = py - (dsy * size);
+        var newSegAddr = GameSessionSegmentBoundaryPolicy.OffsetSegment(
+            seg, crossing.DeltaSegX, crossing.DeltaSegY);
 
-        DebugLog.Log($"[BOUNDARY] Crossing from {seg} to {newSegAddr} (wrapped: {wrappedX:F2}, {wrappedY:F2})");
+        DebugLog.Log($"[BOUNDARY] Crossing from {seg} to {newSegAddr} (wrapped: {crossing.WrappedX:F2}, {crossing.WrappedY:F2})");
 
-        PerformSegmentSwap(newSegAddr, wrappedX, wrappedY, previousSegment);
+        PerformSegmentSwap(newSegAddr, crossing.WrappedX, crossing.WrappedY, previousSegment);
     }
 
     /// <summary>
@@ -872,8 +844,8 @@ public sealed class GameSessionController
             DebugLog.Log($"[BOUNDARY] Target segment {newSegment} has no dungeon content, blocking crossing");
             // Revert player position to clamp within current segment
             var size = Session.Config.SegmentSizeTiles;
-            World.Player.X = Math.Clamp(World.Player.X, 0.5f, size - 0.5f);
-            World.Player.Y = Math.Clamp(World.Player.Y, 0.5f, size - 0.5f);
+            (World.Player.X, World.Player.Y) = GameSessionSegmentBoundaryPolicy.ClampToSegmentInterior(
+                World.Player.X, World.Player.Y, size);
             return;
         }
 
@@ -976,15 +948,15 @@ public sealed class GameSessionController
         var map = World.Map;
         var x = (int)MathF.Floor(World.Player.X);
         var y = (int)MathF.Floor(World.Player.Y);
-        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+        if (!GameSessionLayerMapPolicy.IsPlayerTileInBounds(x, y, map.Width, map.Height))
             return false;
 
-        var target = Math.Clamp(_playerLayer + delta, 0, Session.TotalLayers - 1);
-        if (target == _playerLayer)
+        var target = GameSessionLayerMapPolicy.ComputeTargetLayer(_playerLayer, delta, Session.TotalLayers);
+        if (!GameSessionLayerMapPolicy.IsLayerChangeRequested(_playerLayer, target))
             return false;
 
         var exposed = Session.ExposedLayerDepth[y][x];
-        if (delta > 0 && target > exposed)
+        if (!GameSessionLayerMapPolicy.CanDescendToLayer(delta, target, exposed))
             return false;
 
         if (delta < 0)
@@ -1017,18 +989,17 @@ public sealed class GameSessionController
 
         EnsureZSliceInitialized();
 
-        var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
-        var newZ = _zSliceZ + (delta * tileStep);
+        var size = Session.Config.SegmentSizeTiles;
+        var newZ = GameSessionZSliceLifecyclePolicy.ComputeZAfterTileDelta(_zSliceZ, delta, size);
 
-        // Find the sphere shape from the region stack
         var sphere = FindSphereShape();
         if (sphere is null)
             return false;
 
-        // Check if the player's current tile would be inside the sphere at the new Z
         var px = (int)MathF.Floor(World.Player.X);
         var py = (int)MathF.Floor(World.Player.Y);
-        if (!IsTileInsideSphere(sphere, World.Player.Position.Segment, px, py, newZ))
+        if (!GameSessionZSliceLifecyclePolicy.CanPlayerRemainAtZ(
+                sphere, World.Player.Position.Segment, px, py, newZ, size))
         {
             DebugLog.Log($"[Z-MOVE] Player tile ({px},{py}) would be outside sphere at Z={newZ:F3}, blocking");
             return false;
@@ -1036,12 +1007,12 @@ public sealed class GameSessionController
 
         var currentSeg = World.Player.Position.Segment;
         var currentSegZ = currentSeg.SegZ;
-        var newSegZ = (long)Math.Floor(newZ);
+        var newSegZ = GameSessionZSliceLifecyclePolicy.ComputeFloorSegmentZ(newZ);
 
-        // Check if we crossed a segment boundary in Z
-        if (newSegZ != currentSegZ)
+        if (GameSessionZSliceLifecyclePolicy.ShouldSwapSegmentOnZ(currentSegZ, newSegZ))
         {
-            var newSegAddr = currentSeg.Offset(0, 0, newSegZ - currentSegZ);
+            var newSegAddr = GameSessionZSliceLifecyclePolicy.ComputeZSegmentAddress(
+                currentSeg, currentSegZ, newSegZ);
 
             Spatial.ActivateSegment(newSegAddr);
             var segment = Spatial.GetOrCreateSegment(newSegAddr);
@@ -1095,11 +1066,8 @@ public sealed class GameSessionController
 
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
-        var px = (int)MathF.Floor(World.Player.X);
-        var py = (int)MathF.Floor(World.Player.Y);
-        var absX = seg.SegX * size + px;
-        var absY = seg.SegY * size + py;
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var (absX, absY, absZ) = GameSessionDigCoordsPolicy.GetPlayerVoxelCoords(
+            seg, World.Player.X, World.Player.Y, _zSliceZ, size);
 
         if (!digState.IsStairs(absX, absY, absZ) && !digState.IsShaft(absX, absY, absZ))
             return false;
@@ -1124,48 +1092,40 @@ public sealed class GameSessionController
         var entries = digState.SurfaceEntryPositions;
         if (entries.Count == 0) return false;
 
+        _currentSurfaceEntryIndex = GameSessionSurfaceEntryPolicy.AdvanceEntryIndex(
+            _currentSurfaceEntryIndex, direction, entries.Count);
         if (_currentSurfaceEntryIndex < 0)
-            _currentSurfaceEntryIndex = 0;
-        else
-            _currentSurfaceEntryIndex = ((_currentSurfaceEntryIndex + direction) % entries.Count + entries.Count) % entries.Count;
+            return false;
 
-        var entry = entries[_currentSurfaceEntryIndex];
-        var targetTheta = entry.Theta;
-        var targetPhi = entry.Phi;
-        if (targetPhi < 0) targetPhi += 2 * Math.PI;
+        var stored = entries[_currentSurfaceEntryIndex];
+        var cycle = GameSessionSurfaceEntryPolicy.BuildCycleResult(
+            _currentSurfaceEntryIndex,
+            GameSessionSurfaceEntryPolicy.ToPosition(stored),
+            sphere,
+            _spherePhi,
+            _sphereTheta,
+            _unwrappedPhi,
+            _unwrappedTheta);
 
-        var deltaPhi = targetPhi - _spherePhi;
-        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
-        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
-        _unwrappedPhi += deltaPhi;
-        _unwrappedTheta += (targetTheta - _sphereTheta);
-
-        _sphereTheta = targetTheta;
-        _spherePhi = targetPhi;
-
-        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-        _zSliceZ = worldZ;
-
-        var newSegAddr = new SegmentAddress(
-            (long)Math.Floor(worldX),
-            (long)Math.Floor(worldY),
-            (long)Math.Floor(worldZ));
+        _sphereTheta = cycle.SphereTheta;
+        _spherePhi = cycle.SpherePhi;
+        _unwrappedPhi = cycle.UnwrappedPhi;
+        _unwrappedTheta = cycle.UnwrappedTheta;
+        _zSliceZ = cycle.WorldZ;
 
         var prevSegAddr = World.Player.Position.Segment;
-        if (newSegAddr != prevSegAddr)
-            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        if (cycle.Segment != prevSegAddr)
+            HandleSurfaceSegmentChange(cycle.Segment, prevSegAddr);
         else
             ApplySurfaceProjection(sphere);
 
-        var size = Session.Config.SegmentSizeTiles;
-        var half = (float)(size / 2);
+        var (localX, localY) = GameSessionSurfaceMovementPolicy.SurfacePlayerLocalPosition(
+            Session.Config.SegmentSizeTiles, _surfaceFracPhi, _surfaceFracTheta);
         World.Player.Position = new SpatialCoordinate(
             World.Player.Position.Segment,
-            new LocalPosition(half + _surfaceFracPhi, half + _surfaceFracTheta, 0f));
+            new LocalPosition(localX, localY, 0f));
 
-        DebugLog.Log($"[ENTRY] Cycled to surface entry {_currentSurfaceEntryIndex} (dungeon {entry.DungeonIndex})");
+        DebugLog.Log($"[ENTRY] Cycled to surface entry {_currentSurfaceEntryIndex} (dungeon {stored.DungeonIndex})");
         return true;
     }
 
@@ -1249,121 +1209,24 @@ public sealed class GameSessionController
     private void ApplyZSliceToMapAtZ(SphereRegionShape sphere, SegmentAddress segAddr, DensityMap map, double sliceZ)
     {
         var size = map.Width;
-        var tileSize = 1.0 / size;
-        var radiusSq = sphere.Radius * sphere.Radius;
-        var dz = sliceZ - sphere.CenterZ;
-        var xyRadiusSq = radiusSq - (dz * dz);
-
         var digState = _undergroundMode ? CurrentDigState : null;
-        var absZ = (long)Math.Round(sliceZ * size);
 
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
         {
-            var tileWorldX = segAddr.SegX + (x + 0.5) * tileSize;
-            var tileWorldY = segAddr.SegY + (y + 0.5) * tileSize;
-            var dx = tileWorldX - sphere.CenterX;
-            var dy = tileWorldY - sphere.CenterY;
-            var insideSphere = (dx * dx + dy * dy) <= xyRadiusSq;
-
-            if (digState is not null)
-            {
-                // Underground mode: inside sphere is solid rock unless dug
-                    var absX = segAddr.SegX * size + x;
-                    var absY = segAddr.SegY * size + y;
-                    if (!insideSphere && !digState.IsDug(absX, absY, absZ))
-                    {
-                        map.At(x, y) = 1f;                                    // solid for collision/SDF
-                        map.AtType(x, y) = (byte)VoxelTileType.OutsideSphere; // void beyond sphere boundary
-                        map.AtDirection(x, y) = 255;
-                        map.AtMarker(x, y) = 0;
-                        map.AtStructureId(x, y) = -1;
-                        map.AtMaterialId(x, y) = default;
-                    }
-                    else
-                    {
-                        VoxelTileType tileType;
-                        if (digState.IsStairs(absX, absY, absZ))
-                            tileType = VoxelTileType.Stairs;
-                        else if (digState.IsShaft(absX, absY, absZ))
-                            tileType = VoxelTileType.Shaft;
-                        else if (digState.IsDoor(absX, absY, absZ))
-                            tileType = VoxelTileType.Door;
-                        else if (digState.IsJunction(absX, absY, absZ))
-                        {
-                            var subtype = digState.GetJunctionSubtype(absX, absY, absZ);
-                            tileType = subtype switch
-                            {
-                                0 => VoxelTileType.JunctionCross,
-                                1 => VoxelTileType.JunctionT,
-                                2 => VoxelTileType.JunctionRight,
-                                3 => VoxelTileType.JunctionLeft,
-                                4 => VoxelTileType.JunctionStairs,
-                                5 => VoxelTileType.JunctionDeadEnd,
-                                6 => VoxelTileType.JunctionEntrance,
-                                7 => VoxelTileType.JunctionRoomStairs,
-                                8 => VoxelTileType.JunctionStairs,     // CorridorToStairsBottom
-                                _ => VoxelTileType.Corridor,
-                            };
-                        }
-                        else if (digState.IsCorridor(absX, absY, absZ))
-                            tileType = VoxelTileType.Corridor;
-                        else if (digState.IsRoom(absX, absY, absZ))
-                            tileType = VoxelTileType.Room;
-                        else if (digState.IsDug(absX, absY, absZ))
-                            tileType = VoxelTileType.Floor;
-                        else
-                            tileType = VoxelTileType.Rock;
-                        float density;
-                        if (tileType == VoxelTileType.Rock)
-                            density = 1f;
-                        else
-                        {
-                            // All non-rock tiles (including Door) are walkable floor.
-                            // Door panel collision is handled at Layer 3 (circle-vs-line-segment
-                            // in CollisionService.ResolvePlayerDoorPanelCollisions) so the
-                            // density map no longer needs to bake door panel positions.
-                            density = -1f;
-                        }
-                        map.At(x, y) = density;
-                        map.AtType(x, y) = (byte)tileType;
-                        map.AtDirection(x, y) = digState.GetDirection(absX, absY, absZ);
-                        map.AtMarker(x, y) = digState.GetMarker(absX, absY, absZ);
-                        map.AtStructureId(x, y) = digState.GetStructureId(absX, absY, absZ);
-
-                        var matId = digState.GetMaterialId(absX, absY, absZ);
-                        if (matId == default
-                            && (tileType == VoxelTileType.Rock || tileType == VoxelTileType.Floor)
-                            && digState.MaterialProfile is { } resolveProfile)
-                        {
-                            matId = MaterialResolver.Resolve(resolveProfile, sphere, size, absX, absY, absZ);
-                        }
-                        map.AtMaterialId(x, y) = matId;
-                    }
-                }
-                else
-                {
-                    // Surface/legacy mode: inside sphere = walkable
-                    map.At(x, y) = insideSphere ? -1f : 1f;
-                    map.AtType(x, y) = (byte)(insideSphere ? VoxelTileType.Floor : VoxelTileType.Rock);
-                    map.AtDirection(x, y) = 255;
-                    map.AtMarker(x, y) = 0;
-                    map.AtStructureId(x, y) = -1;
-                    map.AtMaterialId(x, y) = default;
-            }
+            var tile = GameSessionZSlicePolicy.ClassifyTile(
+                _undergroundMode, sphere, size, segAddr, x, y, sliceZ, digState);
+            map.At(x, y) = tile.Density;
+            map.AtType(x, y) = tile.TileType;
+            map.AtDirection(x, y) = tile.Direction;
+            map.AtMarker(x, y) = tile.Marker;
+            map.AtStructureId(x, y) = tile.StructureId;
+            map.AtMaterialId(x, y) = tile.MaterialId;
         }
     }
 
     private bool IsTileInsideSphere(SphereRegionShape sphere, SegmentAddress seg, int tileX, int tileY, double z)
-    {
-        var tileSize = 1.0 / Session.Config.SegmentSizeTiles;
-        var worldX = seg.SegX + (tileX + 0.5) * tileSize;
-        var worldY = seg.SegY + (tileY + 0.5) * tileSize;
-        var dx = worldX - sphere.CenterX;
-        var dy = worldY - sphere.CenterY;
-        var dz = z - sphere.CenterZ;
-        return (dx * dx + dy * dy + dz * dz) <= (sphere.Radius * sphere.Radius);
-    }
+        => GameSessionMiningPolicy.IsTileInsideSphere(sphere, seg, tileX, tileY, Session.Config.SegmentSizeTiles, z);
 
     /// <summary>
     /// Finds the <see cref="SphereRegionShape"/> from the region stack for the current segment.
@@ -1399,31 +1262,11 @@ public sealed class GameSessionController
     /// otherwise it is derived from the segment address and local tile position.
     /// </summary>
     public (double X, double Y, double Z) GetPlayerAbsolutePosition()
-    {
-        if (_spaceMode)
-            return (_spaceX, _spaceY, _spaceZ);
-
-        var tileUnit = 1.0 / Session.Config.SegmentSizeTiles;
-
-        if (_surfaceMode)
-        {
-            var sphere = FindSphereShape();
-            if (sphere is not null)
-            {
-                var r = sphere.Radius + _surfaceAltitude * tileUnit;
-                return (
-                    sphere.CenterX + r * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi),
-                    sphere.CenterY + r * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi),
-                    sphere.CenterZ + r * Math.Cos(_sphereTheta));
-            }
-        }
-
-        var seg = World.Player.Position.Segment;
-        return (
-            seg.SegX + World.Player.X * tileUnit,
-            seg.SegY + World.Player.Y * tileUnit,
-            double.IsNaN(_zSliceZ) ? seg.SegZ + 0.5 : _zSliceZ);
-    }
+        => GameSessionSphereNavigationPolicy.GetPlayerAbsolutePosition(
+            _spaceMode, _spaceX, _spaceY, _spaceZ,
+            _surfaceMode, _sphereTheta, _spherePhi, _surfaceAltitude,
+            FindSphereShape(), Session.Config.SegmentSizeTiles,
+            World.Player.Position.Segment, World.Player.X, World.Player.Y, _zSliceZ);
 
     /// <summary>
     /// Finds the nearest celestial body sphere to the player's current absolute position.
@@ -1439,26 +1282,7 @@ public sealed class GameSessionController
             return null;
 
         var (px, py, pz) = GetPlayerAbsolutePosition();
-
-        NearestSphereResult? nearest = null;
-        var bestDist = double.MaxValue;
-
-        foreach (var (region, sphere) in spheres)
-        {
-            var dx = px - sphere.CenterX;
-            var dy = py - sphere.CenterY;
-            var dz = pz - sphere.CenterZ;
-            var centerDist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            var surfaceDist = centerDist - sphere.Radius;
-
-            if (surfaceDist < bestDist)
-            {
-                bestDist = surfaceDist;
-                nearest = new NearestSphereResult(region, sphere, surfaceDist);
-            }
-        }
-
-        return nearest;
+        return GameSessionSphereNavigationPolicy.FindNearestSphere(px, py, pz, spheres);
     }
 
     /// <summary>
@@ -1468,57 +1292,35 @@ public sealed class GameSessionController
     /// </summary>
     private bool TryAutoZTransition(InputState input)
     {
-        if (double.IsNaN(_zSliceZ))
+        if (!GameSessionAutoZTransitionPolicy.ShouldAttemptTransition(
+                _zSliceZ, input, World.Player.X, World.Player.Y, World.Player.CollisionRadius,
+                World.IsWalkable))
             return false;
 
-        // Need directional input
-        var dx = 0f;
-        var dy = 0f;
-        if (input.Left) dx -= 1;
-        if (input.Right) dx += 1;
-        if (input.Up) dy -= 1;
-        if (input.Down) dy += 1;
-        if (dx == 0 && dy == 0)
-            return false;
-
-        var len = MathF.Sqrt(dx * dx + dy * dy);
-        dx /= len;
-        dy /= len;
-
-        // Probe slightly ahead of the player in the movement direction
-        var probeDistance = World.Player.CollisionRadius + 0.15f;
-        var probeX = World.Player.X + dx * probeDistance;
-        var probeY = World.Player.Y + dy * probeDistance;
-
-        // If the probe point is already walkable, no transition needed
-        if (World.IsWalkable(probeX, probeY))
-            return false;
-
-        // The probe hit a wall. Check if it's a sphere boundary that opens up at an adjacent Z.
         var sphere = FindSphereShape();
         if (sphere is null)
             return false;
 
         var tileStep = 1.0 / Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
+        var (dx, dy) = GameSessionMovementPolicy.GetCardinalMovementDirection(input);
+        var len = MathF.Sqrt(dx * dx + dy * dy);
+        dx /= len;
+        dy /= len;
+        var probeDistance = World.Player.CollisionRadius + 0.15f;
+        var probeX = World.Player.X + dx * probeDistance;
+        var probeY = World.Player.Y + dy * probeDistance;
         var probeTileX = (int)MathF.Floor(probeX);
         var probeTileY = (int)MathF.Floor(probeY);
         var currentTileX = (int)MathF.Floor(World.Player.X);
         var currentTileY = (int)MathF.Floor(World.Player.Y);
 
-        // Try both Z directions, prefer toward sphere centre (equator)
-        ReadOnlySpan<int> zDeltas = _zSliceZ >= sphere.CenterZ ? [-1, 1] : [1, -1];
-
-        foreach (var zd in zDeltas)
+        foreach (var zd in GameSessionAutoZTransitionPolicy.ZLevelSearchOrder(_zSliceZ, sphere.CenterZ))
         {
             var candidateZ = _zSliceZ + (zd * tileStep);
-
-            // Target tile must be inside sphere at new Z
-            if (!IsTileInsideSphere(sphere, seg, probeTileX, probeTileY, candidateZ))
-                continue;
-
-            // Player's current tile must remain inside at new Z
-            if (!IsTileInsideSphere(sphere, seg, currentTileX, currentTileY, candidateZ))
+            if (!GameSessionAutoZTransitionPolicy.CanTransitionToZ(
+                    sphere, seg, Session.Config.SegmentSizeTiles,
+                    probeTileX, probeTileY, currentTileX, currentTileY, candidateZ))
                 continue;
 
             return TryChangeZLevel(zd);
@@ -1539,7 +1341,7 @@ public sealed class GameSessionController
     {
         if (!_surfaceMode) return;
         _surfaceAltitude = Math.Max(0, _surfaceAltitude + deltaTiles);
-        if (_surfaceAltitude >= SpaceTransitionAltitude)
+        if (GameSessionSpaceMovementPolicy.ShouldTransitionToSpace(_surfaceAltitude))
             TransitionToSpace();
     }
 
@@ -1567,16 +1369,15 @@ public sealed class GameSessionController
             return false;
         }
 
-        if (digState.DugCount == 0)
+        if (!GameSessionUndergroundEntryPolicy.CanEnterUnderground(_surfaceMode, digState))
         {
-            DebugLog.Log("[DIG] No dug tiles on surface ? dig first with left click", DebugLogSeverity.Warning);
+            if (digState.DugCount == 0)
+                DebugLog.Log("[DIG] No dug tiles on surface ? dig first with left click", DebugLogSeverity.Warning);
             return false;
         }
 
-        // Auto-select the nearest surface entry when the player presses F without
-        // having cycled to a specific entry (e.g. on first dungeon descent).
-        if (_currentSurfaceEntryIndex < 0 && digState.SurfaceEntryPositions.Count > 0)
-            _currentSurfaceEntryIndex = FindNearestSurfaceEntryIndex(digState, sphere);
+        _currentSurfaceEntryIndex = GameSessionUndergroundEntryPolicy.ResolveSurfaceEntryIndexForDescent(
+            _currentSurfaceEntryIndex, digState, sphere, Session.Config.SegmentSizeTiles, _sphereTheta, _spherePhi);
 
         var entry = ComputeInwardEntryPoint(sphere);
         if (entry is null) return false;
@@ -1619,33 +1420,6 @@ public sealed class GameSessionController
     /// entry closest to the player's current spherical surface position.
     /// Falls back to 0 when the list is empty.
     /// </summary>
-    private int FindNearestSurfaceEntryIndex(CelestialBodyState digState, SphereRegionShape sphere)
-    {
-        var entries = digState.SurfaceEntryPositions;
-        if (entries.Count == 0) return 0;
-
-        var size = Session.Config.SegmentSizeTiles;
-        var tileUnit = 1.0 / size;
-
-        // Player's current 3D world position on the sphere surface
-        var px = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var py = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var pz = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-
-        var bestIdx = 0;
-        var bestDist = double.MaxValue;
-        for (var i = 0; i < entries.Count; i++)
-        {
-            var e = entries[i];
-            var dx = e.AbsX * tileUnit - px;
-            var dy = e.AbsY * tileUnit - py;
-            var dz = e.AbsZ * tileUnit - pz;
-            var d = dx * dx + dy * dy + dz * dz;
-            if (d < bestDist) { bestDist = d; bestIdx = i; }
-        }
-        return bestIdx;
-    }
-
     /// <summary>
     /// Computes the 3D entry point one tile inward from the dungeon's surface entry position.
     /// Uses the stored surface entry absolute coordinates (rather than the player's current
@@ -1657,56 +1431,20 @@ public sealed class GameSessionController
              long AbsXCenter, long AbsYCenter, double DirZ)?
         ComputeInwardEntryPoint(SphereRegionShape sphere)
     {
-        var size = Session.Config.SegmentSizeTiles;
-        var tileUnit = 1.0 / size;
-
-        // Derive the surface position from the stored dungeon entry rather than
-        // _sphereTheta/_spherePhi, which may not reflect the entry location if the
-        // player walked away from the hole after cycling to it.
         var digState = CurrentDigState;
-        var entries  = digState?.SurfaceEntryPositions;
-        double surfaceX, surfaceY, surfaceZ;
-        if (entries is { Count: > 0 } &&
-            _currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
-        {
-            var e = entries[_currentSurfaceEntryIndex];
-            surfaceX = e.AbsX * tileUnit;
-            surfaceY = e.AbsY * tileUnit;
-            surfaceZ = e.AbsZ * tileUnit;
-        }
-        else
-        {
-            // Fallback: derive from spherical angles (original behaviour)
-            surfaceX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-            surfaceY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-            surfaceZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-        }
+        if (digState is null)
+            return null;
 
-        // Normalised inward direction (toward sphere centre)
-        var dirX = sphere.CenterX - surfaceX;
-        var dirY = sphere.CenterY - surfaceY;
-        var dirZ = sphere.CenterZ - surfaceZ;
-        var dirLen = Math.Sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
-        if (dirLen < 1e-10) return null;
-        dirX /= dirLen; dirY /= dirLen; dirZ /= dirLen;
+        var entry = GameSessionModePolicy.ComputeInwardEntryPoint(
+            sphere, digState, Session.Config.SegmentSizeTiles,
+            _currentSurfaceEntryIndex, _sphereTheta, _spherePhi);
+        if (entry is null)
+            return null;
 
-        // Step 1 tile inward (consistent with TryDigSurfaceTile)
-        var worldX = surfaceX + dirX * tileUnit;
-        var worldY = surfaceY + dirY * tileUnit;
-        _zSliceZ   = surfaceZ + dirZ * tileUnit;
-
-        var segAddr = new SegmentAddress(
-            (long)Math.Floor(worldX),
-            (long)Math.Floor(worldY),
-            (long)Math.Floor(_zSliceZ));
-
-        var centerTileX = (int)((worldX - segAddr.SegX) * size);
-        var centerTileY = (int)((worldY - segAddr.SegY) * size);
-        var absZ        = (long)Math.Round(_zSliceZ * size);
-        var absXCenter  = segAddr.SegX * size + centerTileX;
-        var absYCenter  = segAddr.SegY * size + centerTileY;
-
-        return (segAddr, centerTileX, centerTileY, absZ, absXCenter, absYCenter, dirZ);
+        var size = Session.Config.SegmentSizeTiles;
+        _zSliceZ = entry.Value.AbsZ / (double)size;
+        return (entry.Value.SegAddr, entry.Value.CenterTileX, entry.Value.CenterTileY,
+            entry.Value.AbsZ, entry.Value.AbsXCenter, entry.Value.AbsYCenter, entry.Value.DirZ);
     }
 
     /// <summary>
@@ -1714,15 +1452,7 @@ public sealed class GameSessionController
     /// (absXCenter, absYCenter) at the given absolute Z.
     /// </summary>
     private static bool HasDugTileNearEntry(CelestialBodyState digState, long absXCenter, long absYCenter, long absZ)
-    {
-        for (var dy = -1; dy <= 1; dy++)
-        for (var dx = -1; dx <= 1; dx++)
-        {
-            if (digState.IsDug(absXCenter + dx, absYCenter + dy, absZ))
-                return true;
-        }
-        return false;
-    }
+        => GameSessionModePolicy.HasDugTileNearEntry(digState, absXCenter, absYCenter, absZ);
 
     /// <summary>
     /// Persists all fields that describe the underground entry point so that
@@ -1730,20 +1460,20 @@ public sealed class GameSessionController
     /// </summary>
     private void StoreUndergroundEntryMetadata(SegmentAddress segAddr, int centerTileX, int centerTileY, double dirZ)
     {
-        _digEntryTheta          = _sphereTheta;
-        _digEntryPhi            = _spherePhi;
-        _digEntryUnwrappedPhi   = _unwrappedPhi;
-        _digEntryUnwrappedTheta = _unwrappedTheta;
-        _lastDigInwardTiles     = 1;
-        // Positive = deeper when Z increases (south pole / equatorial entry).
-        // Negative = deeper when Z decreases (north pole entry). Stored so UndergroundDepthLevel
-        // always counts up as the player digs further into the planet.
-        _digEntryDepthSign      = dirZ < -0.1 ? -1 : 1;
-        _digEntrySegX           = segAddr.SegX;
-        _digEntrySegY           = segAddr.SegY;
-        _digEntryCenterTileX    = centerTileX;
-        _digEntryCenterTileY    = centerTileY;
-        _digEntryZSlice         = _zSliceZ;
+        var meta = GameSessionUndergroundEntryPolicy.CaptureEntryMetadata(
+            _sphereTheta, _spherePhi, _unwrappedPhi, _unwrappedTheta,
+            segAddr, centerTileX, centerTileY, dirZ, _zSliceZ);
+        _digEntryTheta = meta.DigEntryTheta;
+        _digEntryPhi = meta.DigEntryPhi;
+        _digEntryUnwrappedPhi = meta.DigEntryUnwrappedPhi;
+        _digEntryUnwrappedTheta = meta.DigEntryUnwrappedTheta;
+        _lastDigInwardTiles = meta.LastDigInwardTiles;
+        _digEntryDepthSign = meta.DigEntryDepthSign;
+        _digEntrySegX = meta.DigEntrySegX;
+        _digEntrySegY = meta.DigEntrySegY;
+        _digEntryCenterTileX = meta.DigEntryCenterTileX;
+        _digEntryCenterTileY = meta.DigEntryCenterTileY;
+        _digEntryZSlice = meta.DigEntryZSlice;
     }
 
     /// <summary>
@@ -1759,8 +1489,8 @@ public sealed class GameSessionController
         _surfaceTileLat   = null;
         _surfaceTileLon   = null;
 
-        _surfaceCollisionRadius      = World.Player.CollisionRadius;
-        World.Player.CollisionRadius = 0.5f;
+        _surfaceCollisionRadius = World.Player.CollisionRadius;
+        World.Player.CollisionRadius = GameSessionUndergroundEntryPolicy.EnterUndergroundCollisionRadius;
     }
 
     /// <summary>
@@ -1778,7 +1508,7 @@ public sealed class GameSessionController
         {
             Session.SwapActiveSegment(newContent);
             World = newContent.World;
-            World.Player.CollisionRadius = 0.35f;
+            World.Player.CollisionRadius = GameSessionUndergroundEntryPolicy.UndergroundTunnelCollisionRadius;
         }
 
         if (newSeg != prevSeg)
@@ -1800,49 +1530,9 @@ public sealed class GameSessionController
             CelestialBodyState digState, SegmentAddress entrySeg,
             long absZ, long absXCenter, long absYCenter,
             int centerTileX, int centerTileY)
-    {
-        var size = Session.Config.SegmentSizeTiles;
-
-        // 1. Direct lookup: find the DungeonEntranceStairs junction stored at generation time.
-        //    Use the dungeonIndex from the currently selected surface entry to guarantee we
-        //    land in the correct dungeon, regardless of how many dungeons share this body.
-        var entries = digState.SurfaceEntryPositions;
-        if (_currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
-        {
-            var dungeonIndex = entries[_currentSurfaceEntryIndex].DungeonIndex;
-            var entrance = digState.GetDungeonEntrance(dungeonIndex);
-            if (entrance is { } ej)
-            {
-                var ejSeg = new SegmentAddress(
-                    (long)Math.Floor((double)ej.X / size),
-                    (long)Math.Floor((double)ej.Y / size),
-                    (long)Math.Floor((double)ej.Z / size));
-                var tileX  = (int)(ej.X - ejSeg.SegX * size);
-                var tileY  = (int)(ej.Y - ejSeg.SegY * size);
-                var zSlice = ej.Z / (double)size;
-                DebugLog.Log($"[DIG] Spawned at DungeonEntranceStairs ({tileX},{tileY}) seg {ejSeg} Z={zSlice:F3} dungeonIndex={dungeonIndex}");
-                return (ejSeg, tileX, tileY, zSlice);
-            }
-        }
-
-        // 2. Fall back to the first stair voxel at the entry Z level
-        var stairs = digState.FindFirstStairsAtZ(absZ);
-        if (stairs is { } st)
-        {
-            var stSeg  = new SegmentAddress(
-                (long)Math.Floor((double)st.X / size),
-                (long)Math.Floor((double)st.Y / size),
-                entrySeg.SegZ);
-            var tileX  = (int)(st.X - stSeg.SegX * size);
-            var tileY  = (int)(st.Y - stSeg.SegY * size);
-            DebugLog.Log($"[DIG] Spawned at stairs ({tileX},{tileY}) seg {stSeg} Z={_zSliceZ:F3}");
-            return (stSeg, tileX, tileY, _zSliceZ);
-        }
-
-        // 3. Last resort: centre of the surface entry area
-        DebugLog.Log($"[DIG] Spawned at entry centre ({centerTileX},{centerTileY}) (no stairs found) Z={_zSliceZ:F3}");
-        return (entrySeg, centerTileX, centerTileY, _zSliceZ);
-    }
+        => GameSessionModePolicy.ResolveDungeonSpawnPosition(
+            digState, Session.Config.SegmentSizeTiles, _currentSurfaceEntryIndex,
+            entrySeg, absZ, absXCenter, absYCenter, centerTileX, centerTileY, _zSliceZ);
 
     /// <summary>
     /// Returns the absolute (X, Y) of the surface entry for the dungeon the player is
@@ -1850,32 +1540,7 @@ public sealed class GameSessionController
     /// falls back to the closest entry by XY distance.
     /// </summary>
     private (long AbsX, long AbsY) ResolveDungeonEntryCoords(CelestialBodyState digState, long fallbackX, long fallbackY)
-    {
-        var entries = digState.SurfaceEntryPositions;
-
-        if (_currentSurfaceEntryIndex >= 0 && _currentSurfaceEntryIndex < entries.Count)
-        {
-            var e = entries[_currentSurfaceEntryIndex];
-            return (e.AbsX, e.AbsY);
-        }
-
-        if (entries.Count > 0)
-        {
-            var bestIdx  = 0;
-            var bestDist = long.MaxValue;
-            for (var i = 0; i < entries.Count; i++)
-            {
-                var e  = entries[i];
-                var dx = e.AbsX - fallbackX;
-                var dy = e.AbsY - fallbackY;
-                var d  = dx * dx + dy * dy;
-                if (d < bestDist) { bestDist = d; bestIdx = i; }
-            }
-            return (entries[bestIdx].AbsX, entries[bestIdx].AbsY);
-        }
-
-        return (fallbackX, fallbackY);
-    }
+        => GameSessionModePolicy.ResolveDungeonEntryCoords(digState, _currentSurfaceEntryIndex, fallbackX, fallbackY);
 
     /// <summary>
     /// Attempts to return to surface mode from underground.
@@ -1889,79 +1554,40 @@ public sealed class GameSessionController
         if (sphere is null) return false;
 
         var size = Session.Config.SegmentSizeTiles;
-        var tileUnit = 1.0 / size;
+        var exit = GameSessionSurfaceExitPolicy.BuildExitState(
+            sphere,
+            World.Player.Position.Segment,
+            World.Player.X,
+            World.Player.Y,
+            _zSliceZ,
+            size,
+            _digEntryTheta,
+            _digEntryPhi,
+            _digEntryUnwrappedPhi,
+            _digEntryUnwrappedTheta);
 
-        // Derive (?, ?) directly from the player's underground 3D position relative
-        // to the sphere centre.  Underground movement is Cartesian (flat XY at a fixed Z),
-        // so the radial direction from the sphere centre to the player's current world
-        // position always gives the geometrically correct surface point ? regardless of
-        // how far the player tunnelled from the original entry point.
-        var seg = World.Player.Position.Segment;
-        var worldX = seg.SegX + World.Player.X * tileUnit;
-        var worldY = seg.SegY + World.Player.Y * tileUnit;
-        var worldZ = _zSliceZ;
-
-        var dx = worldX - sphere.CenterX;
-        var dy = worldY - sphere.CenterY;
-        var dz = worldZ - sphere.CenterZ;
-        var r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-
-        if (r < 1e-10)
-        {
-            // At sphere centre ? return to entry position
-            _sphereTheta = _digEntryTheta;
-            _spherePhi = _digEntryPhi;
-            _unwrappedPhi = _digEntryUnwrappedPhi;
-            _unwrappedTheta = _digEntryUnwrappedTheta;
-        }
-        else
-        {
-            var newTheta = Math.Acos(Math.Clamp(dz / r, -1.0, 1.0));
-            var newPhi = Math.Atan2(dy, dx);
-            if (newPhi < 0) newPhi += 2 * Math.PI;
-
-            _sphereTheta = newTheta;
-            _spherePhi = newPhi;
-
-            // Update unwrapped phi/theta so surface grid computation stays branch-cut-safe
-            var exitDeltaPhi = _spherePhi - _digEntryPhi;
-            if (exitDeltaPhi > Math.PI) exitDeltaPhi -= 2 * Math.PI;
-            if (exitDeltaPhi < -Math.PI) exitDeltaPhi += 2 * Math.PI;
-            _unwrappedPhi = _digEntryUnwrappedPhi + exitDeltaPhi;
-            _unwrappedTheta = _digEntryUnwrappedTheta + (_sphereTheta - _digEntryTheta);
-        }
+        _sphereTheta = exit.SphereTheta;
+        _spherePhi = exit.SpherePhi;
+        _unwrappedPhi = exit.UnwrappedPhi;
+        _unwrappedTheta = exit.UnwrappedTheta;
 
         _undergroundMode = false;
         _surfaceMode = true;
         _surfaceAltitude = 0;
-
-        // Restore surface collision radius
         World.Player.CollisionRadius = _surfaceCollisionRadius;
-
-        var surfaceWorldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var surfaceWorldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var surfaceWorldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-        _zSliceZ = surfaceWorldZ;
-
-        var newSegAddr = new SegmentAddress(
-            (long)Math.Floor(surfaceWorldX),
-            (long)Math.Floor(surfaceWorldY),
-            (long)Math.Floor(surfaceWorldZ));
+        _zSliceZ = exit.ZSliceZ;
 
         var prevSeg = World.Player.Position.Segment;
-        if (newSegAddr != prevSeg)
-            HandleSurfaceSegmentChange(newSegAddr, prevSeg);
+        if (exit.Segment != prevSeg)
+            HandleSurfaceSegmentChange(exit.Segment, prevSeg);
         else
             ApplySurfaceProjection(sphere);
 
-        // Compute fractional grid offset for smooth sub-tile positioning (matching UpdateSurfaceMovement)
-        var surfAngStep = 1.0 / (size * sphere.Radius);
-        var fracPhi = (float)((_unwrappedPhi / surfAngStep) - Math.Floor(_unwrappedPhi / surfAngStep));
-        var fracTheta = (float)((_unwrappedTheta / surfAngStep) - Math.Floor(_unwrappedTheta / surfAngStep));
-        _surfaceFracPhi = fracPhi;
-        _surfaceFracTheta = fracTheta;
-        var half = (float)(size / 2);
-        World.Player.Position = new SpatialCoordinate(newSegAddr, new LocalPosition(half + fracPhi, half + fracTheta, 0f));
+        _surfaceFracPhi = exit.FracPhi;
+        _surfaceFracTheta = exit.FracTheta;
+        var (localX, localY) = GameSessionSurfaceExitPolicy.ComputeExitLocalPosition(
+            size, exit.FracPhi, exit.FracTheta);
+        World.Player.Position = new SpatialCoordinate(exit.Segment, new LocalPosition(localX, localY, 0f));
 
         DebugLog.Log($"[DIG] Returned to surface at ?={_sphereTheta:F3}, ?={_spherePhi:F3}");
         return true;
@@ -1980,52 +1606,19 @@ public sealed class GameSessionController
         var sphere = FindSphereShape();
         if (sphere is null) return false;
 
-        var dx = 0f;
-        var dy = 0f;
-        if (input.Left) dx -= 1;
-        if (input.Right) dx += 1;
-        if (input.Up) dy -= 1;
-        if (input.Down) dy += 1;
-        if (dx == 0 && dy == 0) return false;
+        var (dirX, dirY) = GameSessionMovementPolicy.GetCardinalMovementDirection(input);
+        if (dirX == 0 && dirY == 0)
+            return false;
 
-        var len = MathF.Sqrt(dx * dx + dy * dy);
-        dx /= len;
-        dy /= len;
+        var (_, _, tileX, tileY) = GameSessionMovementPolicy.ComputeMovementProbe(
+            World.Player.X, World.Player.Y, World.Player.CollisionRadius, dirX, dirY);
 
-        var radius = World.Player.CollisionRadius;
-        // Probe slightly beyond the collision boundary in the movement direction
-        var probeX = World.Player.X + dx * (radius + 0.5f);
-        var probeY = World.Player.Y + dy * (radius + 0.5f);
-
-        var tileX = (int)MathF.Floor(probeX);
-        var tileY = (int)MathF.Floor(probeY);
-
-        // Use actual sphere geometry instead of the density map to decide whether
-        // the probe tile is outside the sphere. The density map is only valid for
-        // the current segment ? neighbor segments may not be loaded yet and would
-        // read as void, causing a false exit on segment boundaries.
         var seg = World.Player.Position.Segment;
-        if (!IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ))
-        {
-            // Do NOT exit if the player is heading toward a dug dungeon tile.
-            // Only suppress the exit when the probe tile (the tile ahead in the
-            // movement direction) is itself dug ? this keeps the player inside
-            // corridors that extend close to the sphere edge while still allowing
-            // an exit when walking toward the void through a dungeon entrance.
-            var size = Session.Config.SegmentSizeTiles;
-            var absZ = (long)Math.Round(_zSliceZ * size);
-
-            var digState = CurrentDigState;
-            if (digState != null)
-            {
-                var probeAbsX = seg.SegX * size + tileX;
-                var probeAbsY = seg.SegY * size + tileY;
-                if (digState.IsDug(probeAbsX, probeAbsY, absZ))
-                    return false;
-            }
-
+        var probeInside = IsTileInsideSphere(sphere, seg, tileX, tileY, _zSliceZ);
+        if (GameSessionModePolicy.ShouldVoidBoundaryExit(
+                _undergroundMode, probeInside, CurrentDigState, seg, tileX, tileY,
+                _zSliceZ, Session.Config.SegmentSizeTiles))
             return TrySurfaceExit();
-        }
 
         return false;
     }
@@ -2059,25 +1652,17 @@ public sealed class GameSessionController
 
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
-        var px = (int)MathF.Floor(World.Player.X);
-        var py = (int)MathF.Floor(World.Player.Y);
-        var absX = seg.SegX * size + px;
-        var absY = seg.SegY * size + py;
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var (absX, absY, absZ) = GameSessionDigCoordsPolicy.GetPlayerVoxelCoords(
+            seg, World.Player.X, World.Player.Y, _zSliceZ, size);
+        var (absXf, absYf, _) = GameSessionDigCoordsPolicy.GetPlayerVoxelCoordsFloat(
+            seg, World.Player.X, World.Player.Y, _zSliceZ, size);
 
-        // Sub-tile precision absolute position
-        var absXf = seg.SegX * size + World.Player.X;
-        var absYf = seg.SegY * size + World.Player.Y;
-
-        // Check the player's CURRENT tile for a door first, then the facing tile.
         var door = digState.Doors.GetDoorAt(absX, absY, absZ);
 
         if (door is null)
         {
-            // Fallback: check the tile one step ahead
-            var facingTileX = absX + (long)MathF.Round(MathF.Sin(FacingAngle));
-            var facingTileY = absY + (long)MathF.Round(-MathF.Cos(FacingAngle));
-            door = digState.Doors.GetDoorAt(facingTileX, facingTileY, absZ);
+            var (facingX, facingY) = GameSessionDigCoordsPolicy.GetFacingVoxelCoords(absX, absY, FacingAngle);
+            door = digState.Doors.GetDoorAt(facingX, facingY, absZ);
         }
 
         if (door is null || door.IsLocked || !door.IsAlive)
@@ -2133,61 +1718,43 @@ public sealed class GameSessionController
         var doorCenterX = door.AbsX + 0.5f;
         var doorCenterY = door.AbsY + 0.5f;
 
-        // Negate: face-side player (dot < 0) ? positive push distance
-        var signedDist = -((float)((absXf - doorCenterX) * nx + (absYf - doorCenterY) * ny));
+        var signedDist = GameSessionDoorPushPolicy.ComputeSignedPushDistance(
+            absXf, absYf, doorCenterX, doorCenterY, nx, ny);
+        var pushDist = GameSessionDoorPushPolicy.ComputePushDistance(signedDist);
 
-        // Push distance is how far the player has moved into / past the door surface.
-        var pushDist = MathF.Max(0f, signedDist);
-
-        // Smoothly track the push distance to avoid jitter
         if (_pushingDoorId != door.DoorId)
         {
             _pushingDoorId = door.DoorId;
             _pushAccumulator = pushDist;
             _pushHighAngle = door.CurrentAngleDegrees;
 
-            // If the door is currently closing (from a previous push retreat),
-            // take over from the closing animation
-            if (door.State == DoorState.Closing && pushDist > 0.05f)
+            if (door.State == DoorState.Closing
+                && GameSessionDoorPushPolicy.ShouldResumeOpeningFromClosing(pushDist))
             {
                 door.State = DoorState.Opening;
             }
         }
         else
         {
-            // Smooth toward target distance for gentle motion
-            var smoothRate = 8f * deltaSeconds;
-            _pushAccumulator += (pushDist - _pushAccumulator) * MathF.Min(1f, smoothRate);
+            _pushAccumulator = GameSessionDoorPushPolicy.SmoothPushAccumulator(
+                _pushAccumulator, pushDist, deltaSeconds);
         }
 
         var targetAngle = DoorSwingCalculator.PushDistanceToAngle(_pushAccumulator, door.MaxSwingDegrees);
 
-        // Track the highest angle reached during this push session
         if (targetAngle > _pushHighAngle)
-        {
             _pushHighAngle = targetAngle;
-        }
 
-        // Only drive the door angle when we're increasing the opening.
-        // When the player retreats (targetAngle drops below high-water mark),
-        // transition to gentle closing instead of fighting the push.
-        if (targetAngle >= door.CurrentAngleDegrees - 1f)
+        if (GameSessionDoorPushPolicy.ShouldDriveDoorOpen(targetAngle, door.CurrentAngleDegrees))
         {
-            // Player is actively pushing or holding position ? drive the angle
             if (door.State == DoorState.Closing)
-            {
-                // Override closing animation ? player is pushing again
                 door.State = DoorState.Opening;
-            }
             digState.Doors.SetDoorAngle(door.DoorId, targetAngle);
         }
-        else
+        else if (GameSessionDoorPushPolicy.ShouldCloseOnRetreat(targetAngle, door.CurrentAngleDegrees))
         {
-            // Player has retreated ? let the door close gently via animation
-            if (door.State == DoorState.Opening && door.CurrentAngleDegrees > 0.5f)
-            {
+            if (door.State == DoorState.Opening)
                 digState.Doors.CloseDoor(door.DoorId);
-            }
             _pushingDoorId = null;
             _pushAccumulator = 0f;
             _pushHighAngle = 0f;
@@ -2203,116 +1770,25 @@ public sealed class GameSessionController
 
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
-        var px = (int)MathF.Floor(World.Player.X);
-        var py = (int)MathF.Floor(World.Player.Y);
-        var absX = seg.SegX * size + px;
-        var absY = seg.SegY * size + py;
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var (absX, absY, absZ) = GameSessionDigCoordsPolicy.GetPlayerVoxelCoords(
+            seg, World.Player.X, World.Player.Y, _zSliceZ, size);
 
-        if (!digState.IsStairs(absX, absY, absZ)) return false;
+        if (GameSessionStairTransitionPolicy.TryPlanTransition(
+                digState, input, seg, absX, absY, absZ, size) is not { } plan)
+            return false;
 
-        var mdx = 0f;
-        var mdy = 0f;
-        if (input.Left) mdx -= 1;
-        if (input.Right) mdx += 1;
-        if (input.Up) mdy -= 1;
-        if (input.Down) mdy += 1;
-        if (mdx == 0 && mdy == 0) return false;
+        if (!TryChangeZLevel(plan.ZDelta))
+            return false;
 
-        var len = MathF.Sqrt(mdx * mdx + mdy * mdy);
-        mdx /= len;
-        mdy /= len;
-
-        // Determine the stair descent direction (upper Z ? lower Z).
-        // First try the stored direction, then infer from adjacent treads.
-        int stairDirX = 0, stairDirY = 0;
-        var dirByte = digState.GetDirection(absX, absY, absZ);
-        if (dirByte <= 3)
-        {
-            (stairDirX, stairDirY) = dirByte switch
-            {
-                0 => (0, -1),  // North
-                1 => (1, 0),   // East
-                2 => (0, 1),   // South
-                3 => (-1, 0),  // West
-                _ => (0, 0)
-            };
-        }
-        else
-        {
-            // Infer direction from adjacent stair tiles: the next tread down
-            // is 1 tile offset from the current tread in the descent direction.
-            ReadOnlySpan<(int dx, int dy)> cardinals = [(0, -1), (1, 0), (0, 1), (-1, 0)];
-            foreach (var (ddx, ddy) in cardinals)
-            {
-                if (digState.IsStairs(absX + ddx, absY + ddy, absZ - 1))
-                {
-                    stairDirX = ddx;
-                    stairDirY = ddy;
-                    break;
-                }
-            }
-            // If at the bottom tread, check Z+1 for the previous tread and reverse
-            if (stairDirX == 0 && stairDirY == 0)
-            {
-                foreach (var (ddx, ddy) in cardinals)
-                {
-                    if (digState.IsStairs(absX + ddx, absY + ddy, absZ + 1))
-                    {
-                        stairDirX = -ddx;
-                        stairDirY = -ddy;
-                        break;
-                    }
-                }
-            }
-            if (stairDirX == 0 && stairDirY == 0) return false;
-        }
-
-        // Dot product of movement with stair direction:
-        // positive = moving in descent direction, negative = ascent
-        var dot = mdx * stairDirX + mdy * stairDirY;
-        if (Math.Abs(dot) < 0.3f) return false; // perpendicular to stairs
-
-        var delta = dot > 0 ? -1 : 1;
-        var targetZ = absZ + delta;
-
-        // Compute the expected next tread position along the staircase
-        var stepSign = dot > 0 ? 1 : -1;
-        var nextAbsX = absX + (long)(stairDirX * stepSign);
-        var nextAbsY = absY + (long)(stairDirY * stepSign);
-
-        // Check if the target Z has stairs (normal mid-staircase transition)
-        // or a dug tile (bottom/top endpoint ? dungeon room transition)
-        var hasStairsAtNext = digState.IsStairs(nextAbsX, nextAbsY, targetZ)
-                           || digState.IsStairs(absX, absY, targetZ);
-        var hasDugAtNext = digState.IsDug(nextAbsX, nextAbsY, targetZ)
-                        || digState.IsDug(absX, absY, targetZ);
-
-        if (!hasStairsAtNext && !hasDugAtNext) return false;
-
-        if (!TryChangeZLevel(delta)) return false;
-
-        // Snap to the next tread or dungeon room entry position
-        long snapAbsX, snapAbsY;
-        if (digState.IsDug(nextAbsX, nextAbsY, targetZ))
-        {
-            snapAbsX = nextAbsX;
-            snapAbsY = nextAbsY;
-        }
-        else
-        {
-            snapAbsX = absX;
-            snapAbsY = absY;
-        }
-
-        var snapLocalX = Math.Clamp((int)(snapAbsX - seg.SegX * size), 0, size - 1);
-        var snapLocalY = Math.Clamp((int)(snapAbsY - seg.SegY * size), 0, size - 1);
         World.Player.Position = new SpatialCoordinate(
             World.Player.Position.Segment,
-            new LocalPosition(snapLocalX + 0.5f, snapLocalY + 0.5f, World.Player.Position.Local.Z));
+            new LocalPosition(
+                plan.SnapLocalX + 0.5f,
+                plan.SnapLocalY + 0.5f,
+                World.Player.Position.Local.Z));
 
-        _stairTransitionCooldown = StairTransitionCooldownSecs;
-        DebugLog.Log($"[STAIRS] Transitioned Z by {delta} from absZ={absZ}");
+        _stairTransitionCooldown = GameSessionStairTransitionPolicy.TransitionCooldownSecs;
+        DebugLog.Log($"[STAIRS] Transitioned Z by {plan.ZDelta} from absZ={absZ}");
         return true;
     }
 
@@ -2331,57 +1807,17 @@ public sealed class GameSessionController
         var digState = CurrentDigState;
         if (digState is null) return default;
 
-        var size = Session.Config.SegmentSizeTiles;
-
-        long absX, absY, absZ;
-
-        if (underground)
-        {
-            var seg = World.Player.Position.Segment;
-            var segOffsetX = (long)Math.Floor((double)tileX / size);
-            var segOffsetY = (long)Math.Floor((double)tileY / size);
-            var localX = tileX - (int)(segOffsetX * size);
-            var localY = tileY - (int)(segOffsetY * size);
-            var targetSeg = seg.Offset(segOffsetX, segOffsetY, 0);
-            absX = targetSeg.SegX * size + localX;
-            absY = targetSeg.SegY * size + localY;
-            absZ = (long)Math.Round(_zSliceZ * size);
-        }
-        else
-        {
-            var tileUnit = 1.0 / size;
-            var R = sphere.Radius;
-            var centerInt = size / 2;
-            var angStep = tileUnit / R;
-            var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
-            var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
-            var gridPhi = playerGridPhi + (tileX - centerInt);
-            var gridTheta = playerGridTheta + (tileY - centerInt);
-            var tilePhi = (gridPhi + 0.5) * angStep;
-            var tileTheta = (gridTheta + 0.5) * angStep;
-            var sinTT = Math.Sin(tileTheta);
-            double sx = sinTT * Math.Cos(tilePhi);
-            double sy = sinTT * Math.Sin(tilePhi);
-            double sz = Math.Cos(tileTheta);
-            var surfX = sphere.CenterX + R * sx;
-            var surfY = sphere.CenterY + R * sy;
-            var surfZ = sphere.CenterZ + R * sz;
-            var worldX = surfX - sx * tileUnit;
-            var worldY = surfY - sy * tileUnit;
-            var worldZ = surfZ - sz * tileUnit;
-            var segX = (long)Math.Floor(worldX);
-            var segY = (long)Math.Floor(worldY);
-            var lx = (int)((worldX - segX) * size);
-            var ly = (int)((worldY - segY) * size);
-            absX = segX * size + lx;
-            absY = segY * size + ly;
-            absZ = (long)Math.Round(worldZ * size);
-        }
-
-        var materialId = digState.GetMaterialId(absX, absY, absZ);
-        if (materialId == default && digState.MaterialProfile is { } profile)
-            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
-        return materialId;
+        return GameSessionMaterialProbePolicy.PeekMaterialAtTile(
+            sphere,
+            digState,
+            Session.Config.SegmentSizeTiles,
+            tileX,
+            tileY,
+            underground,
+            World.Player.Position.Segment,
+            _zSliceZ,
+            _unwrappedPhi,
+            _unwrappedTheta);
     }
 
     /// <summary>
@@ -2421,41 +1857,23 @@ public sealed class GameSessionController
 
         var size = Session.Config.SegmentSizeTiles;
         var seg = World.Player.Position.Segment;
+        var target = GameSessionMiningPolicy.ResolveUndergroundDigTarget(seg, tileX, tileY, size, _zSliceZ);
 
-        // Resolve tile coordinates: tileX/tileY may be out-of-bounds (into a neighbour
-        // segment) when the player clicks on a rendered neighbour tile.
-        var segOffsetX = (long)Math.Floor((double)tileX / size);
-        var segOffsetY = (long)Math.Floor((double)tileY / size);
-        var localX = tileX - (int)(segOffsetX * size);
-        var localY = tileY - (int)(segOffsetY * size);
-        var targetSeg = seg.Offset(segOffsetX, segOffsetY, 0);
-
-        // Check that the tile is inside the sphere's XY cross-section at current Z
-        // (uses the same 2D check as ApplyZSliceToMap for consistency)
-        var tileSize = 1.0 / size;
-        var radiusSq = sphere.Radius * sphere.Radius;
-        var dz = _zSliceZ - sphere.CenterZ;
-        var xyRadiusSq = radiusSq - (dz * dz);
-        if (xyRadiusSq < 0) return default;
-
-        var worldTileX = targetSeg.SegX + (localX + 0.5) * tileSize;
-        var worldTileY = targetSeg.SegY + (localY + 0.5) * tileSize;
-        var dx = worldTileX - sphere.CenterX;
-        var dy = worldTileY - sphere.CenterY;
-        if (dx * dx + dy * dy > xyRadiusSq)
+        if (!GameSessionMiningPolicy.IsInsideSphereCrossSection(
+                sphere, target.TargetSeg, target.LocalX, target.LocalY, size, _zSliceZ))
             return default;
 
-        var absX = targetSeg.SegX * size + localX;
-        var absY = targetSeg.SegY * size + localY;
-        var absZ = (long)Math.Round(_zSliceZ * size);
+        var absX = target.AbsX;
+        var absY = target.AbsY;
+        var absZ = target.AbsZ;
+        var targetSeg = target.TargetSeg;
+        var localX = target.LocalX;
+        var localY = target.LocalY;
 
         if (digState.IsDug(absX, absY, absZ))
-            return default; // Already dug
+            return default;
 
-        // Capture the material before digging (explicit assignment or depth-resolved)
-        var materialId = digState.GetMaterialId(absX, absY, absZ);
-        if (materialId == default && digState.MaterialProfile is { } profile)
-            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+        var materialId = GameSessionMiningPolicy.ResolveVoxelMaterialId(digState, sphere, size, absX, absY, absZ);
         if (materialId == default)
             throw new InvalidOperationException($"Missing material id for voxel abs({absX},{absY},{absZ}).");
         if (damage <= 0.0)
@@ -2463,33 +1881,25 @@ public sealed class GameSessionController
         if (oreResistance <= 0.0)
             throw new InvalidOperationException("Mining ore resistance must be positive.");
 
-        // Multi-hit HP tracking
         if (!digState.TryGetVoxelHp(absX, absY, absZ, out var entry))
             entry = (oreResistance, oreResistance);
 
-        var dealt = Math.Min(damage, entry.Current);
-        var fraction = dealt / oreResistance;
-        var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
-        var removedVolumeRaw = fraction * voxelVolumeM3;
-
-        var remaining = entry.Current - dealt;
-        if (remaining > 0)
+        var hit = GameSessionMiningPolicy.ComputeMiningHit(damage, oreResistance, entry.Current, entry.Max);
+        if (!hit.VoxelBroken)
         {
-            digState.SetVoxelHp(absX, absY, absZ, remaining, entry.Max);
-            var emittedVolume = ConsumeEmittableRemovedVolume((absX, absY, absZ), removedVolumeRaw, flushRemainder: false);
-            DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={remaining:F1}");
+            digState.SetVoxelHp(absX, absY, absZ, hit.RemainingHp, entry.Max);
+            var emittedVolume = ConsumeEmittableRemovedVolume((absX, absY, absZ), hit.RemovedVolumeRaw, flushRemainder: false);
+            DebugLog.Log($"[DIG] Hit voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={hit.RemainingHp:F1}");
             return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                VoxelBroken: false, RemainingHp: remaining, RemovedVolume: emittedVolume);
+                VoxelBroken: false, RemainingHp: hit.RemainingHp, RemovedVolume: emittedVolume);
         }
 
         digState.RemoveVoxelHp(absX, absY, absZ);
-
         digState.SetDug(absX, absY, absZ);
         digState.ClearErosionState(absX, absY, absZ);
-        // Keep material id on dug voxels so renderers show excavated rock, not corridor floor.
         ApplyZSlice();
 
-        var emittedOnBreak = ConsumeEmittableRemovedVolume((absX, absY, absZ), removedVolumeRaw, flushRemainder: true);
+        var emittedOnBreak = ConsumeEmittableRemovedVolume((absX, absY, absZ), hit.RemovedVolumeRaw, flushRemainder: true);
         DebugLog.Log($"[DIG] Voxel dug at abs({absX},{absY},{absZ}) seg={targetSeg} local=({localX},{localY}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
             VoxelBroken: true, RemainingHp: 0, RemovedVolume: emittedOnBreak);
@@ -2517,55 +1927,22 @@ public sealed class GameSessionController
         if (digState is null) return default;
 
         var size = Session.Config.SegmentSizeTiles;
-        var tileUnit = 1.0 / size;
-        var R = sphere.Radius;
-        var centerInt = size / 2;
 
-        // Check the tile is within the visible hemisphere (solid = beyond horizon)
         if (World.Map.Sample(screenTileX, screenTileY) > 0)
             return default;
 
-        // Compute grid-aligned sphere direction ? uses the same integer grid
-        // as the terrain tile hash so dig and overlay are perfectly synchronised.
-        var angStep = tileUnit / R;
-        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
-        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
-        var gridPhi = playerGridPhi + (screenTileX - centerInt);
-        var gridTheta = playerGridTheta + (screenTileY - centerInt);
-
-        // Check uniqueness on the surface grid (avoids pole strips where
-        // many grid-phi values map to the same Cartesian voxel).
-        if (digState.IsSurfaceDug(gridPhi, gridTheta))
+        var grid = GameSessionMiningPolicy.ResolveSurfaceDigGrid(
+            sphere, digState, size, _unwrappedPhi, _unwrappedTheta, screenTileX, screenTileY);
+        if (grid.AlreadyDug)
             return default;
 
-        var tilePhi = (gridPhi + 0.5) * angStep;
-        var tileTheta = (gridTheta + 0.5) * angStep;
-        var sinTT = Math.Sin(tileTheta);
-        double sx = sinTT * Math.Cos(tilePhi);
-        double sy = sinTT * Math.Sin(tilePhi);
-        double sz = Math.Cos(tileTheta);
+        var absX = grid.AbsX;
+        var absY = grid.AbsY;
+        var absZ = grid.AbsZ;
+        var gridPhi = grid.GridPhi;
+        var gridTheta = grid.GridTheta;
 
-        // Surface point on the sphere, then step 1 tile inward toward centre
-        var surfX = sphere.CenterX + R * sx;
-        var surfY = sphere.CenterY + R * sy;
-        var surfZ = sphere.CenterZ + R * sz;
-        var worldX = surfX - sx * tileUnit;
-        var worldY = surfY - sy * tileUnit;
-        var worldZ = surfZ - sz * tileUnit;
-
-        // Compute voxel coordinates
-        var segX = (long)Math.Floor(worldX);
-        var segY = (long)Math.Floor(worldY);
-        var tileX = (int)((worldX - segX) * size);
-        var tileY = (int)((worldY - segY) * size);
-        var absX = segX * size + tileX;
-        var absY = segY * size + tileY;
-        var absZ = (long)Math.Round(worldZ * size);
-
-        // Capture the material before digging (surface tiles use depth-based resolution)
-        var materialId = digState.GetMaterialId(absX, absY, absZ);
-        if (materialId == default && digState.MaterialProfile is { } profile)
-            materialId = MaterialResolver.Resolve(profile, sphere, size, absX, absY, absZ);
+        var materialId = GameSessionMiningPolicy.ResolveVoxelMaterialId(digState, sphere, size, absX, absY, absZ);
         if (materialId == default)
             throw new InvalidOperationException($"Missing material id for surface voxel abs({absX},{absY},{absZ}).");
         if (damage <= 0.0)
@@ -2573,32 +1950,25 @@ public sealed class GameSessionController
         if (oreResistance <= 0.0)
             throw new InvalidOperationException("Mining ore resistance must be positive.");
 
-        // Multi-hit HP tracking
         if (!digState.TryGetVoxelHp(absX, absY, absZ, out var entry))
             entry = (oreResistance, oreResistance);
 
-        var dealt = Math.Min(damage, entry.Current);
-        var fraction = dealt / oreResistance;
-        var voxelVolumeM3 = WorldLayoutConstants.VoxelVolumeCubicMetres;
-        var removedVolumeRaw = fraction * voxelVolumeM3;
-
-        var remaining = entry.Current - dealt;
-        if (remaining > 0)
+        var hit = GameSessionMiningPolicy.ComputeMiningHit(damage, oreResistance, entry.Current, entry.Max);
+        if (!hit.VoxelBroken)
         {
-            digState.SetVoxelHp(absX, absY, absZ, remaining, entry.Max);
-            var emittedVolume = ConsumeEmittableRemovedVolume((absX, absY, absZ), removedVolumeRaw, flushRemainder: false);
-            DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={remaining:F1}");
+            digState.SetVoxelHp(absX, absY, absZ, hit.RemainingHp, entry.Max);
+            var emittedVolume = ConsumeEmittableRemovedVolume((absX, absY, absZ), hit.RemovedVolumeRaw, flushRemainder: false);
+            DebugLog.Log($"[DIG] Hit surface voxel at abs({absX},{absY},{absZ}) dmg={damage:F4} remaining={hit.RemainingHp:F1}");
             return new MineVoxelResult(true, materialId, absX, absY, absZ,
-                VoxelBroken: false, RemainingHp: remaining, RemovedVolume: emittedVolume);
+                VoxelBroken: false, RemainingHp: hit.RemainingHp, RemovedVolume: emittedVolume);
         }
 
         digState.RemoveVoxelHp(absX, absY, absZ);
-
         digState.SetSurfaceDug(gridPhi, gridTheta, absX, absY, absZ);
         digState.ClearErosionState(absX, absY, absZ);
         ApplySurfaceProjection(sphere);
 
-        var emittedOnBreak = ConsumeEmittableRemovedVolume((absX, absY, absZ), removedVolumeRaw, flushRemainder: true);
+        var emittedOnBreak = ConsumeEmittableRemovedVolume((absX, absY, absZ), hit.RemovedVolumeRaw, flushRemainder: true);
         DebugLog.Log($"[DIG] Surface tile dug at grid({gridPhi},{gridTheta}) abs({absX},{absY},{absZ}) mat={materialId} | Total dug: {digState.DugCount}");
         return new MineVoxelResult(true, materialId, absX, absY, absZ,
             VoxelBroken: true, RemainingHp: 0, RemovedVolume: emittedOnBreak);
@@ -2611,74 +1981,15 @@ public sealed class GameSessionController
     /// Returns the dungeon index, or -1 if no entry matches.
     /// </summary>
     public int ResolveSurfaceEntryDungeonIndex(int screenTileX, int screenTileY)
-    {
-        if (!_surfaceMode) return -1;
-
-        var sphere = FindSphereShape();
-        if (sphere is null) return -1;
-
-        var digState = CurrentDigState;
-        if (digState is null) return -1;
-
-        var size = Session.Config.SegmentSizeTiles;
-        var tileUnit = 1.0 / size;
-        var R = sphere.Radius;
-        var centerInt = size / 2;
-        var angStep = tileUnit / R;
-
-        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
-        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
-        var gridPhi = playerGridPhi + (screenTileX - centerInt);
-        var gridTheta = playerGridTheta + (screenTileY - centerInt);
-
-        if (!digState.IsSurfaceEntry(gridPhi, gridTheta))
-            return -1;
-
-        // Convert grid coords to 3D voxel position (same as TryDigSurfaceTile)
-        var tilePhi = (gridPhi + 0.5) * angStep;
-        var tileTheta = (gridTheta + 0.5) * angStep;
-        var sinTT = Math.Sin(tileTheta);
-        double sx = sinTT * Math.Cos(tilePhi);
-        double sy = sinTT * Math.Sin(tilePhi);
-        double sz = Math.Cos(tileTheta);
-
-        var surfX = sphere.CenterX + R * sx;
-        var surfY = sphere.CenterY + R * sy;
-        var surfZ = sphere.CenterZ + R * sz;
-        var worldX = surfX - sx * tileUnit;
-        var worldY = surfY - sy * tileUnit;
-        var worldZ = surfZ - sz * tileUnit;
-
-        var segX = (long)Math.Floor(worldX);
-        var segY = (long)Math.Floor(worldY);
-        var absX = segX * size + (int)((worldX - segX) * size);
-        var absY = segY * size + (int)((worldY - segY) * size);
-        var absZ = (long)Math.Round(worldZ * size);
-
-        // Match against entry positions by proximity (entries store absolute voxel coords)
-        var entries = digState.SurfaceEntryPositions;
-        var bestDist = long.MaxValue;
-        var bestIdx = -1;
-        for (var i = 0; i < entries.Count; i++)
-        {
-            var e = entries[i];
-            var dx = e.AbsX - absX;
-            var dy = e.AbsY - absY;
-            var dz = e.AbsZ - absZ;
-            var d = dx * dx + dy * dy + dz * dz;
-            if (d < bestDist)
-            {
-                bestDist = d;
-                bestIdx = i;
-            }
-        }
-
-        // Accept matches within a small tolerance (entries may be off by a voxel)
-        if (bestIdx >= 0 && bestDist <= 9)
-            return entries[bestIdx].DungeonIndex;
-
-        return -1;
-    }
+        => GameSessionSurfaceEntryPolicy.ResolveSurfaceEntryDungeonIndex(
+            _surfaceMode,
+            FindSphereShape(),
+            CurrentDigState,
+            Session.Config.SegmentSizeTiles,
+            _unwrappedPhi,
+            _unwrappedTheta,
+            screenTileX,
+            screenTileY);
 
     /// <summary>
     /// Teleports the player to the surface entry matching the given dungeon index
@@ -2830,7 +2141,7 @@ public sealed class GameSessionController
     public void AdjustSpaceZ(double deltaTiles)
     {
         if (!_spaceMode) return;
-        _spaceVZ += deltaTiles * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
+        _spaceVZ += deltaTiles * GameSessionSpaceMovementPolicy.SpeedMultiplier / Session.Config.SegmentSizeTiles;
     }
 
     /// <summary>
@@ -2851,27 +2162,15 @@ public sealed class GameSessionController
         var sphere = FindSphereShape();
         if (sphere is not null)
         {
-            var dx = x - sphere.CenterX;
-            var dy = y - sphere.CenterY;
-            var dz = z - sphere.CenterZ;
-            var dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            if (dist > 1e-10)
-            {
-                _spaceVX = (dx / dist) * EscapeVelocityMultiplier;
-                _spaceVY = (dy / dist) * EscapeVelocityMultiplier;
-                _spaceVZ = (dz / dist) * EscapeVelocityMultiplier;
-            }
-            else
-            {
-                _spaceVX = _spaceVY = _spaceVZ = 0;
-            }
+            (_spaceVX, _spaceVY, _spaceVZ) = GameSessionSpaceMovementPolicy.ComputeEscapeVelocity(
+                x - sphere.CenterX, y - sphere.CenterY, z - sphere.CenterZ);
         }
         else
         {
             _spaceVX = _spaceVY = _spaceVZ = 0;
         }
 
-        _spaceEntryGraceTimer = SpaceEntryGracePeriod;
+        _spaceEntryGraceTimer = GameSessionSpaceMovementPolicy.EntryGracePeriodSeconds;
         _surfaceMode = false;
         _undergroundMode = false;
         _spaceMode = true;
@@ -2901,12 +2200,9 @@ public sealed class GameSessionController
         var dy = _spaceY - sphere.CenterY;
         var dz = _spaceZ - sphere.CenterZ;
         var r = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        (_sphereTheta, _spherePhi) = GameSessionSpaceMovementPolicy.SphericalAnglesFromOffset(dx, dy, dz, r);
 
-        _sphereTheta = Math.Acos(Math.Clamp(dz / Math.Max(r, 1e-10), -1.0, 1.0));
-        _spherePhi = Math.Atan2(dy, dx);
-        if (_spherePhi < 0) _spherePhi += 2 * Math.PI;
-
-        _surfaceAltitude = SpaceTransitionAltitude;
+        _surfaceAltitude = GameSessionSpaceMovementPolicy.TransitionAltitudeTiles;
 
         var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
         var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
@@ -2937,62 +2233,28 @@ public sealed class GameSessionController
     /// </summary>
     private void UpdateSpaceMovement(InputState input, float deltaSeconds)
     {
-        // --- Thrust from player input ---
-        var thrustX = 0.0;
-        var thrustY = 0.0;
-        if (input.Left) thrustX -= 1;
-        if (input.Right) thrustX += 1;
-        if (input.Up) thrustY -= 1;
-        if (input.Down) thrustY += 1;
-
-        if (thrustX != 0 || thrustY != 0)
-        {
-            var len = Math.Sqrt(thrustX * thrustX + thrustY * thrustY);
-            thrustX /= len;
-            thrustY /= len;
-        }
-
-        var accel = SpeedTilesPerSecond * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
+        var (thrustX, thrustY) = GameSessionSpaceMovementPolicy.ComputeNormalizedThrust(input);
+        var accel = SpeedTilesPerSecond * GameSessionSpaceMovementPolicy.SpeedMultiplier
+            / Session.Config.SegmentSizeTiles;
         _spaceVX += thrustX * accel * deltaSeconds;
         _spaceVY += thrustY * accel * deltaSeconds;
 
-        // --- Gravity from all celestial body spheres ---
         if (Spatial is not null)
         {
-            var spheres = Spatial.FindAllSphereRegions();
-            foreach (var (_, sphere) in spheres)
+            foreach (var (_, sphere) in Spatial.FindAllSphereRegions())
             {
-                var gx = sphere.CenterX - _spaceX;
-                var gy = sphere.CenterY - _spaceY;
-                var gz = sphere.CenterZ - _spaceZ;
-                var distSq = gx * gx + gy * gy + gz * gz;
-                if (distSq < 1e-6) continue;
-
-                var dist = Math.Sqrt(distSq);
-                // Force proportional to sphere volume (R?) / distance?
-                var force = GravityStrength * (sphere.Radius * sphere.Radius) / distSq;
-
-                _spaceVX += (gx / dist) * force * deltaSeconds;
-                _spaceVY += (gy / dist) * force * deltaSeconds;
-                _spaceVZ += (gz / dist) * force * deltaSeconds;
+                GameSessionSpaceMovementPolicy.ApplyGravityFromSphere(
+                    ref _spaceVX, ref _spaceVY, ref _spaceVZ,
+                    _spaceX, _spaceY, _spaceZ, sphere, deltaSeconds);
             }
         }
 
-        // --- Friction / damping ---
-        var damping = Math.Exp(-SpaceFriction * deltaSeconds);
+        var damping = GameSessionSpaceMovementPolicy.ComputeFrictionDamping(deltaSeconds);
         _spaceVX *= damping;
         _spaceVY *= damping;
         _spaceVZ *= damping;
 
-        // --- Speed cap ---
-        var speedSq = _spaceVX * _spaceVX + _spaceVY * _spaceVY + _spaceVZ * _spaceVZ;
-        if (speedSq > MaxSpaceSpeed * MaxSpaceSpeed)
-        {
-            var scale = MaxSpaceSpeed / Math.Sqrt(speedSq);
-            _spaceVX *= scale;
-            _spaceVY *= scale;
-            _spaceVZ *= scale;
-        }
+        GameSessionSpaceMovementPolicy.ClampSpeed(ref _spaceVX, ref _spaceVY, ref _spaceVZ);
 
         // --- Integrate position ---
         _spaceX += _spaceVX * deltaSeconds;
@@ -3071,33 +2333,21 @@ public sealed class GameSessionController
         if (sphere is null) return;
 
         _surfaceMode = true;
-        _sphereTheta = Math.PI / 2.0; // equator (equal speed in all directions)
-        _spherePhi = 0.0;
-        _unwrappedTheta = _sphereTheta;
-        _unwrappedPhi = _spherePhi;
+        var init = GameSessionSurfaceInitPolicy.ComputeInitialState(
+            sphere, Session.Config.SegmentSizeTiles);
+        _sphereTheta = init.SphereTheta;
+        _spherePhi = init.SpherePhi;
+        _unwrappedTheta = init.UnwrappedTheta;
+        _unwrappedPhi = init.UnwrappedPhi;
+        _zSliceZ = init.WorldZ;
 
-        var size = Session.Config.SegmentSizeTiles;
-        var half = size / 2f;
-
-        // Compute 3D position at (?, ?) on the sphere surface
-        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-        _zSliceZ = worldZ;
-
-        var segAddr = new SegmentAddress(
-            (long)Math.Floor(worldX),
-            (long)Math.Floor(worldY),
-            (long)Math.Floor(worldZ));
-
-        // Position player at centre of the density map
         World.Player.Position = new SpatialCoordinate(
-            segAddr,
-            new LocalPosition(half, half, 0f));
+            init.Segment,
+            new LocalPosition(init.CenterLocalX, init.CenterLocalY, 0f));
 
         ApplySurfaceProjection(sphere);
 
-        DebugLog.Log($"[SURFACE] Initialized: ?={_sphereTheta:F3}, ?={_spherePhi:F3}, seg={segAddr}");
+        DebugLog.Log($"[SURFACE] Initialized: ?={_sphereTheta:F3}, ?={_spherePhi:F3}, seg={init.Segment}");
     }
 
     /// <summary>
@@ -3109,119 +2359,31 @@ public sealed class GameSessionController
         var sphere = FindSphereShape();
         if (sphere is null) return;
 
-        // Translate input into movement direction using FacingAngle
-        var forwardX = (double)MathF.Sin(FacingAngle);
-        var forwardY = (double)-MathF.Cos(FacingAngle);
-        var rightX = (double)MathF.Cos(FacingAngle);
-        var rightY = (double)MathF.Sin(FacingAngle);
-
-        var dxInput = 0.0;
-        var dyInput = 0.0;
-        if (input.Up) { dxInput += forwardX; dyInput += forwardY; }
-        if (input.Down) { dxInput -= forwardX; dyInput -= forwardY; }
-        if (input.StrafeLeft) { dxInput -= rightX; dyInput -= rightY; }
-        if (input.StrafeRight) { dxInput += rightX; dyInput += rightY; }
-        if (dxInput == 0 && dyInput == 0) return;
-
-        var len = Math.Sqrt(dxInput * dxInput + dyInput * dyInput);
-        dxInput /= len;
-        dyInput /= len;
-
-        // Angular speed: tile-speed ? segment-speed ? angular speed on sphere
         var segSize = Session.Config.SegmentSizeTiles;
-        var effectiveSpeed = speedOverride > 0f ? speedOverride : SpeedTilesPerSecond;
-        var angularSpeed = effectiveSpeed / (sphere.Radius * segSize);
-        var delta = angularSpeed * deltaSeconds;
+        var advance = GameSessionSurfaceMovementPolicy.TryAdvance(
+            sphere, _sphereTheta, _spherePhi, _unwrappedPhi, _unwrappedTheta,
+            input, FacingAngle, SpeedTilesPerSecond, segSize, deltaSeconds, speedOverride);
+        if (!advance.HasValue)
+            return;
 
-        // Current position on unit sphere
-        var sinT = Math.Sin(_sphereTheta);
-        var cosT = Math.Cos(_sphereTheta);
-        var sinP = Math.Sin(_spherePhi);
-        var cosP = Math.Cos(_spherePhi);
-
-        var nx = sinT * cosP;
-        var ny = sinT * sinP;
-        var nz = cosT;
-
-        // East tangent vector (screen ? right)
-        var ex = -sinP;
-        var ey = cosP;
-        // ez = 0
-
-        // North tangent vector (screen ?)
-        var nthX = -cosT * cosP;
-        var nthY = -cosT * sinP;
-        var nthZ = sinT;
-
-        // Movement direction on the tangent plane
-        // dxInput/dyInput are world-space screen directions (right/down positive);
-        // east tangent = screen-right, north tangent = screen-up (-dyInput).
-        var tx = dxInput * ex + (-dyInput) * nthX;
-        var ty = dxInput * ey + (-dyInput) * nthY;
-        var tz = (-dyInput) * nthZ;
-
-        var tLen = Math.Sqrt(tx * tx + ty * ty + tz * tz);
-        if (tLen < 1e-10) return;
-        tx /= tLen; ty /= tLen; tz /= tLen;
-
-        // Great-circle step: n' = n?cos(?) + t?sin(?)
-        var cosD = Math.Cos(delta);
-        var sinD = Math.Sin(delta);
-        var newNx = nx * cosD + tx * sinD;
-        var newNy = ny * cosD + ty * sinD;
-        var newNz = nz * cosD + tz * sinD;
-
-        // Re-normalise (numerical safety)
-        var nLen = Math.Sqrt(newNx * newNx + newNy * newNy + newNz * newNz);
-        newNx /= nLen; newNy /= nLen; newNz /= nLen;
-
-        // Convert back to (?, ?)
-        var newTheta = Math.Acos(Math.Clamp(newNz, -1.0, 1.0));
-        var newPhi = Math.Atan2(newNy, newNx);
-        if (newPhi < 0) newPhi += 2 * Math.PI;
-
-        // Unwrap phi/theta to avoid Atan2 branch-cut jumps (0?2?) in the
-        // integer grid.  A branch-cut crossing produces a delta near ?2?;
-        // wrapping the delta keeps the cumulative value continuous.
-        var deltaPhi = newPhi - _spherePhi;
-        if (deltaPhi > Math.PI) deltaPhi -= 2 * Math.PI;
-        if (deltaPhi < -Math.PI) deltaPhi += 2 * Math.PI;
-        _unwrappedPhi += deltaPhi;
-
-        var deltaTheta = newTheta - _sphereTheta;
-        _unwrappedTheta += deltaTheta;
-
-        _sphereTheta = newTheta;
-        _spherePhi = newPhi;
-
-        // Derive 3D world position on the sphere surface
-        var worldX = sphere.CenterX + sphere.Radius * Math.Sin(_sphereTheta) * Math.Cos(_spherePhi);
-        var worldY = sphere.CenterY + sphere.Radius * Math.Sin(_sphereTheta) * Math.Sin(_spherePhi);
-        var worldZ = sphere.CenterZ + sphere.Radius * Math.Cos(_sphereTheta);
-        _zSliceZ = worldZ;
-
-        // Determine segment from 3D position
-        var newSegAddr = new SegmentAddress(
-            (long)Math.Floor(worldX),
-            (long)Math.Floor(worldY),
-            (long)Math.Floor(worldZ));
+        var result = advance.Value;
+        _sphereTheta = result.SphereTheta;
+        _spherePhi = result.SpherePhi;
+        _unwrappedPhi = result.UnwrappedPhi;
+        _unwrappedTheta = result.UnwrappedTheta;
+        _zSliceZ = result.WorldZ;
 
         var prevSegAddr = World.Player.Position.Segment;
-
-        if (newSegAddr != prevSegAddr)
-            HandleSurfaceSegmentChange(newSegAddr, prevSegAddr);
+        if (result.Segment != prevSegAddr)
+            HandleSurfaceSegmentChange(result.Segment, prevSegAddr);
         else
             ApplySurfaceProjection(sphere);
 
-        // Use the fractional grid offsets computed inside ApplySurfaceProjection
-        // (same angStep) so camera and terrain always agree on grid boundaries.
-        var fracPhi = _surfaceFracPhi;
-        var fracTheta = _surfaceFracTheta;
-
-        var half = (float)(segSize / 2);
+        var (localX, localY) = GameSessionSurfaceMovementPolicy.SurfacePlayerLocalPosition(
+            segSize, _surfaceFracPhi, _surfaceFracTheta);
         World.Player.Position = new SpatialCoordinate(
             World.Player.Position.Segment,
-            new LocalPosition(half + fracPhi, half + fracTheta, 0f));
+            new LocalPosition(localX, localY, 0f));
     }
 
     /// <summary>
@@ -3233,48 +2395,12 @@ public sealed class GameSessionController
     {
         var map = World.Map;
         var size = map.Width;
-        var tileSize = 1.0 / size;
-        var R = sphere.Radius;
+        var ctx = GameSessionSurfaceProjectionPolicy.CreateContext(
+            sphere, size, _unwrappedPhi, _unwrappedTheta, _sphereTheta, _spherePhi);
 
-        // Hemisphere boundary in segment-coordinate units (angular distance ?/2 on sphere)
-        var maxDist = R * Math.PI / 2.0;
-        var maxDistSq = maxDist * maxDist;
+        _surfaceFracPhi = ctx.FracPhi;
+        _surfaceFracTheta = ctx.FracTheta;
 
-        var centerTile = size / 2.0;
-        var centerInt = size / 2;
-
-        // Integer grid for stable tile-type hashing.
-        // angStep = angular distance per tile at projection centre.
-        // Use _unwrappedPhi/_unwrappedTheta so the grid changes by ?1 per
-        // tile instead of jumping by thousands at the Atan2 branch cut (0/2?).
-        var angStep = tileSize / R;
-        var playerGridPhi = (long)Math.Floor(_unwrappedPhi / angStep);
-        var playerGridTheta = (long)Math.Floor(_unwrappedTheta / angStep);
-
-        // Store fractional offsets using the SAME angStep used for terrain hashing.
-        // This avoids IEEE 754 precision mismatch with an externally recomputed angStep.
-        _surfaceFracPhi = (float)((_unwrappedPhi / angStep) - playerGridPhi);
-        _surfaceFracTheta = (float)((_unwrappedTheta / angStep) - playerGridTheta);
-
-        // Precompute player orientation for inverse projection
-        var sinT = Math.Sin(_sphereTheta);
-        var cosT = Math.Cos(_sphereTheta);
-        var sinP = Math.Sin(_spherePhi);
-        var cosP = Math.Cos(_spherePhi);
-
-        // Player normal on unit sphere
-        var pnx = sinT * cosP;
-        var pny = sinT * sinP;
-        var pnz = cosT;
-
-        // Tangent vectors
-        var ex = -sinP;           // east X
-        var ey = cosP;            // east Y
-        var nnx = -cosT * cosP;   // north X
-        var nny = -cosT * sinP;   // north Y
-        var nnz = sinT;           // north Z
-
-        // Allocate or reuse tile type, debug coordinate, and dig overlay maps
         if (_surfaceTileTypes is null || _surfaceTileTypes.GetLength(0) != size || _surfaceTileTypes.GetLength(1) != size)
         {
             _surfaceTileTypes = new byte[size, size];
@@ -3283,8 +2409,6 @@ public sealed class GameSessionController
         }
 
         var digState = CurrentDigState;
-        var hasDug = digState is not null && digState.SurfaceGridCount > 0;
-        var hasEntries = digState is not null && digState.SurfaceEntryPositions.Count > 0;
         if (_surfaceDugOverlay is null || _surfaceDugOverlay.GetLength(0) != size || _surfaceDugOverlay.GetLength(1) != size)
             _surfaceDugOverlay = new bool[size, size];
         else
@@ -3301,88 +2425,22 @@ public sealed class GameSessionController
         for (var y = 0; y < size; y++)
         for (var x = 0; x < size; x++)
         {
-            var offsetX = (x + 0.5 - centerTile) * tileSize;
-            var offsetY = (y + 0.5 - centerTile) * tileSize;
-            var distSq = offsetX * offsetX + offsetY * offsetY;
+            var tile = GameSessionSurfaceProjectionPolicy.ProjectTile(ctx, x, y, digState);
+            map.At(x, y) = tile.Density;
+            _surfaceTileTypes[y, x] = tile.TileType;
+            _surfaceTileLat![y, x] = tile.LatDegrees;
+            _surfaceTileLon![y, x] = tile.LonDegrees;
 
-            if (distSq > maxDistSq)
+            if (tile.DugOverlay)
             {
-                map.At(x, y) = 1f;
-                _surfaceTileTypes[y, x] = 0;
-                _surfaceTileLat![y, x] = 0f;
-                _surfaceTileLon![y, x] = 0f;
-                continue;
+                _surfaceDugOverlay![y, x] = true;
+                anyDugOverlay = true;
             }
 
-            map.At(x, y) = -1f;
-
-            // Tile type from integer grid ? perfectly stable, shifts by 1 tile per grid step
-            var gridPhi = playerGridPhi + (x - centerInt);
-            var gridTheta = playerGridTheta + (y - centerInt);
-            _surfaceTileTypes[y, x] = HashTileGrid(gridPhi, gridTheta);
-
-            // Snow cap from grid-based latitude (stable, same integer grid as grass)
-            var gridThetaAngle = (gridTheta + 0.5) * angStep;
-            var gridLat = 90.0 - gridThetaAngle * (180.0 / Math.PI);
-            if (Math.Abs(gridLat) > 60.0)
-                _surfaceTileTypes[y, x] = 2; // snow cap
-
-            // Inverse projection: map tile offset ? direction on tangent plane ? point on sphere
-            var dist = Math.Sqrt(distSq);
-            double sx, sy, sz;
-            if (dist < 1e-10)
+            if (tile.EntryOverlay)
             {
-                sx = pnx; sy = pny; sz = pnz;
-                // Tile is at the player's position ? use player's own sphere coordinate
-                _surfaceTileLat![y, x] = (float)(90.0 - _sphereTheta * (180.0 / Math.PI));
-                _surfaceTileLon![y, x] = (float)(_spherePhi * (180.0 / Math.PI));
-            }
-            else
-            {
-                // Angular distance on sphere from player to this tile
-                var alpha = dist / R;
-
-                // Direction on tangent plane (east = +offsetX, north = -offsetY since screen Y is down)
-                var dirE = offsetX / dist;
-                var dirN = -offsetY / dist;
-
-                // 3D direction vector on tangent plane
-                var tdx = dirE * ex + dirN * nnx;
-                var tdy = dirE * ey + dirN * nny;
-                var tdz = dirN * nnz;
-
-                // Point on unit sphere: great-circle step from player normal
-                var cosA = Math.Cos(alpha);
-                var sinA = Math.Sin(alpha);
-                sx = pnx * cosA + tdx * sinA;
-                sy = pny * cosA + tdy * sinA;
-                sz = pnz * cosA + tdz * sinA;
-
-                // Store angular coordinates for debug display
-                var thetaTile = Math.Acos(Math.Clamp(sz, -1.0, 1.0));
-                var phiTile = Math.Atan2(sy, sx);
-                _surfaceTileLat![y, x] = (float)(90.0 - thetaTile * (180.0 / Math.PI));
-                _surfaceTileLon![y, x] = (float)(phiTile * (180.0 / Math.PI));
-            }
-
-            // Grid-aligned surface dig check ? uses the same integer grid
-            // coordinates as TryDigSurfaceTile so the overlay is perfectly locked
-            // to terrain tiles, even at the poles where many grid-phi values would
-            // otherwise collapse to the same Cartesian voxel.
-            if (hasDug || hasEntries)
-            {
-                var gPhi = playerGridPhi + (x - centerInt);
-                var gTheta = playerGridTheta + (y - centerInt);
-                if (hasDug && digState!.IsSurfaceDug(gPhi, gTheta))
-                {
-                    _surfaceDugOverlay![y, x] = true;
-                    anyDugOverlay = true;
-                }
-                if (hasEntries && digState!.IsSurfaceEntry(gPhi, gTheta))
-                {
-                    _surfaceEntryOverlay![y, x] = true;
-                    anySurfaceEntry = true;
-                }
+                _surfaceEntryOverlay![y, x] = true;
+                anySurfaceEntry = true;
             }
         }
 
@@ -3408,15 +2466,7 @@ public sealed class GameSessionController
     /// Returns 1 (grass) for ~14% of tiles, 0 (rock) otherwise.
     /// </summary>
     private static byte HashTileGrid(long gridX, long gridY)
-    {
-        unchecked
-        {
-            var h = (int)(gridX * 374761393L + gridY * 668265263L);
-            h = (h ^ (h >> 13)) * 1103515245;
-            h ^= h >> 16;
-            return (byte)((h & 0x7FFFFFFF) % 7 == 0 ? 1 : 0); // ~14% grass
-        }
-    }
+        => GameSessionMovementPolicy.HashTileGrid(gridX, gridY);
 
     /// <summary>
     /// Handles a segment transition caused by the player's 3D sphere-surface position
@@ -3460,10 +2510,10 @@ public sealed class GameSessionController
 
     private void EnsureZSliceInitialized()
     {
-        if (!double.IsNaN(_zSliceZ) || Spatial is null)
+        if (!GameSessionZSliceLifecyclePolicy.NeedsInitialization(_zSliceZ, Spatial is not null))
             return;
 
-        _zSliceZ = World.Player.Position.Segment.SegZ + 0.5;
+        _zSliceZ = GameSessionZSliceLifecyclePolicy.ResolveDefaultZSlice(World.Player.Position.Segment);
     }
 
     private void UpdateActiveLayerMap()
@@ -3471,10 +2521,10 @@ public sealed class GameSessionController
         var map = World.Map;
         var x = (int)MathF.Floor(World.Player.X);
         var y = (int)MathF.Floor(World.Player.Y);
-        if (x < 0 || y < 0 || x >= map.Width || y >= map.Height)
+        if (!GameSessionLayerMapPolicy.IsPlayerTileInBounds(x, y, map.Width, map.Height))
             return;
 
-        if (_playerLayer == _activeMapLayer)
+        if (!GameSessionLayerMapPolicy.ShouldSyncActiveLayer(_playerLayer, _activeMapLayer))
             return;
 
         SetActiveLayer(_playerLayer);
@@ -3497,11 +2547,7 @@ public sealed class GameSessionController
         if (tile.IsWalkable)
             return;
 
-        tile.TileType = TileType.Floor;
-        tile.ObjectType = "BrokenRock";
-        tile.IsWalkable = true;
-        tile.Durability = 0f;
-        tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+        GameSessionLayerMapPolicy.ApplyBrokenRockWalkable(tile);
 
         Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
 
@@ -3510,10 +2556,11 @@ public sealed class GameSessionController
         if (currentLevelMap is not null && currentTileMap is not null)
         {
             currentTileMap.Tiles[y][x] = TileType.Floor;
-            currentLevelMap.At(x, y) = -1f;
+            currentLevelMap.At(x, y) = GameSessionLayerMapPolicy.DensityForTileType(TileType.Floor);
         }
 
-        World.RebuildDistanceField();
+        if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(layerDepth, _activeMapLayer))
+            World.RebuildDistanceField();
     }
 
     public bool TryAttack(float damage)
@@ -3538,19 +2585,14 @@ public sealed class GameSessionController
             return false;
 
         // Floor tiles can only be destroyed if adjacent to the player
-        if (tile.ObjectType == "Floor")
+        if (tile.ObjectType == GameSessionLayerMapPolicy.FloorObjectType)
         {
             var playerX = (int)MathF.Floor(World.Player.X);
             var playerY = (int)MathF.Floor(World.Player.Y);
-
-            // Check if tile is adjacent (within 1 tile in any direction, including diagonals)
-            var distX = MathF.Abs(tx - playerX);
-            var distY = MathF.Abs(ty - playerY);
-
-            if (distX > 1 || distY > 1)
+            if (!GameSessionLayerMapPolicy.IsFloorAttackAdjacent(tx, ty, playerX, playerY))
             {
                 DebugLog.Log($"Floor tile at ({tx},{ty}) too far from player at ({playerX},{playerY})", DebugLogSeverity.Warning);
-                return false; // Too far away
+                return false;
             }
         }
 
@@ -3563,52 +2605,44 @@ public sealed class GameSessionController
         // Guard against out-of-bounds access when attacking tiles in adjacent segments
         // (tx/ty may be negative or beyond the current segment's map dimensions).
         var exposedRows = Session.ExposedLayerDepth;
-        if (ty < 0 || ty >= exposedRows.Length || tx < 0 || tx >= exposedRows[ty].Length)
+        if (!GameSessionLayerMapPolicy.IsAttackCoordinateValid(tx, ty, exposedRows))
             return false;
         var exposedDepth = exposedRows[ty][tx];
 
         if (tile.Durability <= 0)
         {
-            if (tile.ObjectType == "Wall" && Session.IsMapLayer(currentLayerDepth))
+            if (tile.ObjectType == GameSessionLayerMapPolicy.WallObjectType && Session.IsMapLayer(currentLayerDepth))
             {
-                tile.TileType = TileType.Floor;
-                tile.ObjectType = "BrokenRock";
-                tile.IsWalkable = true;
-                tile.Durability = 0f;
-                tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+                GameSessionLayerMapPolicy.ApplyBrokenRockWalkable(tile);
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
                 if (currentLevelMap is not null && currentTileMap is not null)
                 {
                     currentTileMap.Tiles[ty][tx] = TileType.Floor;
-                    currentLevelMap.At(tx, ty) = -1f;
+                    currentLevelMap.At(tx, ty) = GameSessionLayerMapPolicy.DensityForTileType(TileType.Floor);
                 }
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     World.RebuildDistanceField();
                 DebugLog.Log($"[LAYER] Rock broken at ({tx},{ty}) layer {currentLayerDepth}");
                 return true;
             }
 
             // If we're already on the bottom layer, convert this tile to a floor so the bottom texture shows.
-            if (currentLayerDepth >= Session.TotalLayers - 1)
+            if (GameSessionLayerMapPolicy.IsBottomLayer(currentLayerDepth, Session.TotalLayers))
             {
-                tile.TileType = TileType.Floor;
-                tile.ObjectType = "Floor";
-                tile.IsWalkable = true;
-                tile.Durability = 0f;
-                tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+                GameSessionLayerMapPolicy.ApplyFloorWalkable(tile);
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
                 if (currentLevelMap is not null && currentTileMap is not null)
                 {
                     currentTileMap.Tiles[ty][tx] = TileType.Floor;
-                    currentLevelMap.At(tx, ty) = -1f;
+                    currentLevelMap.At(tx, ty) = GameSessionLayerMapPolicy.DensityForTileType(TileType.Floor);
                 }
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     World.RebuildDistanceField();
                 DebugLog.Log($"[LAYER EXPOSURE] Bottom layer floor revealed at ({tx},{ty}) using texture {Session.GetLayerTileVariantName(currentLayerDepth)}");
                 return true;
@@ -3616,34 +2650,29 @@ public sealed class GameSessionController
 
             if (currentLayerDepth != exposedDepth)
             {
-                tile.TileType = TileType.Floor;
-                tile.ObjectType = "Floor";
-                tile.IsWalkable = true;
-                tile.Durability = 0f;
-                tile.MaxDurability = Math.Max(tile.MaxDurability, 0f);
+                GameSessionLayerMapPolicy.ApplyFloorWalkable(tile);
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
                 if (currentLevelMap is not null && currentTileMap is not null)
                 {
                     currentTileMap.Tiles[ty][tx] = TileType.Floor;
-                    currentLevelMap.At(tx, ty) = -1f;
+                    currentLevelMap.At(tx, ty) = GameSessionLayerMapPolicy.DensityForTileType(TileType.Floor);
                 }
 
-                if (currentLayerDepth == _activeMapLayer)
+                if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                     World.RebuildDistanceField();
                 return true;
             }
 
-            // Remove tile and expose next layer
-            if (currentLayerDepth == _activeMapLayer)
+            if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                 Session.TileLayer.RemoveTile(tx, ty, currentLayerDepth, Session.TileMap, Session.Map);
             if (currentLevelMap is not null && currentTileMap is not null)
             {
                 currentTileMap.Tiles[ty][tx] = TileType.Floor;
-                currentLevelMap.At(tx, ty) = -1f;
+                currentLevelMap.At(tx, ty) = GameSessionLayerMapPolicy.DensityForTileType(TileType.Floor);
             }
-            if (currentLayerDepth == _activeMapLayer)
+            if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                 World.RebuildDistanceField();
 
             // Try to load next layer if available
@@ -3651,12 +2680,12 @@ public sealed class GameSessionController
         }
         else
         {
-            if (currentLayerDepth == _activeMapLayer)
+            if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(currentLayerDepth, _activeMapLayer))
                 Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
             if (currentLevelMap is not null && currentTileMap is not null)
             {
                 currentTileMap.Tiles[ty][tx] = tile.TileType;
-                currentLevelMap.At(tx, ty) = tile.TileType == TileType.Floor ? -1f : 1f;
+                currentLevelMap.At(tx, ty) = GameSessionLayerMapPolicy.DensityForTileType(tile.TileType);
             }
         }
 
@@ -3679,26 +2708,11 @@ public sealed class GameSessionController
             return false;
         }
 
-        var isWall = map.Sample(x, y) > 0f;
-        const float defaultWallDurability = 100f;
-        const float defaultFloorDurability = 50f;
         var tileVariant = Session.GetLayerTileVariant(layerDepth);
+        tile = GameSessionLayerMapPolicy.CreateTileFromDensitySample(
+            x, y, layerDepth, tileVariant, map.Sample(x, y));
 
-        tile = new Tile
-        {
-            GridX = x,
-            GridY = y,
-            LayerDepth = layerDepth,
-            TileVariant = tileVariant,
-            TileType = isWall ? TileType.Wall : TileType.Floor,
-            IsWalkable = !isWall,
-            IsDestructible = true,
-            Durability = isWall ? defaultWallDurability : defaultFloorDurability,
-            MaxDurability = isWall ? defaultWallDurability : defaultFloorDurability,
-            ObjectType = isWall ? "Wall" : "Floor"
-        };
-
-        if (layerDepth == _activeMapLayer)
+        if (GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(layerDepth, _activeMapLayer))
             Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
         Session.TileLayer.ApplyTile(tile, tileMap, map);
         return true;
@@ -3710,10 +2724,7 @@ public sealed class GameSessionController
     private void TryExposeNextLayer(int x, int y)
     {
         var currentLayerDepth = Session.ExposedLayerDepth[y][x];
-        var nextLayerDepth = currentLayerDepth + 1;
-
-        // No more layers below
-        if (nextLayerDepth >= Session.TotalLayers)
+        if (!GameSessionLayerMapPolicy.TryGetNextExposedLayer(currentLayerDepth, Session.TotalLayers, out var nextLayerDepth))
         {
             var currentVariantName = Session.GetLayerTileVariantName(currentLayerDepth);
             DebugLog.Log($"[LAYER EXPOSURE] Reached bottom! No more layers below layer {currentLayerDepth}. Total layers: {Session.TotalLayers}. Texture: {currentVariantName}");
@@ -3734,7 +2745,7 @@ public sealed class GameSessionController
             DebugLog.Log($"[LAYER EXPOSURE] Next layer already generated");
         }
 
-        var isBottomLayer = nextLayerDepth >= (Session.TotalLayers - 1);
+        var isBottomLayer = GameSessionLayerMapPolicy.IsBottomLayer(nextLayerDepth, Session.TotalLayers);
         DebugLog.Log($"[LAYER EXPOSURE] Is bottom layer after exposure: {isBottomLayer}");
 
         // Decrement exposed layer
@@ -3745,37 +2756,23 @@ public sealed class GameSessionController
         // Instantiate tile from next layer
         var nextLevelMap = Session.LevelMaps[nextLayerDepth];
         var nextTileMap = Session.LevelTileMaps[nextLayerDepth];
-        var updateActive = nextLayerDepth == _activeMapLayer;
+        var updateActive = GameSessionLayerMapPolicy.ShouldRefreshActiveCollision(nextLayerDepth, _activeMapLayer);
 
         DebugLog.Log($"[LAYER EXPOSURE] Looking at maps for layer {nextLayerDepth}");
 
         var isMapLayer = Session.IsMapLayer(nextLayerDepth);
-        var isWall = isMapLayer && nextLevelMap.Sample(x, y) > 0f;
+        var density = isMapLayer ? nextLevelMap.Sample(x, y) : -1f;
+        var isWall = isMapLayer && GameSessionLayerMapPolicy.IsDensityWall(density);
         nextTileMap.Tiles[y][x] = isWall ? TileType.Wall : TileType.Floor;
 
         DebugLog.Log($"[LAYER EXPOSURE] Tile type at ({x},{y}) in layer {nextLayerDepth}: {(isWall ? "WALL" : "FLOOR")}");
 
-        const float defaultWallDurability = 100f;
-        const float defaultFloorDurability = 50f;
-
-        // Use the layer's consistent tile variant
-        int tileVariant = Session.GetLayerTileVariant(nextLayerDepth);
+        var tileVariant = Session.GetLayerTileVariant(nextLayerDepth);
         var tileVariantName = Session.GetLayerTileVariantName(nextLayerDepth);
         DebugLog.Log($"[LAYER EXPOSURE] Assigned variant {tileVariant} ({tileVariantName}) to layer {nextLayerDepth}");
 
-        var tile = new Tile
-        {
-            GridX = x,
-            GridY = y,
-            LayerDepth = nextLayerDepth,
-            TileVariant = tileVariant,
-            TileType = isWall ? TileType.Wall : TileType.Floor,
-            IsWalkable = !isWall,
-            IsDestructible = true,
-            Durability = isWall ? defaultWallDurability : defaultFloorDurability,
-            MaxDurability = isWall ? defaultWallDurability : defaultFloorDurability,
-            ObjectType = isWall ? "Wall" : "Floor"
-        };
+        var tile = GameSessionLayerMapPolicy.CreateTileFromDensitySample(
+            x, y, nextLayerDepth, tileVariant, density);
 
         if (updateActive)
             Session.TileLayer.ApplyTile(tile, Session.TileMap, Session.Map);
@@ -3789,27 +2786,10 @@ public sealed class GameSessionController
     }
 
     public (int X, int Y) GetFacingTile()
-    {
-        var x = (int)MathF.Floor(World.Player.X);
-        var y = (int)MathF.Floor(World.Player.Y);
-
-        // FacingAngle: 0 = up (-Y), clockwise
-        var dx = MathF.Sin(FacingAngle);
-        var dy = -MathF.Cos(FacingAngle);
-
-        return (x + (int)MathF.Round(dx), y + (int)MathF.Round(dy));
-    }
+        => GameSessionMovementPolicy.GetFacingTile(World.Player.X, World.Player.Y, FacingAngle);
 
     private void UpdateFacing(InputState input, float deltaSeconds)
-    {
-        if (input.TurnLeft)
-            FacingAngle -= TurnSpeed * deltaSeconds;
-        else if (input.TurnRight)
-            FacingAngle += TurnSpeed * deltaSeconds;
-
-        // Keep angle in [0, 2?)
-        FacingAngle = ((FacingAngle % (MathF.PI * 2f)) + (MathF.PI * 2f)) % (MathF.PI * 2f);
-    }
+        => FacingAngle = GameSessionMovementPolicy.UpdateFacing(FacingAngle, input, deltaSeconds, TurnSpeed);
 
     /// <summary>
     /// Drains stamina based on movement speed. Encumbrance increases drain.
@@ -3820,27 +2800,14 @@ public sealed class GameSessionController
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        _idleStaminaTimer = 0f;
-
-        var drainRate = speedMultiplier >= RunSpeedMultiplier ? RunStaminaDrain : WalkStaminaDrain;
-
-        var encumbranceRatio = character.MaxCarryMass > 0
-            ? character.CurrentCarryMass / character.MaxCarryMass
-            : 0.0;
-        double encumbranceMultiplier;
-        if (speedMultiplier >= RunSpeedMultiplier)
-            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio * 3.0);
-        else
-            encumbranceMultiplier = 1.0 + (encumbranceRatio * encumbranceRatio);
-
-        var drain = drainRate * deltaSeconds * encumbranceMultiplier;
-        _staminaService.Drain(character, drain);
+        GameSessionStaminaPolicy.DrainStaminaForMovement(
+            character, _staminaService, ref _idleStaminaTimer, deltaSeconds, speedMultiplier);
     }
 
     /// <summary>
     /// Stamina cost for one player melee swing.
     /// </summary>
-    public const double PlayerMeleeSwingStaminaCost = 10.0;
+    public const double PlayerMeleeSwingStaminaCost = GameSessionStaminaPolicy.PlayerMeleeSwingStaminaCost;
 
     /// <summary>
     /// Consumes stamina for a single free-roam player melee attempt.
@@ -3853,8 +2820,8 @@ public sealed class GameSessionController
         if (!IsPlaying) return;
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
-        _idleStaminaTimer = 0f;
-        _staminaService.Drain(character, cost);
+        GameSessionStaminaPolicy.ConsumeStaminaForPlayerMelee(
+            character, _staminaService, ref _idleStaminaTimer, cost);
     }
 
     /// <summary>
@@ -3867,16 +2834,8 @@ public sealed class GameSessionController
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        _idleStaminaTimer = 0f;
-
-        const float MiningStaminaDrain = 3f;
-        var encumbranceRatio = character.MaxCarryMass > 0
-            ? character.CurrentCarryMass / character.MaxCarryMass
-            : 0.0;
-        var encumbranceMultiplier = 1.0 + (encumbranceRatio * 0.5);
-
-        var drain = MiningStaminaDrain * deltaSeconds * encumbranceMultiplier;
-        _staminaService.Drain(character, drain);
+        GameSessionStaminaPolicy.DrainStaminaForMining(
+            character, _staminaService, ref _idleStaminaTimer, deltaSeconds);
     }
 
     /// <summary>
@@ -3888,8 +2847,7 @@ public sealed class GameSessionController
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
 
-        _staminaService.Regenerate(character, deltaSeconds);
-        character.RegenerateLifeforceFromEssence(deltaSeconds);
+        GameSessionStaminaPolicy.RegenStamina(character, _staminaService, deltaSeconds);
     }
 
     /// <summary>
@@ -3898,11 +2856,11 @@ public sealed class GameSessionController
     /// </summary>
     private void TryApplySecondWind()
     {
-        if (_idleStaminaTimer < SecondWindIdleThreshold) return;
         var character = _characterService?.GetCurrentCharacter();
         if (character is null) return;
-        if (_staminaService.ApplySecondWind(character))
-            _idleStaminaTimer = 0f;
+
+        GameSessionStaminaPolicy.TryApplySecondWind(
+            character, _staminaService, ref _idleStaminaTimer, _idleStaminaTimer);
     }
 
     /// <summary>

@@ -311,6 +311,16 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
             part.AttachDensityResolver(densityResolver);
     }
 
+    /// <summary>
+    /// Restores <see cref="ResourceChunkEntity.Mass"/> after load when dimensions were persisted but not density.
+    /// </summary>
+    public void AttachResourceChunkDensityResolvers(Func<DefinitionId, double> densityResolver)
+    {
+        ArgumentNullException.ThrowIfNull(densityResolver);
+        foreach (var chunk in _resourceChunks.Values)
+            chunk.AttachDensityResolver(densityResolver);
+    }
+
     // ── Mass (composite override) ───────────────────────────────────
     /// <summary>
     /// Total creature mass is the sum of all body-part masses (kg).

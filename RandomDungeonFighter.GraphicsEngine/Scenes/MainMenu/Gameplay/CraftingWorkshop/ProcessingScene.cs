@@ -49,7 +49,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         private LabelStyle _font48Style;
         
         // Debug system
-        private DebugVisualizationConfig _debugConfig;
+        private ProcessingScenePolicy.ProcessingDebugVisualization _debugConfig = new();
         private Dictionary<string, Table> _debugTables;
         private Label _debugOverlayLabel;
         
@@ -169,7 +169,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _forgeAtlas = UiAtlasManager.GetAtlas("Content/Images/UI/ForgeAtlas.atlas");
             
             // Initialize debug configuration
-            _debugConfig = new DebugVisualizationConfig();
+            _debugConfig = new ProcessingScenePolicy.ProcessingDebugVisualization();
             _debugTables = new Dictionary<string, Table>();
             
             // Load material atlas for material icons
@@ -268,7 +268,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
                     if (!_defs.TryGetMaterial(chunk.MaterialId, out var mat))
                     {
-                        Debug.Warn($"[ProcessingScene] Material '{chunk.MaterialId.Value}' in resource chunks not found in definitions ù skipped.");
+                        Debug.Warn($"[ProcessingScene] Material '{chunk.MaterialId.Value}' in resource chunks not found in definitions ? skipped.");
                         continue;
                     }
 
@@ -278,7 +278,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                         State: MaterialState.Solid,
                         MassKg: chunk.Mass,
                         Volume: chunk.Volume,
-                        Purity: Math.Round(Math.Clamp(chunk.Purity, 0.0, 1.0), 2),
+                        Purity: ProcessingScenePolicy.ClampChunkPurity(chunk.Purity),
                         ProcessedTier: 0,
                         Tags: ProcessingTag.None,
                         EffectiveProps: new ProcessedMaterialProps(
@@ -291,14 +291,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                             Stability: bp.Stability,
                             InherentEssence: bp.InherentEssence),
                         WarpedSeverity: null,
-                        Yield: Math.Clamp(chunk.Yield, 0.01, 1.0)));
+                        Yield: ProcessingScenePolicy.ClampChunkYield(chunk.Yield)));
                 }
 
                 Debug.Log($"[ProcessingScene] Loaded {_materialInventory.Count} material type(s) from character '{_character.Name}'");
             }
             else
             {
-                Debug.Warn("[ProcessingScene] No character resource chunks available ù inventory will be empty.");
+                Debug.Warn("[ProcessingScene] No character resource chunks available ? inventory will be empty.");
             }
         }
 
@@ -310,8 +310,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             foreach (var obj in _scrapObjects)
             {
-                if (!obj.IsScrap || !obj.IsActive) continue;
-                if (obj.MaterialId == default || obj.Mass <= 0) continue;
+                if (!ProcessingScenePolicy.IsEligibleScrap(obj)) continue;
                 _availableScrap.Add(obj);
             }
 
@@ -323,10 +322,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // Use example recipe from the Core system
             _currentRecipe = ExampleProcessingRecipes.SmeltIronOre;
             
-            if (_currentRecipe?.HeatWindow != null)
-            {
-                _currentHeat = _currentRecipe.HeatWindow.H_opt;
-            }
+            var defaultHeat = ProcessingScenePolicy.ResolveDefaultHeatOrForce(_currentRecipe);
+            if (defaultHeat.HasValue)
+                _currentHeat = defaultHeat.Value;
         }
 
         private void LoadRecipeForMaterial(DefinitionId materialId)
@@ -346,19 +344,17 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 _currentRecipe = firstRecipe;
                 
-                if (_currentRecipe?.HeatWindow != null)
+                var defaultHeat = ProcessingScenePolicy.ResolveDefaultHeatOrForce(_currentRecipe);
+                if (defaultHeat.HasValue)
                 {
-                    _currentHeat = _currentRecipe.HeatWindow.H_opt;
-                    if (_heatSlider != null)
-                    {
-                        _heatSlider.SetValue((float)_currentHeat);
-                    }
+                    _currentHeat = defaultHeat.Value;
+                    _heatSlider?.SetValue((float)_currentHeat);
                 }
                 
                 // Update process type dropdown selection
                 if (_processTypeSelectBox != null)
                 {
-                    var processTypeName = GetProcessTypeName(_currentRecipe.ProcessType);
+                    var processTypeName = ProcessingScenePolicy.GetProcessTypeName(_currentRecipe.ProcessType);
                     _processTypeSelectBox.SetSelected(processTypeName);
                 }
                 
@@ -381,13 +377,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 _currentRecipe = recipe;
                 
-                if (_currentRecipe?.HeatWindow != null)
+                var defaultHeat = ProcessingScenePolicy.ResolveDefaultHeatOrForce(_currentRecipe);
+                if (defaultHeat.HasValue)
                 {
-                    _currentHeat = _currentRecipe.HeatWindow.H_opt;
-                    if (_heatSlider != null)
-                    {
-                        _heatSlider.SetValue((float)_currentHeat);
-                    }
+                    _currentHeat = defaultHeat.Value;
+                    _heatSlider?.SetValue((float)_currentHeat);
                 }
                 
                 Debug.Log($"Loaded recipe: {_currentRecipe.DisplayName} ({_currentRecipe.ProcessType})");
@@ -409,7 +403,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             
             foreach (var processType in availableTypes)
             {
-                var typeName = GetProcessTypeName(processType);
+                var typeName = ProcessingScenePolicy.GetProcessTypeName(processType);
                 _processTypeLookup[typeName] = processType;
                 processTypeNames.Add(typeName);
             }
@@ -421,7 +415,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 // Set initial selection if current recipe exists
                 if (_currentRecipe != null)
                 {
-                    var currentTypeName = GetProcessTypeName(_currentRecipe.ProcessType);
+                    var currentTypeName = ProcessingScenePolicy.GetProcessTypeName(_currentRecipe.ProcessType);
                     if (processTypeNames.Contains(currentTypeName))
                     {
                         _processTypeSelectBox.SetSelected(currentTypeName);
@@ -442,19 +436,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             }
         }
 
-        private string GetProcessTypeName(ProcessType processType)
-        {
-            return processType switch
-            {
-                ProcessType.Mechanical => "Mechanical",
-                ProcessType.Thermal => "Thermal",
-                ProcessType.Purification => "Purification",
-                ProcessType.Stabilisation => "Stabilisation",
-                ProcessType.Extraction => "Extraction",
-                _ => processType.ToString()
-            };
-        }
-
         /// <summary>
         /// Wraps a panel Table in a Stack with an overlapping header bar.
         /// The header sits on top of the panel's top border, top-aligned, centered, ~75% width, 30px tall.
@@ -466,7 +447,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // Panel fills the entire stack area
             stack.Add(panel);
 
-            // Header overlay ù aligns header bar to top-center, ~75% width via 8-column grid
+            // Header overlay ? aligns header bar to top-center, ~75% width via 8-column grid
             var headerOverlay = new Table();
             headerOverlay.Top();
 
@@ -620,13 +601,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 new("Weight",     85,  m => PhysicalQuantityFormatter.FormatMassKg(m.MassKg),    m => (IComparable)m.MassKg),
                 new("Essence",    70,  m => $"{m.EffectiveProps.InherentEssence:F1}", m => (IComparable)m.EffectiveProps.InherentEssence),
                 new("Est.Yield",  85,  m => m.EstimatedYieldGrade,           m => (IComparable)m.EstimatedYieldGrade,
-                    m => m.EstimatedYieldGrade switch { "High" => (Color?)new Color(0,200,0), "Medium" => new Color(220,180,0), _ => new Color(200,60,60) }),
+                    m =>
+                    {
+                        var rgb = ProcessingScenePolicy.ResolveYieldGradeColor(m.EstimatedYieldGrade);
+                        return rgb.HasValue
+                            ? (Color?)new Color(rgb.Value.R, rgb.Value.G, rgb.Value.B)
+                            : null;
+                    }),
             };
             _inventoryTableComponent = new InventoryTableComponent<MaterialInstance>(
                 inventoryColumns, gameSkin,
-                (m, text) => !string.IsNullOrEmpty(text)
-                    ? (_defs.TryGetMaterial(m.MaterialId, out var d) && d.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase))
-                    : true);
+                (m, text) => _defs.TryGetMaterial(m.MaterialId, out var d)
+                    && ProcessingScenePolicy.MatchesMaterialNameFilter(text, d.DisplayName));
             _inventoryTableComponent.OnItemSelected += OnInventoryItemSelected;
 
             var inventoryTable = _inventoryTableComponent.Build();
@@ -833,7 +819,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 if (obj != null && _defs.TryGetMaterial(obj.MaterialId, out var mat))
                 {
                     var yieldMass = obj.Mass * ScrapProcessingRecipe.DefaultYieldFactor;
-                    _scrapRecipeLabel?.SetText($"Yields {PhysicalQuantityFormatter.FormatMassKg(yieldMass)} of {mat.DisplayName}");
+                    _scrapRecipeLabel?.SetText(ProcessingScenePolicy.FormatScrapYieldPreview(yieldMass, mat.DisplayName));
                 }
                 else
                 {
@@ -879,7 +865,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             var obj = _selectedScrapObject;
             if (!_defs.TryGetMaterial(obj.MaterialId, out var matDef))
             {
-                Debug.Warn($"[ProcessingScene] Material '{obj.MaterialId.Value}' not found ù cannot reprocess scrap.");
+                Debug.Warn($"[ProcessingScene] Material '{obj.MaterialId.Value}' not found ? cannot reprocess scrap.");
                 return;
             }
 
@@ -1116,14 +1102,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             if (_currentRecipe.ProcessType == ProcessType.Mechanical && _currentRecipe.MechanicalForceThreshold.HasValue)
             {
                 var threshold = _currentRecipe.MechanicalForceThreshold.Value;
-                _heatRangeLabel?.SetText($"Force Required: {threshold:F0}N");
+                _heatRangeLabel?.SetText(ProcessingScenePolicy.FormatForceRequiredLabel(threshold));
                 _optimalHeatLabel?.SetText("");
             }
             else if (_currentRecipe.HeatWindow != null)
             {
                 var window = _currentRecipe.HeatWindow;
-                _heatRangeLabel?.SetText($"Heat: {window.H_min:F0}C - {window.H_max:F0}C");
-                _optimalHeatLabel?.SetText($"Optimal Heat: {window.H_opt:F0}C");
+                _heatRangeLabel?.SetText(ProcessingScenePolicy.FormatHeatRangeLabel(window.H_min, window.H_max));
+                _optimalHeatLabel?.SetText(ProcessingScenePolicy.FormatOptimalHeatLabel(window.H_opt));
             }
             else
             {
@@ -1131,8 +1117,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
                 _optimalHeatLabel?.SetText("");
             }
 
-            _requiredStateLabel?.SetText($"Needed State: {_currentRecipe.RequiredInputState}");
-            _minTierLabel?.SetText($"Minimum Tier Required: {_currentRecipe.MinProcessedTier}");
+            _requiredStateLabel?.SetText(ProcessingScenePolicy.FormatRequiredStateLabel(_currentRecipe.RequiredInputState));
+            _minTierLabel?.SetText(ProcessingScenePolicy.FormatMinTierLabel(_currentRecipe.MinProcessedTier));
         }
 
         private void UpdateMagicDisplay()
@@ -1142,23 +1128,18 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             var catRisk = magicParams.ComputeCatastrophicRisk(_currentMagic);
             var expectedMods = magicParams.ComputeExpectedModifiersAffected(_currentMagic);
 
-            _destabChanceLabel?.SetText($"Destabilisation: {destabRisk:P1}");
-            _catastrophicChanceLabel?.SetText($"Catastrophic: {catRisk:P2}");
-            _potentialModifiersLabel?.SetText($"Potential Modifiers: {expectedMods:F1}");
+            _destabChanceLabel?.SetText(ProcessingScenePolicy.FormatDestabilisationLabel(destabRisk));
+            _catastrophicChanceLabel?.SetText(ProcessingScenePolicy.FormatCatastrophicLabel(catRisk));
+            _potentialModifiersLabel?.SetText(ProcessingScenePolicy.FormatPotentialModifiersLabel(expectedMods));
 
             UpdateOutputDisplay();
         }
 
         private void UpdateHeatDisplay()
         {
-            if (_currentRecipe != null && _currentRecipe.ProcessType == ProcessType.Mechanical)
-            {
-                _heatValueLabel?.SetText($"{_currentHeat:F0}N");
-            }
-            else
-            {
-                _heatValueLabel?.SetText($"{_currentHeat:F0}C");
-            }
+            _heatValueLabel?.SetText(ProcessingScenePolicy.FormatHeatOrForceValueLabel(
+                _currentHeat,
+                _currentRecipe?.ProcessType == ProcessType.Mechanical));
             UpdateOutputDisplay();
         }
 
@@ -1171,19 +1152,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             var firstMaterial = _processingQueue.First();
             if (firstMaterial == null) return;
 
-            var request = _currentRecipe.ProcessType == ProcessType.Mechanical
-                ? new Stage1ProcessRequest(
-                    ProcessorId: EntityId.New(),
-                    Inputs: new List<MaterialInstance> { firstMaterial },
-                    RecipeId: _currentRecipe.Id,
-                    ForceSetting: _currentHeat,
-                    MagicAugmentationAmount: _currentMagic)
-                : new Stage1ProcessRequest(
-                    ProcessorId: EntityId.New(),
-                    Inputs: new List<MaterialInstance> { firstMaterial },
-                    RecipeId: _currentRecipe.Id,
-                    HeatSetting: _currentHeat,
-                    MagicAugmentationAmount: _currentMagic);
+            var request = ProcessingScenePolicy.BuildPredictionRequest(
+                _currentRecipe,
+                firstMaterial,
+                _currentHeat,
+                _currentMagic);
 
             var metrics = _processingService.PredictOutcome(request, _defs);
 
@@ -1191,7 +1164,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 var expectedYield = firstMaterial.MassKg * metrics.QualityFactor;
                 var quality = MaterialQualityCalculator.GetQualityGrade(metrics.QualityFactor);
-                var risk = _currentMagic > 50 ? "High" : _currentMagic > 20 ? "Moderate" : "Low";
+                var risk = ProcessingScenePolicy.FormatMagicInfusionRiskTier(_currentMagic);
 
                 // Update would be done if we still had these labels
                 // For now they're replaced by the output panel
@@ -1200,66 +1173,38 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
         private void BeginProcessing()
         {
-            if (_processingQueue.Count == 0)
-            {
-                Debug.Warn("Cannot process: Processing queue is empty");
-                return;
-            }
-
-            if (_currentRecipe == null)
-            {
-                Debug.Warn("Cannot process: No recipe selected");
-                return;
-            }
-
             var combineOutputs = _processAllCheckbox?.IsChecked == true;
+            var distinctMaterialIds = ProcessingScenePolicy.CountDistinctMaterialIds(_processingQueue);
+            var block = ProcessingScenePolicy.ResolveBeginProcessingBlock(
+                _processingQueue.Count,
+                _currentRecipe is not null,
+                combineOutputs,
+                distinctMaterialIds,
+                _currentMagic,
+                _character?.Essence);
 
-            // Validate same-type rule before combining
-            if (combineOutputs)
+            if (block != ProcessingScenePolicy.BeginProcessingBlockReason.None)
             {
-                var distinctIds = _processingQueue.Select(m => m.MaterialId).Distinct().ToList();
-                if (distinctIds.Count > 1)
-                {
-                    _combinePurityErrorLabel?.SetText("Error: Can only combine like materials.");
-                    return;
-                }
+                var warn = ProcessingScenePolicy.FormatBeginProcessingWarn(block);
+                if (warn != null)
+                    Debug.Warn(warn);
+
+                var error = ProcessingScenePolicy.FormatCombineError(block);
+                if (!string.IsNullOrEmpty(error))
+                    _combinePurityErrorLabel?.SetText(error);
+                return;
             }
 
             _combinePurityErrorLabel?.SetText("");
 
-            // Check essence cost for magic infusion
-            if (_currentMagic > 0)
-            {
-                var essenceCost = _currentMagic;
-                if (_character == null || _character.Essence < essenceCost)
-                {
-                    _combinePurityErrorLabel?.SetText("Not Enough Essence");
-                    return;
-                }
-            }
+            var inputs = ProcessingScenePolicy.SelectProcessInputs(combineOutputs, _processingQueue);
 
-            // Single path: always send the queue as the Inputs list.
-            // When CombineOutputs=false the service processes only the first item.
-            // When CombineOutputs=true the service processes all items and merges outputs.
-            var inputs = combineOutputs
-                ? _processingQueue.ToList()
-                : new List<MaterialInstance> { _processingQueue.First() };
-
-            var request = _currentRecipe.ProcessType == ProcessType.Mechanical
-                ? new Stage1ProcessRequest(
-                    ProcessorId: EntityId.New(),
-                    Inputs: inputs,
-                    RecipeId: _currentRecipe.Id,
-                    CombineOutputs: combineOutputs,
-                    ForceSetting: _currentHeat,
-                    MagicAugmentationAmount: _currentMagic)
-                : new Stage1ProcessRequest(
-                    ProcessorId: EntityId.New(),
-                    Inputs: inputs,
-                    RecipeId: _currentRecipe.Id,
-                    CombineOutputs: combineOutputs,
-                    HeatSetting: _currentHeat,
-                    MagicAugmentationAmount: _currentMagic);
+            var request = ProcessingScenePolicy.BuildProcessRequest(
+                _currentRecipe,
+                inputs,
+                combineOutputs,
+                _currentHeat,
+                _currentMagic);
 
             var result = _processingService.Process(request, _defs);
 
@@ -1291,8 +1236,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
             if (result.PrimaryOutput != null && result.PrimaryOutput.MassKg > 0)
             {
-                // Extraction produces essence energy ù add to player instead of inventory
-                if (_currentRecipe.ProcessType == ProcessType.Extraction && result.PrimaryOutput.State == MaterialState.Energy)
+                if (!ProcessingScenePolicy.ShouldAddOutputToInventory(_currentRecipe.ProcessType, result.PrimaryOutput.State))
                 {
                     if (_character != null)
                     {
@@ -1323,15 +1267,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         {
             _lastProcessingResult = result;
 
-            var outcomeText = result.Outcome switch
-            {
-                ProcessOutcome.Success => "SUCCESS",
-                ProcessOutcome.Destabilised => "DESTABILISED",
-                ProcessOutcome.Catastrophic => "CATASTROPHIC FAILURE",
-                ProcessOutcome.FailedInputPreserved => "FAILED (Input Preserved)",
-                ProcessOutcome.FailedInputRuined => "FAILED (Input Ruined)",
-                _ => "UNKNOWN OUTCOME"
-            };
+            var outcomeText = ProcessingScenePolicy.FormatProcessOutcome(result.Outcome);
 
             Debug.Log($"Processing Result: {outcomeText}");
 
@@ -1352,9 +1288,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             UpdateOutputImagePanel(_byproductOutputImagePanel, result.ByproductOutput);
 
             // Check if this is an essence extraction result
-            if (_currentRecipe?.ProcessType == ProcessType.Extraction
-                && result.PrimaryOutput != null
-                && result.PrimaryOutput.State == MaterialState.Energy)
+            if (ProcessingScenePolicy.ShouldShowEssenceExtractionOverlay(
+                _currentRecipe?.ProcessType,
+                result.PrimaryOutput?.State))
             {
                 ShowEssenceExtractionDisplay(result.PrimaryOutput.MassKg);
             }
@@ -1370,7 +1306,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             if (_essenceOverlay == null) return;
 
             // Rebuild the overlay contents every call so the Image is created with a
-            // real texture ù a null-drawable Image gets 0ù0 layout and never shows.
+            // real texture ? a null-drawable Image gets 0?0 layout and never shows.
             _essenceOverlay.Clear();
 
             // Row 1: image (created fresh with the loaded texture)
@@ -1388,7 +1324,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _essenceOverlay.Row();
 
             // Row 2: amount label (re-use the field reference, just update text)
-            _essenceExtractedAmountLabel?.SetText($"{essenceAmount:F0} Essence Extracted");
+            _essenceExtractedAmountLabel?.SetText(ProcessingScenePolicy.FormatEssenceExtractedLabel(essenceAmount));
             if (_essenceExtractedAmountLabel != null)
                 _essenceOverlay.Add(_essenceExtractedAmountLabel).Center().SetPadTop(8);
 
@@ -1416,7 +1352,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         {
             if (_essenceLabel == null) return;
             var essenceAmount = _character?.Essence ?? 0.0;
-            _essenceLabel.SetText($"Essence: {essenceAmount:F1}");
+            _essenceLabel.SetText(ProcessingScenePolicy.FormatEssenceHeader(essenceAmount));
         }
 
         private void UpdateProcessingQueueDisplay()
@@ -1449,46 +1385,28 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             
             if (availableInstances.Count == 0) return;
 
-            double totalAvailableQty = availableInstances.Sum(m => m.MassKg);
-            var amountToAdd = Math.Min(amount, totalAvailableQty);
-            
-            if (amountToAdd <= 0) return;
+            var transferSteps = ProcessingScenePolicy.PlanQueueMaterialTransfers(amount, availableInstances);
+            if (transferSteps.Count == 0)
+                return;
 
+            var amountToAdd = transferSteps.Sum(s => s.QueuedInstance.MassKg);
             Debug.Log($"[AddMaterialToProcessing] Adding {amountToAdd} kg of {_selectedMaterialId.Value}");
 
-            // Remove materials from inventory starting with the selected instance
-            double remainingToRemove = amountToAdd;
-            
-            foreach (var instance in availableInstances)
+            foreach (var step in transferSteps)
             {
-                if (remainingToRemove <= 0) break;
-
-                if (instance.MassKg <= remainingToRemove)
+                if (step.Kind == ProcessingScenePolicy.MaterialQueueTransferKind.QueueEntireStack)
                 {
-                    // Remove entire instance
-                    remainingToRemove -= instance.MassKg;
-                    _materialInventory.Remove(instance);
-                    _processingQueue.Add(instance);
-                    Debug.Log($"[AddMaterialToProcessing] Queued entire stack: massKg={instance.MassKg}");
+                    _materialInventory.Remove(step.InventoryInstance);
+                    _processingQueue.Add(step.QueuedInstance);
+                    Debug.Log($"[AddMaterialToProcessing] Queued entire stack: massKg={step.QueuedInstance.MassKg}");
                 }
                 else
                 {
-                    // Partial removal - split mass and volume proportionally
-                    var takeMass = remainingToRemove;
-                    var takeVol = instance.MassKg > 0
-                        ? instance.Volume * (takeMass / instance.MassKg)
-                        : 0.0;
-                    var queuedInstance = instance with { MassKg = takeMass, Volume = takeVol };
-                    _processingQueue.Add(queuedInstance);
-                    
-                    var idx = _materialInventory.IndexOf(instance);
-                    _materialInventory[idx] = instance with
-                    {
-                        MassKg = instance.MassKg - takeMass,
-                        Volume = Math.Max(0.0, instance.Volume - takeVol)
-                    };
-                    Debug.Log($"[AddMaterialToProcessing] Queued partial: massKg={takeMass}, remaining in inventory: {instance.MassKg - takeMass}");
-                    remainingToRemove = 0;
+                    _processingQueue.Add(step.QueuedInstance);
+                    var idx = _materialInventory.IndexOf(step.InventoryInstance);
+                    if (idx >= 0 && step.UpdatedInventoryInstance != null)
+                        _materialInventory[idx] = step.UpdatedInventoryInstance;
+                    Debug.Log($"[AddMaterialToProcessing] Queued partial: massKg={step.QueuedInstance.MassKg}");
                 }
             }
 
@@ -1514,36 +1432,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         private MaterialInstance CreateMaterialInstance(DefinitionId materialId, double massKg, MaterialState? overrideState = null)
         {
             if (!_defs.TryGetMaterial(materialId, out var materialDef))
-            {
                 return null;
-            }
-
-            var baseProps = materialDef.BaseProps;
-            
-            // Use override state if provided (e.g., from recipe output), otherwise default to Solid
-            var materialState = overrideState ?? MaterialState.Solid;
-            var volume = baseProps.Density > 0 ? massKg / baseProps.Density : 0.0;
-            
-            return new MaterialInstance(
-                MaterialId: materialId,
-                State: materialState,
-                MassKg: massKg,
-                Volume: volume,
-                Purity: 0.85,
-                ProcessedTier: 0,
-                Tags: ProcessingTag.None,
-                EffectiveProps: new ProcessedMaterialProps(
-                    Density: baseProps.Density,
-                    StructuralStrength: baseProps.StructuralStrength * 100.0,
-                    Durability: baseProps.Durability * 100.0,
-                    Flexibility: baseProps.Flexibility * 100.0,
-                    MagicalAffinity: baseProps.MagicalAffinity * 100.0,
-                    MagicalConductivity: baseProps.MagicalConductivity * 100.0,
-                    Stability: baseProps.Stability,
-                    InherentEssence: baseProps.InherentEssence
-                ),
-                WarpedSeverity: null
-            );
+            return ProcessingScenePolicy.CreateMaterialInstanceFromDefinition(materialDef, massKg, overrideState);
         }
 
         private void UpdateMaterialDetailsDisplay()
@@ -1673,7 +1563,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             _character.ClearResourceChunks();
             foreach (var m in _materialInventory)
             {
-                if (m.MassKg <= 0) continue;
+                if (!ProcessingScenePolicy.ShouldPersistResourceChunk(m.MassKg)) continue;
                 var density = _defs.TryGetMaterial(m.MaterialId, out var matDef)
                     ? matDef.BaseProps.Density : 1.0;
                 var chunk = ResourceChunkService.CreateFromMass(
@@ -1688,61 +1578,8 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
 
         private void ConsolidateInventory()
         {
-            // Use custom equality comparer for floating-point tolerance
-            var comparer = new MaterialStackKeyEqualityComparer();
-
-            // Group materials by their properties (everything except MassKg / Volume)
-            var grouped = _materialInventory
-                .GroupBy(m => new MaterialStackKey(
-                    m.MaterialId,
-                    m.State,
-                    m.Purity,
-                    m.ProcessedTier,
-                    m.Tags,
-                    m.WarpedSeverity,
-                    m.Yield),
-                comparer)
-                .ToList();
-
-            // Rebuild inventory with consolidated stacks
-            _materialInventory.Clear();
-
-            foreach (var group in grouped)
-            {
-                var totalMassKg = group.Sum(m => m.MassKg);
-                var totalVolume = group.Sum(m => m.Volume);
-                var firstInstance = group.First();
-
-                var consolidatedInstance = firstInstance with { MassKg = totalMassKg, Volume = totalVolume };
-                _materialInventory.Add(consolidatedInstance);
-            }
-
+            _materialInventory = ProcessingScenePolicy.ConsolidateMaterialStacks(_materialInventory);
             Debug.Log($"Inventory consolidated: {_materialInventory.Count} stacks");
-        }
-
-        // Debug visualization configuration
-        private class DebugVisualizationConfig
-        {
-            public bool ShowMainLayout { get; set; } = true;
-            public bool ShowInventoryTable { get; set; } = true;
-            public bool ShowProcessingQueue { get; set; } = true;
-            public bool ShowSelectedMaterial { get; set; } = true;
-            public bool ShowCenterPanel { get; set; } = true;
-            public bool ShowOutputPanel { get; set; } = true;
-            public bool ShowResourceBar { get; set; } = true;
-
-            public string GetActiveModesString()
-            {
-                var modes = new List<string>();
-                if (ShowMainLayout) modes.Add("Main");
-                if (ShowInventoryTable) modes.Add("Inventory");
-                if (ShowProcessingQueue) modes.Add("Queue");
-                if (ShowSelectedMaterial) modes.Add("Selected");
-                if (ShowCenterPanel) modes.Add("Controls");
-                if (ShowOutputPanel) modes.Add("Output");
-                if (ShowResourceBar) modes.Add("Resources");
-                return string.Join(", ", modes);
-            }
         }
 
         public override void Update()
@@ -1756,67 +1593,50 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             // F1: Toggle main layout sections
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F1))
             {
-                _debugConfig.ShowMainLayout = !_debugConfig.ShowMainLayout;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.MainLayout);
                 UpdateDebugVisuals();
             }
 
-            // F2: Toggle inventory table
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F2))
             {
-                _debugConfig.ShowInventoryTable = !_debugConfig.ShowInventoryTable;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.InventoryTable);
                 UpdateDebugVisuals();
             }
 
-            // F3: Toggle processing queue
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F3))
             {
-                _debugConfig.ShowProcessingQueue = !_debugConfig.ShowProcessingQueue;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.ProcessingQueue);
                 UpdateDebugVisuals();
             }
 
-            // F4: Toggle selected material
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F4))
             {
-                _debugConfig.ShowSelectedMaterial = !_debugConfig.ShowSelectedMaterial;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.SelectedMaterial);
                 UpdateDebugVisuals();
             }
 
-            // F5: Toggle center panel (controls)
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F5))
             {
-                _debugConfig.ShowCenterPanel = !_debugConfig.ShowCenterPanel;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.CenterPanel);
                 UpdateDebugVisuals();
             }
 
-            // F6: Toggle output panel
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F6))
             {
-                _debugConfig.ShowOutputPanel = !_debugConfig.ShowOutputPanel;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.OutputPanel);
                 UpdateDebugVisuals();
             }
 
-            // F7: Toggle resource bar
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F7))
             {
-                _debugConfig.ShowResourceBar = !_debugConfig.ShowResourceBar;
+                _debugConfig = ProcessingScenePolicy.ToggleDebugSection(_debugConfig, ProcessingScenePolicy.ProcessingDebugSection.ResourceBar);
                 UpdateDebugVisuals();
             }
 
             // F8: Toggle all debug visuals
             if (Input.IsKeyPressed(Microsoft.Xna.Framework.Input.Keys.F8))
             {
-                bool allOn = _debugConfig.ShowMainLayout && _debugConfig.ShowInventoryTable && 
-                             _debugConfig.ShowProcessingQueue && _debugConfig.ShowSelectedMaterial &&
-                             _debugConfig.ShowCenterPanel && _debugConfig.ShowOutputPanel && 
-                             _debugConfig.ShowResourceBar;
-                
-                _debugConfig.ShowMainLayout = !allOn;
-                _debugConfig.ShowInventoryTable = !allOn;
-                _debugConfig.ShowProcessingQueue = !allOn;
-                _debugConfig.ShowSelectedMaterial = !allOn;
-                _debugConfig.ShowCenterPanel = !allOn;
-                _debugConfig.ShowOutputPanel = !allOn;
-                _debugConfig.ShowResourceBar = !allOn;
+                _debugConfig = ProcessingScenePolicy.ToggleAllDebugSections(_debugConfig);
                 UpdateDebugVisuals();
             }
 
@@ -1834,33 +1654,11 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             {
                 var key = kvp.Key;
                 var table = kvp.Value;
-                var shouldShow = key switch
-                {
-                    "MainLayout" => _debugConfig.ShowMainLayout,
-                    "InventoryTable" => _debugConfig.ShowInventoryTable,
-                    "ProcessingQueue" => _debugConfig.ShowProcessingQueue,
-                    "SelectedMaterial" => _debugConfig.ShowSelectedMaterial,
-                    "CenterPanel" => _debugConfig.ShowCenterPanel,
-                    "OutputPanel" => _debugConfig.ShowOutputPanel,
-                    "ResourceBar" => _debugConfig.ShowResourceBar,
-                    _ => true
-                };
-
+                var shouldShow = ProcessingScenePolicy.ShouldShowDebugTable(key, _debugConfig);
                 if (table != null)
                 {
-                    // Get the original color based on key
-                    var color = key switch
-                    {
-                        "MainLayout" => new Color(255, 0, 0, shouldShow ? 30 : 0),
-                        "InventoryTable" => new Color(0, 255, 0, shouldShow ? 50 : 0),
-                        "ProcessingQueue" => new Color(0, 255, 0, shouldShow ? 50 : 0),
-                        "SelectedMaterial" => new Color(30, 30, 30, shouldShow ? 100 : 0),
-                        "CenterPanel" => new Color(0, 255, 0, shouldShow ? 30 : 0),
-                        "OutputPanel" => new Color(148, 0, 211, shouldShow ? 30 : 0),
-                        "ResourceBar" => new Color(255, 255, 0, shouldShow ? 30 : 0),
-                        _ => new Color(255, 255, 255, 0)
-                    };
-                    
+                    var tint = ProcessingScenePolicy.ResolveDebugTableTint(key, shouldShow);
+                    _ = new Color(tint.R, tint.G, tint.B, tint.A);
                     //table.SetBackground(new PrimitiveDrawable(color));
                 }
             }
@@ -1872,8 +1670,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
         {
             if (_debugOverlayLabel != null)
             {
-                var activeText = $"DEBUG: {_debugConfig.GetActiveModesString()}";
-                _debugOverlayLabel.SetText(activeText);
+                _debugOverlayLabel.SetText(ProcessingScenePolicy.FormatDebugOverlay(_debugConfig));
             }
         }
 
@@ -1882,68 +1679,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay.CraftingW
             if (table != null)
             {
                 _debugTables[name] = table;
-            }
-        }
-
-        // Helper record for grouping materials by property values
-        private record MaterialStackKey(
-            DefinitionId MaterialId,
-            MaterialState State,
-            double Purity,
-            int ProcessedTier,
-            ProcessingTag Tags,
-            double? WarpedSeverity,
-            double Yield)
-        {
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    var hash = 17;
-                    hash = hash * 31 + MaterialId.GetHashCode();
-                    hash = hash * 31 + State.GetHashCode();
-                    // Round purity to 4 decimal places for hashing to handle floating point precision
-                    hash = hash * 31 + Math.Round(Purity, 4).GetHashCode();
-                    hash = hash * 31 + ProcessedTier.GetHashCode();
-                    hash = hash * 31 + Tags.GetHashCode();
-                    // Round warped severity to 4 decimal places if it has a value
-                    hash = hash * 31 + (WarpedSeverity.HasValue ? Math.Round(WarpedSeverity.Value, 4).GetHashCode() : 0);
-                    // Round yield to 4 decimal places for hashing
-                    hash = hash * 31 + Math.Round(Yield, 4).GetHashCode();
-                    return hash;
-                }
-            }
-        }
-
-        // Custom equality comparer for MaterialStackKey with floating-point tolerance
-        private class MaterialStackKeyEqualityComparer : IEqualityComparer<MaterialStackKey>
-        {
-            private const double Tolerance = 0.0001; // 0.01% tolerance
-
-            public bool Equals(MaterialStackKey x, MaterialStackKey y)
-            {
-                if (x == null && y == null) return true;
-                if (x == null || y == null) return false;
-
-                return x.MaterialId == y.MaterialId &&
-                       x.State == y.State &&
-                       Math.Abs(x.Purity - y.Purity) < Tolerance &&
-                       x.ProcessedTier == y.ProcessedTier &&
-                       x.Tags == y.Tags &&
-                       EqualNullableDouble(x.WarpedSeverity, y.WarpedSeverity) &&
-                       Math.Abs(x.Yield - y.Yield) < Tolerance;
-            }
-
-            public int GetHashCode(MaterialStackKey obj)
-            {
-                return obj.GetHashCode();
-            }
-
-            private static bool EqualNullableDouble(double? a, double? b)
-            {
-                if (a == null && b == null) return true;
-                if (a == null || b == null) return false;
-                return Math.Abs(a.Value - b.Value) < Tolerance;
             }
         }
     }

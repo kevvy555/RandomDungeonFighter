@@ -89,6 +89,8 @@ public sealed class GameSaveService
         {
             try
             {
+                GameSessionStore.PreSaveCapture?.Invoke(session);
+
                 if (_saveSessionBundle != null)
                 {
                     var sessionDoc = SaveGameSerializer.ToSessionDocument(session);

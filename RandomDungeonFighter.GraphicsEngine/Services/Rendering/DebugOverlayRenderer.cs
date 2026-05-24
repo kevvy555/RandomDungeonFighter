@@ -93,7 +93,9 @@ internal sealed class DebugOverlayRenderer
 
         // Monsters and corpses — same depth/dungeon filter as DungeonTileRenderer.DrawMonsters
         if (_monsterService is not null
-            && TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex))
+            && DebugOverlayDrawPolicy.TryResolveMonsterRenderDepth(
+                digState, _sessionController.IsUndergroundMode, (float)_sessionController.ZSlice, segSize,
+                out var depthLevel, out var renderDungeonIndex))
         {
             foreach (var corpse in _monsterService.DeadMonsters)
             {
@@ -210,7 +212,9 @@ internal sealed class DebugOverlayRenderer
 
         // ── Monster weapon OBBs (orange) ─────────────────────────────────
         if (_monsterService is null) return;
-        if (!TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex))
+        if (!DebugOverlayDrawPolicy.TryResolveMonsterRenderDepth(
+                digState, _sessionController.IsUndergroundMode, (float)_sessionController.ZSlice, segSize,
+                out var depthLevel, out var renderDungeonIndex))
             return;
 
         var monsterWeaponObbColor = new Color(255, 160, 0, 180);
@@ -334,7 +338,9 @@ internal sealed class DebugOverlayRenderer
         var maxCollisionDiagMonsters = maxTextMonsters;
 
         var dungeonLabel = "—";
-        var haveDepthDungeon = TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var depthLevel, out var renderDungeonIndex);
+        var haveDepthDungeon = DebugOverlayDrawPolicy.TryResolveMonsterRenderDepth(
+            digState, _sessionController.IsUndergroundMode, (float)_sessionController.ZSlice, segSize,
+            out var depthLevel, out var renderDungeonIndex);
         if (haveDepthDungeon)
             dungeonLabel = $"{renderDungeonIndex}";
 
@@ -487,7 +493,9 @@ internal sealed class DebugOverlayRenderer
             return;
 
         if (digState?.DungeonLayout is not null
-            && TryGetMonsterRenderDepthAndDungeon(digState, segSize, out var renderDepth, out var renderDungeonIndex))
+            && DebugOverlayDrawPolicy.TryResolveMonsterRenderDepth(
+                digState, _sessionController.IsUndergroundMode, (float)_sessionController.ZSlice, segSize,
+                out var renderDepth, out var renderDungeonIndex))
         {
             if (snapshot.DepthLevel != renderDepth)
                 return;
@@ -565,59 +573,14 @@ internal sealed class DebugOverlayRenderer
         SpriteBatch sb, Vector2 centerPx, float halfWPx, float halfDPx, float bodyAngleRad,
         Color color, float thickness)
     {
-        if (halfWPx < 0.5f || halfDPx < 0.5f) return;
-        var c = MathF.Cos(bodyAngleRad);
-        var s = MathF.Sin(bodyAngleRad);
-        Vector2 Rw(float lx, float ly) => new(
-            centerPx.X + c * lx - s * ly,
-            centerPx.Y + s * lx + c * ly);
-
-        var p0 = Rw(-halfWPx, -halfDPx);
-        var p1 = Rw(halfWPx, -halfDPx);
-        var p2 = Rw(halfWPx, halfDPx);
-        var p3 = Rw(-halfWPx, halfDPx);
-        var minX = System.MathF.Min(System.MathF.Min(p0.X, p1.X), System.MathF.Min(p2.X, p3.X));
-        var maxX = System.MathF.Max(System.MathF.Max(p0.X, p1.X), System.MathF.Max(p2.X, p3.X));
-        var minY = System.MathF.Min(System.MathF.Min(p0.Y, p1.Y), System.MathF.Min(p2.Y, p3.Y));
-        var maxY = System.MathF.Max(System.MathF.Max(p0.Y, p1.Y), System.MathF.Max(p2.Y, p3.Y));
+        if (!DebugOverlayDrawPolicy.HasDrawableObbAxisAlignedBounds(halfWPx, halfDPx)) return;
+        DebugOverlayDrawPolicy.ComputeObbAxisAlignedBounds(
+            centerPx, halfWPx, halfDPx, bodyAngleRad, out var minX, out var maxX, out var minY, out var maxY);
 
         DrawDashedLineHorizontal(sb, minX, maxX, minY, color, thickness);
         DrawDashedLineHorizontal(sb, minX, maxX, maxY, color, thickness);
         DrawDashedLineVertical(sb, minX, minY, maxY, color, thickness);
         DrawDashedLineVertical(sb, maxX, minY, maxY, color, thickness);
-    }
-
-    /// <summary>
-    /// Same depth and dungeon index rules as <see cref="DungeonTileRenderer.DrawMonsters"/>.
-    /// </summary>
-    private bool TryGetMonsterRenderDepthAndDungeon(
-        CelestialBodyState? digState, int segSize,
-        out int depthLevel, out int renderDungeonIndex)
-    {
-        depthLevel = 0;
-        renderDungeonIndex = 0;
-        if (digState?.DungeonLayout is not null)
-        {
-            var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
-            var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
-            if (levelInfo is null)
-            {
-                return false;
-            }
-
-            depthLevel = levelInfo.Value.Index;
-            renderDungeonIndex = levelInfo.Value.DungeonIndex;
-            return true;
-        }
-
-        if (!_sessionController.IsUndergroundMode)
-        {
-            depthLevel = 0;
-            renderDungeonIndex = 0;
-            return true;
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -628,25 +591,13 @@ internal sealed class DebugOverlayRenderer
         SpriteBatch sb, Vector2 centerPx, float halfWPx, float halfDPx, float bodyAngleRad,
         Color color, float thickness)
     {
-        if (halfWPx < 0.5f || halfDPx < 0.5f) return;
-        var minHalf = MathF.Min(halfWPx, halfDPx);
-        var maxR = minHalf * 0.45f;
-        var r = minHalf * 0.1f;
-        // Fillet radius: prefer at least 1px on large OBBs, but never clamp with min > max
-        // (narrow weapon hitboxes in px can make maxR < 1).
-        var lo = maxR < 1f ? 0f : 1f;
-        r = MathHelper.Clamp(r, lo, maxR);
-        var c = MathF.Cos(bodyAngleRad);
-        var s = MathF.Sin(bodyAngleRad);
-
-        // Local offset (torso +X, +Y in layout space) to screen, matching ObbCollision2D basis.
-        Vector2 Rw(float lx, float ly) => new(
-            centerPx.X + c * lx - s * ly,
-            centerPx.Y + s * lx + c * ly);
+        if (!DebugOverlayDrawPolicy.HasDrawableTorsoOutline(halfWPx, halfDPx)) return;
+        var r = DebugOverlayDrawPolicy.ComputeTorsoOutlineFilletRadius(halfWPx, halfDPx);
 
         void Line(Vector2 a, Vector2 b) => SpriteBatchExt.DrawLine(sb, a, b, color, thickness);
+        Vector2 Rw(float lx, float ly) =>
+            DebugOverlayDrawPolicy.ComputeRotatedLocalOffset(centerPx, bodyAngleRad, lx, ly);
 
-        // Straights (between arc tangents)
         Line(Rw(-halfWPx + r, -halfDPx), Rw(halfWPx - r, -halfDPx));
         Line(Rw(-halfWPx + r, halfDPx), Rw(halfWPx - r, halfDPx));
         Line(Rw(-halfWPx, -halfDPx + r), Rw(-halfWPx, halfDPx - r));
@@ -670,7 +621,6 @@ internal sealed class DebugOverlayRenderer
             }
         }
 
-        // Quarter arcs in local space around each corner, then Rw()
         Arc(new Vector2(-halfWPx + r, -halfDPx + r), MathF.PI, MathF.PI * 1.5f, 4);
         Arc(new Vector2(halfWPx - r, -halfDPx + r), MathF.PI * 1.5f, MathF.PI * 2f, 4);
         Arc(new Vector2(halfWPx - r, halfDPx - r), 0f, MathF.PI * 0.5f, 4);

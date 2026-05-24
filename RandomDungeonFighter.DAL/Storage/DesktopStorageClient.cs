@@ -355,6 +355,30 @@ public sealed class DesktopStorageClient
     }
 
     /// <summary>
+    /// Returns true when both split save files exist on disk (manifest may be missing or invalid).
+    /// </summary>
+    public bool SplitSaveFilesExist()
+        => File.Exists(SessionSaveFilePath) && File.Exists(WorldSaveFilePath);
+
+    /// <summary>
+    /// Loads session and world documents when both files exist, without requiring a valid manifest.
+    /// Used when the manifest is corrupt but the split pair may still be loadable.
+    /// </summary>
+    public async Task<(SessionSaveDocument Session, WorldSaveDocument World)?> TryLoadSplitSavePairAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (!SplitSaveFilesExist())
+            return null;
+
+        var sessionDoc = await LoadSessionSaveAsync(cancellationToken);
+        var worldDoc = await LoadWorldSaveAsync(cancellationToken);
+        if (sessionDoc is null || worldDoc is null)
+            return null;
+
+        return (sessionDoc, worldDoc);
+    }
+
+    /// <summary>
     /// Writes session and world documents as one published generation (manifest written last).
     /// </summary>
     public async Task SaveSessionBundleAsync(
@@ -402,6 +426,7 @@ public sealed class DesktopStorageClient
             };
 
             await WriteAtomicAsync(SaveBundleManifestFilePath, manifest, cancellationToken);
+            ArchiveLegacySaveGameIfPresent();
             System.Diagnostics.Debug.WriteLine($"Save bundle published generation {manifest.GenerationId}");
         }
         catch (Exception ex)
@@ -412,6 +437,23 @@ public sealed class DesktopStorageClient
         finally
         {
             _saveBundleGate.Release();
+        }
+    }
+
+    private void ArchiveLegacySaveGameIfPresent()
+    {
+        if (!File.Exists(SaveGameFilePath))
+            return;
+
+        var archivePath = SaveGameFilePath + ".legacy";
+        try
+        {
+            File.Move(SaveGameFilePath, archivePath, overwrite: true);
+            System.Diagnostics.Debug.WriteLine($"Archived legacy save to {archivePath}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not archive legacy savegame.json: {ex.Message}");
         }
     }
 

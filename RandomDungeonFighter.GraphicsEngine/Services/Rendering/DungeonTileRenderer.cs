@@ -823,26 +823,8 @@ internal sealed class DungeonTileRenderer
         if ((sidesMask & 8) != 0) sb.Draw(_px, new Rectangle(r.X,         r.Y,          t,       r.Height), c);
     }
 
-    public static int JunctionConnectedSides(VoxelTileType tileType, byte incomingDir)
-    {
-        if (incomingDir > 3) return 0;
-        var inc = 1 << incomingDir;
-        var fwd = 1 << ((incomingDir + 2) % 4);
-        var rgt = 1 << ((incomingDir + 1) % 4);
-        var lft = 1 << ((incomingDir + 3) % 4);
-        return tileType switch
-        {
-            VoxelTileType.JunctionCross      => inc | fwd | rgt | lft,
-            VoxelTileType.JunctionT          => inc | rgt | lft,
-            VoxelTileType.JunctionRight      => inc | rgt,
-            VoxelTileType.JunctionLeft       => inc | lft,
-            VoxelTileType.JunctionDeadEnd    => inc,
-            VoxelTileType.JunctionEntrance   => inc | fwd,
-            VoxelTileType.JunctionStairs     => inc,
-            VoxelTileType.JunctionRoomStairs => inc,
-            _ => 0,
-        };
-    }
+    public static int JunctionConnectedSides(VoxelTileType tileType, byte incomingDir) =>
+        DungeonTileDrawPolicy.JunctionConnectedSides(tileType, incomingDir);
 
     public void DrawPlayerSprite(SpriteBatch sb, Vector2 origin)
     {
@@ -853,7 +835,8 @@ internal sealed class DungeonTileRenderer
 
         var targetScale = _getWorld().LastCollisionScaleMultiplier;
         var lerpSpeed = 4f * Time.DeltaTime;
-        _smoothCorpseScale += (targetScale - _smoothCorpseScale) * System.Math.Clamp(lerpSpeed, 0f, 1f);
+        _smoothCorpseScale = DungeonTileDrawPolicy.AdvanceSmoothCorpseScale(
+            _smoothCorpseScale, targetScale, Time.DeltaTime, lerpSpeed);
 
         var walkBob = _limbRenderer?.WalkBobScale ?? 1f;
         var bodySize = CreatureSpriteSizing.PlayerLimbBodyPixelSize(
@@ -1166,34 +1149,39 @@ internal sealed class DungeonTileRenderer
         var seg = _getWorld().Player.Position.Segment;
         var segSize = _sessionController.Session.Config.SegmentSizeTiles;
 
-        // Resolve depth level + dungeon index for filtering.
-        // Arena mode has no dig state or dungeon layout — treat as depth 0, dungeon 0.
-        int depthLevel;
-        int renderDungeonIndex;
         var digState = _sessionController.CurrentDigState;
+        int? levelIndex = null;
+        int? dungeonIndex = null;
         if (digState?.DungeonLayout is not null)
         {
             var playerAbsZ = (long)System.Math.Round(_sessionController.ZSlice * segSize);
             var levelInfo = digState.DungeonLayout.ResolveLevelInfo(playerAbsZ);
             if (levelInfo is null) return;
-            depthLevel = levelInfo.Value.Index;
-            renderDungeonIndex = levelInfo.Value.DungeonIndex;
+            levelIndex = levelInfo.Value.Index;
+            dungeonIndex = levelInfo.Value.DungeonIndex;
         }
-        else if (!_sessionController.IsUndergroundMode)
-        {
-            // Arena or flat-room mode — no dungeon hierarchy
-            depthLevel = 0;
-            renderDungeonIndex = 0;
-        }
-        else
-        {
+
+        if (!DungeonTileDrawPolicy.TryResolveMonsterDrawDepth(
+                digState?.DungeonLayout is not null,
+                _sessionController.IsUndergroundMode,
+                levelIndex,
+                dungeonIndex,
+                out var depthFilter))
             return;
-        }
+
+        var depthLevel = depthFilter.DepthLevel;
+        var renderDungeonIndex = depthFilter.DungeonIndex;
 
         foreach (var corpse in _monsterService.DeadMonsters)
         {
             if (!_getShowCorpses()) break;
-            if (corpse.DepthLevel != depthLevel || corpse.DungeonIndex != renderDungeonIndex || !corpse.IsActive)
+            if (!DungeonTileDrawPolicy.ShouldDrawCorpse(
+                    showCorpses: true,
+                    corpse.DepthLevel,
+                    corpse.DungeonIndex,
+                    depthLevel,
+                    renderDungeonIndex,
+                    corpse.IsActive))
                 continue;
 
             var localX = corpse.X - seg.SegX * segSize;
@@ -1245,7 +1233,12 @@ internal sealed class DungeonTileRenderer
 
         foreach (var monster in _monsterService.Monsters)
         {
-            if (monster.State != MonsterState.Alive || monster.DepthLevel != depthLevel || monster.DungeonIndex != renderDungeonIndex)
+            if (!DungeonTileDrawPolicy.ShouldDrawAliveMonster(
+                    monster.State,
+                    monster.DepthLevel,
+                    monster.DungeonIndex,
+                    depthLevel,
+                    renderDungeonIndex))
                 continue;
 
             var localX = monster.X - seg.SegX * segSize;

@@ -60,17 +60,11 @@ internal sealed class DungeonRenderCoordinator
     internal const float CameraSmoothing = 8f;
 
     /// <summary>Top margin in pixels for the weapon / swing HUD overlay (<see cref="DrawSwingModeOverlay"/>).</summary>
-    internal const float SwingHudTopMarginPixels = 20f;
+    internal const float SwingHudTopMarginPixels = DungeonRenderCoordinatorPolicy.SwingHudTopMarginPixels;
 
     /// <summary>X offset so a measured full line draws horizontally centered on the viewport.</summary>
     internal static float ComputeCenteredHudTextX(int viewportWidth, float measuredTextWidth) =>
-        (viewportWidth - measuredTextWidth) * 0.5f;
-
-    private static void DrawFloorChunksAndPlayerInOrder(Action drawFloorChunks, Action drawPlayerPass)
-    {
-        drawFloorChunks();
-        drawPlayerPass();
-    }
+        DungeonRenderCoordinatorPolicy.ComputeCenteredHudTextX(viewportWidth, measuredTextWidth);
 
     // ── Private rendering state ─────────────────────────────────────────────
     private Vector2 _cameraPx;
@@ -238,11 +232,8 @@ internal sealed class DungeonRenderCoordinator
         // Arena mode skips clamping so the room stays centred even when smaller than the viewport.
         if (_sessionController.Spatial is null && !_getIsArenaMode())
         {
-            var maxCam = new Vector2(
-                MathF.Max(0, mapWpx - viewW),
-                MathF.Max(0, mapHpx - viewH));
-            desiredCam.X = Math.Clamp(desiredCam.X, 0f, maxCam.X);
-            desiredCam.Y = Math.Clamp(desiredCam.Y, 0f, maxCam.Y);
+            desiredCam = DungeonRenderCoordinatorPolicy.ClampLegacyCamera(
+                desiredCam, mapWpx, mapHpx, viewW, viewH);
         }
 
         // In surface mode the player position includes a sub-tile fractional offset
@@ -262,8 +253,8 @@ internal sealed class DungeonRenderCoordinator
         }
         else
         {
-            var smoothing = 1f - MathF.Exp(-CameraSmoothing * Time.DeltaTime);
-            _cameraPx = Vector2.Lerp(_cameraPx, desiredCam, smoothing);
+            var smoothing = DungeonRenderCoordinatorPolicy.ComputeCameraSmoothingFactor(CameraSmoothing, Time.DeltaTime);
+            _cameraPx = DungeonRenderCoordinatorPolicy.SmoothCamera(_cameraPx, desiredCam, smoothing);
         }
 
         _wasSurfaceOrSpace = isSurfaceOrSpace;
@@ -272,7 +263,7 @@ internal sealed class DungeonRenderCoordinator
         // truncates consistently for ALL items regardless of fractional world positions.
         // Without this, sub-pixel camera drift from Lerp smoothing causes floor items with
         // fractional tile coords (blood, limbs, parts) to jitter +/-1px independently each frame.
-        _cameraPx = new Vector2(MathF.Round(_cameraPx.X), MathF.Round(_cameraPx.Y));
+        _cameraPx = DungeonRenderCoordinatorPolicy.SnapCameraToPixel(_cameraPx);
 
         var origin = -_cameraPx - _debugCameraOffsetTiles * TileSize;
         LastRenderOrigin = origin;
@@ -506,7 +497,7 @@ internal sealed class DungeonRenderCoordinator
 
         if (_renderState.ShowPlayer)
         {
-            DrawFloorChunksAndPlayerInOrder(
+            DungeonRenderCoordinatorPolicy.DrawFloorChunksAndPlayerInOrder(
                 drawFloorChunks: () =>
                 {
                     if (PickupHandler is null) return;
@@ -719,7 +710,7 @@ internal sealed class DungeonRenderCoordinator
                 }
             }
 
-            DrawFloorChunksAndPlayerInOrder(
+            DungeonRenderCoordinatorPolicy.DrawFloorChunksAndPlayerInOrder(
                 drawFloorChunks: () =>
                 {
                     if (PickupHandler is null) return;
@@ -855,17 +846,17 @@ internal sealed class DungeonRenderCoordinator
         if (_hud.CompletionOverlayTimer <= 0f || Font is null)
             return;
 
-        var alpha = _hud.CompletionOverlayTimer <= DungeonHudController.CompletionFadeStart
-            ? _hud.CompletionOverlayTimer / DungeonHudController.CompletionFadeStart
-            : 1f;
+        var alpha = DungeonHudLayoutPolicy.ComputeCompletionOverlayAlphaFromRemainingTimer(
+            _hud.CompletionOverlayTimer,
+            DungeonHudController.CompletionOverlayDuration,
+            DungeonHudController.CompletionFadeStart);
 
         var text = "Dungeon Completed!";
         var size = Font.MeasureString(text);
         var scale = 3f;
         var vp = Core.GraphicsDevice.Viewport;
-        var pos = new Vector2(
-            (vp.Width - size.X * scale) * 0.5f,
-            (vp.Height - size.Y * scale) * 0.5f);
+        var pos = DungeonHudLayoutPolicy.ComputeScaledTextScreenPosition(
+            vp.Width, vp.Height, size.X, size.Y, scale);
 
         sb.Begin(samplerState: SamplerState.PointClamp);
         sb.DrawString(Font, text, pos + Vector2.One * 2f, Color.Black * alpha * 0.5f,

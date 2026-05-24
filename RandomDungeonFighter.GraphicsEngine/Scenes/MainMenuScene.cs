@@ -20,7 +20,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
     public class MainMenuScene : BaseScene
     {
         /// <summary>Fixed row height in pixels for each main menu button at design resolution.</summary>
-        internal const float ButtonRowHeightPixels = 50f;
+        internal const float ButtonRowHeightPixels = SceneBootstrapPolicy.MainMenuButtonRowHeightPixels;
 
         private readonly bool _hasSaveGame;
         private readonly Action _continue;
@@ -89,81 +89,78 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             table.Center(); // Center the content
 
             // Add some padding from the top
-            table.Top().PadTop(150);
+            table.Top().PadTop(SceneBootstrapPolicy.MainMenuTableTopPaddingPixels);
 
             var backgroundContainer = new Table();
-            backgroundContainer.Pad(40); // Add padding inside the panel
+            backgroundContainer.Pad(SceneBootstrapPolicy.MainMenuPanelInnerPaddingPixels);
 
             table.Add(backgroundContainer);
             table.Row();
 
-            const float btnPad = 0f;
-            const float rowGap = 2f;
-
-            if (_hasSaveGame)
+            if (SceneBootstrapPolicy.ShouldShowContinueButton(_hasSaveGame))
             {
                 var continueButton = new AtlasTextButton("Continue", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-                continueButton.SetTextPadding(24f, 0f);
+                continueButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
                 continueButton.OnClicked += _ => _continue();
-                backgroundContainer.Add(continueButton).Center().Pad(btnPad).Fill(false);
-                backgroundContainer.Row().SetPadTop(rowGap);
+                backgroundContainer.Add(continueButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+                backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
             }
 
             var singlePlayerButton = new AtlasTextButton("New Single Player Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            singlePlayerButton.SetTextPadding(24f, 0f);
+            singlePlayerButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             singlePlayerButton.OnClicked += _ => _startSinglePlayer();
-            backgroundContainer.Add(singlePlayerButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(singlePlayerButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
             var multiplayerButton = new AtlasTextButton("New Multiplayer Game", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            multiplayerButton.SetTextPadding(24f, 0f);
+            multiplayerButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             multiplayerButton.OnClicked += _ => _startMultiplayer();
-            backgroundContainer.Add(multiplayerButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(multiplayerButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
             var characterButton = new AtlasTextButton("Create/Select Character", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            characterButton.SetTextPadding(24f, 0f);
+            characterButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             characterButton.OnClicked += _ => _createSelectCharacter();
-            backgroundContainer.Add(characterButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(characterButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
             var settingsButton = new AtlasTextButton("Settings", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            settingsButton.SetTextPadding(24f, 0f);
+            settingsButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             settingsButton.OnClicked += _ => _openSettings();
-            backgroundContainer.Add(settingsButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(settingsButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
             var controlTestingButton = new AtlasTextButton("Control Testing", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            controlTestingButton.SetTextPadding(24f, 0f);
+            controlTestingButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             controlTestingButton.OnClicked += _ => _openControlTesting();
-            backgroundContainer.Add(controlTestingButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(controlTestingButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
             var graphicsTesterButton = new AtlasTextButton("Graphics tester", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            graphicsTesterButton.SetTextPadding(24f, 0f);
+            graphicsTesterButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             graphicsTesterButton.OnClicked += _ => _openGraphicsTester();
-            backgroundContainer.Add(graphicsTesterButton).Center().Pad(btnPad).Fill(false);
-            backgroundContainer.Row().SetPadTop(rowGap);
+            backgroundContainer.Add(graphicsTesterButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+            backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
 
-            if (_openArena is not null)
+            if (SceneBootstrapPolicy.ShouldShowArenaButton(_openArena is not null))
             {
                 var arenaButton = new AtlasTextButton("Arena", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-                arenaButton.SetTextPadding(24f, 0f);
+                arenaButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
                 arenaButton.OnClicked += _ => _openArena();
-                backgroundContainer.Add(arenaButton).Center().Pad(btnPad).Fill(false);
-                backgroundContainer.Row().SetPadTop(rowGap);
+                backgroundContainer.Add(arenaButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
+                backgroundContainer.Row().SetPadTop(SceneBootstrapPolicy.MainMenuButtonRowGapPixels);
             }
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Vector2(3f, 3f), enableChecked: false);
-            quitButton.SetTextPadding(24f, 0f);
+            quitButton.SetTextPadding(SceneBootstrapPolicy.MainMenuButtonTextPaddingHorizontalPixels, 0f);
             quitButton.OnClicked += _ => _quit();
-            backgroundContainer.Add(quitButton).Center().Pad(btnPad).Fill(false);
+            backgroundContainer.Add(quitButton).Center().Pad(SceneBootstrapPolicy.MainMenuButtonCellPadPixels).Fill(false);
 
             // Set button widths and row height to be consistent
             var cells = backgroundContainer.GetCells();
             for (var i = 0; i < cells.Count; i++)
             {
-                cells[i].SetMinWidth(600);
+                cells[i].SetMinWidth(SceneBootstrapPolicy.MainMenuButtonMinWidthPixels);
                 cells[i].SetMinHeight(ButtonRowHeightPixels);
                 cells[i].SetMaxHeight(ButtonRowHeightPixels);
             }

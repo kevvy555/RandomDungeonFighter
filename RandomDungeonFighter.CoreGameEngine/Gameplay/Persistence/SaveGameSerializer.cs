@@ -241,7 +241,10 @@ public static class SaveGameSerializer
             session.SphereDigStates[id] = state;
 
         if (doc.ControllerState is { } controllerDto)
+        {
             session.LastControllerSnapshot = FromControllerStateDto(controllerDto);
+            session.ResumedFromSave = true;
+        }
 
         RestoreDungeonScenarios(session, doc.DungeonScenarios);
 
@@ -465,6 +468,9 @@ public static class SaveGameSerializer
             ResourceChunks = state.ResourceChunks.Select(SerializeResourceChunk).ToList(),
             PlacedObjects = state.PlacedObjects.Select(PlacedObjectMapper.Serialize).ToList(),
             PartialVoxelDamage = SerializePartialVoxelDamage(state),
+            DungeonLayout = state.DungeonLayout is not null
+                ? SerializeDungeonLayout(state.DungeonLayout)
+                : null,
         };
     }
 
@@ -548,7 +554,151 @@ public static class SaveGameSerializer
 
         RestorePartialVoxelDamage(state, dto.PartialVoxelDamage);
 
+        if (definitionStore is not null && state.ResourceChunks.Count > 0)
+        {
+            var densityResolver = BodyPartDensityResolverFactory.Create(definitionStore);
+            foreach (var chunk in state.ResourceChunks)
+                chunk.AttachDensityResolver(densityResolver);
+        }
+
+        state.DungeonLayout = DeserializeDungeonLayout(dto.DungeonLayout);
+        if (DungeonLayoutRebuilder.NeedsMinimalLayoutRebuild(state))
+            state.DungeonLayout = DungeonLayoutRebuilder.BuildMinimal(state);
+
         return state;
+    }
+
+    private static SphereDungeonLayoutDto SerializeDungeonLayout(SphereDungeonLayout layout)
+    {
+        return new SphereDungeonLayoutDto
+        {
+            TotalVoxelsDug = layout.TotalVoxelsDug,
+            Levels = layout.Levels.Select(l => new DungeonLayoutLevelDto
+            {
+                Index = l.Index,
+                AbsZ = l.AbsZ,
+                WorldZ = l.WorldZ,
+                CrossSectionRadiusTiles = l.CrossSectionRadiusTiles,
+                DungeonIndex = l.DungeonIndex,
+            }).ToList(),
+            Rooms = layout.Rooms.Select(r => new DungeonLayoutRoomDto
+            {
+                Id = r.Id,
+                LevelIndex = r.LevelIndex,
+                CenterAbsX = r.CenterAbsX,
+                CenterAbsY = r.CenterAbsY,
+                RadiusTiles = r.RadiusTiles,
+                Shape = (int)r.Shape,
+                DungeonIndex = r.DungeonIndex,
+            }).ToList(),
+            Corridors = layout.Corridors.Select(c => new DungeonLayoutCorridorDto
+            {
+                LevelIndex = c.LevelIndex,
+                StartAbsX = c.StartAbsX,
+                StartAbsY = c.StartAbsY,
+                Length = c.Length,
+                Width = c.Width,
+                Direction = (int)c.Direction,
+                DungeonIndex = c.DungeonIndex,
+            }).ToList(),
+            Junctions = layout.Junctions.Select(j => new DungeonLayoutJunctionDto
+            {
+                LevelIndex = j.LevelIndex,
+                CenterAbsX = j.CenterAbsX,
+                CenterAbsY = j.CenterAbsY,
+                Size = j.Size,
+                Type = (int)j.Type,
+                DungeonIndex = j.DungeonIndex,
+            }).ToList(),
+            Doors = layout.Doors.Select(d => new DungeonLayoutDoorDto
+            {
+                LevelIndex = d.LevelIndex,
+                AbsX = d.AbsX,
+                AbsY = d.AbsY,
+                Width = d.Width,
+                FaceDirection = (int)d.FaceDirection,
+                DungeonIndex = d.DungeonIndex,
+            }).ToList(),
+            SurfaceEntries = layout.SurfaceEntries.Select(e => new DungeonLayoutEntryDto
+            {
+                AbsX = e.AbsX,
+                AbsY = e.AbsY,
+                AbsZ = e.AbsZ,
+                DungeonIndex = e.DungeonIndex,
+            }).ToList(),
+            Dungeons = layout.Dungeons.Select(d => new DungeonLayoutDungeonSummaryDto
+            {
+                Index = d.Index,
+                LevelCount = d.LevelCount,
+                RoomCount = d.RoomCount,
+            }).ToList(),
+            AllocatedSegments = layout.AllocatedSegments.Select(s => new SegmentAddressDto
+            {
+                SegX = s.SegX,
+                SegY = s.SegY,
+                SegZ = s.SegZ,
+            }).ToList(),
+        };
+    }
+
+    private static SphereDungeonLayout? DeserializeDungeonLayout(SphereDungeonLayoutDto? dto)
+    {
+        if (dto is null)
+            return null;
+
+        var layout = new SphereDungeonLayout { TotalVoxelsDug = dto.TotalVoxelsDug };
+
+        foreach (var l in dto.Levels)
+        {
+            layout.Levels.Add(new SphereDungeonLayout.LevelInfo(
+                l.Index, l.AbsZ, l.WorldZ, l.CrossSectionRadiusTiles, l.DungeonIndex));
+        }
+
+        foreach (var r in dto.Rooms)
+        {
+            layout.Rooms.Add(new SphereDungeonLayout.RoomInfo(
+                r.Id, r.LevelIndex, r.CenterAbsX, r.CenterAbsY, r.RadiusTiles,
+                (SphereDungeonLayout.RoomShape)r.Shape, r.DungeonIndex));
+        }
+
+        foreach (var c in dto.Corridors)
+        {
+            layout.Corridors.Add(new SphereDungeonLayout.CorridorInfo(
+                c.LevelIndex, c.StartAbsX, c.StartAbsY, c.Length, c.Width,
+                (CardinalDirection)c.Direction, c.DungeonIndex));
+        }
+
+        foreach (var j in dto.Junctions)
+        {
+            layout.Junctions.Add(new SphereDungeonLayout.JunctionInfo(
+                j.LevelIndex, j.CenterAbsX, j.CenterAbsY, j.Size,
+                (JunctionType)j.Type, j.DungeonIndex));
+        }
+
+        foreach (var d in dto.Doors)
+        {
+            layout.Doors.Add(new SphereDungeonLayout.DoorInfo(
+                d.LevelIndex, d.AbsX, d.AbsY, d.Width,
+                (CardinalDirection)d.FaceDirection, d.DungeonIndex));
+        }
+
+        foreach (var e in dto.SurfaceEntries)
+        {
+            layout.SurfaceEntries.Add(new SphereDungeonLayout.EntryInfo(
+                e.AbsX, e.AbsY, e.AbsZ, e.DungeonIndex));
+        }
+
+        foreach (var d in dto.Dungeons)
+        {
+            layout.Dungeons.Add(new SphereDungeonLayout.DungeonInfo(d.Index, d.LevelCount, d.RoomCount));
+        }
+
+        foreach (var s in dto.AllocatedSegments)
+        {
+            layout.AllocatedSegments.Add(new SegmentAddress(s.SegX, s.SegY, s.SegZ));
+        }
+
+        return layout;
     }
 
     // ── Geometry ──
@@ -781,6 +931,7 @@ public static class SaveGameSerializer
             X = m.X,
             Y = m.Y,
             DepthLevel = m.DepthLevel,
+            DungeonIndex = m.DungeonIndex,
             FacingAngle = m.FacingAngle,
             Health = m.Health,
             MaxHealth = m.MaxHealth,
@@ -919,9 +1070,6 @@ public static class SaveGameSerializer
         {
             Id = new EntityId(dto.Id),
             SpeciesId = dto.SpeciesId,
-            Position = dto.Position is { } p
-                ? FromSpatialCoordinateDto(p)
-                : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
             FacingAngle = dto.FacingAngle,
             Health = (float)dto.Health,
             MaxHealth = (float)dto.MaxHealth,
@@ -1098,7 +1246,19 @@ public static class SaveGameSerializer
                 monster.DeathState = deathState;
             }
 
-            return monster;
+        // Dungeon rendering uses world-absolute tile X/Y (see DungeonTileRenderer), not segment-local Position.
+        monster.X = dto.X;
+        monster.Y = dto.Y;
+        monster.DepthLevel = dto.DepthLevel;
+        monster.DungeonIndex = dto.DungeonIndex;
+
+        if (dto.IsDead || monster.DeathState?.IsDead == true)
+        {
+            monster.State = MonsterState.Dead;
+            monster.IsActive = true;
+        }
+
+        return monster;
     }
 
     // Legacy CorpseEntity serialization removed — dead monsters are now serialized
@@ -1120,6 +1280,7 @@ public static class SaveGameSerializer
             MaterialId = rc.MaterialId.Value,
             Purity = rc.Purity,
             Yield = rc.Yield,
+            IsActive = rc.IsActive,
         };
     }
 
@@ -1137,6 +1298,7 @@ public static class SaveGameSerializer
             MaterialId = new DefinitionId(dto.MaterialId),
             Purity = dto.Purity,
             Yield = dto.Yield,
+            IsActive = dto.IsActive,
         };
     }
 

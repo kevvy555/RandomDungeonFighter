@@ -15,15 +15,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         private static readonly Dictionary<string, BitmapFont> FontCache = new(StringComparer.OrdinalIgnoreCase);
         protected readonly List<BitmapFont> Fonts = new();
 
-        private static readonly string[] DefaultFontPaths =
-        {
-            "Content/Fonts/CormorantRegular_22.fnt",
-            "Content/Fonts/CormorantRegular_28.fnt",
-            "Content/Fonts/CormorantBold_36.fnt",
-            "Content/Fonts/CormorantBold_48.fnt",
-            "Content/Fonts/CormorantBold_72.fnt",
-            "Content/Fonts/FancyFont.fnt"
-        };
+        private static readonly string[] DefaultFontPaths = SceneBootstrapPolicy.DefaultMenuFontPaths;
 
         protected void InitializeMenuScene(Color? clearColor = null)
         {
@@ -45,7 +37,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         protected BitmapFont GetDefaultFont(int index)
         {
             BitmapFont font = null;
-            if (index >= 0 && index < Fonts.Count)
+            if (SceneBootstrapPolicy.IsValidMenuFontIndex(index, Fonts.Count))
                 font = Fonts[index];
 
             if (font?.Textures == null || font.Textures.Length == 0 || font.Textures[0].IsDisposed)
@@ -116,9 +108,9 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
         {
             var screenWidth = Screen.Width;
             var screenHeight = Screen.Height;
-            var padding = Math.Clamp(screenWidth * 0.04f, 20f, 80f);
-            var columnPad = Math.Clamp(screenWidth * 0.01f, 6f, 12f);
-            var buttonPad = Math.Clamp(screenHeight * 0.02f, 10f, 20f);
+            var padding = SceneLayoutPolicy.ComputePadding(screenWidth);
+            var columnPad = SceneLayoutPolicy.ComputeColumnPad(screenWidth);
+            var buttonPad = SceneLayoutPolicy.ComputeButtonPad(screenHeight);
 
             if (mainTable != null)
                 mainTable.Pad(padding, padding, padding, padding);
@@ -130,9 +122,7 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes
             }
 
             var columnCount = columnCells?.Length ?? 0;
-            var availableWidth = screenWidth - (padding * 2) - (columnPad * 2 * columnCount);
-            if (availableWidth < 0)
-                availableWidth = 0;
+            var availableWidth = SceneLayoutPolicy.ComputeAvailableWidth(screenWidth, padding, columnPad, columnCount);
 
             return new LayoutMetrics(screenWidth, screenHeight, padding, columnPad, buttonPad, availableWidth);
         }

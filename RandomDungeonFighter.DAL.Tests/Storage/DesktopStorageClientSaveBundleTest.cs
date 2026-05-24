@@ -24,6 +24,8 @@ public sealed class DesktopStorageClientSaveBundleTest
             TotalGameSeconds = 99,
         };
         var worldDoc = new WorldSaveDocument();
+        var legacyPath = Path.Combine(tempDir, "savegame.json");
+        await File.WriteAllTextAsync(legacyPath, "{}");
 
         await client.SaveSessionBundleAsync(sessionDoc, worldDoc);
 
@@ -32,6 +34,29 @@ public sealed class DesktopStorageClientSaveBundleTest
         var loaded = await client.TryLoadValidSplitSaveAsync();
         Assert.That(loaded, Is.Not.Null);
         Assert.That(loaded!.Value.Session.TotalGameSeconds, Is.EqualTo(99).Within(1e-6));
+        Assert.That(File.Exists(legacyPath), Is.False);
+        Assert.That(File.Exists(legacyPath + ".legacy"), Is.True);
+    }
+
+    [Test]
+    public async Task TryLoadSplitSavePairAsync_LoadsWithoutManifest()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "rdf-bundle-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+
+        var client = new DesktopStorageClient(tempDir);
+        var sessionDoc = new SessionSaveDocument
+        {
+            CharacterId = Guid.NewGuid(),
+            SessionConfigJson = "{\"Seed\":1}",
+            TotalGameSeconds = 42,
+        };
+        await client.SaveSessionSaveAsync(sessionDoc);
+        await client.SaveWorldSaveAsync(new WorldSaveDocument());
+
+        var loaded = await client.TryLoadSplitSavePairAsync();
+        Assert.That(loaded, Is.Not.Null);
+        Assert.That(loaded!.Value.Session.TotalGameSeconds, Is.EqualTo(42).Within(1e-6));
     }
 
     [Test]

@@ -10,6 +10,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Body;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
@@ -127,7 +128,20 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         MaterialId = rc.MaterialId.Value,
                         Purity = rc.Purity,
                         Yield = rc.Yield
-                    }).ToList()
+                    }).ToList(),
+                    HeldBodyParts = c.HeldBodyParts.Select(h => new HeldBodyPartDto
+                    {
+                        ObjectId = h.ObjectId.Value.ToString("D"),
+                        DisplayName = h.DisplayName,
+                        PartType = (int)h.PartType,
+                        SpeciesId = h.SpeciesId,
+                        PrimaryMaterialId = h.PrimaryMaterialId.Value,
+                        SurfaceHardness = h.SurfaceHardness,
+                        PickupMassKg = h.PickupMassKg,
+                        Width = h.Width,
+                        Height = h.Height,
+                        Depth = h.Depth,
+                    }).ToList(),
                 },
                 HandSlots = c.BodyParts
                     .Where(bp => bp.PartType == BodyPartType.Hand)
@@ -334,6 +348,36 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     chunk.Depth = (float)rc.Depth;
                     character.AddResourceChunk(chunk);
                 }
+            }
+
+            if (dto.Inventory?.HeldBodyParts is { Count: > 0 })
+            {
+                foreach (var h in dto.Inventory.HeldBodyParts)
+                {
+                    if (!Guid.TryParse(h.ObjectId, out var partId))
+                        partId = Guid.NewGuid();
+
+                    character.AddHeldBodyPart(new HeldBodyPart
+                    {
+                        ObjectId = new EntityId(partId),
+                        DisplayName = h.DisplayName ?? string.Empty,
+                        PartType = (BodyPartType)h.PartType,
+                        SpeciesId = h.SpeciesId ?? string.Empty,
+                        PrimaryMaterialId = new DefinitionId(
+                            string.IsNullOrWhiteSpace(h.PrimaryMaterialId) ? "mat_flesh" : h.PrimaryMaterialId),
+                        SurfaceHardness = h.SurfaceHardness,
+                        PickupMassKg = h.PickupMassKg,
+                        Width = h.Width,
+                        Height = h.Height,
+                        Depth = h.Depth,
+                    });
+                }
+            }
+
+            if (definitionStore is not null)
+            {
+                var densityResolver = BodyPartDensityResolverFactory.Create(definitionStore);
+                character.AttachResourceChunkDensityResolvers(densityResolver);
             }
 
             // Restore held items from HandSlots (body-part model)

@@ -330,8 +330,7 @@ public sealed class DungeonGenerationScene : BaseScene
             var wheelDelta = Input.MouseWheelDelta;
             if (wheelDelta != 0)
             {
-                var zoomFactor = wheelDelta > 0 ? 1.15f : 1f / 1.15f;
-                _previewZoom = Math.Clamp(_previewZoom * zoomFactor, 0.25f, 16f);
+                _previewZoom = DungeonGenerationScenePolicy.ApplyPreviewZoom(_previewZoom, wheelDelta);
                 UpdatePreviewImage();
             }
         }
@@ -1046,18 +1045,18 @@ public sealed class DungeonGenerationScene : BaseScene
     private static void UpdateSliderRange(FineSlider slider, Label valueLabel, int min, int max, int currentValue)
     {
         if (slider is null) return;
-        if (min >= max) max = min + 1;
+        (min, max) = DungeonGenerationScenePolicy.NormalizeSliderBounds(min, max);
         slider.SetMinMax(min, max);
         slider.SetValue(currentValue);
-        valueLabel?.SetText(currentValue.ToString());
+        valueLabel?.SetText(DungeonGenerationScenePolicy.FormatSliderValue(currentValue));
     }
 
     private void UpdateJunctionTotal()
     {
         if (_junctionTotalLabel == null) return;
         var total = _controller.JunctionPercentTotal;
-        _junctionTotalLabel.SetText($"Total: {total}%");
-        _junctionTotalLabel.SetColor(total == 100 ? Color.LightGreen : Color.Red);
+        _junctionTotalLabel.SetText(DungeonGenerationScenePolicy.FormatJunctionTotalLabel(total));
+        _junctionTotalLabel.SetColor(DungeonGenerationScenePolicy.ResolveJunctionTotalColor(total));
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1137,7 +1136,7 @@ public sealed class DungeonGenerationScene : BaseScene
     {
         if (_previewData == null) return;
 
-        _previewAbsZ = Math.Clamp(_previewAbsZ + delta, _previewMinZ, _previewMaxZ);
+        _previewAbsZ = DungeonGenerationScenePolicy.ClampPreviewZ(_previewAbsZ + delta, _previewMinZ, _previewMaxZ);
         UpdatePreviewImage();
     }
 
@@ -1173,7 +1172,7 @@ public sealed class DungeonGenerationScene : BaseScene
             else
                 _previewAbsZ = entry.AbsZ;
 
-            _previewAbsZ = Math.Clamp(_previewAbsZ, _previewMinZ, _previewMaxZ);
+            _previewAbsZ = DungeonGenerationScenePolicy.ClampPreviewZ(_previewAbsZ, _previewMinZ, _previewMaxZ);
 
             // Set up entrance highlight
             _entranceHighlightAbsX = entry.AbsX;
@@ -1451,7 +1450,7 @@ public sealed class DungeonGenerationScene : BaseScene
     private void AddPreset()
     {
         var name = _presetNameField?.GetText()?.Trim();
-        if (string.IsNullOrEmpty(name)) return;
+        if (!DungeonGenerationScenePolicy.IsPresetNameValid(name)) return;
 
         ApplyRegionNames();
 

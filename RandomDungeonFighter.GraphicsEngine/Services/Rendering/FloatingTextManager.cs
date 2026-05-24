@@ -38,7 +38,6 @@ internal sealed class FloatingTextManager
     public void Update()
     {
         var dt = Time.DeltaTime;
-        const float driftSpeed = 40f;
 
         for (var i = _entries.Count - 1; i >= 0; i--)
         {
@@ -50,8 +49,8 @@ internal sealed class FloatingTextManager
                 continue;
             }
 
-            var driftX = ft.DriftLeft ? -driftSpeed * dt : driftSpeed * dt;
-            ft.Position += new Vector2(driftX, -20f * dt);
+            var driftX = FloatingTextPolicy.ComputeHorizontalDrift(dt, ft.DriftLeft);
+            ft.Position += new Vector2(driftX, FloatingTextPolicy.ComputeVerticalRise(dt));
             _entries[i] = ft;
         }
     }
@@ -69,7 +68,7 @@ internal sealed class FloatingTextManager
         sb.Begin(samplerState: SamplerState.PointClamp);
         foreach (var ft in _entries)
         {
-            var alpha = ft.Lifetime < 0.3f ? ft.Lifetime / 0.3f : 1f;
+            var alpha = FloatingTextPolicy.ComputeFadeAlpha(ft.Lifetime);
             var color = Color.Yellow * alpha;
             var shadowColor = Color.Black * (alpha * 0.7f);
 

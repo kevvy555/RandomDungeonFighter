@@ -59,33 +59,33 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay
             // Title
             var skin = CustomSkinHelper.CreateGameSkin(Content);
             var title = new FancyLabel("GAME PAUSED", skin);
-            title.SetFontColor(new Color(255, 215, 0));
-            table.Add(title).Center().SetExpandX().SetPadBottom(40);
+            title.SetFontColor(SaveGameScenePolicy.TitleColor);
+            table.Add(title).Center().SetExpandX().SetPadBottom(SaveGameScenePolicy.TitlePadBottomPixels);
             table.Row();
 
             // Buttons
-            const float btnPad = 7.5f;
-            const float btnWidth = 300f;
+            var btnPad = SaveGameScenePolicy.ButtonPadPixels;
+            var btnWidth = SaveGameScenePolicy.ButtonMinWidthPixels;
 
             var saveButton = new AtlasTextButton("Save Game", buttonStyle, Color.Black, new Microsoft.Xna.Framework.Vector2(3f, 3f), enableChecked: false);
             saveButton.OnClicked += _ => OnSaveClicked();
             table.Add(saveButton).Center().Pad(btnPad).SetMinWidth(btnWidth);
-            table.Row().SetPadTop(15);
+            table.Row().SetPadTop(SaveGameScenePolicy.RowPadTopPixels);
 
             var backButton = new AtlasTextButton("Back to Game", buttonStyle, Color.Black, new Microsoft.Xna.Framework.Vector2(3f, 3f), enableChecked: false);
             backButton.OnClicked += _ => _onBack();
             table.Add(backButton).Center().Pad(btnPad).SetMinWidth(btnWidth);
-            table.Row().SetPadTop(15);
+            table.Row().SetPadTop(SaveGameScenePolicy.RowPadTopPixels);
 
             var quitButton = new AtlasTextButton("Quit", buttonStyle, Color.Black, new Microsoft.Xna.Framework.Vector2(3f, 3f), enableChecked: false);
             quitButton.OnClicked += _ => _onQuitToLobby();
             table.Add(quitButton).Center().Pad(btnPad).SetMinWidth(btnWidth);
 
             // Notification label (hidden initially)
-            table.Row().SetPadTop(30);
-            _notificationLabel = new Label("Game Saved!");
-            _notificationLabel.SetFontColor(new Color(50, 205, 50));
-            _notificationLabel.SetFontScale(3f);
+            table.Row().SetPadTop(SaveGameScenePolicy.NotificationRowPadTopPixels);
+            _notificationLabel = new Label(SaveGameScenePolicy.FormatSaveNotificationText(true));
+            _notificationLabel.SetFontColor(SaveGameScenePolicy.SuccessColor);
+            _notificationLabel.SetFontScale(SaveGameScenePolicy.NotificationFontScale);
             _notificationLabel.SetVisible(false);
             table.Add(_notificationLabel).Center();
         }
@@ -96,14 +96,14 @@ namespace RandomDungeonFighter.GraphicsEngine.Scenes.MainMenu.Gameplay
             {
                 var success = await _onSave();
                 _notificationLabel.SetVisible(true);
-                _notificationLabel.SetText(success ? "Game Saved!" : "Save Failed!");
-                _notificationLabel.SetFontColor(success ? new Color(50, 205, 50) : new Color(255, 80, 80));
+                _notificationLabel.SetText(SaveGameScenePolicy.FormatSaveNotificationText(success));
+                _notificationLabel.SetFontColor(SaveGameScenePolicy.ResolveSaveNotificationColor(success));
             }
             catch (Exception ex)
             {
                 _notificationLabel.SetVisible(true);
-                _notificationLabel.SetText("Save Failed!");
-                _notificationLabel.SetFontColor(new Color(255, 80, 80));
+                _notificationLabel.SetText(SaveGameScenePolicy.FormatSaveNotificationText(false));
+                _notificationLabel.SetFontColor(SaveGameScenePolicy.FailureColor);
                 System.Diagnostics.Debug.WriteLine($"Save error: {ex.Message}");
             }
         }

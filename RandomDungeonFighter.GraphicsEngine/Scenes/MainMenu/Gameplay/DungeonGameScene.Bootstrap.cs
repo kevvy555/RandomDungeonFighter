@@ -8,6 +8,7 @@ using RandomDungeonFighter.CoreGameEngine.Debugging;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Layout;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Objectives;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Session;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -289,6 +290,8 @@ public sealed partial class DungeonGameScene
 
     public override void Unload()
     {
+        FlushWorldRuntimeToDigState();
+        GameSessionStore.ClearPreSaveCapture();
         UnsubscribeSpatialEvents();
         if (_combatPipeline is not null)
             _combatPipeline.CombatService.CombatResolved -= _combatController.OnCombatResolved;

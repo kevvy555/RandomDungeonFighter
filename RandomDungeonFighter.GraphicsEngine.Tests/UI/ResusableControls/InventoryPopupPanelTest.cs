@@ -79,13 +79,11 @@ public sealed class InventoryPopupPanelTest
         var sections = InventoryPartInspectFormatter.BuildSections(item, stub);
         Assert.That(sections, Has.Count.EqualTo(1));
         var lines = sections[0].Lines.Select(l => l.Label).ToList();
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "Material", "AQ", "MQ", "Durability", "Mass", "Dimensions (m)", "Part category", "Effects",
-                "Instability"
-            },
-            lines);
+        Assert.That(lines, Is.EqualTo(new[]
+        {
+            "Material", "AQ", "MQ", "Durability", "Mass", "Dimensions (m)", "Part category", "Effects",
+            "Instability"
+        }));
 
         Assert.That(sections[0].Lines.First(l => l.Label == "AQ").Value, Is.EqualTo("66"));
         Assert.That(sections[0].Lines.First(l => l.Label == "MQ").Value, Is.EqualTo("55"));

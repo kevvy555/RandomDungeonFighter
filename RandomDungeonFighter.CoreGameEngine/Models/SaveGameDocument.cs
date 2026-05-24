@@ -173,6 +173,97 @@ public sealed class CelestialBodyStateDto
     public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = [];
     public List<PlacedObjectDto> PlacedObjects { get; set; } = [];
     public List<PartialVoxelDamageDto> PartialVoxelDamage { get; set; } = [];
+    public SphereDungeonLayoutDto? DungeonLayout { get; set; }
+}
+
+/// <summary>
+/// Persisted dungeon layout metadata for depth/dungeon filtering and spawn logic after load.
+/// </summary>
+public sealed class SphereDungeonLayoutDto
+{
+    public List<DungeonLayoutLevelDto> Levels { get; set; } = [];
+    public List<DungeonLayoutRoomDto> Rooms { get; set; } = [];
+    public List<DungeonLayoutCorridorDto> Corridors { get; set; } = [];
+    public List<DungeonLayoutJunctionDto> Junctions { get; set; } = [];
+    public List<DungeonLayoutDoorDto> Doors { get; set; } = [];
+    public List<DungeonLayoutEntryDto> SurfaceEntries { get; set; } = [];
+    public List<DungeonLayoutDungeonSummaryDto> Dungeons { get; set; } = [];
+    public List<SegmentAddressDto> AllocatedSegments { get; set; } = [];
+    public int TotalVoxelsDug { get; set; }
+}
+
+public sealed class DungeonLayoutLevelDto
+{
+    public int Index { get; set; }
+    public long AbsZ { get; set; }
+    public double WorldZ { get; set; }
+    public double CrossSectionRadiusTiles { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutRoomDto
+{
+    public int Id { get; set; }
+    public int LevelIndex { get; set; }
+    public long CenterAbsX { get; set; }
+    public long CenterAbsY { get; set; }
+    public int RadiusTiles { get; set; }
+    public int Shape { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutCorridorDto
+{
+    public int LevelIndex { get; set; }
+    public long StartAbsX { get; set; }
+    public long StartAbsY { get; set; }
+    public int Length { get; set; }
+    public int Width { get; set; }
+    public int Direction { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutJunctionDto
+{
+    public int LevelIndex { get; set; }
+    public long CenterAbsX { get; set; }
+    public long CenterAbsY { get; set; }
+    public int Size { get; set; }
+    public int Type { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutDoorDto
+{
+    public int LevelIndex { get; set; }
+    public long AbsX { get; set; }
+    public long AbsY { get; set; }
+    public int Width { get; set; }
+    public int FaceDirection { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutEntryDto
+{
+    public long AbsX { get; set; }
+    public long AbsY { get; set; }
+    public long AbsZ { get; set; }
+    public int DungeonIndex { get; set; }
+}
+
+public sealed class DungeonLayoutDungeonSummaryDto
+{
+    public int Index { get; set; }
+    public int LevelCount { get; set; }
+    public int RoomCount { get; set; }
+}
+
+/// <summary>Segment address without local offset (allocated dungeon segments).</summary>
+public sealed class SegmentAddressDto
+{
+    public long SegX { get; set; }
+    public long SegY { get; set; }
+    public long SegZ { get; set; }
 }
 
 /// <summary>
@@ -344,6 +435,8 @@ public sealed class MonsterInstanceDto
     public float X { get; set; }
     public float Y { get; set; }
     public int DepthLevel { get; set; }
+    /// <summary>Dungeon index within the celestial body (multi-dungeon isolation).</summary>
+    public int DungeonIndex { get; set; }
     public float FacingAngle { get; set; }
     public double Health { get; set; }
     public double MaxHealth { get; set; }

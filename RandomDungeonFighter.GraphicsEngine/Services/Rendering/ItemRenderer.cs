@@ -47,7 +47,7 @@ public sealed class ItemRenderer : IDisposable
     /// </summary>
     public RenderTarget2D? BakeAssembly(ItemInstance item, int width, int height)
     {
-        if (item is null || item.Parts.Count == 0)
+        if (ItemRendererPolicy.ShouldSkipItemBake(item, item?.Parts.Count ?? 0))
             return null;
 
         ItemPartLibraryExtents.RehydrateFromDefinitions(item, _definitionStore);
@@ -70,10 +70,8 @@ public sealed class ItemRenderer : IDisposable
     /// </summary>
     public RenderTarget2D? RenderPart(ItemPartComponent part, int width, int height)
     {
-        if (part is null)
-            return null;
-
-        if (!_definitionStore.TryGetPart(part.DefinitionId, out _))
+        var definitionFound = part is not null && _definitionStore.TryGetPart(part.DefinitionId, out _);
+        if (ItemRendererPolicy.ShouldSkipPartBake(part, definitionFound))
             return null;
 
         ItemPartLibraryExtents.TryApplyCanonicalExtents(part, _definitionStore);
@@ -127,7 +125,7 @@ public sealed class ItemRenderer : IDisposable
         else
             gd.SetRenderTarget(null);
 
-        if (partsDrawn == 0)
+        if (ItemRendererPolicy.ShouldDisposeEmptyBake(partsDrawn))
         {
             rt.Dispose();
             return null;

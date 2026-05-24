@@ -996,6 +996,9 @@ public sealed class MonsterService
     /// </summary>
     public bool RestoreFromDigState(CelestialBodyState digState)
     {
+        if (HasRestoredWorldEntitiesFromDigState)
+            return _monsters.Count > 0 || _deadMonsters.Count > 0;
+
         if (digState.Monsters.Count == 0 && digState.DeadMonsters.Count == 0)
             return false;
 
@@ -1008,6 +1011,7 @@ public sealed class MonsterService
         digState.DeadMonsters.Clear();
         digState.DroppedItems.Clear();
 
+        HasRestoredWorldEntitiesFromDigState = true;
         return true;
     }
 
@@ -1148,8 +1152,40 @@ public sealed class MonsterService
         foreach (var c in _deadMonsters)
             digState.DeadMonsters.Add(c);
 
+        PersistCorpseResourceChunksToFloor(digState);
+
         digState.DroppedItems.Clear();
     }
+
+    /// <summary>
+    /// Copies resource chunks still attached to corpses onto the body's floor chunk list so they survive save.
+    /// </summary>
+    private void PersistCorpseResourceChunksToFloor(CelestialBodyState digState)
+    {
+        var existingIds = new HashSet<Guid>();
+        foreach (var chunk in digState.ResourceChunks)
+            existingIds.Add(chunk.Id.Value);
+
+        foreach (var corpse in _deadMonsters)
+        {
+            foreach (var chunk in corpse.ResourceChunks.Values)
+            {
+                if (!existingIds.Add(chunk.Id.Value))
+                    continue;
+
+                chunk.X = corpse.X;
+                chunk.Y = corpse.Y;
+                chunk.Z = corpse.Z;
+                chunk.IsActive = true;
+                digState.ResourceChunks.Add(chunk);
+            }
+        }
+    }
+
+    /// <summary>True after <see cref="RestoreFromDigState"/> has hydrated this service from dig state.</summary>
+    public bool HasRestoredWorldEntitiesFromDigState { get; private set; }
+
+    public void ResetWorldEntityRestoreState() => HasRestoredWorldEntitiesFromDigState = false;
 
     /// <summary>
     /// Builds a weapon-based <see cref="CombatAttackResult"/> for a creature using

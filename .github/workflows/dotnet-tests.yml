@@ -1,0 +1,62 @@
+name: .NET Tests
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Core unit tests
+        run: dotnet test RandomDungeonFighter.CoreGameEngine.Tests --configuration Release
+
+      - name: Core integration tests
+        run: dotnet test RandomDungeonFighter.CoreGameEngine.IntegrationTests --configuration Release
+
+      - name: DAL tests
+        run: dotnet test RandomDungeonFighter.DAL.Tests --configuration Release
+
+      - name: Graphics tests
+        run: dotnet test RandomDungeonFighter.GraphicsEngine.Tests --configuration Release
+
+      - name: Collect coverage (Core unit)
+        run: >
+          dotnet test RandomDungeonFighter.CoreGameEngine.Tests
+          --configuration Release
+          --collect:"XPlat Code Coverage"
+          --results-directory "${{ github.workspace }}/TestResults/coverage-core"
+          --
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: Collect coverage (Graphics unit)
+        run: >
+          dotnet test RandomDungeonFighter.GraphicsEngine.Tests
+          --configuration Release
+          --collect:"XPlat Code Coverage"
+          --results-directory "${{ github.workspace }}/TestResults/coverage-gfx"
+          --
+          DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-opencover
+          path: |
+            TestResults/coverage-core/**/*.opencover.xml
+            TestResults/coverage-gfx/**/*.opencover.xml
+          if-no-files-found: ignore

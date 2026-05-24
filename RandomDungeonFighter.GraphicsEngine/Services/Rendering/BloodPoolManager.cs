@@ -73,7 +73,7 @@ internal sealed class BloodPoolManager
         uint bloodColorPacked,
         float flowDirX, float flowDirY)
     {
-        var maxRadius = (float)Math.Sqrt(Math.Max(bloodLitres, 0.001)) * RadiusPerSqrtLitre;
+        var maxRadius = BloodPoolGeometryPolicy.ComputeMaxRadiusTiles(bloodLitres);
 
         var pool = new BloodPoolEffect
         {
@@ -118,12 +118,13 @@ internal sealed class BloodPoolManager
 
     private static void RecalcPoolGeometry(BloodPoolEffect pool)
     {
-        var sqrtDrained = (float)Math.Sqrt(Math.Max(pool.TotalDrainedLitres, 0.0));
-        pool.CurrentRadiusTiles = Math.Min(sqrtDrained * RadiusPerSqrtLitre, pool.MaxRadiusTiles);
-
-        var volumeT = (float)Math.Clamp(pool.TotalDrainedLitres / FlowVolumeMaxLitres, 0.0, 1.0);
-        var flowRatio = FlowExtensionRatioMin + (FlowExtensionRatioMax - FlowExtensionRatioMin) * volumeT;
-        pool.FlowExtensionTiles = pool.CurrentRadiusTiles * flowRatio;
+        BloodPoolGeometryPolicy.RecalcGeometry(
+            pool.TotalDrainedLitres,
+            pool.MaxRadiusTiles,
+            out var radius,
+            out var flow);
+        pool.CurrentRadiusTiles = radius;
+        pool.FlowExtensionTiles = flow;
     }
 
     private void MergeOverlappingPools()
