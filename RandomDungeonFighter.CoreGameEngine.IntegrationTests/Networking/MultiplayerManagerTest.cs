@@ -39,7 +39,7 @@ public sealed class MultiplayerManagerTest
         await UntilAsync(() => client.RemotePlayerStates.Any(p => p.PlayerId == host.LocalPlayerId));
         Assert.That(client.RemotePlayerStates.Single().Z, Is.EqualTo(.5f));
         client.LeaveGame();
-        await UntilAsync(() => host.Players.Count == 1);
+        await UntilAsync(() => host.Players.Count == 1 && host.RemotePlayerStates.Count == 0);
         Assert.That(host.RemotePlayerStates, Is.Empty);
         host.LeaveGame();
         Assert.That(host.IsHosting, Is.False);

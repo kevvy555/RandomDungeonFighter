@@ -216,7 +216,8 @@ public sealed class PhysicalPlayerMotion
 
     public void ApplyGroundGravity(float seconds)
     {
-        if(Context==PhysicalMovementContext.Space||seconds<=0)return;
+        if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
+        if(Context==PhysicalMovementContext.Space||seconds==0)return;
         var sphere=CurrentSphere!;
         // Connector cells represent climbable stairs/shafts, including the
         // face-connected intermediate cells. Releasing the climb input holds
@@ -235,8 +236,10 @@ public sealed class PhysicalPlayerMotion
             while(remaining>0 && Context==PhysicalMovementContext.Surface)
             {
                 var step=Math.Min(.025f,remaining);
+                var before=Position;
                 Commit(_gravity.Step(_actorClearance,Position,Radius,Radial(Position,sphere),step));
                 UpdateGroundContext();
+                if(Position==before)break;
                 remaining-=step;
             }
             if(Context==PhysicalMovementContext.Underground)_gravity.Reset();
