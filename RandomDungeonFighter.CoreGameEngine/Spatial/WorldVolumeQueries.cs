@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
@@ -13,6 +14,20 @@ public sealed class WorldVolumeQueries
     {
         SegmentSize = segmentSize > 0 ? segmentSize : throw new ArgumentOutOfRangeException(nameof(segmentSize));
         _getVolume = getVolume ?? throw new ArgumentNullException(nameof(getVolume));
+    }
+
+    /// <summary>Resolves a physical entity's existing canonical position without changing it.
+    /// Legacy projection-based entities must be converted by their owning migration story first.</summary>
+    public bool TryGetEntityVoxel(WorldEntity entity, out VoxelAddress voxel)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (!entity.Position.IsValid)
+        {
+            voxel = default;
+            return false;
+        }
+        voxel = VoxelAddress.FromPosition(entity.Position, SegmentSize);
+        return true;
     }
 
     public SegmentTileKind GetKind(VoxelAddress voxel)

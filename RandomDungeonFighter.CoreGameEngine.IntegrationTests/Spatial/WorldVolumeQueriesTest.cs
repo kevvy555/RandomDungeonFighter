@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Spatial;
 
@@ -41,6 +42,19 @@ public sealed class WorldVolumeQueriesTest
         Assert.That(world.IsSolid(voxel), Is.False);
         Assert.That(world.GetTileType(voxel), Is.EqualTo(VoxelTileType.Room));
         Assert.That(world.GetSolidMaterial(voxel), Is.Null);
+    }
+
+    [Test]
+    public void EntityVoxelNormalizesCanonicalPositionAndRejectsUnplacedObjects()
+    {
+        var world = new WorldVolumeQueries(8, a => new UniformSegmentVolume(a, 8, SegmentTileKind.Space));
+        var position = new SpatialCoordinate(3, 2, 1, 8.5f, -0.5f, 3f);
+        var entity = new PlaceholderEntity(EntityId.New(), position);
+        Assert.That(world.TryGetEntityVoxel(entity, out var voxel), Is.True);
+        Assert.That(voxel, Is.EqualTo(new VoxelAddress(new SegmentAddress(4, 1, 1), 0, 7, 3)));
+        Assert.That(entity.Position, Is.EqualTo(position));
+        entity.Position = SpatialCoordinate.None;
+        Assert.That(world.TryGetEntityVoxel(entity, out _), Is.False);
     }
 
     [Test]

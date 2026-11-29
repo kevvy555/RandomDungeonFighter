@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S11 delivered pending validation. S12 lazy celestial volume query committed; provider integration remains in progress. Remaining stories not started. See ImplementationCheckpoints.md.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S11 and S13-S14 delivered pending validation. S12 production spherical provider path implemented; legacy non-spherical conversion remains open. S15 canonical position adapter implemented; continuous movement/snapshot authority remains open. S16 onward not started. See ImplementationCheckpoints.md.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -19,8 +19,8 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 ### 3. Universal 3D spatial architecture
 - [x] #12 S11: Define universal 3D coordinate conventions
 - [ ] #13 S12: Extend segment content into 3D
-- [ ] #14 S13: Implement unified 3D world queries
-- [ ] #15 S14: Implement segment lifecycle and render origin
+- [x] #14 S13: Implement unified 3D world queries
+- [x] #15 S14: Implement segment lifecycle and render origin
 - [ ] #16 S15: Unify space, surface and underground state
 
 ### 4. Universe and celestial bodies
