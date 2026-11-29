@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 620" width="420" height="620">
+<g fill="#34413e" stroke="#63766b" stroke-width="2">
+<path d="M184 48 Q210 23 236 48 L244 79 234 111 227 118 235 145 263 143 298 168 322 345 302 364 274 326 247 220 238 283 250 317 261 350 255 508 270 534 271 551 239 553 224 544 212 343 208 343 196 544 181 553 149 551 150 534 165 508 159 350 170 317 182 283 173 220 146 326 118 364 96 345 122 168 157 143 185 145 193 118 186 111 176 79Z"/>
+</g>
+<g stroke="#20282b" stroke-width="2">
+<path fill="#8ab59a" d="M190 55 Q198 43 208 52 Q220 42 230 55 Q244 69 228 84 Q210 92 192 83 Q180 72 190 55Z"/>
+<path fill="#8ab59a" d="M197 161 Q174 163 170 198 Q167 223 197 217 L205 202 205 171Z"/>
+<path fill="#e5ac68" d="M223 161 Q246 163 250 198 Q253 223 223 217 L215 202 215 171Z"/>
+<path fill="#b67670" d="M210 191 Q193 174 190 195 Q188 211 216 230 Q242 208 237 194 Q229 178 216 191Z"/>
+<path fill="#8ab59a" d="M171 230 Q200 218 228 236 L216 257 178 254Z"/>
+<path fill="#8ab59a" d="M232 234 Q253 233 246 255 Q238 272 221 270 L218 254Z"/>
+<ellipse fill="#8ab59a" cx="182" cy="274" rx="10" ry="18"/><ellipse fill="#8ab59a" cx="238" cy="274" rx="10" ry="18"/>
+</g>
+<g fill="#d8ded7" font-family="sans-serif" font-size="14"><text x="20" y="65">Brain 100%</text><text x="400" y="183" text-anchor="end" fill="#e5ac68">Left lung 72%</text><text x="20" y="205">Heart 100%</text><text x="20" y="252">Liver 100%</text><text x="400" y="275" text-anchor="end">Kidneys</text></g>
+<g fill="none" stroke="#aab2b0"><path d="M100 62 H186"/><path d="M250 180 H315"/><path d="M100 202 H190"/><path d="M100 248 H171"/><path d="M248 275 H328"/></g>
+<text x="210" y="589" fill="#aab2b0" font-family="sans-serif" font-size="13" text-anchor="middle">ILLUSTRATIVE ORGAN CONDITION</text>
+</svg>
