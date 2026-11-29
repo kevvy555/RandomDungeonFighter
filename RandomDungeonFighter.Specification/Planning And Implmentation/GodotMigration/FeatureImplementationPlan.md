@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 24/60 implementation complete pending validation: S01-S11, S13-S22, S26, S28-S29. In progress: S12, S23-S25, S27, S30, S38, S56. The physical spherical path has progressed; legacy non-spherical conversion, full connected traversal, world-object interactions, dynamic entity collision, monster AI and persistence remain open. See ImplementationCheckpoints.md.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 27/60 implementation complete pending validation; 19 in progress; 14 not started. See MidMigrationAudit.md for source-based review, expanded issue contracts, reclassified checkpoints and dependency-driven batches. Manifest is authoritative for implementation status; no tests run.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -87,3 +87,6 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [ ] #61 S60: Prepare solution, test suites and Windows export
 
 After S60: stabilisation gate (ValidationPlan.md). Track fixes as additional linked stories. Do not run tests earlier. A checked implementation box is not test evidence.
+
+## Mid-migration execution order
+Follow the dependency-driven batches in [MidMigrationAudit.md](MidMigrationAudit.md), not a blind sequential numbering gate. Keep one branch, preserve current logic and a single continuous canonical 3D authority. S08, S29 and S47 reopened based on source findings. S53 Forge scope corrected to actual baseline. All remaining issues expanded; no new tickets required. D10 unchanged.

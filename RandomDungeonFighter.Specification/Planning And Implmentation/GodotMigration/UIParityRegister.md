@@ -44,3 +44,6 @@ No native runtime/build/test verification performed.
 | S51 | In progress | Crafting hub and back-navigation; library/nested screens remain open. |
 
 Native visual checks, responsive sizing, accessibility and end-to-end interactions remain unexecuted. No claim of screenshot equivalence or completed crafting.
+
+## Mid-migration review checkpoint
+Mid-migration audit: S47 is IN PROGRESS. Baseline UpdateWeaponConditionHud uses canonical overall condition and per-part bars, UpdateCharacterAttributesHud includes crafting skill/speed/toughness; current weakest-part summary and partial attributes do not meet parity. S53 Forge baseline contains only responsive shell and Back; preserve actual route, do not invent fabrication. See MidMigrationAudit.md and enhanced issues #48/#54.

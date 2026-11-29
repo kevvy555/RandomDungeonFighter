@@ -108,3 +108,6 @@ Architecture review: Core owns anatomy, animation definitions, grip rules and mo
 Eight implementation commits; 21 new regression cases authored and an existing PhysicalPlayerMotionTest updated. No build, test or CI executed under D10. All implementation-complete statuses are pending final validation.
 
 Totals: 30/60 implementation complete, 16 in progress, 14 not started.
+
+## Mid-migration review checkpoint
+Mid-migration audit (2026-11-29): 27/60 implementation complete pending validation, 19 in progress, 14 not started. Reopened S08 (physical production gameplay tick not fully wired), S29 (ground path lacks support checks), S47 (legacy canonical overall/per-part weapon condition and attributes missing). Prior evidence retained, no code changed. All remaining stories expanded on GitHub, no additional tickets needed. See MidMigrationAudit.md.

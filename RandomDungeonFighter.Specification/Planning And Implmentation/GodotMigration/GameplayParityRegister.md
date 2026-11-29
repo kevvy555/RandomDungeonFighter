@@ -45,3 +45,6 @@ For each row record old source, target, story, implementation SHA, authored test
 | S35 / #36 | Wound tint, severed/missing parts, physical dead-creature presentation | Detached parts and corpse lifecycle/cleanup |
 
 S30 live monster spawning/conversion/AI is not complete. Only existing entities with physical positions are rendered. No tests run under D10.
+
+## Mid-migration review checkpoint
+Mid-migration audit: single physical session must drive all existing Core clock/AI/combat/loot/objective services (S08 reopened). Ground path support is not equivalent to clearance (S29 reopened). Complete body-scoped identity and existing behavior via owning stories; no separate live planar simulation. See MidMigrationAudit.md and enhanced tickets for behavior-specific scenarios.

@@ -42,3 +42,6 @@ Audit additional API/ServiceLayer/Desktop/Automation projects and test placehold
 - PhysicalPlayerView supplies the active body ID rather than inferring identity from nearest presentation geometry.
 
 No duplicated combat simulation or animation-triggered damage. No new save format. Native compile/runtime validation deferred.
+
+## Mid-migration review checkpoint
+Mid-migration audit: preserve existing extracted services but wire them into one canonical physical session (S08 reopened); support-aware path policy (S29 reopened); reuse DerivedStatsService overall condition and part values (S47 reopened). Transform3D currently has only one rotation angle; adapt existing anchor/transform contracts additively as required by actual 3D assembly, with no new crafting rules. See MidMigrationAudit.md.

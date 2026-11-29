@@ -33,3 +33,6 @@ Approved 2026-11-29: D04 unified physical 3D world instead of separate planar vi
 - Unknown legacy side information uses a visual fallback only; the domain record is not rewritten.
 - Underground view remains first person, without a full player body or finished weapon viewmodel. Monster visuals are restricted to the active body and existing physical positions.
 - Shared swing playback is derived from authoritative monster swing phase and never independently applies gameplay damage. Other physical action routes and detached-limb/corpse cleanup remain incomplete.
+
+## Mid-migration review checkpoint
+Mid-migration review: weakest-part weapon summary is not an approved replacement for baseline overall/per-part condition; S47 reopened. Forge is baseline-unimplemented, not a new feature or retirement. Existing intentional fast travel must be distinguished from obsolete projected/slice mode switching; retain compatible action through canonical world coordinates, seek approval only for genuine unavoidable behavior removal. See MidMigrationAudit.md.

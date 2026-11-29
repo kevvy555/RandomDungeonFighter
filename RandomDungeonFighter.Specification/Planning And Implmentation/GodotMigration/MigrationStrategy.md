@@ -25,3 +25,6 @@ Stage 1: implement S01-S60 on one branch, author focused tests, review source an
 
 ## Definition of done
 All parity entries resolved, functional universe traversal and connected dungeons, animated anatomy, combat, inventory/crafting, save/resume, supported multiplayer and every existing player-facing route; no production Stride/Nez dependency; full final regression on exact SHA and manual acceptance. No unresolved critical defects. Artistic polish excluded. See ValidationPlan.md.
+
+## Mid-migration review checkpoint
+Mid-migration clarification (user authorized 2026-11-29): the existing game's behavior is the specification; migrate mainly presentation and adapt engine-independent code only for necessary 3D compatibility or identified integration gaps. One continuous authoritative physical world; no live parallel planar world. Maintain D01-D16. Dependency-driven execution and expanded issue contracts are in MidMigrationAudit.md.
