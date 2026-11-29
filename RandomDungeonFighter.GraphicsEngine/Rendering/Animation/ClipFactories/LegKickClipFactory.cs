@@ -11,6 +11,6 @@ public sealed class LegKickClipFactory
     public const float AssemblyPlaneRad = Shared.AssemblyPlaneRad;
     public const float DurationSeconds = Shared.DurationSeconds;
     private readonly Shared _shared = new();
-    public AnimationClip Create(CreatureAnimationContext context, int kickLegSideIndex)
-        => _shared.Create(context.ToPortable(), kickLegSideIndex);
+    public AnimationClip Create(CreatureAnimationContext ctx, int kickLegSideIndex)
+        => _shared.Create(ctx.ToPortable(), kickLegSideIndex);
 }

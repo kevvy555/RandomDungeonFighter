@@ -71,9 +71,9 @@ public sealed class CreaturePosePlayer
 
     private void ApplySwing(AnimationPose pose, EquippedGripAssessment grip, float progress)
     {
-        var hands = _parts.Where(p => p.Part.PartType == BodyPartType.Hand && !p.Part.IsSevered &&
-                grip.ParticipatingHandIds.Contains(p.Part.ComponentId))
-            .Select(p => p.PoseIndex).Distinct().OrderBy(i => i).ToArray();
+        var hands = grip.ParticipatingHandIds.Select(id => _parts.FirstOrDefault(p =>
+                p.Part.ComponentId == id && p.Part.PartType == BodyPartType.Hand && !p.Part.IsSevered))
+            .Where(p => p is not null).Select(p => p!.PoseIndex).Distinct().ToArray();
         if (hands.Length == 0 || grip.Style == GripStyle.None) return;
         var signature = grip.Style + ":" + string.Join(",", hands);
         if (_swing is null || _swingSignature != signature)

@@ -73,12 +73,14 @@ public sealed class PhysicalPlayerMotionTest
         var player=new PlaceholderEntity(EntityId.New(),start);
         var motion=new PhysicalPlayerMotion(player,spatial,queries,
             new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)));
+        Assert.That(motion.View(0).BodyId, Is.EqualTo(region.Id));
         motion.MoveGround(new InputState(true,false,false,false),0,1);
         Assert.That(motion.Position,Is.EqualTo(player.Position));
         Assert.That(motion.Position,Is.Not.EqualTo(start));
         motion.AdjustVertical(12);
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Space));
         Assert.That(motion.BodyId,Is.Null);
+        Assert.That(motion.View(0).BodyId, Is.Null);
         var snapshot=motion.Capture(.2f);
         var restored=new PhysicalPlayerMotion(player,spatial,queries,motion.View(.2f),snapshot);
         Assert.That(restored.Capture(.2f),Is.EqualTo(snapshot));

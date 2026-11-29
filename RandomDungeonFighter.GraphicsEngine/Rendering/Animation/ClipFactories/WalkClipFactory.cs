@@ -9,6 +9,6 @@ public sealed class WalkClipFactory : IAnimationClipFactory
     public const float StepDuration = Shared.StepDuration;
     public const float FullCycleDuration = Shared.FullCycleDuration;
     private readonly Shared _shared = new();
-    public AnimationClip Create(CreatureAnimationContext context)
-        => _shared.Create(context.ToPortable());
+    public AnimationClip Create(CreatureAnimationContext ctx)
+        => _shared.Create(ctx.ToPortable());
 }

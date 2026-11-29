@@ -7,6 +7,6 @@ namespace RandomDungeonFighter.GraphicsEngine.Rendering.Animation.ClipFactories;
 public sealed class IdleClipFactory : IAnimationClipFactory
 {
     private readonly Shared _shared = new();
-    public AnimationClip Create(CreatureAnimationContext context)
-        => _shared.Create(context.ToPortable());
+    public AnimationClip Create(CreatureAnimationContext ctx)
+        => _shared.Create(ctx.ToPortable());
 }
