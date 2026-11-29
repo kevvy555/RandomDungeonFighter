@@ -36,6 +36,11 @@ public sealed class WorldVolumeQueries
     public VoxelTileType GetTileType(VoxelAddress voxel)
         => Volume(voxel).GetTileType(voxel.X, voxel.Y, voxel.Z);
 
+    /// <summary>Stairs, shafts and their annotated junctions permit deliberate vertical traversal.</summary>
+    public bool IsVerticalConnector(VoxelAddress voxel) => GetTileType(voxel) is
+        VoxelTileType.Stairs or VoxelTileType.Shaft or VoxelTileType.JunctionEntrance
+        or VoxelTileType.JunctionStairs or VoxelTileType.JunctionRoomStairs;
+
     public DefinitionId? GetSolidMaterial(VoxelAddress voxel)
         => Volume(voxel).GetSolidMaterial(voxel.X, voxel.Y, voxel.Z);
 
