@@ -547,18 +547,7 @@ public sealed class GenerationController
     public DungeonPreviewData GeneratePreview(int seed)
     {
         var config = BuildConfig(seed);
-        var planetRng = new Random(seed ^ 0x3A7F1B2C);
-        int PickRadius() => MinPlanetSize >= MaxPlanetSize ? MinPlanetSize : planetRng.Next(MinPlanetSize, MaxPlanetSize + 1);
-
-        var bodies = new (string Name, SphereRegionShape Shape, int DerivedSeed)[]
-        {
-            (CelestialBodyName, new SphereRegionShape(0.5, 0.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, Guid.Empty)),
-            ("Nearby Moon", new SphereRegionShape(10.5, 0.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000001"))),
-            ("Gas Giant", new SphereRegionShape(0.5, 14.5, 0.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000002"))),
-            ("Ice World", new SphereRegionShape(-8.5, -5.5, 8.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000003"))),
-            ("Mining Asteroid", new SphereRegionShape(5.5, 3.5, -6.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000004"))),
-            ("Distant Star", new SphereRegionShape(22.5, 0.5, 16.5, PickRadius()), SeedDeriver.DeriveRegionSeed(seed, new Guid("00000000-0000-0000-0000-000000000005")))
-        };
+        var bodies = CelestialSystemBlueprint.Create(config,MinPlanetSize,MaxPlanetSize).Bodies;
 
         var preview = new DungeonPreviewData { SegmentSize = config.SegmentSizeTiles };
 
