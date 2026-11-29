@@ -133,7 +133,9 @@ public partial class GameRoot : Node
                 physical.Refresh();
                 _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
-                _hud?.Refresh(Services.Characters.CurrentCharacter, physical.Player);
+                var character = Services.Characters.CurrentCharacter;
+                var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
+                _hud?.Refresh(character, physical.Player, weapon);
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
                     Services.App.Flow.GoToGameOver();
             }
