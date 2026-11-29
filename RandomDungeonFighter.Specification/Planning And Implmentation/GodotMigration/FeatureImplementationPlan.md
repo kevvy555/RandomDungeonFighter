@@ -1,16 +1,16 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. Planning S01/S02 can be completed before implementation authorisation; remaining stories not started.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S06 delivered pending validation. S07 adapters committed; full story integration remains in progress. Remaining stories not started. See ImplementationCheckpoints.md.
 
 ### 1. Foundations
-- [ ] #2 S01: Create root AGENTS.md development contract
-- [ ] #3 S02: Create migration specification and parity registers
-- [ ] #4 S03: Establish production Godot .NET game host
-- [ ] #5 S04: Establish graphics, UI and test projects
-- [ ] #6 S05: Implement bootstrap and scene lifecycle
+- [x] #2 S01: Create root AGENTS.md development contract
+- [x] #3 S02: Create migration specification and parity registers
+- [x] #4 S03: Establish production Godot .NET game host
+- [x] #5 S04: Establish graphics, UI and test projects
+- [x] #6 S05: Implement bootstrap and scene lifecycle
 
 ### 2. Backend integration
-- [ ] #7 S06: Audit backend dependencies and engine assumptions
+- [x] #7 S06: Audit backend dependencies and engine assumptions
 - [ ] #8 S07: Integrate game flow and session controllers
 - [ ] #9 S08: Extract gameplay orchestration from Nez scene
 - [ ] #10 S09: Integrate DAL, definitions and storage

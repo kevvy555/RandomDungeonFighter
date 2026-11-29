@@ -246,5 +246,15 @@
       "issue": 61
     }
   ],
-  "status": "planning"
+  "status": "implementation",
+  "implementationCompletePendingValidation": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06"
+  ],
+  "activeStory": "S07",
+  "testsExecuted": 0
 }
