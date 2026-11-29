@@ -2729,37 +2729,7 @@ public sealed partial class DungeonGameScene : BaseScene
             return;
         }
 
-        // Carry capacity scales with Strength (5 kg per point)
-        character.MaxCarryMass = character.Strength * 5.0;
-
-        // Compute carry mass using the DerivedStatsService for accurate item mass
-        var totalMass = 0.0;
-
-        // Equipped + inventory items via DerivedStatsService
-        if (_derivedStatsService is not null && _definitionStore is not null)
-        {
-            var wielder = (ICreatureStats)character;
-            var allItemIds = new List<EntityId>();
-            if (character.MainHandItemId is { } heldId)
-                allItemIds.Add(heldId);
-            allItemIds.AddRange(character.OwnedItemIds);
-
-            foreach (var itemId in allItemIds.Distinct())
-            {
-                var item = _characterService.GetItem(itemId);
-                if (item is null) continue;
-                var stats = _derivedStatsService.ComputeItem(item, wielder, _definitionStore);
-                totalMass += stats.TotalMass;
-            }
-        }
-
-        // Resource chunks: sum mass directly
-        foreach (var chunk in character.ResourceChunks.Values)
-        {
-            totalMass += chunk.Mass;
-        }
-
-        character.CurrentCarryMass = totalMass;
+        CharacterCarryState.Refresh(character, _characterService.GetItem, _derivedStatsService, _definitionStore);
 
         var current = character.CurrentCarryMass;
         var max = character.MaxCarryMass;

@@ -30,6 +30,7 @@ public sealed class GameServices : IDisposable
     public DesktopStorageClient? Storage { get; }
     public CraftingServices Crafting { get; }
     public GameTimeService? Clock { get; private set; }
+    public PhysicalSessionFrame? PhysicalFrame { get; private set; }
     public GameSaveService? SaveGame { get; private set; }
     public IGameSettingsStore Settings { get; }
     public ItemStorageService Items { get; }
@@ -55,7 +56,9 @@ public sealed class GameServices : IDisposable
         await Characters.RestoreCurrentCharacterAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await App.InitializeAsync(cancellationToken);
-        Clock = new GameTimeService(Settings.GetCached().GameTimeSettings);
+        var settings = Settings.GetCached();
+        Clock = new GameTimeService(settings.GameTimeSettings);
+        PhysicalFrame = new PhysicalSessionFrame(Clock, settings, Characters, Crafting.Derived, Catalog?.Definitions);
         SaveGame = new GameSaveService(Characters, Catalog?.Storage, Catalog?.Document,
             saveSaveGame: Storage is { } storage ? storage.SaveSaveGameAsync : null,
             gameTimeService: Clock,

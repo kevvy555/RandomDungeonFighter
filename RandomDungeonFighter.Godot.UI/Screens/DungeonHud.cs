@@ -23,6 +23,7 @@ public sealed class DungeonHud
     private readonly WeaponConditionPanel _weapon = new();
     private readonly IDefinitionStore? _definitions;
     private readonly ProgressBar _lifeforceBar = GameControls.StatusBar(GameTheme.Green);
+    private readonly ProgressBar _essenceBar = GameControls.StatusBar(GameTheme.Gold);
     private readonly ProgressBar _carryBar = GameControls.StatusBar(GameTheme.Amber);
     private readonly ProgressBar _healthBar = GameControls.StatusBar(GameTheme.Green);
     private readonly ProgressBar _staminaBar = GameControls.StatusBar(GameTheme.Gold);
@@ -49,7 +50,7 @@ public sealed class DungeonHud
         scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
         panel.AddChild(scroll);
         foreach (var control in new Control[] { _identity, _context, _health, _healthBar, _stamina,
-                     _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence,
+                     _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence, _essenceBar,
                      _carry, _carryBar, _attributes })
         {
             control.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -82,8 +83,23 @@ public sealed class DungeonHud
         Show(_lifeforce, _lifeforceBar, "Lifeforce", character?.LifeforceCurrent, character?.LifeforceMax);
         Show(_carry, _carryBar, "Carry mass (kg)", character?.CurrentCarryMass, character?.MaxCarryMass);
         _essence.Text = "Essence: " + CharacterConditionView.Attribute(character?.Essence);
+        _essenceBar.Value = new ConditionMeter(character?.Essence,
+            character is null ? null : Math.Max(1, character.LifeforceMax)).Percent;
+        WarnLow(_stamina, _staminaBar, character?.StaminaCurrent, character?.StaminaMax);
+        WarnLow(_blood, _bloodBar, character?.Blood.CurrentVolume, character?.Blood.TotalVolume);
+        WarnLow(_lifeforce, _lifeforceBar, character?.LifeforceCurrent, character?.LifeforceMax);
         _attributes.Text = WeaponConditionSnapshot.Attributes(character, speed);
         _weapon.Refresh(WeaponConditionSnapshot.Create(character, weapon, _definitions));
+    }
+
+    private static void WarnLow(Label label, ProgressBar bar, double? current, double? maximum)
+    {
+        var meter = new ConditionMeter(current, maximum);
+        var low = meter.Available && meter.Percent < 25;
+        if (low) label.Text += " - LOW";
+        var tone = low ? GameTheme.Red : GameTheme.Ink;
+        label.AddThemeColorOverride("font_color", tone);
+        bar.TooltipText = low ? "Below 25%" : "";
     }
 
     private static void Show(Label label, ProgressBar bar, string name, double? value, double? maximum)

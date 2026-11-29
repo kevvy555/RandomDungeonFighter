@@ -1,0 +1,57 @@
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Services;
+
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+
+/// <summary>Core frame owner for the continuous physical session. The host submits intent
+/// once; presentation never advances the clock or maintenance independently.</summary>
+public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings settings,
+    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions)
+{
+    private readonly DeathTimerService _deathTimers = new();
+    private readonly CorpseDecayService _decay = new(clock, settings);
+    private readonly ScrapCleanupService _scrap = new(clock, settings);
+    private DungeonFrameMaintenance _maintenance = new();
+    private GameSession? _session;
+
+    public void Advance(GameSessionController controller, InputState input, int verticalDirection,
+        float seconds, float swingCooldownSeconds = 0)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        if (!float.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (!float.IsFinite(swingCooldownSeconds) || swingCooldownSeconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(swingCooldownSeconds));
+        if (!controller.IsPlaying || clock.IsPaused || seconds == 0) return;
+        if (!ReferenceEquals(_session, controller.Session))
+        {
+            _session = controller.Session;
+            _maintenance = new DungeonFrameMaintenance();
+        }
+
+        var character = characters.GetCurrentCharacter();
+        if (character is not null)
+            CharacterCarryState.Refresh(character, characters.GetItem, derived, definitions);
+
+        clock.Update(seconds);
+        controller.UpdatePhysical(input, verticalDirection, seconds);
+        // Legacy scene ran this separate between-swing regeneration after the
+        // movement controller's idle regeneration. Retain that ordering/rate.
+        _maintenance.RegenerateAfterSwing(character, swingCooldownSeconds, seconds);
+
+        // Process the active physical body's existing entities, not legacy
+        // projection-only actor coordinates. Population/AI and terminal death
+        // transitions are still owned by their separate migration stories.
+        var body = controller.CurrentDigState;
+        var living = new List<CreatureEntity>();
+        if (character is not null && !character.IsDead) living.Add(character);
+        if (body is not null)
+            living.AddRange(body.Monsters.Where(m => m.UsesPhysicalPosition && !m.IsDead));
+        _maintenance.CompleteFrame(clock, _deathTimers, _decay, _scrap, living,
+            body?.DeadMonsters.Where(m => m.UsesPhysicalPosition), body);
+    }
+}

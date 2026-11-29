@@ -135,7 +135,8 @@ public partial class GameRoot : Node
                     var vertical=(DungeonInput.IsPressed(InputAction.MoveZUp)?1:0)-
                         (DungeonInput.IsPressed(InputAction.MoveZDown)?1:0);
                     var seconds=(float)Math.Clamp(delta,0,.1);
-                    controller.UpdatePhysical(DungeonInput.ReadMovement(),vertical,seconds);
+                    var frame = Services.PhysicalFrame ?? throw new InvalidOperationException("Physical frame services are not initialized.");
+                    frame.Advance(controller, DungeonInput.ReadMovement(), vertical, seconds);
                     UpdateCameraControls(seconds);
                 }
                 physical.Refresh();
