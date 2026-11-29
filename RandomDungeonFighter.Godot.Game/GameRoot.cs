@@ -147,7 +147,7 @@ public partial class GameRoot : Node
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
-                _hud?.Refresh(character, physical.Player, weapon);
+                _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond);
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
                     Services.App.Flow.GoToGameOver();
             }
@@ -208,7 +208,7 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
-            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory);
+            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory, Services.Catalog?.Definitions);
             return _hud.Root;
         });
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(

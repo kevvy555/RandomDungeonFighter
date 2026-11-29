@@ -1,4 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Combat;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 
 namespace RandomDungeonFighter.Godot.UI.Screens;
@@ -36,4 +40,37 @@ public static class CharacterConditionView
         var weakest = Math.Clamp(parts.Min(p => p.Durability.Current01), 0, 1);
         return $"{name}: {state} (weakest part {weakest:P0})";
     }
+}
+
+public sealed record WeaponPartCondition(EntityId Id, string Name, double? Condition);
+
+public sealed record WeaponConditionSnapshot(string Heading, double? Overall, bool Broken,
+    IReadOnlyList<WeaponPartCondition> Parts)
+{
+    public static WeaponConditionSnapshot Create(Character? character, ItemInstance? weapon,
+        IDefinitionStore? definitions)
+    {
+        if (character?.MainHandItemId is not { } id || weapon is null || weapon.ItemId != id)
+            return new(CharacterConditionView.Weapon(character, weapon), null, false, Array.Empty<WeaponPartCondition>());
+
+        var parts = weapon.Parts.Values.OrderBy(p => p.PartId.Value).Select(p =>
+        {
+            var name = definitions is not null && definitions.TryGetPart(p.DefinitionId, out var definition)
+                ? definition.DisplayName : p.DefinitionId.Value ?? p.PartId.ToString();
+            return new WeaponPartCondition(p.PartId, name,
+                double.IsFinite(p.Durability.Current01) ? p.Durability.Current01 : null);
+        }).ToArray();
+        var available = parts.Length > 0 && parts.All(p => p.Condition.HasValue);
+        double? overall = available ? DerivedStatsService.ComputeOverallCondition(weapon) : null;
+        var label = overall.HasValue ? IDurabilityService.ConditionLabel(overall.Value) : "Condition unavailable";
+        var name = string.IsNullOrWhiteSpace(weapon.Name) ? "Unnamed item" : weapon.Name;
+        return new($"{name} - {label}", overall,
+            weapon.LifecycleState == ItemLifecycleState.Broken ||
+            weapon.PhysicalLifecycleState == RandomDungeonFighter.CoreGameEngine.Items.LifecycleState.Destroyed, parts);
+    }
+
+    public static string Attributes(Character? character, double? speed)
+        => $"STR {CharacterConditionView.Attribute(character?.Strength)} | DEX {CharacterConditionView.Attribute(character?.Dexterity)}\n" +
+           $"INT {CharacterConditionView.Attribute(character?.Intelligence)} | Craft {CharacterConditionView.Attribute(character?.CraftingSkill)}\n" +
+           $"Speed {CharacterConditionView.Attribute(speed)} tiles/s | Toughness {CharacterConditionView.Attribute(character?.SurfaceHardness)}";
 }

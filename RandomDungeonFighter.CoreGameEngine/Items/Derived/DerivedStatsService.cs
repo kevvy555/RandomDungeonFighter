@@ -305,7 +305,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Derived
             return Math.Max(0, cycles);
         }
 
-        private static double ComputeOverallCondition(ItemInstance item)
+        /// <summary>Canonical overall condition shared by derived statistics and lightweight status views.</summary>
+        public static double ComputeOverallCondition(ItemInstance item)
         {
             if (item.Parts.Count == 0) return 0.0;
 
