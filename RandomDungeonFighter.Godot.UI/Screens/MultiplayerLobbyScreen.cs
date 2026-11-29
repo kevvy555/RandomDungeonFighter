@@ -49,6 +49,7 @@ public sealed class MultiplayerLobbyScreen
         AddList(left, _characters);
         _characters.ItemSelected += index =>
         {
+            if (_controller.IsConnected || _pending is not null) return;
             _controller.SelectCharacterAt((int)index);
             _select(_controller.SelectedCharacterId);
             UpdateButtons();
@@ -123,6 +124,7 @@ public sealed class MultiplayerLobbyScreen
     {
         _controller.LeaveGame();
         _error = null;
+        _pending = null;
         Discover();
         Refresh();
     }
@@ -148,7 +150,8 @@ public sealed class MultiplayerLobbyScreen
             {
                 foreach (var character in characters)
                 {
-                    var index = _characters.AddItem($"{character.Name} ({character.Race} {character.Class})" +
+                    var index = _characters.ItemCount;
+                    _characters.AddItem($"{character.Name} ({character.Race} {character.Class})" +
                         (character.IsDead ? " - dead" : ""));
                     _characters.SetItemDisabled(index, character.IsDead);
                 }

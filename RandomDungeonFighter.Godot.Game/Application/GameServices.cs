@@ -68,7 +68,8 @@ public sealed class GameServices : IDisposable
             saveWorldDocument: Storage is { } worldStorage ? worldStorage.SaveWorldSaveAsync : null);
     }
 
-    public MultiplayerLobbyController CreateLobby() => new(CharacterStore, Multiplayer);
+    public MultiplayerLobbyController CreateLobby(RandomDungeonFighter.CoreGameEngine.Items.Common.EntityId? initialCharacter = null)
+        => new(CharacterStore, Multiplayer, initialCharacter);
 
     public Task PersistAsync(CancellationToken cancellationToken = default)
         => App.PersistAsync(cancellationToken);

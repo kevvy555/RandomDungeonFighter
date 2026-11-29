@@ -73,11 +73,10 @@ public sealed class MultiplayerManager : IDisposable
         if (IsHosting)
             return;
 
-        StopNetworking();
-        _cts = new CancellationTokenSource();
-
         if (maxPlayers <= 0) throw new ArgumentOutOfRangeException(nameof(maxPlayers));
         if (port is <= 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+        StopNetworking();
+        _cts = new CancellationTokenSource();
         LastError = null;
         _protocolVersion = physical ? DiscoveryAnnouncement.PhysicalProtocol : 1;
         GameId = Guid.NewGuid();
@@ -153,20 +152,25 @@ public sealed class MultiplayerManager : IDisposable
     public void StartGame(SessionConfig config)
     {
         if (!IsHosting || GameId is null)
-            return;
+            throw new InvalidOperationException("Only the host can start the game.");
 
         if (_protocolVersion == DiscoveryAnnouncement.PhysicalProtocol && !config.UseConnectedPhysicalStairs)
             throw new InvalidOperationException("A physical lobby requires physical world generation.");
-        _activeConfig = config;
-        _playerStates.Clear();
-        var message = new StartGameMessage(GameId.Value, config);
-        BroadcastToClients(MultiplayerMessageTypes.StartGame, message);
+        lock (_membership)
+        {
+            if (!IsHosting || GameId is null || _activeConfig is not null)
+                throw new InvalidOperationException("Lobby is no longer ready to start.");
+            _activeConfig = config;
+            _playerStates.Clear();
+            var message = new StartGameMessage(GameId.Value, config);
+            BroadcastToClients(MultiplayerMessageTypes.StartGame, message);
+        }
         GameStarted?.Invoke(config);
     }
 
     public void UpdateLocalPlayer(float x, float y)
     {
-        if (!IsConnected)
+        if (!IsConnected || _protocolVersion == DiscoveryAnnouncement.PhysicalProtocol)
             return;
 
         var state = new PlayerState(LocalPlayerId, x, y);
@@ -191,6 +195,7 @@ public sealed class MultiplayerManager : IDisposable
         if (!IsConnected)
             return;
 
+        if (_protocolVersion == DiscoveryAnnouncement.PhysicalProtocol && _activeConfig is null) return;
         var seg = position.Segment;
         var state = _activeConfig is { } config && _protocolVersion == DiscoveryAnnouncement.PhysicalProtocol
             ? PlayerState.FromPhysical(LocalPlayerId, position, config.SegmentSizeTiles)
@@ -313,6 +318,7 @@ public sealed class MultiplayerManager : IDisposable
 
                 string? rejection = null;
                 JoinAccepted? accepted = null;
+                Task? acceptanceWrite = null;
                 lock (_membership)
                 {
                     if (token.IsCancellationRequested || !IsHosting || GameId is null) return;
@@ -327,6 +333,8 @@ public sealed class MultiplayerManager : IDisposable
                         _players[request.PlayerId] = new PlayerInfo(request.PlayerId, request.PlayerName);
                         _clients[request.PlayerId] = client;
                         accepted = new JoinAccepted(GameId.Value, _players.Values.ToList(), MaxPlayers, _protocolVersion);
+                        // Queue the acceptance before another thread can queue StartGame.
+                        acceptanceWrite = SendAsync(client, MultiplayerMessageTypes.JoinAccepted, accepted, token);
                     }
                 }
                 if (accepted is null)
@@ -336,7 +344,7 @@ public sealed class MultiplayerManager : IDisposable
                     return;
                 }
 
-                await SendAsync(client, MultiplayerMessageTypes.JoinAccepted, accepted, token);
+                await acceptanceWrite!;
 
                 BroadcastToClients(MultiplayerMessageTypes.LobbyUpdate, new LobbyUpdate(new List<PlayerInfo>(_players.Values), MaxPlayers));
                 LobbyUpdated?.Invoke();
@@ -464,7 +472,9 @@ public sealed class MultiplayerManager : IDisposable
             }
             case MultiplayerMessageTypes.Leave:
             {
+                LastError = "Host left the game.";
                 StopNetworking();
+                LobbyUpdated?.Invoke();
                 break;
             }
         }
@@ -472,46 +482,46 @@ public sealed class MultiplayerManager : IDisposable
 
     private async Task HostBroadcastLoop(CancellationToken token, string hostName, int maxPlayers, int port)
     {
-        if (_discoveryBroadcaster is null || GameId is null)
-            return;
-
+        if (_discoveryBroadcaster is not { } broadcaster || GameId is not { } gameId) return;
         var endpoint = new IPEndPoint(IPAddress.Broadcast, DiscoveryPort);
-
-        while (!token.IsCancellationRequested)
+        try
         {
-            var announcement = new DiscoveryAnnouncement(GameId.Value, hostName, _players.Count,
-                maxPlayers, port, _protocolVersion);
-            var payload = JsonSerializer.Serialize(announcement, _jsonOptions);
-            var bytes = Encoding.UTF8.GetBytes(payload);
-            await _discoveryBroadcaster.SendAsync(bytes, bytes.Length, endpoint);
-
-            await Task.Delay(1000, token);
+            while (!token.IsCancellationRequested && _activeConfig is null)
+            {
+                var announcement = new DiscoveryAnnouncement(gameId, hostName, _players.Count,
+                    maxPlayers, port, _protocolVersion);
+                var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(announcement, _jsonOptions));
+                await broadcaster.SendAsync(bytes, bytes.Length, endpoint);
+                await Task.Delay(1000, token);
+            }
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
+        catch (SocketException error) { if (!token.IsCancellationRequested) LastError = error.Message; }
     }
 
     private async Task DiscoveryListenLoop(CancellationToken token)
     {
-        if (_discoveryListener is null)
-            return;
-
-        while (!token.IsCancellationRequested)
+        if (_discoveryListener is not { } listener) return;
+        try
         {
-            var result = await _discoveryListener.ReceiveAsync(token);
-            var payload = Encoding.UTF8.GetString(result.Buffer);
-            try
+            while (!token.IsCancellationRequested)
             {
-                var announcement = JsonSerializer.Deserialize<DiscoveryAnnouncement>(payload, _jsonOptions);
-                if (announcement is null || !announcement.IsValid) continue;
-                var hostAddress = result.RemoteEndPoint.Address.ToString();
-                _discoveredGames[announcement.GameId] = new DiscoveredGame(announcement.GameId,
-                    announcement.HostName, hostAddress, announcement.PlayerCount, announcement.MaxPlayers,
-                    announcement.Port, DateTime.UtcNow, announcement.ProtocolVersion);
-            }
-            catch
-            {
-                // Ignore invalid packets
+                var result = await listener.ReceiveAsync(token);
+                try
+                {
+                    var announcement = JsonSerializer.Deserialize<DiscoveryAnnouncement>(result.Buffer, _jsonOptions);
+                    if (announcement is null || !announcement.IsValid) continue;
+                    _discoveredGames[announcement.GameId] = new DiscoveredGame(announcement.GameId,
+                        announcement.HostName, result.RemoteEndPoint.Address.ToString(), announcement.PlayerCount,
+                        announcement.MaxPlayers, announcement.Port, DateTime.UtcNow, announcement.ProtocolVersion);
+                }
+                catch (JsonException) { /* Ignore malformed discovery packets. */ }
             }
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
+        catch (SocketException error) { if (!token.IsCancellationRequested) LastError = error.Message; }
     }
 
     private async Task SendAsync<T>(TcpClient client, string type, T payload, CancellationToken token)
@@ -581,6 +591,7 @@ public sealed class MultiplayerManager : IDisposable
         _clients.Clear();
         _players.Clear();
         _playerStates.Clear();
+        _discoveredGames.Clear();
     }
 
     public void Dispose()

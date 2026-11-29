@@ -1,4 +1,5 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -18,6 +19,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly SurfaceEntryRenderer _entries;
     private readonly DoorPanelRenderer _doors;
     private readonly CreatureWorldRenderer _creatures;
+    private readonly RemotePlayerRenderer _remotePlayers;
     private readonly WorldVolumeQueries _queries;
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
@@ -39,6 +41,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
+        _remotePlayers = new RemotePlayerRenderer(Root);
         _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem);
         _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
@@ -65,7 +68,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     }
 
     public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper, CreatureEntity? character = null,
-        CreatureMotionFrame frame = default)
+        CreatureMotionFrame frame = default, IEnumerable<PlayerState>? remotePlayers = null)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
         var nearest = (player.BodyId is { } bodyId ? _bodies.Bodies.FirstOrDefault(b => b.Id == bodyId) : null)
@@ -88,6 +91,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper);
         _creatures.Refresh(player, character, mapper, nearest, frame, _queries);
+        _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<PlayerState>());
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
@@ -104,6 +108,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _changes.Dispose();
         _terrain.Clear();
         _creatures.Clear();
+        _remotePlayers.Clear();
         _disposed = true;
     }
 }

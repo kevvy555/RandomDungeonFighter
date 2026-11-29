@@ -151,7 +151,7 @@ public partial class GameRoot : Node
                 var animation = new CreatureMotionFrame((float)Math.Clamp(delta, 0, .1),
                     motion?.EffectiveSpeedTilesPerSecond ?? 0, motion?.IsPhysicalGrounded ?? false,
                     motion?.IsJumping == true ? motion.JumpProgress : null);
-                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter, animation);
+                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter, animation, Services.Multiplayer.RemotePlayerStates);
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
@@ -214,7 +214,7 @@ public partial class GameRoot : Node
             settings => Services.Settings.SaveAsync(settings, _lifetime.Token),
             settings => GodotSettingsApplier.Apply(GetWindow(), settings), flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.MultiplayerLobby, _ => new MultiplayerLobbyScreen(
-            Services.CreateLobby(), id => _networkCharacter = id,
+            Services.CreateLobby(Services.Multiplayer.IsConnected ? _networkCharacter : null), id => _networkCharacter = id,
             id => flow.GoToDungeonGeneration(id, GameFlowScreen.MultiplayerLobby),
             flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
@@ -306,6 +306,7 @@ public partial class GameRoot : Node
             if (_mountedScreen != GameFlowScreen.MultiplayerLobby || _networkStart is not null ||
                 _networkCharacter is not { } id || !Services.Multiplayer.IsConnected) continue;
             _networkStart = CreateNetworkSessionAsync(id, config);
+            _mountedScreen = null;
             ShowStatus("Generating shared world...");
         }
         if (_networkStart is not { IsCompleted: true } task) return;
@@ -324,7 +325,7 @@ public partial class GameRoot : Node
 
     private async Task<GameSession> CreateNetworkSessionAsync(EntityId id, SessionConfig config)
     {
-        if (!config.UseConnectedPhysicalStairs ||
+        if (!config.UseConnectedPhysicalStairs || !SegmentSize.IsValid(config.SegmentSizeTiles) ||
             config.PhysicalMinPlanetRadius is < 1 or > 10 ||
             config.PhysicalMaxPlanetRadius is < 1 or > 10)
             throw new InvalidOperationException("Host sent an unsupported world configuration.");
@@ -343,8 +344,8 @@ public partial class GameRoot : Node
     {
         try
         {
-            if (state.Screen == GameFlowScreen.MainMenu && Services.Multiplayer.IsConnected)
-                Services.Multiplayer.LeaveGame();
+            if (state.Screen == GameFlowScreen.MainMenu)
+                Services.Multiplayer.StopNetworking();
             if (state.Screen != GameFlowScreen.Dungeon)
                 UnmountPhysicalWorld();
             else if (_physicalPresentation is null)

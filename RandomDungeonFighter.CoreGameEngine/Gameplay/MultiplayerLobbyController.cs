@@ -17,11 +17,13 @@ public sealed class MultiplayerLobbyController
 
     private Task? _loadTask;
     private List<Character>? _characters;
+    private readonly EntityId? _initialCharacter;
 
-    public MultiplayerLobbyController(ICharacterStore characterStore, MultiplayerManager multiplayer)
+    public MultiplayerLobbyController(ICharacterStore characterStore, MultiplayerManager multiplayer, EntityId? initialCharacter = null)
     {
         _characterStore = characterStore;
         _multiplayer = multiplayer;
+        _initialCharacter = initialCharacter;
         Status = "Loading characters...";
         _loadTask = LoadCharactersAsync();
     }
@@ -132,6 +134,11 @@ public sealed class MultiplayerLobbyController
             var doc = await _characterStore.GetAsync();
             _characters = doc.Characters.Select(dto => dto.ToDomain()).ToList();
             Status = _characters.Count > 0 ? "Ready" : "No characters found - create one in Character Selection";
+            if (_initialCharacter is { } id)
+            {
+                var index = _characters.FindIndex(c => c.Id == id);
+                if (index >= 0) SelectedCharacterIndex = index;
+            }
             UpdateSelectedCharacter();
         }
         catch (Exception ex)
