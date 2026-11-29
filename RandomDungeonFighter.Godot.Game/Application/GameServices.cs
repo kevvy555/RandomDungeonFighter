@@ -16,6 +16,7 @@ public sealed class GameServices : IDisposable
         Characters = new CharacterService(characters ?? throw new ArgumentNullException(nameof(characters)), Items);
         App = new GameAppController(Characters, Settings);
         Multiplayer = new MultiplayerManager();
+        Session = new SessionBinding(Characters, Multiplayer);
     }
 
     public IGameSettingsStore Settings { get; }
@@ -23,6 +24,7 @@ public sealed class GameServices : IDisposable
     public CharacterService Characters { get; }
     public GameAppController App { get; }
     public MultiplayerManager Multiplayer { get; }
+    public SessionBinding Session { get; }
 
     public static GameServices CreateDesktop()
     {
@@ -44,5 +46,9 @@ public sealed class GameServices : IDisposable
     public Task PersistAsync(CancellationToken cancellationToken = default)
         => App.PersistAsync(cancellationToken);
 
-    public void Dispose() => Multiplayer.Dispose();
+    public void Dispose()
+    {
+        Session.Suspend();
+        Multiplayer.Dispose();
+    }
 }

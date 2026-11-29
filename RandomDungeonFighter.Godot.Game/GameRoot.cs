@@ -1,4 +1,6 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.Godot.UI.Navigation;
 using RandomDungeonFighter.Godot.Game.Application;
 
 namespace RandomDungeonFighter.Godot.Game;
@@ -11,6 +13,10 @@ public partial class GameRoot : Node
     private Task? _startup;
     private Task? _shutdown;
     private bool _initialized;
+    private GameFlowScreen? _mountedScreen;
+
+    public ScreenRoutes<Control> Routes { get; } = new();
+    public GameServices Services => _services ?? throw new InvalidOperationException("Services are not initialized.");
 
     public override void _Ready()
     {
@@ -36,7 +42,8 @@ public partial class GameRoot : Node
             if (startup.IsCompletedSuccessfully)
             {
                 _initialized = true;
-                ShowStatus("Game services initialized");
+                Services.App.Flow.StateChanged += OnFlowChanged;
+                OnFlowChanged(Services.App.Flow.State);
             }
             else if (startup.Exception is { } error)
                 ReportFailure("Startup failed", error.GetBaseException());
@@ -75,6 +82,31 @@ public partial class GameRoot : Node
         }
     }
 
+    private void OnFlowChanged(GameFlowState state)
+    {
+        try
+        {
+            if (_mountedScreen == GameFlowScreen.Dungeon && state.Screen != GameFlowScreen.Dungeon)
+            {
+                Services.Session.Suspend();
+                _scenes?.ShowWorld(null);
+            }
+
+            _mountedScreen = null;
+            if (Routes.TryCreate(state, out var screen))
+            {
+                _scenes?.ShowScreen(screen);
+                _mountedScreen = state.Screen;
+            }
+            else
+                ShowStatus($"Screen {state.Screen} is not migrated yet.");
+        }
+        catch (Exception error)
+        {
+            ReportFailure("Unable to open screen", error);
+        }
+    }
+
     private void ShowStatus(string message)
     {
         var panel = new CenterContainer();
@@ -92,7 +124,11 @@ public partial class GameRoot : Node
     public override void _ExitTree()
     {
         _lifetime.Cancel();
-        _services?.Dispose();
+        if (_services is not null)
+        {
+            _services.App.Flow.StateChanged -= OnFlowChanged;
+            _services.Dispose();
+        }
         _lifetime.Dispose();
     }
 }
