@@ -1,5 +1,7 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Input;
+using RandomDungeonFighter.Godot.Game.Input;
 using RandomDungeonFighter.Godot.UI.Navigation;
 using RandomDungeonFighter.Godot.Game.Application;
 
@@ -17,11 +19,42 @@ public partial class GameRoot : Node
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
+    public GodotInputActionSource DungeonInput { get; } = new(new DungeonKeyMap());
+    public GodotInputActionSource AssemblyInput { get; } = new(new AssemblyKeyMap());
+    public GodotInputActionSource ProcessingInput { get; } = new(new ProcessingKeyMap());
+    public bool WorldInputBlocked { get; set; }
+
+    private IEnumerable<GodotInputActionSource> InputSources
+    {
+        get
+        {
+            yield return DungeonInput;
+            yield return AssemblyInput;
+            yield return ProcessingInput;
+        }
+    }
+
+    public override void _Input(InputEvent inputEvent)
+    {
+        if (inputEvent is not InputEventKey key || key.Echo)
+            return;
+        var physical = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+        if (GodotPhysicalKeyTranslator.Translate(physical, key.Location) is { } gameKey)
+            foreach (var source in InputSources)
+                source.SetKey(gameKey, key.Pressed);
+    }
+
+    private void ResetInput()
+    {
+        foreach (var source in InputSources)
+            source.Reset();
+    }
     public GameServices Services => _services ?? throw new InvalidOperationException("Services are not initialized.");
 
     public override void _Ready()
     {
         GetTree().AutoAcceptQuit = false;
+        GetWindow().FocusExited += ResetInput;
         _scenes = new SceneHost(GetNode<Node3D>("World"), GetNode<Control>("Interface/Screen"));
         ShowStatus("Loading game data...");
         try
@@ -52,6 +85,11 @@ public partial class GameRoot : Node
 
         while (_pendingFlow.TryDequeue(out var nextState))
             OnFlowChanged(nextState);
+
+        var textFocus = GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit;
+        DungeonInput.BeginFrame(textFocus || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
+        AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
+        ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
         if (_shutdown is not { IsCompleted: true } shutdown)
             return;
@@ -131,6 +169,8 @@ public partial class GameRoot : Node
 
     public override void _ExitTree()
     {
+        GetWindow().FocusExited -= ResetInput;
+        ResetInput();
         _lifetime.Cancel();
         if (_services is not null)
         {
