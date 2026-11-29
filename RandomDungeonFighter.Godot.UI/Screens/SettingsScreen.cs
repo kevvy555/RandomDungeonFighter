@@ -116,9 +116,17 @@ public sealed class SettingsScreen
         _apply.Disabled = _back.Disabled = false;
         if (task.IsCompletedSuccessfully && _submitted is { } settings)
         {
-            _applied(settings);
-            _status.Text = "Settings saved.";
-            _back.Text = "Back";
+            try
+            {
+                _applied(settings);
+                _status.Text = "Settings saved.";
+                _back.Text = "Back";
+            }
+            catch (Exception error)
+            {
+                GD.PushError(error.ToString());
+                _status.Text = "Settings saved, but applying them failed: " + error.Message;
+            }
             return;
         }
         var error = task.Exception?.GetBaseException();

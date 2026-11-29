@@ -89,7 +89,8 @@ public partial class GameRoot : Node
                 _initialized = true;
                 if (Services.Storage is { } storage && Services.SaveGame is { } saves)
                     _saveBinding = new PhysicalSaveBinding(storage, saves, Services.Session, Services.Characters);
-                GodotSettingsApplier.Apply(GetWindow(), Services.Settings.GetCached());
+                try { GodotSettingsApplier.Apply(GetWindow(), Services.Settings.GetCached()); }
+                catch (Exception error) { GD.PushError("Unable to apply saved settings: " + error); }
                 RegisterMenuRoutes();
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 OnFlowChanged(Services.App.Flow.State);
