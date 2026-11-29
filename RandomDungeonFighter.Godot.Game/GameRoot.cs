@@ -120,6 +120,11 @@ public partial class GameRoot : Node
                         Services.App.Flow.GoToSaveGame();
                         return;
                     }
+                    if (DungeonInput.WasPressed(InputAction.ToggleInventory))
+                    {
+                        Services.App.Flow.GoToInventory();
+                        return;
+                    }
                     if (DungeonInput.WasPressed(InputAction.OpenCrafting))
                     {
                         Services.App.Flow.GoToCraftingHub();
@@ -197,9 +202,12 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
-            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage);
+            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory);
             return _hud.Root;
         });
+        Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
+            Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
+        Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
             flow.BackFromBodyDamage).Root);
@@ -342,7 +350,14 @@ public partial class GameRoot : Node
     private void ShowUnavailableScreen(GameFlowState state)
     {
         ShowRecoverableStatus($"Screen {state.Screen} is not migrated yet.",
-            state.Screen == GameFlowScreen.CraftingHub ? Services.App.Flow.BackFromCrafting : null);
+            state.Screen switch
+            {
+                GameFlowScreen.CraftingHub => Services.App.Flow.BackFromCrafting,
+                GameFlowScreen.PartLibrary or GameFlowScreen.PartAuthoring or GameFlowScreen.Forge or
+                GameFlowScreen.AssemblyCanvas or GameFlowScreen.TemplateBrowser or GameFlowScreen.Processing
+                    => Services.App.Flow.ReturnToCraftingHub,
+                _ => null
+            });
     }
 
     private void ShowRecoverableStatus(string message, Action? back = null)

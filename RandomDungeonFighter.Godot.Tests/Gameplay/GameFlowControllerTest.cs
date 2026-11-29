@@ -85,6 +85,20 @@ public sealed class GameFlowControllerTest
         Assert.That(flow.State.CharacterId, Is.EqualTo(id));
     }
 
+    [Test]
+    public void InventoryReturnsToSameDungeon()
+    {
+        var flow = CreateFlow();
+        Assert.Throws<InvalidOperationException>(() => flow.GoToInventory());
+        var id = EntityId.New();
+        flow.ResumeDungeon(id);
+        flow.GoToInventory();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Inventory));
+        flow.BackFromInventory();
+        Assert.That(flow.State.CharacterId, Is.EqualTo(id));
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Dungeon));
+    }
+
     private sealed class EmptyStore : ICharacterStore
     {
         public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)

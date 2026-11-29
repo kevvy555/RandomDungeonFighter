@@ -247,9 +247,11 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// </summary>
     public bool TryHoldItem(EntityId itemId)
     {
+        if (_bodyParts.Any(part => part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId == itemId))
+            return true;
         foreach (var part in _bodyParts)
         {
-            if (part.PartType == BodyPartType.Hand && part.HeldItemId is null)
+            if (part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId is null)
             {
                 part.HeldItemId = itemId;
                 return true;

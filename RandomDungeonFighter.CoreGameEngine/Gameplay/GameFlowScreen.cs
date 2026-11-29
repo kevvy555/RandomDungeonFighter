@@ -20,5 +20,6 @@ public enum GameFlowScreen
     SaveGame,
     GameOver,
     ControlTesting,
-    BodyDamage
+    BodyDamage,
+    Inventory
 }

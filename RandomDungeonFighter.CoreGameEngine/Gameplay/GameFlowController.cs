@@ -113,6 +113,20 @@ public sealed class GameFlowController
     public void GoToArenaFight() => SetState(new GameFlowState(GameFlowScreen.ArenaFight, null, GameFlowScreen.ArenaSetup));
     public void GoToGameOver() => SetState(new GameFlowState(GameFlowScreen.GameOver, _state.CharacterId, GameFlowScreen.MainMenu));
     public void GoToControlTesting() => SetState(new GameFlowState(GameFlowScreen.ControlTesting));
+    public void GoToInventory()
+    {
+        if (_state.Screen != GameFlowScreen.Dungeon)
+            throw new InvalidOperationException("Inventory requires an active dungeon.");
+        SetState(new GameFlowState(GameFlowScreen.Inventory, _state.CharacterId, GameFlowScreen.Dungeon));
+    }
+
+    public void BackFromInventory()
+    {
+        if (_state.Screen != GameFlowScreen.Inventory)
+            throw new InvalidOperationException("Inventory is not active.");
+        GoToDungeon();
+    }
+
     public void GoToBodyDamage()
     {
         if (_state.Screen != GameFlowScreen.Dungeon)

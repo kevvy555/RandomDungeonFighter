@@ -53,6 +53,9 @@ public sealed class EquipmentCommandHandler
         if (character == null)
             return new EquipmentCommandResult(false, "Character not found.");
 
+        if (!character.OwnsItem(cmd.ItemId))
+            return new EquipmentCommandResult(false, "Item is not owned by this character.");
+
         // Body-part-based equip path.
         if (cmd.BodyPartComponentId.HasValue)
         {
@@ -82,11 +85,19 @@ public sealed class EquipmentCommandHandler
 
         // Fallback: hand-based hold for MainHand-style equip.
         var currentHeld = character.MainHandItemId;
+        // Validate that a usable hand exists before releasing the previous item.
+        if (!character.BodyParts.Any(p => p.PartType == BodyPartType.Hand && !p.IsSevered &&
+            (p.HeldItemId is null || p.HeldItemId == currentHeld)))
+            return new EquipmentCommandResult(false, "No available hand to hold item.");
         if (currentHeld is not null)
             character.TryReleaseItem(currentHeld.Value);
 
         if (!character.TryHoldItem(cmd.ItemId))
+        {
+            if (currentHeld.HasValue)
+                character.TryHoldItem(currentHeld.Value);
             return new EquipmentCommandResult(false, "No available hand to hold item.");
+        }
 
         return new EquipmentCommandResult(true, null, currentHeld);
     }
