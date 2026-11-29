@@ -1,0 +1,89 @@
+# Ordered implementation plan
+
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. Planning S01/S02 can be completed before implementation authorisation; remaining stories not started.
+
+### 1. Foundations
+- [ ] #2 S01: Create root AGENTS.md development contract
+- [ ] #3 S02: Create migration specification and parity registers
+- [ ] #4 S03: Establish production Godot .NET game host
+- [ ] #5 S04: Establish graphics, UI and test projects
+- [ ] #6 S05: Implement bootstrap and scene lifecycle
+
+### 2. Backend integration
+- [ ] #7 S06: Audit backend dependencies and engine assumptions
+- [ ] #8 S07: Integrate game flow and session controllers
+- [ ] #9 S08: Extract gameplay orchestration from Nez scene
+- [ ] #10 S09: Integrate DAL, definitions and storage
+- [ ] #11 S10: Establish Godot input and event adapters
+
+### 3. Universal 3D spatial architecture
+- [ ] #12 S11: Define universal 3D coordinate conventions
+- [ ] #13 S12: Extend segment content into 3D
+- [ ] #14 S13: Implement unified 3D world queries
+- [ ] #15 S14: Implement segment lifecycle and render origin
+- [ ] #16 S15: Unify space, surface and underground state
+
+### 4. Universe and celestial bodies
+- [ ] #17 S16: Render universe and celestial bodies
+- [ ] #18 S17: Render 3D spherical surfaces
+- [ ] #19 S18: Render surface materials and excavation
+- [ ] #20 S19: Migrate space flight and landing
+- [ ] #21 S20: Implement universe cameras and lighting
+
+### 5. Dungeon geometry and interaction
+- [ ] #22 S21: Integrate procedural dungeon generation
+- [ ] #23 S22: Generate dungeon floors, walls and ceilings
+- [ ] #24 S23: Generate stairs, shafts and entrances
+- [ ] #25 S24: Render doors, furniture and world objects
+- [ ] #26 S25: Implement dynamic excavation and lighting
+
+### 6. Movement and AI
+- [ ] #27 S26: Implement 3D character movement and orientation
+- [ ] #28 S27: Adapt collision, sliding and gravity
+- [ ] #29 S28: Adapt running, jumping and stamina
+- [ ] #30 S29: Extend pathfinding to connected 3D spaces
+- [ ] #31 S30: Migrate monster movement and AI
+
+### 7. Characters and animation
+- [ ] #32 S31: Generate primitive characters from anatomy
+- [ ] #33 S32: Implement anatomical hierarchy and pose application
+- [ ] #34 S33: Migrate locomotion and creature animations
+- [ ] #35 S34: Migrate equipment and attack animations
+- [ ] #36 S35: Render injuries, severed limbs and corpses
+
+### 8. Gameplay integration
+- [ ] #37 S36: Migrate 3D melee targeting and hit geometry
+- [ ] #38 S37: Integrate physical damage and injury orchestration
+- [ ] #39 S38: Migrate item and environment interaction
+- [ ] #40 S39: Migrate dungeon objectives and rewards
+- [ ] #41 S40: Migrate arena, sound and feedback
+
+### 9. UI foundations and menus
+- [ ] #42 S41: Create shared Godot theme and controls
+- [ ] #43 S42: Migrate main menu and character screens
+- [ ] #44 S43: Migrate settings and multiplayer lobby
+- [ ] #45 S44: Migrate dungeon generation and arena setup UI
+- [ ] #46 S45: Implement gameplay HUD and game-over navigation
+
+### 10. Character and gameplay UI
+- [ ] #47 S46: Migrate inventory and equipment UI
+- [ ] #48 S47: Migrate attributes and condition UI
+- [ ] #49 S48: Integrate approved body damage POC
+- [ ] #50 S49: Migrate dungeon browser and objective UI
+- [ ] #51 S50: Migrate debug and limb inspector tools
+
+### 11. Crafting UI
+- [ ] #52 S51: Migrate crafting hub and part library
+- [ ] #53 S52: Migrate material processing UI
+- [ ] #54 S53: Migrate forge UI
+- [ ] #55 S54: Migrate part authoring and geometry editing
+- [ ] #56 S55: Migrate assembly canvas and template browser
+
+### 12. Persistence and cutover preparation
+- [ ] #57 S56: Adapt save/load for unified spatial state
+- [ ] #58 S57: Migrate multiplayer integration
+- [ ] #59 S58: Integrate data, resources and configuration
+- [ ] #60 S59: Close gameplay/UI/3D parity gaps
+- [ ] #61 S60: Prepare solution, test suites and Windows export
+
+After S60: stabilisation gate (ValidationPlan.md). Track fixes as additional linked stories. Do not run tests earlier. A checked implementation box is not test evidence.

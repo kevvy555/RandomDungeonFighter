@@ -1,0 +1,250 @@
+{
+  "feature": 1,
+  "branch": "feature/godot-3d-migration",
+  "base": "Development",
+  "baseline": "50d47ee2d93feabbe8762086f14ed31adb40a0bb",
+  "validation": "deferred-until-all-implementation-stories-complete",
+  "stories": [
+    {
+      "id": "S01",
+      "issue": 2
+    },
+    {
+      "id": "S02",
+      "issue": 3
+    },
+    {
+      "id": "S03",
+      "issue": 4
+    },
+    {
+      "id": "S04",
+      "issue": 5
+    },
+    {
+      "id": "S05",
+      "issue": 6
+    },
+    {
+      "id": "S06",
+      "issue": 7
+    },
+    {
+      "id": "S07",
+      "issue": 8
+    },
+    {
+      "id": "S08",
+      "issue": 9
+    },
+    {
+      "id": "S09",
+      "issue": 10
+    },
+    {
+      "id": "S10",
+      "issue": 11
+    },
+    {
+      "id": "S11",
+      "issue": 12
+    },
+    {
+      "id": "S12",
+      "issue": 13
+    },
+    {
+      "id": "S13",
+      "issue": 14
+    },
+    {
+      "id": "S14",
+      "issue": 15
+    },
+    {
+      "id": "S15",
+      "issue": 16
+    },
+    {
+      "id": "S16",
+      "issue": 17
+    },
+    {
+      "id": "S17",
+      "issue": 18
+    },
+    {
+      "id": "S18",
+      "issue": 19
+    },
+    {
+      "id": "S19",
+      "issue": 20
+    },
+    {
+      "id": "S20",
+      "issue": 21
+    },
+    {
+      "id": "S21",
+      "issue": 22
+    },
+    {
+      "id": "S22",
+      "issue": 23
+    },
+    {
+      "id": "S23",
+      "issue": 24
+    },
+    {
+      "id": "S24",
+      "issue": 25
+    },
+    {
+      "id": "S25",
+      "issue": 26
+    },
+    {
+      "id": "S26",
+      "issue": 27
+    },
+    {
+      "id": "S27",
+      "issue": 28
+    },
+    {
+      "id": "S28",
+      "issue": 29
+    },
+    {
+      "id": "S29",
+      "issue": 30
+    },
+    {
+      "id": "S30",
+      "issue": 31
+    },
+    {
+      "id": "S31",
+      "issue": 32
+    },
+    {
+      "id": "S32",
+      "issue": 33
+    },
+    {
+      "id": "S33",
+      "issue": 34
+    },
+    {
+      "id": "S34",
+      "issue": 35
+    },
+    {
+      "id": "S35",
+      "issue": 36
+    },
+    {
+      "id": "S36",
+      "issue": 37
+    },
+    {
+      "id": "S37",
+      "issue": 38
+    },
+    {
+      "id": "S38",
+      "issue": 39
+    },
+    {
+      "id": "S39",
+      "issue": 40
+    },
+    {
+      "id": "S40",
+      "issue": 41
+    },
+    {
+      "id": "S41",
+      "issue": 42
+    },
+    {
+      "id": "S42",
+      "issue": 43
+    },
+    {
+      "id": "S43",
+      "issue": 44
+    },
+    {
+      "id": "S44",
+      "issue": 45
+    },
+    {
+      "id": "S45",
+      "issue": 46
+    },
+    {
+      "id": "S46",
+      "issue": 47
+    },
+    {
+      "id": "S47",
+      "issue": 48
+    },
+    {
+      "id": "S48",
+      "issue": 49
+    },
+    {
+      "id": "S49",
+      "issue": 50
+    },
+    {
+      "id": "S50",
+      "issue": 51
+    },
+    {
+      "id": "S51",
+      "issue": 52
+    },
+    {
+      "id": "S52",
+      "issue": 53
+    },
+    {
+      "id": "S53",
+      "issue": 54
+    },
+    {
+      "id": "S54",
+      "issue": 55
+    },
+    {
+      "id": "S55",
+      "issue": 56
+    },
+    {
+      "id": "S56",
+      "issue": 57
+    },
+    {
+      "id": "S57",
+      "issue": 58
+    },
+    {
+      "id": "S58",
+      "issue": 59
+    },
+    {
+      "id": "S59",
+      "issue": 60
+    },
+    {
+      "id": "S60",
+      "issue": 61
+    }
+  ],
+  "status": "planning"
+}

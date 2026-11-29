@@ -1,0 +1,3 @@
+# Intentional divergences
+
+Approved 2026-11-29: D04 unified physical 3D world instead of separate planar views; D06 functional primitive geometry/colours instead of legacy sprites/art; D08 clean native Godot UI instead of exact nine-slice recreation; D09 physical crafting previews in 3D; D10/D16 deferred validation and essential compile-only exception. These authorise presentation and necessary dimensional changes, not arbitrary gameplay changes. Normal 2D UI remains. No save break or feature retirement approved. Record each further divergence with source, target, impact, decision date, approval and story before implementation if material.
