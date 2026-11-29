@@ -30,7 +30,8 @@ public static class StairGenerator
         long startX, long startY,
         long upperAbsZ, long lowerAbsZ,
         int width, CardinalDirection direction,
-        JunctionType origin = JunctionType.CorridorToStairsTop)
+        JunctionType origin = JunctionType.CorridorToStairsTop,
+        bool connectPhysicalCells = false)
     {
         var R = sphere.Radius;
         var dZ = upperAbsZ - lowerAbsZ;
@@ -88,6 +89,10 @@ public static class StairGenerator
         CarveStairPad(sphere, segSize, digState, allocation,
             bottomX, bottomY, lowerAbsZ, halfW, direction, JunctionType.CorridorToStairsBottom);
 
+        if (connectPhysicalCells)
+            ConnectTreads(sphere, segSize, digState, allocation, startX, startY,
+                upperAbsZ, lowerAbsZ, halfW, direction, origin);
+
         return (bottomX, bottomY);
     }
 
@@ -124,6 +129,41 @@ public static class StairGenerator
             digState.SetDirection(ax, ay, absZ, (byte)direction);
             digState.SetMarker(ax, ay, absZ, (byte)origin);
             AssignMaterial(digState, sphere, segSize, ax, ay, absZ);
+        }
+    }
+
+    // A diagonal step is not an opening for a solid 3D character. Carve the
+    // cell directly above the next tread, joining both levels through faces.
+    private static void ConnectTreads(
+        SphereRegionShape sphere, int segSize, CelestialBodyState digState,
+        SegmentAllocation allocation, long startX, long startY, long upperZ,
+        long lowerZ, int halfWidth, CardinalDirection direction, JunctionType origin)
+    {
+        var (dx, dy) = RoomShapeGenerator.DirectionOffset(direction);
+        for (long step = 1; step <= upperZ - lowerZ; step++)
+        {
+            var z = upperZ - step;
+            for (var w = -halfWidth; w <= halfWidth; w++)
+            {
+                var x = startX + dx * step + (dx == 0 ? w : 0);
+                var y = startY + dy * step + (dy == 0 ? w : 0);
+                if (!digState.IsStairs(x, y, z) ||
+                    !digState.IsStairs(x - dx, y - dy, z + 1))
+                    continue;
+                if (!allocation.IsTileInAllocatedSegment(x, y, z + 1, segSize))
+                    continue;
+                var sx = (x + .5) / segSize - sphere.CenterX;
+                var sy = (y + .5) / segSize - sphere.CenterY;
+                var sz = (z + 1.5) / segSize - sphere.CenterZ;
+                if (sx * sx + sy * sy + sz * sz > sphere.Radius * sphere.Radius)
+                    continue;
+                // Existing landing annotations take precedence.
+                if (digState.IsStairs(x, y, z + 1)) continue;
+                digState.SetStairs(x, y, z + 1);
+                digState.SetDirection(x, y, z + 1, (byte)direction);
+                digState.SetMarker(x, y, z + 1, (byte)origin);
+                AssignMaterial(digState, sphere, segSize, x, y, z + 1);
+            }
         }
     }
 

@@ -18,7 +18,7 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     {
         ArgumentNullException.ThrowIfNull(generation);
         Suspend();
-        return generation.StartSessionOnCelestialBody(characterId, seed);
+        return generation.StartSessionOnCelestialBody(characterId, seed, connectedPhysicalStairs: true);
     }
 
     public GameSessionController AttachCurrent(

@@ -101,4 +101,8 @@ public sealed record SessionConfig(
     string SolarSystemName = "Default System",
     string CelestialBodyName = "Dungeon Planet",
     string DungeonName = "The Dungeon"
-);
+)
+{
+    /// <summary>New physical sessions carve face-connected stair passages. Older saves retain their original topology.</summary>
+    public bool UseConnectedPhysicalStairs { get; init; }
+}

@@ -366,21 +366,23 @@ public sealed class DungeonLevelGenerator
         var upperZ = Math.Max(_level.AbsZ, next.AbsZ);
         var lowerZ = Math.Min(_level.AbsZ, next.AbsZ);
 
-        StairGenerator.CarveStaircase(
-            _sphere, _segSize, _digState, _allocation,
-            job.AbsX, job.AbsY,
-            upperZ, lowerZ,
-            job.CorridorWidth, job.Direction, job.StairOrigin);
-
-        StairsOut.Add(new PlacedStairs(0, _dungeonIndex, job.AbsX, job.AbsY,
-            Math.Max(_level.AbsZ, next.AbsZ), Math.Min(_level.AbsZ, next.AbsZ),
-            job.CorridorWidth, job.Direction, job.StairOrigin));
-
         var dZ = upperZ - lowerZ;
         var (dirX, dirY) = RoomShapeGenerator.DirectionOffset(job.Direction);
-        var bottomAbsZ = lowerZ;
-        var bottomX = job.AbsX + (long)(dirX * dZ);
-        var bottomY = job.AbsY + (long)(dirY * dZ);
+        var bottomX = job.AbsX + dirX * dZ;
+        var bottomY = job.AbsY + dirY * dZ;
+        var ascending = _config.UseConnectedPhysicalStairs && next.AbsZ > _level.AbsZ;
+        var upperX = ascending ? bottomX : job.AbsX;
+        var upperY = ascending ? bottomY : job.AbsY;
+        var downDirection = ascending ? PlacementGrid.Opposite(job.Direction) : job.Direction;
+
+        StairGenerator.CarveStaircase(
+            _sphere, _segSize, _digState, _allocation,
+            upperX, upperY, upperZ, lowerZ,
+            job.CorridorWidth, downDirection, job.StairOrigin,
+            _config.UseConnectedPhysicalStairs);
+
+        StairsOut.Add(new PlacedStairs(0, _dungeonIndex, upperX, upperY,
+            upperZ, lowerZ, job.CorridorWidth, downDirection, job.StairOrigin));
         var entranceDir = PlacementGrid.Opposite(job.Direction);
         var childGen = new DungeonLevelGenerator(
             _sphere, _config, _segSize, _rng, _digState, _layout,

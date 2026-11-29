@@ -533,9 +533,9 @@ public sealed class GenerationController
         return config;
     }
 
-    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed)
+    public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, bool connectedPhysicalStairs = false)
     {
-        var config = BuildConfig(seed);
+        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs };
         GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
         return config;
     }
@@ -544,9 +544,9 @@ public sealed class GenerationController
     /// Generates all celestial bodies and their dungeons without starting a game session.
     /// Returns preview data suitable for rendering Z-slice cross-sections.
     /// </summary>
-    public DungeonPreviewData GeneratePreview(int seed)
+    public DungeonPreviewData GeneratePreview(int seed, bool connectedPhysicalStairs = false)
     {
-        var config = BuildConfig(seed);
+        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs };
         var bodies = CelestialSystemBlueprint.Create(config,MinPlanetSize,MaxPlanetSize).Bodies;
 
         var preview = new DungeonPreviewData { SegmentSize = config.SegmentSizeTiles };
