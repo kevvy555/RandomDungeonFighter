@@ -97,6 +97,16 @@ public sealed class CharacterService
         _currentCharacter = character;
     }
 
+    /// <summary>Persist a selection before publishing it in memory; callers can observe failure.</summary>
+    public async Task SetCurrentCharacterAsync(Character character, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(character);
+        var doc = await _store.GetAsync(cancellationToken);
+        doc.CurrentCharacterId = character.Id.Value;
+        await _store.SaveAsync(doc, cancellationToken);
+        _currentCharacter = character;
+    }
+
     public Character? GetCurrentCharacter()
     {
         return _currentCharacter;

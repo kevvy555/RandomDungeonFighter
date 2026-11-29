@@ -28,7 +28,7 @@ public static class MainMenuScreen
         card.AddChild(GameControls.ActionButton("Control Testing", flow.GoToControlTesting));
         card.AddChild(GameControls.ActionButton("Arena", flow.GoToArenaSetup));
         card.AddChild(GameControls.ActionButton("Quit", quit));
-        start.GrabFocus();
+        start.TreeEntered += () => start.CallDeferred("grab_focus");
         return root;
     }
 }

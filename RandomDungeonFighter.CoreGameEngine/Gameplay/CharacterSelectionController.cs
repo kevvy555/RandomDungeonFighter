@@ -42,11 +42,13 @@ public sealed class CharacterSelectionController
     public int SelectedCharacterIndex { get; private set; } = -1;
     public Character? SelectedCharacter => _selectedCharacter;
     public Character? CurrentCharacter => _characterService.GetCurrentCharacter();
+    public string? LoadError { get; private set; }
 
     public CharacterDraft DefaultDraft => new("", CharacterRace.Human, CharacterClass.Warrior);
 
     public async Task LoadCharactersAsync()
     {
+        LoadError = null;
         try
         {
             await _characterService.ItemStorage.LoadAsync();
@@ -61,6 +63,7 @@ public sealed class CharacterSelectionController
         }
         catch (Exception ex)
         {
+            LoadError = ex.Message;
             System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
             _characters.Clear();
         }
@@ -269,6 +272,23 @@ public sealed class CharacterSelectionController
 
         _characterService.SetCurrentCharacter(_selectedCharacter);
         System.Diagnostics.Debug.WriteLine($"Set current character: {_selectedCharacter.Name}");
+    }
+
+    /// <summary>Awaitable selection for hosts that must present persistence failures.</summary>
+    public async Task<bool> SetCurrentCharacterAsync()
+    {
+        if (_selectedCharacter is not { IsDead: false } selected || LoadError is not null)
+            return false;
+        try
+        {
+            await _characterService.SetCurrentCharacterAsync(selected);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Error selecting character: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>

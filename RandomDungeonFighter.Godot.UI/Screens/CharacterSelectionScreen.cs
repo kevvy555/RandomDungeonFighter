@@ -20,6 +20,7 @@ public sealed class CharacterSelectionScreen
     private readonly Label _details = GameControls.Text("", 16);
     private readonly Button _create, _save, _current, _delete, _back;
     private readonly Godot.Timer _poll = new() { WaitTime = .05, Autostart = true };
+    private bool _loaded;
     private Task<bool>? _operation;
     private Action<bool>? _onComplete;
 
@@ -69,14 +70,24 @@ public sealed class CharacterSelectionScreen
         stack.AddChild(_back);
         Root.AddChild(_poll);
         _poll.Timeout += Poll;
-        Start(Load, loaded => { RebuildList(); if (_controller.Characters.Count == 0) CreateDraft();
-            else Select(Math.Max(0, FindCurrentIndex())); });
+        Start(Load, loaded =>
+        {
+            _loaded = loaded;
+            if (!loaded)
+            {
+                _status.Text = "Could not load characters. Return to the menu and retry.";
+                return;
+            }
+            RebuildList();
+            if (_controller.Characters.Count == 0) CreateDraft();
+            else Select(Math.Max(0, FindCurrentIndex()));
+        });
     }
 
     private async Task<bool> Load()
     {
         await _controller.LoadCharactersAsync();
-        return true;
+        return _controller.LoadError is null;
     }
 
     private int FindCurrentIndex()
@@ -101,7 +112,7 @@ public sealed class CharacterSelectionScreen
 
     private void CreateDraft()
     {
-        if (_operation is not null) return;
+        if (!_loaded || _operation is not null) return;
         _list.DeselectAll();
         ApplyDraft(_controller.CreateNewCharacter());
         _name.GrabFocus();
@@ -110,7 +121,7 @@ public sealed class CharacterSelectionScreen
 
     private void Select(int index)
     {
-        if (_operation is not null || index < 0 || index >= _controller.Characters.Count) return;
+        if (!_loaded || _operation is not null || index < 0 || index >= _controller.Characters.Count) return;
         ApplyDraft(_controller.SelectCharacter(index));
         _list.Select(index);
         _status.Text = "";
@@ -147,10 +158,11 @@ public sealed class CharacterSelectionScreen
     private void SetCurrent()
     {
         if (_controller.SelectedCharacter is not { IsDead: false }) return;
-        _controller.SetCurrentCharacter();
-        RebuildList();
-        RefreshControls();
-        _status.Text = "Current character selected.";
+        Start(_controller.SetCurrentCharacterAsync, ok =>
+        {
+            RebuildList();
+            _status.Text = ok ? "Current character selected." : "Selection could not be saved.";
+        });
     }
 
     private void ConfirmDelete()
@@ -201,19 +213,21 @@ public sealed class CharacterSelectionScreen
     private void RefreshControls()
     {
         var busy = _operation is not null;
+        var blocked = busy || !_loaded;
         var selected = _controller.SelectedCharacter;
         var creating = _controller.Mode == CharacterSelectionMode.Create;
-        _list.MouseFilter = busy ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
-        _name.Editable = !busy;
-        _race.Disabled = busy;
-        _class.Disabled = busy;
-        _materials.Visible = creating;
-        _materials.Disabled = busy;
-        _create.Disabled = busy;
+        _list.MouseFilter = blocked ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        _list.FocusMode = blocked ? Control.FocusModeEnum.None : Control.FocusModeEnum.All;
+        _name.Editable = !blocked;
+        _race.Disabled = blocked;
+        _class.Disabled = blocked;
+        _materials.Visible = creating && _loaded;
+        _materials.Disabled = blocked;
+        _create.Disabled = blocked;
         _save.Text = creating ? "Create" : "Update";
-        _save.Disabled = busy || (!creating && selected is null);
-        _current.Disabled = busy || selected is null || selected.IsDead || selected.Id == _controller.CurrentCharacter?.Id;
-        _delete.Disabled = busy || selected is null || _controller.Characters.Count <= 1;
+        _save.Disabled = blocked || (!creating && selected is null);
+        _current.Disabled = blocked || selected is null || selected.IsDead || selected.Id == _controller.CurrentCharacter?.Id;
+        _delete.Disabled = blocked || selected is null || _controller.Characters.Count <= 1;
         _back.Disabled = busy;
         _details.Text = selected is null ? "" : $"Health: {selected.Health:F0} / {selected.MaxHealth:F0}";
     }
