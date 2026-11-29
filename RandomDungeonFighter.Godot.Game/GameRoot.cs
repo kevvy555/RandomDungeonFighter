@@ -214,6 +214,7 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
+        Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
             flow.BackFromBodyDamage).Root);
@@ -359,7 +360,7 @@ public partial class GameRoot : Node
             state.Screen switch
             {
                 GameFlowScreen.CraftingHub => Services.App.Flow.BackFromCrafting,
-                GameFlowScreen.PartLibrary or GameFlowScreen.PartAuthoring or GameFlowScreen.Forge or
+                GameFlowScreen.PartLibrary or GameFlowScreen.PartAuthoring or
                 GameFlowScreen.AssemblyCanvas or GameFlowScreen.TemplateBrowser or GameFlowScreen.Processing
                     => Services.App.Flow.ReturnToCraftingHub,
                 _ => null

@@ -177,7 +177,7 @@ public sealed class GameFlowController
 
     public void GoToForge()
     {
-        SetState(new GameFlowState(GameFlowScreen.Forge));
+        SetState(new GameFlowState(GameFlowScreen.Forge, _craftingReturn.CharacterId, GameFlowScreen.CraftingHub));
     }
 
     public void BackFromForge()

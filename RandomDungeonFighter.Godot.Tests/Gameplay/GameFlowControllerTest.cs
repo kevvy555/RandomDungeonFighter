@@ -22,7 +22,11 @@ public sealed class GameFlowControllerTest
         flow.BackFromPartAuthoring();
         Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.CraftingHub));
         flow.GoToForge();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Forge));
+        Assert.That(flow.State.CharacterId, Is.EqualTo(character));
+        Assert.That(flow.State.ReturnScreen, Is.EqualTo(GameFlowScreen.CraftingHub));
         flow.BackFromForge();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.CraftingHub));
         flow.GoToProcessing();
         flow.ReturnToCraftingHub();
         flow.BackFromCrafting();
