@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.Godot.Game.Input;
 using RandomDungeonFighter.Godot.UI.Navigation;
+using RandomDungeonFighter.Godot.UI.World;
 using RandomDungeonFighter.Godot.Game.Application;
 
 namespace RandomDungeonFighter.Godot.Game;
@@ -19,6 +20,7 @@ public partial class GameRoot : Node
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
+    private WorldDebugOverlay? _worldDiagnostics;
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
@@ -102,10 +104,13 @@ public partial class GameRoot : Node
                 {
                     var vertical=(DungeonInput.IsPressed(InputAction.MoveZUp)?1:0)-
                         (DungeonInput.IsPressed(InputAction.MoveZDown)?1:0);
-                    controller.UpdatePhysical(DungeonInput.ReadMovement(),vertical,(float)Math.Clamp(delta,0,.1));
+                    var seconds=(float)Math.Clamp(delta,0,.1);
+                    controller.UpdatePhysical(DungeonInput.ReadMovement(),vertical,seconds);
+                    UpdateCameraControls(seconds);
                 }
                 physical.Refresh();
                 _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
+                _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
             }
             catch (Exception error)
             {
@@ -177,6 +182,22 @@ public partial class GameRoot : Node
         }
     }
 
+    private void UpdateCameraControls(float seconds)
+    {
+        if (_physicalPresentation is null || _worldDiagnostics is null) return;
+        if (DungeonInput.WasPressed(InputAction.ToggleDebugPanel))
+        {
+            _worldDiagnostics.Root.Visible = !_worldDiagnostics.Root.Visible;
+            if (!_worldDiagnostics.Root.Visible) _physicalPresentation.CameraControls.Reset();
+        }
+        if (!_worldDiagnostics.Root.Visible) return;
+        int Axis(InputAction positive,InputAction negative) => (DungeonInput.IsPressed(positive)?1:0)-(DungeonInput.IsPressed(negative)?1:0);
+        var controls=_physicalPresentation.CameraControls;
+        if (DungeonInput.WasPressed(InputAction.DebugCamReset)) controls.Reset();
+        else controls.Adjust(Axis(InputAction.DebugCamRight,InputAction.DebugCamLeft),
+            Axis(InputAction.DebugCamUp,InputAction.DebugCamDown),Axis(InputAction.DebugZUp,InputAction.DebugZDown),seconds);
+    }
+
     private void MountPhysicalWorld()
     {
         var controller = Services.Session.AttachCurrent();
@@ -185,11 +206,19 @@ public partial class GameRoot : Node
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors);
         ShowWorld(_physicalPresentation.Root);
+        _worldDiagnostics = new WorldDebugOverlay();
+        GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
     }
 
     private void UnmountPhysicalWorld()
     {
+        if (_worldDiagnostics is { } diagnostics)
+        {
+            diagnostics.Root.GetParent()?.RemoveChild(diagnostics.Root);
+            diagnostics.Root.QueueFree();
+            _worldDiagnostics=null;
+        }
         if (_physicalPresentation is null)
         {
             _services?.Session.Suspend();

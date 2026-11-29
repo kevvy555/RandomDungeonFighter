@@ -1,0 +1,40 @@
+using Godot;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
+
+/// <summary>Transient presentation-only camera inspection. Never changes the simulation position.</summary>
+public sealed class WorldCameraControls
+{
+    private float _yaw;
+    private float _pitch;
+    public float FieldOfView {get;private set;}=75;
+
+    public void Adjust(int yaw,int pitch,int zoom,float seconds)
+    {
+        if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
+        _yaw=MathF.IEEERemainder(_yaw+yaw*seconds*1.5f,MathF.Tau);
+        _pitch=Math.Clamp(_pitch+pitch*seconds*1.5f,-1.2f,1.2f);
+        FieldOfView=Math.Clamp(FieldOfView-zoom*seconds*45,30,100);
+    }
+
+    public void Reset()
+    {
+        _yaw=0;_pitch=0;FieldOfView=75;
+    }
+
+    public WorldCameraPose Apply(WorldCameraPose pose)
+    {
+        var forward=(pose.Target-pose.Position).Normalized();
+        var up=pose.Up.Normalized();
+        // Use an orthonormal look frame; the baseline surface camera may look down.
+        var right=forward.Cross(up).Normalized();
+        if(right.LengthSquared()<.001f)return pose;
+        var direction=forward.Rotated(up,_yaw);
+        right=direction.Cross(up).Normalized();
+        var baseElevation=MathF.Asin(Math.Clamp(direction.Dot(up),-1,1));
+        var elevation=Math.Clamp(baseElevation+_pitch,-1.45f,1.45f);
+        var planar=(direction-up*direction.Dot(up)).Normalized();
+        var look=(planar*MathF.Cos(elevation)+up*MathF.Sin(elevation)).Normalized();
+        return new(pose.Position,pose.Position+look*(pose.Target-pose.Position).Length(),up);
+    }
+}

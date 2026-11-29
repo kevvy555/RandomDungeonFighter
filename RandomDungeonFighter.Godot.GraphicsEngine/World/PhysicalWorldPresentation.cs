@@ -20,6 +20,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private bool _disposed;
     private const int PatchRadius = 2;
 
+    public WorldCameraControls CameraControls { get; } = new();
+
     public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
 
     public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
@@ -73,7 +75,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
         }
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper);
-        var pose = WorldCameraPose.Resolve(player,mapper,nearest);
+        var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
+        _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
         _stars.Position = pose.Position;
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;
