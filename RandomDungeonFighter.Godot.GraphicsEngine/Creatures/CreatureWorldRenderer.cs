@@ -14,10 +14,11 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
     ISpeciesDefinitionService? species)
 {
     private readonly Dictionary<EntityId, PrimitiveCreatureRig> _rigs = new();
+    private readonly Dictionary<EntityId, SpatialCoordinate> _previousPositions = new();
     private const float DrawDistance = 24;
 
     public void Refresh(PhysicalPlayerView player, CreatureEntity? character, RenderCoordinateMapper mapper,
-        CelestialBodyVisual? body)
+        CelestialBodyVisual? body, CreatureMotionFrame frame, WorldVolumeQueries queries)
     {
         var visible = new HashSet<EntityId>();
         if (character is not null && player.Context != PhysicalMovementContext.Underground)
@@ -29,8 +30,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
             var east = Vector3.Up.Cross(up);
             if (east.LengthSquared() < .00001f) east = Vector3.Right;
             east = east.Normalized();
-            var forward = up.Cross(east) * MathF.Cos(player.FacingAngle) + east * MathF.Sin(player.FacingAngle);
-            Add(character, point, up, forward, mapper.UnitsPerTile, visible);
+            var forward = player.Context == PhysicalMovementContext.Surface
+                ? up.Cross(east) * MathF.Cos(player.FacingAngle) + east * MathF.Sin(player.FacingAngle)
+                : new Vector3(MathF.Sin(player.FacingAngle), 0, MathF.Cos(player.FacingAngle));
+            Add(character, point, up, forward, mapper.UnitsPerTile, visible, frame);
         }
         foreach (var state in session.SphereDigStates.Values)
         {
@@ -41,16 +44,26 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 var relative = SpatialCoordinateMath.RelativeTo(monster.Position, player.Position, mapper.SegmentSize);
                 if (relative.X * relative.X + relative.Y * relative.Y + relative.Z * relative.Z > DrawDistance * DrawDistance)
                     continue;
+                var speed = 0f;
+                if (frame.Seconds > 0 && _previousPositions.TryGetValue(monster.Id, out var previous))
+                {
+                    var delta = SpatialCoordinateMath.RelativeTo(monster.Position, previous, mapper.SegmentSize);
+                    speed = (float)(Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y) / frame.Seconds);
+                }
+                _previousPositions[monster.Id] = monster.Position;
+                var radius = monster.CollisionRadius > 0 ? Math.Min(monster.CollisionRadius, .49f) : .35f;
+                var foot = SpatialCoordinateMath.Translate(monster.Position, mapper.SegmentSize, 0, 0, -radius);
+                var grounded = queries.HasSupport(foot, 0, 0, -1, .025);
                 Add(monster, mapper.ToRender(monster.Position), Vector3.Up,
                     new Vector3(MathF.Sin(monster.FacingAngle), 0, MathF.Cos(monster.FacingAngle)),
-                    mapper.UnitsPerTile, visible);
+                    mapper.UnitsPerTile, visible, new CreatureMotionFrame(frame.Seconds, speed, grounded));
             }
         }
         foreach (var id in _rigs.Keys.Where(id => !visible.Contains(id)).ToArray()) Remove(id);
     }
 
     private void Add(CreatureEntity creature, Vector3 point, Vector3 up, Vector3 forward,
-        float unitsPerTile, HashSet<EntityId> visible)
+        float unitsPerTile, HashSet<EntityId> visible, CreatureMotionFrame frame)
     {
         if (!_rigs.TryGetValue(creature.Id, out var rig) || !ReferenceEquals(rig.Creature, creature) || !rig.MatchesAnatomy())
         {
@@ -61,12 +74,13 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         }
         var radius = creature.CollisionRadius > 0 ? Math.Clamp(creature.CollisionRadius, .01f, .49f) : .35f;
         rig.Place(point, up, forward, radius * 2 * unitsPerTile);
-        rig.ApplyPose(null);
+        rig.Advance(frame);
         visible.Add(creature.Id);
     }
 
     private void Remove(EntityId id)
     {
+        _previousPositions.Remove(id);
         if (!_rigs.Remove(id, out var rig)) return;
         rig.Root.GetParent()?.RemoveChild(rig.Root);
         rig.Root.QueueFree();

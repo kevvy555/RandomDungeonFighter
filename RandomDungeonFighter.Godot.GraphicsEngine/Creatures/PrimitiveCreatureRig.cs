@@ -19,6 +19,7 @@ public sealed class PrimitiveCreatureRig
     private readonly TerrainMaterialPalette _palette;
     private readonly IReadOnlyDictionary<BodyPartType, JointConstraint> _constraints;
     private readonly float _torsoWidth;
+    private readonly CreaturePosePlayer _posePlayer;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
@@ -27,6 +28,7 @@ public sealed class PrimitiveCreatureRig
         Creature = creature;
         _palette = palette;
         _layout = CreatureRigLayout.Build(creature.BodyParts);
+        _posePlayer = new CreaturePosePlayer(_layout);
         _torsoWidth = _layout.Parts.FirstOrDefault(p => p.Part.PartType == BodyPartType.Torso)?.Size.X ?? 1;
         _constraints = ResolveConstraints(species);
         Root.AddChild(_center);
@@ -55,8 +57,10 @@ public sealed class PrimitiveCreatureRig
         var factor = _layout.LargestExtent > 0 ? extent / _layout.LargestExtent : 1f;
         Root.Scale = Vector3.One * factor;
         _center.Rotation = Creature.IsDead ? new Vector3(MathF.PI / 2, 0, 0) : Vector3.Zero;
-        _center.Position = -(new Basis(Quaternion.FromEuler(_center.Rotation)) * Convert(_layout.BoundsCenter));
+        _center.Position = -(_center.Basis * Convert(_layout.BoundsCenter));
     }
+
+    public void Advance(CreatureMotionFrame frame) => ApplyPose(Creature.IsDead ? null : _posePlayer.Step(frame));
 
     public void ApplyPose(AnimationPose? pose)
     {

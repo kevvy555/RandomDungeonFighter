@@ -1,0 +1,99 @@
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+
+/// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
+public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
+    float? JumpProgress = null);
+
+/// <summary>Presentation-only playback of canonical clips. Events are never gameplay commands here.</summary>
+public sealed class CreaturePosePlayer
+{
+    private readonly AnimationResolver _resolver = new();
+    private readonly AnimationClip _idle, _walk;
+    private readonly IReadOnlyList<RigPart> _parts;
+    private AnimationLayer? _base;
+    private bool _walking;
+    public bool IsWalking => _walking;
+    public GroundContactInfo GroundContact { get; private set; } = GroundContactInfo.FullyAirborne;
+
+    public CreaturePosePlayer(CreatureRigLayout layout)
+    {
+        _parts = layout.Parts;
+        // Include severed slots in the clip indexing. Losing a left limb must
+        // not renumber the remaining right limb or reset other pairs' gait.
+        int Count(BodyPartType type) => _parts.Count(p => p.Part.PartType == type);
+        var context = new PortableCreatureAnimationContext
+        {
+            ArmCount = Count(BodyPartType.UpperArm),
+            LegCount = Count(BodyPartType.UpperLeg),
+            HeadCount = Count(BodyPartType.Head),
+            HandCount = Count(BodyPartType.Hand),
+            TailCount = Count(BodyPartType.Tail),
+            WingCount = Count(BodyPartType.Wing),
+            Grip = GripStyle.None, ParticipatingHandSideIndexes = Array.Empty<int>()
+        };
+        _idle = new IdleClipFactory().Create(context);
+        _walk = new WalkClipFactory().Create(context);
+    }
+
+    public AnimationPose Step(CreatureMotionFrame frame)
+    {
+        if (!float.IsFinite(frame.Seconds) || frame.Seconds < 0)
+            throw new ArgumentOutOfRangeException(nameof(frame));
+        var speed = float.IsFinite(frame.SpeedTilesPerSecond) ? Math.Max(0, frame.SpeedTilesPerSecond) : 0;
+        var walking = frame.Grounded && !frame.JumpProgress.HasValue && speed > .025f;
+        if (_base is null || _walking != walking)
+        {
+            _resolver.RemoveLayer("locomotion");
+            _base = new AnimationLayer { LayerId = "locomotion", Priority = 0,
+                Clip = walking ? _walk : _idle, Weight = 1 };
+            _resolver.AddLayer(_base);
+            _walking = walking;
+        }
+        // Retain the legacy reference speed and bounded playback ratios.
+        _base.PlaybackSpeed = walking ? Math.Clamp(speed / 9f, .3f, 5f) : 1f;
+        _resolver.UpdateLayers(frame.Seconds);
+        var pose = _resolver.ResolveFinalPose();
+        if (frame.JumpProgress is { } progress && float.IsFinite(progress))
+            ApplyJump(pose, Math.Clamp(progress, 0, 1));
+        GroundContact = ResolveGroundContact(pose, frame.Grounded && !frame.JumpProgress.HasValue);
+        return pose;
+    }
+
+    private void ApplyJump(AnimationPose pose, float progress)
+    {
+        // No additional body displacement: Core already applies the physical arc.
+        var bend = MathF.Sin(progress * MathF.PI);
+        foreach (var part in _parts)
+        {
+            var pitch = part.Part.PartType switch
+            {
+                BodyPartType.UpperLeg => .42f * bend,
+                BodyPartType.LowerLeg => -.7f * bend,
+                BodyPartType.Foot => .18f * bend,
+                BodyPartType.UpperArm => -.30f * bend,
+                _ => 0f
+            };
+            if (pitch != 0)
+                pose.SetPartPose(part.Part.PartType, part.PoseIndex, 0, pitch: pitch);
+        }
+    }
+
+    private GroundContactInfo ResolveGroundContact(AnimationPose pose, bool supported)
+    {
+        if (!supported) return GroundContactInfo.FullyAirborne;
+        // Retain the existing side-parity contract, with any planted member of
+        // a multi-leg side counting as planted. Exact per-foot IK is separate.
+        LegPlantState State(int side)
+        {
+            var legs = _parts.Where(p => p.Part.PartType == BodyPartType.UpperLeg &&
+                !p.Part.IsSevered && p.PoseIndex % 2 == side);
+            return legs.Any(leg => !pose.TryGetPartPose(leg.Part.PartType, leg.PoseIndex, out var sample) ||
+                MathF.Abs(sample.PitchRadians) <= .30f) ? LegPlantState.Planted : LegPlantState.Lifted;
+        }
+        return new GroundContactInfo(State(0), State(1));
+    }
+}

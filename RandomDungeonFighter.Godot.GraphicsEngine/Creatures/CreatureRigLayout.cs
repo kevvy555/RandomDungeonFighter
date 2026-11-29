@@ -46,18 +46,19 @@ public sealed class CreatureRigLayout
         foreach (var type in groups.Keys.OrderBy(Depth))
         {
             var group = groups[type];
+            var hasUniqueSides = group.All(p => p.HasKnownSideIndex && p.SideIndex >= 0 && p.SideIndex < group.Length) &&
+                group.Select(p => p.SideIndex).Distinct().Count() == group.Length;
             for (var index = 0; index < group.Length; index++)
             {
                 var part = group[index];
                 var parent = ResolveParent(part, index, group.Length, external, result);
                 var size = new Vector3(Dimension(part.Width), Dimension(part.Height), Dimension(part.Depth));
                 var pivot = parent is null ? new Vector3(index * size.X, 0, 0)
-                    : Attachment(part.PartType, part.HasKnownSideIndex && part.SideIndex >= 0 && part.SideIndex < group.Length && group.Count(p => p.HasKnownSideIndex && p.SideIndex == part.SideIndex) == 1 ? part.SideIndex : index, group.Length, parent, size);
+                    : Attachment(part.PartType, hasUniqueSides ? part.SideIndex : index, group.Length, parent, size);
                 var mesh = MeshOffset(type, size);
                 // A unique recorded side is authoritative. Repeated/legacy indices receive
                 // a visual ordinal without rewriting the domain or inventing anatomical identity.
-                var poseIndex = part.HasKnownSideIndex && group.Count(p => p.HasKnownSideIndex && p.SideIndex == part.SideIndex) == 1
-                    ? part.SideIndex : index;
+                var poseIndex = hasUniqueSides ? part.SideIndex : index;
                 result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, size, poseIndex));
             }
         }

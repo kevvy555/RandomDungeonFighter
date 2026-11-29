@@ -1,4 +1,5 @@
 using Godot;
+using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.Godot.GraphicsEngine.World;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -138,7 +139,11 @@ public partial class GameRoot : Node
                     UpdateCameraControls(seconds);
                 }
                 physical.Refresh();
-                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
+                var motion = Services.Session.Controller;
+                var animation = new CreatureMotionFrame((float)Math.Clamp(delta, 0, .1),
+                    motion?.EffectiveSpeedTilesPerSecond ?? 0, motion?.IsPhysicalGrounded ?? false,
+                    motion?.IsJumping == true ? motion.JumpProgress : null);
+                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter, animation);
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
