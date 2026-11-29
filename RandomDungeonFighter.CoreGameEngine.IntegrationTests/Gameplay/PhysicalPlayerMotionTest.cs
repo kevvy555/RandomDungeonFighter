@@ -94,6 +94,55 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void EnterAndExitCarvedMouthThroughActualAdjacentVoxels()
+    {
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=8};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(8));
+        var body=new CelestialBodyState();
+        body.SetShaft(15,0,0);body.SetShaft(14,0,0);body.SetRoom(13,0,0);
+        var queries=new WorldVolumeQueries(8,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
+        var start=new SpatialCoordinate(2,0,0,.5f,.5f,.5f);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),getBodyState:id=>body);
+        motion.AdjustVertical(-4);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),Is.EqualTo((15L,0L,0L)));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+        var inside=motion.Position;
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.Position,Is.EqualTo(inside));
+        motion.MoveGround(InputState.None with { StrafeRight=true },0,2);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+        Assert.That(motion.BodyId,Is.EqualTo(region.Id));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8).X,Is.EqualTo(16));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+    }
+
+    [Test]
+    public void SurfaceDescentCannotEnterUncarvedRock()
+    {
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=8};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(8));
+        var body=new CelestialBodyState();
+        var queries=new WorldVolumeQueries(8,a=>spatial.CreateVolume(a,id=>body));
+        var start=new SpatialCoordinate(2,0,0,.5f,.5f,.5f);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)));
+        motion.AdjustVertical(-4);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8).X,Is.EqualTo(16));
+        Assert.That(new TerrainMotionSolver(queries).CanOccupy(motion.Position,.35f),Is.True);
+    }
+
+    [Test]
     public void SurfaceMotionAndLaunchKeepSameCanonicalEntityAndSnapshot()
     {
         var shape=new SphereRegionShape(0,0,0,2);

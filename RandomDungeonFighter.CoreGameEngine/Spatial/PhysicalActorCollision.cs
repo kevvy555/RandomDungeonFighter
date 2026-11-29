@@ -47,7 +47,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         return false;
     }
 
-    public SpatialCoordinate MovePlayer(SpatialCoordinate start, Vector3 displacement, float radius, double strength)
+    public SpatialCoordinate MovePlayer(SpatialCoordinate start, Vector3 displacement, float radius, double strength,
+        Func<SpatialCoordinate, bool>? stopAfter = null)
     {
         var length = displacement.Length();
         if (!float.IsFinite(length) || length > 2000) throw new ArgumentOutOfRangeException(nameof(displacement));
@@ -71,7 +72,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
                 if (!TryPush(current, candidate, radius, strength, out accepted)) accepted = current;
             }
             current = accepted;
-            if (current == before) break;
+            if (current == before || stopAfter?.Invoke(current) == true) break;
         }
         return current;
     }

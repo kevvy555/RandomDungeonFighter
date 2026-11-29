@@ -112,8 +112,9 @@ public sealed class PhysicalPlayerMotion
             MoveSurface(direction,distance);
             return;
         }
-        Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius,_strength()));
-        UpdateGroundContext(CurrentSphere!);
+        Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius,_strength(),
+            p=>KindAt(p)==SegmentTileKind.Space));
+        UpdateGroundContext();
     }
 
     public void AdjustVertical(double tiles)
@@ -131,6 +132,8 @@ public sealed class PhysicalPlayerMotion
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
         if(Context==PhysicalMovementContext.Underground)
             Commit(SweepConnector(tiles));
+        else if(tiles<0)
+            DescendSurface(tiles,sphere);
         else
             Commit(_actorClearance.Sweep(Position,up*(float)tiles,Radius,false));
         if(Context==PhysicalMovementContext.Surface&&SurfaceDistance(Position,sphere)>=LaunchAltitude)
@@ -142,7 +145,7 @@ public sealed class PhysicalPlayerMotion
             _grace=LaunchGrace;
         }
         else
-            UpdateGroundContext(sphere);
+            UpdateGroundContext();
     }
 
     // Recheck the canonical connector at each substep. A large frame or input
@@ -169,8 +172,25 @@ public sealed class PhysicalPlayerMotion
             var next=_actorClearance.Sweep(current,delta,Radius,false);
             if(next==current)break;
             current=next;
+            if(KindAt(current)==SegmentTileKind.Space)break;
         }
         return current;
+    }
+
+    // At the actual carved boundary, relinquish radial movement immediately.
+    // Further input uses underground motion rather than flying radially through rooms.
+    private void DescendSurface(double tiles,SphereRegionShape sphere)
+    {
+        if(Math.Abs(tiles)>2000)throw new ArgumentOutOfRangeException(nameof(tiles));
+        var steps=(int)Math.Ceiling(Math.Abs(tiles)/.2);
+        for(var i=0;i<steps;i++)
+        {
+            var next=_actorClearance.Sweep(Position,Radial(Position,sphere)*(float)(tiles/steps),Radius,false);
+            if(next==Position)break;
+            Commit(next);
+            UpdateGroundContext();
+            if(Context!=PhysicalMovementContext.Surface)break;
+        }
     }
 
     /// <summary>Displaces a jump along the actual up direction; terrain collision can shorten the arc.</summary>
@@ -207,9 +227,23 @@ public sealed class PhysicalPlayerMotion
             _gravity.Reset();
             return;
         }
-        var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
-        Commit(_gravity.Step(_actorClearance,Position,Radius,up,seconds));
-        UpdateGroundContext(sphere);
+        if(Context==PhysicalMovementContext.Surface)
+        {
+            // Limit radial falling so a single large timestep cannot cross the
+            // opening and continue under a different gravity direction.
+            var remaining=seconds;
+            while(remaining>0 && Context==PhysicalMovementContext.Surface)
+            {
+                var step=Math.Min(.025f,remaining);
+                Commit(_gravity.Step(_actorClearance,Position,Radius,Radial(Position,sphere),step));
+                UpdateGroundContext();
+                remaining-=step;
+            }
+            if(Context==PhysicalMovementContext.Underground)_gravity.Reset();
+            return;
+        }
+        Commit(_gravity.Step(_actorClearance,Position,Radius,Vector3.UnitZ,seconds));
+        UpdateGroundContext();
     }
 
     private void MoveSurface(Vector2 direction,float distance)
@@ -236,16 +270,22 @@ public sealed class PhysicalPlayerMotion
             }
             if(_actors.IsBlocked(candidate,Radius))break;
             Commit(candidate);
+            UpdateGroundContext();
+            if(Context!=PhysicalMovementContext.Surface)break;
         }
     }
 
-    private void UpdateGroundContext(SphereRegionShape sphere)
+    private SegmentTileKind KindAt(SpatialCoordinate position)
+        =>_queries.GetKind(VoxelAddress.FromPosition(position,Size));
+
+    private void UpdateGroundContext()
     {
-        var distance=SurfaceDistance(Position,sphere);
-        var kind=_queries.GetKind(VoxelAddress.FromPosition(Position,Size));
-        if(Context==PhysicalMovementContext.Surface&&distance<0&&kind==SegmentTileKind.Open)
+        // Voxel classification, not the analytic sphere approximation, owns
+        // the actual boundary used for terrain collision.
+        var kind=KindAt(Position);
+        if(Context==PhysicalMovementContext.Surface&&kind==SegmentTileKind.Open)
             Context=PhysicalMovementContext.Underground;
-        else if(Context==PhysicalMovementContext.Underground&&distance>=0&&kind==SegmentTileKind.Space)
+        else if(Context==PhysicalMovementContext.Underground&&kind==SegmentTileKind.Space)
             Context=PhysicalMovementContext.Surface;
     }
 
