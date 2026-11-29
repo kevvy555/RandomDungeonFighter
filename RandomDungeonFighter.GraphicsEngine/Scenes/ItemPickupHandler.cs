@@ -377,19 +377,10 @@ internal sealed class ItemPickupHandler
                 salvageItem.LifecycleState = ItemLifecycleState.Finalized;
 
                 // DD-12: try container first, then hand, then "No space"
-                var stored = _characterService.StoreItemForCurrentCharacter(salvageItem);
-                if (!stored)
+                if (!_characterService.TryStorePickedUpItem(salvageItem))
                 {
-                    if (character.TryHoldItem(salvageItem.ItemId))
-                    {
-                        character.AddOwnedItem(salvageItem.ItemId);
-                        _characterService.ItemStorage.StoreItem(salvageItem);
-                    }
-                    else
-                    {
-                        SpawnMsg("No space!");
-                        return false;
-                    }
+                    SpawnMsg("No space!");
+                    return false;
                 }
 
                 SpawnMsg("Picked up part!");
@@ -448,19 +439,10 @@ internal sealed class ItemPickupHandler
                     item.OwnerCharacterId = character.Id;
 
                     // DD-12: try container first, then hand, then "No space"
-                    var stored = _characterService.StoreItemForCurrentCharacter(item);
-                    if (!stored)
+                    if (!_characterService.TryStorePickedUpItem(item))
                     {
-                        if (character.TryHoldItem(item.ItemId))
-                        {
-                            character.AddOwnedItem(item.ItemId);
-                            _characterService.ItemStorage.StoreItem(item);
-                        }
-                        else
-                        {
-                            SpawnMsg("No space!");
-                            return false;
-                        }
+                        SpawnMsg("No space!");
+                        return false;
                     }
 
                     var label = item.Tags.Contains("key") || item.Tags.Contains("Key")
@@ -525,21 +507,10 @@ internal sealed class ItemPickupHandler
                     item.OwnerCharacterId = character.Id;
 
                     // DD-12: try container first, then hand, then "No space"
-                    var stored = _characterService.StoreItemForCurrentCharacter(item);
-                    if (!stored)
+                    if (!_characterService.TryStorePickedUpItem(item))
                     {
-                        // Container full or unavailable — try placing in an empty hand
-                        if (character.TryHoldItem(item.ItemId))
-                        {
-                            character.AddOwnedItem(item.ItemId);
-                            _characterService.ItemStorage.StoreItem(item);
-                        }
-                        else
-                        {
-                            // No container and no free hand — abort pickup
-                            SpawnMsg("No space!");
-                            return false;
-                        }
+                        SpawnMsg("No space!");
+                        return false;
                     }
 
                     if (drop.SourceSpeciesId == "key" || item.Tags.Contains("key"))
@@ -746,19 +717,10 @@ internal sealed class ItemPickupHandler
             }
 
             item.OwnerCharacterId = character.Id;
-            var stored = _characterService.StoreItemForCurrentCharacter(item);
-            if (!stored)
+            if (!_characterService.TryStorePickedUpItem(item))
             {
-                if (character.TryHoldItem(item.ItemId))
-                {
-                    character.AddOwnedItem(item.ItemId);
-                    _characterService.ItemStorage.StoreItem(item);
-                }
-                else
-                {
-                    SpawnMsg("No space!");
-                    return true;
-                }
+                SpawnMsg("No space!");
+                return true;
             }
 
             var name = !string.IsNullOrWhiteSpace(item.Name) ? item.Name : obj.DisplayName;

@@ -194,6 +194,26 @@ public sealed class CharacterService
         return result.Success;
     }
 
+    /// <summary>Legacy DD-12 pickup order: container first, then an empty hand.</summary>
+    public bool TryStorePickedUpItem(ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var character = _currentCharacter;
+        if (character is null)
+            return false;
+
+        item.OwnerCharacterId = character.Id;
+        if (StoreItemForCurrentCharacter(item))
+            return true;
+
+        if (!character.TryHoldItem(item.ItemId))
+            return false;
+
+        character.AddOwnedItem(item.ItemId);
+        _itemStorage.StoreItem(item);
+        return true;
+    }
+
     /// <summary>
     /// Gets the stored item instances for the given character's inventory IDs.
     /// </summary>

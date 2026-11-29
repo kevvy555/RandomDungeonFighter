@@ -3441,69 +3441,17 @@ public sealed partial class DungeonGameScene : BaseScene
 
         foreach (var attacker in attackers)
         {
-            // W09/W20: Build weapon-based attack via CombatAttackBuilder when available,
-            // falling back to legacy ComputeAttackDamage for unarmed/no-builder scenarios.
-            var weaponAttack = _monsterService!.BuildCreatureAttack(attacker);
-            double damage;
-
-            if (_combatService is not null)
-            {
-                AttackDefinition attack;
-                if (weaponAttack is not null)
-                {
-                    attack = weaponAttack.Attack;
-                    damage = attack.RawDamage;
-                }
-                else
-                {
-                    damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-                    attack = new AttackDefinition
-                    {
-                        RawDamage = damage,
-                        StrikeIntensity = damage,
-                        WeaponSurfaceHardness = getSurfaceHardness(attacker),
-                        WeaponType = WeaponType.Blunt
-                    };
-                }
-                var combatTarget = new CombatTarget { Target = character, Attack = attack };
-                var combatSource = CombatSource.FromCreature(attacker.Id, attacker.Name);
-                // W12: pass weapon + contact part for post-pipeline durability wear
-                var weaponId = weaponAttack is not null ? (EntityId?)weaponAttack.WeaponId : null;
-                var contactPart = weaponAttack is not null ? (EntityId?)weaponAttack.ContactPartId : null;
-                var severanceReport = _combatService.ResolveCombat(
-                    combatTarget, combatSource, attackerWeaponId: weaponId, contactPartId: contactPart);
-
-                if (severanceReport?.CreatedPlacedObject is not null)
-                    ctx.DigState?.PlacedObjects.Add(severanceReport.CreatedPlacedObject);
-
-                if ((character.IsDead || character.Health <= 0f) && onDeathIntercepted?.Invoke() == true)
-                    return;
-            }
-            else
-            {
-                damage = _monsterService.ComputeAttackDamage(attacker, _combatDamage);
-                character.ApplyDamage(damage);
-            }
+            var damage = DungeonCombatCoordinator.ResolveIncomingHit(_monsterService!, _combatService,
+                _combatDamage, character, attacker, getSurfaceHardness, ctx.DigState);
+            if (_combatService is not null && (character.IsDead || character.Health <= 0f)
+                && onDeathIntercepted?.Invoke() == true)
+                return;
 
             _soundService?.PlayAt(GameSoundId.MonsterSwing, attacker.X, attacker.Y);
             _soundService?.Play(GameSoundId.WeaponHit);
             _soundService?.Play(GameSoundId.PlayerDamage);
 
-            var kbDirX = (float)(ctx.PlayerAbsX - attacker.X);
-            var kbDirY = (float)(ctx.PlayerAbsY - attacker.Y);
-            var kbDist = MathF.Sqrt(kbDirX * kbDirX + kbDirY * kbDirY);
-            if (kbDist > 0.01f)
-            {
-                var kbX = kbDirX / kbDist * MonsterAI.KnockbackDistance;
-                var kbY = kbDirY / kbDist * MonsterAI.KnockbackDistance;
-                var newPx = _world.Player.X + kbX;
-                var newPy = _world.Player.Y + kbY;
-                if (_world.IsWalkable(newPx, newPy))
-                {
-                    _world.Player.X = newPx;
-                    _world.Player.Y = newPy;
-                }
-            }
+            DungeonCombatCoordinator.ApplyLegacyKnockback(_world, ctx.PlayerAbsX, ctx.PlayerAbsY, attacker);
 
             _floatingTextMgr.Spawn($"-{damage:F0}",
                 new Vector2(Screen.Width * 0.5f, Screen.Height * 0.5f - _tileSize),
@@ -3527,20 +3475,8 @@ public sealed partial class DungeonGameScene : BaseScene
         var character = _characterService.GetCurrentCharacter();
         if (character is null || !character.IsActive) return false;
 
-        // W09/W20: Build weapon-based attack for the player via CombatAttackBuilder
-        var weaponAttack = _monsterService.BuildCreatureAttack(character);
-        var effectiveDamage = weaponAttack?.Attack.RawDamage ?? damage;
-        if (effectiveDamage <= 0 && weaponAttack is null) return false;
-
-        var playerStrength = character.Strength;
-        var playerDexterity = character.Dexterity;
-        var playerBloodMul = character.BloodStrengthMultiplier;
-        var handlingDemand = weaponAttack?.DerivedStats.HandlingDemand ?? 0.0;
-
-        var result = _monsterService.TryPlayerAttackMonster(
-            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel,
-            effectiveDamage, playerStrength, playerDexterity,
-            playerBloodMul, handlingDemand, weaponAttack,
+        var result = DungeonCombatCoordinator.TryPlayerAttackMonster(_monsterService, character,
+            ctx.PlayerAbsX, ctx.PlayerAbsY, ctx.PlayerAbsZ, ctx.DepthLevel, damage,
             ctx.Geometry, ctx.Doors);
         if (result is null) return false;
 
@@ -3603,20 +3539,8 @@ public sealed partial class DungeonGameScene : BaseScene
 
         if (result.Value.WasDestroyed && ctx.DigState is not null)
         {
-            var corpse = result.Value.Corpse;
-            var rng = new System.Random();
-            var chunkCount = corpse.ResourceChunks.Count;
-
-            foreach (var chunk in corpse.ResourceChunks.Values)
-            {
-                var angle = rng.NextDouble() * System.Math.PI * 2.0;
-                var dist = 0.3 + rng.NextDouble() * 1.2;
-                chunk.X = result.Value.WorldX + (float)(System.Math.Cos(angle) * dist);
-                chunk.Y = result.Value.WorldY + (float)(System.Math.Sin(angle) * dist);
-                chunk.Z = ctx.PlayerAbsZ;
-                chunk.IsActive = true;
-                ctx.DigState.ResourceChunks.Add(chunk);
-            }
+            var chunkCount = DungeonCombatCoordinator.ScatterCorpseResources(result.Value, ctx.PlayerAbsZ,
+                ctx.DigState, new System.Random());
 
             if (chunkCount > 0)
             {
@@ -3624,7 +3548,6 @@ public sealed partial class DungeonGameScene : BaseScene
                     new Vector2(screenX, screenY - _tileSize * 0.5f), lifetime: 1.5f);
             }
 
-            corpse.ClearResourceChunks();
         }
 
         return true;
