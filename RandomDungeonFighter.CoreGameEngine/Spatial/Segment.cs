@@ -2,7 +2,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>
 /// The atomic spatial unit of the universe. Holds its address, lifecycle state,
-/// derived seed, and optionally generated content (v4 req 3.2, 6.1–6.5).
+/// derived seed, and optionally generated content (v4 req 3.2, 6.1â€“6.5).
 /// </summary>
 public sealed class Segment
 {
@@ -19,6 +19,9 @@ public sealed class Segment
     /// Generated content. Null when <see cref="State"/> is <see cref="SegmentState.Stub"/>.
     /// </summary>
     public ISegmentContent? Content { get; internal set; }
+
+    /// <summary>Resident derived physical view; independent of the temporary legacy projection.</summary>
+    public ISegmentVolume? PhysicalVolume { get; internal set; }
 
     /// <summary>
     /// Tracks whether the content has been modified by gameplay since generation.

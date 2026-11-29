@@ -1,7 +1,7 @@
 namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>
-/// Event hub for spatial state changes (v4 req 15.1–15.3).
+/// Event hub for spatial state changes (v4 req 15.1â€“15.3).
 /// Graphics and gameplay layers subscribe here rather than polling.
 /// </summary>
 public sealed class SpatialEvents
@@ -17,6 +17,12 @@ public sealed class SpatialEvents
     /// Parameters: regions exited (outermost first), regions entered (outermost first).
     /// </summary>
     public event Action<IReadOnlyList<Region>, IReadOnlyList<Region>>? RegionBoundaryCrossed;
+
+    /// <summary>A physical view was acquired or released. The body state is never removed by this event.</summary>
+    public event Action<SegmentAddress, bool>? VolumeResidencyChanged;
+
+    internal void RaiseVolumeResidencyChanged(SegmentAddress address, bool resident)
+        => VolumeResidencyChanged?.Invoke(address, resident);
 
     internal void RaiseSegmentStateChanged(Segment segment, SegmentState oldState, SegmentState newState)
         => SegmentStateChanged?.Invoke(segment, oldState, newState);

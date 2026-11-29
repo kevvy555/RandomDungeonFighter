@@ -162,6 +162,31 @@ public sealed class SpatialManager
         return new ComposedSegmentVolume(address, SegmentSizeTiles, layers);
     }
 
+    internal ISegmentVolume AcquireVolume(SegmentAddress address, Func<Guid, CelestialBodyState?> getBodyState)
+    {
+        var existing = TryGetSegment(address);
+        if (existing?.PhysicalVolume is { } resident)
+            return resident;
+
+        // Construct first so a failed provider cannot leave an orphaned stub.
+        var volume = CreateVolume(address, getBodyState);
+        var segment = GetOrCreateSegment(address);
+        segment.PhysicalVolume = volume;
+        Events.RaiseVolumeResidencyChanged(address, true);
+        return volume;
+    }
+
+    internal void ReleaseVolume(SegmentAddress address)
+    {
+        if (TryGetSegment(address) is not { PhysicalVolume: not null } segment)
+            return;
+        segment.PhysicalVolume = null;
+        // Do not remove legacy content or modified segment state during migration.
+        if (segment.State == SegmentState.Stub && segment.Content is null && !segment.IsModified)
+            _segments.Remove(address);
+        Events.RaiseVolumeResidencyChanged(address, false);
+    }
+
     private void CollectVolumeLayers(IReadOnlyList<Region> regions, SegmentAddress address,
         Func<Guid, CelestialBodyState?> getBodyState, List<(Region, ISegmentVolume)> layers)
     {
