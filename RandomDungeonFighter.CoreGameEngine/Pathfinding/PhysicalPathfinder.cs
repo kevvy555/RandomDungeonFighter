@@ -51,16 +51,39 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         {
             var next=cell.Offset(x,y,z,world.SegmentSize);
             if(!Walkable(next,radius,exclude,blocked))continue;
-            if(z!=0 && (exclude||!IsVertical(cell)||!IsVertical(next)))continue;
-            var reached=motion.Sweep(cell.Center,new Vector3(x,y,z),radius,false);
-            var delta=SpatialCoordinateMath.RelativeTo(reached,next.Center,world.SegmentSize);
+            if(z!=0 && (exclude||!IsVertical(cell)&&!IsVertical(next)))continue;
+            if(!TryGetWaypoint(cell,radius,out var from)||!TryGetWaypoint(next,radius,out var to))continue;
+            var (dx,dy,dz)=SpatialCoordinateMath.RelativeTo(to,from,world.SegmentSize);
+            // A route must be executable by the same swept clearance solver.
+            // On horizontal links both endpoints have a floor or an explicit connector.
+            var reached=motion.Sweep(from,new Vector3((float)dx,(float)dy,(float)dz),radius,false);
+            var delta=SpatialCoordinateMath.RelativeTo(reached,to,world.SegmentSize);
             if(Math.Abs(delta.X)+Math.Abs(delta.Y)+Math.Abs(delta.Z)<.001)yield return next;
         }
     }
 
     private bool Walkable(VoxelAddress cell,float radius,bool exclude,Func<VoxelAddress,bool>? blocked)
         =>world.GetKind(cell)==SegmentTileKind.Open && (!exclude||!IsVertical(cell))
-          && !(blocked?.Invoke(cell)??false) && motion.CanOccupy(cell.Center,radius);
+          && !(blocked?.Invoke(cell)??false) && TryGetWaypoint(cell,radius,out _);
+
+    /// <summary>Canonical center for a ground navigation waypoint. Ground actors
+    /// stand on the actual solid face, not at the midpoint of an air cell.
+    /// Annotated connectors may be traversed without a floor beneath them.</summary>
+    public bool TryGetWaypoint(VoxelAddress cell,float radius,out SpatialCoordinate position)
+    {
+        if(!float.IsFinite(radius)||radius<=0||radius>=.5f)
+            throw new ArgumentOutOfRangeException(nameof(radius));
+        position=cell.Center;
+        if(world.GetKind(cell)!=SegmentTileKind.Open)return false;
+        var below=cell.Offset(0,0,-1,world.SegmentSize);
+        if(world.IsSolid(below))
+        {
+            // Small clearance epsilon avoids rounding the foot into the solid voxel.
+            position=SpatialCoordinateMath.Translate(cell.Center,world.SegmentSize,0,0,radius-.5+.0001);
+            return motion.CanOccupy(position,radius);
+        }
+        return IsVertical(cell)&&motion.CanOccupy(position,radius);
+    }
 
     private bool IsVertical(VoxelAddress cell)=>world.IsVerticalConnector(cell);
 
