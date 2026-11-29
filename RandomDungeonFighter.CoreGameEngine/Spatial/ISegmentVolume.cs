@@ -9,4 +9,12 @@ public interface ISegmentVolume : ISegmentContent
     int Size { get; }
     SegmentTileKind GetKind(int x, int y, int z);
     DefinitionId? GetSolidMaterial(int x, int y, int z);
+
+    /// <summary>Geometry semantics; door panels remain dynamic objects, not baked solids.</summary>
+    VoxelTileType GetTileType(int x, int y, int z) => GetKind(x, y, z) switch
+    {
+        SegmentTileKind.Rock => VoxelTileType.Rock,
+        SegmentTileKind.Open => VoxelTileType.Floor,
+        _ => VoxelTileType.OutsideSphere
+    };
 }

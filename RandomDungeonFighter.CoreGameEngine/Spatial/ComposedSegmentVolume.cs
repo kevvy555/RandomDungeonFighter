@@ -12,6 +12,9 @@ public sealed class ComposedSegmentVolume(SegmentAddress address, int size,
     public SegmentTileKind GetKind(int x, int y, int z)
         => FindLayer(x, y, z)?.GetKind(x, y, z) ?? SegmentTileKind.Space;
 
+    public VoxelTileType GetTileType(int x, int y, int z)
+        => FindLayer(x, y, z)?.GetTileType(x, y, z) ?? VoxelTileType.OutsideSphere;
+
     public DefinitionId? GetSolidMaterial(int x, int y, int z)
         => FindLayer(x, y, z)?.GetSolidMaterial(x, y, z);
 

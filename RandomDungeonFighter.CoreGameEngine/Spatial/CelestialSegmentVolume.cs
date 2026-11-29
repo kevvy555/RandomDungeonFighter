@@ -37,6 +37,36 @@ public sealed class CelestialSegmentVolume : ISegmentVolume
             ? SegmentTileKind.Open : SegmentTileKind.Rock;
     }
 
+    public VoxelTileType GetTileType(int x, int y, int z)
+    {
+        var kind = GetKind(x, y, z);
+        if (kind == SegmentTileKind.Space)
+            return VoxelTileType.OutsideSphere;
+        if (kind == SegmentTileKind.Rock)
+            return VoxelTileType.Rock;
+
+        var (ax, ay, az) = GetAbsolute(x, y, z);
+        if (_body.IsStairs(ax, ay, az)) return VoxelTileType.Stairs;
+        if (_body.IsShaft(ax, ay, az)) return VoxelTileType.Shaft;
+        if (_body.IsDoor(ax, ay, az)) return VoxelTileType.Door;
+        if (_body.IsJunction(ax, ay, az))
+            return _body.GetJunctionSubtype(ax, ay, az) switch
+            {
+                0 => VoxelTileType.JunctionCross,
+                1 => VoxelTileType.JunctionT,
+                2 => VoxelTileType.JunctionRight,
+                3 => VoxelTileType.JunctionLeft,
+                4 or 8 => VoxelTileType.JunctionStairs,
+                5 => VoxelTileType.JunctionDeadEnd,
+                6 => VoxelTileType.JunctionEntrance,
+                7 => VoxelTileType.JunctionRoomStairs,
+                _ => VoxelTileType.Corridor
+            };
+        if (_body.IsCorridor(ax, ay, az)) return VoxelTileType.Corridor;
+        if (_body.IsRoom(ax, ay, az)) return VoxelTileType.Room;
+        return VoxelTileType.Floor;
+    }
+
     public DefinitionId? GetSolidMaterial(int x, int y, int z)
     {
         if (GetKind(x, y, z) != SegmentTileKind.Rock)

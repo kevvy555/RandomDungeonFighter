@@ -1,0 +1,31 @@
+namespace RandomDungeonFighter.CoreGameEngine.Spatial;
+
+/// <summary>A voxel in the universal grid; integer local coordinates never flatten remote segments.</summary>
+public readonly record struct VoxelAddress(SegmentAddress Segment, int X, int Y, int Z)
+{
+    public static VoxelAddress FromPosition(SpatialCoordinate position, int size)
+    {
+        var normalized = SpatialCoordinateMath.Normalize(position, size);
+        return new(normalized.Segment, (int)Math.Floor(normalized.Local.X),
+            (int)Math.Floor(normalized.Local.Y), (int)Math.Floor(normalized.Local.Z));
+    }
+
+    public VoxelAddress Offset(int x, int y, int z, int size)
+    {
+        if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
+        var sx = Shift(Segment.SegX, (long)X + x, size);
+        var sy = Shift(Segment.SegY, (long)Y + y, size);
+        var sz = Shift(Segment.SegZ, (long)Z + z, size);
+        return new(new SegmentAddress(sx.Segment, sy.Segment, sz.Segment), sx.Local, sy.Local, sz.Local);
+    }
+
+    public SpatialCoordinate Center => new(Segment, new LocalPosition(X + 0.5f, Y + 0.5f, Z + 0.5f));
+
+    private static (long Segment, int Local) Shift(long segment, long local, int size)
+    {
+        var quotient = local / size;
+        var remainder = local % size;
+        if (remainder < 0) { remainder += size; quotient--; }
+        return (checked(segment + quotient), (int)remainder);
+    }
+}
