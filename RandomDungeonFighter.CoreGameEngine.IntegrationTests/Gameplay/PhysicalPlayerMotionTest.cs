@@ -10,6 +10,56 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay;
 public sealed class PhysicalPlayerMotionTest
 {
     [Test]
+    public void ClimbingCrossesSegmentBoundaryButCannotContinueThroughUnmarkedRoom()
+    {
+        var body=new CelestialBodyState();
+        body.SetStairs(1,1,7);
+        body.SetShaft(1,1,8);
+        body.SetRoom(1,1,9);
+        body.SetRoom(1,1,10);
+        var motion=CreateUndergroundMotion(body,7);
+
+        motion.AdjustVertical(4);
+
+        var cell=VoxelAddress.FromPosition(motion.Position,8);
+        Assert.That(cell.ToAbsolute(8),Is.EqualTo((1L,1L,9L)));
+        var position=motion.Position;
+        motion.AdjustVertical(1);
+        Assert.That(motion.Position,Is.EqualTo(position));
+    }
+
+    [Test]
+    public void ClimbingStopsAtSolidCapWithoutChangingWorldContext()
+    {
+        var body=new CelestialBodyState();
+        body.SetStairs(1,1,7);
+        body.SetShaft(1,1,8);
+        var motion=CreateUndergroundMotion(body,7);
+
+        motion.AdjustVertical(4);
+
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
+            Is.EqualTo((1L,1L,8L)));
+        Assert.That(motion.Position.Local.Z,Is.LessThanOrEqualTo(.651f));
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+    }
+
+    private static PhysicalPlayerMotion CreateUndergroundMotion(CelestialBodyState body,int z)
+    {
+        const int size=8;
+        var shape=new SphereRegionShape(0,0,0,10);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
+        var start=VoxelAddress.FromAbsolute(1,1,z,size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        return new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Underground,0,(0,0,0)));
+    }
+
+    [Test]
     public void SurfaceMotionAndLaunchKeepSameCanonicalEntityAndSnapshot()
     {
         var shape=new SphereRegionShape(0,0,0,2);
