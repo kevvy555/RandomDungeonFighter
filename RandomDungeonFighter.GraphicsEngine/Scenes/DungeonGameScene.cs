@@ -136,9 +136,7 @@ public sealed partial class DungeonGameScene : BaseScene
     // ?? Monster system ??
     private MonsterService? _monsterService;
     private MonsterRenderer? _monsterRenderer;
-    private bool _monstersSpawnedForLevel;
-    private int _lastSpawnedDepthLevel = -1;
-    private int _lastSpawnedDungeonIndex = -1;
+    private readonly DungeonPopulationCoordinator _population = new();
     private readonly BleedService _playerBleedService = new();
     private readonly GripAssessmentService _gripAssessmentService = new();
 
@@ -276,13 +274,12 @@ public sealed partial class DungeonGameScene : BaseScene
     private Label? _dungeonObjectiveLabel;
     private Label? _dungeonStatusLabel;
     private Table? _dungeonInfoPanel;
-    private int _activeDungeonIndex = -1;
     /// <summary>Dungeon index shown in the info panel while on the surface. -1 = hidden.</summary>
     private int _surfaceInfoDungeonIndex = -1;
     /// <summary>Enter button on the dungeon info panel (surface mode only).</summary>
     private TextButton? _dungeonEnterButton;
     /// <summary>All dungeon indices the player has entered this session, in order of first entry.</summary>
-    private readonly List<int> _enteredDungeonIndices = new();
+    private IReadOnlyList<int> _enteredDungeonIndices => _population.EnteredDungeonIndices;
     /// <summary>Objectives panel shown while underground (all entered dungeons).</summary>
     private Table? _objectivesPanel;
     /// <summary>Per-row label pairs (Name, StatusDetail) for each entered dungeon's objective.</summary>
@@ -3182,20 +3179,7 @@ public sealed partial class DungeonGameScene : BaseScene
         var depthLevel = levelInfo.Value.Index;
         var currentDungeonIndex = levelInfo.Value.DungeonIndex;
 
-        // Phase 14: Activate the objective for the entered dungeon (per-dungeon)
-        var session = _sessionController.Session;
-        DungeonScenario? activeScenario = null;
-        if (currentDungeonIndex >= 0
-            && session.DungeonScenarios.TryGetValue(currentDungeonIndex, out activeScenario))
-        {
-            if (_activeDungeonIndex != currentDungeonIndex)
-            {
-                _activeDungeonIndex = currentDungeonIndex;
-                activeScenario.Objective.Activate();
-                if (!_enteredDungeonIndices.Contains(currentDungeonIndex))
-                    _enteredDungeonIndices.Add(currentDungeonIndex);
-            }
-        }
+        var activeScenario = _population.Activate(_sessionController.Session.DungeonScenarios, currentDungeonIndex);
 
         // Wire entity collision callback for player?monster, player?corpse, and player?door-panel
         var playerStrength = _characterService.GetCurrentCharacter()?.Strength ?? 10.0;
@@ -3206,79 +3190,14 @@ public sealed partial class DungeonGameScene : BaseScene
             playerStrength, depthLevel, segOffsetX, segOffsetY,
             doorInstances, playerAbsZ);
 
-        // Spawn monsters for this depth level if we haven't already
-        if (!_monstersSpawnedForLevel || depthLevel != _lastSpawnedDepthLevel || currentDungeonIndex != _lastSpawnedDungeonIndex)
+        if (_population.EnsureLevelPopulation(_monsterService, digState, layout, depthLevel,
+                currentDungeonIndex, activeScenario,
+                _definitionStore is null ? null : _characterService.ItemStorage)
+            && _monsterRenderer is not null)
         {
-            _monstersSpawnedForLevel = true;
-            _lastSpawnedDepthLevel = depthLevel;
-            _lastSpawnedDungeonIndex = currentDungeonIndex;
-
-            // Try restoring previously saved monsters; only spawn fresh ones
-            // if nothing was restored (first visit to this level).
-            if (!_monsterService.RestoreFromDigState(digState))
-            {
-                // Determine boss room exclusion for this level
-                int? excludeRoomId = null;
-                if (activeScenario is not null)
-                {
-                    foreach (var kvp in activeScenario.RoomRoles)
-                    {
-                        if (kvp.Value == RoomType.Boss)
-                        {
-                            // Only exclude if the boss room is on this level
-                            foreach (var room in layout.Rooms)
-                            {
-                                if (room.Id == kvp.Key && room.LevelIndex == depthLevel)
-                                {
-                                    excludeRoomId = kvp.Key;
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                _monsterService.SpawnForLevel(layout.Rooms, layout.Corridors, depthLevel, excludeRoomId);
-
-                // Create key items for locked doors on this level (spec 1.4).
-                if (_definitionStore is not null)
-                    _monsterService.SpawnKeysForLevel(digState, layout, depthLevel, _characterService.ItemStorage);
-            }
-
-            // Phase 15: Spawn boss if this level contains the boss room for the active scenario
-            if (activeScenario is not null && !activeScenario.BossSpawned && !activeScenario.IsCompleted)
-            {
-                foreach (var kvp in activeScenario.RoomRoles)
-                {
-                    if (kvp.Value != RoomType.Boss) continue;
-                    var bossRoomId = kvp.Key;
-                    SphereDungeonLayout.RoomInfo? bossRoom = null;
-                    foreach (var room in layout.Rooms)
-                    {
-                        if (room.Id == bossRoomId && room.LevelIndex == depthLevel)
-                        {
-                            bossRoom = room;
-                            break;
-                        }
-                    }
-                    if (bossRoom is not null)
-                    {
-                        var boss = _monsterService.SpawnBossForScenario(activeScenario, bossRoom.Value, depthLevel);
-                        _monsterRenderer?.EnsureSpeciesLoaded(boss.SpeciesId, boss.SpritePrefix, boss.DeadSpritePath, TryLoadTexture);
-                    }
-                    break;
-                }
-            }
-
-            // Ensure all species have their sprites loaded
-            if (_monsterRenderer is not null)
-            {
-                foreach (var m in _monsterService.Monsters)
-                {
-                    _monsterRenderer.EnsureSpeciesLoaded(m.SpeciesId, m.SpritePrefix, m.DeadSpritePath, TryLoadTexture);
-                }
-            }
+            foreach (var monster in _monsterService.Monsters)
+                _monsterRenderer.EnsureSpeciesLoaded(monster.SpeciesId, monster.SpritePrefix,
+                    monster.DeadSpritePath, TryLoadTexture);
         }
 
         // Tick monster AI
@@ -3343,16 +3262,7 @@ public sealed partial class DungeonGameScene : BaseScene
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
-        // Tick down per-monster swing timers
-        foreach (var m in _monsterService.Monsters)
-        {
-            if (m.SwingTimer > 0f)
-            {
-                m.SwingTimer -= deltaTime;
-                if (m.SwingTimer < 0f)
-                    m.SwingTimer = 0f;
-            }
-        }
+        DungeonPopulationCoordinator.AdvanceSwingTimers(_monsterService.Monsters, deltaTime);
 
         // Monster footstep sounds
         if (_soundService is not null)

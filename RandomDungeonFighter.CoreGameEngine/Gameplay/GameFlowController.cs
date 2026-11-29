@@ -154,7 +154,7 @@ public sealed class GameFlowController
 
     public void BackFromForge()
     {
-        GoToCraftingHub();
+        ReturnToCraftingHub();
     }
 
     public void GoToSettings()

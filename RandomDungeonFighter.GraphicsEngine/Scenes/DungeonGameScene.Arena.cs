@@ -4,6 +4,7 @@ using Nez.UI;
 using System;
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Arena;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
@@ -389,16 +390,7 @@ public sealed partial class DungeonGameScene
         // Update monster renderer animations
         _monsterRenderer?.Update(deltaTime, _monsterService.Monsters);
 
-        // Tick down per-monster swing timers (mirrors DungeonGameScene main update)
-        foreach (var m in _monsterService.Monsters)
-        {
-            if (m.SwingTimer > 0f)
-            {
-                m.SwingTimer -= deltaTime;
-                if (m.SwingTimer < 0f)
-                    m.SwingTimer = 0f;
-            }
-        }
+        DungeonPopulationCoordinator.AdvanceSwingTimers(_monsterService.Monsters, deltaTime);
     }
 
     // ── Arena player attacks ────────────────────────────────────────
