@@ -159,6 +159,8 @@ public static class SphereDungeonGenerator
             level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection);
 
         levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
+        if (config.UseConnectedPhysicalStairs)
+            PhysicalEntranceConnector.TryConnect(sphere, segSize, digState, allocation, di);
 
         // Count final rooms and levels
         var totalRooms = layout.Rooms.Count(r => r.DungeonIndex == di);
