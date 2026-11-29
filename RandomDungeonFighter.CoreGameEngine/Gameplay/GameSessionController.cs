@@ -374,8 +374,21 @@ public sealed class GameSessionController
     {
         if (_physicalMotion is not null) return;
         var spatial=Spatial??throw new InvalidOperationException("Physical movement requires a universal grid.");
-        EnsureMovementContext();
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,GetPhysicalPlayerView(),_restoredPhysical);
+        PhysicalPlayerView initial;
+        if (_restoredPhysical is null && !_surfaceModeChecked && !_spaceMode && !_undergroundMode
+            && !_surfaceMode && FindSphereShape() is { } sphere)
+        {
+            // The existing equatorial spawn, without allocating a projected surface map.
+            var position = SpatialCoordinateMath.FromSegmentUnits(
+                sphere.CenterX + sphere.Radius, sphere.CenterY, sphere.CenterZ, queries.SegmentSize);
+            initial = new(position, PhysicalMovementContext.Surface, FacingAngle, (0, 0, 0));
+            _surfaceModeChecked = true;
+        }
+        else
+        {
+            initial = GetPhysicalPlayerView();
+        }
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical);
         _restoredPhysical=null;
     }
 
@@ -442,8 +455,7 @@ public sealed class GameSessionController
         // The previous implementation used a visual leap with locked horizontal travel.
         // A half-tile physical arc is now limited by the actual voxel ceiling.
         var height=.5f*MathF.Sin(MathF.PI*JumpProgress);
-        motion.MoveJumpHeight(height-_physicalJumpHeight);
-        _physicalJumpHeight=height;
+        _physicalJumpHeight+=motion.MoveJumpHeight(height-_physicalJumpHeight);
         var speed=SpeedTilesPerSecond*JumpSpeedMultiplier;
         motion.MoveGround(_jumpSurfaceInput,FacingAngle,speed*elapsed);
         EffectiveSpeedTilesPerSecond=speed;

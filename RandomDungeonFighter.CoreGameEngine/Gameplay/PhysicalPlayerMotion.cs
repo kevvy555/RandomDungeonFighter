@@ -88,7 +88,7 @@ public sealed class PhysicalPlayerMotion
         if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
         if(!float.IsFinite(distance)||distance<0)throw new ArgumentOutOfRangeException(nameof(distance));
         if(distance==0)return;
-        var direction=PlanarDirection(input,facing);
+        var direction=CharacterMovement.ResolveFacingDirection(input,facing);
         if(direction==Vector2.Zero)return;
         if(Context==PhysicalMovementContext.Surface)
         {
@@ -132,11 +132,14 @@ public sealed class PhysicalPlayerMotion
     }
 
     /// <summary>Displaces a jump along the actual up direction; terrain collision can shorten the arc.</summary>
-    public void MoveJumpHeight(float delta)
+    public float MoveJumpHeight(float delta)
     {
-        if(delta==0||Context==PhysicalMovementContext.Space)return;
+        if(delta==0||Context==PhysicalMovementContext.Space)return 0;
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
+        var before=Position;
         Commit(_terrain.Sweep(Position,up*delta,Radius,false));
+        var actual=SpatialCoordinateMath.RelativeTo(Position,before,Size);
+        return (float)(actual.X*up.X+actual.Y*up.Y+actual.Z*up.Z);
     }
 
     public void SettleUnderground(float seconds)
@@ -220,11 +223,4 @@ public sealed class PhysicalPlayerMotion
         if(previous!=position.Segment)_spatial.NotifyEntitySegmentChanged(previous,position.Segment);
     }
 
-    private static Vector2 PlanarDirection(InputState input,float facing)
-    {
-        var forward=new Vector2(MathF.Sin(facing),-MathF.Cos(facing));
-        var right=new Vector2(MathF.Cos(facing),MathF.Sin(facing));
-        var direction=forward*((input.Up?1:0)-(input.Down?1:0))+right*((input.StrafeRight?1:0)-(input.StrafeLeft?1:0));
-        return direction.LengthSquared()>0?Vector2.Normalize(direction):Vector2.Zero;
-    }
 }
