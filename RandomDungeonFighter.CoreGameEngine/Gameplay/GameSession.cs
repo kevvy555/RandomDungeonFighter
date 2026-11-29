@@ -92,6 +92,11 @@ public sealed class GameSession
     public CelestialBodyState? GetDigState(Guid regionId)
         => SphereDigStates.TryGetValue(regionId, out var state) ? state : null;
 
+    /// <summary>Creates a physical volume using the same persisted body state as the session.</summary>
+    public ISegmentVolume CreateVolume(SegmentAddress address)
+        => (Spatial ?? throw new InvalidOperationException("Session has no universal spatial grid."))
+            .CreateVolume(address, GetDigState);
+
     /// <summary>
     /// Generator instance for lazy layer generation.
     /// </summary>

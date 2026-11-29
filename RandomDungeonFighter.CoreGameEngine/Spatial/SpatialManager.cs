@@ -121,7 +121,7 @@ public sealed class SpatialManager
 
     /// <summary>
     /// Returns the segment at the given address, creating a <see cref="SegmentState.Stub"/>
-    /// if it does not exist yet (v4 req 3.3 — sparse on-demand creation).
+    /// if it does not exist yet (v4 req 3.3 â€” sparse on-demand creation).
     /// </summary>
     public Segment GetOrCreateSegment(SegmentAddress address)
     {
@@ -145,6 +145,35 @@ public sealed class SpatialManager
 
     /// <summary>Total segments currently tracked (all states).</summary>
     public int TrackedSegmentCount => _segments.Count;
+
+    /// <summary>
+    /// Derives a physical segment from the existing region hierarchy and provider registry.
+    /// Does not generate a legacy map or allocate a dense 3D buffer.
+    /// </summary>
+    public ISegmentVolume CreateVolume(SegmentAddress address, Func<Guid, CelestialBodyState?> getBodyState)
+    {
+        ArgumentNullException.ThrowIfNull(getBodyState);
+        if (address == SegmentAddress.Invalid)
+            throw new ArgumentException("Invalid segment.", nameof(address));
+        if (SegmentSizeTiles <= 0)
+            throw new InvalidOperationException("Invalid segment size.");
+        var layers = new List<(Region, ISegmentVolume)>();
+        CollectVolumeLayers(_rootRegions, address, getBodyState, layers);
+        return new ComposedSegmentVolume(address, SegmentSizeTiles, layers);
+    }
+
+    private void CollectVolumeLayers(IReadOnlyList<Region> regions, SegmentAddress address,
+        Func<Guid, CelestialBodyState?> getBodyState, List<(Region, ISegmentVolume)> layers)
+    {
+        foreach (var region in regions)
+        {
+            if (!region.Contains(address))
+                continue;
+            CollectVolumeLayers(region.Children, address, getBodyState, layers);
+            if (_providers.TryGetValue(region.Type, out var provider))
+                layers.Add((region, provider.CreateVolume(address, SegmentSizeTiles, region, getBodyState(region.Id))));
+        }
+    }
 
     // -----------------------------------------------------------------------
     //  Segment lifecycle (v4 req 17.1)
@@ -247,9 +276,9 @@ public sealed class SpatialManager
     /// </summary>
     public void PreloadNeighbours(SegmentAddress center)
     {
-        // Generate the full 5×5 XY ring (radius 2) plus Z neighbours.
+        // Generate the full 5Ã—5 XY ring (radius 2) plus Z neighbours.
         // The renderer shows up to 2 segments in every direction, and
-        // ApplyZSlice re-slices all of them — they must exist first.
+        // ApplyZSlice re-slices all of them â€” they must exist first.
         for (var dx = -2L; dx <= 2L; dx++)
         for (var dy = -2L; dy <= 2L; dy++)
         {
@@ -277,7 +306,7 @@ public sealed class SpatialManager
     /// <summary>
     /// Notifies the manager that an entity has moved from one segment to another.
     /// Emits <see cref="SpatialEvents.EntitySegmentChanged"/> and, if region membership
-    /// changed, <see cref="SpatialEvents.RegionBoundaryCrossed"/> (v4 req 9.1–9.5).
+    /// changed, <see cref="SpatialEvents.RegionBoundaryCrossed"/> (v4 req 9.1â€“9.5).
     /// </summary>
     public void NotifyEntitySegmentChanged(SegmentAddress from, SegmentAddress to)
     {

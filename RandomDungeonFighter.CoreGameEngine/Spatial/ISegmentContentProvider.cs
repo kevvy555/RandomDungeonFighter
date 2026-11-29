@@ -23,4 +23,8 @@ public interface ISegmentContentProvider
     /// </param>
     /// <returns>The generated content to assign to the segment.</returns>
     ISegmentContent Generate(SegmentGenerationContext context);
+
+    /// <summary>Creates a lazy physical volume, not a legacy planar projection.</summary>
+    ISegmentVolume CreateVolume(SegmentAddress address, int size, Region region, CelestialBodyState? body)
+        => throw new NotSupportedException($"Provider {GetType().Name} has no 3D volume mapping.");
 }

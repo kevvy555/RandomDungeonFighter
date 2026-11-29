@@ -7,7 +7,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 /// unmodified rock; the existing body state owns every excavation and annotation.
 /// No dense volume or duplicate edit store is created.
 /// </summary>
-public sealed class CelestialSegmentVolume
+public sealed class CelestialSegmentVolume : ISegmentVolume
 {
     private readonly SphereRegionShape _sphere;
     private readonly CelestialBodyState _body;

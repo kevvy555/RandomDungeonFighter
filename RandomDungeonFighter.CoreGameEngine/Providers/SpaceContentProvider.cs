@@ -19,6 +19,9 @@ public sealed class SpaceContentProvider : ISegmentContentProvider
 
     // BaseTileKind defaults to Space via the interface default implementation.
 
+    public ISegmentVolume CreateVolume(SegmentAddress address, int size, Region region, CelestialBodyState? body)
+        => new UniformSegmentVolume(address, size, SegmentTileKind.Space);
+
     public ISegmentContent Generate(SegmentGenerationContext context)
     {
         var size = _segmentSizeTiles;

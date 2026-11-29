@@ -6,7 +6,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Providers;
 
 /// <summary>
 /// Generates solid-rock content for segments that belong to a CelestialBody
-/// but have no more specific sub-region (v4 req — non-dungeon = solid rock).
+/// but have no more specific sub-region (v4 req â€” non-dungeon = solid rock).
 /// </summary>
 public sealed class RockContentProvider : ISegmentContentProvider
 {
@@ -24,6 +24,17 @@ public sealed class RockContentProvider : ISegmentContentProvider
     }
 
     public SegmentTileKind BaseTileKind => SegmentTileKind.Rock;
+
+    public ISegmentVolume CreateVolume(SegmentAddress address, int size, Region region, CelestialBodyState? body)
+    {
+        // Walkable surface is a legacy projection flag, not a physical property of rock.
+        if (region.Shape is SphereRegionShape sphere)
+            return new CelestialSegmentVolume(address, size, sphere,
+                body ?? throw new InvalidOperationException($"Missing body state for {region.Name}."));
+        if (region.Shape is AabbRegionShape)
+            return new UniformSegmentVolume(address, size, SegmentTileKind.Rock);
+        throw new NotSupportedException($"Unsupported rock shape {region.Shape.GetType().Name}.");
+    }
 
     public ISegmentContent Generate(SegmentGenerationContext context)
     {
@@ -52,7 +63,7 @@ public sealed class RockContentProvider : ISegmentContentProvider
             }
             else
             {
-                // Outside the region shape (space/void) — solid wall blocks movement
+                // Outside the region shape (space/void) â€” solid wall blocks movement
                 map.At(x, y) = 1f;
                 tileMap.Tiles[y][x] = TileType.Wall;
             }
