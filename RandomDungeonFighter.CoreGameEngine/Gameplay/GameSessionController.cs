@@ -31,6 +31,7 @@ public sealed class GameSessionController
 {
     private readonly MultiplayerManager _multiplayer;
     private PhysicalPlayerMotion? _physicalMotion;
+    private PhysicalExcavation? _physicalExcavation;
     private PhysicalMovementSnapshot? _restoredPhysical;
     private float _physicalJumpHeight;
     private readonly CharacterService? _characterService;
@@ -390,9 +391,18 @@ public sealed class GameSessionController
         }
         _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState);
         _restoredPhysical=null;
+        _physicalExcavation=new PhysicalExcavation(queries);
     }
 
     /// <summary>Advances physical movement; retains the canonical speed, injury and stamina policy.</summary>
+    public MineVoxelResult HitPhysicalVoxel(VoxelAddress target,double damage,double resistance)
+    {
+        if (_physicalMotion is not { BodyId: { } bodyId, CurrentSphere: { } sphere } motion ||
+            CurrentDigState is not { } body || _physicalExcavation is null)
+            return default;
+        return _physicalExcavation.Hit(bodyId,body,sphere,target,damage,resistance);
+    }
+
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
     {
         if (!IsPlaying) return;

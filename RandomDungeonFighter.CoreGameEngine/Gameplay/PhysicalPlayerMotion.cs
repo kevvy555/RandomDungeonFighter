@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
