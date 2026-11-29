@@ -62,9 +62,7 @@ public sealed class PhysicalPathfinder(WorldVolumeQueries world, TerrainMotionSo
         =>world.GetKind(cell)==SegmentTileKind.Open && (!exclude||!IsVertical(cell))
           && !(blocked?.Invoke(cell)??false) && motion.CanOccupy(cell.Center,radius);
 
-    private bool IsVertical(VoxelAddress cell)=>world.GetTileType(cell) is
-        VoxelTileType.Stairs or VoxelTileType.Shaft or VoxelTileType.JunctionEntrance
-        or VoxelTileType.JunctionStairs or VoxelTileType.JunctionRoomStairs;
+    private bool IsVertical(VoxelAddress cell)=>world.IsVerticalConnector(cell);
 
     private double Heuristic(VoxelAddress a,VoxelAddress b)
     {
