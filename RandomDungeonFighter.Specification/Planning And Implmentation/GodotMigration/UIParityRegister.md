@@ -33,3 +33,14 @@ Normal UI remains 2D; physical previews use embedded interactive 3D viewports. D
 | S56 | In progress | Physical save/resume route and additive metadata; legacy spatial migration and comprehensive save parity open. |
 
 No native runtime/build/test verification performed. 
+
+## Character inspection and settings checkpoint
+| Story | Status | Evidence / remaining scope |
+|---|---|---|
+| S43 | In progress | Native audio/display settings with persistent preferences; lobby and actual sound integration open. |
+| S46 | In progress | Actual inventory item/material inspection and hand equip/unequip; physical drop/pickup, armour/containers, body-part items and delete parity open. |
+| S47 | Implementation complete pending validation | Actual health, stamina, blood, lifeforce, essence, attributes, carry mass and weapon state/part condition; invalid/absent values explicit. |
+| S48 | Implementation complete pending validation | Native three-column external anatomy and organ tab, actual selection and wounds; recorded laterality retained, ambiguous legacy sides not guessed. |
+| S51 | In progress | Crafting hub and back-navigation; library/nested screens remain open. |
+
+Native visual checks, responsive sizing, accessibility and end-to-end interactions remain unexecuted. No claim of screenshot equivalence or completed crafting.
