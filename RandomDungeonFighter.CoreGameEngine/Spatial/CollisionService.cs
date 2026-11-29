@@ -33,11 +33,13 @@ public readonly struct PlayerCollisionResult
 /// </summary>
 public static class CollisionService
 {
+    internal static float PushRatio(double firstStrength, double secondStrength)
+        => (float)(firstStrength / Math.Max(firstStrength + secondStrength, 1.0));
     /// <summary>Collision radius for corpses (tiles).</summary>
-    private const float CorpseCollisionRadius = 0.35f;
+    internal const float CorpseCollisionRadius = 0.35f;
 
     /// <summary>Speed reduction when the player walks over a single corpse (speed bump).</summary>
-    private const float CorpseSpeedBump = 0.4f;
+    internal const float CorpseSpeedBump = 0.4f;
 
     /// <summary>Visual scale increase when the player is on top of a single corpse.</summary>
     private const float CorpsePlayerScaleBoost = 1.15f;
@@ -78,8 +80,7 @@ public static class CollisionService
 
             // Strength ratio determines who gets pushed more.
             // ratio > 0.5 = player is stronger (pushes through monster), < 0.5 = monster pushes player.
-            var totalStrength = playerStrength + m.Strength;
-            var playerRatio = (float)(playerStrength / Math.Max(totalStrength, 1.0));
+            var playerRatio = PushRatio(playerStrength, m.Strength);
 
             // Player push: player gets pushed (1 - ratio) of the overlap,
             // monster gets pushed ratio of the overlap
@@ -305,8 +306,7 @@ public static class CollisionService
             var ny = dy / dist;
 
             // Push the monster by its share of the overlap (mirroring the player push logic)
-            var totalStrength = playerStrength + m.Strength;
-            var playerRatio = (float)(playerStrength / Math.Max(totalStrength, 1.0));
+            var playerRatio = PushRatio(playerStrength, m.Strength);
             var monsterPush = overlap * playerRatio;
 
             m.X += nx * monsterPush;

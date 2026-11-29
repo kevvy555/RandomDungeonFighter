@@ -1,0 +1,78 @@
+using System.Numerics;
+using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Spatial;
+
+public sealed class PhysicalActorCollisionTest
+{
+    private static SpatialCoordinate At(float x,float y,float z) =>
+        SpatialCoordinateMath.Normalize(new SpatialCoordinate(0,0,0,x,y,z),8);
+
+    private static MonsterInstance Monster(float x,float y,float z,double strength=10)
+    {
+        var actor=new MonsterInstance { CollisionRadius=.35f, Strength=strength, IsActive=true };
+        actor.SetPhysicalLocation(At(x,y,z),0,0,8);
+        return actor;
+    }
+
+    private static PhysicalActorCollision Create(CelestialBodyState body, bool wall=false)
+    {
+        var world=new WorldVolumeQueries(8,a=>new UniformSegmentVolume(a,8,
+            wall && a.SegX>=1 ? SegmentTileKind.Rock : SegmentTileKind.Open));
+        return new PhysicalActorCollision(new TerrainMotionSolver(world),()=>body);
+    }
+
+    [Test]
+    public void StrongPlayerPushesMonsterAcrossSegmentBoundaryWithoutOverlap()
+    {
+        var body=new CelestialBodyState();
+        var monster=Monster(7.8f,2,2,5);
+        body.Monsters.Add(monster);
+        var collision=Create(body);
+        var start=At(7,2,2);
+        var result=collision.MovePlayer(start,new Vector3(1,0,0),.35f,50);
+        Assert.That(monster.Position.Segment.SegX,Is.EqualTo(1));
+        Assert.That(collision.IsBlocked(result,.35f),Is.False);
+        Assert.That(SpatialCoordinateMath.RelativeTo(result,start,8).X,Is.GreaterThan(.5));
+    }
+
+    [Test]
+    public void DifferentElevationDoesNotBlockAndUnconvertedActorIsIgnored()
+    {
+        var body=new CelestialBodyState();
+        body.Monsters.Add(Monster(2,2,3));
+        body.Monsters.Add(new MonsterInstance { Position=At(2,2,2), IsActive=true });
+        var collision=Create(body);
+        Assert.That(collision.IsBlocked(At(2,2,2),.35f),Is.False);
+        Assert.That(collision.MovePlayer(At(1,2,2),Vector3.UnitX,.35f,10),Is.EqualTo(At(2,2,2)));
+    }
+
+    [Test]
+    public void OneCorpseSlowsAndTwoCorpsesBlock()
+    {
+        var body=new CelestialBodyState();
+        body.DeadMonsters.Add(Monster(2,2,2));
+        var collision=Create(body);
+        Assert.That(collision.CorpseSpeed(At(2,2,2),.35f),Is.EqualTo(.4f));
+        Assert.That(collision.IsBlocked(At(2,2,2),.35f),Is.False);
+        body.DeadMonsters.Add(Monster(2,2,2));
+        Assert.That(collision.IsBlocked(At(2,2,2),.35f),Is.True);
+        var result=collision.MovePlayer(At(1,2,2),Vector3.UnitX,.35f,10);
+        Assert.That(collision.IsBlocked(result,.35f),Is.False);
+    }
+
+    [Test]
+    public void PushCannotMoveMonsterThroughSolidWall()
+    {
+        var body=new CelestialBodyState();
+        var monster=Monster(7.6f,2,2);
+        body.Monsters.Add(monster);
+        var collision=Create(body,true);
+        var result=collision.MovePlayer(At(6.8f,2,2),Vector3.UnitX,.35f,100);
+        Assert.That(monster.Position.Segment.SegX,Is.Zero);
+        Assert.That(monster.Position.Local.X,Is.LessThanOrEqualTo(7.65f));
+        Assert.That(collision.IsBlocked(result,.35f),Is.False);
+    }
+}

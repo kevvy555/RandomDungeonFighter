@@ -394,7 +394,7 @@ public sealed class GameSessionController
         {
             initial = GetPhysicalPlayerView();
         }
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState);
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState,GetPlayerStrength);
         _restoredPhysical=null;
         _physicalExcavation=new PhysicalExcavation(queries);
     }

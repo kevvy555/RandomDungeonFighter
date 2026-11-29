@@ -14,6 +14,9 @@ public sealed class PhysicalPlayerMotion
     private readonly SpatialManager _spatial;
     private readonly WorldVolumeQueries _queries;
     private readonly TerrainMotionSolver _terrain;
+    private readonly TerrainMotionSolver _actorClearance;
+    private readonly PhysicalActorCollision _actors;
+    private readonly Func<double> _strength;
     private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
     private (double X,double Y,double Z) _velocity;
     private double _grace;
@@ -28,7 +31,7 @@ public sealed class PhysicalPlayerMotion
 
     public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
         PhysicalPlayerView initial,PhysicalMovementSnapshot? restored=null,
-        Func<Guid,CelestialBodyState?>? getBodyState=null)
+        Func<Guid,CelestialBodyState?>? getBodyState=null, Func<double>? getStrength=null)
     {
         _player=player??throw new ArgumentNullException(nameof(player));
         _spatial=spatial??throw new ArgumentNullException(nameof(spatial));
@@ -36,7 +39,12 @@ public sealed class PhysicalPlayerMotion
         _terrain=new TerrainMotionSolver(queries,(position,radius)=>
             BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
             PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size));
-        Navigation = new PhysicalPathfinder(queries,_terrain);
+        _strength=getStrength??(()=>10);
+        _actors=new PhysicalActorCollision(_terrain,()=>BodyId is { } id?getBodyState?.Invoke(id):null,
+            spatial.NotifyEntitySegmentChanged);
+        _actorClearance=new TerrainMotionSolver(queries,(p,r)=>
+            !_terrain.CanOccupy(p,r)||_actors.IsBlocked(p,r));
+        Navigation = new PhysicalPathfinder(queries,_actorClearance);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)
@@ -103,7 +111,7 @@ public sealed class PhysicalPlayerMotion
             MoveSurface(direction,distance);
             return;
         }
-        Commit(_terrain.Sweep(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius));
+        Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius,_strength()));
         UpdateGroundContext(CurrentSphere!);
     }
 
@@ -123,7 +131,7 @@ public sealed class PhysicalPlayerMotion
         if(Context==PhysicalMovementContext.Underground)
             Commit(SweepConnector(tiles));
         else
-            Commit(_terrain.Sweep(Position,up*(float)tiles,Radius,false));
+            Commit(_actorClearance.Sweep(Position,up*(float)tiles,Radius,false));
         if(Context==PhysicalMovementContext.Surface&&SurfaceDistance(Position,sphere)>=LaunchAltitude)
         {
             up=Radial(Position,sphere);
@@ -157,7 +165,7 @@ public sealed class PhysicalPlayerMotion
                 if(!_queries.IsVerticalConnector(target)||
                    !Navigation.TryGetWaypoint(cell,Radius,out _))break;
             }
-            var next=_terrain.Sweep(current,delta,Radius,false);
+            var next=_actorClearance.Sweep(current,delta,Radius,false);
             if(next==current)break;
             current=next;
         }
@@ -170,7 +178,7 @@ public sealed class PhysicalPlayerMotion
         if(delta==0||Context==PhysicalMovementContext.Space)return 0;
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
         var before=Position;
-        Commit(_terrain.Sweep(Position,up*delta,Radius,false));
+        Commit(_actorClearance.Sweep(Position,up*delta,Radius,false));
         var actual=SpatialCoordinateMath.RelativeTo(Position,before,Size);
         return (float)(actual.X*up.X+actual.Y*up.Y+actual.Z*up.Z);
     }
@@ -199,7 +207,7 @@ public sealed class PhysicalPlayerMotion
             return;
         }
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
-        Commit(_gravity.Step(_terrain,Position,Radius,up,seconds));
+        Commit(_gravity.Step(_actorClearance,Position,Radius,up,seconds));
         UpdateGroundContext(sphere);
     }
 
@@ -225,6 +233,7 @@ public sealed class PhysicalPlayerMotion
                 if(SurfaceDistance(Position,sphere)>2)break;
                 candidate=FindClearSurfacePosition(candidate,sphere);
             }
+            if(_actors.IsBlocked(candidate,Radius))break;
             Commit(candidate);
         }
     }
