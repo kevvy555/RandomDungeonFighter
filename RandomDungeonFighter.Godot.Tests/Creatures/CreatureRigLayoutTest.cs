@@ -25,7 +25,7 @@ public sealed class CreatureRigLayoutTest
                 Assert.That(part.Size.X, Is.EqualTo((float)part.Part.Width).Within(.0001f));
                 if (part.ParentId is { } parent)
                     Assert.That(layout.Parts.Single(p => p.Part.ComponentId == parent).Part.PartType,
-                        Is.EqualTo(LimbHierarchyRules.GetParentType(part.Part.PartType)));
+                        Is.EqualTo(AnatomicalHierarchy.GetParentType(part.Part.PartType)));
             }
         }
     }

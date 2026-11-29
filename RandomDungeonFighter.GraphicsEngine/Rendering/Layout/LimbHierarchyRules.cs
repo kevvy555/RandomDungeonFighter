@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
-using Shared = RandomDungeonFighter.CoreGameEngine.Animation.LimbHierarchyRules;
+using Shared = RandomDungeonFighter.CoreGameEngine.Animation.AnatomicalHierarchy;
 
 namespace RandomDungeonFighter.GraphicsEngine.Rendering.Layout;
 

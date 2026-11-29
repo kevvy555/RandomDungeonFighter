@@ -8,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 /// Shared by all presentation hosts; Core retains a flat body-part list. The layout calculator uses these rules to build
 /// the spatial tree and propagate animation down limb chains.
 /// </summary>
-public static class LimbHierarchyRules
+public static class AnatomicalHierarchy
 {
     private static readonly Dictionary<BodyPartType, BodyPartType> ParentMap = new()
     {

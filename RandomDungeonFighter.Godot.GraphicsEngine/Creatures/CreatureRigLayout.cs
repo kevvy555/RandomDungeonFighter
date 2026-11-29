@@ -52,7 +52,7 @@ public sealed class CreatureRigLayout
                 var parent = ResolveParent(part, index, group.Length, external, result);
                 var size = new Vector3(Dimension(part.Width), Dimension(part.Height), Dimension(part.Depth));
                 var pivot = parent is null ? new Vector3(index * size.X, 0, 0)
-                    : Attachment(part.PartType, index, group.Length, parent, size);
+                    : Attachment(part.PartType, part.HasKnownSideIndex && part.SideIndex >= 0 && part.SideIndex < group.Length && group.Count(p => p.HasKnownSideIndex && p.SideIndex == part.SideIndex) == 1 ? part.SideIndex : index, group.Length, parent, size);
                 var mesh = MeshOffset(type, size);
                 // A unique recorded side is authoritative. Repeated/legacy indices receive
                 // a visual ordinal without rewriting the domain or inventing anatomical identity.
@@ -67,7 +67,7 @@ public sealed class CreatureRigLayout
     private static int Depth(BodyPartType type)
     {
         var depth = 0;
-        while (LimbHierarchyRules.GetParentType(type) is { } parent)
+        while (AnatomicalHierarchy.GetParentType(type) is { } parent)
         {
             depth++;
             type = parent;
@@ -78,7 +78,7 @@ public sealed class CreatureRigLayout
     private static RigPart? ResolveParent(BodyPartComponent part, int index, int count,
         BodyPartComponent[] source, List<RigPart> built)
     {
-        if (LimbHierarchyRules.GetParentType(part.PartType) is not { } type) return null;
+        if (AnatomicalHierarchy.GetParentType(part.PartType) is not { } type) return null;
         var parents = built.Where(p => p.Part.PartType == type).ToArray();
         if (parents.Length == 0) return null;
         if (parents.Length == 1) return parents[0];

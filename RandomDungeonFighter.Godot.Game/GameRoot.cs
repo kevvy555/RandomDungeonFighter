@@ -138,7 +138,7 @@ public partial class GameRoot : Node
                     UpdateCameraControls(seconds);
                 }
                 physical.Refresh();
-                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
+                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
@@ -322,11 +322,11 @@ public partial class GameRoot : Node
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
-        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors);
+        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions);
         ShowWorld(_physicalPresentation.Root);
         _worldDiagnostics = new WorldDebugOverlay();
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
-        _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
+        _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
 
     private void UnmountPhysicalWorld()

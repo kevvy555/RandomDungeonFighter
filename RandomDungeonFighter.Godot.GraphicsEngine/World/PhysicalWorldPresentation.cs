@@ -1,4 +1,7 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.Godot.GraphicsEngine.Spatial;
@@ -12,6 +15,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly VoxelPatchRenderer _terrain;
     private readonly SurfaceEntryRenderer _entries;
     private readonly DoorPanelRenderer _doors;
+    private readonly CreatureWorldRenderer _creatures;
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
     private readonly OmniLight3D _dungeonLight;
@@ -25,11 +29,12 @@ public sealed class PhysicalWorldPresentation : IDisposable
     public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
 
     public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
-        MaterialColorLookup? colors)
+        MaterialColorLookup? colors, ISpeciesDefinitionService? species = null)
     {
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
+        _creatures = new CreatureWorldRenderer(Root, session, palette, species);
         _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
@@ -54,7 +59,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
             v=>_terrain.Invalidate(v,mapper.SegmentSize),_terrain.InvalidateAll);
     }
 
-    public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper)
+    public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper, CreatureEntity? character = null)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
         var nearest = _bodies.Bodies.OrderBy(b=>Math.Abs(b.SurfaceDistance(player.Position,mapper.SegmentSize))).FirstOrDefault();
@@ -75,6 +80,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         }
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper);
+        _creatures.Refresh(player, character, mapper, nearest);
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
@@ -90,6 +96,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         if (_disposed) return;
         _changes.Dispose();
         _terrain.Clear();
+        _creatures.Clear();
         _disposed = true;
     }
 }
