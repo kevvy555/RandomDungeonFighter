@@ -70,6 +70,21 @@ public sealed class GameFlowControllerTest
         Assert.Throws<InvalidOperationException>(() => flow.GoToSaveGame());
     }
 
+    [Test]
+    public void AnatomyReturnsToSameDungeonCharacterAndRejectsMenuAccess()
+    {
+        var flow = CreateFlow();
+        Assert.Throws<InvalidOperationException>(() => flow.GoToBodyDamage());
+        var id = EntityId.New();
+        flow.ResumeDungeon(id);
+        flow.GoToBodyDamage();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.BodyDamage));
+        Assert.That(flow.State.CharacterId, Is.EqualTo(id));
+        flow.BackFromBodyDamage();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Dungeon));
+        Assert.That(flow.State.CharacterId, Is.EqualTo(id));
+    }
+
     private sealed class EmptyStore : ICharacterStore
     {
         public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)

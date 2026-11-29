@@ -113,6 +113,20 @@ public sealed class GameFlowController
     public void GoToArenaFight() => SetState(new GameFlowState(GameFlowScreen.ArenaFight, null, GameFlowScreen.ArenaSetup));
     public void GoToGameOver() => SetState(new GameFlowState(GameFlowScreen.GameOver, _state.CharacterId, GameFlowScreen.MainMenu));
     public void GoToControlTesting() => SetState(new GameFlowState(GameFlowScreen.ControlTesting));
+    public void GoToBodyDamage()
+    {
+        if (_state.Screen != GameFlowScreen.Dungeon)
+            throw new InvalidOperationException("Body inspection requires an active dungeon.");
+        SetState(new GameFlowState(GameFlowScreen.BodyDamage, _state.CharacterId, GameFlowScreen.Dungeon));
+    }
+
+    public void BackFromBodyDamage()
+    {
+        if (_state.Screen != GameFlowScreen.BodyDamage)
+            throw new InvalidOperationException("Body inspection is not active.");
+        GoToDungeon();
+    }
+
     public void GoToSaveGame()
     {
         if (_state.Screen != GameFlowScreen.Dungeon)

@@ -19,5 +19,6 @@ public enum GameFlowScreen
     ArenaFight,
     SaveGame,
     GameOver,
-    ControlTesting
+    ControlTesting,
+    BodyDamage
 }

@@ -192,9 +192,12 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
-            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub);
+            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage);
             return _hud.Root;
         });
+        Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
+            Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
+            flow.BackFromBodyDamage).Root);
         Routes.Register(GameFlowScreen.SaveGame, _ => new SaveGameScreen(
             () => (_saveBinding ?? throw new InvalidOperationException("Save storage unavailable.")).SaveAsync(_lifetime.Token),
             flow.BackFromSaveGame, flow.GoToMainMenu).Root);

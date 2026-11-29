@@ -26,7 +26,7 @@ public sealed class DungeonHud
     private readonly ProgressBar _staminaBar = GameControls.StatusBar(GameTheme.Gold);
     private readonly ProgressBar _bloodBar = GameControls.StatusBar(GameTheme.Red);
 
-    public DungeonHud(Action pause, Action crafting)
+    public DungeonHud(Action pause, Action crafting, Action anatomy)
     {
         Root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var panel = new PanelContainer
@@ -55,6 +55,7 @@ public sealed class DungeonHud
         actions.OffsetRight = -16;
         actions.OffsetBottom = -16;
         actions.MouseFilter = Control.MouseFilterEnum.Ignore;
+        actions.AddChild(GameControls.ActionButton("Body & injuries", anatomy));
         actions.AddChild(GameControls.ActionButton("Crafting (O)", crafting));
         actions.AddChild(GameControls.ActionButton("Pause / save (Esc)", pause));
     }
