@@ -547,6 +547,8 @@ public static class SaveGameSerializer
         {
             Id = m.Id.Value,
             SpeciesId = m.SpeciesId,
+            UsesPhysicalPosition = m.UsesPhysicalPosition,
+            DungeonIndex = m.DungeonIndex,
             Position = ToSpatialCoordinateDto(m.Position),
             X = m.X,
             Y = m.Y,
@@ -684,6 +686,7 @@ public static class SaveGameSerializer
         {
             Id = new EntityId(dto.Id),
             SpeciesId = dto.SpeciesId,
+            DungeonIndex = dto.DungeonIndex,
             Position = dto.Position is { } p
                 ? FromSpatialCoordinateDto(p)
                 : new SpatialCoordinate(SegmentAddress.Origin, new LocalPosition(dto.X, dto.Y, dto.DepthLevel)),
@@ -715,6 +718,12 @@ public static class SaveGameSerializer
             LootCount = dto.LootCount,
             CollisionRadius = dto.CollisionRadius,
         };
+
+        if (dto.UsesPhysicalPosition)
+        {
+            if (dto.Position is null) throw new InvalidOperationException("Physical monster save is missing its position.");
+            monster.RestorePhysicalLevel(dto.DepthLevel);
+        }
 
         // Restore hand slots
         if (dto.HandSlots is { Length: > 0 })

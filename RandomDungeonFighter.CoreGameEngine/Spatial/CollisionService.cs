@@ -321,7 +321,7 @@ public static class CollisionService
     /// <summary>
     /// Half-thickness of the door panel in tile units (25% of a tile = 0.125 each side).
     /// </summary>
-    public const float DoorPanelHalfThickness = 0.125f;
+    public const float DoorPanelHalfThickness = (float)PhysicalDoorPanel.HalfThickness;
 
     /// <summary>
     /// Resolves player-vs-door-panel collisions using circle-vs-line-segment tests.

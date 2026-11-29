@@ -159,8 +159,8 @@ public static class SphereDungeonGenerator
             level0, di, remainingLevels, minAbsZ, maxAbsZ, zDirection);
 
         levelGen.Generate(entranceAbsX, entranceAbsY, outwardDir);
-        if (config.UseConnectedPhysicalStairs)
-            PhysicalEntranceConnector.TryConnect(sphere, segSize, digState, allocation, di);
+        if (config.UseConnectedPhysicalStairs && !PhysicalEntranceConnector.TryConnect(sphere, segSize, digState, allocation, di))
+            RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log($"[GEN] Physical entrance {di} could not be connected within allocation.", RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
 
         // Count final rooms and levels
         var totalRooms = layout.Rooms.Count(r => r.DungeonIndex == di);

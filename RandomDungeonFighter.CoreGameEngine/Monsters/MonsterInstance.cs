@@ -86,11 +86,33 @@ public sealed class MonsterInstance : Character
     public int LootCount { get; set; } = 1;
 
     // ── Spatial (Position, X, Y, CollisionRadius inherited from WorldEntity) ──
-    /// <summary>Dungeon depth level index (delegates to the integer part of Z).</summary>
+    private int _physicalDepthLevel;
+    public bool UsesPhysicalPosition { get; private set; }
+
+    /// <summary>Logical dungeon level, independent of Z for a physical entity.</summary>
     public int DepthLevel
     {
-        get => (int)Z;
-        set => Z = value;
+        get => UsesPhysicalPosition ? _physicalDepthLevel : (int)Z;
+        set
+        {
+            if (UsesPhysicalPosition) _physicalDepthLevel=value;
+            else Z=value;
+        }
+    }
+
+    public void SetPhysicalLocation(SpatialCoordinate position,int depthLevel,int dungeonIndex,int segmentSize)
+    {
+        Position=SpatialCoordinateMath.Normalize(position,segmentSize);
+        UsesPhysicalPosition=true;
+        _physicalDepthLevel=depthLevel;
+        DungeonIndex=dungeonIndex;
+    }
+
+    /// <summary>Restore an already-normalized physical position from the additive saved encoding.</summary>
+    internal void RestorePhysicalLevel(int depthLevel)
+    {
+        UsesPhysicalPosition=true;
+        _physicalDepthLevel=depthLevel;
     }
 
     /// <summary>Dungeon index this monster was spawned in (for multi-dungeon isolation).</summary>

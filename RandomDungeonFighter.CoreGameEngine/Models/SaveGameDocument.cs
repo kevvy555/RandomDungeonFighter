@@ -244,6 +244,9 @@ public sealed class VeinEntryDto
 /// </summary>
 public sealed class MonsterInstanceDto
 {
+    // Absent/false in legacy saves whose position contains absolute XY and a logical level in Z.
+    public bool UsesPhysicalPosition { get; set; }
+    public int DungeonIndex { get; set; }
     public Guid Id { get; set; }
     public string SpeciesId { get; set; } = string.Empty;
     /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
