@@ -18,3 +18,8 @@ public sealed record GripAssessment
     /// </summary>
     public required IReadOnlyList<int> ParticipatingHandSideIndexes { get; init; }
 }
+
+    
+/// <summary>Grip participants by stable component identity, even for saves with unknown side indices.</summary>
+public sealed record EquippedGripAssessment(GripStyle Style,
+    IReadOnlyList<RandomDungeonFighter.CoreGameEngine.Items.Common.EntityId> ParticipatingHandIds);

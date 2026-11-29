@@ -57,9 +57,11 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 var radius = monster.CollisionRadius > 0 ? Math.Min(monster.CollisionRadius, .49f) : .35f;
                 var foot = SpatialCoordinateMath.Translate(monster.Position, mapper.SegmentSize, 0, 0, -radius);
                 var grounded = queries.HasSupport(foot, 0, 0, -1, .025);
+                float? swing = monster.SwingTimer > 0 && monster.SwingDuration > 0
+                    ? Math.Clamp(1 - monster.SwingTimer / monster.SwingDuration, 0, 1) : null;
                 Add(monster, mapper.ToRender(monster.Position), Vector3.Up,
                     new Vector3(MathF.Sin(monster.FacingAngle), 0, MathF.Cos(monster.FacingAngle)),
-                    mapper.UnitsPerTile, visible, new CreatureMotionFrame(frame.Seconds, speed, grounded));
+                    mapper.UnitsPerTile, visible, new CreatureMotionFrame(frame.Seconds, speed, grounded, SwingProgress: swing));
                 _previousPositions[monster.Id] = monster.Position;
             }
         }

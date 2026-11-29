@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 
@@ -86,6 +87,42 @@ public sealed class GripAssessmentService
             ParticipatingHandSideIndexes = participatingIndexes
         };
     }
+
+    /// <summary>Resolve the existing grip rules against actually equipped item and component IDs.
+    /// The result is an assessment, not a command to move equipment between hands.</summary>
+    public EquippedGripAssessment? AssessEquipped(CreatureEntity creature, Func<EntityId, ItemInstance?> resolveItem)
+    {
+        var hands = GetUsableHands(creature);
+        var held = hands.Where(h => h.HeldItemId.HasValue)
+            .Select(h => (Hand: h, Item: resolveItem(h.HeldItemId!.Value)))
+            .Where(h => h.Item is not null && h.Item.ItemId == h.Hand.HeldItemId)
+            .DistinctBy(h => h.Item!.ItemId).ToArray();
+        if (held.Length == 0) return null;
+
+        var weapons = held.Select(h => h.Item!).ToArray();
+        var holders = held.Select(h => h.Hand).ToArray();
+        if (held.Length > 1)
+        {
+            var multi = _gripCalculator.DetermineMultiWeaponGrip(creature, holders,
+                weapons.Select(ComputeWeaponMass).ToArray());
+            if (multi is GripStyle.DualWield or GripStyle.TripleWield)
+                return ToEquipped(creature, holders, held.Length, multi);
+        }
+
+        // First recorded weapon is the main weapon. Never recruit a hand
+        // occupied by a different item as a supporting grip.
+        var first = held[0];
+        var available = new[] { first.Hand }.Concat(hands.Where(h =>
+            !ReferenceEquals(h, first.Hand) &&
+            (h.HeldItemId is null || h.HeldItemId == first.Item!.ItemId))).ToArray();
+        var style = _gripCalculator.DetermineGrip(creature, available, ComputeWeaponMass(first.Item!));
+        return style == GripStyle.None ? null : ToEquipped(creature, available, 1, style);
+    }
+
+    private EquippedGripAssessment ToEquipped(CreatureEntity creature, IReadOnlyList<BodyPartComponent> hands,
+        int weaponCount, GripStyle style) => new(style,
+        _gripCalculator.AssignGrips(creature, hands, weaponCount, style)
+            .Select(assignment => assignment.Hand.ComponentId).ToArray());
 
     private static List<BodyPartComponent> GetUsableHands(CreatureEntity creature)
     {

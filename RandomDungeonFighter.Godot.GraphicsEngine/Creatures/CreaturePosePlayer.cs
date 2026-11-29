@@ -6,13 +6,16 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 
 /// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
 public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
-    float? JumpProgress = null);
+    float? JumpProgress = null, float? SwingProgress = null);
 
 /// <summary>Presentation-only playback of canonical clips. Events are never gameplay commands here.</summary>
 public sealed class CreaturePosePlayer
 {
     private readonly AnimationResolver _resolver = new();
     private readonly AnimationClip _idle, _walk;
+    private readonly PortableCreatureAnimationContext _context;
+    private AnimationClip? _swing;
+    private string? _swingSignature;
     private readonly IReadOnlyList<RigPart> _parts;
     private AnimationLayer? _base;
     private bool _walking;
@@ -26,7 +29,7 @@ public sealed class CreaturePosePlayer
         // not renumber the remaining right limb or reset other pairs' gait.
         int Count(BodyPartType type) => _parts.Where(p => p.Part.PartType == type)
             .Select(p => p.PoseIndex + 1).DefaultIfEmpty(0).Max();
-        var context = new PortableCreatureAnimationContext
+        _context = new PortableCreatureAnimationContext
         {
             ArmCount = Count(BodyPartType.UpperArm),
             LegCount = Count(BodyPartType.UpperLeg),
@@ -36,11 +39,11 @@ public sealed class CreaturePosePlayer
             WingCount = Count(BodyPartType.Wing),
             Grip = GripStyle.None, ParticipatingHandSideIndexes = Array.Empty<int>()
         };
-        _idle = new IdleClipFactory().Create(context);
-        _walk = new WalkClipFactory().Create(context);
+        _idle = new IdleClipFactory().Create(_context);
+        _walk = new WalkClipFactory().Create(_context);
     }
 
-    public AnimationPose Step(CreatureMotionFrame frame)
+    public AnimationPose Step(CreatureMotionFrame frame, EquippedGripAssessment? grip = null)
     {
         if (!float.IsFinite(frame.Seconds) || frame.Seconds < 0)
             throw new ArgumentOutOfRangeException(nameof(frame));
@@ -61,7 +64,32 @@ public sealed class CreaturePosePlayer
         if (frame.JumpProgress is { } progress && float.IsFinite(progress))
             ApplyJump(pose, Math.Clamp(progress, 0, 1));
         GroundContact = ResolveGroundContact(pose, frame.Grounded && !frame.JumpProgress.HasValue);
+        if (frame.SwingProgress is { } swing && float.IsFinite(swing) && grip is not null)
+            ApplySwing(pose, grip, Math.Clamp(swing, 0, 1));
         return pose;
+    }
+
+    private void ApplySwing(AnimationPose pose, EquippedGripAssessment grip, float progress)
+    {
+        var hands = _parts.Where(p => p.Part.PartType == BodyPartType.Hand && !p.Part.IsSevered &&
+                grip.ParticipatingHandIds.Contains(p.Part.ComponentId))
+            .Select(p => p.PoseIndex).Distinct().OrderBy(i => i).ToArray();
+        if (hands.Length == 0 || grip.Style == GripStyle.None) return;
+        var signature = grip.Style + ":" + string.Join(",", hands);
+        if (_swing is null || _swingSignature != signature)
+        {
+            _swing = new SwingClipFactory().Create(_context with
+            {
+                Grip = grip.Style, ParticipatingHandSideIndexes = hands
+            });
+            _swingSignature = signature;
+        }
+        // Sample the authoritative swing phase, not a new animation timer.
+        // Only replace sampled action tracks; the locomotion legs remain intact.
+        var action = _swing.SamplePose(progress * _swing.DurationSeconds);
+        foreach (var (key, value) in action.AllPoses)
+            pose.SetPartPose(key.PartType, key.SideIndex, value.RotationRadians, value.OffsetX, value.OffsetY,
+                value.PitchRadians, value.YawRadians, value.RollRadians);
     }
 
     private void ApplyJump(AnimationPose pose, float progress)

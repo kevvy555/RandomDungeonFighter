@@ -22,6 +22,8 @@ public sealed class PrimitiveCreatureRig
     private readonly float _torsoWidth;
     private readonly CreaturePosePlayer _posePlayer;
     private readonly CreatureEquipmentVisuals? _equipment;
+    private readonly Func<EntityId, ItemInstance?>? _resolveItem;
+    private readonly GripAssessmentService _grips = new();
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
@@ -29,6 +31,7 @@ public sealed class PrimitiveCreatureRig
         Func<EntityId, ItemInstance?>? resolveItem = null)
     {
         Creature = creature;
+        _resolveItem = resolveItem;
         _palette = palette;
         _layout = CreatureRigLayout.Build(creature.BodyParts);
         _posePlayer = new CreaturePosePlayer(_layout);
@@ -64,7 +67,33 @@ public sealed class PrimitiveCreatureRig
         _center.Position = -(_center.Basis * Convert(_layout.BoundsCenter));
     }
 
-    public void Advance(CreatureMotionFrame frame) => ApplyPose(Creature.IsDead ? null : _posePlayer.Step(frame));
+    public void Advance(CreatureMotionFrame frame)
+    {
+        var grip = frame.SwingProgress.HasValue && _resolveItem is not null
+            ? _grips.AssessEquipped(Creature, _resolveItem) : null;
+        ApplyPose(Creature.IsDead ? null : _posePlayer.Step(frame, grip));
+        if (!Creature.IsDead && frame.Grounded && !frame.JumpProgress.HasValue)
+            AlignPlantedFeet();
+    }
+
+    private void AlignPlantedFeet()
+    {
+        if (!Root.IsInsideTree()) return;
+        var bottoms = new List<float>();
+        foreach (var joint in _joints.Values)
+        {
+            if (!joint.Node.Visible || joint.Layout.Part.PartType != BodyPartType.Foot ||
+                _posePlayer.GroundContact.GetLegState(joint.Layout.PoseIndex) != LegPlantState.Planted)
+                continue;
+            // Primitive feet are boxes in mesh-local unit coordinates.
+            // Measure the posed corners in the unscaled rig frame.
+            for (var x = -1; x <= 1; x += 2)
+            for (var y = -1; y <= 1; y += 2)
+            for (var z = -1; z <= 1; z += 2)
+                bottoms.Add(Root.ToLocal(joint.Mesh.ToGlobal(new Vector3(x,y,z) * .5f)).Y);
+        }
+        _center.Position += Vector3.Up * FootContactAlignment.Offset(bottoms, _layout.LargestExtent);
+    }
 
     public void ApplyPose(AnimationPose? pose)
     {
