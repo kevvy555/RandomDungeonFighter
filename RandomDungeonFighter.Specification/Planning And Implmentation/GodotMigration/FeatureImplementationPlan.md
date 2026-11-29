@@ -12,7 +12,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 ### 2. Backend integration
 - [x] #7 S06: Audit backend dependencies and engine assumptions
 - [x] #8 S07: Integrate game flow and session controllers
-- [x] #9 S08: Extract gameplay orchestration from Nez scene
+- [ ] #9 S08: Extract gameplay orchestration from Nez scene
 - [x] #10 S09: Integrate DAL, definitions and storage
 - [x] #11 S10: Establish Godot input and event adapters
 
@@ -41,13 +41,13 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [x] #27 S26: Implement 3D character movement and orientation
 - [ ] #28 S27: Adapt collision, sliding and gravity
 - [x] #29 S28: Adapt running, jumping and stamina
-- [x] #30 S29: Extend pathfinding to connected 3D spaces
+- [ ] #30 S29: Extend pathfinding to connected 3D spaces
 - [ ] #31 S30: Migrate monster movement and AI
 
 ### 7. Characters and animation
-- [ ] #32 S31: Generate primitive characters from anatomy
-- [ ] #33 S32: Implement anatomical hierarchy and pose application
-- [ ] #34 S33: Migrate locomotion and creature animations
+- [x] #32 S31: Generate primitive characters from anatomy
+- [x] #33 S32: Implement anatomical hierarchy and pose application
+- [x] #34 S33: Migrate locomotion and creature animations
 - [ ] #35 S34: Migrate equipment and attack animations
 - [ ] #36 S35: Render injuries, severed limbs and corpses
 
@@ -59,7 +59,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [ ] #41 S40: Migrate arena, sound and feedback
 
 ### 9. UI foundations and menus
-- [ ] #42 S41: Create shared Godot theme and controls
+- [x] #42 S41: Create shared Godot theme and controls
 - [ ] #43 S42: Migrate main menu and character screens
 - [ ] #44 S43: Migrate settings and multiplayer lobby
 - [ ] #45 S44: Migrate dungeon generation and arena setup UI
@@ -68,7 +68,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 ### 10. Character and gameplay UI
 - [ ] #47 S46: Migrate inventory and equipment UI
 - [ ] #48 S47: Migrate attributes and condition UI
-- [ ] #49 S48: Integrate approved body damage POC
+- [x] #49 S48: Integrate approved body damage POC
 - [ ] #50 S49: Migrate dungeon browser and objective UI
 - [ ] #51 S50: Migrate debug and limb inspector tools
 
