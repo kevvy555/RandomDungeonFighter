@@ -1,0 +1,78 @@
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+
+namespace RandomDungeonFighter.Godot.Tests.Gameplay;
+
+public sealed class GameFlowControllerTest
+{
+    private static GameFlowController CreateFlow()
+        => new(new CharacterService(new EmptyStore(), new ItemStorageService()));
+
+    [Test]
+    public void CraftingSubscreensReturnToOriginalDungeon()
+    {
+        var flow = CreateFlow();
+        var character = EntityId.New();
+        flow.ResumeDungeon(character);
+        flow.GoToCraftingHub();
+        flow.GoToPartAuthoring();
+        flow.BackFromPartAuthoring();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.CraftingHub));
+        flow.GoToProcessing();
+        flow.ReturnToCraftingHub();
+        flow.BackFromCrafting();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Dungeon));
+        Assert.That(flow.State.CharacterId, Is.EqualTo(character));
+    }
+
+    [Test]
+    public void CraftingOpenedFromMenuReturnsToMenu()
+    {
+        var flow = CreateFlow();
+        flow.GoToCraftingHub();
+        flow.GoToForge();
+        flow.BackFromForge();
+        flow.BackFromCrafting();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.MainMenu));
+    }
+
+    [Test]
+    public void SaveAndResumeRetainsCharacterAndGenerationReturn()
+    {
+        var flow = CreateFlow();
+        var character = EntityId.New();
+        flow.ResumeDungeon(character, GameFlowScreen.MultiplayerLobby);
+        flow.GoToSaveGame();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.SaveGame));
+        flow.BackFromSaveGame();
+        Assert.That(flow.State.CharacterId, Is.EqualTo(character));
+        flow.BackFromDungeon();
+        flow.BackFromDungeonGeneration();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.MultiplayerLobby));
+    }
+
+    [Test]
+    public void ArenaAndDebugRoutesAreCanonical()
+    {
+        var flow = CreateFlow();
+        flow.GoToArenaSetup();
+        flow.GoToArenaFight();
+        Assert.That(flow.State.ReturnScreen, Is.EqualTo(GameFlowScreen.ArenaSetup));
+        flow.GoToGameOver();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.GameOver));
+        flow.GoToControlTesting();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.ControlTesting));
+        Assert.Throws<InvalidOperationException>(() => flow.GoToSaveGame());
+    }
+
+    private sealed class EmptyStore : ICharacterStore
+    {
+        public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new CharactersDocument());
+        public Task SaveAsync(CharactersDocument doc, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
+}

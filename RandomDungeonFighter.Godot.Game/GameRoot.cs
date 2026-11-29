@@ -14,6 +14,7 @@ public partial class GameRoot : Node
     private Task? _shutdown;
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
     public GameServices Services => _services ?? throw new InvalidOperationException("Services are not initialized.");
@@ -42,12 +43,15 @@ public partial class GameRoot : Node
             if (startup.IsCompletedSuccessfully)
             {
                 _initialized = true;
-                Services.App.Flow.StateChanged += OnFlowChanged;
+                Services.App.Flow.StateChanged += QueueFlowChange;
                 OnFlowChanged(Services.App.Flow.State);
             }
             else if (startup.Exception is { } error)
                 ReportFailure("Startup failed", error.GetBaseException());
         }
+
+        while (_pendingFlow.TryDequeue(out var nextState))
+            OnFlowChanged(nextState);
 
         if (_shutdown is not { IsCompleted: true } shutdown)
             return;
@@ -81,6 +85,10 @@ public partial class GameRoot : Node
             ReportFailure("Unable to save settings. Close again to retry.", error);
         }
     }
+
+    private void QueueFlowChange(GameFlowState state) => _pendingFlow.Enqueue(state);
+
+    public void ShowWorld(Node3D? world) => _scenes?.ShowWorld(world);
 
     private void OnFlowChanged(GameFlowState state)
     {
@@ -126,7 +134,7 @@ public partial class GameRoot : Node
         _lifetime.Cancel();
         if (_services is not null)
         {
-            _services.App.Flow.StateChanged -= OnFlowChanged;
+            _services.App.Flow.StateChanged -= QueueFlowChange;
             _services.Dispose();
         }
         _lifetime.Dispose();

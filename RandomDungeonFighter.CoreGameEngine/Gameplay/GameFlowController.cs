@@ -9,6 +9,7 @@ public sealed class GameFlowController
     private GameFlowState _state = new(GameFlowScreen.MainMenu);
     private EntityId? _lastDungeonCharacterId;
     private GameFlowScreen _lastDungeonReturnScreen = GameFlowScreen.MainMenu;
+    private GameFlowState _craftingReturn = new(GameFlowScreen.MainMenu);
 
     public GameFlowController(CharacterService characterService)
     {
@@ -47,6 +48,14 @@ public sealed class GameFlowController
         SetState(new GameFlowState(GameFlowScreen.DungeonGeneration, characterId, returnScreen));
     }
 
+    /// <summary>Enter an already generated or loaded canonical session.</summary>
+    public void ResumeDungeon(EntityId characterId, GameFlowScreen returnScreen = GameFlowScreen.MainMenu)
+    {
+        _lastDungeonCharacterId = characterId;
+        _lastDungeonReturnScreen = returnScreen;
+        GoToDungeon();
+    }
+
     public void GoToDungeon()
     {
         SetState(new GameFlowState(GameFlowScreen.Dungeon, _lastDungeonCharacterId, GameFlowScreen.DungeonGeneration));
@@ -80,7 +89,8 @@ public sealed class GameFlowController
 
     public void GoToCraftingHub()
     {
-        SetState(new GameFlowState(GameFlowScreen.CraftingHub));
+        _craftingReturn = _state.Screen == GameFlowScreen.Dungeon ? _state : new(GameFlowScreen.MainMenu);
+        ReturnToCraftingHub();
     }
 
     public void GoToPartLibrary()
@@ -90,7 +100,31 @@ public sealed class GameFlowController
 
     public void BackFromCrafting()
     {
-        GoToMainMenu();
+        SetState(_craftingReturn);
+    }
+
+    public void ReturnToCraftingHub()
+    {
+        SetState(new GameFlowState(GameFlowScreen.CraftingHub, _craftingReturn.CharacterId, _craftingReturn.Screen));
+    }
+
+    public void GoToProcessing() => SetState(new GameFlowState(GameFlowScreen.Processing, _craftingReturn.CharacterId, GameFlowScreen.CraftingHub));
+    public void GoToArenaSetup() => SetState(new GameFlowState(GameFlowScreen.ArenaSetup));
+    public void GoToArenaFight() => SetState(new GameFlowState(GameFlowScreen.ArenaFight, null, GameFlowScreen.ArenaSetup));
+    public void GoToGameOver() => SetState(new GameFlowState(GameFlowScreen.GameOver, _state.CharacterId, GameFlowScreen.MainMenu));
+    public void GoToControlTesting() => SetState(new GameFlowState(GameFlowScreen.ControlTesting));
+    public void GoToSaveGame()
+    {
+        if (_state.Screen != GameFlowScreen.Dungeon)
+            throw new InvalidOperationException("Saving requires an active dungeon screen.");
+        SetState(new GameFlowState(GameFlowScreen.SaveGame, _state.CharacterId, GameFlowScreen.Dungeon));
+    }
+
+    public void BackFromSaveGame()
+    {
+        if (_state.Screen != GameFlowScreen.SaveGame)
+            throw new InvalidOperationException("The save screen is not active.");
+        GoToDungeon();
     }
 
     public void GoToAssemblyCanvas()
@@ -110,7 +144,7 @@ public sealed class GameFlowController
 
     public void BackFromPartAuthoring()
     {
-        GoToCraftingHub();
+        ReturnToCraftingHub();
     }
 
     public void GoToForge()

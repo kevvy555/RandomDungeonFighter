@@ -13,5 +13,11 @@ public enum GameFlowScreen
     TemplateBrowser,
     PartAuthoring,
     Forge,
-    Settings
+    Settings,
+    Processing,
+    ArenaSetup,
+    ArenaFight,
+    SaveGame,
+    GameOver,
+    ControlTesting
 }

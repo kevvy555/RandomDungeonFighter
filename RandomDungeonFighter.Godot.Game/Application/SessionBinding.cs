@@ -40,6 +40,19 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
         return controller;
     }
 
+    /// <summary>Reload persisted character/equipment before initial entry, as the legacy host does.</summary>
+    public async Task<bool> ReloadCharacterAsync(EntityId characterId, CancellationToken cancellationToken = default)
+    {
+        await characters.ItemStorage.LoadAsync(cancellationToken);
+        var all = await characters.GetAllAsync(cancellationToken);
+        var character = all.FirstOrDefault(candidate => candidate.Id == characterId);
+        if (character is null)
+            return false;
+
+        characters.SetCurrentCharacterLocal(character);
+        return true;
+    }
+
     public void Suspend()
     {
         Controller?.SaveSnapshot();
