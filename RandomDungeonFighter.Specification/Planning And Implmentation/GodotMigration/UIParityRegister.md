@@ -47,3 +47,6 @@ Native visual checks, responsive sizing, accessibility and end-to-end interactio
 
 ## Mid-migration review checkpoint
 Mid-migration audit: S47 is IN PROGRESS. Baseline UpdateWeaponConditionHud uses canonical overall condition and per-part bars, UpdateCharacterAttributesHud includes crafting skill/speed/toughness; current weakest-part summary and partial attributes do not meet parity. S53 Forge baseline contains only responsive shell and Back; preserve actual route, do not invent fabrication. See MidMigrationAudit.md and enhanced issues #48/#54.
+
+## Post-audit parity repair
+S47 implementation complete pending validation: canonical overall weapon condition/label and all real per-part durability, craft/speed/toughness, essence meter, low/broken warnings, Core-owned carry calculation. S53 implementation complete pending validation: real Forge shell and return route, no fabrication feature. Commits d7e5a3c, 031ad3c, 5cf3694, f09918b. Native visual checks deferred; text/colour warnings replace legacy flashing.

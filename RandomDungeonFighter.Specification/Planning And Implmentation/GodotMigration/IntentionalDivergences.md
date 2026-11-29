@@ -36,3 +36,6 @@ Approved 2026-11-29: D04 unified physical 3D world instead of separate planar vi
 
 ## Mid-migration review checkpoint
 Mid-migration review: weakest-part weapon summary is not an approved replacement for baseline overall/per-part condition; S47 reopened. Forge is baseline-unimplemented, not a new feature or retirement. Existing intentional fast travel must be distinguished from obsolete projected/slice mode switching; retain compatible action through canonical world coordinates, seek approval only for genuine unavoidable behavior removal. See MidMigrationAudit.md.
+
+## Post-audit implementation choices
+Marked climbable connectors hold idle position rather than dropping the actor each frame; ordinary unsupported rooms continue to fall. Current ground route radius must fit the existing single-cell collision envelope. Weapon and resource low/broken warnings use native text and colours rather than legacy flashing; all actual values retained. Forge baseline has no fabrication; shell route only. Preserve existing two-stage idle/between-swing regeneration rather than rebalance it. Full native and functional validation remains deferred.

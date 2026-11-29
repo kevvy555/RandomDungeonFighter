@@ -48,3 +48,6 @@ S30 live monster spawning/conversion/AI is not complete. Only existing entities 
 
 ## Mid-migration review checkpoint
 Mid-migration audit: single physical session must drive all existing Core clock/AI/combat/loot/objective services (S08 reopened). Ground path support is not equivalent to clearance (S29 reopened). Complete body-scoped identity and existing behavior via owning stories; no separate live planar simulation. See MidMigrationAudit.md and enhanced tickets for behavior-specific scenarios.
+
+## Physical frame integration checkpoint
+S08 in progress: PhysicalSessionFrame invokes canonical clock, movement and shared post-frame maintenance; carry capacity/mass shared by both hosts. Existing between-swing resource regeneration retained; pause gates frame and timers. AI/action cooldown, combat, death transition/loot, objectives and arena remain unconnected. S29 support-aware pathfinding checkpoint complete; S23/S27 still open. No tests executed.

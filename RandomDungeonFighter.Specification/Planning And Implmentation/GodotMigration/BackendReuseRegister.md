@@ -45,3 +45,6 @@ No duplicated combat simulation or animation-triggered damage. No new save forma
 
 ## Mid-migration review checkpoint
 Mid-migration audit: preserve existing extracted services but wire them into one canonical physical session (S08 reopened); support-aware path policy (S29 reopened); reuse DerivedStatsService overall condition and part values (S47 reopened). Transform3D currently has only one rotation angle; adapt existing anchor/transform contracts additively as required by actual 3D assembly, with no new crafting rules. See MidMigrationAudit.md.
+
+## Post-audit reuse checkpoint
+Retain existing DerivedStatsService.ComputeOverallCondition and IDurabilityService.ConditionLabel, extracted existing legacy HUD carry formula to CharacterCarryState (legacy caller forwards), existing clock and DungeonFrameMaintenance now wired to the physical frame. Supported path nodes share actual WorldVolumeQueries and TerrainMotionSolver. No duplicate simulation or gameplay formula. 57cfab0, 4007c64, d7e5a3c, 5cf3694, f09918b.
