@@ -7,7 +7,9 @@ using RandomDungeonFighter.CoreGameEngine.Services;
 namespace RandomDungeonFighter.Godot.Game.Application;
 
 /// <summary>Adapts the existing session and controller lifecycle for the Godot host.</summary>
-public sealed class SessionBinding(CharacterService characters, MultiplayerManager multiplayer)
+public sealed class SessionBinding(CharacterService characters, MultiplayerManager multiplayer,
+    InjuryEffectService? defaultInjuryEffects = null,
+    IInjuryEffectDefinitionService? defaultInjuryDefinitions = null)
 {
     public GameSessionController? Controller { get; private set; }
 
@@ -29,7 +31,7 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
 
         Suspend();
         var controller = new GameSessionController(session, multiplayer, characters,
-            injuryEffects, injuryDefinitions);
+            injuryEffects ?? defaultInjuryEffects, injuryDefinitions ?? defaultInjuryDefinitions);
         if (session.LastControllerSnapshot is { } snapshot)
         {
             controller.RestoreSnapshot(snapshot);

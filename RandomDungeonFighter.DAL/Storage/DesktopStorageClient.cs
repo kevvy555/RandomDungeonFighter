@@ -15,6 +15,7 @@ namespace RandomDungeonFighter.DAL.Storage;
 public sealed class DesktopStorageClient
 {
     private readonly string _appDataPath;
+    private readonly bool _failOnReadError;
     private readonly SemaphoreSlim _characterGate = new(1, 1);
     private readonly SemaphoreSlim _itemGate = new(1, 1);
     private readonly SemaphoreSlim _settingsGate = new(1, 1);
@@ -36,11 +37,14 @@ public sealed class DesktopStorageClient
     private string WorldSaveFilePath => Path.Combine(_appDataPath, "savegame-world.json");
 
     /// <summary>Path to the species JSON data subfolder.</summary>
+    public string AppDataPath => _appDataPath;
+
     public string SpeciesDataPath => Path.Combine(_appDataPath, "species");
 
-    public DesktopStorageClient()
+    public DesktopStorageClient(string? appDataPath = null, bool failOnReadError = false)
     {
-        _appDataPath = Path.Combine(
+        _failOnReadError = failOnReadError;
+        _appDataPath = appDataPath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "RandomDungeonFighter"
         );
@@ -74,11 +78,12 @@ public sealed class DesktopStorageClient
 
             await using var stream = File.OpenRead(CharacterFilePath);
             return (await JsonSerializer.DeserializeAsync<CharactersDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false))
-                   ?? new CharactersDocument();
+                   ?? (_failOnReadError ? throw new InvalidDataException("Empty CharactersDocument JSON.") : new CharactersDocument());
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading characters: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return new CharactersDocument();
         }
         finally
@@ -120,11 +125,12 @@ public sealed class DesktopStorageClient
 
             await using var stream = File.OpenRead(ItemsFilePath);
             return (await JsonSerializer.DeserializeAsync<ItemsDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false))
-                   ?? new ItemsDocument();
+                   ?? (_failOnReadError ? throw new InvalidDataException("Empty ItemsDocument JSON.") : new ItemsDocument());
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading items: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return new ItemsDocument();
         }
         finally
@@ -164,17 +170,19 @@ public sealed class DesktopStorageClient
             if (!File.Exists(SettingsFilePath))
             {
                 var defaultSettings = new GameSettings();
-                await SaveSettingsAsync(defaultSettings, cancellationToken).ConfigureAwait(false);
+                // The settings gate is already held; calling SaveSettingsAsync would deadlock.
+                await WriteAtomicAsync(SettingsFilePath, defaultSettings, cancellationToken).ConfigureAwait(false);
                 return defaultSettings;
             }
 
             await using var stream = File.OpenRead(SettingsFilePath);
             return (await JsonSerializer.DeserializeAsync<GameSettings>(stream, JsonOptions, cancellationToken).ConfigureAwait(false))
-                   ?? new GameSettings();
+                   ?? (_failOnReadError ? throw new InvalidDataException("Empty GameSettings JSON.") : new GameSettings());
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return new GameSettings();
         }
         finally
@@ -216,11 +224,12 @@ public sealed class DesktopStorageClient
 
             await using var stream = File.OpenRead(PresetsFilePath);
             return (await JsonSerializer.DeserializeAsync<DungeonPresetsDocument>(stream, JsonOptions, cancellationToken).ConfigureAwait(false))
-                   ?? new DungeonPresetsDocument();
+                   ?? (_failOnReadError ? throw new InvalidDataException("Empty DungeonPresetsDocument JSON.") : new DungeonPresetsDocument());
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading presets: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return new DungeonPresetsDocument();
         }
         finally
@@ -268,6 +277,7 @@ public sealed class DesktopStorageClient
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading save game: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return null;
         }
         finally
@@ -317,6 +327,7 @@ public sealed class DesktopStorageClient
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading session save: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return null;
         }
         finally
@@ -359,6 +370,7 @@ public sealed class DesktopStorageClient
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error loading world save: {ex.Message}");
+            if (_failOnReadError || ex is OperationCanceledException) throw;
             return null;
         }
         finally

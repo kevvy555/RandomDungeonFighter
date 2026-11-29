@@ -11,4 +11,10 @@
     <ProjectReference Include="../RandomDungeonFighter.Godot.GraphicsEngine/RandomDungeonFighter.Godot.GraphicsEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.Godot.UI/RandomDungeonFighter.Godot.UI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../RandomDungeonFighter.DAL/Data/**/*.json"
+             Link="Data/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

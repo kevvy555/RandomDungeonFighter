@@ -1,4 +1,5 @@
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Combat.Injuries;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Storage;
@@ -9,16 +10,25 @@ namespace RandomDungeonFighter.Godot.Game.Application;
 /// <summary>Application-owned composition of existing Core services and storage contracts.</summary>
 public sealed class GameServices : IDisposable
 {
-    public GameServices(ICharacterStore characters, IItemStore items, IGameSettingsStore settings)
+    public GameServices(ICharacterStore characters, IItemStore items, IGameSettingsStore settings,
+        GameDataCatalog? catalog = null, DesktopStorageClient? storage = null)
     {
+        Catalog = catalog;
+        Storage = storage;
+        Crafting = new CraftingServices();
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Items = new ItemStorageService(items ?? throw new ArgumentNullException(nameof(items)));
         Characters = new CharacterService(characters ?? throw new ArgumentNullException(nameof(characters)), Items);
         App = new GameAppController(Characters, Settings);
         Multiplayer = new MultiplayerManager();
-        Session = new SessionBinding(Characters, Multiplayer);
+        Session = new SessionBinding(Characters, Multiplayer, new InjuryEffectService(), catalog?.InjuryDefinitions);
     }
 
+    public GameDataCatalog? Catalog { get; }
+    public DesktopStorageClient? Storage { get; }
+    public CraftingServices Crafting { get; }
+    public GameTimeService? Clock { get; private set; }
+    public GameSaveService? SaveGame { get; private set; }
     public IGameSettingsStore Settings { get; }
     public ItemStorageService Items { get; }
     public CharacterService Characters { get; }
@@ -28,9 +38,10 @@ public sealed class GameServices : IDisposable
 
     public static GameServices CreateDesktop()
     {
-        var storage = new DesktopStorageClient();
+        var storage = new DesktopStorageClient(failOnReadError: true);
+        var catalog = GameDataCatalog.Open(storage.AppDataPath, Path.Combine(AppContext.BaseDirectory, "Data"));
         return new GameServices(new LocalCharacterStore(storage), new LocalItemStore(storage),
-            new LocalGameSettingsStore(storage));
+            new LocalGameSettingsStore(storage), catalog, storage);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -41,6 +52,12 @@ public sealed class GameServices : IDisposable
         await Characters.RestoreCurrentCharacterAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await App.InitializeAsync(cancellationToken);
+        Clock = new GameTimeService(Settings.GetCached().GameTimeSettings);
+        SaveGame = new GameSaveService(Characters, Catalog?.Storage, Catalog?.Document,
+            saveSaveGame: Storage is { } storage ? storage.SaveSaveGameAsync : null,
+            gameTimeService: Clock,
+            saveSessionDocument: Storage is { } sessionStorage ? sessionStorage.SaveSessionSaveAsync : null,
+            saveWorldDocument: Storage is { } worldStorage ? worldStorage.SaveWorldSaveAsync : null);
     }
 
     public Task PersistAsync(CancellationToken cancellationToken = default)
