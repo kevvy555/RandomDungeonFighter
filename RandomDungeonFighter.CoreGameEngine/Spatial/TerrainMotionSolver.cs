@@ -30,7 +30,7 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
         {
             var next=Translate(current,delta);
             if(CanOccupy(next,radius)) { current=next; continue; }
-            if(!slide)break;
+            if(!slide) { current=ApproachContact(current,delta,radius); break; }
             var before=current;
             current=TryAxis(current,new Vector3(delta.X,0,0),radius);
             current=TryAxis(current,new Vector3(0,delta.Y,0),radius);
@@ -44,7 +44,19 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCo
     {
         if(delta==Vector3.Zero)return start;
         var target=Translate(start,delta);
-        return CanOccupy(target,radius)?target:start;
+        return CanOccupy(target,radius)?target:ApproachContact(start,delta,radius);
+    }
+
+    private SpatialCoordinate ApproachContact(SpatialCoordinate start,Vector3 delta,float radius)
+    {
+        float low=0,high=1;
+        for(var i=0;i<10;i++)
+        {
+            var mid=(low+high)*.5f;
+            if(CanOccupy(Translate(start,delta*mid),radius))low=mid;
+            else high=mid;
+        }
+        return Translate(start,delta*low);
     }
 
     private SpatialCoordinate Translate(SpatialCoordinate start,Vector3 delta)

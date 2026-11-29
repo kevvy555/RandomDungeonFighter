@@ -17,6 +17,7 @@ public sealed class PhysicalPlayerMotion
     private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
     private (double X,double Y,double Z) _velocity;
     private double _grace;
+    private readonly GroundGravity _gravity = new();
     private const double LaunchAltitude=10;
     private const double ReentryDistanceSegments=.3;
     private const double LaunchGrace=2;
@@ -103,6 +104,7 @@ public sealed class PhysicalPlayerMotion
             return;
         }
         Commit(_terrain.Sweep(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius));
+        UpdateGroundContext(CurrentSphere!);
     }
 
     public void AdjustVertical(double tiles)
@@ -115,6 +117,7 @@ public sealed class PhysicalPlayerMotion
             return;
         }
 
+        _gravity.Reset();
         var sphere=CurrentSphere??throw new InvalidOperationException("Missing body for ground movement.");
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
         if(Context==PhysicalMovementContext.Underground)
@@ -149,12 +152,23 @@ public sealed class PhysicalPlayerMotion
         return (float)(actual.X*up.X+actual.Y*up.Y+actual.Z*up.Z);
     }
 
-    public void SettleUnderground(float seconds)
+    public bool IsSupported
     {
-        if(Context!=PhysicalMovementContext.Underground||seconds<=0)return;
-        // A small bounded downward displacement restores contact after movement.
-        // Full velocity/gravity and body collision are completed under S27.
-        Commit(_terrain.Sweep(Position,-Vector3.UnitZ*Math.Min(6*seconds,.5f),Radius,false));
+        get
+        {
+            if(Context==PhysicalMovementContext.Space)return false;
+            var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
+            return GroundGravity.HasSupport(_terrain,Position,Radius,up);
+        }
+    }
+
+    public void ApplyGroundGravity(float seconds)
+    {
+        if(Context==PhysicalMovementContext.Space||seconds<=0)return;
+        var sphere=CurrentSphere!;
+        var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
+        Commit(_gravity.Step(_terrain,Position,Radius,up,seconds));
+        UpdateGroundContext(sphere);
     }
 
     private void MoveSurface(Vector2 direction,float distance)

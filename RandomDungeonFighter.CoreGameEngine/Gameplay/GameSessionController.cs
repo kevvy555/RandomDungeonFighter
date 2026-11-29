@@ -34,6 +34,7 @@ public sealed class GameSessionController
     private PhysicalExcavation? _physicalExcavation;
     private PhysicalMovementSnapshot? _restoredPhysical;
     private float _physicalJumpHeight;
+    private float _physicalJumpFacing;
     private readonly CharacterService? _characterService;
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
@@ -429,7 +430,7 @@ public sealed class GameSessionController
 
         var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
         IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
-        if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted)
+        if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted&&motion.IsSupported)
         {
             var strength=GetPlayerStrength();
             var distance=JumpBaseDistance+Math.Max(0,(float)(strength-10)*JumpStrengthScale);
@@ -437,8 +438,10 @@ public sealed class GameSessionController
             _jumpTimer=0;
             _jumpSurfaceInput=input;
             _physicalJumpHeight=0;
+            _physicalJumpFacing=FacingAngle;
             JumpProgress=0;
             IsJumping=true;
+            IsRunning=false;
         }
 
         if(IsJumping)
@@ -453,7 +456,7 @@ public sealed class GameSessionController
             EffectiveSpeedTilesPerSecond=seconds>0?(float)(Math.Sqrt(actual.X*actual.X+actual.Y*actual.Y+actual.Z*actual.Z)/seconds):0;
             if(isMoving) DrainStaminaForMovement(seconds,IsRunning?RunSpeedMultiplier:1f);
             else RegenStamina(seconds);
-            if(verticalDirection==0)motion.SettleUnderground(seconds);
+            if(verticalDirection==0)motion.ApplyGroundGravity(seconds);
         }
 
         CurrentDigState?.Doors.UpdateSwingAnimations(seconds);
@@ -470,7 +473,8 @@ public sealed class GameSessionController
         var height=.5f*MathF.Sin(MathF.PI*JumpProgress);
         _physicalJumpHeight+=motion.MoveJumpHeight(height-_physicalJumpHeight);
         var speed=SpeedTilesPerSecond*JumpSpeedMultiplier;
-        motion.MoveGround(_jumpSurfaceInput,FacingAngle,speed*elapsed);
+        var heading=motion.Context==PhysicalMovementContext.Underground?_physicalJumpFacing:FacingAngle;
+        motion.MoveGround(_jumpSurfaceInput,heading,speed*elapsed);
         EffectiveSpeedTilesPerSecond=speed;
         DrainStaminaForMovement(elapsed,JumpSpeedMultiplier);
         if(JumpProgress>=1)
@@ -478,6 +482,7 @@ public sealed class GameSessionController
             IsJumping=false;
             JumpProgress=0;
             _physicalJumpHeight=0;
+            motion.ApplyGroundGravity(seconds-elapsed);
         }
     }
 
