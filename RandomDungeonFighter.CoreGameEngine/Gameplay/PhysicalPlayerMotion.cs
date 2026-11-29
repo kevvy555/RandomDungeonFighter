@@ -148,7 +148,15 @@ public sealed class PhysicalPlayerMotion
         var current=Position;
         for(var i=0;i<steps;i++)
         {
-            if(!_queries.IsVerticalConnector(VoxelAddress.FromPosition(current,Size)))break;
+            var cell=VoxelAddress.FromPosition(current,Size);
+            if(!_queries.IsVerticalConnector(cell))
+            {
+                // A supported landing may start climbing into an adjacent
+                // marked connector. Ordinary rooms cannot grant free flight.
+                var target=cell.Offset(0,0,Math.Sign(tiles),Size);
+                if(!_queries.IsVerticalConnector(target)||
+                   !Navigation.TryGetWaypoint(cell,Radius,out _))break;
+            }
             var next=_terrain.Sweep(current,delta,Radius,false);
             if(next==current)break;
             current=next;
@@ -181,6 +189,15 @@ public sealed class PhysicalPlayerMotion
     {
         if(Context==PhysicalMovementContext.Space||seconds<=0)return;
         var sphere=CurrentSphere!;
+        // Connector cells represent climbable stairs/shafts, including the
+        // face-connected intermediate cells. Releasing the climb input holds
+        // position rather than falling back down the connector every frame.
+        if(Context==PhysicalMovementContext.Underground &&
+           _queries.IsVerticalConnector(VoxelAddress.FromPosition(Position,Size)))
+        {
+            _gravity.Reset();
+            return;
+        }
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
         Commit(_gravity.Step(_terrain,Position,Radius,up,seconds));
         UpdateGroundContext(sphere);

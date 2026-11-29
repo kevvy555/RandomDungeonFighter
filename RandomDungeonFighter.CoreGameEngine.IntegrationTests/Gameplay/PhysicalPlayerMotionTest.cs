@@ -29,6 +29,40 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     [Test]
+    public void SupportedLandingAllowsClimbingAndIdleHoldsConnector()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,7);
+        body.SetShaft(1,1,8);
+        body.SetStairs(1,1,9);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(1);
+        motion.AdjustVertical(1.4);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
+            Is.EqualTo((1L,1L,8L)));
+        var position=motion.Position;
+        motion.ApplyGroundGravity(2);
+        Assert.That(motion.Position,Is.EqualTo(position));
+        motion.AdjustVertical(-1.4);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
+            Is.EqualTo((1L,1L,7L)));
+        motion.ApplyGroundGravity(1);
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
+    public void OrdinaryUnsupportedRoomStillFalls()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(1,1,6);body.SetRoom(1,1,7);
+        var motion=CreateUndergroundMotion(body,7);
+        motion.ApplyGroundGravity(1);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,8).ToAbsolute(8),
+            Is.EqualTo((1L,1L,6L)));
+        Assert.That(motion.IsSupported,Is.True);
+    }
+
+    [Test]
     public void ClimbingStopsAtSolidCapWithoutChangingWorldContext()
     {
         var body=new CelestialBodyState();
