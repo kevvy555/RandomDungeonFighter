@@ -4,3 +4,5 @@
 - S04 / #5: separate graphics/UI libraries and NUnit project, solution references. One resource root; editor scripts live in Game and library helpers are ordinary managed classes. No gameplay logic added. Assembly load/export unverified until feature validation.
 
 All checkpoints are implementation complete pending validation unless explicitly marked otherwise. No tests or compilation executed.
+
+- S05 / #6: GameServices composes existing local stores, item/character services, GameAppController and multiplayer; startup awaits data in order. SceneHost owns mounted world/UI nodes; GameRoot handles startup errors, main-thread task completion, settings persistence on close and lifetime cancellation. NUnit tests authored for startup order and cancellation; scene lifecycle requires Godot runtime validation. Full crafting/definition/save composition belongs to S09; flow routing belongs to S07. No new domain rules. Existing DAL may fall back on load errors; review in S09. No tests/builds executed.
