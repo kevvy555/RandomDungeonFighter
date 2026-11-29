@@ -38,6 +38,9 @@ public sealed class MultiplayerLobbyController
     public IReadOnlyCollection<DiscoveredGame> AvailableGames => _multiplayer.AvailableGames;
     public IReadOnlyCollection<PlayerInfo> Players => _multiplayer.Players;
     public bool IsConnected => _multiplayer.IsConnected;
+    public bool IsHosting => _multiplayer.IsHosting;
+    public string? NetworkError => _multiplayer.LastError;
+    public void StartDiscovery() => _multiplayer.StartDiscovery();
 
     public void RetryLoadCharacters()
     {
@@ -87,9 +90,10 @@ public sealed class MultiplayerLobbyController
         SelectedGameIndex = Math.Clamp(index, 0, games.Count - 1);
     }
 
-    public void StartHosting(int maxPlayers = 4)
+    public void StartHosting(int maxPlayers = 4, bool physical = false)
     {
-        _multiplayer.StartHosting(null!, SelectedCharacterName, maxPlayers: maxPlayers);
+        EnsureCharacterSelected();
+        _multiplayer.StartHosting(null!, SelectedCharacterName, maxPlayers: maxPlayers, physical: physical);
     }
 
     public async Task JoinSelectedGameAsync()
@@ -99,7 +103,21 @@ public sealed class MultiplayerLobbyController
             return;
 
         SelectedGameIndex = Math.Clamp(SelectedGameIndex, 0, games.Count - 1);
-        await _multiplayer.JoinGameAsync(games[SelectedGameIndex], SelectedCharacterName);
+        await JoinGameAsync(games[SelectedGameIndex].GameId);
+    }
+
+    public async Task JoinGameAsync(Guid gameId, bool physical = false)
+    {
+        EnsureCharacterSelected();
+        var game = AvailableGames.FirstOrDefault(g => g.GameId == gameId)
+            ?? throw new InvalidOperationException("Selected lobby is no longer available.");
+        await _multiplayer.JoinGameAsync(game, SelectedCharacterName, physical);
+    }
+
+    private void EnsureCharacterSelected()
+    {
+        if (_characters is null || !_characters.Any(c => c.Id == SelectedCharacterId && !c.IsDead))
+            throw new InvalidOperationException("Select a living character first.");
     }
 
     public void LeaveGame()

@@ -1,4 +1,6 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.Godot.GraphicsEngine.World;
@@ -21,6 +23,9 @@ public partial class GameRoot : Node
     private Task? _startup;
     private Task? _shutdown;
     private Task<GameSession>? _resume;
+    private Task<GameSession>? _networkStart;
+    private EntityId? _networkCharacter;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<SessionConfig> _pendingNetworkStarts = new();
     private DungeonHud? _hud;
     private PhysicalSaveBinding? _saveBinding;
     private bool _initialized;
@@ -94,6 +99,7 @@ public partial class GameRoot : Node
                 catch (Exception error) { GD.PushError("Unable to apply saved settings: " + error); }
                 RegisterMenuRoutes();
                 Services.App.Flow.StateChanged += QueueFlowChange;
+                Services.Multiplayer.GameStarted += QueueNetworkStart;
                 OnFlowChanged(Services.App.Flow.State);
             }
             else if (startup.Exception is { } error)
@@ -101,6 +107,7 @@ public partial class GameRoot : Node
         }
 
         PollResume();
+        if (_initialized) PollNetworkStart();
         while (_pendingFlow.TryDequeue(out var nextState))
             OnFlowChanged(nextState);
 
@@ -206,6 +213,10 @@ public partial class GameRoot : Node
             Services.Settings.GetCached(), GetWindow().Size,
             settings => Services.Settings.SaveAsync(settings, _lifetime.Token),
             settings => GodotSettingsApplier.Apply(GetWindow(), settings), flow.GoToMainMenu).Root);
+        Routes.Register(GameFlowScreen.MultiplayerLobby, _ => new MultiplayerLobbyScreen(
+            Services.CreateLobby(), id => _networkCharacter = id,
+            id => flow.GoToDungeonGeneration(id, GameFlowScreen.MultiplayerLobby),
+            flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
@@ -272,8 +283,56 @@ public partial class GameRoot : Node
                 throw new InvalidOperationException("Selected character was not found.");
             if (Services.Characters.CurrentCharacter?.IsDead != false)
                 throw new InvalidOperationException("Selected character cannot enter the dungeon.");
-            await Task.Run(() => Services.Session.StartCelestialSession(generation, characterId, seed), _lifetime.Token);
+            var config = await Task.Run(() => Services.Session.StartCelestialSession(generation, characterId, seed), _lifetime.Token);
+            if (state.ReturnScreen == GameFlowScreen.MultiplayerLobby)
+            {
+                if (!Services.Multiplayer.IsHosting) throw new InvalidOperationException("Hosting was disconnected.");
+                Services.Multiplayer.StartGame(config);
+            }
+            if (Services.Clock is { } clock) clock.TotalGameSeconds = 0;
         }, Services.App.Flow.GoToDungeon, Services.App.Flow.BackFromDungeonGeneration).Root;
+    }
+
+    private void QueueNetworkStart(SessionConfig config)
+    {
+        if (_services?.Multiplayer.IsHosting == false)
+            _pendingNetworkStarts.Enqueue(config);
+    }
+
+    private void PollNetworkStart()
+    {
+        while (_pendingNetworkStarts.TryDequeue(out var config))
+        {
+            if (_mountedScreen != GameFlowScreen.MultiplayerLobby || _networkStart is not null ||
+                _networkCharacter is not { } id || !Services.Multiplayer.IsConnected) continue;
+            _networkStart = CreateNetworkSessionAsync(id, config);
+            ShowStatus("Generating shared world...");
+        }
+        if (_networkStart is not { IsCompleted: true } task) return;
+        _networkStart = null;
+        if (task.IsCompletedSuccessfully && Services.Multiplayer.IsConnected)
+        {
+            GameSessionStore.Current = task.Result;
+            if (Services.Clock is { } clock) clock.TotalGameSeconds = 0;
+            Services.App.Flow.ResumeDungeon(task.Result.CharacterId, GameFlowScreen.MultiplayerLobby);
+            return;
+        }
+        Services.Multiplayer.LeaveGame();
+        ShowRecoverableStatus(task.Exception?.GetBaseException().Message ?? "Shared game was disconnected.",
+            Services.App.Flow.GoToMultiplayerLobby);
+    }
+
+    private async Task<GameSession> CreateNetworkSessionAsync(EntityId id, SessionConfig config)
+    {
+        if (!config.UseConnectedPhysicalStairs ||
+            config.PhysicalMinPlanetRadius is < 1 or > 10 ||
+            config.PhysicalMaxPlanetRadius is < 1 or > 10)
+            throw new InvalidOperationException("Host sent an unsupported world configuration.");
+        if (!await Services.Session.ReloadCharacterAsync(id, _lifetime.Token) ||
+            Services.Characters.CurrentCharacter?.IsDead != false)
+            throw new InvalidOperationException("Selected character is unavailable.");
+        return await Task.Run(() => GameSession.CreateOnCelestialBody(id, config,
+            config.PhysicalMinPlanetRadius, config.PhysicalMaxPlanetRadius), _lifetime.Token);
     }
 
     private void QueueFlowChange(GameFlowState state) => _pendingFlow.Enqueue(state);
@@ -284,6 +343,8 @@ public partial class GameRoot : Node
     {
         try
         {
+            if (state.Screen == GameFlowScreen.MainMenu && Services.Multiplayer.IsConnected)
+                Services.Multiplayer.LeaveGame();
             if (state.Screen != GameFlowScreen.Dungeon)
                 UnmountPhysicalWorld();
             else if (_physicalPresentation is null)
@@ -401,6 +462,7 @@ public partial class GameRoot : Node
         if (_services is not null)
         {
             _services.App.Flow.StateChanged -= QueueFlowChange;
+            _services.Multiplayer.GameStarted -= QueueNetworkStart;
             _services.Dispose();
         }
         _lifetime.Dispose();

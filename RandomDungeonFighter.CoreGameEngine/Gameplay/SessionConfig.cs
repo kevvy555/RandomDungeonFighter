@@ -105,4 +105,7 @@ public sealed record SessionConfig(
 {
     /// <summary>New physical sessions carve face-connected stair passages. Older saves retain their original topology.</summary>
     public bool UseConnectedPhysicalStairs { get; init; }
+    // Physical multiplayer must transmit the same bounds used by host generation.
+    public int PhysicalMinPlanetRadius { get; init; } = 1;
+    public int PhysicalMaxPlanetRadius { get; init; } = 5;
 }

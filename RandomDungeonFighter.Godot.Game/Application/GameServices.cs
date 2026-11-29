@@ -18,7 +18,8 @@ public sealed class GameServices : IDisposable
         Crafting = new CraftingServices();
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Items = new ItemStorageService(items ?? throw new ArgumentNullException(nameof(items)));
-        Characters = new CharacterService(characters ?? throw new ArgumentNullException(nameof(characters)), Items);
+        CharacterStore = characters ?? throw new ArgumentNullException(nameof(characters));
+        Characters = new CharacterService(CharacterStore, Items);
         if (catalog is not null)
             CharacterSelection = new CharacterSelectionController(characters, Characters, catalog.Definitions, catalog.Species);
         App = new GameAppController(Characters, Settings);
@@ -27,6 +28,7 @@ public sealed class GameServices : IDisposable
     }
 
     public GameDataCatalog? Catalog { get; }
+    private ICharacterStore CharacterStore { get; }
     public DesktopStorageClient? Storage { get; }
     public CraftingServices Crafting { get; }
     public GameTimeService? Clock { get; private set; }
@@ -65,6 +67,8 @@ public sealed class GameServices : IDisposable
             saveSessionDocument: Storage is { } sessionStorage ? sessionStorage.SaveSessionSaveAsync : null,
             saveWorldDocument: Storage is { } worldStorage ? worldStorage.SaveWorldSaveAsync : null);
     }
+
+    public MultiplayerLobbyController CreateLobby() => new(CharacterStore, Multiplayer);
 
     public Task PersistAsync(CancellationToken cancellationToken = default)
         => App.PersistAsync(cancellationToken);

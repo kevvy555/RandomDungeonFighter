@@ -535,7 +535,8 @@ public sealed class GenerationController
 
     public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, bool connectedPhysicalStairs = false)
     {
-        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs };
+        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
+            PhysicalMinPlanetRadius = MinPlanetSize, PhysicalMaxPlanetRadius = MaxPlanetSize };
         GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
         return config;
     }
