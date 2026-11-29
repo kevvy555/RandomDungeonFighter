@@ -1,0 +1,39 @@
+using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Providers;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay;
+
+public sealed class PhysicalPlayerMotionTest
+{
+    [Test]
+    public void SurfaceMotionAndLaunchKeepSameCanonicalEntityAndSnapshot()
+    {
+        var shape=new SphereRegionShape(0,0,0,2);
+        var region=new Region(Guid.NewGuid(),"Body",RegionType.CelestialBody,shape.BoundingBox,42,shape:shape);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=8};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(8));
+        var body=new CelestialBodyState();
+        var queries=new WorldVolumeQueries(8,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
+        var start=new SpatialCoordinate(2,0,0,0,0,0);
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)));
+        motion.MoveGround(new InputState(true,false,false,false),0,1);
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+        Assert.That(motion.Position,Is.Not.EqualTo(start));
+        motion.AdjustVertical(12);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Space));
+        Assert.That(motion.BodyId,Is.Null);
+        var snapshot=motion.Capture(.2f);
+        var restored=new PhysicalPlayerMotion(player,spatial,queries,motion.View(.2f),snapshot);
+        Assert.That(restored.Capture(.2f),Is.EqualTo(snapshot));
+        restored.StepFlight(InputState.None,.1,6);
+        Assert.That(restored.Position,Is.EqualTo(player.Position));
+        Assert.That(restored.Position,Is.Not.EqualTo(snapshot.Position));
+    }
+}

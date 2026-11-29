@@ -1,0 +1,9 @@
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+
+/// <summary>In-memory state for the continuous physical path, with position in the universal grid.
+/// Disk persistence is mapped by the save migration; legacy snapshot fields remain readable.</summary>
+public sealed record PhysicalMovementSnapshot(
+    SpatialCoordinate Position,PhysicalMovementContext Context,Guid? BodyId,
+    double VelocityX,double VelocityY,double VelocityZ,float FacingAngle,double ReentryGraceSeconds);

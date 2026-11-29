@@ -1,0 +1,230 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
+
+namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
+
+/// <summary>Physical movement contexts share the existing world entity's position.
+/// The legacy projected world remains available to legacy hosts, not to this motion path.</summary>
+public sealed class PhysicalPlayerMotion
+{
+    private readonly WorldEntity _player;
+    private readonly SpatialManager _spatial;
+    private readonly WorldVolumeQueries _queries;
+    private readonly TerrainMotionSolver _terrain;
+    private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
+    private (double X,double Y,double Z) _velocity;
+    private double _grace;
+    private const double LaunchAltitude=10;
+    private const double ReentryDistanceSegments=.3;
+    private const double LaunchGrace=2;
+    private const double EscapeVelocitySegments=.5;
+    // Existing underground fallback radius is .35 tiles; anatomy sizing belongs to S31/S37.
+    private float Radius => _player.CollisionRadius>0?Math.Min(_player.CollisionRadius,.49f):.35f;
+    private int Size=>_queries.SegmentSize;
+
+    public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
+        PhysicalPlayerView initial,PhysicalMovementSnapshot? restored=null)
+    {
+        _player=player??throw new ArgumentNullException(nameof(player));
+        _spatial=spatial??throw new ArgumentNullException(nameof(spatial));
+        _queries=queries??throw new ArgumentNullException(nameof(queries));
+        _terrain=new TerrainMotionSolver(queries);
+        _bodies=spatial.FindAllSphereRegions();
+        Context=restored?.Context??initial.Context;
+        if(Context==PhysicalMovementContext.LegacyPlanar)
+            throw new NotSupportedException("Legacy planar sessions require explicit physical conversion.");
+        var position=SpatialCoordinateMath.Normalize(restored?.Position??initial.Position,Size);
+        _velocity=restored is null?initial.SpaceVelocityTilesPerSecond:(restored.VelocityX,restored.VelocityY,restored.VelocityZ);
+        _grace=restored?.ReentryGraceSeconds??0;
+        BodyId=restored?.BodyId??(Context==PhysicalMovementContext.Space?null:FindClosest(position)?.Region.Id);
+        if(Context!=PhysicalMovementContext.Space && CurrentSphere is null)
+            throw new InvalidOperationException("Physical ground movement requires a celestial body.");
+        if(restored is null && Context==PhysicalMovementContext.Surface)
+            position=FindClearSurfacePosition(position,CurrentSphere!);
+        else if(restored is null && Context==PhysicalMovementContext.Underground)
+        {
+            var cell=VoxelAddress.FromPosition(position,Size);
+            position=new SpatialCoordinate(cell.Segment,new LocalPosition(position.Local.X,position.Local.Y,cell.Z+.5f));
+        }
+        if(Context!=PhysicalMovementContext.Space&&!_terrain.CanOccupy(position,Radius))
+            throw new InvalidOperationException("Physical player position overlaps solid terrain.");
+        _player.Position=position;
+    }
+
+    public SpatialCoordinate Position=>_player.Position;
+    public PhysicalMovementContext Context {get;private set;}
+    public Guid? BodyId {get;private set;}
+    public SphereRegionShape? CurrentSphere => _bodies.FirstOrDefault(b=>b.Region.Id==BodyId).Sphere;
+    public (double X,double Y,double Z) Velocity=>_velocity;
+    public PhysicalPlayerView View(float facing)=>new(Position,Context,facing,_velocity);
+    public PhysicalMovementSnapshot Capture(float facing)=>new(Position,Context,BodyId,
+        _velocity.X,_velocity.Y,_velocity.Z,facing,_grace);
+
+    public void StepFlight(InputState input,double seconds,double speed)
+    {
+        if(Context!=PhysicalMovementContext.Space)throw new InvalidOperationException("Player is not in space.");
+        var next=SpaceFlightPhysics.Step(new SpaceFlightState(Position,_velocity),input,seconds,speed,Size,_bodies);
+        _velocity=next.Velocity;
+        _grace=Math.Max(0,_grace-seconds);
+        var closest=FindClosest(next.Position);
+        if(_grace==0 && closest is { } body && SurfaceDistance(next.Position,body.Sphere)<=ReentryDistanceSegments*Size)
+        {
+            // Preserve the actual approach position; only resolve overlap if the step crossed the physical shell.
+            var landing=next.Position;
+            if(!_terrain.CanOccupy(landing,Radius)||SurfaceDistance(landing,body.Sphere)<0)
+                landing=FindClearSurfacePosition(landing,body.Sphere);
+            Commit(landing);
+            BodyId=body.Region.Id;
+            Context=PhysicalMovementContext.Surface;
+            _velocity=(0,0,0);
+            return;
+        }
+        Commit(next.Position);
+    }
+
+    public void MoveGround(InputState input,float facing,float distance)
+    {
+        if(Context==PhysicalMovementContext.Space)throw new InvalidOperationException("Player is in space.");
+        if(!float.IsFinite(distance)||distance<0)throw new ArgumentOutOfRangeException(nameof(distance));
+        if(distance==0)return;
+        var direction=PlanarDirection(input,facing);
+        if(direction==Vector2.Zero)return;
+        if(Context==PhysicalMovementContext.Surface)
+        {
+            MoveSurface(direction,distance);
+            return;
+        }
+        Commit(_terrain.Sweep(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius));
+    }
+
+    public void AdjustVertical(double tiles)
+    {
+        if(!double.IsFinite(tiles))throw new ArgumentOutOfRangeException(nameof(tiles));
+        if(tiles==0)return;
+        if(Context==PhysicalMovementContext.Space)
+        {
+            _velocity.Z+=tiles*SpaceFlightPhysics.ThrustMultiplier;
+            return;
+        }
+
+        var sphere=CurrentSphere??throw new InvalidOperationException("Missing body for ground movement.");
+        var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
+        if(Context==PhysicalMovementContext.Underground)
+        {
+            var cell=VoxelAddress.FromPosition(Position,Size);
+            var type=_queries.GetTileType(cell);
+            if(type!=VoxelTileType.Stairs&&type!=VoxelTileType.Shaft&&type!=VoxelTileType.JunctionEntrance&&
+                type!=VoxelTileType.JunctionStairs&&type!=VoxelTileType.JunctionRoomStairs)
+                return;
+        }
+        Commit(_terrain.Sweep(Position,up*(float)tiles,Radius,false));
+        if(Context==PhysicalMovementContext.Surface&&SurfaceDistance(Position,sphere)>=LaunchAltitude)
+        {
+            up=Radial(Position,sphere);
+            _velocity=(up.X*EscapeVelocitySegments*Size,up.Y*EscapeVelocitySegments*Size,up.Z*EscapeVelocitySegments*Size);
+            Context=PhysicalMovementContext.Space;
+            BodyId=null;
+            _grace=LaunchGrace;
+        }
+        else
+            UpdateGroundContext(sphere);
+    }
+
+    /// <summary>Displaces a jump along the actual up direction; terrain collision can shorten the arc.</summary>
+    public void MoveJumpHeight(float delta)
+    {
+        if(delta==0||Context==PhysicalMovementContext.Space)return;
+        var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
+        Commit(_terrain.Sweep(Position,up*delta,Radius,false));
+    }
+
+    public void SettleUnderground(float seconds)
+    {
+        if(Context!=PhysicalMovementContext.Underground||seconds<=0)return;
+        // A small bounded downward displacement restores contact after movement.
+        // Full velocity/gravity and body collision are completed under S27.
+        Commit(_terrain.Sweep(Position,-Vector3.UnitZ*Math.Min(6*seconds,.5f),Radius,false));
+    }
+
+    private void MoveSurface(Vector2 direction,float distance)
+    {
+        var sphere=CurrentSphere!;
+        var steps=checked((int)Math.Ceiling(distance/.2f));
+        if(steps>10000)throw new ArgumentOutOfRangeException(nameof(distance));
+        for(var i=0;i<steps;i++)
+        {
+            var radial=Radial(Position,sphere);
+            var east=Vector3.Cross(Vector3.UnitZ,radial);
+            if(east.LengthSquared()<1e-8f)east=Vector3.UnitY;
+            east=Vector3.Normalize(east);
+            var north=Vector3.Normalize(Vector3.Cross(radial,east));
+            var tangent=east*direction.X-north*direction.Y;
+            var radius=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(Position,sphere));
+            var angle=distance/steps/radius;
+            var normal=Vector3.Normalize(radial*(float)Math.Cos(angle)+tangent*(float)Math.Sin(angle));
+            var candidate=AtRadius(sphere,normal,radius);
+            if(!_terrain.CanOccupy(candidate,Radius))
+            {
+                if(SurfaceDistance(Position,sphere)>2)break;
+                candidate=FindClearSurfacePosition(candidate,sphere);
+            }
+            Commit(candidate);
+        }
+    }
+
+    private void UpdateGroundContext(SphereRegionShape sphere)
+    {
+        var distance=SurfaceDistance(Position,sphere);
+        var kind=_queries.GetKind(VoxelAddress.FromPosition(Position,Size));
+        if(Context==PhysicalMovementContext.Surface&&distance<0&&kind==SegmentTileKind.Open)
+            Context=PhysicalMovementContext.Underground;
+        else if(Context==PhysicalMovementContext.Underground&&distance>=0&&kind==SegmentTileKind.Space)
+            Context=PhysicalMovementContext.Surface;
+    }
+
+    private SpatialCoordinate FindClearSurfacePosition(SpatialCoordinate near,SphereRegionShape sphere)
+    {
+        var radial=Radial(near,sphere);
+        var start=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(near,sphere));
+        for(var i=0;i<=12;i++)
+        {
+            var candidate=AtRadius(sphere,radial,start+i*.125);
+            if(_terrain.CanOccupy(candidate,Radius))return candidate;
+        }
+        throw new InvalidOperationException("No clear physical position near the sphere surface.");
+    }
+
+    private SpatialCoordinate AtRadius(SphereRegionShape sphere,Vector3 radial,double radius)
+        =>SpatialCoordinateMath.Translate(Center(sphere),Size,radial.X*radius,radial.Y*radius,radial.Z*radius);
+    private SpatialCoordinate Center(SphereRegionShape sphere)
+        =>SpatialCoordinateMath.FromSegmentUnits(sphere.CenterX,sphere.CenterY,sphere.CenterZ,Size);
+    private Vector3 Radial(SpatialCoordinate position,SphereRegionShape sphere)
+    {
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(position,Center(sphere),Size);
+        var length=Math.Sqrt(x*x+y*y+z*z);
+        return length<1e-9?Vector3.UnitX:new Vector3((float)(x/length),(float)(y/length),(float)(z/length));
+    }
+    private double SurfaceDistance(SpatialCoordinate position,SphereRegionShape sphere)
+    {
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(position,Center(sphere),Size);
+        return Math.Sqrt(x*x+y*y+z*z)-sphere.Radius*Size;
+    }
+    private (Region Region,SphereRegionShape Sphere)? FindClosest(SpatialCoordinate position)
+        =>_bodies.Count==0?null:_bodies.OrderBy(b=>Math.Abs(SurfaceDistance(position,b.Sphere))).First();
+
+    private void Commit(SpatialCoordinate position)
+    {
+        var previous=Position.Segment;
+        _player.Position=position;
+        if(previous!=position.Segment)_spatial.NotifyEntitySegmentChanged(previous,position.Segment);
+    }
+
+    private static Vector2 PlanarDirection(InputState input,float facing)
+    {
+        var forward=new Vector2(MathF.Sin(facing),-MathF.Cos(facing));
+        var right=new Vector2(MathF.Cos(facing),MathF.Sin(facing));
+        var direction=forward*((input.Up?1:0)-(input.Down?1:0))+right*((input.StrafeRight?1:0)-(input.StrafeLeft?1:0));
+        return direction.LengthSquared()>0?Vector2.Normalize(direction):Vector2.Zero;
+    }
+}
