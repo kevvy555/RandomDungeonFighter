@@ -121,14 +121,9 @@ public sealed class PhysicalPlayerMotion
         var sphere=CurrentSphere??throw new InvalidOperationException("Missing body for ground movement.");
         var up=Context==PhysicalMovementContext.Surface?Radial(Position,sphere):Vector3.UnitZ;
         if(Context==PhysicalMovementContext.Underground)
-        {
-            var cell=VoxelAddress.FromPosition(Position,Size);
-            var type=_queries.GetTileType(cell);
-            if(type!=VoxelTileType.Stairs&&type!=VoxelTileType.Shaft&&type!=VoxelTileType.JunctionEntrance&&
-                type!=VoxelTileType.JunctionStairs&&type!=VoxelTileType.JunctionRoomStairs)
-                return;
-        }
-        Commit(_terrain.Sweep(Position,up*(float)tiles,Radius,false));
+            Commit(SweepConnector(tiles));
+        else
+            Commit(_terrain.Sweep(Position,up*(float)tiles,Radius,false));
         if(Context==PhysicalMovementContext.Surface&&SurfaceDistance(Position,sphere)>=LaunchAltitude)
         {
             up=Radial(Position,sphere);
@@ -139,6 +134,26 @@ public sealed class PhysicalPlayerMotion
         }
         else
             UpdateGroundContext(sphere);
+    }
+
+    // Recheck the canonical connector at each substep. A large frame or input
+    // must not turn a single stair annotation into permission to fly through a room.
+    // The player may leave the connector into adjacent clear space, as in the legacy
+    // R/F flow; ordinary floor cells do not grant further deliberate vertical motion.
+    private SpatialCoordinate SweepConnector(double tiles)
+    {
+        if(Math.Abs(tiles)>2000)throw new ArgumentOutOfRangeException(nameof(tiles));
+        var steps=(int)Math.Ceiling(Math.Abs(tiles)/.2);
+        var delta=Vector3.UnitZ*(float)(tiles/steps);
+        var current=Position;
+        for(var i=0;i<steps;i++)
+        {
+            if(!_queries.IsVerticalConnector(VoxelAddress.FromPosition(current,Size)))break;
+            var next=_terrain.Sweep(current,delta,Radius,false);
+            if(next==current)break;
+            current=next;
+        }
+        return current;
     }
 
     /// <summary>Displaces a jump along the actual up direction; terrain collision can shorten the arc.</summary>
