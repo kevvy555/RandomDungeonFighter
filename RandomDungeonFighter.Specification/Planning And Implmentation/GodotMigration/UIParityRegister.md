@@ -22,3 +22,14 @@ Native Control/Container scenes, shared Theme/StyleBoxFlat, consistent spacing/s
 | StatusBar, FancyLabel, AtlasSelectBox, AtlasTextButton, FineSlider, ImagePanel | S41 reusable native replacements |
 
 Normal UI remains 2D; physical previews use embedded interactive 3D viewports. Dev-only retirement requires documented approval. Audit all nested controls, popups, keyboard shortcuts and routes in S02/S08/S59.
+
+## Native implementation checkpoint
+| Story | Status | Evidence / remaining scope |
+|---|---|---|
+| S41 | Implementation complete pending validation | Shared theme and native control factories mounted; validate visual consistency, accessibility, resizing and focus in Godot. |
+| S42 | In progress | Main menu and character editor, canonical storage actions and errors; preview and nested route parity open. |
+| S44 | In progress | Generation options and celestial start; presets, 3D preview and arena open. |
+| S45 | In progress | Live basic HUD, pause/save/game-over routing; inventory/advanced status/completion integration open. |
+| S56 | In progress | Physical save/resume route and additive metadata; legacy spatial migration and comprehensive save parity open. |
+
+No native runtime/build/test verification performed. 
