@@ -1,4 +1,6 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.Godot.GraphicsEngine.World;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.Godot.Game.Input;
@@ -16,6 +18,7 @@ public partial class GameRoot : Node
     private Task? _shutdown;
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
+    private PhysicalWorldPresentation? _physicalPresentation;
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
@@ -91,17 +94,17 @@ public partial class GameRoot : Node
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
-        if (_mountedScreen == GameFlowScreen.Dungeon && _services?.Session.PhysicalWorld is { } physical)
+        if (_physicalPresentation is not null && _services?.Session.PhysicalWorld is { } physical)
         {
             try
             {
                 physical.Refresh();
+                _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
             }
             catch (Exception error)
             {
                 _mountedScreen = null;
-                _services.Session.Suspend();
-                _scenes?.ShowWorld(null);
+                UnmountPhysicalWorld();
                 ReportFailure("Unable to update physical world", error);
             }
         }
@@ -147,11 +150,10 @@ public partial class GameRoot : Node
     {
         try
         {
-            if (_mountedScreen == GameFlowScreen.Dungeon && state.Screen != GameFlowScreen.Dungeon)
-            {
-                Services.Session.Suspend();
-                _scenes?.ShowWorld(null);
-            }
+            if (state.Screen != GameFlowScreen.Dungeon)
+                UnmountPhysicalWorld();
+            else if (_physicalPresentation is null)
+                MountPhysicalWorld();
 
             _mountedScreen = null;
             if (Routes.TryCreate(state, out var screen))
@@ -164,8 +166,29 @@ public partial class GameRoot : Node
         }
         catch (Exception error)
         {
+            UnmountPhysicalWorld();
             ReportFailure("Unable to open screen", error);
         }
+    }
+
+    private void MountPhysicalWorld()
+    {
+        var controller = Services.Session.AttachCurrent();
+        var physical = Services.Session.PhysicalWorld
+            ?? throw new InvalidOperationException("Session has no physical world.");
+        var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
+        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors);
+        ShowWorld(_physicalPresentation.Root);
+        _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
+    }
+
+    private void UnmountPhysicalWorld()
+    {
+        if (_physicalPresentation is null) return;
+        _physicalPresentation.Dispose();
+        _physicalPresentation = null;
+        _scenes?.ShowWorld(null);
+        _services?.Session.Suspend();
     }
 
     private void ShowStatus(string message)
@@ -186,6 +209,7 @@ public partial class GameRoot : Node
     {
         GetWindow().FocusExited -= ResetInput;
         ResetInput();
+        UnmountPhysicalWorld();
         _lifetime.Cancel();
         if (_services is not null)
         {

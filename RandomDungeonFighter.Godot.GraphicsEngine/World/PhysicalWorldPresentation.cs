@@ -1,0 +1,89 @@
+using Godot;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.Godot.GraphicsEngine.Spatial;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
+
+/// <summary>Presentation-only world scene: coarse bodies, local meshes, entrances, camera and light.</summary>
+public sealed class PhysicalWorldPresentation : IDisposable
+{
+    private readonly CelestialBodyRenderer _bodies;
+    private readonly VoxelPatchRenderer _terrain;
+    private readonly SurfaceEntryRenderer _entries;
+    private readonly TerrainChangeSubscription _changes;
+    private readonly Camera3D _camera;
+    private readonly OmniLight3D _dungeonLight;
+    private readonly DirectionalLight3D _sun;
+    private readonly MeshInstance3D _stars;
+    private bool _disposed;
+    private const int PatchRadius = 2;
+
+    public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
+
+    public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
+        MaterialColorLookup? colors)
+    {
+        var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
+        _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
+        var palette = new TerrainMaterialPalette(colors);
+        _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
+        _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
+        _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
+        Root.AddChild(_camera);
+        var environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = Colors.Black,
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(.65f,.7f,.8f),
+            AmbientLightEnergy = .22f
+        };
+        Root.AddChild(new WorldEnvironment { Environment = environment });
+        _sun = new DirectionalLight3D { RotationDegrees = new Vector3(-45,-35,0), LightEnergy = 1.1f, ShadowEnabled = true };
+        Root.AddChild(_sun);
+        _dungeonLight = new OmniLight3D { LightEnergy = 1.5f, OmniRange = 8, ShadowEnabled = true };
+        Root.AddChild(_dungeonLight);
+        _stars = StarField.Create(spatial.MasterSeed,4096);
+        Root.AddChild(_stars);
+        _changes = new TerrainChangeSubscription(session.SphereDigStates.Values,mapper.SegmentSize,
+            v=>_terrain.Invalidate(v,mapper.SegmentSize),_terrain.InvalidateAll);
+    }
+
+    public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper)
+    {
+        ObjectDisposedException.ThrowIf(_disposed,this);
+        var nearest = _bodies.Bodies.OrderBy(b=>Math.Abs(b.SurfaceDistance(player.Position,mapper.SegmentSize))).FirstOrDefault();
+        _bodies.UpdateOrigin(mapper);
+        var local = _bodies.Bodies.Any(b=>b.SurfaceDistance(player.Position,mapper.SegmentSize)<16);
+        if (local)
+        {
+            _terrain.Update(player.Position,mapper,PatchRadius);
+            var patch = VoxelPatch.Containing(VoxelAddress.FromPosition(player.Position,mapper.SegmentSize),mapper.SegmentSize);
+            var middle = SpatialCoordinateMath.Translate(patch.Origin,mapper.SegmentSize,4,4,4);
+            // Keep the distant shell until the local patch window is built, then cut exactly that window.
+            _bodies.SetLocalWindow(mapper,_terrain.IsWindowBuilt?middle:null,(PatchRadius*2+1)*VoxelPatch.Size/2f);
+        }
+        else
+        {
+            if (_terrain.BuiltCount>0) _terrain.Clear();
+            _bodies.SetLocalWindow(mapper,null,0);
+        }
+        _entries.Update(player,mapper);
+        var pose = WorldCameraPose.Resolve(player,mapper,nearest);
+        _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
+        _stars.Position = pose.Position;
+        _stars.Visible = player.Context != PhysicalMovementContext.Underground;
+        _sun.Visible = player.Context != PhysicalMovementContext.Underground;
+        _dungeonLight.Visible = player.Context == PhysicalMovementContext.Underground;
+        _dungeonLight.Position = pose.Position;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _changes.Dispose();
+        _terrain.Clear();
+        _disposed = true;
+    }
+}

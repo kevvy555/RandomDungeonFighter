@@ -66,6 +66,13 @@ public sealed class VoxelPatchRenderer
                 node.Position = mapper.ToRender(patch.Origin);
     }
 
+    public void InvalidateAll()
+    {
+        _dirty.UnionWith(_built.Keys);
+    }
+
+    public bool IsWindowBuilt => _desired.Count > 0 && _desired.All(p => _built.ContainsKey(p));
+
     public void Clear()
     {
         foreach (var patch in _built.Keys.ToArray()) Remove(patch);

@@ -4,35 +4,51 @@ using RandomDungeonFighter.Godot.GraphicsEngine.Spatial;
 
 namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
 
-/// <summary>One sphere and optional label per existing celestial body, not a new universe catalogue.</summary>
+/// <summary>One coarse sphere and label per existing celestial body. Near patches replace only a local shell window.</summary>
 public sealed class CelestialBodyRenderer
 {
-    private readonly Node3D _root;
-    private readonly Dictionary<Guid, (CelestialBodyVisual Data, Node3D Node)> _nodes = new();
+    private sealed record BodyNode(CelestialBodyVisual Data, Node3D Node, Label3D Label, ShaderMaterial Material);
+    private readonly Dictionary<Guid, BodyNode> _nodes = new();
 
     public CelestialBodyRenderer(Node3D root, SpatialManager spatial, RenderCoordinateMapper mapper)
     {
-        _root = root ?? throw new ArgumentNullException(nameof(root));
+        ArgumentNullException.ThrowIfNull(root);
+        var shader = new Shader { Code = """
+            shader_type spatial;
+            uniform vec4 body_color : source_color;
+            uniform bool cut_enabled = false;
+            uniform vec3 cut_center;
+            uniform vec3 cut_half;
+            varying vec3 local_point;
+            void vertex() { local_point = VERTEX; }
+            void fragment() {
+                vec3 d = abs(local_point - cut_center);
+                if (cut_enabled && all(lessThanEqual(d, cut_half))) { discard; }
+                ALBEDO = body_color.rgb;
+                ROUGHNESS = 1.0;
+            }
+            """ };
         foreach (var (region, sphere) in spatial.FindAllSphereRegions())
         {
             var data = CelestialBodyVisual.FromRegion(region, sphere, mapper.SegmentSize);
             var radius = data.RadiusTiles * mapper.UnitsPerTile;
             var node = new Node3D { Name = $"Body_{data.Id:N}" };
-            var mesh = new SphereMesh { Radius = radius, Height = radius * 2, RadialSegments = 48, Rings = 24 };
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("body_color", data.Color);
             node.AddChild(new MeshInstance3D
             {
-                Mesh = mesh,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = data.Color, Roughness = 1 }
+                Mesh = new SphereMesh { Radius = radius, Height = radius * 2, RadialSegments = 48, Rings = 24 },
+                MaterialOverride = material
             });
-            node.AddChild(new Label3D
+            var label = new Label3D
             {
                 Text = data.Name, Position = Vector3.Up * (radius * 1.08f),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                PixelSize = Math.Max(0.01f, radius / 500f),
-                FontSize = 32
-            });
-            _root.AddChild(node);
-            _nodes.Add(data.Id, (data, node));
+                PixelSize = Math.Max(0.01f, radius / 500f), FontSize = 32
+            };
+            node.AddChild(label);
+            root.AddChild(node);
+            _nodes.Add(data.Id, new(data,node,label,material));
         }
         UpdateOrigin(mapper);
     }
@@ -41,14 +57,23 @@ public sealed class CelestialBodyRenderer
 
     public void UpdateOrigin(RenderCoordinateMapper mapper)
     {
-        foreach (var (data, node) in _nodes.Values)
-            node.Position = data.RenderCenter(mapper);
+        foreach (var body in _nodes.Values)
+            body.Node.Position = body.Data.RenderCenter(mapper);
     }
 
-    /// <summary>Local physical geometry can replace the coarse representation without changing body identity.</summary>
-    public void SetLocalBody(Guid? localBody)
+    public void SetLocalWindow(RenderCoordinateMapper mapper, SpatialCoordinate? center, float halfTiles)
     {
-        foreach (var (data, node) in _nodes.Values)
-            node.Visible = data.Id != localBody;
+        foreach (var body in _nodes.Values)
+        {
+            body.Material.SetShaderParameter("cut_enabled", center.HasValue);
+            if (center is { } position)
+            {
+                var cut = mapper.ToRender(position) - body.Node.Position;
+                body.Material.SetShaderParameter("cut_center", cut);
+                body.Material.SetShaderParameter("cut_half", Vector3.One * (halfTiles * mapper.UnitsPerTile));
+                body.Label.Visible = body.Data.SurfaceDistance(position, mapper.SegmentSize) > halfTiles;
+            }
+            else body.Label.Visible = true;
+        }
     }
 }
