@@ -1,0 +1,54 @@
+using NUnit.Framework;
+using System.IO;
+using System.Text.Json;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay.Mappers;
+
+public sealed class PhysicalMovementSaveMapperTest
+{
+    [TestCase(PhysicalMovementContext.Space)]
+    [TestCase(PhysicalMovementContext.Surface)]
+    [TestCase(PhysicalMovementContext.Underground)]
+    public void MetadataRoundTripsWithCanonicalPosition(PhysicalMovementContext context)
+    {
+        var position = new SpatialCoordinate(-2, 7, -1, 7.5f, .25f, 3f);
+        Guid? id = context == PhysicalMovementContext.Space ? null : Guid.NewGuid();
+        var snapshot = new PhysicalMovementSnapshot(position, context, id, .5, -2, 3, 1.25f, .2);
+        var dto = PhysicalMovementSaveMapper.Capture(snapshot, position, 8, body => body == id);
+        var encoded = JsonSerializer.Serialize(dto);
+        var decoded = JsonSerializer.Deserialize<PhysicalMovementSaveDto>(encoded);
+        Assert.That(PhysicalMovementSaveMapper.Restore(decoded, position, 8, body => body == id),
+            Is.EqualTo(snapshot));
+    }
+
+    [Test]
+    public void LegacyDocumentWithoutMovementDoesNotInventPhysicalState()
+    {
+        var doc = JsonSerializer.Deserialize<SessionSaveDocument>("{}");
+        Assert.That(PhysicalMovementSaveMapper.Restore(doc!.PhysicalMovement, SpatialCoordinate.None, 8, _ => false),
+            Is.Null);
+    }
+
+    [Test]
+    public void StaleSnapshotIsRejectedRatherThanSavingMismatchedPosition()
+    {
+        var position = new SpatialCoordinate(0, 0, 0, 1, 1, 1);
+        var snapshot = new PhysicalMovementSnapshot(position, PhysicalMovementContext.Space, null, 0, 0, 0, 0, 0);
+        Assert.Throws<InvalidDataException>(() => PhysicalMovementSaveMapper.Capture(snapshot,
+            SpatialCoordinateMath.Translate(position, 8, 1, 0, 0), 8, _ => false));
+    }
+
+    [Test]
+    public void MissingBodyAndNonFiniteVelocityAreRejected()
+    {
+        var position = new SpatialCoordinate(0, 0, 0, 1, 1, 1);
+        var dto = new PhysicalMovementSaveDto { Context = (int)PhysicalMovementContext.Surface, BodyId = Guid.NewGuid() };
+        Assert.Throws<InvalidDataException>(() => PhysicalMovementSaveMapper.Restore(dto, position, 8, _ => false));
+        dto.VelocityX = double.NaN;
+        Assert.Throws<InvalidDataException>(() => PhysicalMovementSaveMapper.Restore(dto, position, 8, _ => true));
+    }
+}

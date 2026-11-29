@@ -18,6 +18,7 @@ public sealed class SaveGameDocument
     public SpatialManagerDto SpatialManager { get; set; } = new();
     public Dictionary<string, CelestialBodyStateDto> SphereDigStates { get; set; } = [];
     public PlayerPositionDto PlayerPosition { get; set; } = new();
+    public PhysicalMovementSaveDto? PhysicalMovement { get; set; }
 }
 
 /// <summary>
@@ -67,6 +68,18 @@ public sealed class SphereShapeDto
 /// <summary>
 /// Player position: segment address + local offset.
 /// </summary>
+public sealed class PhysicalMovementSaveDto
+{
+    public int Context { get; set; }
+    public Guid? BodyId { get; set; }
+    public double VelocityX { get; set; }
+    public double VelocityY { get; set; }
+    public double VelocityZ { get; set; }
+    public float FacingAngle { get; set; }
+    public double ReentryGraceSeconds { get; set; }
+}
+
+/// <summary>Canonical player coordinate; shared by the legacy and physical save paths.</summary>
 public sealed class PlayerPositionDto
 {
     public long SegX { get; set; }

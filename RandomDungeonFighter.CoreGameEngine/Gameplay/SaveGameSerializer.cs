@@ -40,6 +40,7 @@ public static class SaveGameSerializer
         {
             CharacterId = session.CharacterId.Value,
             SessionConfigJson = SessionConfigSerializer.ToJson(session.Config),
+            PhysicalMovement = PhysicalMovementSaveMapper.Capture(session),
         };
 
         // Player position
@@ -86,6 +87,7 @@ public static class SaveGameSerializer
             SessionConfigJson = SessionConfigSerializer.ToJson(session.Config),
             MinRadius = 0,
             MaxRadius = 0,
+            PhysicalMovement = PhysicalMovementSaveMapper.Capture(session),
             SpatialManager = new SpatialManagerDto
             {
                 MasterSeed = spatial.MasterSeed,
@@ -134,6 +136,7 @@ public static class SaveGameSerializer
             MinRadius = session.MinRadius,
             MaxRadius = session.MaxRadius,
             PlayerPosition = session.PlayerPosition,
+            PhysicalMovement = session.PhysicalMovement,
             SpatialManager = session.SpatialManager,
             SphereDigStates = world.CelestialBodyStates,
         };
@@ -180,6 +183,13 @@ public static class SaveGameSerializer
             digStates[id] = DeserializeCelestialBodyState(bodyDto);
         }
 
+        // Physical movement shares the existing saved position; old documents do not
+        // have a mode marker and retain their legacy loading behavior.
+        var savedPosition = new SpatialCoordinate(doc.PlayerPosition.SegX, doc.PlayerPosition.SegY,
+            doc.PlayerPosition.SegZ, doc.PlayerPosition.LocalX, doc.PlayerPosition.LocalY, doc.PlayerPosition.LocalZ);
+        var physical = PhysicalMovementSaveMapper.Restore(doc.PhysicalMovement, savedPosition,
+            config.SegmentSizeTiles, id => digStates.ContainsKey(id) && spatial.FindAllSphereRegions().Any(b => b.Region.Id == id));
+
         // Activate the player's segment
         var playerSegment = new SegmentAddress(doc.PlayerPosition.SegX, doc.PlayerPosition.SegY, doc.PlayerPosition.SegZ);
         spatial.ActivateSegment(playerSegment);
@@ -189,9 +199,7 @@ public static class SaveGameSerializer
         var content = (SegmentContent)segment.Content!;
 
         // Restore player position
-        content.World.Player.Position = new SpatialCoordinate(
-            playerSegment,
-            new LocalPosition(doc.PlayerPosition.LocalX, doc.PlayerPosition.LocalY, doc.PlayerPosition.LocalZ));
+        content.World.Player.Position = savedPosition;
 
         var session = new GameSession(
             characterId,
@@ -215,6 +223,8 @@ public static class SaveGameSerializer
 
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
+        if (physical is not null)
+            session.LastControllerSnapshot = new ControllerSnapshot { Physical = physical };
 
         return session;
     }
