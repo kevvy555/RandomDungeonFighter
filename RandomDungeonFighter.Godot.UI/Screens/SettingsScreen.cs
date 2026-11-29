@@ -43,6 +43,10 @@ public sealed class SettingsScreen
         Toggle("Fullscreen", _draft.Fullscreen, v => _draft = _draft with { Fullscreen = v });
         Toggle("V-Sync", _draft.VSync, v => _draft = _draft with { VSync = v });
         Resolution();
+        _fields.AddChild(new HSeparator());
+        _fields.AddChild(GameControls.Text("Gameplay", 22, GameTheme.Gold));
+        _fields.AddChild(GameControls.Text("Difficulty: Normal (not implemented in the original game)", 15, GameTheme.Muted));
+        _fields.AddChild(GameControls.Text("Show tooltips: original setting had no gameplay effect", 15, GameTheme.Muted));
         stack.AddChild(_status);
         var actions = new HBoxContainer();
         stack.AddChild(actions);

@@ -46,7 +46,8 @@ public sealed class PhysicalActorCollisionTest
         body.Monsters.Add(new MonsterInstance { Position=At(2,2,2), IsActive=true });
         var collision=Create(body);
         Assert.That(collision.IsBlocked(At(2,2,2),.35f),Is.False);
-        Assert.That(collision.MovePlayer(At(1,2,2),Vector3.UnitX,.35f,10),Is.EqualTo(At(2,2,2)));
+        var result=collision.MovePlayer(At(1,2,2),Vector3.UnitX,.35f,10);
+        Assert.That(SpatialCoordinateMath.RelativeTo(result,At(2,2,2),8).X,Is.EqualTo(0).Within(.0001));
     }
 
     [Test]

@@ -57,6 +57,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         var current = start;
         for (var i = 0; i < steps; i++)
         {
+            var before = current;
             var step = delta * CorpseSpeed(current, radius);
             var candidate = terrain.Sweep(current, step, radius);
             if (candidate == current) break;
@@ -69,8 +70,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
                 candidate = terrain.Sweep(current, new Vector3(0, step.Y, 0), radius);
                 if (!TryPush(current, candidate, radius, strength, out accepted)) accepted = current;
             }
-            if (accepted == current) break;
             current = accepted;
+            if (current == before) break;
         }
         return current;
     }

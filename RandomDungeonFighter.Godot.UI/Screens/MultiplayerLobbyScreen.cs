@@ -124,7 +124,6 @@ public sealed class MultiplayerLobbyScreen
     {
         _controller.LeaveGame();
         _error = null;
-        _pending = null;
         Discover();
         Refresh();
     }

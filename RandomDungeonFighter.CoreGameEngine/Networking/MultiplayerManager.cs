@@ -45,6 +45,7 @@ public sealed class MultiplayerManager : IDisposable
     public bool IsHosting { get; private set; }
     public bool IsConnected => IsHosting || _joined;
     public int MaxPlayers { get; private set; } = 4;
+    public int? ListeningPort => (_hostListener?.LocalEndpoint as IPEndPoint)?.Port;
 
     public event Action? LobbyUpdated;
     public event Action<SessionConfig>? GameStarted;
@@ -59,10 +60,20 @@ public sealed class MultiplayerManager : IDisposable
 
         if (_discoveryListener is null)
         {
-            _discoveryListener = new UdpClient(DiscoveryPort)
+            var listener = new UdpClient(AddressFamily.InterNetwork);
+            try
             {
-                EnableBroadcast = true
-            };
+                listener.ExclusiveAddressUse = false;
+                listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                listener.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+                listener.EnableBroadcast = true;
+                _discoveryListener = listener;
+            }
+            catch
+            {
+                listener.Dispose();
+                throw;
+            }
             var token = _cts.Token;
             _ = Task.Run(() => DiscoveryListenLoop(token), token);
         }
@@ -74,7 +85,7 @@ public sealed class MultiplayerManager : IDisposable
             return;
 
         if (maxPlayers <= 0) throw new ArgumentOutOfRangeException(nameof(maxPlayers));
-        if (port is <= 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
+        if (port is < 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         StopNetworking();
         _cts = new CancellationTokenSource();
         LastError = null;
@@ -101,7 +112,8 @@ public sealed class MultiplayerManager : IDisposable
 
         var token = _cts.Token;
         _ = Task.Run(() => HostAcceptLoop(token), token);
-        _ = Task.Run(() => HostBroadcastLoop(token, hostName, maxPlayers, port), token);
+        var actualPort = ((IPEndPoint)_hostListener.LocalEndpoint).Port;
+        _ = Task.Run(() => HostBroadcastLoop(token, hostName, maxPlayers, actualPort), token);
 
         LobbyUpdated?.Invoke();
     }
@@ -394,12 +406,18 @@ public sealed class MultiplayerManager : IDisposable
         catch (Exception error) { if (!token.IsCancellationRequested) LastError = error.Message; }
         finally
         {
-            if (ReferenceEquals(_serverConnection, client))
+            var disconnected = false;
+            lock (_membership)
             {
-                _join?.TrySetException(new IOException(LastError ?? "Host disconnected."));
-                StopNetworking();
-                LobbyUpdated?.Invoke();
+                if (ReferenceEquals(_serverConnection, client))
+                {
+                    LastError ??= "Host disconnected.";
+                    _join?.TrySetException(new IOException(LastError));
+                    StopNetworking();
+                    disconnected = true;
+                }
             }
+            if (disconnected) LobbyUpdated?.Invoke();
         }
     }
 
@@ -561,6 +579,11 @@ public sealed class MultiplayerManager : IDisposable
     }
 
     public void StopNetworking()
+    {
+        lock (_membership) StopNetworkingCore();
+    }
+
+    private void StopNetworkingCore()
     {
         var cancellation = _cts;
         _cts = null;

@@ -36,14 +36,15 @@ public sealed class PhysicalPlayerMotion
         _player=player??throw new ArgumentNullException(nameof(player));
         _spatial=spatial??throw new ArgumentNullException(nameof(spatial));
         _queries=queries??throw new ArgumentNullException(nameof(queries));
-        _terrain=new TerrainMotionSolver(queries,(position,radius)=>
+        bool DoorBlocked(SpatialCoordinate position,float radius) =>
             BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
-            PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size));
+            PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size);
+        _terrain=new TerrainMotionSolver(queries,DoorBlocked);
         _strength=getStrength??(()=>10);
         _actors=new PhysicalActorCollision(_terrain,()=>BodyId is { } id?getBodyState?.Invoke(id):null,
             spatial.NotifyEntitySegmentChanged);
         _actorClearance=new TerrainMotionSolver(queries,(p,r)=>
-            !_terrain.CanOccupy(p,r)||_actors.IsBlocked(p,r));
+            DoorBlocked(p,r)||_actors.IsBlocked(p,r));
         Navigation = new PhysicalPathfinder(queries,_actorClearance);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
