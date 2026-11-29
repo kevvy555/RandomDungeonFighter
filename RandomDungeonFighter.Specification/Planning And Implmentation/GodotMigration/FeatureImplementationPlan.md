@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S06 delivered pending validation. S07 adapters committed; full story integration remains in progress. Remaining stories not started. See ImplementationCheckpoints.md.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S11 delivered pending validation. S12 lazy celestial volume query committed; provider integration remains in progress. Remaining stories not started. See ImplementationCheckpoints.md.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -11,13 +11,13 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 
 ### 2. Backend integration
 - [x] #7 S06: Audit backend dependencies and engine assumptions
-- [ ] #8 S07: Integrate game flow and session controllers
-- [ ] #9 S08: Extract gameplay orchestration from Nez scene
-- [ ] #10 S09: Integrate DAL, definitions and storage
-- [ ] #11 S10: Establish Godot input and event adapters
+- [x] #8 S07: Integrate game flow and session controllers
+- [x] #9 S08: Extract gameplay orchestration from Nez scene
+- [x] #10 S09: Integrate DAL, definitions and storage
+- [x] #11 S10: Establish Godot input and event adapters
 
 ### 3. Universal 3D spatial architecture
-- [ ] #12 S11: Define universal 3D coordinate conventions
+- [x] #12 S11: Define universal 3D coordinate conventions
 - [ ] #13 S12: Extend segment content into 3D
 - [ ] #14 S13: Implement unified 3D world queries
 - [ ] #15 S14: Implement segment lifecycle and render origin
