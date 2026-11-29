@@ -327,7 +327,7 @@ public partial class GameRoot : Node
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
-        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions);
+        _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem);
         ShowWorld(_physicalPresentation.Root);
         _worldDiagnostics = new WorldDebugOverlay();
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);

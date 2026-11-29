@@ -1,6 +1,7 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -20,15 +21,18 @@ public sealed class PrimitiveCreatureRig
     private readonly IReadOnlyDictionary<BodyPartType, JointConstraint> _constraints;
     private readonly float _torsoWidth;
     private readonly CreaturePosePlayer _posePlayer;
+    private readonly CreatureEquipmentVisuals? _equipment;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
-    public PrimitiveCreatureRig(CreatureEntity creature, TerrainMaterialPalette palette, SpeciesDefinition? species)
+    public PrimitiveCreatureRig(CreatureEntity creature, TerrainMaterialPalette palette, SpeciesDefinition? species,
+        Func<EntityId, ItemInstance?>? resolveItem = null)
     {
         Creature = creature;
         _palette = palette;
         _layout = CreatureRigLayout.Build(creature.BodyParts);
         _posePlayer = new CreaturePosePlayer(_layout);
+        if (resolveItem is not null) _equipment = new CreatureEquipmentVisuals(palette, resolveItem);
         _torsoWidth = _layout.Parts.FirstOrDefault(p => p.Part.PartType == BodyPartType.Torso)?.Size.X ?? 1;
         _constraints = ResolveConstraints(species);
         Root.AddChild(_center);
@@ -89,6 +93,7 @@ public sealed class PrimitiveCreatureRig
                 color = color.Lerp(new Color(.65f,.12f,.1f), (int)part.CurrentWound * .15f);
             joint.Material.AlbedoColor = color;
         }
+        _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)));
     }
 
     private void BuildJoint(RigPart part)

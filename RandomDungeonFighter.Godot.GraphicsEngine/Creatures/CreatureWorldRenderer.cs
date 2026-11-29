@@ -1,6 +1,7 @@
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -11,7 +12,7 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
 
 /// <summary>Bounded local visual residency. No legacy planar coordinate is interpreted as a physical position.</summary>
 public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, TerrainMaterialPalette palette,
-    ISpeciesDefinitionService? species)
+    ISpeciesDefinitionService? species, Func<EntityId, ItemInstance?>? resolveItem)
 {
     private readonly Dictionary<EntityId, PrimitiveCreatureRig> _rigs = new();
     private readonly Dictionary<EntityId, SpatialCoordinate> _previousPositions = new();
@@ -35,7 +36,10 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                 : new Vector3(MathF.Sin(player.FacingAngle), 0, MathF.Cos(player.FacingAngle));
             Add(character, point, up, forward, mapper.UnitsPerTile, visible, frame);
         }
-        foreach (var state in session.SphereDigStates.Values)
+        // Only the current body's underground creatures can be nearby.
+        // Space has no converted surface monsters at this checkpoint.
+        var state = body is null || player.Context == PhysicalMovementContext.Space ? null : session.GetDigState(body.Id);
+        if (state is not null)
         {
             foreach (var monster in state.Monsters.Concat(state.DeadMonsters))
             {
@@ -50,13 +54,13 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
                     var delta = SpatialCoordinateMath.RelativeTo(monster.Position, previous, mapper.SegmentSize);
                     speed = (float)(Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y) / frame.Seconds);
                 }
-                _previousPositions[monster.Id] = monster.Position;
                 var radius = monster.CollisionRadius > 0 ? Math.Min(monster.CollisionRadius, .49f) : .35f;
                 var foot = SpatialCoordinateMath.Translate(monster.Position, mapper.SegmentSize, 0, 0, -radius);
                 var grounded = queries.HasSupport(foot, 0, 0, -1, .025);
                 Add(monster, mapper.ToRender(monster.Position), Vector3.Up,
                     new Vector3(MathF.Sin(monster.FacingAngle), 0, MathF.Cos(monster.FacingAngle)),
                     mapper.UnitsPerTile, visible, new CreatureMotionFrame(frame.Seconds, speed, grounded));
+                _previousPositions[monster.Id] = monster.Position;
             }
         }
         foreach (var id in _rigs.Keys.Where(id => !visible.Contains(id)).ToArray()) Remove(id);
@@ -68,7 +72,7 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
         if (!_rigs.TryGetValue(creature.Id, out var rig) || !ReferenceEquals(rig.Creature, creature) || !rig.MatchesAnatomy())
         {
             Remove(creature.Id);
-            rig = new PrimitiveCreatureRig(creature, palette, species?.GetDefinition(creature.SpeciesId));
+            rig = new PrimitiveCreatureRig(creature, palette, species?.GetDefinition(creature.SpeciesId), resolveItem);
             _rigs.Add(creature.Id, rig);
             parent.AddChild(rig.Root);
         }

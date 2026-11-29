@@ -1,4 +1,6 @@
 using Godot;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
@@ -30,13 +32,14 @@ public sealed class PhysicalWorldPresentation : IDisposable
     public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
 
     public PhysicalWorldPresentation(GameSession session, SpatialVolumeStream stream, RenderCoordinateMapper mapper,
-        MaterialColorLookup? colors, ISpeciesDefinitionService? species = null)
+        MaterialColorLookup? colors, ISpeciesDefinitionService? species = null,
+        Func<EntityId, ItemInstance?>? resolveItem = null)
     {
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
-        _creatures = new CreatureWorldRenderer(Root, session, palette, species);
+        _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem);
         _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
