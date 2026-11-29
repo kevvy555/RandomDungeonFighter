@@ -1074,38 +1074,7 @@ public sealed class GameSessionController
                     }
                     else
                     {
-                        VoxelTileType tileType;
-                        if (digState.IsStairs(absX, absY, absZ))
-                            tileType = VoxelTileType.Stairs;
-                        else if (digState.IsShaft(absX, absY, absZ))
-                            tileType = VoxelTileType.Shaft;
-                        else if (digState.IsDoor(absX, absY, absZ))
-                            tileType = VoxelTileType.Door;
-                        else if (digState.IsJunction(absX, absY, absZ))
-                        {
-                            var subtype = digState.GetJunctionSubtype(absX, absY, absZ);
-                            tileType = subtype switch
-                            {
-                                0 => VoxelTileType.JunctionCross,
-                                1 => VoxelTileType.JunctionT,
-                                2 => VoxelTileType.JunctionRight,
-                                3 => VoxelTileType.JunctionLeft,
-                                4 => VoxelTileType.JunctionStairs,
-                                5 => VoxelTileType.JunctionDeadEnd,
-                                6 => VoxelTileType.JunctionEntrance,
-                                7 => VoxelTileType.JunctionRoomStairs,
-                                8 => VoxelTileType.JunctionStairs,     // CorridorToStairsBottom
-                                _ => VoxelTileType.Corridor,
-                            };
-                        }
-                        else if (digState.IsCorridor(absX, absY, absZ))
-                            tileType = VoxelTileType.Corridor;
-                        else if (digState.IsRoom(absX, absY, absZ))
-                            tileType = VoxelTileType.Room;
-                        else if (digState.IsDug(absX, absY, absZ))
-                            tileType = VoxelTileType.Floor;
-                        else
-                            tileType = VoxelTileType.Rock;
+                        var tileType = VoxelTypeClassifier.Classify(digState, absX, absY, absZ);
                         float density;
                         if (tileType == VoxelTileType.Rock)
                             density = 1f;

@@ -91,6 +91,21 @@ public partial class GameRoot : Node
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
+        if (_mountedScreen == GameFlowScreen.Dungeon && _services?.Session.PhysicalWorld is { } physical)
+        {
+            try
+            {
+                physical.Refresh();
+            }
+            catch (Exception error)
+            {
+                _mountedScreen = null;
+                _services.Session.Suspend();
+                _scenes?.ShowWorld(null);
+                ReportFailure("Unable to update physical world", error);
+            }
+        }
+
         if (_shutdown is not { IsCompleted: true } shutdown)
             return;
 

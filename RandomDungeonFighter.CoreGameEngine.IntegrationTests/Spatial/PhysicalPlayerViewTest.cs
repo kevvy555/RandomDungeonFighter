@@ -25,7 +25,7 @@ public sealed class PhysicalPlayerViewTest
     [Test]
     public void SpaceSnapshotExposesTruePhysicalPositionAndTileVelocity()
     {
-        var config = new SessionConfig { SegmentSizeTiles = 8 };
+        var config = new SessionConfig(64, 42, 6f, RoomCount: 4, MinLevelCount: 1, MaxLevelCount: 1);
         var session = GameSession.Create(EntityId.New(), config);
         using var multiplayer = new MultiplayerManager();
         var controller = new GameSessionController(session, multiplayer);
@@ -38,8 +38,8 @@ public sealed class PhysicalPlayerViewTest
 
         var view = controller.GetPhysicalPlayerView();
         Assert.That(view.Context, Is.EqualTo(PhysicalMovementContext.Space));
-        Assert.That(view.Position, Is.EqualTo(new SpatialCoordinate(-1, 1, -2, 6, 4, 7)));
-        Assert.That(view.SpaceVelocityTilesPerSecond, Is.EqualTo((2d, -4d, 8d)));
+        Assert.That(view.Position, Is.EqualTo(new SpatialCoordinate(-1, 1, -2, 48, 32, 56)));
+        Assert.That(view.SpaceVelocityTilesPerSecond, Is.EqualTo((16d, -32d, 64d)));
         controller.SaveSnapshot();
         Assert.That(session.LastControllerSnapshot!.SpaceX, Is.EqualTo(-0.25));
     }
