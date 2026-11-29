@@ -27,3 +27,8 @@ Audit additional API/ServiceLayer/Desktop/Automation projects and test placehold
 - Retain SphereDungeonGenerator, region IDs, seed chain, MaterialResolver and canonical body states. CelestialSystemBlueprint removes duplicated preview seeds (ebc8f32); opt-in StairGenerator bridges use existing allocation and annotation ownership (7235068).
 - Adapt CharacterMovement and GameSessionController, extract shared flight and physical movement (8ff2355, 4bc57db, 3ca8b06, 26531b7). WorldEntity.Position is physical authority; legacy host remains on its reference path. Disk serialization, dynamic collision and gameplay orchestration remain pending.
 - Replace only rendering with Godot world presentation, combined patches and primitive spheres (1c96796, 90a4445, 15f0f78, 947825b). Voxel mutations remain Core-owned; presentation subscribes and disposes. No tests run. Source coverage is not a measured reuse percentage.
+
+- Reuse DoorSwingCalculator through shared PhysicalDoorPanel (e18c2af); existing planar collision and picking delegate; Godot door meshes derive from same panel, no independent state.
+- Adapt AStarPathfinder's bounded-search and stair exclusion concepts in PhysicalPathfinder (631c9ba, 39cd0b6), with real volume and motion queries. Monster decisions remain legacy until S30.
+- Preserve mining damage/yield volume convention in physical voxel hit command (68a14b0); existing weapon stress and MiningYieldService wiring pending. GroundGravity and TerrainMotionSolver extend actual canonical movement (6de4616), no Godot simulation authority.
+- Existing generator retains allocation/entrance annotations (cf004f8). PhysicalMonsterCoordinates adapts existing level metadata and additive save mapping (1140183), no destructive saved-world migration.

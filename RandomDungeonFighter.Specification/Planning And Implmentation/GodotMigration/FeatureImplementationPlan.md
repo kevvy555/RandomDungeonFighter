@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 21/60 implementation complete pending validation: S01-S11, S13-S19, S21-S22 and S26. In progress: S12, S20, S23, S25, S27 and S28. Later dependent work has progressed on the approved spherical path; the legacy non-spherical provider and remaining physical traversal, lighting, collision and stamina acceptance gaps remain open. See ImplementationCheckpoints.md.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 24/60 implementation complete pending validation: S01-S11, S13-S22, S26, S28-S29. In progress: S12, S23-S25, S27, S30, S38, S56. The physical spherical path has progressed; legacy non-spherical conversion, full connected traversal, world-object interactions, dynamic entity collision, monster AI and persistence remain open. See ImplementationCheckpoints.md.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -28,7 +28,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [x] #18 S17: Render 3D spherical surfaces
 - [x] #19 S18: Render surface materials and excavation
 - [x] #20 S19: Migrate space flight and landing
-- [ ] #21 S20: Implement universe cameras and lighting
+- [x] #21 S20: Implement universe cameras and lighting
 
 ### 5. Dungeon geometry and interaction
 - [x] #22 S21: Integrate procedural dungeon generation
@@ -40,8 +40,8 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 ### 6. Movement and AI
 - [x] #27 S26: Implement 3D character movement and orientation
 - [ ] #28 S27: Adapt collision, sliding and gravity
-- [ ] #29 S28: Adapt running, jumping and stamina
-- [ ] #30 S29: Extend pathfinding to connected 3D spaces
+- [x] #29 S28: Adapt running, jumping and stamina
+- [x] #30 S29: Extend pathfinding to connected 3D spaces
 - [ ] #31 S30: Migrate monster movement and AI
 
 ### 7. Characters and animation

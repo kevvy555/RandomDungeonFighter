@@ -26,3 +26,10 @@ For each row record old source, target, story, implementation SHA, authored test
 - S16-S18/S20/S22: SpaceRenderer and slice presentation → CelestialBodyVisual/Renderer, StarField, VoxelPatchMesher/Renderer, TerrainChangeSubscription, SurfaceEntryRenderer, WorldCameraPose and PhysicalWorldPresentation. 1c96796, 90a4445, 15f0f78, 947825b. Managed geometry, material, mutation and camera tests authored; native rendering/debug controls unverified.
 - S21/S23: SphereDungeonGenerator and StairGenerator retained; CelestialSystemBlueprint shared by preview/session; opt-in new connected stair geometry. ebc8f32, 7235068. Seed and stair/config tests authored. Surface tunnel, existing-world stairs, body-scoped scenarios and traversal remain pending.
 - S25/S27/S28: geometry notification and terrain collision foundation implemented, but mining commands/yield, dynamic collision, gravity and jump landing parity open. See ImplementationCheckpoints.md.
+
+## Collision/navigation and physical interaction checkpoint
+
+- S20: WorldCameraControls and WorldDebugOverlay (144b6e4, 39cd0b6), camera test authored. Diagnostic input and lighting runtime unverified.
+- S23-S25/S38: PhysicalEntranceConnector (cf004f8), PhysicalDoorPanel/Renderer (e18c2af), VoxelRaycast/PhysicalExcavation (68a14b0). Door geometry, entry tunnel and mining HP authored with regression cases; real mouse/weapon/yield/furniture/door interaction and traversal remain open.
+- S27-S29: TerrainMotionSolver contact refinement, GroundGravity, session PhysicalPathfinder (631c9ba, 39cd0b6, 6de4616). Live door and excavation link revalidation; jump support and landing authored. Monster/corpse collision and AI use remain open.
+- S30/S56: PhysicalMonsterCoordinates and additive position/depth encoding (1140183), mapping tests authored. Live population, decisions, attacks, save/load integration pending. All runtime evidence deferred.
