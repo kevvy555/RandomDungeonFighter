@@ -197,8 +197,7 @@ public sealed class DesktopStorageClient
         try
         {
             EnsureStorageDirectory();
-            await using var stream = File.Create(SettingsFilePath);
-            await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken).ConfigureAwait(false);
+            await WriteAtomicAsync(SettingsFilePath, settings, cancellationToken).ConfigureAwait(false);
             System.Diagnostics.Debug.WriteLine($"Settings saved to {SettingsFilePath}");
         }
         catch (Exception ex)

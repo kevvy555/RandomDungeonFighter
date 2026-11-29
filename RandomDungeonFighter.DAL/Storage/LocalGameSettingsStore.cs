@@ -34,8 +34,8 @@ public sealed class LocalGameSettingsStore : IGameSettingsStore
     /// </summary>
     public async Task SaveAsync(GameSettings settings, CancellationToken cancellationToken = default)
     {
-        _cachedSettings = settings;
         await _storage.SaveSettingsAsync(settings, cancellationToken);
+        _cachedSettings = settings;
     }
 
     /// <summary>

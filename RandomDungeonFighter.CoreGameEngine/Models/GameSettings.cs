@@ -4,6 +4,10 @@ public sealed class GameSettings
 {
     public int DungeonTileSize { get; set; } = 40;
     public bool DungeonFullscreen { get; set; } = true;
+    // Optional desktop display preferences; absent in older settings files.
+    public int? DisplayWidth { get; set; }
+    public int? DisplayHeight { get; set; }
+    public bool VSync { get; set; } = true;
     public double PlayerSpeedPerSecond { get; set; } = 0.35;
     public int DungeonScrollMargin { get; set; } = 480;
     public double DungeonZoomMultiplier { get; set; } = 1.35;

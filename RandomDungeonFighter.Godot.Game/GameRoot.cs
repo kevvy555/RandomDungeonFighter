@@ -89,6 +89,7 @@ public partial class GameRoot : Node
                 _initialized = true;
                 if (Services.Storage is { } storage && Services.SaveGame is { } saves)
                     _saveBinding = new PhysicalSaveBinding(storage, saves, Services.Session, Services.Characters);
+                GodotSettingsApplier.Apply(GetWindow(), Services.Settings.GetCached());
                 RegisterMenuRoutes();
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 OnFlowChanged(Services.App.Flow.State);
@@ -189,6 +190,10 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
             flow.GoToMainMenu).Root);
+        Routes.Register(GameFlowScreen.Settings, _ => new SettingsScreen(
+            Services.Settings.GetCached(), GetWindow().Size,
+            settings => Services.Settings.SaveAsync(settings, _lifetime.Token),
+            settings => GodotSettingsApplier.Apply(GetWindow(), settings), flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {

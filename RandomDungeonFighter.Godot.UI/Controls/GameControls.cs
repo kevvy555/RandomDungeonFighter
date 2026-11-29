@@ -37,7 +37,7 @@ public static class GameControls
             Text = text, TooltipText = tooltip, FocusMode = Control.FocusModeEnum.All,
             CustomMinimumSize = new Vector2(0, 40)
         };
-        button.Pressed += action;
+        button.Pressed += () => action();
         return button;
     }
 
