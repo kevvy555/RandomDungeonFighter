@@ -1,3 +1,13 @@
 # Intentional divergences
 
 Approved 2026-11-29: D04 unified physical 3D world instead of separate planar views; D06 functional primitive geometry/colours instead of legacy sprites/art; D08 clean native Godot UI instead of exact nine-slice recreation; D09 physical crafting previews in 3D; D10/D16 deferred validation and essential compile-only exception. These authorise presentation and necessary dimensional changes, not arbitrary gameplay changes. Normal 2D UI remains. No save break or feature retirement approved. Record each further divergence with source, target, impact, decision date, approval and story before implementation if material.
+
+## Current implementation choices (pending feature review and validation)
+
+| Story | Source → target | Impact / approval basis |
+|---|---|---|
+| S16-S18/S22 | Legacy projected sprite and Z-slice views → primitive spheres, seeded point stars and bounded combined voxel patches | D04/D06; 8-cube patches, radius-two patch window, four builds per frame; tunable engineering defaults, not measured performance claims. |
+| S21 | Preview previously omitted galaxy/system seed derivation → shared production blueprint | Existing production generation seed preserved; preview corrected; no persisted identities changed. |
+| S15/S19/S26 | Projected surface spawn, position snaps and level views → continuous Core position, context and tangent motion | D04; retain approach position except clearance corrections; validate landing behavior and old-save mapping before cutover. |
+| S23 | Diagonal stair treads → explicit opt-in face-connected stair cells in new Godot sessions | Necessary dimensional adaptation under D04. Existing save topology not rewritten; old-world stair conversion and surface entrance connectivity unresolved. |
+| S27/S28 | Planar body collision and visual jump → swept physical clearance and half-tile jump arc | D04 physical representation; provisional .35 tile fallback, .49 cap and half-tile height are engineering choices, not separately approved gameplay balance changes; require parity review and full collision/landing work before acceptance. |

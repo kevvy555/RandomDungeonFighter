@@ -260,8 +260,24 @@
     "S10",
     "S11",
     "S13",
-    "S14"
+    "S14",
+    "S15",
+    "S16",
+    "S17",
+    "S18",
+    "S19",
+    "S21",
+    "S22",
+    "S26"
   ],
   "activeStory": "S12",
-  "testsExecuted": 0
+  "testsExecuted": 0,
+  "inProgressStories": [
+    "S12",
+    "S20",
+    "S23",
+    "S25",
+    "S27",
+    "S28"
+  ]
 }

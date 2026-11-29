@@ -21,3 +21,9 @@ All entries pending detailed source/caller audit and implementation verification
 | GraphicsEngine.Tests, CoreGameEngine.IntegrationTests, backend tests | Preserve domain coverage; port relevant presentation expectations | S06 S60 |
 
 Audit additional API/ServiceLayer/Desktop/Automation projects and test placeholders in S06; do not assume they are all used by active game. No measured reuse percentage claimed.
+
+## Spatial/rendering batch implementation evidence
+
+- Retain SphereDungeonGenerator, region IDs, seed chain, MaterialResolver and canonical body states. CelestialSystemBlueprint removes duplicated preview seeds (ebc8f32); opt-in StairGenerator bridges use existing allocation and annotation ownership (7235068).
+- Adapt CharacterMovement and GameSessionController, extract shared flight and physical movement (8ff2355, 4bc57db, 3ca8b06, 26531b7). WorldEntity.Position is physical authority; legacy host remains on its reference path. Disk serialization, dynamic collision and gameplay orchestration remain pending.
+- Replace only rendering with Godot world presentation, combined patches and primitive spheres (1c96796, 90a4445, 15f0f78, 947825b). Voxel mutations remain Core-owned; presentation subscribes and disposes. No tests run. Source coverage is not a measured reuse percentage.

@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. S01-S11 and S13-S14 delivered pending validation. S12 production spherical provider path implemented; legacy non-spherical conversion remains open. S15 canonical position adapter implemented; continuous movement/snapshot authority remains open. S16 onward not started. See ImplementationCheckpoints.md.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 21/60 implementation complete pending validation: S01-S11, S13-S19, S21-S22 and S26. In progress: S12, S20, S23, S25, S27 and S28. Later dependent work has progressed on the approved spherical path; the legacy non-spherical provider and remaining physical traversal, lighting, collision and stamina acceptance gaps remain open. See ImplementationCheckpoints.md.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -21,24 +21,24 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 - [ ] #13 S12: Extend segment content into 3D
 - [x] #14 S13: Implement unified 3D world queries
 - [x] #15 S14: Implement segment lifecycle and render origin
-- [ ] #16 S15: Unify space, surface and underground state
+- [x] #16 S15: Unify space, surface and underground state
 
 ### 4. Universe and celestial bodies
-- [ ] #17 S16: Render universe and celestial bodies
-- [ ] #18 S17: Render 3D spherical surfaces
-- [ ] #19 S18: Render surface materials and excavation
-- [ ] #20 S19: Migrate space flight and landing
+- [x] #17 S16: Render universe and celestial bodies
+- [x] #18 S17: Render 3D spherical surfaces
+- [x] #19 S18: Render surface materials and excavation
+- [x] #20 S19: Migrate space flight and landing
 - [ ] #21 S20: Implement universe cameras and lighting
 
 ### 5. Dungeon geometry and interaction
-- [ ] #22 S21: Integrate procedural dungeon generation
-- [ ] #23 S22: Generate dungeon floors, walls and ceilings
+- [x] #22 S21: Integrate procedural dungeon generation
+- [x] #23 S22: Generate dungeon floors, walls and ceilings
 - [ ] #24 S23: Generate stairs, shafts and entrances
 - [ ] #25 S24: Render doors, furniture and world objects
 - [ ] #26 S25: Implement dynamic excavation and lighting
 
 ### 6. Movement and AI
-- [ ] #27 S26: Implement 3D character movement and orientation
+- [x] #27 S26: Implement 3D character movement and orientation
 - [ ] #28 S27: Adapt collision, sliding and gravity
 - [ ] #29 S28: Adapt running, jumping and stamina
 - [ ] #30 S29: Extend pathfinding to connected 3D spaces

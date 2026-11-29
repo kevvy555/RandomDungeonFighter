@@ -19,3 +19,10 @@ For each row record old source, target, story, implementation SHA, authored test
 | Crafting, parts, processing, forge, assembly, templates | S51-S55 |
 | Save/load, settings, multiplayer, data packaging | S09 S43 S56-S58 |
 | Debug, limb inspection and existing control utilities | S50 S59 |
+
+## Implementation checkpoint (source → target; validation deferred)
+
+- S15/S19/S26: GameSessionController + CharacterMovement → PhysicalPlayerMotion + SpaceFlightPhysics + TerrainMotionSolver, enabled through PhysicalWorldBinding. 8ff2355, 4bc57db, 3ca8b06, 26531b7. PhysicalPlayerMotionTest, SpaceFlightPhysicsTest, TerrainMotionSolverTest, CharacterMovementDirectionTest authored. In-memory snapshot preserves context/position/velocity; disk save, full collision and jump landing pending.
+- S16-S18/S20/S22: SpaceRenderer and slice presentation → CelestialBodyVisual/Renderer, StarField, VoxelPatchMesher/Renderer, TerrainChangeSubscription, SurfaceEntryRenderer, WorldCameraPose and PhysicalWorldPresentation. 1c96796, 90a4445, 15f0f78, 947825b. Managed geometry, material, mutation and camera tests authored; native rendering/debug controls unverified.
+- S21/S23: SphereDungeonGenerator and StairGenerator retained; CelestialSystemBlueprint shared by preview/session; opt-in new connected stair geometry. ebc8f32, 7235068. Seed and stair/config tests authored. Surface tunnel, existing-world stairs, body-scoped scenarios and traversal remain pending.
+- S25/S27/S28: geometry notification and terrain collision foundation implemented, but mining commands/yield, dynamic collision, gravity and jump landing parity open. See ImplementationCheckpoints.md.
