@@ -18,6 +18,15 @@ public readonly record struct VoxelAddress(SegmentAddress Segment, int X, int Y,
         return new(new SegmentAddress(sx.Segment, sy.Segment, sz.Segment), sx.Local, sy.Local, sz.Local);
     }
 
+    public (long X, long Y, long Z) ToAbsolute(int size)
+    {
+        if (size <= 0 || (uint)X >= (uint)size || (uint)Y >= (uint)size || (uint)Z >= (uint)size)
+            throw new ArgumentOutOfRangeException(nameof(size));
+        return (checked((long)((Int128)Segment.SegX * size + X)),
+            checked((long)((Int128)Segment.SegY * size + Y)),
+            checked((long)((Int128)Segment.SegZ * size + Z)));
+    }
+
     public VoxelAddress Offset(int x, int y, int z, int size)
     {
         if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
