@@ -55,9 +55,9 @@ public sealed record WeaponConditionSnapshot(string Heading, double? Overall, bo
 
         var parts = weapon.Parts.Values.OrderBy(p => p.PartId.Value).Select(p =>
         {
-            var name = definitions is not null && definitions.TryGetPart(p.DefinitionId, out var definition)
+            var partName = definitions is not null && definitions.TryGetPart(p.DefinitionId, out var definition)
                 ? definition.DisplayName : p.DefinitionId.Value ?? p.PartId.ToString();
-            return new WeaponPartCondition(p.PartId, name,
+            return new WeaponPartCondition(p.PartId, partName,
                 double.IsFinite(p.Durability.Current01) ? p.Durability.Current01 : null);
         }).ToArray();
         var available = parts.Length > 0 && parts.All(p => p.Condition.HasValue);

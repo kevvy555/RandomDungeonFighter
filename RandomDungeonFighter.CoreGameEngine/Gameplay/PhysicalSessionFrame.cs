@@ -26,7 +26,12 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if (!float.IsFinite(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (!float.IsFinite(swingCooldownSeconds) || swingCooldownSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(swingCooldownSeconds));
-        if (!controller.IsPlaying || clock.IsPaused || seconds == 0) return;
+        if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
+        if (!controller.IsPlaying || clock.IsPaused || seconds == 0)
+        {
+            clock.Update(0);
+            return;
+        }
         if (!ReferenceEquals(_session, controller.Session))
         {
             _session = controller.Session;

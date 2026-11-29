@@ -1,0 +1,76 @@
+using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
+using RandomDungeonFighter.CoreGameEngine.Items.Materials;
+using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Networking;
+using RandomDungeonFighter.CoreGameEngine.Services;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.Storage;
+
+namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay;
+
+public sealed class PhysicalSessionFrameTest
+{
+    [Test]
+    public void PhysicalTickAdvancesClockAndTimersOnceAndPauseStopsMaintenance()
+    {
+        var character = new Character
+        {
+            Strength = 12, StaminaCurrent = 10, StaminaMax = 100, StaminaRegenPerSecond = 5,
+            LifeforceCurrent = 10, LifeforceMax = 100, LifeforceRegenPerSecond = 2, Essence = 20
+        };
+        var characters = new CharacterService(new EmptyStore(), new ItemStorageService());
+        characters.SetCurrentCharacterLocal(character);
+        var config = new SessionConfig(64, 42, 6, RoomCount: 4, MinLevelCount: 1, MaxLevelCount: 1,
+            MinDungeonWidth: 1, MaxDungeonWidth: 1, MinDungeonLength: 1, MaxDungeonLength: 1,
+            MinDungeonHeight: 1, MaxDungeonHeight: 1, MaxDungeonSegments: 1);
+        var session = GameSession.CreateWithSpatial(character.Id, config);
+        using var multiplayer = new MultiplayerManager();
+        var controller = new GameSessionController(session, multiplayer, characters);
+        // A space fixture isolates the real frame owner without requiring the
+        // outstanding legacy planar provider conversion.
+        controller.RestoreSnapshot(new ControllerSnapshot
+        {
+            SpaceMode = true, SurfaceModeChecked = true, SpaceX = 100, SpaceY = 100, SpaceZ = 100
+        });
+        var queries = new WorldVolumeQueries(64, a => new UniformSegmentVolume(a, 64, SegmentTileKind.Space));
+        controller.EnablePhysicalMovement(queries);
+
+        var settings = new GameSettings { GameTimeSettings = new GameTimeSettings { GameTimeMultiplier = 10 } };
+        var clock = new GameTimeService(settings.GameTimeSettings);
+        var frame = new PhysicalSessionFrame(clock, settings, characters,
+            new DerivedStatsService(new MaterialAggregationService()), null);
+        var timer = new DeathTimer { RemainingGameSeconds = 15, Cause = "Test" };
+        new DeathTimerService().AddTimer(character, timer);
+        frame.Advance(controller, InputState.None, 0, 1);
+        Assert.That(clock.TotalGameSeconds, Is.EqualTo(10));
+        Assert.That(timer.RemainingGameSeconds, Is.EqualTo(5));
+        Assert.That(character.MaxCarryMass, Is.EqualTo(60));
+        Assert.That(character.StaminaCurrent, Is.EqualTo(15));
+        Assert.That(character.LifeforceCurrent, Is.EqualTo(12));
+
+        clock.IsPaused = true;
+        frame.Advance(controller, InputState.None, 0, 1);
+        Assert.That(clock.TotalGameSeconds, Is.EqualTo(10));
+        Assert.That(clock.DeltaGameTime, Is.Zero);
+        Assert.That(timer.RemainingGameSeconds, Is.EqualTo(5));
+        Assert.That(character.LifeforceCurrent, Is.EqualTo(12));
+
+        clock.IsPaused = false;
+        frame.Advance(controller, InputState.None, 0, 1, swingCooldownSeconds: .1f);
+        Assert.That(clock.TotalGameSeconds, Is.EqualTo(20));
+        Assert.That(character.IsDead, Is.True);
+        Assert.That(character.LifeforceCurrent, Is.EqualTo(12));
+    }
+
+    private sealed class EmptyStore : ICharacterStore
+    {
+        public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new CharactersDocument());
+        public Task SaveAsync(CharactersDocument document, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
+}
