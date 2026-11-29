@@ -1,0 +1,152 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+
+namespace RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+
+/// <summary>Engine-independent rest geometry for the primitive visual rig, in metres.
+/// Coordinates use X right, Y up, Z forward; parent-relative pivots preserve attachment.</summary>
+public sealed record RigPart(BodyPartComponent Part, EntityId? ParentId, Vector3 Pivot,
+    Vector3 MeshCenter, Vector3 Size, int PoseIndex);
+
+public sealed class CreatureRigLayout
+{
+    public IReadOnlyList<RigPart> Parts { get; }
+    public Vector3 BoundsCenter { get; }
+    public float LargestExtent { get; }
+
+    private CreatureRigLayout(List<RigPart> parts)
+    {
+        Parts = parts;
+        var centers = new Dictionary<EntityId, Vector3>();
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        foreach (var p in parts)
+        {
+            var pivot = p.Pivot + (p.ParentId is { } id ? centers[id] : Vector3.Zero);
+            centers.Add(p.Part.ComponentId, pivot);
+            var center = pivot + p.MeshCenter;
+            minimum = Vector3.Min(minimum, center - p.Size / 2);
+            maximum = Vector3.Max(maximum, center + p.Size / 2);
+        }
+        if (parts.Count == 0) return;
+        BoundsCenter = (minimum + maximum) / 2;
+        var extent = maximum - minimum;
+        LargestExtent = Math.Max(extent.X, Math.Max(extent.Y, extent.Z));
+    }
+
+    public static CreatureRigLayout Build(IReadOnlyList<BodyPartComponent> anatomy)
+    {
+        ArgumentNullException.ThrowIfNull(anatomy);
+        var external = anatomy.Where(p => !p.IsOrgan).ToArray();
+        var groups = external.GroupBy(p => p.PartType).ToDictionary(g => g.Key, g => g.ToArray());
+        var result = new List<RigPart>(external.Length);
+        // Process parents before descendants, including absent and severed parent records.
+        foreach (var type in groups.Keys.OrderBy(Depth))
+        {
+            var group = groups[type];
+            for (var index = 0; index < group.Length; index++)
+            {
+                var part = group[index];
+                var parent = ResolveParent(part, index, group.Length, external, result);
+                var size = new Vector3(Dimension(part.Width), Dimension(part.Height), Dimension(part.Depth));
+                var pivot = parent is null ? new Vector3(index * size.X, 0, 0)
+                    : Attachment(part.PartType, index, group.Length, parent, size);
+                var mesh = MeshOffset(type, size);
+                // A unique recorded side is authoritative. Repeated/legacy indices receive
+                // a visual ordinal without rewriting the domain or inventing anatomical identity.
+                var poseIndex = part.HasKnownSideIndex && group.Count(p => p.HasKnownSideIndex && p.SideIndex == part.SideIndex) == 1
+                    ? part.SideIndex : index;
+                result.Add(new RigPart(part, parent?.Part.ComponentId, pivot, mesh, size, poseIndex));
+            }
+        }
+        return new CreatureRigLayout(result);
+    }
+
+    private static int Depth(BodyPartType type)
+    {
+        var depth = 0;
+        while (LimbHierarchyRules.GetParentType(type) is { } parent)
+        {
+            depth++;
+            type = parent;
+        }
+        return depth;
+    }
+
+    private static RigPart? ResolveParent(BodyPartComponent part, int index, int count,
+        BodyPartComponent[] source, List<RigPart> built)
+    {
+        if (LimbHierarchyRules.GetParentType(part.PartType) is not { } type) return null;
+        var parents = built.Where(p => p.Part.PartType == type).ToArray();
+        if (parents.Length == 0) return null;
+        if (parents.Length == 1) return parents[0];
+        if (type == BodyPartType.Head)
+        {
+            // SpeciesBodyGenerator emits each head immediately followed by its sub-parts.
+            var sourceIndex = Array.IndexOf(source, part);
+            for (var i = sourceIndex - 1; i >= 0; i--)
+                if (source[i].PartType == type)
+                    return parents.First(p => p.Part.ComponentId == source[i].ComponentId);
+        }
+        if (part.PartType is BodyPartType.Finger or BodyPartType.Toe)
+        {
+            // Existing flat definitions group digits by side parity. Distribute
+            // each side across the matching hands/feet without sharing an ID.
+            var side = part.HasKnownSideIndex ? part.SideIndex % 2 : index % 2;
+            var sameSide = parents.Where(p => p.PoseIndex % 2 == side).ToArray();
+            if (sameSide.Length > 0)
+                return sameSide[Math.Min(sameSide.Length - 1, (index / 2) * sameSide.Length / Math.Max(1, (count + 1) / 2))];
+        }
+        var matches = parents.Where(p => part.HasKnownSideIndex && p.Part.HasKnownSideIndex &&
+            p.Part.SideIndex == part.SideIndex).ToArray();
+        return matches.Length == 1 ? matches[0] : parents[Math.Min(parents.Length - 1, index * parents.Length / count)];
+    }
+
+    private static Vector3 MeshOffset(BodyPartType type, Vector3 size) => type switch
+    {
+        BodyPartType.UpperArm or BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.Finger or
+        BodyPartType.UpperLeg or BodyPartType.LowerLeg => new Vector3(0, -size.Y / 2, 0),
+        BodyPartType.Head => new Vector3(0, size.Y / 2, 0),
+        BodyPartType.Foot => new Vector3(0, -size.Y / 2, size.Z / 4),
+        BodyPartType.Tail => new Vector3(0, 0, -size.Z / 2),
+        _ => Vector3.Zero
+    };
+
+    private static Vector3 Attachment(BodyPartType type, int index, int count, RigPart parent, Vector3 size)
+    {
+        var p = parent.Size;
+        var sign = index % 2 == 0 ? 1f : -1f; // anatomical left viewed from behind
+        var spread = (index / 2 - (Math.Max(1, (count + 1) / 2) - 1) / 2f);
+        var lateral = count == 1 ? 0 : (index - (count - 1) / 2f);
+        return type switch
+        {
+            BodyPartType.Head => new Vector3(lateral * size.X * 1.1f, p.Y / 2, 0),
+            BodyPartType.Shoulder or BodyPartType.UpperArm => new Vector3(sign * (p.X + size.X) / 2,
+                p.Y * .4f, spread * Math.Max(p.Z, size.Z)),
+            BodyPartType.UpperLeg => new Vector3(sign * p.X * .28f, -p.Y / 2, spread * Math.Max(p.Z, size.Z)),
+            BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.LowerLeg or BodyPartType.Foot =>
+                parent.MeshCenter + new Vector3(0, -p.Y / 2, 0),
+            BodyPartType.Finger => parent.MeshCenter + new Vector3(DigitOffset(index, count, p.X, size.X), -p.Y / 2, 0),
+            BodyPartType.Toe => parent.MeshCenter + new Vector3(DigitOffset(index, count, p.X, size.X), 0, p.Z / 2),
+            BodyPartType.Eye => parent.MeshCenter + new Vector3(sign * p.X * .23f, p.Y * .1f, p.Z / 2),
+            BodyPartType.Ear => parent.MeshCenter + new Vector3(sign * (p.X + size.X) / 2, 0, 0),
+            BodyPartType.Nose or BodyPartType.Mandible => parent.MeshCenter + new Vector3(0, -p.Y * .15f, (p.Z + size.Z) / 2),
+            BodyPartType.Antenna => parent.MeshCenter + new Vector3(sign * p.X * .3f, p.Y / 2, 0),
+            BodyPartType.Wing => new Vector3(sign * (p.X + size.X) / 2, p.Y * .25f, -p.Z / 2),
+            BodyPartType.Tail => new Vector3(lateral * size.X, -p.Y * .3f, -p.Z / 2),
+            _ => parent.MeshCenter
+        };
+    }
+
+    private static float DigitOffset(int index, int count, float parentWidth, float digitWidth)
+    {
+        var capacity = Math.Clamp((int)MathF.Round(parentWidth / digitWidth), 1, Math.Max(1, count / 2));
+        var local = (index / 2) % capacity;
+        return (local - (capacity - 1) / 2f) * parentWidth / capacity;
+    }
+
+    private static float Dimension(double value) => double.IsFinite(value) && value > 0
+        ? (float)Math.Clamp(value, .001, 100) : .001f;
+}
