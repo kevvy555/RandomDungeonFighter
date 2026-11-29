@@ -98,6 +98,23 @@ public sealed class SphereRegionShape : IRegionShape
         return mask;
     }
 
+    /// <summary>Tests an individual voxel centre on all three axes, without allocating a mask.</summary>
+    public bool ContainsVoxel(SegmentAddress address, int segmentSizeTiles, int x, int y, int z)
+    {
+        if (segmentSizeTiles <= 0)
+            throw new ArgumentOutOfRangeException(nameof(segmentSizeTiles));
+        if ((uint)x >= (uint)segmentSizeTiles || (uint)y >= (uint)segmentSizeTiles ||
+            (uint)z >= (uint)segmentSizeTiles)
+            throw new ArgumentOutOfRangeException(nameof(x), "Voxel must be inside the segment.");
+        if (!BoundingBox.Contains(address))
+            return false;
+
+        var dx = address.SegX - CenterX + (x + 0.5) / segmentSizeTiles;
+        var dy = address.SegY - CenterY + (y + 0.5) / segmentSizeTiles;
+        var dz = address.SegZ - CenterZ + (z + 0.5) / segmentSizeTiles;
+        return dx * dx + dy * dy + dz * dz <= Radius * Radius;
+    }
+
     private bool AllCornersInside(SegmentAddress address)
     {
         var radiusSq = Radius * Radius;
