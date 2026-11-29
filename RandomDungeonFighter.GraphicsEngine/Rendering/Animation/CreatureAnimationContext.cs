@@ -39,6 +39,13 @@ public sealed record CreatureAnimationContext
     /// Builds a context from the creature's live body parts and an optional grip assessment.
     /// Only counts non-severed, non-organ parts.
     /// </summary>
+    internal RandomDungeonFighter.CoreGameEngine.Animation.Clips.PortableCreatureAnimationContext ToPortable() => new()
+    {
+        ArmCount = ArmCount, LegCount = LegCount, TailCount = TailCount, WingCount = WingCount,
+        HeadCount = HeadCount, HandCount = HandCount, Grip = Grip,
+        ParticipatingHandSideIndexes = ParticipatingHandSideIndexes
+    };
+
     public static CreatureAnimationContext FromBodyParts(
         IReadOnlyList<BodyPartComponent> parts,
         GripAssessment? grip = null)
