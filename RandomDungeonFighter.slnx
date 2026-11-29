@@ -20,4 +20,8 @@
   <Project Path="VeinSimulator/VeinSimulator.csproj" Id="a5f2c7d8-3b1e-4f6a-9c2d-8e0f1b3d5a7c">
     <Build Solution="Debug|*" Project="false" />
   </Project>
+  <Project Path="RandomDungeonFighter.Godot.Game/RandomDungeonFighter.Godot.Game.csproj" />
+  <Project Path="RandomDungeonFighter.Godot.GraphicsEngine/RandomDungeonFighter.Godot.GraphicsEngine.csproj" />
+  <Project Path="RandomDungeonFighter.Godot.UI/RandomDungeonFighter.Godot.UI.csproj" />
+  <Project Path="RandomDungeonFighter.Godot.Tests/RandomDungeonFighter.Godot.Tests.csproj" />
 </Solution>

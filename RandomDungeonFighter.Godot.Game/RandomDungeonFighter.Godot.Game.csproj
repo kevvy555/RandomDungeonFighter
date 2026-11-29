@@ -8,5 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../RandomDungeonFighter.CoreGameEngine/RandomDungeonFighter.CoreGameEngine.csproj" />
     <ProjectReference Include="../RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
+    <ProjectReference Include="../RandomDungeonFighter.Godot.GraphicsEngine/RandomDungeonFighter.Godot.GraphicsEngine.csproj" />
+    <ProjectReference Include="../RandomDungeonFighter.Godot.UI/RandomDungeonFighter.Godot.UI.csproj" />
   </ItemGroup>
 </Project>
