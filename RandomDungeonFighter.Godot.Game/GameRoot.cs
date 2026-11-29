@@ -5,6 +5,7 @@ using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.Godot.Game.Input;
 using RandomDungeonFighter.Godot.UI.Navigation;
+using RandomDungeonFighter.Godot.UI.Controls;
 using RandomDungeonFighter.Godot.UI.World;
 using RandomDungeonFighter.Godot.Game.Application;
 
@@ -61,6 +62,7 @@ public partial class GameRoot : Node
         GetTree().AutoAcceptQuit = false;
         GetWindow().FocusExited += ResetInput;
         _scenes = new SceneHost(GetNode<Node3D>("World"), GetNode<Control>("Interface/Screen"));
+        GetNode<Control>("Interface/Screen").Theme = GameTheme.Create();
         ShowStatus("Loading game data...");
         try
         {
