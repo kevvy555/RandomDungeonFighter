@@ -74,10 +74,7 @@ public sealed class GameSessionController
     private double _spaceEntryGraceTimer;            // seconds remaining before re-entry is allowed
     private const double SpaceTransitionAltitude = 10.0;
     private const double SurfaceReentryDistance = 0.3;
-    private const double SpaceSpeedMultiplier = 10.0;
-    private const double GravityStrength = 0.1;     // gravitational force multiplier
-    private const double SpaceFriction = 0.5;        // velocity damping factor per second
-    private const double MaxSpaceSpeed = 5.0;        // max velocity magnitude (segment-coord units/sec)
+    private const double SpaceSpeedMultiplier = SpaceFlightPhysics.ThrustMultiplier;
     private const double SpaceEntryGracePeriod = 2.0; // seconds after entering space before re-entry can trigger
     private const double EscapeVelocityMultiplier = 0.5; // outward velocity given on space entry (segment-units/sec)
 
@@ -2728,67 +2725,15 @@ public sealed class GameSessionController
     /// </summary>
     private void UpdateSpaceMovement(InputState input, float deltaSeconds)
     {
-        // --- Thrust from player input ---
-        var thrustX = 0.0;
-        var thrustY = 0.0;
-        if (input.Left) thrustX -= 1;
-        if (input.Right) thrustX += 1;
-        if (input.Up) thrustY -= 1;
-        if (input.Down) thrustY += 1;
-
-        if (thrustX != 0 || thrustY != 0)
-        {
-            var len = Math.Sqrt(thrustX * thrustX + thrustY * thrustY);
-            thrustX /= len;
-            thrustY /= len;
-        }
-
-        var accel = SpeedTilesPerSecond * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
-        _spaceVX += thrustX * accel * deltaSeconds;
-        _spaceVY += thrustY * accel * deltaSeconds;
-
-        // --- Gravity from all celestial body spheres ---
-        if (Spatial is not null)
-        {
-            var spheres = Spatial.FindAllSphereRegions();
-            foreach (var (_, sphere) in spheres)
-            {
-                var gx = sphere.CenterX - _spaceX;
-                var gy = sphere.CenterY - _spaceY;
-                var gz = sphere.CenterZ - _spaceZ;
-                var distSq = gx * gx + gy * gy + gz * gz;
-                if (distSq < 1e-6) continue;
-
-                var dist = Math.Sqrt(distSq);
-                // Force proportional to sphere volume (R) / distance
-                var force = GravityStrength * (sphere.Radius * sphere.Radius) / distSq;
-
-                _spaceVX += (gx / dist) * force * deltaSeconds;
-                _spaceVY += (gy / dist) * force * deltaSeconds;
-                _spaceVZ += (gz / dist) * force * deltaSeconds;
-            }
-        }
-
-        // --- Friction / damping ---
-        var damping = Math.Exp(-SpaceFriction * deltaSeconds);
-        _spaceVX *= damping;
-        _spaceVY *= damping;
-        _spaceVZ *= damping;
-
-        // --- Speed cap ---
-        var speedSq = _spaceVX * _spaceVX + _spaceVY * _spaceVY + _spaceVZ * _spaceVZ;
-        if (speedSq > MaxSpaceSpeed * MaxSpaceSpeed)
-        {
-            var scale = MaxSpaceSpeed / Math.Sqrt(speedSq);
-            _spaceVX *= scale;
-            _spaceVY *= scale;
-            _spaceVZ *= scale;
-        }
-
-        // --- Integrate position ---
-        _spaceX += _spaceVX * deltaSeconds;
-        _spaceY += _spaceVY * deltaSeconds;
-        _spaceZ += _spaceVZ * deltaSeconds;
+        var size = Session.Config.SegmentSizeTiles;
+        var current = SpatialCoordinateMath.FromSegmentUnits(_spaceX,_spaceY,_spaceZ,size);
+        var next = SpaceFlightPhysics.Step(new SpaceFlightState(current,(_spaceVX*size,_spaceVY*size,_spaceVZ*size)),
+            input,deltaSeconds,SpeedTilesPerSecond,size,Spatial?.FindAllSphereRegions() ??
+                Array.Empty<(Region Region,SphereRegionShape Sphere)>());
+        _spaceX = next.Position.Segment.SegX + (double)next.Position.Local.X/size;
+        _spaceY = next.Position.Segment.SegY + (double)next.Position.Local.Y/size;
+        _spaceZ = next.Position.Segment.SegZ + (double)next.Position.Local.Z/size;
+        (_spaceVX,_spaceVY,_spaceVZ) = (next.Velocity.X/size,next.Velocity.Y/size,next.Velocity.Z/size);
 
         UpdateSpaceSegmentPosition();
     }
@@ -2807,6 +2752,7 @@ public sealed class GameSessionController
         var segZ = (long)Math.Floor(_spaceZ);
         var localX = (float)((_spaceX - segX) * segSize);
         var localY = (float)((_spaceY - segY) * segSize);
+        var localZ = (float)((_spaceZ - segZ) * segSize);
 
         var newSegAddr = new SegmentAddress(segX, segY, segZ);
         var prevSeg = World.Player.Position.Segment;
@@ -2838,7 +2784,7 @@ public sealed class GameSessionController
 
         World.Player.Position = new SpatialCoordinate(
             newSegAddr,
-            new LocalPosition(localX, localY, 0f));
+            new LocalPosition(localX, localY, localZ));
     }
 
     /// <summary>
