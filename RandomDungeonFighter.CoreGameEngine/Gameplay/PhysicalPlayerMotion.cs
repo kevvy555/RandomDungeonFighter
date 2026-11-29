@@ -1,5 +1,6 @@
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Pathfinding;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
@@ -34,6 +35,7 @@ public sealed class PhysicalPlayerMotion
         _terrain=new TerrainMotionSolver(queries,(position,radius)=>
             BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
             PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size));
+        Navigation = new PhysicalPathfinder(queries,_terrain);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)
@@ -56,6 +58,7 @@ public sealed class PhysicalPlayerMotion
         _player.Position=position;
     }
 
+    public PhysicalPathfinder Navigation { get; }
     public SpatialCoordinate Position=>_player.Position;
     public PhysicalMovementContext Context {get;private set;}
     public Guid? BodyId {get;private set;}

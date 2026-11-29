@@ -24,6 +24,7 @@ public sealed class WorldCameraControls
 
     public WorldCameraPose Apply(WorldCameraPose pose)
     {
+        if (_yaw==0 && _pitch==0) return pose;
         var forward=(pose.Target-pose.Position).Normalized();
         var up=pose.Up.Normalized();
         // Use an orthonormal look frame; the baseline surface camera may look down.

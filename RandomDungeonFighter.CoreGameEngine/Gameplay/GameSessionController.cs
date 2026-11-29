@@ -97,6 +97,9 @@ public sealed class GameSessionController
         return System.Math.Clamp(entry.Current / entry.Max, 0.0, 1.0);
     }
 
+    public RandomDungeonFighter.CoreGameEngine.Pathfinding.PhysicalPathfinder PhysicalNavigation =>
+        _physicalMotion?.Navigation ?? throw new InvalidOperationException("Physical movement is not enabled.");
+
     public GameSession Session { get; }
     public SegmentWorld World { get; private set; }
 
