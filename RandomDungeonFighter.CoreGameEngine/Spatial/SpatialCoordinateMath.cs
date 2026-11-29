@@ -30,6 +30,24 @@ public static class SpatialCoordinateMath
             AxisDifference(position.Segment.SegZ, origin.Segment.SegZ, position.Local.Z, origin.Local.Z, segmentSize));
     }
 
+    /// <summary>Converts legacy continuous segment units at the migration boundary only.</summary>
+    public static SpatialCoordinate FromSegmentUnits(double x, double y, double z, int size)
+    {
+        if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
+        static (long Segment, float Local) Convert(double value, int size)
+        {
+            if (!double.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            var floor = Math.Floor(value);
+            return (checked((long)floor), (float)((value - floor) * size));
+        }
+        var sx = Convert(x, size);
+        var sy = Convert(y, size);
+        var sz = Convert(z, size);
+        return Normalize(new SpatialCoordinate(sx.Segment, sy.Segment, sz.Segment,
+            sx.Local, sy.Local, sz.Local), size);
+    }
+
     private static double AxisDifference(long segment, long origin, float local, float originLocal, int size)
         => (double)((Int128)segment - origin) * size + (double)local - originLocal;
 

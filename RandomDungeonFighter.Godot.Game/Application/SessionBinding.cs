@@ -12,6 +12,7 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     IInjuryEffectDefinitionService? defaultInjuryDefinitions = null)
 {
     public GameSessionController? Controller { get; private set; }
+    public PhysicalWorldBinding? PhysicalWorld { get; private set; }
 
     public SessionConfig StartCelestialSession(GenerationController generation, EntityId characterId, int seed)
     {
@@ -35,10 +36,14 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
         if (session.LastControllerSnapshot is { } snapshot)
         {
             controller.RestoreSnapshot(snapshot);
-            session.LastControllerSnapshot = null;
         }
 
+        // The new physical world is attached only when the canonical session has a
+        // universal grid. A legacy planar save is not silently converted here.
+        if (controller.Spatial is not null)
+            PhysicalWorld = new PhysicalWorldBinding(controller);
         Controller = controller;
+        session.LastControllerSnapshot = null;
         return controller;
     }
 
@@ -58,6 +63,8 @@ public sealed class SessionBinding(CharacterService characters, MultiplayerManag
     public void Suspend()
     {
         Controller?.SaveSnapshot();
+        PhysicalWorld?.Dispose();
+        PhysicalWorld = null;
         Controller = null;
     }
 }
