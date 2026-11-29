@@ -99,16 +99,27 @@ public sealed class VoxelStructureState
     // ──────────────────────────────────────────────────────────────
 
     /// <summary>Returns the material ID for the voxel, or <c>default</c> if none is assigned.</summary>
+    public event Action<long, long, long>? MaterialChanged;
+
     public DefinitionId GetMaterialId(long x, long y, long z)
         => _voxelMaterialIds.TryGetValue((x, y, z), out var id) ? id : default;
 
     /// <summary>Assigns a material ID to the voxel.</summary>
     public void SetMaterialId(long x, long y, long z, DefinitionId materialId)
-        => _voxelMaterialIds[(x, y, z)] = materialId;
+    {
+        if (_voxelMaterialIds.TryGetValue((x, y, z), out var previous) && previous == materialId)
+            return;
+        _voxelMaterialIds[(x, y, z)] = materialId;
+        MaterialChanged?.Invoke(x, y, z);
+    }
 
     /// <summary>Removes the explicit material assignment from the voxel (reverts to body default).</summary>
     public bool RemoveMaterialId(long x, long y, long z)
-        => _voxelMaterialIds.Remove((x, y, z));
+    {
+        if (!_voxelMaterialIds.Remove((x, y, z))) return false;
+        MaterialChanged?.Invoke(x, y, z);
+        return true;
+    }
 
     /// <summary>Returns true if the voxel has an explicit material assignment.</summary>
     public bool HasMaterialId(long x, long y, long z)

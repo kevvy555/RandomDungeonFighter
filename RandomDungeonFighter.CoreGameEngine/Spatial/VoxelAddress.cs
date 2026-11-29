@@ -10,6 +10,14 @@ public readonly record struct VoxelAddress(SegmentAddress Segment, int X, int Y,
             (int)Math.Floor(normalized.Local.Y), (int)Math.Floor(normalized.Local.Z));
     }
 
+    /// <summary>Converts an existing absolute tile storage key without floating-point conversion.</summary>
+    public static VoxelAddress FromAbsolute(long x, long y, long z, int size)
+    {
+        if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));
+        var sx = Shift(0, x, size); var sy = Shift(0, y, size); var sz = Shift(0, z, size);
+        return new(new SegmentAddress(sx.Segment, sy.Segment, sz.Segment), sx.Local, sy.Local, sz.Local);
+    }
+
     public VoxelAddress Offset(int x, int y, int z, int size)
     {
         if (size <= 0) throw new ArgumentOutOfRangeException(nameof(size));

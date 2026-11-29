@@ -15,6 +15,9 @@ public sealed class VoxelGeometryState
     private readonly HashSet<(long X, long Y, long Z)> _shaftVoxels = [];
     private readonly HashSet<(long X, long Y, long Z)> _stairsVoxels = [];
 
+    /// <summary>Raised only when physical solid/open state changes.</summary>
+    public event Action<long, long, long>? VoxelChanged;
+
     /// <summary>Number of voxels that have been dug out.</summary>
     public int DugCount => _dugVoxels.Count;
 
@@ -28,10 +31,16 @@ public sealed class VoxelGeometryState
     public bool IsDug(long x, long y, long z) => _dugVoxels.Contains((x, y, z));
 
     /// <summary>Marks the voxel at the given absolute tile coordinates as dug out.</summary>
-    public void SetDug(long x, long y, long z) => _dugVoxels.Add((x, y, z));
+    public void SetDug(long x, long y, long z)
+    {
+        if (_dugVoxels.Add((x, y, z))) VoxelChanged?.Invoke(x, y, z);
+    }
 
     /// <summary>Removes a voxel from the dug set, reverting it to solid rock. Does not affect stair or shaft sets.</summary>
-    public void UndoDug(long x, long y, long z) => _dugVoxels.Remove((x, y, z));
+    public void UndoDug(long x, long y, long z)
+    {
+        if (_dugVoxels.Remove((x, y, z))) VoxelChanged?.Invoke(x, y, z);
+    }
 
     /// <summary>Returns true if the voxel is a vertical shaft tile (player can go up/down).</summary>
     public bool IsShaft(long x, long y, long z) => _shaftVoxels.Contains((x, y, z));
@@ -39,7 +48,7 @@ public sealed class VoxelGeometryState
     /// <summary>Marks the voxel as a vertical shaft tile and also marks it as dug.</summary>
     public void SetShaft(long x, long y, long z)
     {
-        _dugVoxels.Add((x, y, z));
+        SetDug(x, y, z);
         _shaftVoxels.Add((x, y, z));
     }
 
@@ -49,7 +58,7 @@ public sealed class VoxelGeometryState
     /// <summary>Marks the voxel as a stair tile connecting two dungeon levels, and also marks it as dug.</summary>
     public void SetStairs(long x, long y, long z)
     {
-        _dugVoxels.Add((x, y, z));
+        SetDug(x, y, z);
         _stairsVoxels.Add((x, y, z));
     }
 
@@ -74,7 +83,7 @@ public sealed class VoxelGeometryState
     public void SetSurfaceDug(long gridPhi, long gridTheta, long voxelX, long voxelY, long voxelZ)
     {
         _dugSurfaceGrid.Add((gridPhi, gridTheta));
-        _dugVoxels.Add((voxelX, voxelY, voxelZ));
+        SetDug(voxelX, voxelY, voxelZ);
     }
 
     /// <summary>Marks a surface grid cell as dug without adding a 3D voxel (for deserialization when voxels are already restored).</summary>
