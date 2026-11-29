@@ -51,3 +51,6 @@ Mid-migration audit: single physical session must drive all existing Core clock/
 
 ## Physical frame integration checkpoint
 S08 in progress: PhysicalSessionFrame invokes canonical clock, movement and shared post-frame maintenance; carry capacity/mass shared by both hosts. Existing between-swing resource regeneration retained; pause gates frame and timers. AI/action cooldown, combat, death transition/loot, objectives and arena remain unconnected. S29 support-aware pathfinding checkpoint complete; S23/S27 still open. No tests executed.
+
+## LAN and physical actor checkpoint
+S57 implemented pending validation for baseline LAN position/lobby scope: full normalized XYZ, same seed/config/radius, explicit compatible protocol, stable remote IDs and removal. No new synchronized combat/inventory/world-edit protocol. S27 player/corpse collision progressed; S30 live monster-side integration remains. See ImplementationCheckpoints.md.

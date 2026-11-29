@@ -24,3 +24,6 @@ Review: VoxelTypeClassifier is now the shared owner of structure precedence for 
 
 ## Supported physical route checkpoint
 Ground routes now require a solid support face or explicit climbable connector; radius-aware waypoint and swept clearance share canonical volume. Supported landing-to-connector traversal is allowed; idle tagged connectors hold position while ordinary unsupported rooms fall. 57cfab0, 4007c64. S29 implementation complete pending validation; S23/S27 remain open for full generated/legacy traversal and dynamic entity collision. Non-spherical legacy provider mapping S12 remains unresolved.
+
+## Actor collision and boundary handoff checkpoint
+S27 remains in progress: physical player push, corpse speed/stack and XYZ clearance use canonical actor positions and shared terrain/door solver; monster movement caller and other entity collision remain. S23 remains in progress: surface radial descent/gravity and underground horizontal/connector traversal switch at actual voxel classification; no teleport. Older layout repair and non-spherical provider still outstanding. e1fe1c3, 96fa3b6, 3eaa32c.

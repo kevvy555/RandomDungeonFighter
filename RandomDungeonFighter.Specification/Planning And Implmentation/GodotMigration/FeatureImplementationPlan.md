@@ -1,6 +1,6 @@
 # Ordered implementation plan
 
-Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 30/60 implementation complete pending validation; 17 in progress; 13 not started. See MidMigrationAudit.md for source-based review, expanded issue contracts, reclassified checkpoints and dependency-driven batches. Manifest is authoritative for implementation status; no tests run.
+Parent #1; one branch. Story dependencies are the preceding ordered checkpoint plus the earlier contracts named in each issue. Each issue has scope, acceptance criteria and evidence requirements. Split oversized stories only with updated parent/manifest, not unrelated branches. 32/60 implementation complete pending validation; 16 in progress; 12 not started. See MidMigrationAudit.md for source-based review, expanded issue contracts, reclassified checkpoints and dependency-driven batches. Manifest is authoritative for implementation status; no tests run.
 
 ### 1. Foundations
 - [x] #2 S01: Create root AGENTS.md development contract
@@ -61,7 +61,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 ### 9. UI foundations and menus
 - [x] #42 S41: Create shared Godot theme and controls
 - [ ] #43 S42: Migrate main menu and character screens
-- [ ] #44 S43: Migrate settings and multiplayer lobby
+- [x] #44 S43: Migrate settings and multiplayer lobby
 - [ ] #45 S44: Migrate dungeon generation and arena setup UI
 - [ ] #46 S45: Implement gameplay HUD and game-over navigation
 
@@ -81,7 +81,7 @@ Parent #1; one branch. Story dependencies are the preceding ordered checkpoint p
 
 ### 12. Persistence and cutover preparation
 - [ ] #57 S56: Adapt save/load for unified spatial state
-- [ ] #58 S57: Migrate multiplayer integration
+- [x] #58 S57: Migrate multiplayer integration
 - [ ] #59 S58: Integrate data, resources and configuration
 - [ ] #60 S59: Close gameplay/UI/3D parity gaps
 - [ ] #61 S60: Prepare solution, test suites and Windows export
@@ -93,3 +93,6 @@ Follow the dependency-driven batches in [MidMigrationAudit.md](MidMigrationAudit
 
 ## Post-audit checkpoint
 S29, S47 and S53 completed pending validation; S08/S23/S27 progressed. See ImplementationCheckpoints.md. Current 30/60. Continue S12, S23, S27 and unified population/AI/action integration in dependency-driven batches.
+
+## Physical actor and LAN checkpoint
+S43, S57 implementation complete pending validation; S23/S27 progressed. See ImplementationCheckpoints.md. Current 32/60, 16 in progress, 12 not started. Continue S12 legacy volume mapping, S23 traversal, S27/S30 live actor movement and unified action/combat integration.

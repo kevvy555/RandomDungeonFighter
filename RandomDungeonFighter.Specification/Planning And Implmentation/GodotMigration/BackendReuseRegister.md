@@ -48,3 +48,6 @@ Mid-migration audit: preserve existing extracted services but wire them into one
 
 ## Post-audit reuse checkpoint
 Retain existing DerivedStatsService.ComputeOverallCondition and IDurabilityService.ConditionLabel, extracted existing legacy HUD carry formula to CharacterCarryState (legacy caller forwards), existing clock and DungeonFrameMaintenance now wired to the physical frame. Supported path nodes share actual WorldVolumeQueries and TerrainMotionSolver. No duplicate simulation or gameplay formula. 57cfab0, 4007c64, d7e5a3c, 5cf3694, f09918b.
+
+## Physical actor/LAN reuse checkpoint
+Shared existing CollisionService strength ratio and corpse constants, with canonical 3D sweep and staged pushes. Reuse existing MultiplayerManager, MultiplayerLobbyController, GenerationController, SessionConfig and CelestialSystemBlueprint; no alternate generator or network state authority. Additive local Z and planet radius bounds; explicit physical protocol version. Core owns simulation and network; Godot only composition and presentation.

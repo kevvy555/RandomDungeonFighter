@@ -50,3 +50,6 @@ Mid-migration audit: S47 is IN PROGRESS. Baseline UpdateWeaponConditionHud uses 
 
 ## Post-audit parity repair
 S47 implementation complete pending validation: canonical overall weapon condition/label and all real per-part durability, craft/speed/toughness, essence meter, low/broken warnings, Core-owned carry calculation. S53 implementation complete pending validation: real Forge shell and return route, no fabrication feature. Commits d7e5a3c, 031ad3c, 5cf3694, f09918b. Native visual checks deferred; text/colour warnings replace legacy flashing.
+
+## Native LAN lobby/settings checkpoint
+S43 implementation complete pending validation: actual character/game/player lists, discovery, host/join/leave, configure/start, waiting/error and return routes; selected character retained across host configuration. Existing audio/display settings and truthful legacy inert difficulty/tooltips labels. Native remote player representation retains generic blue marker, using actual XYZ; no invented remote anatomy. Actual settings application, LAN workflow, layout, focus and playback (S40) remain validation work.
