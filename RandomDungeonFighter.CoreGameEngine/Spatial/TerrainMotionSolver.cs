@@ -4,7 +4,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 
 /// <summary>Conservative swept terrain clearance for a centered physical collision volume.
 /// Dynamic entities and door panels are deliberately separate collision layers.</summary>
-public sealed class TerrainMotionSolver(WorldVolumeQueries world)
+public sealed class TerrainMotionSolver(WorldVolumeQueries world, Func<SpatialCoordinate,float,bool>? isDynamicBlocked = null)
 {
     public int SegmentSize => world.SegmentSize;
 
@@ -12,7 +12,8 @@ public sealed class TerrainMotionSolver(WorldVolumeQueries world)
     {
         if (!float.IsFinite(radius)||radius<=0) throw new ArgumentOutOfRangeException(nameof(radius));
         var minimum=SpatialCoordinateMath.Translate(center,SegmentSize,-radius,-radius,-radius);
-        return world.HasClearance(minimum,2d*radius,2d*radius,2d*radius);
+        return world.HasClearance(minimum,2d*radius,2d*radius,2d*radius) &&
+            !(isDynamicBlocked?.Invoke(center,radius)??false);
     }
 
     public SpatialCoordinate Sweep(SpatialCoordinate start,Vector3 displacement,float radius,bool slide=true)

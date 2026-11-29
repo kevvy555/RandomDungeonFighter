@@ -451,24 +451,6 @@ public static class CollisionService
         out float segAx, out float segAy,
         out float segBx, out float segBy)
     {
-        var (hx, hy) = DoorSwingCalculator.GetHingePosition(door);
-        var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
-        var dirX = MathF.Cos(rotation);
-        var dirY = MathF.Sin(rotation);
-
-        // GetHingePosition returns integer tile indices. We need two offsets:
-        //  Depth axis (|fn|=1): (|fn|-fn)*0.5 places the hinge on the room-side edge.
-        //  Span axis  (fn=0):  compensate for South/West where the closed panel extends
-        //   in the negative direction — the hinge must be at the far tile edge.
-        //   closedDir = (-fny, fnx), so spanOffset = (max(0,fny), max(0,-fnx)).
-        var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
-        var afnx = MathF.Abs(fnx);
-        var afny = MathF.Abs(fny);
-        segAx = hx + (afnx - fnx) * 0.5f + MathF.Max(0, fny);
-        segAy = hy + (afny - fny) * 0.5f + MathF.Max(0, -fnx);
-
-        // Segment B = tip of door panel, Width tiles from A in the rotation direction
-        segBx = segAx + dirX * door.Width;
-        segBy = segAy + dirY * door.Width;
+        (segAx,segAy,segBx,segBy)=PhysicalDoorPanel.LegacyEndpoints(door);
     }
 }

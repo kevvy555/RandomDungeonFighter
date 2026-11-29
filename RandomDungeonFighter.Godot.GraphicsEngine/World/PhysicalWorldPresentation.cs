@@ -11,6 +11,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly CelestialBodyRenderer _bodies;
     private readonly VoxelPatchRenderer _terrain;
     private readonly SurfaceEntryRenderer _entries;
+    private readonly DoorPanelRenderer _doors;
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
     private readonly OmniLight3D _dungeonLight;
@@ -27,6 +28,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
         _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
+        _doors = new DoorPanelRenderer(Root,session,palette);
         _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
@@ -70,6 +72,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
             _bodies.SetLocalWindow(mapper,null,0);
         }
         _entries.Update(player,mapper);
+        _doors.Update(player.Position,mapper);
         var pose = WorldCameraPose.Resolve(player,mapper,nearest);
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
         _stars.Position = pose.Position;

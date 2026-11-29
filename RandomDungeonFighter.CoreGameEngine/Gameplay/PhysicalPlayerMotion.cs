@@ -24,12 +24,15 @@ public sealed class PhysicalPlayerMotion
     private int Size=>_queries.SegmentSize;
 
     public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
-        PhysicalPlayerView initial,PhysicalMovementSnapshot? restored=null)
+        PhysicalPlayerView initial,PhysicalMovementSnapshot? restored=null,
+        Func<Guid,CelestialBodyState?>? getBodyState=null)
     {
         _player=player??throw new ArgumentNullException(nameof(player));
         _spatial=spatial??throw new ArgumentNullException(nameof(spatial));
         _queries=queries??throw new ArgumentNullException(nameof(queries));
-        _terrain=new TerrainMotionSolver(queries);
+        _terrain=new TerrainMotionSolver(queries,(position,radius)=>
+            BodyId is { } id && getBodyState?.Invoke(id) is { } body &&
+            PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size));
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)

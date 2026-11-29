@@ -388,7 +388,7 @@ public sealed class GameSessionController
         {
             initial = GetPhysicalPlayerView();
         }
-        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical);
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,initial,_restoredPhysical,Session.GetDigState);
         _restoredPhysical=null;
     }
 

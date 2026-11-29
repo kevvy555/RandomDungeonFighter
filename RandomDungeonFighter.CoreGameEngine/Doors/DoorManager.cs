@@ -111,19 +111,7 @@ public sealed class DoorManager
             if (!door.IsAlive || door.AbsZ != absZ || door.State == DoorState.Destroyed)
                 continue;
 
-            var (hx, hy) = DoorSwingCalculator.GetHingePosition(door);
-            var rotation = DoorSwingCalculator.GetRenderRotationRadians(door);
-            var dirX = MathF.Cos(rotation);
-            var dirY = MathF.Sin(rotation);
-
-            // Segment from hinge edge to tip (face-normal offset matches ComputeDoorSegment)
-            var (fnx, fny) = DoorSwingCalculator.GetFaceNormal(door.FaceDirection);
-            var afnx = MathF.Abs(fnx);
-            var afny = MathF.Abs(fny);
-            var segAx = hx + (afnx - fnx) * 0.5f + MathF.Max(0, fny);
-            var segAy = hy + (afny - fny) * 0.5f + MathF.Max(0, -fnx);
-            var segBx = segAx + dirX * door.Width;
-            var segBy = segAy + dirY * door.Width;
+            var (segAx,segAy,segBx,segBy)=PhysicalDoorPanel.LegacyEndpoints(door);
 
             // Closest point on segment to the test point
             var ex = segBx - segAx;
