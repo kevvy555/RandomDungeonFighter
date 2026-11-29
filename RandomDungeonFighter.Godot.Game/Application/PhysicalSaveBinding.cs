@@ -9,7 +9,7 @@ namespace RandomDungeonFighter.Godot.Game.Application;
 public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveService saves,
     SessionBinding sessionBinding, CharacterService characters)
 {
-    public bool HasSave => storage.SplitSaveGameExists() || storage.SaveGameExists();
+    public bool HasSave => storage.SplitSaveGameExists() || storage.HasIncompleteSplitSave() || storage.SaveGameExists();
 
     public async Task<SaveResult> SaveAsync(CancellationToken token)
     {
@@ -18,6 +18,7 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
             throw new InvalidOperationException("Pause physical movement before saving.");
         if (characters.CurrentCharacter?.Id != session.CharacterId)
             throw new InvalidOperationException("Current character does not match the session.");
+        RejectIncompleteSplitSave();
         if (storage.SplitSaveGameExists())
         {
             var previous = await storage.LoadSessionSaveAsync(token);
@@ -32,6 +33,7 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
 
     public async Task<GameSession> LoadAsync(CancellationToken token)
     {
+        RejectIncompleteSplitSave();
         GameSession session;
         if (storage.SplitSaveGameExists())
         {
@@ -56,6 +58,12 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
             saves.RestoreGameTime(doc);
         }
         return session;
+    }
+
+    private void RejectIncompleteSplitSave()
+    {
+        if (storage.HasIncompleteSplitSave())
+            throw new InvalidDataException("Incomplete split save preserved. Recover the missing save file before continuing.");
     }
 
     private async Task ReloadCharacter(GameSession session, CancellationToken token)

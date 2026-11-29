@@ -313,6 +313,10 @@ public sealed class DesktopStorageClient
     public bool SplitSaveGameExists() =>
         File.Exists(SessionSaveFilePath) && File.Exists(WorldSaveFilePath);
 
+    /// <summary>Detects an interrupted split save without treating it as a new game.</summary>
+    public bool HasIncompleteSplitSave() =>
+        File.Exists(SessionSaveFilePath) != File.Exists(WorldSaveFilePath);
+
     public async Task<SessionSaveDocument?> LoadSessionSaveAsync(CancellationToken cancellationToken = default)
     {
         await _sessionSaveGate.WaitAsync(cancellationToken).ConfigureAwait(false);

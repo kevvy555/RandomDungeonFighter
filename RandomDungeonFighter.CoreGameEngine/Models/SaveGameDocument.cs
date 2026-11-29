@@ -66,7 +66,7 @@ public sealed class SphereShapeDto
 }
 
 /// <summary>
-/// Player position: segment address + local offset.
+/// Optional movement metadata for the canonical player coordinate.
 /// </summary>
 public sealed class PhysicalMovementSaveDto
 {

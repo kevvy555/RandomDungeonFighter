@@ -27,6 +27,22 @@ public sealed class DesktopStorageClientTest
         Assert.That(File.Exists(Path.Combine(_directory, "settings.json")), Is.True);
     }
 
+    [TestCase("savegame-session.json")]
+    [TestCase("savegame-world.json")]
+    public void IncompleteSplitSaveIsDistinguishedFromMissingAndCompleteSave(string firstFile)
+    {
+        var storage = new DesktopStorageClient(_directory, failOnReadError: true);
+        Assert.That(storage.HasIncompleteSplitSave(), Is.False);
+        Assert.That(storage.SplitSaveGameExists(), Is.False);
+        File.WriteAllText(Path.Combine(_directory, firstFile), "{}");
+        Assert.That(storage.HasIncompleteSplitSave(), Is.True);
+        Assert.That(storage.SplitSaveGameExists(), Is.False);
+        var secondFile = firstFile == "savegame-session.json" ? "savegame-world.json" : "savegame-session.json";
+        File.WriteAllText(Path.Combine(_directory, secondFile), "{}");
+        Assert.That(storage.HasIncompleteSplitSave(), Is.False);
+        Assert.That(storage.SplitSaveGameExists(), Is.True);
+    }
+
     [Test]
     public async Task StrictLoadDoesNotReplaceCorruptCharacterDocument()
     {
