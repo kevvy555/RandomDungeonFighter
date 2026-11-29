@@ -15,6 +15,8 @@
   <Project Path="RandomDungeonFighter.DAL/RandomDungeonFighter.DAL.csproj" />
   <Project Path="RandomDungeonFighter.GraphicsEngine.Tests/RandomDungeonFighter.GraphicsEngine.Tests.csproj" />
   <Project Path="RandomDungeonFighter.GraphicsEngine/RandomDungeonFighter.GraphicsEngine.csproj" Id="08dbe74b-d367-4c8d-8c7d-c87fa918355c" />
+  <Project Path="RandomDungeonFighter.CombatTestTool/RandomDungeonFighter.CombatTestTool.csproj" />
+  <Project Path="RandomDungeonFighter.CombatTestTool.Tests/RandomDungeonFighter.CombatTestTool.Tests.csproj" />
   <Project Path="RandomDungeonFighter.Specification/RandomDungeonFighter.Specification.csproj" Id="c88cf871-ed40-4c60-ac5b-f4d699cb29ea" />
   <Project Path="VeinSimulator/VeinSimulator.csproj" Id="a5f2c7d8-3b1e-4f6a-9c2d-8e0f1b3d5a7c">
     <Build Solution="Debug|*" Project="false" />

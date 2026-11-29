@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="RandomDungeonFighter.CombatTestTool.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="RDF Combat Test Tool">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <NavigationView x:Name="NavView" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed" SelectionChanged="NavView_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Scenario" Tag="Scenario" Icon="Setting" />
+                <NavigationViewItem Content="Run" Tag="Run" Icon="Play" />
+                <NavigationViewItem Content="Results" Tag="Results" Icon="ViewAll" />
+                <NavigationViewItem Content="Reports" Tag="Reports" Icon="Document" />
+            </NavigationView.MenuItems>
+            <Frame x:Name="ContentFrame" />
+        </NavigationView>
+    </Grid>
+</Window>

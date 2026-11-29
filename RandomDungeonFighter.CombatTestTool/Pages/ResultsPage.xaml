@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="RandomDungeonFighter.CombatTestTool.Pages.ResultsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="16">
+        <TabView>
+            <TabViewItem Header="Overview">
+                <ScrollViewer>
+                    <TextBlock x:Name="OverviewText" TextWrapping="WrapWholeWords" />
+                </ScrollViewer>
+            </TabViewItem>
+            <TabViewItem Header="Rounds">
+                <ListView x:Name="RoundsList" />
+            </TabViewItem>
+            <TabViewItem Header="Wounds">
+                <ListView x:Name="WoundsList" />
+            </TabViewItem>
+            <TabViewItem Header="Weapons">
+                <ListView x:Name="WeaponsList" />
+            </TabViewItem>
+            <TabViewItem Header="Armour">
+                <ListView x:Name="ArmourList" />
+            </TabViewItem>
+            <TabViewItem Header="Raw JSON">
+                <TextBox x:Name="RawJsonBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" />
+            </TabViewItem>
+        </TabView>
+    </Grid>
+</Page>

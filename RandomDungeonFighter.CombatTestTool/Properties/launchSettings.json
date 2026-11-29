@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "RandomDungeonFighter.CombatTestTool (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "RandomDungeonFighter.CombatTestTool (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

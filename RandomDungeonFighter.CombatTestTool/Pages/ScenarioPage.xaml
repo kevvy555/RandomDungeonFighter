@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="RandomDungeonFighter.CombatTestTool.Pages.ScenarioPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <Grid Padding="24" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Spacing="8">
+                <TextBlock Text="Player" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBox x:Name="PlayerNameBox" Header="Display name" />
+                <ComboBox x:Name="PlayerSpeciesBox" Header="Species" HorizontalAlignment="Stretch" />
+                <NumberBox x:Name="PlayerStrengthBox" Header="Strength" Value="10" Minimum="1" Maximum="100" />
+                <NumberBox x:Name="PlayerDexterityBox" Header="Dexterity" Value="10" Minimum="1" Maximum="100" />
+                <NumberBox x:Name="PlayerIntelligenceBox" Header="Intelligence" Value="10" Minimum="1" Maximum="100" />
+                <ComboBox x:Name="PlayerWeaponArchetypeBox" Header="Weapon archetype" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="PlayerWeaponMaterialBox" Header="Weapon material" HorizontalAlignment="Stretch" />
+                <TextBlock x:Name="PlayerSummaryText" TextWrapping="WrapWholeWords" Opacity="0.8" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="8">
+                <TextBlock Text="Monster" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <ComboBox x:Name="MonsterSpeciesBox" Header="Species" HorizontalAlignment="Stretch" />
+                <NumberBox x:Name="MonsterStrengthBox" Header="Strength" Value="12" Minimum="1" Maximum="100" />
+                <NumberBox x:Name="MonsterDexterityBox" Header="Dexterity" Value="10" Minimum="1" Maximum="100" />
+                <ComboBox x:Name="MonsterWeaponArchetypeBox" Header="Weapon archetype" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="MonsterWeaponMaterialBox" Header="Weapon material" HorizontalAlignment="Stretch" />
+                <TextBlock x:Name="MonsterSummaryText" TextWrapping="WrapWholeWords" Opacity="0.8" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Spacing="8">
+                <TextBlock Text="Simulation" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBox x:Name="ScenarioNameBox" Header="Scenario name" Text="Default Duel" />
+                <TextBox x:Name="ScenarioNotesBox" Header="Notes" AcceptsReturn="True" Height="60" />
+                <NumberBox x:Name="SeedBox" Header="Seed" Value="42" />
+                <NumberBox x:Name="MaxRoundsBox" Header="Max rounds" Value="20" Minimum="1" Maximum="1000" />
+                <ComboBox x:Name="AttackModeBox" Header="Attack mode" HorizontalAlignment="Stretch" />
+                <ComboBox x:Name="StopConditionBox" Header="Stop condition" HorizontalAlignment="Stretch" />
+                <NumberBox x:Name="InterActionDelayBox" Header="Inter-action delay (sec)" Value="0" Minimum="0" Maximum="60" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="SavePresetButton" Content="Save preset" Click="SavePresetButton_Click" />
+                    <Button x:Name="LoadPresetButton" Content="Load preset" Click="LoadPresetButton_Click" />
+                </StackPanel>
+                <Button x:Name="BeginButton" Content="Begin simulation" Style="{StaticResource AccentButtonStyle}" Click="BeginButton_Click" />
+                <TextBlock x:Name="StatusText" TextWrapping="WrapWholeWords" Foreground="Green" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>
