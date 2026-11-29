@@ -195,33 +195,12 @@ public sealed partial class DungeonGameScene
         if (!IsArenaMode || _arenaOverlayVisible)
             return;
 
-        // Check if player died
-        var character = _characterService.GetCurrentCharacter();
-        if (character is not null && (character.IsDead || character.Health <= 0f))
+        var outcome = ArenaFightOutcome.Evaluate(_characterService.GetCurrentCharacter(),
+            _monsterService is null ? null : _arenaMonsters);
+        if (outcome is not null)
         {
-            _arenaOutcome = "DEFEAT";
+            _arenaOutcome = outcome;
             ShowArenaOverlay();
-            return;
-        }
-
-        // Check if all monsters are dead
-        if (_monsterService is not null && _arenaMonsters is not null)
-        {
-            bool allDead = true;
-            foreach (var monster in _arenaMonsters)
-            {
-                if (monster.State != MonsterState.Dead && !monster.IsDead)
-                {
-                    allDead = false;
-                    break;
-                }
-            }
-
-            if (allDead)
-            {
-                _arenaOutcome = "VICTORY";
-                ShowArenaOverlay();
-            }
         }
     }
 

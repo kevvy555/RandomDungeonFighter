@@ -148,7 +148,7 @@ public sealed partial class DungeonGameScene : BaseScene
     private DeathTimerService? _deathTimerService;
     private CorpseDecayService? _corpseDec;
     private ScrapCleanupService? _scrapCleanupService;
-    private long _lastScrapCleanupGameDay = -1;
+    private readonly DungeonFrameMaintenance _frameMaintenance = new();
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
 
@@ -742,31 +742,9 @@ public sealed partial class DungeonGameScene : BaseScene
             UpdateMonsters(Time.DeltaTime);
         }
 
-        // Tick death timers on all living monsters (vital organ failure countdowns)
-        if (_deathTimerService is not null && _monsterService is not null && _gameTimeService is not null)
-        {
-            var deltaGameSec = _gameTimeService.DeltaGameTime;
-            foreach (var m in _monsterService.Monsters)
-            {
-                if (m.DeathState is not null && !m.DeathState.IsDead)
-                    _deathTimerService.Tick(m, deltaGameSec);
-            }
-        }
-
-        // Advance corpse decay stages on dead creatures
-        _corpseDec?.Update(_monsterService?.DeadMonsters ?? (IEnumerable<CreatureEntity>)Array.Empty<CreatureEntity>());
-
-        // Run scrap cleanup once per game-day
-        if (_scrapCleanupService is not null && _gameTimeService is not null
-            && _sessionController.CurrentDigState is { } scrapDigState)
-        {
-            var currentGameDay = (long)(_gameTimeService.TotalGameSeconds / 86400.0);
-            if (currentGameDay > _lastScrapCleanupGameDay)
-            {
-                _lastScrapCleanupGameDay = currentGameDay;
-                _scrapCleanupService.Cleanup(scrapDigState.PlacedObjects);
-            }
-        }
+        _frameMaintenance.CompleteFrame(_gameTimeService, _deathTimerService, _corpseDec,
+            _scrapCleanupService, _monsterService?.Monsters, _monsterService?.DeadMonsters,
+            _sessionController.CurrentDigState);
 
         UpdateHudLabels();
         UpdateFloatingTexts();
@@ -1001,12 +979,8 @@ public sealed partial class DungeonGameScene : BaseScene
 
     private void ProcessStaminaRegen()
     {
-        var regenCharacter = _characterService.GetCurrentCharacter();
-        if (regenCharacter is null || (_miningHandler?.DigCooldown ?? 0f) > 0f) return;
-
-        var regen = Math.Max(0.0, regenCharacter.StaminaRegenPerSecond) * Time.DeltaTime;
-        regenCharacter.StaminaCurrent = Math.Min(regenCharacter.StaminaMax, regenCharacter.StaminaCurrent + regen);
-        regenCharacter.RegenerateLifeforceFromEssence(Time.DeltaTime);
+        _frameMaintenance.RegenerateAfterSwing(_characterService.GetCurrentCharacter(),
+            _miningHandler?.DigCooldown ?? 0f, Time.DeltaTime);
     }
 
     internal void RenderDungeon(SpriteBatch sb)
