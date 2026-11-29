@@ -165,6 +165,21 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
             flow.GoToMainMenu).Root);
+        Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
+    }
+
+    private Control CreateDungeonGenerationScreen(GameFlowState state)
+    {
+        var characterId = state.CharacterId ?? throw new InvalidOperationException("No character selected for generation.");
+        var generation = new GenerationController();
+        return new DungeonGenerationScreen(generation, async seed =>
+        {
+            if (!await Services.Session.ReloadCharacterAsync(characterId, _lifetime.Token))
+                throw new InvalidOperationException("Selected character was not found.");
+            if (Services.Characters.CurrentCharacter?.IsDead != false)
+                throw new InvalidOperationException("Selected character cannot enter the dungeon.");
+            await Task.Run(() => Services.Session.StartCelestialSession(generation, characterId, seed), _lifetime.Token);
+        }, Services.App.Flow.GoToDungeon, Services.App.Flow.BackFromDungeonGeneration).Root;
     }
 
     private void QueueFlowChange(GameFlowState state) => _pendingFlow.Enqueue(state);
@@ -187,7 +202,7 @@ public partial class GameRoot : Node
                 _mountedScreen = state.Screen;
             }
             else
-                ShowStatus($"Screen {state.Screen} is not migrated yet.");
+                ShowUnavailableScreen(state.Screen);
         }
         catch (Exception error)
         {
@@ -242,6 +257,16 @@ public partial class GameRoot : Node
         _physicalPresentation = null;
         _scenes?.ShowWorld(null);
         _services?.Session.Suspend();
+    }
+
+    private void ShowUnavailableScreen(GameFlowScreen screen)
+    {
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var card = GameControls.Card(center);
+        card.AddChild(GameControls.Text($"Screen {screen} is not migrated yet."));
+        card.AddChild(GameControls.ActionButton("Back to main menu", Services.App.Flow.GoToMainMenu));
+        _scenes?.ShowScreen(center);
     }
 
     private void ShowStatus(string message)
