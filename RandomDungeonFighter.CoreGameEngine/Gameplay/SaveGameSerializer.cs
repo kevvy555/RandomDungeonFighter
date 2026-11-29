@@ -631,6 +631,8 @@ public static class SaveGameSerializer
                     ComponentId = bp.ComponentId.Value,
                     MaterialId = bp.MaterialId.Value,
                     PartType = (int)bp.PartType,
+                    SideIndex = bp.HasKnownSideIndex ? bp.SideIndex : null,
+                    Tissues = bp.Tissues.Select(tissue => (int)tissue).ToList(),
                     WoundSeverity = (int)bp.CurrentWound,
                     ScratchCount = bp.ScratchCount,
                     CutCount = bp.CutCount,
@@ -776,6 +778,9 @@ public static class SaveGameSerializer
                 {
                     // Wound counts (new model). If wound counts are all zero but legacy
                     // WoundSeverity is set, the CurrentWound setter handles migration.
+                    SideIndex = bpDto.SideIndex ?? 0,
+                    HasKnownSideIndex = bpDto.SideIndex.HasValue,
+                    Tissues = bpDto.Tissues?.Select(t => (BodyPartTissue)t).ToArray() ?? new[] { BodyPartTissue.Skin, BodyPartTissue.Flesh },
                     ScratchCount = bpDto.ScratchCount,
                     CutCount = bpDto.CutCount,
                     DeepWoundCount = bpDto.DeepWoundCount,
