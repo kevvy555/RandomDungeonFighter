@@ -24,3 +24,12 @@ Approved 2026-11-29: D04 unified physical 3D world instead of separate planar vi
 - S48/S56: POC visual language retained but static SVG and sample injuries replaced with an interactive native schematic and actual components. Organs grouped by recorded container; ambiguous legacy side metadata is not guessed. New additive fields retain actual sides and tissue composition; per-tissue injury is not represented by Core and is labelled as not tracked. Old numeric side fallback preserved for legacy consumers. Visual parity requires manual review.
 - S43: fullscreen uses monitor resolution; selected resolution applies to windowed mode; optional width/height/VSync persisted without changing legacy defaults. Music/effects buses configured; actual playback and legacy unbound controls remain open. No new difficulty rules.
 - S46: no destructive inventory deletion or fake drop/pickup. Existing equipment command now refuses unowned IDs and unusable severed hands; repeat holding the same item is idempotent. These are constraint enforcement fixes consistent with canonical inventory ownership and anatomy, subject to regression validation.
+
+## Creature rendering implementation decisions (2026-11-29)
+
+- Primitive geometry rather than imported models, per D06. Material tint and wound/decay colors are presentation-only.
+- Preserve relative anatomical dimensions but fit the visual rig to the current collision envelope; anatomy-driven collision remains outstanding. Planted-foot alignment offsets the visual rig only; exact multi-foot IK and secondary hand contact remain unvalidated.
+- Use the original walk clip at physical movement speed for running, preserving the legacy shared timing rather than inventing a separate authored run cycle.
+- Unknown legacy side information uses a visual fallback only; the domain record is not rewritten.
+- Underground view remains first person, without a full player body or finished weapon viewmodel. Monster visuals are restricted to the active body and existing physical positions.
+- Shared swing playback is derived from authoritative monster swing phase and never independently applies gameplay damage. Other physical action routes and detached-limb/corpse cleanup remain incomplete.

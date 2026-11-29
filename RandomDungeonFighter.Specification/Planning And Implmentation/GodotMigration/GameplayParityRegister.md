@@ -33,3 +33,15 @@ For each row record old source, target, story, implementation SHA, authored test
 - S23-S25/S38: PhysicalEntranceConnector (cf004f8), PhysicalDoorPanel/Renderer (e18c2af), VoxelRaycast/PhysicalExcavation (68a14b0). Door geometry, entry tunnel and mining HP authored with regression cases; real mouse/weapon/yield/furniture/door interaction and traversal remain open.
 - S27-S29: TerrainMotionSolver contact refinement, GroundGravity, session PhysicalPathfinder (631c9ba, 39cd0b6, 6de4616). Live door and excavation link revalidation; jump support and landing authored. Monster/corpse collision and AI use remain open.
 - S30/S56: PhysicalMonsterCoordinates and additive position/depth encoding (1140183), mapping tests authored. Live population, decisions, attacks, save/load integration pending. All runtime evidence deferred.
+
+## Creature presentation parity checkpoint (2026-11-29)
+
+| Story | Implementation checkpoint | Remaining |
+|---|---|---|
+| S31 / #32 | Actual anatomical primitives, joint tree, stable IDs, all seeded species | Native visual verification |
+| S32 / #33 | Existing constraints and pose mapping, actual held/worn component attachments and grip rules | Visual contact and runtime verification |
+| S33 / #34 | Idle/walk/run, facing, jump and support-derived pose correction | Native gait/contact verification |
+| S34 / #35 | Assembled equipment visuals, authoritative monster swing sampling | Physical attack commands/timing, first-person weapon, kick/block/mining |
+| S35 / #36 | Wound tint, severed/missing parts, physical dead-creature presentation | Detached parts and corpse lifecycle/cleanup |
+
+S30 live monster spawning/conversion/AI is not complete. Only existing entities with physical positions are rendered. No tests run under D10.

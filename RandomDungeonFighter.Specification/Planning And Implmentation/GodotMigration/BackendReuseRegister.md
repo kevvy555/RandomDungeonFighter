@@ -32,3 +32,13 @@ Audit additional API/ServiceLayer/Desktop/Automation projects and test placehold
 - Adapt AStarPathfinder's bounded-search and stair exclusion concepts in PhysicalPathfinder (631c9ba, 39cd0b6), with real volume and motion queries. Monster decisions remain legacy until S30.
 - Preserve mining damage/yield volume convention in physical voxel hit command (68a14b0); existing weapon stress and MiningYieldService wiring pending. GroundGravity and TerrainMotionSolver extend actual canonical movement (6de4616), no Godot simulation authority.
 - Existing generator retains allocation/entrance annotations (cf004f8). PhysicalMonsterCoordinates adapts existing level metadata and additive save mapping (1140183), no destructive saved-world migration.
+
+## Creature/animation reuse checkpoint (2026-11-29)
+
+- Shared AnatomicalHierarchy extracted from the existing legacy hierarchy; legacy facade forwards to Core.
+- Existing five clip factories and portable animation context extracted to Core/Animation/Clips; compatibility wrappers preserve existing caller names, constants and authored timing/events.
+- Godot rig reuses canonical body-part components, existing joint constraints, AnimationResolver, GripCalculator, physical movement/support facts, wound/severance and death state.
+- Real ItemInstance part transforms/material/durability reused by reusable 3D item primitive geometry. Graphics owns only visual placement, scale and tint.
+- PhysicalPlayerView supplies the active body ID rather than inferring identity from nearest presentation geometry.
+
+No duplicated combat simulation or animation-triggered damage. No new save format. Native compile/runtime validation deferred.
