@@ -6,6 +6,7 @@ using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.Godot.Game.Input;
 using RandomDungeonFighter.Godot.UI.Navigation;
 using RandomDungeonFighter.Godot.UI.Controls;
+using RandomDungeonFighter.Godot.UI.Screens;
 using RandomDungeonFighter.Godot.UI.World;
 using RandomDungeonFighter.Godot.Game.Application;
 
@@ -83,6 +84,7 @@ public partial class GameRoot : Node
             if (startup.IsCompletedSuccessfully)
             {
                 _initialized = true;
+                RegisterMenuRoutes();
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 OnFlowChanged(Services.App.Flow.State);
             }
@@ -153,6 +155,16 @@ public partial class GameRoot : Node
         {
             ReportFailure("Unable to save settings. Close again to retry.", error);
         }
+    }
+
+    private void RegisterMenuRoutes()
+    {
+        var flow = Services.App.Flow;
+        Routes.Register(GameFlowScreen.MainMenu, _ => MainMenuScreen.Create(flow,
+            Services.Characters.CurrentCharacter?.Name, null, () => _Notification(NotificationWMCloseRequest)));
+        Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
+            Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
+            flow.GoToMainMenu).Root);
     }
 
     private void QueueFlowChange(GameFlowState state) => _pendingFlow.Enqueue(state);

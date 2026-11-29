@@ -19,6 +19,8 @@ public sealed class GameServices : IDisposable
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Items = new ItemStorageService(items ?? throw new ArgumentNullException(nameof(items)));
         Characters = new CharacterService(characters ?? throw new ArgumentNullException(nameof(characters)), Items);
+        if (catalog is not null)
+            CharacterSelection = new CharacterSelectionController(characters, Characters, catalog.Definitions, catalog.Species);
         App = new GameAppController(Characters, Settings);
         Multiplayer = new MultiplayerManager();
         Session = new SessionBinding(Characters, Multiplayer, new InjuryEffectService(), catalog?.InjuryDefinitions);
@@ -32,6 +34,7 @@ public sealed class GameServices : IDisposable
     public IGameSettingsStore Settings { get; }
     public ItemStorageService Items { get; }
     public CharacterService Characters { get; }
+    public CharacterSelectionController? CharacterSelection { get; }
     public GameAppController App { get; }
     public MultiplayerManager Multiplayer { get; }
     public SessionBinding Session { get; }
