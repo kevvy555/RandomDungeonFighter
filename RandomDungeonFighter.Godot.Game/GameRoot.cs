@@ -19,6 +19,9 @@ public partial class GameRoot : Node
     private SceneHost? _scenes;
     private Task? _startup;
     private Task? _shutdown;
+    private Task<GameSession>? _resume;
+    private DungeonHud? _hud;
+    private PhysicalSaveBinding? _saveBinding;
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
@@ -84,6 +87,8 @@ public partial class GameRoot : Node
             if (startup.IsCompletedSuccessfully)
             {
                 _initialized = true;
+                if (Services.Storage is { } storage && Services.SaveGame is { } saves)
+                    _saveBinding = new PhysicalSaveBinding(storage, saves, Services.Session, Services.Characters);
                 RegisterMenuRoutes();
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 OnFlowChanged(Services.App.Flow.State);
@@ -92,11 +97,14 @@ public partial class GameRoot : Node
                 ReportFailure("Startup failed", error.GetBaseException());
         }
 
+        PollResume();
         while (_pendingFlow.TryDequeue(out var nextState))
             OnFlowChanged(nextState);
 
-        var textFocus = GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit;
-        DungeonInput.BeginFrame(textFocus || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
+        var focus = GetViewport().GuiGetFocusOwner();
+        var textFocus = focus is LineEdit or TextEdit;
+        var dungeonUiFocus = focus is not null;
+        DungeonInput.BeginFrame(dungeonUiFocus || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
@@ -106,6 +114,16 @@ public partial class GameRoot : Node
             {
                 if (_mountedScreen == GameFlowScreen.Dungeon && _services.Session.Controller is { } controller)
                 {
+                    if (DungeonInput.WasPressed(InputAction.OpenMenu))
+                    {
+                        Services.App.Flow.GoToSaveGame();
+                        return;
+                    }
+                    if (DungeonInput.WasPressed(InputAction.OpenCrafting))
+                    {
+                        Services.App.Flow.GoToCraftingHub();
+                        return;
+                    }
                     var vertical=(DungeonInput.IsPressed(InputAction.MoveZUp)?1:0)-
                         (DungeonInput.IsPressed(InputAction.MoveZDown)?1:0);
                     var seconds=(float)Math.Clamp(delta,0,.1);
@@ -115,6 +133,9 @@ public partial class GameRoot : Node
                 physical.Refresh();
                 _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
+                _hud?.Refresh(Services.Characters.CurrentCharacter, physical.Player);
+                if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
+                    Services.App.Flow.GoToGameOver();
             }
             catch (Exception error)
             {
@@ -161,11 +182,58 @@ public partial class GameRoot : Node
     {
         var flow = Services.App.Flow;
         Routes.Register(GameFlowScreen.MainMenu, _ => MainMenuScreen.Create(flow,
-            Services.Characters.CurrentCharacter?.Name, null, () => _Notification(NotificationWMCloseRequest)));
+            Services.Characters.CurrentCharacter?.Name, _saveBinding?.HasSave == true ? BeginResume : null,
+            () => _Notification(NotificationWMCloseRequest)));
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
             flow.GoToMainMenu).Root);
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
+        Routes.Register(GameFlowScreen.Dungeon, _ =>
+        {
+            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub);
+            return _hud.Root;
+        });
+        Routes.Register(GameFlowScreen.SaveGame, _ => new SaveGameScreen(
+            () => (_saveBinding ?? throw new InvalidOperationException("Save storage unavailable.")).SaveAsync(_lifetime.Token),
+            flow.BackFromSaveGame, flow.GoToMainMenu).Root);
+        Routes.Register(GameFlowScreen.GameOver, _ =>
+        {
+            var center = new CenterContainer();
+            center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var card = GameControls.Card(center);
+            card.AddChild(GameControls.Text("YOU DIED", 36, GameTheme.Red));
+            card.AddChild(GameControls.Text("Your journey has ended."));
+            card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
+            return center;
+        });
+    }
+
+    private void BeginResume()
+    {
+        if (_resume is not null || _saveBinding is null) return;
+        _resume = _saveBinding.LoadAsync(_lifetime.Token);
+        ShowStatus("Loading saved world...");
+    }
+
+    private void PollResume()
+    {
+        if (_resume is not { IsCompleted: true } task) return;
+        _resume = null;
+        if (task.IsCompletedSuccessfully)
+        {
+            GameSessionStore.Current = task.Result;
+            Services.App.Flow.ResumeDungeon(task.Result.CharacterId);
+            return;
+        }
+        var error = task.Exception?.GetBaseException();
+        GD.PushError(error?.ToString() ?? "Resume cancelled.");
+        ShowRecoverableStatus(error?.Message ?? "Resume cancelled.");
+    }
+
+    public override void _UnhandledInput(InputEvent inputEvent)
+    {
+        if (_mountedScreen == GameFlowScreen.Dungeon && inputEvent is InputEventMouseButton { Pressed: true })
+            GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
     }
 
     private Control CreateDungeonGenerationScreen(GameFlowState state)
@@ -196,18 +264,20 @@ public partial class GameRoot : Node
                 MountPhysicalWorld();
 
             _mountedScreen = null;
+            _hud = null;
             if (Routes.TryCreate(state, out var screen))
             {
                 _scenes?.ShowScreen(screen);
                 _mountedScreen = state.Screen;
             }
             else
-                ShowUnavailableScreen(state.Screen);
+                ShowUnavailableScreen(state);
         }
         catch (Exception error)
         {
             UnmountPhysicalWorld();
-            ReportFailure("Unable to open screen", error);
+            GD.PushError(error.ToString());
+            ShowRecoverableStatus("Unable to open screen: " + error.Message);
         }
     }
 
@@ -259,13 +329,19 @@ public partial class GameRoot : Node
         _services?.Session.Suspend();
     }
 
-    private void ShowUnavailableScreen(GameFlowScreen screen)
+    private void ShowUnavailableScreen(GameFlowState state)
+    {
+        ShowRecoverableStatus($"Screen {state.Screen} is not migrated yet.",
+            state.Screen == GameFlowScreen.CraftingHub ? Services.App.Flow.BackFromCrafting : null);
+    }
+
+    private void ShowRecoverableStatus(string message, Action? back = null)
     {
         var center = new CenterContainer();
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var card = GameControls.Card(center);
-        card.AddChild(GameControls.Text($"Screen {screen} is not migrated yet."));
-        card.AddChild(GameControls.ActionButton("Back to main menu", Services.App.Flow.GoToMainMenu));
+        card.AddChild(GameControls.Text(message));
+        card.AddChild(GameControls.ActionButton("Back", back ?? Services.App.Flow.GoToMainMenu));
         _scenes?.ShowScreen(center);
     }
 

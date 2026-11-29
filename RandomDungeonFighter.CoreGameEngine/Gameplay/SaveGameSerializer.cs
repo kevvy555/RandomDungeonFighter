@@ -193,10 +193,22 @@ public static class SaveGameSerializer
         // Activate the player's segment
         var playerSegment = new SegmentAddress(doc.PlayerPosition.SegX, doc.PlayerPosition.SegY, doc.PlayerPosition.SegZ);
         spatial.ActivateSegment(playerSegment);
-        spatial.PreloadNeighbours(playerSegment);
-
         var segment = spatial.GetOrCreateSegment(playerSegment);
-        var content = (SegmentContent)segment.Content!;
+        if (segment.Content is not SegmentContent && physical?.Context == PhysicalMovementContext.Space)
+        {
+            // A continuous flight may leave every registered region. Retain the
+            // canonical saved position; use a known body solely for legacy backing fields.
+            var body = spatial.FindAllSphereRegions().FirstOrDefault();
+            if (body.Sphere is null)
+                throw new InvalidOperationException("No celestial body for session backing content.");
+            var anchor = SpatialCoordinateMath.FromSegmentUnits(body.Sphere.CenterX,
+                body.Sphere.CenterY, body.Sphere.CenterZ, config.SegmentSizeTiles).Segment;
+            spatial.ActivateSegment(anchor);
+            segment = spatial.GetOrCreateSegment(anchor);
+        }
+        spatial.PreloadNeighbours(segment.Address);
+        var content = segment.Content as SegmentContent
+            ?? throw new InvalidOperationException("Saved session has no backing segment content.");
 
         // Restore player position
         content.World.Player.Position = savedPosition;
