@@ -6,6 +6,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// </summary>
 public sealed class ControllerSnapshot
 {
+    /// <summary>Optional continuous 3D state; absent in legacy snapshots.</summary>
+    public PhysicalMovementSnapshot? Physical { get; init; }
+
     // Mode flags
     public bool SurfaceMode { get; init; }
     public bool SurfaceModeChecked { get; init; }

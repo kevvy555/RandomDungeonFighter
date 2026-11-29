@@ -30,6 +30,9 @@ public readonly record struct MineVoxelResult(
 public sealed class GameSessionController
 {
     private readonly MultiplayerManager _multiplayer;
+    private PhysicalPlayerMotion? _physicalMotion;
+    private PhysicalMovementSnapshot? _restoredPhysical;
+    private float _physicalJumpHeight;
     private readonly CharacterService? _characterService;
     private InjuryEffectService? _injuryEffectService;
     private IInjuryEffectDefinitionService? _injuryDefService;
@@ -152,7 +155,7 @@ public sealed class GameSessionController
     private InputState _jumpSurfaceInput; // locked input state for surface-mode jumps
 
     /// <summary>True when the player is walking on a sphere surface (rolling-ball mode).</summary>
-    public bool IsSurfaceMode => _surfaceMode;
+    public bool IsSurfaceMode => _physicalMotion is { } motion ? motion.Context == PhysicalMovementContext.Surface : _surfaceMode;
 
     /// <summary>Polar angle on the sphere (0 = north pole, ? = south pole).</summary>
     public double SphereTheta => _sphereTheta;
@@ -173,10 +176,10 @@ public sealed class GameSessionController
     public double SurfaceAltitude => _surfaceAltitude;
 
     /// <summary>True when the player is in free-flight space mode (between celestial bodies).</summary>
-    public bool IsSpaceMode => _spaceMode;
+    public bool IsSpaceMode => _physicalMotion is { } motion ? motion.Context == PhysicalMovementContext.Space : _spaceMode;
 
     /// <summary>True when the player is underground inside a sphere (cross-section mining view).</summary>
-    public bool IsUndergroundMode => _undergroundMode;
+    public bool IsUndergroundMode => _physicalMotion is { } motion ? motion.Context == PhysicalMovementContext.Underground : _undergroundMode;
 
     /// <summary>
     /// True when the player is underground and standing on a dungeon entrance tile
@@ -220,6 +223,8 @@ public sealed class GameSessionController
     {
         get
         {
+            if (_physicalMotion is { } motion)
+                return motion.BodyId is { } id ? Session.GetDigState(id) : null;
             if (Spatial is null) return null;
             var regions = Spatial.ResolveRegions(World.Player.Position.Segment);
             foreach (var r in regions)
@@ -272,6 +277,7 @@ public sealed class GameSessionController
     {
         Session.LastControllerSnapshot = new ControllerSnapshot
         {
+            Physical = _physicalMotion?.Capture(FacingAngle) ?? _restoredPhysical,
             SurfaceMode = _surfaceMode,
             SurfaceModeChecked = _surfaceModeChecked,
             UndergroundMode = _undergroundMode,
@@ -313,6 +319,7 @@ public sealed class GameSessionController
     /// </summary>
     public void RestoreSnapshot(ControllerSnapshot snapshot)
     {
+        _restoredPhysical = snapshot.Physical;
         _surfaceMode = snapshot.SurfaceMode;
         _surfaceModeChecked = snapshot.SurfaceModeChecked;
         _undergroundMode = snapshot.UndergroundMode;
@@ -345,20 +352,118 @@ public sealed class GameSessionController
         _spaceVZ = snapshot.SpaceVZ;
         World.Player.X = snapshot.PlayerX;
         World.Player.Y = snapshot.PlayerY;
+        if (_restoredPhysical is { } physical)
+        {
+            World.Player.Position = physical.Position;
+            FacingAngle = physical.FacingAngle;
+        }
     }
 
     /// <summary>Initializes the existing surface spawn without advancing simulation time.</summary>
     public void EnsureMovementContext()
     {
-        if (_surfaceModeChecked || Spatial is null)
+        if (_physicalMotion is not null || _restoredPhysical is not null || _surfaceModeChecked || Spatial is null)
             return;
         _surfaceModeChecked = true;
         if (!_spaceMode && !_undergroundMode && !_surfaceMode && FindSphereShape() is not null)
             InitializeSurfaceMode();
     }
 
+    /// <summary>Switch only the Godot session to the continuous physical owner.</summary>
+    public void EnablePhysicalMovement(WorldVolumeQueries queries)
+    {
+        if (_physicalMotion is not null) return;
+        var spatial=Spatial??throw new InvalidOperationException("Physical movement requires a universal grid.");
+        EnsureMovementContext();
+        _physicalMotion=new PhysicalPlayerMotion(World.Player,spatial,queries,GetPhysicalPlayerView(),_restoredPhysical);
+        _restoredPhysical=null;
+    }
+
+    /// <summary>Advances physical movement; retains the canonical speed, injury and stamina policy.</summary>
+    public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
+    {
+        if (!IsPlaying) return;
+        if (!float.IsFinite(seconds)||seconds<0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
+        var motion=_physicalMotion??throw new InvalidOperationException("Physical movement is not enabled.");
+        UpdateFacing(input,seconds);
+        if (verticalDirection!=0)
+            motion.AdjustVertical(verticalDirection*SpeedTilesPerSecond*seconds);
+        if (motion.Context==PhysicalMovementContext.Space)
+        {
+            EffectiveSpeedTilesPerSecond=0;
+            IsRunning=false;
+            IsJumping=false;
+            JumpProgress=0;
+            _physicalJumpHeight=0;
+            motion.StepFlight(input,seconds,SpeedTilesPerSecond);
+            _multiplayer.UpdateLocalPlayer(motion.Position);
+            return;
+        }
+
+        var isMoving=input.Up||input.Down||input.StrafeLeft||input.StrafeRight;
+        IsRunning=input.Run&&isMoving&&!IsExhausted&&!IsJumping;
+        if (!IsJumping&&input.Jump&&isMoving&&!IsExhausted)
+        {
+            var strength=GetPlayerStrength();
+            var distance=JumpBaseDistance+Math.Max(0,(float)(strength-10)*JumpStrengthScale);
+            _jumpDuration=distance/Math.Max(.001f,SpeedTilesPerSecond*JumpSpeedMultiplier);
+            _jumpTimer=0;
+            _jumpSurfaceInput=input;
+            _physicalJumpHeight=0;
+            JumpProgress=0;
+            IsJumping=true;
+        }
+
+        if(IsJumping)
+            AdvancePhysicalJump(motion,seconds);
+        else
+        {
+            var multiplier=IsExhausted?ExhaustedSpeedMultiplier:IsRunning?RunSpeedMultiplier:1f;
+            var speed=SpeedTilesPerSecond*multiplier*GetPlayerBloodSpeedMultiplier()*GetPlayerInjurySpeedMultiplier()*StrideSpeedMultiplier;
+            var before=motion.Position;
+            motion.MoveGround(input,FacingAngle,speed*seconds);
+            var actual=SpatialCoordinateMath.RelativeTo(motion.Position,before,Session.Config.SegmentSizeTiles);
+            EffectiveSpeedTilesPerSecond=seconds>0?(float)(Math.Sqrt(actual.X*actual.X+actual.Y*actual.Y+actual.Z*actual.Z)/seconds):0;
+            if(isMoving) DrainStaminaForMovement(seconds,IsRunning?RunSpeedMultiplier:1f);
+            else RegenStamina(seconds);
+            if(verticalDirection==0)motion.SettleUnderground(seconds);
+        }
+
+        CurrentDigState?.Doors.UpdateSwingAnimations(seconds);
+        _multiplayer.UpdateLocalPlayer(motion.Position);
+    }
+
+    private void AdvancePhysicalJump(PhysicalPlayerMotion motion,float seconds)
+    {
+        var elapsed=Math.Min(seconds,Math.Max(0,_jumpDuration-_jumpTimer));
+        _jumpTimer+=elapsed;
+        JumpProgress=Math.Clamp(_jumpTimer/_jumpDuration,0,1);
+        // The previous implementation used a visual leap with locked horizontal travel.
+        // A half-tile physical arc is now limited by the actual voxel ceiling.
+        var height=.5f*MathF.Sin(MathF.PI*JumpProgress);
+        motion.MoveJumpHeight(height-_physicalJumpHeight);
+        _physicalJumpHeight=height;
+        var speed=SpeedTilesPerSecond*JumpSpeedMultiplier;
+        motion.MoveGround(_jumpSurfaceInput,FacingAngle,speed*elapsed);
+        EffectiveSpeedTilesPerSecond=speed;
+        DrainStaminaForMovement(elapsed,JumpSpeedMultiplier);
+        if(JumpProgress>=1)
+        {
+            IsJumping=false;
+            JumpProgress=0;
+            _physicalJumpHeight=0;
+        }
+    }
+
     public void Update(InputState input, float deltaSeconds)
     {
+        if (_physicalMotion is not null)
+        {
+            UpdatePhysical(input,0,deltaSeconds);
+            return;
+        }
+
         if (!IsPlaying)
             return;
 
@@ -876,6 +981,12 @@ public sealed class GameSessionController
     /// </summary>
     public bool TryStairsZLevel(int delta)
     {
+        if (_physicalMotion is { } motion)
+        {
+            var before=motion.Position;
+            motion.AdjustVertical(delta);
+            return before!=motion.Position;
+        }
         if (!_undergroundMode)
             return TryChangeZLevel(delta);
 
@@ -1128,6 +1239,7 @@ public sealed class GameSessionController
     /// </summary>
     public SphereRegionShape? FindSphereShape()
     {
+        if (_physicalMotion is { } motion) return motion.CurrentSphere;
         if (Spatial is null)
             return null;
 
@@ -1157,6 +1269,12 @@ public sealed class GameSessionController
     /// </summary>
     public (double X, double Y, double Z) GetPlayerAbsolutePosition()
     {
+        if (_physicalMotion is { } motion)
+        {
+            var p = motion.Position;
+            var size = Session.Config.SegmentSizeTiles;
+            return (p.Segment.SegX+(double)p.Local.X/size,p.Segment.SegY+(double)p.Local.Y/size,p.Segment.SegZ+(double)p.Local.Z/size);
+        }
         if (_spaceMode)
             return (_spaceX, _spaceY, _spaceZ);
 
@@ -1188,6 +1306,8 @@ public sealed class GameSessionController
     /// </summary>
     public PhysicalPlayerView GetPhysicalPlayerView()
     {
+        if (_physicalMotion is { } motion) return motion.View(FacingAngle);
+        if (_restoredPhysical is { } saved) return new(saved.Position,saved.Context,saved.FacingAngle,(saved.VelocityX,saved.VelocityY,saved.VelocityZ));
         var size = Session.Config.SegmentSizeTiles;
         var context = _spaceMode ? PhysicalMovementContext.Space :
             _surfaceMode ? PhysicalMovementContext.Surface :
@@ -1327,6 +1447,7 @@ public sealed class GameSessionController
     /// </summary>
     public void AdjustAltitude(double deltaTiles)
     {
+        if (_physicalMotion is { } motion) { motion.AdjustVertical(deltaTiles); return; }
         if (!_surfaceMode) return;
         _surfaceAltitude = Math.Max(0, _surfaceAltitude + deltaTiles);
         if (_surfaceAltitude >= SpaceTransitionAltitude)
@@ -2617,6 +2738,7 @@ public sealed class GameSessionController
     /// </summary>
     public void AdjustSpaceZ(double deltaTiles)
     {
+        if (_physicalMotion is { } motion) { motion.AdjustVertical(deltaTiles); return; }
         if (!_spaceMode) return;
         _spaceVZ += deltaTiles * SpaceSpeedMultiplier / Session.Config.SegmentSizeTiles;
     }

@@ -16,11 +16,11 @@ public sealed class PhysicalWorldBinding : IDisposable
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         var spatial = controller.Spatial ?? throw new InvalidOperationException("Session has no universal spatial grid.");
-        controller.EnsureMovementContext();
-        Origin = new RenderOriginController(Player.Position, spatial.SegmentSizeTiles);
         Stream = new SpatialVolumeStream(spatial, controller.Session.GetDigState);
         try
         {
+            controller.EnablePhysicalMovement(Stream.Queries);
+            Origin = new RenderOriginController(Player.Position, spatial.SegmentSizeTiles);
             Refresh();
         }
         catch

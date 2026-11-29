@@ -30,7 +30,7 @@ public sealed class WorldCameraPoseTest
         var mapper = new RenderCoordinateMapper(position,8);
         var player = new PhysicalPlayerView(position,PhysicalMovementContext.Underground,0,(0,0,0));
         var pose = WorldCameraPose.Resolve(player,mapper,null);
-        Assert.That(pose.Position,Is.EqualTo(new Vector3(0,.5f,0)));
-        Assert.That(pose.Target,Is.EqualTo(new Vector3(0,.5f,1)));
+        Assert.That(pose.Position,Is.EqualTo(Vector3.Zero));
+        Assert.That(pose.Target,Is.EqualTo(new Vector3(0,0,1)));
     }
 }

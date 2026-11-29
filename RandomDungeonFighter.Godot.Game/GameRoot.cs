@@ -98,6 +98,12 @@ public partial class GameRoot : Node
         {
             try
             {
+                if (_mountedScreen == GameFlowScreen.Dungeon && _services.Session.Controller is { } controller)
+                {
+                    var vertical=(DungeonInput.IsPressed(InputAction.MoveZUp)?1:0)-
+                        (DungeonInput.IsPressed(InputAction.MoveZDown)?1:0);
+                    controller.UpdatePhysical(DungeonInput.ReadMovement(),vertical,(float)Math.Clamp(delta,0,.1));
+                }
                 physical.Refresh();
                 _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper);
             }
@@ -184,7 +190,11 @@ public partial class GameRoot : Node
 
     private void UnmountPhysicalWorld()
     {
-        if (_physicalPresentation is null) return;
+        if (_physicalPresentation is null)
+        {
+            _services?.Session.Suspend();
+            return;
+        }
         _physicalPresentation.Dispose();
         _physicalPresentation = null;
         _scenes?.ShowWorld(null);

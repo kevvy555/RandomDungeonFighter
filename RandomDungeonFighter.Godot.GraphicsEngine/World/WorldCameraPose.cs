@@ -26,9 +26,8 @@ public readonly record struct WorldCameraPose(Vector3 Position, Vector3 Target, 
         }
         if (player.Context == PhysicalMovementContext.Underground)
         {
-            // Legacy generated levels are currently one voxel high. Camera stays in the
-            // occupied cell until physical character-height and ceiling rules are migrated.
-            var eye = point + up*.5f*scale;
+            // Physical position is the occupied cell center, not the old slice plane.
+            var eye = point;
             return new(eye,eye+forward,up);
         }
         return new(point - forward*5*scale + up*2*scale, point+forward*12*scale, up);
