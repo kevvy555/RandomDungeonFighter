@@ -65,7 +65,7 @@ public sealed class PhysicalPlayerMotion
     public Guid? BodyId {get;private set;}
     public SphereRegionShape? CurrentSphere => _bodies.FirstOrDefault(b=>b.Region.Id==BodyId).Sphere;
     public (double X,double Y,double Z) Velocity=>_velocity;
-    public PhysicalPlayerView View(float facing)=>new(Position,Context,facing,_velocity);
+    public PhysicalPlayerView View(float facing)=>new(Position,Context,facing,_velocity,BodyId);
     public PhysicalMovementSnapshot Capture(float facing)=>new(Position,Context,BodyId,
         _velocity.X,_velocity.Y,_velocity.Z,facing,_grace);
 

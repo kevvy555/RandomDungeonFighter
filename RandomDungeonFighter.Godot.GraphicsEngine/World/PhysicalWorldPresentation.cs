@@ -68,7 +68,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
         CreatureMotionFrame frame = default)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
-        var nearest = _bodies.Bodies.OrderBy(b=>Math.Abs(b.SurfaceDistance(player.Position,mapper.SegmentSize))).FirstOrDefault();
+        var nearest = (player.BodyId is { } bodyId ? _bodies.Bodies.FirstOrDefault(b => b.Id == bodyId) : null)
+            ?? _bodies.Bodies.OrderBy(b=>Math.Abs(b.SurfaceDistance(player.Position,mapper.SegmentSize))).FirstOrDefault();
         _bodies.UpdateOrigin(mapper);
         var local = _bodies.Bodies.Any(b=>b.SurfaceDistance(player.Position,mapper.SegmentSize)<16);
         if (local)

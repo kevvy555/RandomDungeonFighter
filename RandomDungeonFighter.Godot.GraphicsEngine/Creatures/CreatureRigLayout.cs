@@ -46,15 +46,21 @@ public sealed class CreatureRigLayout
         foreach (var type in groups.Keys.OrderBy(Depth))
         {
             var group = groups[type];
-            var hasUniqueSides = group.All(p => p.HasKnownSideIndex && p.SideIndex >= 0 && p.SideIndex < group.Length) &&
+            var hasUniqueSides = group.All(p => p.HasKnownSideIndex && p.SideIndex >= 0 && p.SideIndex < Math.Max(64, group.Length)) &&
                 group.Select(p => p.SideIndex).Distinct().Count() == group.Length;
+            var parents = group.Select((part, index) => ResolveParent(part, index, group.Length, external, result)).ToArray();
             for (var index = 0; index < group.Length; index++)
             {
                 var part = group[index];
-                var parent = ResolveParent(part, index, group.Length, external, result);
+                var parent = parents[index];
                 var size = new Vector3(Dimension(part.Width), Dimension(part.Height), Dimension(part.Depth));
+                var siblings = Enumerable.Range(0, group.Length).Where(i => ReferenceEquals(parents[i], parent)).ToArray();
+                var siblingIndex = Array.IndexOf(siblings, index);
+                var localIndex = hasUniqueSides ? part.SideIndex : siblingIndex;
+                var slotCount = hasUniqueSides ? Math.Max(group.Length, group.Max(p => p.SideIndex) + 1) : siblings.Length;
                 var pivot = parent is null ? new Vector3(index * size.X, 0, 0)
-                    : Attachment(part.PartType, hasUniqueSides ? part.SideIndex : index, group.Length, parent, size);
+                    : Attachment(part.PartType, localIndex, slotCount, parent, size,
+                        siblingIndex, siblings.Length);
                 var mesh = MeshOffset(type, size);
                 // A unique recorded side is authoritative. Repeated/legacy indices receive
                 // a visual ordinal without rewriting the domain or inventing anatomical identity.
@@ -82,7 +88,14 @@ public sealed class CreatureRigLayout
         if (AnatomicalHierarchy.GetParentType(part.PartType) is not { } type) return null;
         var parents = built.Where(p => p.Part.PartType == type).ToArray();
         if (parents.Length == 0) return null;
-        if (parents.Length == 1) return parents[0];
+        // A known missing counterpart must not attach to the opposite limb.
+        if (part.PartType is BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.LowerLeg or BodyPartType.Foot &&
+            part.HasKnownSideIndex && parents.All(p => p.Part.HasKnownSideIndex))
+        {
+            var exact = parents.Where(p => p.Part.SideIndex == part.SideIndex).Take(2).ToArray();
+            return exact.Length == 1 ? exact[0] : null;
+        }
+        if (type == BodyPartType.Head && parents.Length == 1) return parents[0];
         if (type == BodyPartType.Head)
         {
             // SpeciesBodyGenerator emits each head immediately followed by its sub-parts.
@@ -96,10 +109,13 @@ public sealed class CreatureRigLayout
             // Existing flat definitions group digits by side parity. Distribute
             // each side across the matching hands/feet without sharing an ID.
             var side = part.HasKnownSideIndex ? part.SideIndex % 2 : index % 2;
-            var sameSide = parents.Where(p => p.PoseIndex % 2 == side).ToArray();
+            var sameSide = parents.Where(p => p.PoseIndex % 2 == side).OrderBy(p => p.PoseIndex).ToArray();
             if (sameSide.Length > 0)
                 return sameSide[Math.Min(sameSide.Length - 1, (index / 2) * sameSide.Length / Math.Max(1, (count + 1) / 2))];
+            if (part.HasKnownSideIndex && parents.All(p => p.Part.HasKnownSideIndex))
+                return null;
         }
+        if (parents.Length == 1) return parents[0];
         var matches = parents.Where(p => part.HasKnownSideIndex && p.Part.HasKnownSideIndex &&
             p.Part.SideIndex == part.SideIndex).ToArray();
         return matches.Length == 1 ? matches[0] : parents[Math.Min(parents.Length - 1, index * parents.Length / count)];
@@ -115,7 +131,8 @@ public sealed class CreatureRigLayout
         _ => Vector3.Zero
     };
 
-    private static Vector3 Attachment(BodyPartType type, int index, int count, RigPart parent, Vector3 size)
+    private static Vector3 Attachment(BodyPartType type, int index, int count, RigPart parent, Vector3 size,
+        int siblingIndex, int siblingCount)
     {
         var p = parent.Size;
         var sign = index % 2 == 0 ? 1f : -1f; // anatomical left viewed from behind
@@ -129,8 +146,8 @@ public sealed class CreatureRigLayout
             BodyPartType.UpperLeg => new Vector3(sign * p.X * .28f, -p.Y / 2, spread * Math.Max(p.Z, size.Z)),
             BodyPartType.LowerArm or BodyPartType.Hand or BodyPartType.LowerLeg or BodyPartType.Foot =>
                 parent.MeshCenter + new Vector3(0, -p.Y / 2, 0),
-            BodyPartType.Finger => parent.MeshCenter + new Vector3(DigitOffset(index, count, p.X, size.X), -p.Y / 2, 0),
-            BodyPartType.Toe => parent.MeshCenter + new Vector3(DigitOffset(index, count, p.X, size.X), 0, p.Z / 2),
+            BodyPartType.Finger => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), -p.Y / 2, 0),
+            BodyPartType.Toe => parent.MeshCenter + new Vector3(DigitOffset(siblingIndex, siblingCount, p.X), 0, p.Z / 2),
             BodyPartType.Eye => parent.MeshCenter + new Vector3(sign * p.X * .23f, p.Y * .1f, p.Z / 2),
             BodyPartType.Ear => parent.MeshCenter + new Vector3(sign * (p.X + size.X) / 2, 0, 0),
             BodyPartType.Nose or BodyPartType.Mandible => parent.MeshCenter + new Vector3(0, -p.Y * .15f, (p.Z + size.Z) / 2),
@@ -141,12 +158,8 @@ public sealed class CreatureRigLayout
         };
     }
 
-    private static float DigitOffset(int index, int count, float parentWidth, float digitWidth)
-    {
-        var capacity = Math.Clamp((int)MathF.Round(parentWidth / digitWidth), 1, Math.Max(1, count / 2));
-        var local = (index / 2) % capacity;
-        return (local - (capacity - 1) / 2f) * parentWidth / capacity;
-    }
+    private static float DigitOffset(int index, int count, float parentWidth)
+        => (index - (count - 1) / 2f) * parentWidth / Math.Max(1, count);
 
     private static float Dimension(double value) => double.IsFinite(value) && value > 0
         ? (float)Math.Clamp(value, .001, 100) : .001f;

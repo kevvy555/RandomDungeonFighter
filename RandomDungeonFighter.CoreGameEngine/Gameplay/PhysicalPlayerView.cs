@@ -13,4 +13,4 @@ public enum PhysicalMovementContext
 
 /// <summary>Read-only transition adapter until the continuous 3D movement controller is implemented.</summary>
 public readonly record struct PhysicalPlayerView(SpatialCoordinate Position, PhysicalMovementContext Context,
-    float FacingAngle, (double X, double Y, double Z) SpaceVelocityTilesPerSecond);
+    float FacingAngle, (double X, double Y, double Z) SpaceVelocityTilesPerSecond, Guid? BodyId = null);

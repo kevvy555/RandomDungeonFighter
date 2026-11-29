@@ -45,6 +45,41 @@ public sealed class CreatureRigLayoutTest
     }
 
     [Test]
+    public void DigitsAttachWithoutOverlappingLocalPivots()
+    {
+        var store = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(store);
+        foreach (var species in store.AllSpecies)
+        {
+            var parts = new SpeciesBodyGenerator().Generate(species, 42);
+            var layout = CreatureRigLayout.Build(parts);
+            foreach (var digits in layout.Parts.Where(p => p.Part.PartType is BodyPartType.Finger or BodyPartType.Toe)
+                         .GroupBy(p => p.ParentId))
+            {
+                Assert.That(digits.Key, Is.Not.Null);
+                Assert.That(digits.Select(p => p.Pivot).Distinct().Count(), Is.EqualTo(digits.Count()));
+            }
+        }
+    }
+
+    [Test]
+    public void MissingLeftArmDoesNotReassignForearmOrRenumberRightArm()
+    {
+        var store = new SpeciesDefinitionStore();
+        InitialSpeciesData.SeedAll(store);
+        var species = store.AllSpecies.First(s => s.BodyPartSlots.Any(p => p.PartType == BodyPartType.UpperArm && p.MinCount == 2));
+        var parts = new SpeciesBodyGenerator().Generate(species, 42);
+        parts.RemoveAll(p => p.PartType == BodyPartType.UpperArm && p.SideIndex == 0);
+        var layout = CreatureRigLayout.Build(parts);
+        var right = layout.Parts.Single(p => p.Part.PartType == BodyPartType.UpperArm);
+        var leftForearm = layout.Parts.Single(p => p.Part.PartType == BodyPartType.LowerArm && p.Part.SideIndex == 0);
+        var rightForearm = layout.Parts.Single(p => p.Part.PartType == BodyPartType.LowerArm && p.Part.SideIndex == 1);
+        Assert.That(right.PoseIndex, Is.EqualTo(1));
+        Assert.That(leftForearm.ParentId, Is.Null);
+        Assert.That(rightForearm.ParentId, Is.EqualTo(right.Part.ComponentId));
+    }
+
+    [Test]
     public void MissingAnatomyDoesNotGenerateFakeBodyParts()
     {
         var layout = CreatureRigLayout.Build(Array.Empty<BodyPartComponent>());

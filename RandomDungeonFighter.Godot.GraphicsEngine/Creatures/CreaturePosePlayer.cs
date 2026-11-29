@@ -24,7 +24,8 @@ public sealed class CreaturePosePlayer
         _parts = layout.Parts;
         // Include severed slots in the clip indexing. Losing a left limb must
         // not renumber the remaining right limb or reset other pairs' gait.
-        int Count(BodyPartType type) => _parts.Count(p => p.Part.PartType == type);
+        int Count(BodyPartType type) => _parts.Where(p => p.Part.PartType == type)
+            .Select(p => p.PoseIndex + 1).DefaultIfEmpty(0).Max();
         var context = new PortableCreatureAnimationContext
         {
             ArmCount = Count(BodyPartType.UpperArm),
