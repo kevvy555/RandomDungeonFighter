@@ -15,7 +15,8 @@ public sealed class PrimitiveItemMesh
     public void Update(ItemPartComponent part, ItemPrimitiveGeometry geometry, TerrainMaterialPalette palette)
     {
         Node.Position = new Vector3(geometry.Center.X, geometry.Center.Y, geometry.Center.Z);
-        Node.Rotation = new Vector3(0, 0, geometry.RotationRadians);
+        var q=geometry.Orientation;
+        Node.Quaternion=new Quaternion(q.X,q.Y,q.Z,q.W);
         Node.Scale = new Vector3(geometry.Size.X, geometry.Size.Y, geometry.Size.Z);
         var condition = double.IsFinite(part.Durability.Current01)
             ? (float)Math.Clamp(part.Durability.Current01, 0, 1) : 0f;
