@@ -70,7 +70,7 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
         var grip=action is not null?action.Grip:frame.SwingProgress.HasValue?_grips.AssessEquipped(creature,resolveItem):null;
         var pose=creature.IsDead?null:entry.Player.Step(frame,grip);
         entry.Snapshot=PhysicalRigSnapshot.Create(creature,entry.Layout,species.GetDefinition(creature.SpeciesId),
-            pose,entry.Player.GroundContact);
+            pose,entry.Player.GroundContact,frame.KickSide);
         live.Add(creature.Id);
     }
 }
