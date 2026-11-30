@@ -31,7 +31,7 @@ public sealed class DungeonPresetPanel
         Add(layout,"Reload presets",Reload);
         layout.AddChild(_status);
         _list.ItemSelected+=_=>_name.Text=Selected().Name;
-        var timer=new Godot.Timer{Autostart=true,WaitTime=.05};Root.AddChild(timer);timer.Timeout+=Poll;
+        var timer=new global::Godot.Timer{Autostart=true,WaitTime=.05};Root.AddChild(timer);timer.Timeout+=Poll;
         Reload();
     }
     private void Add(VBoxContainer layout,string title,Action action)
