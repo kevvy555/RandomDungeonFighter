@@ -26,6 +26,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private PhysicalMonsterSimulation _monsters=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
     private readonly PhysicalFootstepCadence _playerSteps=new();
+    private float _bleedTrailSeconds;
     private readonly List<PhysicalCombatFeedback> _feedback=new();
     public IReadOnlyList<PhysicalCombatFeedback> DrainFeedback()
     {
@@ -83,7 +84,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _session = null;
         _maintenance = new DungeonFrameMaintenance();
         _monsters=new();combat?.Reset(session.Config.Seed);_interactionMessage=null;
-        _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
+        _playerSteps.Reset();_bleedTrailSeconds=0;_soundCues.Clear();_feedback.Clear();
         if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
         _rewards = new PhysicalRandom(unchecked((ulong)session.Config.Seed));
         if(_lifecycle is not null)
@@ -114,6 +115,29 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         state.InactiveAi=_monsters.CaptureInactive(session).ToList();
         state.ScrapCleanupDays=_maintenance.CaptureCleanupDays(session);
         session.SavedPhysicalRuntime=state;
+    }
+
+    private void DepositBleedingTrails(GameSessionController controller, CelestialBodyState? body,
+        Character? player, PhysicalPlayerView view, float seconds)
+    {
+        if (body is null || view.Context != PhysicalMovementContext.Underground)
+        {
+            _bleedTrailSeconds = 0;
+            return;
+        }
+        _bleedTrailSeconds += seconds;
+        if (_bleedTrailSeconds < .25f) return;
+        _bleedTrailSeconds = 0;
+        var world = new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles, controller.Session.CreateVolume);
+        void Deposit(CreatureEntity actor, SpatialCoordinate position)
+        {
+            if (actor.IsDead || !actor.IsActive || actor.TotalBleedRate <= 0) return;
+            var intensity = Math.Clamp((int)(actor.TotalBleedRate * 40.0), 2, 10);
+            body.BloodMarks.Add(world, position, intensity, actor.Blood.BloodColorPacked);
+        }
+        if (player is not null) Deposit(player, view.Position);
+        foreach (var monster in body.Monsters)
+            if (monster.UsesPhysicalPosition) Deposit(monster, monster.Position);
     }
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
@@ -158,6 +182,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         population?.EnsureCurrentLevel(controller);
         var body = controller.CurrentDigState;
         _lifecycle?.TickBleeding(body,character,seconds);
+        DepositBleedingTrails(controller, body, character, after, seconds);
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
         if(_pendingAttack is { } attack)combat?.RequestPlayerAttack(attack);
         if(_pendingKick is { } side)combat?.RequestPlayerKick(side);
