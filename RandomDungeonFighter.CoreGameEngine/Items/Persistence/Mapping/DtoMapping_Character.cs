@@ -304,7 +304,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         Z = rc.Z,
                         MaterialId = new DefinitionId(rc.MaterialId),
                         Purity = rc.Purity,
-                        Yield = rc.Yield
+                        Yield = rc.Yield,
+                        ProcessingState = rc.ProcessingState
                     };
                     chunk.Width = (float)rc.Width;
                     chunk.Height = (float)rc.Height;
