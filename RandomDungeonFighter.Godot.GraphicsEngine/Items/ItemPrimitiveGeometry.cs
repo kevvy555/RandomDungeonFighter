@@ -9,14 +9,20 @@ namespace RandomDungeonFighter.Godot.GraphicsEngine.Items;
 /// transforms, with X right, Y down, and Z depth. Convert once at the rendering boundary.</summary>
 public readonly record struct ItemPrimitiveGeometry(EntityId PartId, Vector3 Center, Vector3 Size, float RotationRadians)
 {
+    public Quaternion Orientation { get; init; } = Quaternion.Identity;
+
     public static ItemPrimitiveGeometry FromPart(ItemPartComponent part, Transform3D? origin = null)
     {
         var t = part.Transform;
         var o = origin ?? Transform3D.Identity;
+        var q=t.Orientation();
         return new ItemPrimitiveGeometry(part.PartId,
             new Vector3(Finite(t.X - o.X), -Finite(t.Y - o.Y), Finite(t.Z - o.Z)),
             new Vector3(Dimension(part.Width, t.ScaleX), Dimension(part.Height, t.ScaleY), Dimension(part.Depth, t.ScaleZ)),
-            -Finite(t.RotationDeg) * MathF.PI / 180f);
+            -Finite(t.RotationDeg) * MathF.PI / 180f)
+        {
+            Orientation=new Quaternion(-q.X,q.Y,-q.Z,q.W)
+        };
     }
 
     public static IReadOnlyList<ItemPrimitiveGeometry> ForHeldItem(ItemInstance item)
