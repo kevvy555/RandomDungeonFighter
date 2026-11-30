@@ -39,20 +39,35 @@ public sealed class PhysicalStairMotion(WorldVolumeQueries world, TerrainMotionS
             var tread = cell.Offset(0,0,offset,Size);
             if (world.GetTileType(tread) != VoxelTileType.Stairs) continue;
             var forward = tread.Offset(dx*sign,dy*sign,0,Size);
-            if (world.GetKind(forward) != SegmentTileKind.Open) continue;
+            var hasForward=world.GetKind(forward)==SegmentTileKind.Open;
+            // The last downward bridge must settle onto its lower landing even
+            // when that landing has no corridor directly ahead. Require the
+            // actual matching upper tread behind it; this is not free descent.
+            if(!hasForward&&(stepZ>=0||offset!=stepZ||
+                !IsMatchingStair(cell.Offset(-dx,-dy,0,Size),direction,body)))continue;
+            if(!IsMatchingStair(tread,direction,body))continue;
             var deltaZ = SpatialCoordinateMath.RelativeTo(tread.Center,position,Size).Z;
             if (deltaZ*stepZ <= .0001) continue;
             var lift = new Vector3(0,0,(float)deltaZ);
             var aligned = clearance.Sweep(position,lift,radius,false);
             if (!Reached(position,lift,aligned)) continue;
-            var (fx,fy,fz) = SpatialCoordinateMath.RelativeTo(forward.Center,aligned,Size);
-            var path = new Vector3((float)fx,(float)fy,(float)fz);
-            if (!Reached(aligned,path,clearance.Sweep(aligned,path,radius,false))) continue;
+            if(hasForward)
+            {
+                var (fx,fy,fz) = SpatialCoordinateMath.RelativeTo(forward.Center,aligned,Size);
+                var path = new Vector3((float)fx,(float)fy,(float)fz);
+                if (!Reached(aligned,path,clearance.Sweep(aligned,path,radius,false))) continue;
+            }
             // Travel at the normal movement budget, not a whole voxel per frame.
             return clearance.Sweep(position,new Vector3(0,0,
                 (float)Math.CopySign(Math.Min(distance,Math.Abs(deltaZ)),deltaZ)),radius,false);
         }
         return position;
+    }
+
+    private bool IsMatchingStair(VoxelAddress cell,byte direction,CelestialBodyState body)
+    {
+        var (x,y,z)=cell.ToAbsolute(Size);
+        return world.GetTileType(cell)==VoxelTileType.Stairs&&body.GetDirection(x,y,z)==direction;
     }
 
     private bool Reached(SpatialCoordinate start, Vector3 requested, SpatialCoordinate end)
