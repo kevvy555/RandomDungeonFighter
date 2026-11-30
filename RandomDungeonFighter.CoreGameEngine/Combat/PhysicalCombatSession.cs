@@ -162,9 +162,15 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var wasCorpse=hit.Creature.IsCorpseAttackable;
         var damageApplied=false;
         double dealt=0;
+        var wornBefore=hit.Part.WornItems.Select(w=>w.ItemId).Distinct().ToArray();
+        var brokenParts=new List<Pipeline.ArmourBreakEntry>();
         var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
-            built?.WeaponId,built?.ContactPartId,r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+            built?.WeaponId,built?.ContactPartId,r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;
+                brokenParts.AddRange(r.ArmourBreakEntries);
+                if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+        PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,gameSeconds,items,
+            id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
         if(!wasCorpse&&damageApplied)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
             monster is null?hit.Position:null));
