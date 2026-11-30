@@ -29,12 +29,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
 
         public string FilePath { get; }
 
-        public IReadOnlyList<PartAuthoringDefinition> Load()
+        public IReadOnlyList<PartAuthoringDefinition> Load(bool requireValidDocument = false)
         {
             if (!File.Exists(FilePath))
                 return new List<PartAuthoringDefinition>();
 
             var json = File.ReadAllText(FilePath);
+            if (requireValidDocument)
+            {
+                using var document = JsonDocument.Parse(json,new JsonDocumentOptions
+                {
+                    AllowTrailingCommas=true,CommentHandling=JsonCommentHandling.Skip
+                });
+                if(document.RootElement.ValueKind!=JsonValueKind.Object||
+                   !document.RootElement.TryGetProperty("Parts",out var parts)||
+                   parts.ValueKind!=JsonValueKind.Array)
+                    throw new InvalidDataException("Part library must contain a Parts array.");
+            }
             var dto = JsonSerializer.Deserialize<PartLibraryDto>(json, Options);
             if (dto?.Parts == null)
                 return new List<PartAuthoringDefinition>();
