@@ -255,6 +255,7 @@
     "S05",
     "S06",
     "S07",
+    "S08",
     "S09",
     "S10",
     "S11",
@@ -305,10 +306,9 @@
     "S57",
     "S58"
   ],
-  "activeStory": "S08",
+  "activeStory": "S12",
   "testsExecuted": 0,
   "inProgressStories": [
-    "S08",
     "S12",
     "S60",
     "S59"
