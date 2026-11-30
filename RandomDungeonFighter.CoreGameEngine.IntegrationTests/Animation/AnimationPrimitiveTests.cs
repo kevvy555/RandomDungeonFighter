@@ -296,15 +296,16 @@ public class JointConstraintTests
     }
 
     [Test]
-    public void HumanoidDefaults_ElbowCannotHyperextend()
+    public void HumanoidDefaults_ElbowLocksIndependentPlanarRotation()
     {
         var elbow = JointConstraint.HumanoidDefaults[BodyPartType.LowerArm];
 
-        // Elbow min is slightly negative (slight hyperextension)
-        Assert.That(elbow.MinRotationRadians, Is.LessThan(0f));
-        Assert.That(elbow.MinRotationRadians, Is.GreaterThan(-0.5f));
-        // Max allows significant flexion
-        Assert.That(elbow.MaxRotationRadians, Is.GreaterThan(2f));
+        // The existing arm-chain projection drives elbow flexion; independent planar rotation is locked.
+        Assert.That(elbow.JointType, Is.EqualTo(JointType.Hinge));
+        Assert.That(elbow.MinRotationRadians, Is.Zero);
+        Assert.That(elbow.MaxRotationRadians, Is.Zero);
+        Assert.That(elbow.Clamp(-1f), Is.Zero);
+        Assert.That(elbow.Clamp(2.5f), Is.Zero);
     }
 
     [Test]
