@@ -406,7 +406,7 @@ public sealed class GameSessionController
         if (_physicalMotion is not { BodyId: { } bodyId, CurrentSphere: { } sphere } motion ||
             CurrentDigState is not { } body || _physicalExcavation is null)
             return default;
-        return _physicalExcavation.Hit(bodyId,body,sphere,target,damage,resistance);
+        return _physicalExcavation.Hit(body,sphere,target,damage,resistance);
     }
 
     public void UpdatePhysical(InputState input,int verticalDirection,float seconds)
