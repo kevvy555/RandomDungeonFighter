@@ -54,7 +54,8 @@ public StructuralStressService(
             var notes = new List<string>();
 
             // Select active contact part (deterministic given roll+state)
-            var contact = _impact.SelectActiveContactPart(item, defs, request.ContactSelectionRoll);
+            var contact = request.ForcedContactPartId is { } forced&&item.Parts.ContainsKey(forced)
+                ?forced:_impact.SelectActiveContactPart(item, defs, request.ContactSelectionRoll);
 
             // Compute derived stats for damage potential baseline
             var wielder = new MinimalCreatureStats(request.AttackerCharacterId)
@@ -183,7 +184,7 @@ public StructuralStressService(
                 DetachedRootParts: detachedRoots,
                 Notes: notes);
 
-            return new StressApplyResult(item, res, events);
+            return new StressApplyResult(item, res, events,decision.LifeforceDrained);
         }
 
         private double ComputeJointTolerance(ItemInstance item, ConnectionInstance joint, IDefinitionStore defs)
