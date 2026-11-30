@@ -5,7 +5,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
 public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
-    float? JumpProgress = null, float? SwingProgress = null);
+    float? JumpProgress = null, float? SwingProgress = null, int? KickSide=null,float? KickProgress=null);
+
+public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip);
 
 /// <summary>Shared playback of canonical clips. Clip events are not gameplay commands.</summary>
 public sealed class CreaturePosePlayer
@@ -14,6 +16,7 @@ public sealed class CreaturePosePlayer
     private readonly AnimationClip _idle, _walk;
     private readonly PortableCreatureAnimationContext _context;
     private AnimationClip? _swing;
+    private readonly Dictionary<int,AnimationClip> _kicks=new();
     private string? _swingSignature;
     private readonly IReadOnlyList<RigPart> _parts;
     private AnimationLayer? _base;
@@ -62,6 +65,8 @@ public sealed class CreaturePosePlayer
         var pose = _resolver.ResolveFinalPose();
         if (frame.JumpProgress is { } progress && float.IsFinite(progress))
             ApplyJump(pose, Math.Clamp(progress, 0, 1));
+        if(frame.KickSide is { } side&&frame.KickProgress is { } kick&&float.IsFinite(kick))
+            ApplyKick(pose,side,Math.Clamp(kick,0,1));
         GroundContact = ResolveGroundContact(pose, frame.Grounded && !frame.JumpProgress.HasValue);
         if (frame.SwingProgress is { } swing && float.IsFinite(swing) && grip is not null)
             ApplySwing(pose, grip, Math.Clamp(swing, 0, 1));
@@ -89,6 +94,20 @@ public sealed class CreaturePosePlayer
         foreach (var (key, value) in action.AllPoses)
             pose.SetPartPose(key.PartType, key.SideIndex, value.RotationRadians, value.OffsetX, value.OffsetY,
                 value.PitchRadians, value.YawRadians, value.RollRadians);
+    }
+
+    private void ApplyKick(AnimationPose pose,int side,float progress)
+    {
+        if(side<0||side>=_context.LegCount)return;
+        if(!_kicks.TryGetValue(side,out var clip))
+            _kicks[side]=clip=new LegKickClipFactory().Create(_context,side);
+        foreach(var (key,value) in clip.SamplePose(progress*clip.DurationSeconds).AllPoses)
+        {
+            pose.TryGetPartPose(key.PartType,key.SideIndex,out var prior);
+            pose.SetPartPose(key.PartType,key.SideIndex,
+                prior.RotationRadians+value.RotationRadians,prior.OffsetX+value.OffsetX,prior.OffsetY+value.OffsetY,
+                prior.PitchRadians+value.PitchRadians,prior.YawRadians+value.YawRadians,prior.RollRadians+value.RollRadians);
+        }
     }
 
     private void ApplyJump(AnimationPose pose, float progress)
