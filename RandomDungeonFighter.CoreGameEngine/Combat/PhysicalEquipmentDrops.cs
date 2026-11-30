@@ -63,12 +63,10 @@ public static class PhysicalEquipmentDrops
         // A broken container component ejects its actual contents rather than deleting their item records.
         if(part.Compartment is { } compartment)
         {
-            var trees=new ContainerService(items);
             var seen=new HashSet<EntityId>{item.ItemId};
             foreach(var id in compartment.Contents)
-                if(items.GetItem(id) is not { } child||!trees.TryGetItemTree(child,out var tree)||
-                    tree.Any(e=>!seen.Add(e.ItemId)||e.OwnerCharacterId is { } owner&&owner!=creature.Id)||
-                    body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id))return;
+                if(!TryGetDropTree(body,creature,id,items,out var tree)||
+                    tree.Any(e=>!seen.Add(e.ItemId)))return;
             foreach(var id in compartment.Contents.ToArray())
                 DropItemTree(body,creature,id,hit.Position,size,items);
             compartment.Contents.Clear();
@@ -109,15 +107,24 @@ public static class PhysicalEquipmentDrops
         items.StoreItem(item);
     }
 
+    public static bool TryGetDropTree(CelestialBodyState body,CreatureEntity creature,EntityId id,
+        ItemStorageService items,out IReadOnlyList<ItemInstance> tree)
+    {
+        tree=Array.Empty<ItemInstance>();
+        if(items.GetItem(id) is not { } item||!new ContainerService(items).TryGetItemTree(item,out var resolved)||
+            resolved.Any(e=>e.OwnerCharacterId is { } owner&&owner!=creature.Id))return false;
+        var ids=resolved.Select(e=>e.ItemId).ToHashSet();
+        if(body.DroppedItems.Any(d=>ids.Contains(d.ItemId))||
+            body.PlacedObjects.Any(o=>ids.Contains(o.LinkedItemId)))return false;
+        tree=resolved;
+        return true;
+    }
+
     /// <summary>Release an intact item tree at a physical position, preserving all nested IDs.</summary>
     public static bool DropItemTree(CelestialBodyState body,CreatureEntity creature,EntityId id,
         SpatialCoordinate position,int size,ItemStorageService items)
     {
-        if(size<=0||!position.IsValid||items.GetItem(id) is not { } item||
-            !new ContainerService(items).TryGetItemTree(item,out var tree))return false;
-        if(tree.Any(e=>e.OwnerCharacterId is { } owner&&owner!=creature.Id))return false;
-        var treeIds=tree.Select(entry=>entry.ItemId).ToHashSet();
-        if(body.DroppedItems.Any(d=>treeIds.Contains(d.ItemId))||body.PlacedObjects.Any(o=>treeIds.Contains(o.LinkedItemId)))return false;
+        if(size<=0||!position.IsValid||!TryGetDropTree(body,creature,id,items,out var tree))return false;
         foreach(var entry in tree)
         {
             creature.RemoveOwnedItem(entry.ItemId);
