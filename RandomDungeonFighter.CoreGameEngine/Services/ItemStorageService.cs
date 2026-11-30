@@ -50,6 +50,19 @@ public sealed class ItemStorageService
         System.Diagnostics.Debug.WriteLine($"ItemStorageService: Loaded {_items.Count} items from store.");
     }
 
+    /// <summary>Replace live workspace only after a full save generation was validated.
+    /// Retain current items owned by unrelated character profiles.</summary>
+    public void RestorePhysicalItems(IEnumerable<ItemInstance> snapshot,IReadOnlySet<EntityId> unrelatedProfiles)
+    {
+        var restored=snapshot.ToDictionary(i=>i.ItemId);
+        foreach(var existing in _items.Values)
+            if(existing.OwnerCharacterId is { } owner&&unrelatedProfiles.Contains(owner))
+                restored[existing.ItemId]=existing;
+        _items.Clear();
+        foreach(var entry in restored)_items.Add(entry.Key,entry.Value);
+        _loaded=true;
+    }
+
     public void StoreItem(ItemInstance item)
     {
         _items[item.ItemId] = item;
