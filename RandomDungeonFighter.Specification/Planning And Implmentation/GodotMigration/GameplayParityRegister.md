@@ -106,3 +106,7 @@ S46 implementation complete pending validation: actual item, material group/chun
 ## Equipment and attack animation completion checkpoint
 
 S34 implementation complete pending validation: shared grip clip event timing and accepted action identity, exactly-once impact crossing, grip/weapon cancellation, held-repeat mining/attack input, legacy visual kick controls, unarmed monster pose, actual hand/worn/item/limb first-person projection and broken/severed geometry update. Baseline has no implemented combat-block mechanic or kick damage. No renderer damage or extra supporting-hand hit. S08/S35/S37/S56 progressed; orphan restored monster timers cleared without impact replay; complete action/RNG restoration remains S56. Ten authored regression cases, none executed. See ImplementationCheckpoints.md (bdfa364..81d03b8).
+
+## Injuries, severance and corpse completion checkpoint
+
+S35 implementation complete pending validation: live stack collision/sight/pathfinding, shared corpse pose layers/facing/support, blood-colour and hit-count visuals, exact-once severance after pickup, held-limb death drop, terminal metadata, body-scoped scrap cleanup and clock-driven decay, split-save typed monster-held anatomy. Ten new regression cases, one existing case extended, zero executed. Remaining broader combat, collision, AI, drop interaction, UI/debug and save consistency in their own stories. See ImplementationCheckpoints.md (13a9f9a..cee9736).
