@@ -6,9 +6,21 @@ namespace RandomDungeonFighter.CoreGameEngine.Spatial;
 /// Subtractive geometry state for a celestial body — tracks which voxels have been
 /// carved out of the default solid sphere. Coordinates are absolute tile positions.
 /// </summary>
+public readonly record struct VoxelDamageState(double Remaining,double Maximum);
+
 public sealed class VoxelGeometryState
 {
     private readonly HashSet<(long X, long Y, long Z)> _dugVoxels = [];
+    private readonly Dictionary<(long X,long Y,long Z),VoxelDamageState> _partialDamage=new();
+    public IReadOnlyDictionary<(long X,long Y,long Z),VoxelDamageState> PartialDamage=>_partialDamage;
+
+    public void SetPartialDamage(long x,long y,long z,VoxelDamageState damage)
+    {
+        if(IsDug(x,y,z)||!double.IsFinite(damage.Remaining)||!double.IsFinite(damage.Maximum)||
+            damage.Remaining<=0||damage.Remaining>=damage.Maximum)
+            throw new ArgumentException("Partial damage must describe a partially mined solid voxel.",nameof(damage));
+        _partialDamage[(x,y,z)]=damage;
+    }
     private readonly HashSet<(long GridPhi, long GridTheta)> _dugSurfaceGrid = [];
     private readonly HashSet<(long GridPhi, long GridTheta)> _surfaceEntryGrid = [];
     private readonly List<(double Theta, double Phi, long AbsX, long AbsY, long AbsZ, int DungeonIndex)> _surfaceEntries = [];
@@ -33,6 +45,7 @@ public sealed class VoxelGeometryState
     /// <summary>Marks the voxel at the given absolute tile coordinates as dug out.</summary>
     public void SetDug(long x, long y, long z)
     {
+        _partialDamage.Remove((x,y,z));
         if (_dugVoxels.Add((x, y, z))) VoxelChanged?.Invoke(x, y, z);
     }
 
