@@ -62,6 +62,8 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
                 ??throw new InvalidDataException("No committed physical save. Earlier save files have been preserved.");
             var restored=await Task.Run(()=>PhysicalSaveMapper.Restore(doc),token);
             var profiles=await characters.GetAllAsync(token);
+            if (!profiles.Any(p => p.Id == restored.Character.Id))
+                throw new InvalidDataException("The saved character profile no longer exists. The world save is preserved but cannot be resumed.");
             if (profiles.Any(p => p.Id == restored.Character.Id && p.IsDead) ||
                 characters.CurrentCharacter is { IsDead: true } current && current.Id == restored.Character.Id)
                 throw new InvalidDataException("This character has died. The earlier world save is preserved but cannot be resumed.");
