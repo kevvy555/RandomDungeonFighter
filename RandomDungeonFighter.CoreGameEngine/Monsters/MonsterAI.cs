@@ -14,36 +14,36 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 public static class MonsterAI
 {
     // ── Timing constants ────────────────────────────────────────────
-    private const float RepathInterval = 0.5f;
-    private const float WaypointReachedSq = 0.15f * 0.15f;
-    private const float WanderInterval = 3f;
+    internal const float RepathInterval = 0.5f;
+    internal const float WaypointReachedSq = 0.15f * 0.15f;
+    internal const float WanderInterval = 3f;
 
     /// <summary>Seconds the monster chases without seeing the player before entering Search (spec 2.16).</summary>
-    private const float ChaseTimeout = 10f;
+    internal const float ChaseTimeout = 10f;
 
     /// <summary>Seconds the monster searches the area after losing the target (spec 2.16).</summary>
-    private const float SearchDuration = 20f;
+    internal const float SearchDuration = 20f;
 
     /// <summary>Stamina drain per second while moving (same rate as player walking).</summary>
-    private const float MovementStaminaDrain = 6f;
+    internal const float MovementStaminaDrain = 6f;
 
     /// <summary>Stamina cost per attack swing.</summary>
-    private const float AttackStaminaCost = 10f;
+    internal const float AttackStaminaCost = 10f;
 
     /// <summary>Stamina ratio (0-1) below which the monster enters CombatRecovery (10% of max).</summary>
-    private const float StaminaLowRatio = 0.10f;
+    internal const float StaminaLowRatio = 0.10f;
 
     /// <summary>Stamina ratio (0-1) needed to re-engage after CombatRecovery (75% of max).</summary>
-    private const float StaminaRecoveryRatio = 0.75f;
+    internal const float StaminaRecoveryRatio = 0.75f;
 
     /// <summary>Distance in tiles the monster tries to retreat during CombatRecovery.</summary>
-    private const float CombatRetreatDistance = 5f;
+    internal const float CombatRetreatDistance = 5f;
 
     /// <summary>Knockback distance in tiles applied to the target when a hit lands.</summary>
     public const float KnockbackDistance = 0.3f;
 
     /// <summary>Turn speed in radians per second for smooth facing interpolation.</summary>
-    private const float TurnSpeedRadiansPerSec = 8f;
+    internal const float TurnSpeedRadiansPerSec = 8f;
 
     /// <summary>
     /// Runs the expensive AI decision loop for one monster: vision, state-machine transitions,
@@ -914,7 +914,7 @@ public static class MonsterAI
         return false;
     }
 
-    private static float NormalizeAngle(float angle)
+    internal static float NormalizeAngle(float angle)
     {
         while (angle > MathF.PI) angle -= MathF.PI * 2;
         while (angle < -MathF.PI) angle += MathF.PI * 2;
@@ -925,7 +925,7 @@ public static class MonsterAI
     /// Smoothly interpolates the current angle toward a target using shortest-arc rotation.
     /// Returns the new angle, clamped so it never overshoots the target.
     /// </summary>
-    private static float LerpAngle(float current, float target, float maxDeltaRadians)
+    internal static float LerpAngle(float current, float target, float maxDeltaRadians)
     {
         var diff = NormalizeAngle(target - current);
         if (MathF.Abs(diff) <= maxDeltaRadians)

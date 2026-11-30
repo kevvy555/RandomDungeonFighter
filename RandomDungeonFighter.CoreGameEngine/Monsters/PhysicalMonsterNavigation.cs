@@ -1,0 +1,93 @@
+using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.Pathfinding;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+
+namespace RandomDungeonFighter.CoreGameEngine.Monsters;
+
+/// <summary>Per-body navigation over actual supported voxels. Legacy monsters do not travel stairs.</summary>
+internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body)
+{
+    private int Size=>world.SegmentSize;
+    internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
+    internal VoxelAddress Cell(SpatialCoordinate p)=>VoxelAddress.FromPosition(p,Size);
+    internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
+    internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to);
+
+    internal VoxelAddress[]? Find(MonsterInstance m,VoxelAddress goal,bool alert)
+    {
+        var terrain=new TerrainMotionSolver(world,(p,r)=>body.Doors.AllDoors.Any(d=>d.IsAlive&&
+            (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)));
+        var path=new PhysicalPathfinder(world,terrain);
+        return path.FindPath(Cell(m.Position),goal,Radius(m),true);
+    }
+
+    internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,float playerRadius,float seconds)
+    {
+        var radius=Radius(m);
+        var door=DoorAt(next);
+        if(door is { IsAlive:true,IsLocked:false } && door.IsBlocking &&
+            m.Behavior is AiBehavior.Chase or AiBehavior.Search)
+            body.Doors.OpenDoor(door.DoorId);
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
+        var nav=new PhysicalPathfinder(world,terrain);
+        if(!nav.TryGetWaypoint(next,radius,out var target))return false;
+        var delta=Difference(target,m.Position);
+        var length=delta.Length();
+        if(length<=.015f)return true;
+        var angle=MathF.Atan2(delta.X,-delta.Y);
+        m.FacingAngle=MonsterAI.LerpAngle(m.FacingAngle,angle,MonsterAI.TurnSpeedRadiansPerSec*seconds);
+        var speed=m.SpeedTilesPerSecond*(float)m.BloodSpeedMultiplier*(m.Tier==SimulationTier.Reduced?.5f:1);
+        var collision=new PhysicalActorCollision(terrain,()=>body);
+        speed*=collision.CorpseSpeed(m.Position,radius);
+        var sweep=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
+            collision.IsBlocked(p,r,m)||Difference(p,player).LengthSquared()<(r+playerRadius)*(r+playerRadius));
+        var before=m.Position;
+        m.Position=sweep.Sweep(before,delta/length*Math.Min(length,speed*seconds),radius,false);
+        var travelled=Difference(m.Position,before).Length();
+        if(travelled>.00001f)
+        {
+            m.StaminaCurrent=Math.Max(0,m.StaminaCurrent-MonsterAI.MovementStaminaDrain*seconds);
+            m.FootstepAccum+=travelled;
+        }
+        else m.FootstepAccum=0;
+        return Difference(target,m.Position).LengthSquared()<.015f*.015f;
+    }
+
+    internal bool TryAttackDoor(MonsterInstance m,SpatialCoordinate target)
+    {
+        if(m.AttackCooldownRemaining>0||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return false;
+        var from=m.Position;
+        var targetDelta=Difference(target,from);
+        foreach(var door in body.Doors.AllDoors.Where(d=>d.IsAlive&&d.IsLocked))
+        {
+            var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
+            var delta=Difference(center,from);
+            if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||
+                !PhysicalSight.IsClear(world,body.Doors,from,center,door))continue;
+            m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
+            door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier);
+            if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
+            m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
+            m.AttackCooldownRemaining=m.AttackCooldownDuration;
+            m.SwingTimer=m.SwingDuration=.25f;
+            return true;
+        }
+        return false;
+    }
+
+    private DoorInstance? DoorAt(VoxelAddress cell)
+    {
+        var (x,y,z)=cell.ToAbsolute(Size);
+        return body.Doors.GetDoorAt(x,y,z);
+    }
+
+    internal VoxelAddress Origin(MonsterInstance m)
+    {
+        var (_,_,z)=Cell(m.Position).ToAbsolute(Size);
+        return VoxelAddress.FromAbsolute((long)Math.Floor(m.OriginRoomCenterX),
+            (long)Math.Floor(m.OriginRoomCenterY),z,Size);
+    }
+
+    internal VoxelAddress Offset(VoxelAddress c,int x,int y)=>c.Offset(x,y,0,Size);
+}

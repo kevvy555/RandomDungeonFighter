@@ -26,8 +26,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 public sealed class MonsterService
 {
     // ── Simulation tier distance thresholds (in tiles) ──────────────
-    private const float FullTierRange = 50f;
-    private const float ReducedTierRange = 80f;
+    internal const float FullTierRange = 50f;
+    internal const float ReducedTierRange = 80f;
 
     private readonly List<MonsterInstance> _monsters = [];
     private readonly List<MonsterInstance> _deadMonsters = [];
@@ -48,7 +48,7 @@ public sealed class MonsterService
     private float _aiAccumulator;
 
     /// <summary>AI decision update interval in seconds (spec 2.19.3: 10 times per second).</summary>
-    private const float AiUpdateInterval = 0.1f;
+    internal const float AiUpdateInterval = 0.1f;
 
     /// <summary>Dropped items from monster deaths (weapons, etc.).</summary>
     private readonly List<DroppedItemEntity> _droppedItems = [];
