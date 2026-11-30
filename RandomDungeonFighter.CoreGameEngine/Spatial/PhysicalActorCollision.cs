@@ -9,8 +9,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     Action<SegmentAddress, SegmentAddress>? segmentChanged = null)
 {
     private int Size => terrain.SegmentSize;
-    private static float Radius(MonsterInstance actor) =>
-        actor.CollisionRadius > 0 ? Math.Min(actor.CollisionRadius, .49f) : .35f;
+    public static float Radius(float value)=>float.IsFinite(value)&&value>0?Math.Min(value,.49f):.35f;
+    private static float Radius(MonsterInstance actor)=>Radius(actor.CollisionRadius);
     private static bool Living(MonsterInstance actor) =>
         actor.UsesPhysicalPosition && actor.IsActive && !actor.IsDead && actor.State == MonsterState.Alive;
     private static bool Corpse(MonsterInstance actor) => PhysicalCorpseStacks.IsPresent(actor);
@@ -49,8 +49,17 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     public SpatialCoordinate MovePlayer(SpatialCoordinate start, Vector3 displacement, float radius, double strength,
         Func<SpatialCoordinate, bool>? stopAfter = null)
     {
+        return Move(start,displacement,radius,strength,stopAfter,null,null,0);
+    }
+
+    public SpatialCoordinate MoveMonster(MonsterInstance actor,Vector3 displacement,SpatialCoordinate player,float playerRadius)
+        =>Move(actor.Position,displacement,Radius(actor),actor.Strength,null,actor,player,playerRadius);
+
+    private SpatialCoordinate Move(SpatialCoordinate start,Vector3 displacement,float radius,double strength,
+        Func<SpatialCoordinate,bool>? stopAfter,MonsterInstance? moving,SpatialCoordinate? fixedPlayer,float playerRadius)
+    {
         var length = displacement.Length();
-        if (!float.IsFinite(length) || length > 2000) throw new ArgumentOutOfRangeException(nameof(displacement));
+        if (!float.IsFinite(length) || length > 2000 || !double.IsFinite(strength)) throw new ArgumentOutOfRangeException(nameof(displacement));
         if (length == 0) return start;
         var steps = (int)Math.Ceiling(length / .2f);
         var delta = displacement / steps;
@@ -61,14 +70,14 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             var step = delta * CorpseSpeed(current, radius);
             var candidate = terrain.Sweep(current, step, radius);
             if (candidate == current) break;
-            if (!TryPush(current, candidate, radius, strength, out var accepted))
+            if (!TryPush(current, candidate, radius, strength, moving,fixedPlayer,playerRadius,out var accepted))
             {
                 // Try each horizontal axis independently rather than passing through a blocked actor.
                 candidate = terrain.Sweep(current, new Vector3(step.X, 0, 0), radius);
-                if (!TryPush(current, candidate, radius, strength, out accepted)) accepted = current;
+                if (!TryPush(current, candidate, radius, strength, moving,fixedPlayer,playerRadius,out accepted)) accepted = current;
                 current = accepted;
                 candidate = terrain.Sweep(current, new Vector3(0, step.Y, 0), radius);
-                if (!TryPush(current, candidate, radius, strength, out accepted)) accepted = current;
+                if (!TryPush(current, candidate, radius, strength, moving,fixedPlayer,playerRadius,out accepted)) accepted = current;
             }
             current = accepted;
             if (current == before || stopAfter?.Invoke(current) == true) break;
@@ -77,15 +86,16 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     }
 
     private bool TryPush(SpatialCoordinate start, SpatialCoordinate candidate, float radius, double strength,
-        out SpatialCoordinate accepted)
+        MonsterInstance? moving,SpatialCoordinate? fixedPlayer,float playerRadius,out SpatialCoordinate accepted)
     {
         accepted = start;
         var state = body();
         if (state is null) { accepted = candidate; return true; }
-        if (candidate == start || IsCorpseStackBlocked(state, candidate, radius)) return false;
+        if (candidate == start || IsCorpseStackBlocked(state, candidate, radius)||FixedPlayerBlocked(candidate,radius)) return false;
+        bool FixedPlayerBlocked(SpatialCoordinate p,float r)=>fixedPlayer is { } fp&&Overlaps(p,r,fp,playerRadius);
         var staged = new Dictionary<MonsterInstance, SpatialCoordinate>();
         var player = candidate;
-        foreach (var actor in state.Monsters.Where(Living).OrderBy(m => m.Id.Value))
+        foreach (var actor in state.Monsters.Where(m=>m!=moving&&Living(m)).OrderBy(m => m.Id.Value))
         {
             var actorRadius = Radius(actor);
             if (!Overlaps(player, radius, actor.Position, actorRadius)) continue;
@@ -103,23 +113,24 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             }
             var normal = Vector2.Normalize(horizontal);
             var overlap = Math.Max(0, required - length) + .0001f;
-            var ratio = Math.Clamp(CollisionService.PushRatio(strength, actor.Strength), 0, 1);
+            var ratio = moving is null?Math.Clamp(CollisionService.PushRatio(Math.Max(0,strength),Math.Max(0,actor.Strength)), 0, 1):.5f;
             var push = new Vector3(normal.X, normal.Y, 0) * overlap;
             var movedActor = terrain.Sweep(actor.Position, -push * ratio, actorRadius, false);
             var movedPlayer = terrain.Sweep(player, push * (1 - ratio), radius, false);
             if (Overlaps(movedPlayer, radius, movedActor, actorRadius) ||
+                FixedPlayerBlocked(movedActor,actorRadius)||FixedPlayerBlocked(movedPlayer,radius)||
                 IsCorpseStackBlocked(state, movedActor, actorRadius) ||
                 IsCorpseStackBlocked(state, movedPlayer, radius)) return false;
             staged[actor] = movedActor;
             player = movedPlayer;
         }
         // Check against all final positions before publishing any push.
-        foreach (var actor in state.Monsters.Where(Living))
+        foreach (var actor in state.Monsters.Where(m=>m!=moving&&Living(m)))
         {
             var position = staged.GetValueOrDefault(actor, actor.Position);
             if (Overlaps(player, radius, position, Radius(actor))) return false;
             if (!staged.ContainsKey(actor)) continue;
-            foreach (var other in state.Monsters.Where(m => m != actor && Living(m)))
+            foreach (var other in state.Monsters.Where(m => m != moving && m != actor && Living(m)))
                 if (Overlaps(position, Radius(actor), staged.GetValueOrDefault(other, other.Position), Radius(other)))
                     return false;
         }
