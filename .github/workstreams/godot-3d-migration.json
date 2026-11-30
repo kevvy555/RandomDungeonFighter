@@ -282,6 +282,7 @@
     "S41",
     "S43",
     "S44",
+    "S46",
     "S47",
     "S48",
     "S49",
@@ -293,7 +294,7 @@
     "S57",
     "S58"
   ],
-  "activeStory": "S35",
+  "activeStory": "S34",
   "testsExecuted": 0,
   "inProgressStories": [
     "S08",
@@ -307,7 +308,6 @@
     "S38",
     "S42",
     "S45",
-    "S46",
     "S50",
     "S56",
     "S60"
