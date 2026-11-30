@@ -116,17 +116,26 @@ public sealed class PhysicalPlayerMotion
         if(Context!=PhysicalMovementContext.Space)throw new InvalidOperationException("Player is not in space.");
         var next=SpaceFlightPhysics.Step(new SpaceFlightState(Position,_velocity),input,seconds,speed,Size,_bodies);
         _velocity=next.Velocity;
+        var reentryFraction=seconds>0?Math.Min(1,_grace/seconds):(_grace>0?1:0);
         _grace=Math.Max(0,_grace-seconds);
-        var closest=FindClosest(next.Position);
-        if(_grace==0 && closest is { } body && SurfaceDistance(next.Position,body.Sphere)<=ReentryDistanceSegments*Size)
+        var arrival=_grace==0?SpaceFlightPhysics.FindFirstApproach(Position,next.Position,Size,_bodies,ReentryDistanceSegments,reentryFraction):null;
+        // Launch grace suppresses automatic descent, not impact with a body.
+        var impact=SpaceFlightPhysics.FindFirstApproach(Position,next.Position,Size,_bodies,Radius/Size,0);
+        if(impact is { } hit&&(arrival is null||hit.Fraction<arrival.Value.Fraction))arrival=hit;
+        if(arrival is { } body)
         {
             // Preserve the actual approach position; only resolve overlap if the step crossed the physical shell.
-            var landing=next.Position;
-            if(!_terrain.CanOccupy(landing,Radius)||SurfaceDistance(landing,body.Sphere)<0)
-                landing=FindClearSurfacePosition(landing,body.Sphere);
-            Commit(landing);
+            var landing=body.Position;
             BodyId=body.Region.Id;
-            Context=PhysicalMovementContext.Surface;
+            if(!_actorClearance.CanOccupy(landing,Radius)||SurfaceDistance(landing,body.Sphere)<0)
+            {
+                if(!TryFindClearSurfacePosition(landing,body.Sphere,out landing))
+                {
+                    BodyId=null;_velocity=(0,0,0);return;
+                }
+            }
+            Commit(landing);
+            Context=KindAt(landing)==SegmentTileKind.Open?PhysicalMovementContext.Underground:PhysicalMovementContext.Surface;
             _velocity=(0,0,0);
             return;
         }
@@ -353,13 +362,13 @@ public sealed class PhysicalPlayerMotion
             var angle=distance/steps/radius;
             var normal=Vector3.Normalize(radial*(float)Math.Cos(angle)+tangent*(float)Math.Sin(angle));
             var candidate=AtRadius(sphere,normal,radius);
-            if(!_terrain.CanOccupy(candidate,Radius))
+            var step=PhysicalSight.Difference(candidate,Position,Size);
+            var reached=_actorClearance.Sweep(Position,step,Radius,false);
+            if(PhysicalSight.Difference(candidate,reached,Size).LengthSquared()>.000001f)
             {
-                if(SurfaceDistance(Position,sphere)>2)break;
-                candidate=FindClearSurfacePosition(candidate,sphere);
+                if(SurfaceDistance(Position,sphere)>2||!TryFollowSurfaceStep(candidate,sphere,out reached))break;
             }
-            if(_actors.IsBlocked(candidate,Radius))break;
-            Commit(candidate);
+            Commit(reached);
             UpdateGroundContext();
             if(Context!=PhysicalMovementContext.Surface)break;
         }
@@ -379,16 +388,41 @@ public sealed class PhysicalPlayerMotion
             Context=PhysicalMovementContext.Surface;
     }
 
+    private bool TryFollowSurfaceStep(SpatialCoordinate desired,SphereRegionShape sphere,out SpatialCoordinate reached)
+    {
+        reached=Position;
+        // Only actual terrain warrants a step-up, never an actor or a door in the way.
+        var rock=new TerrainMotionSolver(_queries);
+        var direct=PhysicalSight.Difference(desired,Position,Size);
+        if(PhysicalSight.Difference(rock.Sweep(Position,direct,Radius,false),desired,Size).LengthSquared()<.000001f)return false;
+        var up=Radial(Position,sphere);
+        for(var i=1;i<=12;i++)
+        {
+            var rise=i*.125f;
+            var lifted=_actorClearance.Sweep(Position,up*rise,Radius,false);
+            if(PhysicalSight.Difference(lifted,Position,Size).Length()<rise-.001f)break;
+            var target=AtRadius(sphere,Radial(desired,sphere),sphere.Radius*Size+SurfaceDistance(Position,sphere)+rise);
+            var across=_actorClearance.Sweep(lifted,PhysicalSight.Difference(target,lifted,Size),Radius,false);
+            if(PhysicalSight.Difference(across,target,Size).LengthSquared()>.000001f)continue;
+            reached=across;return true;
+        }
+        return false;
+    }
+
     private SpatialCoordinate FindClearSurfacePosition(SpatialCoordinate near,SphereRegionShape sphere)
+        =>TryFindClearSurfacePosition(near,sphere,out var position)?position:
+            throw new InvalidOperationException("No clear physical position near the sphere surface.");
+
+    private bool TryFindClearSurfacePosition(SpatialCoordinate near,SphereRegionShape sphere,out SpatialCoordinate position)
     {
         var radial=Radial(near,sphere);
         var start=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(near,sphere));
         for(var i=0;i<=12;i++)
         {
             var candidate=AtRadius(sphere,radial,start+i*.125);
-            if(_terrain.CanOccupy(candidate,Radius))return candidate;
+            if(_actorClearance.CanOccupy(candidate,Radius)){position=candidate;return true;}
         }
-        throw new InvalidOperationException("No clear physical position near the sphere surface.");
+        position=SpatialCoordinate.None;return false;
     }
 
     private SpatialCoordinate AtRadius(SphereRegionShape sphere,Vector3 radial,double radius)
