@@ -30,7 +30,7 @@ public sealed class ItemPartComponent : ComponentObject
     public Transform2D Transform2D
     {
         get => Transform.To2D();
-        set => Transform = Transform3D.From2D(value, Transform.Z, Transform.ScaleZ);
+        set => Transform = Transform with { X=value.X,Y=value.Y,RotationDeg=value.RotationDeg,ScaleX=value.ScaleX,ScaleY=value.ScaleY };
     }
 
     /// <summary>
