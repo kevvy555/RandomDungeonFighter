@@ -19,7 +19,8 @@ internal sealed class PhysicalMonsterBrain
         var angle=MathF.Atan2(delta.X,-delta.Y);
         var hit=m.WasRecentlyHit;
         if(hit){m.WasRecentlyHit=false;m.FacingAngle=angle;}
-        var see=distance<=m.VisionRange*m.VisionRange &&
+        var awareness=(float)Math.Clamp(nav.Injury(m).AwarenessMultiplier,0,1);
+        var see=distance<=m.VisionRange*m.VisionRange*awareness*awareness &&
             Math.Abs(MonsterAI.NormalizeAngle(angle-m.FacingAngle))<=m.VisionArcDegrees*MathF.PI/360 &&
             nav.Visible(m.Position,player);
         if(see||hit)LastKnown=player;
