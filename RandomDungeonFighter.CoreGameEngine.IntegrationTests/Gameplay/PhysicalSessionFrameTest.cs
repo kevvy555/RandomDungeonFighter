@@ -97,6 +97,32 @@ public sealed class PhysicalSessionFrameTest
         Assert.That(next.SavedPhysicalRuntime!.RewardRandomState,Is.EqualTo(99UL));
     }
 
+    [Test]
+    public void FailedRuntimeAttachmentCanBeRetriedWithoutCapturingPartialState()
+    {
+        var character = new Character();
+        var characters = new CharacterService(new EmptyStore(), new ItemStorageService());
+        characters.SetCurrentCharacterLocal(character);
+        var settings = new GameSettings();
+        var frame = new PhysicalSessionFrame(new GameTimeService(settings.GameTimeSettings),
+            settings, characters, new DerivedStatsService(new MaterialAggregationService()), null);
+        var config = new SessionConfig(64, 42, 6, RoomCount: 1, MinRoomCount: 0,
+            MinDungeonLevels: 1, MaxDungeonLevels: 1) { UseConnectedPhysicalStairs = true };
+        var session = GameSession.CreateOnCelestialBody(character.Id, config, 1, 1);
+        var invalid = new PhysicalRuntimeSave { RewardRandomState = 123 };
+        invalid.ScrapCleanupDays.Add(Guid.Empty, -1);
+        session.SavedPhysicalRuntime = invalid;
+
+        Assert.Throws<InvalidDataException>(() => frame.AttachSession(session));
+        Assert.Throws<InvalidDataException>(() => frame.CaptureRuntime(session));
+        Assert.That(session.SavedPhysicalRuntime, Is.SameAs(invalid));
+
+        session.SavedPhysicalRuntime = new PhysicalRuntimeSave { RewardRandomState = 456 };
+        frame.AttachSession(session);
+        frame.CaptureRuntime(session);
+        Assert.That(session.SavedPhysicalRuntime!.RewardRandomState, Is.EqualTo(456UL));
+    }
+
     private sealed class EmptyStore : ICharacterStore
     {
         public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)
