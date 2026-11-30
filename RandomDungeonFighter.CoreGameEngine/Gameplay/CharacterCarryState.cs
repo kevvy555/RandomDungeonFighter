@@ -23,7 +23,8 @@ public static class CharacterCarryState
         if (character.MainHandItemId is { } held) ids.Add(held);
         var mass = 0.0;
         foreach (var id in ids)
-            mass += resolveMass(id) ?? 0;
+            if (!character.HeldBodyParts.ContainsKey(id) && !character.ResourceChunks.ContainsKey(id))
+                mass += resolveMass(id) ?? 0;
         foreach (var chunk in character.ResourceChunks.Values)
             mass += chunk.Mass;
         foreach (var limb in character.HeldBodyParts.Values)
