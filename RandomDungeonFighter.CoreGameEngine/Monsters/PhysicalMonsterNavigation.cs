@@ -8,9 +8,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>Per-body navigation over actual supported voxels. Legacy monsters do not travel stairs.</summary>
 internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body,
-    Action<SegmentAddress,SegmentAddress>? segmentChanged=null,Action<PhysicalSoundCue>? sound=null)
+    Action<SegmentAddress,SegmentAddress>? segmentChanged=null,Action<PhysicalSoundCue>? sound=null,
+    Func<MonsterInstance,Combat.Injuries.StatModifierSet>? injuries=null)
 {
     private int Size=>world.SegmentSize;
+    internal Combat.Injuries.StatModifierSet Injury(MonsterInstance m)=>injuries?.Invoke(m)??Combat.Injuries.StatModifierSet.None;
     internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
     internal VoxelAddress Cell(SpatialCoordinate p)=>VoxelAddress.FromPosition(p,Size);
     internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
@@ -43,7 +45,9 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         if(length<=.015f)return true;
         var angle=MathF.Atan2(delta.X,-delta.Y);
         m.FacingAngle=MonsterAI.LerpAngle(m.FacingAngle,angle,MonsterAI.TurnSpeedRadiansPerSec*seconds);
-        var speed=m.SpeedTilesPerSecond*(float)m.BloodSpeedMultiplier*(m.Tier==SimulationTier.Reduced?.5f:1);
+        var injury=Injury(m);
+        if(injury.SpecialEffects.Contains("CannotWalk"))return false;
+        var speed=m.SpeedTilesPerSecond*(float)(m.BloodSpeedMultiplier*injury.SpeedMultiplier)*(m.Tier==SimulationTier.Reduced?.5f:1);
         var collision=new PhysicalActorCollision(terrain,()=>body);
         speed*=collision.CorpseSpeed(m.Position,radius);
         var sweep=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
@@ -74,7 +78,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
                 (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))continue;
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
             sound?.Invoke(new(GameSoundId.MonsterSwing,from));
-            door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier);
+            door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier*Injury(m).StrengthMultiplier);
             sound?.Invoke(new(GameSoundId.WeaponHit,center));
             if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
             m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
