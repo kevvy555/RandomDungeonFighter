@@ -78,6 +78,7 @@ public sealed class PhysicalMonsterNavigationTest
         DoorInstance Door(int x,int y)=>new(EntityId.New())
         {
             Position=new SpatialCoordinate(x,y,2,0,0,0),Width=1,IsLocked=true,
+            Durability=100,MaxDurability=100,MaterialId=new DefinitionId("mat_wood"),
             FaceDirection=CardinalDirection.North,HingeSide=DoorHingeSide.Left
         };
         var unrelated=Door(3,3);body.Doors.AddDoor(unrelated);
@@ -88,6 +89,7 @@ public sealed class PhysicalMonsterNavigationTest
         var durability=blocking.Durability;
         Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.True);
         Assert.That(blocking.Durability,Is.LessThan(durability));
+        Assert.That(unrelated.Durability,Is.EqualTo(100));
         Assert.That(m.StaminaCurrent,Is.EqualTo(90));
         Assert.That(m.SwingTimer,Is.Zero);
         Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.False);
