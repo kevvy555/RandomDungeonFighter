@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 /// <summary>Core frame owner for the continuous physical session. The host submits intent
 /// once; presentation never advances the clock or maintenance independently.</summary>
 public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings settings,
-    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions, PhysicalDungeonPopulation? population = null, PhysicalCombatSession? combat = null)
+    CharacterService characters, IDerivedStatsService derived, IDefinitionStore? definitions, PhysicalDungeonPopulation? population = null, PhysicalCombatSession? combat = null, WorldObjects.DeferredContentGeneratorRegistry? deferred = null)
 {
     private readonly DeathTimerService _deathTimers = new();
     private readonly CorpseDecayService _decay = new(clock, settings);
@@ -41,7 +41,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
-    private readonly PhysicalWorldInteraction _interaction=new(characters,definitions);
+    private readonly PhysicalWorldInteraction _interaction=new(characters,definitions,deferred);
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
     {
