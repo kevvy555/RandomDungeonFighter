@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -53,7 +54,18 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         {
             var panel=door!.Value.Door;
             panel.ApplyDamage(result.EffectiveDamage);
-            if(!panel.IsAlive)body.Doors.DestroyDoor(panel.DoorId,body);
+            if(!panel.IsAlive)
+            {
+                var destroyed=body.Doors.DestroyDoor(panel.DoorId,body);
+                if(destroyed is { } recovered&&definitions.TryGetMaterial(recovered,out var definition)&&
+                    definition.BaseProps.Density>0)
+                {
+                    var salvage=ResourceChunkService.CreateFromMass(recovered,1,definition.BaseProps.Density,.7);
+                    var existing=player.ResourceChunks.Values.FirstOrDefault(c=>ResourceChunkService.CanMerge(c,salvage));
+                    if(existing is not null)ResourceChunkService.Merge(existing,salvage);
+                    else player.AddResourceChunk(salvage);
+                }
+            }
             return panel.IsAlive?"Door damaged":"Door destroyed";
         }
         var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(materialId));
