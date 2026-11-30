@@ -88,4 +88,22 @@ public sealed class PhysicalCombatDropsTest
         Assert.That(body.PlacedObjects,Is.Empty);
         Assert.That(receiver.HeldBodyParts.Keys,Is.EquivalentTo(new[]{new EntityId(limb.ObjectId)}));
     }
+    [Test]
+    public void DetachedWeaponImpactCanPublishEachComponentOnlyOnceEvenAfterPickup()
+    {
+        var part=new ItemPartComponent(EntityId.New(),new("part"),new("mat_iron"),50,50,
+            Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),.1,.2,.1,_=>1000);
+        var weapon=new ItemInstance(default,default,EntityId.New(),EntityId.New());
+        var wielder=new Character();var store=new ItemStorageService();var body=new CelestialBodyState();
+        var result=new MiningSwingResult(true,SwingBlockReason.None,1,0,0,1,.5,false,
+            new[]{part.PartId},new[]{new DetachedPartSnapshot(part.PartId,part)},wielder,weapon,
+            Array.Empty<RandomDungeonFighter.CoreGameEngine.Items.Events.IGameEvent>());
+        PhysicalCombatDrops.PlaceDetachedParts(body,P(0),result,store,10);
+        Assert.That(body.PlacedObjects,Has.Count.EqualTo(1));
+        var drop=body.PlacedObjects.Single();
+        Assert.That(store.GetItem(drop.LinkedItemId)!.Parts.Keys,Is.EquivalentTo(new[]{part.PartId}));
+        body.PlacedObjects.Clear();
+        PhysicalCombatDrops.PlaceDetachedParts(body,P(0),result,store,11);
+        Assert.That(body.PlacedObjects,Is.Empty);
+    }
 }
