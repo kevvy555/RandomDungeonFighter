@@ -34,11 +34,17 @@ public sealed class AssemblyPreview
         _orbit.Rotation=new Vector3(-.2f,.45f,0);Root.GuiInput+=Input;
     }
 
-    public void Show(ItemInstance item,IDefinitionStore definitions,EntityId? selected,bool showAnchors,PhysicalSnapCandidate? snap)
+    public void Clear()
     {
         foreach(var node in _model.GetChildren()){_model.RemoveChild(node);node.QueueFree();}
         _parts.Clear();
+    }
+
+    public void Show(ItemInstance item,IDefinitionStore definitions,EntityId? selected,bool showAnchors,PhysicalSnapCandidate? snap)
+    {
+        Clear();
         if(item.Parts.Count==0)return;
+        if(!item.Parts.ContainsKey(item.RootPartId))throw new InvalidOperationException("Assembly root is missing.");
         // Use true assembly-space offsets and dimensions; the held-item mesh's
         // world-size clamp is not appropriate for the authoring canvas.
         var origin=item.Parts[item.RootPartId].Transform;
