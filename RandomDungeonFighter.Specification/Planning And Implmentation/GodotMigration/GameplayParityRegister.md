@@ -87,3 +87,6 @@ S25 implementation complete pending validation: existing mining pipeline and phy
 
 ## Door and placed-object checkpoint
 S24 implementation complete pending validation for actual baseline runtime: fixed registered hinge/width, paired key/geometry, canonical click/push, obstructed swept rotation, exact-once destruction, shared stable-ID portable bounds and selection, examine and configured deferred-content identity/once-only registry contract. No concrete furniture/deferred generator existed in audited baseline; no speculative content added. S27/S30/S38/S56 progressed; limb pickup, manual drop, capacity/equipment and full persistence consistency remain open. 17 new cases authored; zero executed. See ImplementationCheckpoints.md.
+
+## Detached grip and contact checkpoint
+S35/S37/S38 progressed: canonical anatomical descendant grips released, surviving shared grip retained, physical drop ownership persisted and duplicate report guarded; hand selection and grip assessment reject lost descendants; stale sampled pose cannot target a severed branch. Worn equipment, held limb persistence, manual drop and full corpse/interaction parity remain open. Three authored cases; none executed. See ImplementationCheckpoints.md.
