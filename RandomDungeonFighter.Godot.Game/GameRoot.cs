@@ -138,7 +138,17 @@ public partial class GameRoot : Node
                     _saveBinding = new PhysicalSaveBinding(storage, saves, Services.Session, Services.Characters,Services.PhysicalFrame);
                 try { GodotSettingsApplier.Apply(GetWindow(), Services.Settings.GetCached()); }
                 catch (Exception error) { GD.PushError("Unable to apply saved settings: " + error); }
-                RegisterMenuRoutes();
+                try
+                {
+                    RegisterMenuRoutes();
+                    Routes.RequireCompleteRegistration();
+                }
+                catch (Exception error)
+                {
+                    _initialized = false;
+                    ReportFailure("Screen registration failed", error);
+                    return;
+                }
                 Services.App.Flow.StateChanged += QueueFlowChange;
                 Services.Multiplayer.GameStarted += QueueNetworkStart;
                 OnFlowChanged(Services.App.Flow.State);
@@ -706,6 +716,7 @@ public partial class GameRoot : Node
 
     private void OnFlowChanged(GameFlowState state)
     {
+        _mountedScreen = null;
         try
         {
             if (state.Screen == GameFlowScreen.MainMenu)
@@ -720,7 +731,6 @@ public partial class GameRoot : Node
             else if(_physicalPresentation is null)
                 MountPhysicalWorld();
 
-            _mountedScreen = null;
             _hud = null;
             if (Routes.TryCreate(state, out var screen))
             {
