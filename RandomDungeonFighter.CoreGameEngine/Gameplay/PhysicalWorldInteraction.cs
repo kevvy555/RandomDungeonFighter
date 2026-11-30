@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -15,7 +16,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
     private const float Reach=1.5f;
     private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact);
 
-    public string Interact(GameSessionController controller,Vector3 direction)
+    public string Interact(GameSessionController controller,Vector3 direction,Action<PhysicalSoundCue>? sound=null)
     {
         var player=characters.GetCurrentCharacter();
         var body=controller.CurrentDigState;
@@ -45,8 +46,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
                     return "Locked - key required";
             }
             if(leaf.State==Doors.DoorState.Open||leaf.State==Doors.DoorState.Opening)
-            {body.Doors.CloseDoor(leaf.DoorId);return "Door closing";}
-            body.Doors.OpenDoor(leaf.DoorId);return "Door opening";
+            {body.Doors.CloseDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorClose));return "Door closing";}
+            body.Doors.OpenDoor(leaf.DoorId);sound?.Invoke(new(GameSoundId.DoorOpen));return "Door opening";
         }
         return "Nothing within reach";
     }
