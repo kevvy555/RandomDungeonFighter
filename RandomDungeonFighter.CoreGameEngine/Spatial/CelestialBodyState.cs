@@ -82,6 +82,9 @@ public sealed class CelestialBodyState
     /// </summary>
     public List<MonsterInstance> DeadMonsters { get; } = [];
 
+    /// <summary>Transient physical floor blood marks for this session, like legacy splatters.</summary>
+    public PhysicalBloodMarks BloodMarks { get; } = new();
+
     /// <summary>
     /// Transient dropped items list used as a bridge for save/load.
     /// </summary>
