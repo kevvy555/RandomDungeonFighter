@@ -4,6 +4,7 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.Godot.UI.Controls;
@@ -20,16 +21,21 @@ public sealed class InventoryScreen
     private readonly ItemList _materials = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly VBoxContainer _details = GameControls.Stack(8);
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
-    private readonly Button _equip, _release, _back;
+    private readonly Button _equip, _release, _drop, _back;
+    private readonly Func<EntityId,(bool Success,string Message)>? _dropLimb;
+    private readonly Func<Task>? _saveWorld;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly List<EntityId> _itemIds = new(), _chunkIds = new();
     private EntityId? _selectedItem, _selectedChunk;
     private Task? _saving;
     public Control Root { get; }
 
-    public InventoryScreen(CharacterService characters, IDefinitionStore? definitions, Action back)
+    public InventoryScreen(CharacterService characters, IDefinitionStore? definitions, Action back,
+        Func<EntityId,(bool Success,string Message)>? dropLimb=null, Func<Task>? saveWorld=null)
     {
         _characters = characters;
+        _dropLimb = dropLimb;
+        _saveWorld = saveWorld;
         _definitions = definitions;
         _character = characters.CurrentCharacter ?? throw new InvalidOperationException("No current character.");
         var margin = new MarginContainer();
@@ -56,6 +62,8 @@ public sealed class InventoryScreen
         _release = GameControls.ActionButton("Unequip main hand", Release);
         right.AddChild(_equip);
         right.AddChild(_release);
+        _drop = GameControls.ActionButton("Drop selected object", Drop);
+        right.AddChild(_drop);
         stack.AddChild(_status);
         _back = GameControls.ActionButton("Back to game", back);
         stack.AddChild(_back);
@@ -86,6 +94,11 @@ public sealed class InventoryScreen
         {
             _itemIds.Add(item.ItemId);
             _items.AddItem(ItemName(item) + (_character.MainHandItemId == item.ItemId ? " (equipped)" : ""));
+        }
+        foreach (var limb in _character.HeldBodyParts.Values)
+        {
+            _itemIds.Add(limb.ObjectId);
+            _items.AddItem(limb.DisplayName + " (held)");
         }
         _materials.Clear();
         _chunkIds.Clear();
@@ -118,7 +131,11 @@ public sealed class InventoryScreen
         _details.AddChild(GameControls.Text($"Carry mass: {_character.CurrentCarryMass:F1} / {_character.MaxCarryMass:F1} kg"));
         var item = _tabs.CurrentTab == 0 && _selectedItem is { } id && _character.OwnsItem(id) ? _characters.GetItem(id) : null;
         var chunk = _tabs.CurrentTab == 1 && _selectedChunk is { } chunkId ? _character.GetResourceChunk(chunkId) : null;
-        if (item is not null)
+        var limb = _tabs.CurrentTab == 0 && _selectedItem is { } limbId &&
+            _character.HeldBodyParts.TryGetValue(limbId,out var held) ? held : null;
+        if (limb is not null)
+            ShowLimb(limb);
+        else if (item is not null)
             ShowItem(item);
         else if (chunk is not null)
             ShowChunk(chunk);
@@ -126,6 +143,7 @@ public sealed class InventoryScreen
             _details.AddChild(GameControls.Text("Select a recorded inventory item or resource chunk.", 16, GameTheme.Muted));
         _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId;
         _release.Disabled = _saving is not null || !_character.MainHandItemId.HasValue;
+        _drop.Disabled = _saving is not null || limb is null || _dropLimb is null || _saveWorld is null;
         _back.Disabled = _saving is not null;
     }
 
@@ -143,6 +161,31 @@ public sealed class InventoryScreen
             _details.AddChild(GameControls.Text($"{MaterialName(part.MaterialId)} | MQ {part.MQ} | AQ {part.AQ}"));
             _details.AddChild(GameControls.Text($"Condition: {part.Durability.Current01:P0}"));
         }
+    }
+
+    private void ShowLimb(HeldBodyPart limb)
+    {
+        _details.AddChild(GameControls.Text(limb.DisplayName,24,GameTheme.Gold));
+        _details.AddChild(GameControls.Text($"Species: {limb.SpeciesId} | Part: {limb.PartType}"));
+        _details.AddChild(GameControls.Text($"{MaterialName(limb.PrimaryMaterialId)} | Mass: {limb.Mass:F3} kg"));
+        _details.AddChild(GameControls.Text($"Dimensions: {limb.Width:F3} x {limb.Height:F3} x {limb.Depth:F3} m"));
+    }
+
+    private void Drop()
+    {
+        if (_saving is not null || _selectedItem is not { } id ||
+            !_character.HeldBodyParts.ContainsKey(id) || _dropLimb is null || _saveWorld is null) return;
+        try
+        {
+            if (!ReferenceEquals(_characters.CurrentCharacter,_character))
+                throw new InvalidOperationException("Current character changed.");
+            var result=_dropLimb(id);
+            _status.Text=result.Message;
+            if (!result.Success) return;
+            _saving=_saveWorld();
+            Refresh();
+        }
+        catch (Exception error) { GD.PushError(error.ToString()); _status.Text=error.Message; }
     }
 
     private void ShowChunk(ResourceChunkEntity chunk)
@@ -187,7 +230,7 @@ public sealed class InventoryScreen
     {
         if (_saving is not { IsCompleted: true } task) return;
         _saving = null;
-        _status.Text = task.IsCompletedSuccessfully ? "Equipment saved." : "Equipment changed in memory; save failed. Use Save Game to retry.";
+        _status.Text = task.IsCompletedSuccessfully ? "Inventory saved." : "Inventory changed in memory; save failed. Use Save Game to retry.";
         if (task.Exception is { } error) GD.PushError(error.GetBaseException().ToString());
         Refresh();
     }
