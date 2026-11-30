@@ -51,4 +51,21 @@ public sealed class PhysicalMovementSaveMapperTest
         dto.VelocityX = double.NaN;
         Assert.Throws<InvalidDataException>(() => PhysicalMovementSaveMapper.Restore(dto, position, 8, _ => true));
     }
+    [Test]
+    public void JumpAndGravityStateRoundTripWithoutReset()
+    {
+        var p=new SpatialCoordinate(-1,2,3,1,2,3);
+        var id=Guid.NewGuid();
+        var snapshot=new PhysicalMovementSnapshot(p,PhysicalMovementContext.Underground,id,0,0,0,1,0)
+        {
+            FallSpeed=2.5f,Jump=new PhysicalJumpSnapshot(.2f,.7f,.3f,1.2f,new InputState(true,false,false,false))
+        };
+        var dto=PhysicalMovementSaveMapper.Capture(snapshot,p,8,_=>true);
+        var restored=PhysicalMovementSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalMovementSaveDto>(JsonSerializer.Serialize(dto)),p,8,_=>true);
+        Assert.That(restored,Is.EqualTo(snapshot));
+        dto.FallSpeed=10;
+        Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
+        dto.FallSpeed=0;dto.Jump=snapshot.Jump with {Duration=0};
+        Assert.Throws<InvalidDataException>(()=>PhysicalMovementSaveMapper.Restore(dto,p,8,_=>true));
+    }
 }
