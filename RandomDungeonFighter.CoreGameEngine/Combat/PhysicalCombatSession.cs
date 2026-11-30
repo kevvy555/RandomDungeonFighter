@@ -30,7 +30,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private readonly MiningDamageService _damage=new(definitions,derived);
     private readonly IMiningSwingOrchestrator _weaponImpact=ItemSystemFacadeFactory.CreateMiningOrchestrator(definitions,derived);
     private readonly PhysicalEnvironmentImpact _environment=new(definitions,derived,items);
-    private Random _random=new(0);
+    private PhysicalRandom _random=new(0);
     private Vector3? _request;
     private int? _kickRequest;
     private (EntityId Creature,Guid Body,int Side,float Elapsed)? _kick;
@@ -53,7 +53,44 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
 
     public void Reset(int seed)
     {
-        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_kickRequest=null;_kick=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
+        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_kickRequest=null;_kick=null;_playerCooldown=0;_random=new(unchecked((ulong)seed));LastAction=string.Empty;
+    }
+
+    public PhysicalRuntimeSave CaptureRuntime()=>new()
+    {
+        CombatRandomState=_random.State,PlayerCooldown=_playerCooldown,
+        Swings=_swings.Values.Where(s=>!s.Timeline.IsComplete&&IsSwingValid(s)).Select(s=>new PhysicalSwingSave
+        {
+            AttackerId=s.Attacker.Id.Value,BodyId=s.BodyId,WeaponId=s.WeaponId?.Value,ActionId=s.Timeline.ActionId,
+            X=s.Direction.X,Y=s.Direction.Y,Z=s.Direction.Z,Duration=s.Timeline.Duration,
+            ImpactFraction=s.Timeline.ImpactFraction,Elapsed=s.Timeline.Elapsed,ImpactConsumed=s.Timeline.ImpactConsumed,
+            GripStyle=s.Grip is { } grip?(int)grip.Style:null,
+            Hands=s.Grip?.ParticipatingHandIds.Select(id=>id.Value).ToList()??new()
+        }).ToList(),
+        Kick=_kick is { } k?new(k.Creature.Value,k.Body,k.Side,k.Elapsed):null
+    };
+
+    public void RestoreRuntime(PhysicalRuntimeSave state,GameSession session,Character? player)
+    {
+        _random=new(state.CombatRandomState);
+        _playerCooldown=state.PlayerCooldown;
+        foreach(var saved in state.Swings)
+        {
+            if(!session.SphereDigStates.TryGetValue(saved.BodyId,out var body))continue;
+            CreatureEntity? actor=player?.Id.Value==saved.AttackerId?player:
+                body.Monsters.FirstOrDefault(m=>m.Id.Value==saved.AttackerId);
+            if(actor is null)continue;
+            var weapon=saved.WeaponId is { } id?new EntityId(id):(EntityId?)null;
+            var grip=saved.GripStyle is { } style?new EquippedGripAssessment((GripStyle)style,
+                saved.Hands.Select(h=>new EntityId(h)).ToArray()):null;
+            var timeline=PhysicalSwingTimeline.Restore(saved.ActionId,saved.Duration,saved.ImpactFraction,saved.Elapsed,saved.ImpactConsumed);
+            var swing=new Swing(actor,saved.BodyId,weapon,new Vector3(saved.X,saved.Y,saved.Z),timeline,grip);
+            if(!IsSwingValid(swing))continue;
+            _swings.Add(actor.Id,swing);
+            if(actor is MonsterInstance m){m.SwingDuration=timeline.Duration;m.SwingTimer=timeline.Duration-timeline.Elapsed;}
+        }
+        if(state.Kick is { } kick&&player?.Id.Value==kick.Creature&&CanKick(player,kick.Side))
+            _kick=(player.Id,kick.Body,kick.Side,kick.Elapsed);
     }
 
     public void RequestPlayerAttack(Vector3 direction)
@@ -248,7 +285,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
             observeResult:r=>{dealt=r.DamageAfterArmour;damageApplied=dealt>0;
                 brokenParts.AddRange(r.ArmourBreakEntries);
-                if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+                if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);},randomOverride:_random);
         PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,world.SegmentSize,gameSeconds,items,
             id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
