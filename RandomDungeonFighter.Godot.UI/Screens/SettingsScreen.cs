@@ -54,7 +54,7 @@ public sealed class SettingsScreen
         _back = GameControls.ActionButton("Cancel / back", back);
         actions.AddChild(_apply);
         actions.AddChild(_back);
-        var timer = new Godot.Timer { Autostart = true, WaitTime = .05 };
+        var timer = new global::Godot.Timer { Autostart = true, WaitTime = .05 };
         Root.AddChild(timer);
         timer.Timeout += Poll;
     }
@@ -133,8 +133,8 @@ public sealed class SettingsScreen
             }
             return;
         }
-        var error = task.Exception?.GetBaseException();
-        _status.Text = error?.Message ?? "Settings save cancelled.";
-        GD.PushError(error?.ToString() ?? _status.Text);
+        var saveError = task.Exception?.GetBaseException();
+        _status.Text = saveError?.Message ?? "Settings save cancelled.";
+        GD.PushError(saveError?.ToString() ?? _status.Text);
     }
 }
