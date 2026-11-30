@@ -144,7 +144,7 @@ public partial class GameRoot : Node
         var hovered=GetViewport().GuiGetHoveredControl();
         var diagnosticHover=_worldDiagnostics is {Root.Visible:true} debug&&hovered is not null&&
             (hovered==debug.Root||debug.Root.IsAncestorOf(hovered));
-        if(dungeonUiFocus||diagnosticHover||WorldInputBlocked||
+        if(dungeonUiFocus||diagnosticHover||hovered is BaseButton||WorldInputBlocked||
             _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight)||
             !Godot.Input.IsMouseButtonPressed(MouseButton.Left))_attackHeld=false;
         DungeonInput.BeginFrame(dungeonUiFocus || diagnosticHover || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
