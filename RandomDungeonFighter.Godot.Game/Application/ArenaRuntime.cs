@@ -16,6 +16,7 @@ public sealed class ArenaRuntime : IDisposable
 {
     private readonly MultiplayerManager _network;
     private readonly CombatLogger _logger;
+    private readonly string _logDirectory;
     private bool _disposed,_logAttempted;
     public ItemStorageService Items {get;}
     public Character Player {get;}
@@ -27,8 +28,9 @@ public sealed class ArenaRuntime : IDisposable
     public string? LogError {get;private set;}
     public int HitCount=>_logger.EntryCount;
 
-    public ArenaRuntime(ArenaConfig config,GameDataCatalog catalog,CraftingServices crafting,GameSettings settings)
+    public ArenaRuntime(ArenaConfig config,GameDataCatalog catalog,CraftingServices crafting,GameSettings settings,string? logDirectory=null)
     {
+        _logDirectory=logDirectory??CombatLogger.DefaultOutputDirectory;
         Items=new ItemStorageService();
         var factory=new ArenaCharacterFactory(catalog.Species,catalog.Definitions,Items,new EquipService());
         Player=factory.CreatePlayer(config,EntityId.New());
@@ -81,7 +83,7 @@ public sealed class ArenaRuntime : IDisposable
         _logAttempted=true;
         try
         {
-            var path=Path.Combine(CombatLogger.DefaultOutputDirectory,
+            var path=Path.Combine(_logDirectory,
                 Path.GetFileNameWithoutExtension(CombatLogger.GenerateFileName(Fight.Config.Seed))+"_"+Guid.NewGuid().ToString("N")+".json");
             _logger.ExportJson(Fight.Config,Fight.Outcome!,path);
             LogPath=path;
