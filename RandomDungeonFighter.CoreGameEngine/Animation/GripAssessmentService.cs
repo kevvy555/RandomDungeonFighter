@@ -96,7 +96,7 @@ public sealed class GripAssessmentService(Func<DefinitionId,double>? density=nul
         var held = hands.Where(h => h.HeldItemId.HasValue)
             .Select(h => (Hand: h, Item: resolveItem(h.HeldItemId!.Value)))
             .Where(h => h.Item is not null && h.Item.ItemId == h.Hand.HeldItemId &&
-                h.Item.LifecycleState!=ItemLifecycleState.Broken)
+                h.Item.LifecycleState!=ItemLifecycleState.Broken&&h.Item.PhysicalLifecycleState!=Items.LifecycleState.Destroyed)
             .DistinctBy(h => h.Item!.ItemId).ToArray();
         if (held.Length == 0) return null;
 
