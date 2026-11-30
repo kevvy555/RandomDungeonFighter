@@ -7,6 +7,9 @@ using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Physical.Species;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -29,7 +32,8 @@ public sealed class CharacterService
     public ItemStorageService ItemStorage => _itemStorage;
     public CommandDispatcher Dispatcher => _dispatcher;
 
-    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, Func<DefinitionId,double>? density = null)
+    public CharacterService(ICharacterStore store, ItemStorageService itemStorage, Func<DefinitionId,double>? density = null,
+        IDefinitionStore? definitions = null, ISpeciesDefinitionService? species = null)
     {
         _store = store;
         _itemStorage = itemStorage;
@@ -37,7 +41,9 @@ public sealed class CharacterService
 
         _containers = new ContainerService(itemStorage, density);
         var inventoryHandler = new InventoryCommandHandler(ResolveCharacter, _itemStorage, _containers);
-        var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter);
+        var equipmentHandler = new EquipmentCommandHandler(ResolveCharacter,
+            species is null?null:species.GetDefinition,definitions is null?null:new ArmourCoverageBuilder(definitions),
+            _itemStorage.GetItem,_containers,_itemStorage.StoreItem,definitions);
 
         _dispatcher = new CommandDispatcher();
         _dispatcher.Register<AddItemToContainerCommand>(inventoryHandler.HandleAdd);
@@ -258,6 +264,31 @@ public sealed class CharacterService
             entry.WorldPresence=null;
         }
         _itemStorage.StoreItems(tree);
+    }
+
+    /// <summary>Delete one inventory entry without leaving an anatomical or container reference.</summary>
+    public bool TryDeleteInventoryObject(EntityId id)
+    {
+        var character=_currentCharacter;
+        if(character is null||character.IsDead||!character.OwnsItem(id))return false;
+        if(character.GetResourceChunk(id) is not null)return character.RemoveResourceChunk(id);
+        if(character.HeldBodyParts.ContainsKey(id))return false; // Legacy body-part filter is inspect-only for deletion.
+        if(_itemStorage.GetItem(id) is not { } item||item.OwnerCharacterId!=character.Id||
+            item.Parts.Values.Any(p=>p.Compartment is { Contents.Count:>0 })||
+            character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==id)))return false;
+        if(!_containers.TryExtractForEquipment(character,item))return false;
+        while(character.TryReleaseItem(id)) { }
+        character.RemoveOwnedItem(id);
+        _itemStorage.RemoveItem(id);
+        return true;
+    }
+
+    public bool TryDeleteMaterial(DefinitionId materialId)
+    {
+        if(_currentCharacter is not { IsDead:false } character)return false;
+        var ids=character.GetChunksByMaterial(materialId).Select(c=>c.Id).ToArray();
+        foreach(var id in ids)character.RemoveResourceChunk(id);
+        return ids.Length>0;
     }
 
     /// <summary>Get root volume and total loaded weight for physical placement.</summary>
