@@ -28,6 +28,11 @@ public partial class GameRoot : Node
     private EntityId? _networkCharacter;
     private readonly System.Collections.Concurrent.ConcurrentQueue<SessionConfig> _pendingNetworkStarts = new();
     private DungeonHud? _hud;
+    private GameSession? _browserSession;
+    private PhysicalDungeonId? _trackedEntrance;
+    private readonly HashSet<PhysicalDungeonId> _knownCompletedDungeons=new();
+    private float _completionSeconds;
+    private string _completionMessage=string.Empty;
     private PhysicalSaveBinding? _saveBinding;
     private bool _initialized;
     private GameFlowScreen? _mountedScreen;
@@ -157,6 +162,7 @@ public partial class GameRoot : Node
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
                 _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond,Services.PhysicalFrame?.LastAction);
+                if(motion is not null)RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
                     Services.App.Flow.GoToGameOver();
             }
@@ -221,8 +227,15 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.DungeonGeneration, CreateDungeonGenerationScreen);
         Routes.Register(GameFlowScreen.Dungeon, _ =>
         {
-            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory, Services.Catalog?.Definitions);
+            _hud = new DungeonHud(flow.GoToSaveGame, flow.GoToCraftingHub, flow.GoToBodyDamage, flow.GoToInventory, Services.Catalog?.Definitions,flow.GoToDungeonBrowser);
             return _hud.Root;
+        });
+        Routes.Register(GameFlowScreen.DungeonBrowser,_=>
+        {
+            var session=GameSessionStore.Current??throw new InvalidOperationException("No active dungeon session.");
+            EnsureBrowserSession(session);
+            return new DungeonBrowserScreen(session,Services.Catalog?.Definitions,_trackedEntrance,
+                target=>_trackedEntrance=target,flow.BackFromDungeonBrowser).Root;
         });
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
@@ -244,6 +257,48 @@ public partial class GameRoot : Node
             card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
             return center;
         });
+    }
+
+    private void EnsureBrowserSession(GameSession session)
+    {
+        if(ReferenceEquals(_browserSession,session))return;
+        _browserSession=session;
+        _trackedEntrance=null;
+        _knownCompletedDungeons.Clear();
+        foreach(var (bodyId,body) in session.SphereDigStates)
+            foreach(var scenario in body.DungeonScenarios.Values.Where(x=>x.IsCompleted))
+                _knownCompletedDungeons.Add(new(bodyId,scenario.DungeonIndex));
+        _completionSeconds=0;
+        _completionMessage=string.Empty;
+    }
+
+    private void RefreshDungeonStatus(GameSession session,PhysicalPlayerView player,float seconds)
+    {
+        EnsureBrowserSession(session);
+        var objectives=string.Empty;
+        if(player.BodyId is { } bodyId && session.GetDigState(bodyId) is { } body)
+        {
+            var active=body.DungeonScenarios.Values.Where(s=>s.Objective.State!=
+                RandomDungeonFighter.CoreGameEngine.Dungeon.ObjectiveState.NotStarted).OrderBy(s=>s.DungeonIndex);
+            objectives=string.Join("\n",active.Select(s=>$"{s.DungeonName}: {s.Objective.DisplayText} ({s.Objective.State})"));
+            foreach(var scenario in body.DungeonScenarios.Values)
+                if(scenario.IsCompleted&&_knownCompletedDungeons.Add(new(bodyId,scenario.DungeonIndex)))
+                {
+                    _completionMessage=$"Dungeon completed: {scenario.DungeonName}";
+                    _completionSeconds=4;
+                }
+        }
+        var navigation=string.Empty;
+        if(_trackedEntrance is { } target)
+        {
+            var direction=PhysicalDungeonBrowser.GetDirection(session,target,player.Position);
+            navigation=direction is { } d
+                ?$"Tracked entrance: {d.Distance:F1} tiles\nDelta XYZ: {d.X:F1}, {d.Y:F1}, {d.Z:F1}"
+                :"Tracked entrance unavailable";
+        }
+        _completionSeconds=Math.Max(0,_completionSeconds-seconds);
+        _hud?.RefreshDungeons(objectives,navigation);
+        _hud?.ShowDungeonCompletion(_completionSeconds>0?_completionMessage:string.Empty);
     }
 
     private void BeginResume()
@@ -398,6 +453,7 @@ public partial class GameRoot : Node
     private void MountPhysicalWorld()
     {
         var controller = Services.Session.AttachCurrent();
+        EnsureBrowserSession(controller.Session);
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
