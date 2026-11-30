@@ -20,7 +20,10 @@ public sealed class EquipService
     /// Resolves the <see cref="WearLayerConfig"/> for a material category string.
     /// Returns <see langword="null"/> if the category is unknown, in which case layer ordering is skipped.
     /// </summary>
-    public Func<string, WearLayerConfig?>? LayerConfigResolver { get; set; }
+    public Func<string, WearLayerConfig?>? LayerConfigResolver { get; set; } = category => category switch
+    {
+        "Cloth"=>WearLayerConfig.Light,"Leather"=>WearLayerConfig.Medium,"Metal"=>WearLayerConfig.Heavy,_=>null
+    };
 
     /// <summary>
     /// Attempts to equip an item onto a specific body part.
