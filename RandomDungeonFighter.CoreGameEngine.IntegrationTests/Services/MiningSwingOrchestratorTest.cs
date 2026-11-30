@@ -20,9 +20,9 @@ public sealed class MiningSwingOrchestratorTest
         Directory.CreateDirectory(folder);
         try
         {
-            var defs=new GameDefinitionStore(GameDataSeeder.CreateSeedDocument(),
-                new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(folder,"parts.json"))));
-            var partDef=defs.GetAllParts().First(p=>p.Category==PartCategory.Structural);
+            var parts=new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(folder,"parts.json")));
+            var defs=new GameDefinitionStore(GameDataSeeder.CreateSeedDocument(),parts);
+            var partDef=parts.GetAllPartDefs().First(p=>p.Category==PartCategory.Structural);
             var part=new ItemPartComponent(EntityId.New(),partDef.Id,new("mat_iron"),50,50,
                 Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),.1,.2,.1,_=>1000);
             var weapon=new ItemInstance(new SchemaVersion(1),defs.DefinitionVersion,EntityId.New(),part.PartId)
