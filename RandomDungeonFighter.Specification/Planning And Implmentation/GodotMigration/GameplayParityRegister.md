@@ -63,3 +63,6 @@ S36 physical target geometry implemented pending validation; S30/S34/S35/S37/S38
 
 ## Physical stair traversal checkpoint
 S23/S27 progressed: normal walking can follow generated stairs in either direction without teleport; blocked physical routes are rejected at generation, existing room and stair annotations preserved. Explicit shaft climbing remains. Tests authored for both directions across segment, obstruction, shaft distinction, actual surface marker, missing entrance and allocation/sphere boundaries. Sparse allocation surface connectivity and complete collision/traversal parity remain open; no execution under D10.
+
+## Native objectives and part-library checkpoint
+S49 implemented pending validation: body-local dungeon browser, objective HUD and completion display, actual remaining boss loot, tracked entrance, explicit same-body surface fast travel via Core physical clearance, no floor teleport. S45 progressed. S51 and S54 progressed: real part-library filters/selection/details and reusable interactive native 3D definition/planar anchor preview; assembly handoff and authoring remain open. See ImplementationCheckpoints.md.
