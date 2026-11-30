@@ -257,7 +257,7 @@ public partial class GameRoot : Node
             var preview=new PartDefinitionPreview();
             return new PartLibraryScreen(parts,preview.Root,preview.SetPart,_selectedLibraryPart,
                 id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub,
-                assembly:id=>{_assemblyInitialPart=id;flow.GoToAssemblyCanvas();},authoring:flow.GoToPartAuthoring).Root;
+                assembly:flow.HasCraftingCharacter?id=>{_assemblyInitialPart=id;flow.GoToAssemblyCanvas();}:null,authoring:flow.GoToPartAuthoring).Root;
         });
         Routes.Register(GameFlowScreen.PartAuthoring,_=>
         {
