@@ -44,6 +44,10 @@ public sealed class PhysicalSaveBindingTest
             Assert.ThrowsAsync<InvalidDataException>(async () => await binding.LoadAsync(default));
             Assert.That(characters.CurrentCharacter, Is.Null);
             Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId, Is.EqualTo(doc.GenerationId));
+            await storage.SaveCharactersAsync(new CharactersDocument());
+            Assert.ThrowsAsync<InvalidDataException>(async () => await binding.LoadAsync(default));
+            Assert.That(characters.CurrentCharacter, Is.Null);
+            Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId, Is.EqualTo(doc.GenerationId));
         }
         finally
         {
