@@ -92,7 +92,12 @@ public static class PhysicalEquipmentDrops
                 PhysicalLifecycleState=LifecycleState.Destroyed
             });
         }
-        item.PhysicalLifecycleState=item.Parts.Values.All(p=>p.Durability.Current01<=0)
+        // A converted component no longer contributes mass, geometry or connections to the item.
+        item.Parts.Remove(partId);
+        item.Connections.RemoveAll(connection=>connection.ParentPartId==partId||connection.ChildPartId==partId);
+        if(item.RootPartId==partId&&item.Parts.Count>0)
+            item.RootPartId=item.Parts.Keys.OrderBy(id=>id.Value).First();
+        item.PhysicalLifecycleState=item.Parts.Count==0
             ?LifecycleState.Destroyed:LifecycleState.Damaged;
         if(item.PhysicalLifecycleState==LifecycleState.Destroyed)
         {
@@ -108,10 +113,11 @@ public static class PhysicalEquipmentDrops
     public static bool DropItemTree(CelestialBodyState body,CreatureEntity creature,EntityId id,
         SpatialCoordinate position,int size,ItemStorageService items)
     {
-        if(!position.IsValid||items.GetItem(id) is not { } item||
+        if(size<=0||!position.IsValid||items.GetItem(id) is not { } item||
             !new ContainerService(items).TryGetItemTree(item,out var tree))return false;
         if(tree.Any(e=>e.OwnerCharacterId is { } owner&&owner!=creature.Id))return false;
-        if(body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id))return false;
+        var treeIds=tree.Select(entry=>entry.ItemId).ToHashSet();
+        if(body.DroppedItems.Any(d=>treeIds.Contains(d.ItemId))||body.PlacedObjects.Any(o=>treeIds.Contains(o.LinkedItemId)))return false;
         foreach(var entry in tree)
         {
             creature.RemoveOwnedItem(entry.ItemId);
