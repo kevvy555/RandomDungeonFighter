@@ -18,6 +18,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
     private const float Reach=1.5f;
     private const float DoorReach=1.8f;
     private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact,PhysicalObjectBox? Box=null);
+    private readonly PlacedPickupService _pickup = new(characters.ItemStorage);
     private readonly PlacedExamineService? _examine=definitions is null?null:new(definitions,deferred??new DeferredContentGeneratorRegistry());
 
     public string Interact(GameSessionController controller,Vector3 direction,Action<PhysicalSoundCue>? sound=null)
@@ -126,6 +127,13 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
                 return "Deferred contents unavailable: "+obj.DisplayName;
             try{_examine.HydrateDeferred(obj,obj.DeferredContentTypeKey);}
             catch(InvalidOperationException ex){return "Cannot open "+obj.DisplayName+": "+ex.Message;}
+        }
+        if(obj.Category == PlacedObjectCategory.BodyPart)
+        {
+            if(characters.GetCurrentCharacter() is not { } player ||
+                !_pickup.TryPickupPhysicalBodyPart(obj,player))return "Cannot pick up "+obj.DisplayName+" - no usable hand or invalid object";
+            body.PlacedObjects.Remove(obj);
+            return "Picked up "+obj.DisplayName;
         }
         if(obj.Category.HasFlag(PlacedObjectCategory.Item)||
             obj.Category.HasFlag(PlacedObjectCategory.Container)&&obj.LinkedItemId.Value!=Guid.Empty)
