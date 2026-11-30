@@ -57,3 +57,7 @@ S43 implementation complete pending validation: actual character/game/player lis
 ## Live diagnostics checkpoint (2026-11-30)
 
 S50 progressed: native walk reference speed, stride and bob sliders/reset target the live Core frame in campaign and arena, not a preview-only state. Additional legacy diagnostic mappings (including layer/visibility and LOS displays) remain open. Native layout/focus and runtime verification deferred under D10. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/42a2b51d702e453e3f52dc5e4fd887ad183924c7...40375e7fac30879bd808604c21e677fe064656d8).
+
+## HUD and render inspection checkpoint (2026-11-30)
+
+S45: context-sensitive help/coordinates, +/X speed, R/G surface-entry cycling, wheel zoom and Enter/Escape game-over route; actual cause when available. Session reattachment preserves runtime speed/entry selection, not camera yet. S50: F1-F9 master/individual render modes, canonical actor/door/stack/LOS/combat inspection and voxel slice; D1 face contours, D2 slice, D5/D6/D8 floor/interior/exterior visibility, D7 bounded point clearance. Interior walls default visible; sprite/stencil-specific views adapted to 3D, not exact equivalents. Structure/cell detail, camera restoration, full baseline audit and runtime/native verification remain. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/e76b3a2647e87efacdc1450552805bc99bf736c5...3c0edf60265df00836f37456df58f68d8ddb6c3a).

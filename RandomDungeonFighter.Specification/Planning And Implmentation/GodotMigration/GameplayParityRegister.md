@@ -136,3 +136,7 @@ S23/S12 progressed: exact physical exterior marker and same-body travel, inward 
 ## Physical shaft and stride checkpoint (2026-11-30)
 
 S23/S50 progressed: bounded swept shaft turns, prior-dungeon isolation, actual generated entrance round-trip fixture, live per-session reference speed/stride/bob feeding shared movement and contact pose. Six new regression cases authored across batch, none executed. Full multi-level player traversal and diagnostic parity remain open. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/42a2b51d702e453e3f52dc5e4fd887ad183924c7...40375e7fac30879bd808604c21e677fe064656d8).
+
+## Physical startup and shortcut checkpoint (2026-11-30)
+
+S08/S12/S45/S50 progressed: shared physical-only carrier, physical restore, body-local entrance cycling, bounded walk speed, actual death cause and keyboard route, read-only canonical collision/AI sight/combat inspection. Nine new regression cases authored across batch; two existing save cases strengthened. S12 non-spherical mapping, S23 generated multi-level traversal and final orchestration/UI parity audit remain open. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/e76b3a2647e87efacdc1450552805bc99bf736c5...3c0edf60265df00836f37456df58f68d8ddb6c3a). No tests executed.
