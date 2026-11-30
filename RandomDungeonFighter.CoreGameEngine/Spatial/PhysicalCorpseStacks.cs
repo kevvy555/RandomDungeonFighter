@@ -15,6 +15,19 @@ public static class PhysicalCorpseStacks
         body.DeadMonsters.Where(IsPresent).GroupBy(c=>VoxelAddress.FromPosition(c.Position,size))
             .Where(g=>g.Count()>=2).Select(g=>g.Key);
 
+    /// <summary>Blocking stacks occupy the same canonical voxel for movement and sight.
+    /// Test the mover's terrain-clearance box, including neighboring cells.</summary>
+    public static bool BlocksVolume(CelestialBodyState body,SpatialCoordinate center,float radius,int size)
+    {
+        foreach(var cell in BlockingCells(body,size))
+        {
+            var (x,y,z)=SpatialCoordinateMath.RelativeTo(center,cell.Center,size);
+            var extent=.5+radius;
+            if(Math.Abs(x)<extent-1e-7&&Math.Abs(y)<extent-1e-7&&Math.Abs(z)<extent-1e-7)return true;
+        }
+        return false;
+    }
+
     public static void Rebuild(CelestialBodyState body,int size)
     {
         foreach(var group in body.DeadMonsters.Where(IsPresent).GroupBy(c=>VoxelAddress.FromPosition(c.Position,size)))
