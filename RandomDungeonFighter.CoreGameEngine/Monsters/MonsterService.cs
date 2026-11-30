@@ -1078,7 +1078,7 @@ public sealed class MonsterService
     /// <param name="layout">The dungeon layout for the current body.</param>
     /// <param name="depthLevel">The depth level index being populated.</param>
     /// <param name="itemStorage">Storage used to register created key items.</param>
-    public void SpawnKeysForLevel(
+    public bool SpawnKeysForLevel(
         CelestialBodyState digState,
         SphereDungeonLayout layout,
         int depthLevel,
@@ -1099,7 +1099,8 @@ public sealed class MonsterService
             else if (layout.ResolveLevelIndex(door.AbsZ)==depthLevel) lockedDoors.Add(door);
         }
 
-        if (lockedDoors.Count == 0) return;
+        if (lockedDoors.Count == 0) return true;
+        var allPlaced = true;
 
         var levelRooms = new List<SphereDungeonLayout.RoomInfo>();
         foreach (var room in layout.Rooms)
@@ -1203,6 +1204,7 @@ public sealed class MonsterService
                     {
                         RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
                             "No clear physical key placement; key generation deferred.");
+                        allPlaced = false;
                         continue;
                     }
                     var carrier = eligibleMonsters[0];
@@ -1217,6 +1219,7 @@ public sealed class MonsterService
                 }
             }
         }
+        return allPlaced;
     }
 
     /// <summary>

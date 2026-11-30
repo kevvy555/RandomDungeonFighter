@@ -29,7 +29,8 @@ public sealed class DungeonMetadataSaveMapperTest
         {
             DungeonLayout = DungeonMetadataSaveMapper.CaptureLayout(layout),
             DungeonScenarios = new() { DungeonMetadataSaveMapper.CaptureScenario(scenario) },
-            PopulatedLevels = new() { new(1, 2) }
+            PopulatedLevels = new() { new(1, 2) },
+            PendingKeyLevels = new() { new(1, 2) }
         };
         var restored = new CelestialBodyState();
         DungeonMetadataSaveMapper.Restore(JsonSerializer.Deserialize<CelestialBodyStateDto>(
@@ -38,6 +39,7 @@ public sealed class DungeonMetadataSaveMapperTest
         Assert.That(restored.DungeonLayout.Rooms, Is.EqualTo(layout.Rooms));
         Assert.That(restored.DungeonLayout.AllocatedSegments, Is.EqualTo(layout.AllocatedSegments));
         Assert.That(restored.PopulatedLevels, Does.Contain((1, 2)));
+        Assert.That(restored.PendingKeyLevels, Does.Contain((1, 2)));
         Assert.That(restored.DungeonScenarios[1].Objective.TargetMonsterId, Is.EqualTo(objective.TargetMonsterId));
         Assert.That(restored.DungeonScenarios[1].Objective.State, Is.EqualTo(ObjectiveState.Completed));
         Assert.That(restored.DungeonScenarios[1].IsCompleted, Is.True);

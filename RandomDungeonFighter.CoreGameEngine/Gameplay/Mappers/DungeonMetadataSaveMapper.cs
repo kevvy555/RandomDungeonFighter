@@ -77,5 +77,7 @@ public static class DungeonMetadataSaveMapper
             body.DungeonScenarios.Add(scenario.DungeonIndex, RestoreScenario(scenario));
         foreach (var level in dto.PopulatedLevels ?? new())
             body.PopulatedLevels.Add((level.Dungeon, level.Level));
+        foreach (var level in dto.PendingKeyLevels ?? new())
+            body.PendingKeyLevels.Add((level.Dungeon, level.Level));
     }
 }

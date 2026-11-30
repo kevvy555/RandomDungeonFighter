@@ -68,6 +68,9 @@ public sealed class CelestialBodyState
     /// <summary>Physical population checkpoints, including levels that spawned no actors.</summary>
     public HashSet<(int Dungeon, int Level)> PopulatedLevels { get; } = new();
 
+    /// <summary>Populated levels whose obstructed key placement must be retried.</summary>
+    public HashSet<(int Dungeon, int Level)> PendingKeyLevels { get; } = new();
+
     /// <summary>
     /// Transient monster list used as a bridge between <see cref="Monsters.MonsterService"/>
     /// and the save/load flow. Populated before save, consumed on load.

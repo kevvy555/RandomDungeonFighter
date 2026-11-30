@@ -311,6 +311,8 @@ public static class SaveGameSerializer
                 .Select(DungeonMetadataSaveMapper.CaptureScenario).ToList(),
             PopulatedLevels = state.PopulatedLevels.OrderBy(p => p.Dungeon).ThenBy(p => p.Level)
                 .Select(p => new PopulatedLevelSaveDto(p.Dungeon, p.Level)).ToList(),
+            PendingKeyLevels = state.PendingKeyLevels.OrderBy(p => p.Dungeon).ThenBy(p => p.Level)
+                .Select(p => new PopulatedLevelSaveDto(p.Dungeon, p.Level)).ToList(),
             Geometry = SerializeGeometry(state.Geometry),
             Structures = SerializeStructures(state.Structures),
             Metadata = SerializeMetadata(state.Metadata),
@@ -809,6 +811,7 @@ public static class SaveGameSerializer
                 {
                     // Wound counts (new model). If wound counts are all zero but legacy
                     // WoundSeverity is set, the CurrentWound setter handles migration.
+                    MaterialId = new DefinitionId(bpDto.MaterialId),
                     SideIndex = bpDto.SideIndex ?? 0,
                     HasKnownSideIndex = bpDto.SideIndex.HasValue,
                     Tissues = bpDto.Tissues?.Select(t => (BodyPartTissue)t).ToArray() ?? new[] { BodyPartTissue.Skin, BodyPartTissue.Flesh },

@@ -26,9 +26,10 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
         var key = (level.DungeonIndex, level.Index);
         body.DungeonScenarios.TryGetValue(level.DungeonIndex,out var scenario);
         scenario?.Objective.Activate();
-        if (body.PopulatedLevels.Contains(key)) return false;
+        var populated = body.PopulatedLevels.Contains(key);
+        if (populated && !body.PendingKeyLevels.Contains(key)) return false;
         // Older saves with actual actors but no checkpoint are not respawned.
-        if (body.Monsters.Concat(body.DeadMonsters).Any(m => m.DungeonIndex == key.DungeonIndex &&
+        if (!populated && body.Monsters.Concat(body.DeadMonsters).Any(m => m.DungeonIndex == key.DungeonIndex &&
             m.DepthLevel == key.Index))
         {
             body.PopulatedLevels.Add(key);
@@ -43,6 +44,13 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
             config.MonsterMaxPerLevel);
         var world = new WorldVolumeQueries(size, session.CreateVolume);
         var placement = new PhysicalPopulationPlacement(body,world,level,view.Position);
+        if (populated)
+        {
+            service.LoadMonsters(body.Monsters.Where(m => m.UsesPhysicalPosition && m.DungeonIndex == key.DungeonIndex &&
+                m.DepthLevel == key.Index));
+            PlaceKeys(service,body,layout,level,seed,placement);
+            return false;
+        }
         var bossRoom = DungeonPopulationCoordinator.FindBossRoom(scenario,layout,level.Index);
         if (scenario is { BossSpawned: false, IsCompleted: false } && bossRoom is { } boss &&
             boss.DungeonIndex == level.DungeonIndex)
@@ -55,9 +63,21 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
             layout.Corridors.Where(c=>c.DungeonIndex==level.DungeonIndex).ToArray(),
             level.Index,bossRoom?.Id,placement.TryPlace);
         body.Monsters.AddRange(service.Monsters);
-        service.SpawnKeysForLevel(body,layout,level.Index,items,level.DungeonIndex,seed,placement.TryPlaceDrop);
-        body.DroppedItems.AddRange(service.DroppedItems);
         body.PopulatedLevels.Add(key);
+        PlaceKeys(service,body,layout,level,seed,placement);
         return true;
+    }
+
+    private void PlaceKeys(MonsterService service,CelestialBodyState body,
+        RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.SphereDungeonLayout layout,
+        RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.SphereDungeonLayout.LevelInfo level,
+        int seed,PhysicalPopulationPlacement placement)
+    {
+        var key=(level.DungeonIndex,level.Index);
+        if (service.SpawnKeysForLevel(body,layout,level.Index,items,level.DungeonIndex,seed,placement.TryPlaceDrop))
+            body.PendingKeyLevels.Remove(key);
+        else
+            body.PendingKeyLevels.Add(key);
+        body.DroppedItems.AddRange(service.DroppedItems);
     }
 }
