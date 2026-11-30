@@ -3,6 +3,8 @@ using Godot;
 namespace RandomDungeonFighter.Godot.GraphicsEngine.World;
 
 /// <summary>Transient presentation-only camera inspection. Never changes the simulation position.</summary>
+public readonly record struct WorldCameraState(float Yaw,float Pitch,float FieldOfView);
+
 public sealed class WorldCameraControls
 {
     private float _yaw;
@@ -21,6 +23,17 @@ public sealed class WorldCameraControls
     {
         if(direction is not (1 or -1))throw new ArgumentOutOfRangeException(nameof(direction));
         FieldOfView=Math.Clamp(FieldOfView-direction*5,30,100);
+    }
+
+    public WorldCameraState Capture()=>new(_yaw,_pitch,FieldOfView);
+
+    public void Restore(WorldCameraState state)
+    {
+        if(!float.IsFinite(state.Yaw)||!float.IsFinite(state.Pitch)||!float.IsFinite(state.FieldOfView))
+            throw new ArgumentException("Nonfinite camera state.",nameof(state));
+        _yaw=MathF.IEEERemainder(state.Yaw,MathF.Tau);
+        _pitch=Math.Clamp(state.Pitch,-1.2f,1.2f);
+        FieldOfView=Math.Clamp(state.FieldOfView,30,100);
     }
 
     public void Reset()

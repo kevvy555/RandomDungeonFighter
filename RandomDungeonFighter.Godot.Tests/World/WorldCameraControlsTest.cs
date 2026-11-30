@@ -7,6 +7,20 @@ namespace RandomDungeonFighter.Godot.Tests.World;
 public sealed class WorldCameraControlsTest
 {
     [Test]
+    public void CapturedCameraRestoresAcrossPresentationRecreationWithoutChangingWorldPose()
+    {
+        var before=new WorldCameraControls();
+        before.Adjust(1,-1,1,.25f);before.ZoomStep(1);
+        var pose=new WorldCameraPose(Vector3.Zero,Vector3.Forward,Vector3.Up);
+        var after=new WorldCameraControls();
+        after.Restore(before.Capture());
+        Assert.That(after.Apply(pose),Is.EqualTo(before.Apply(pose)));
+        Assert.That(after.FieldOfView,Is.EqualTo(before.FieldOfView));
+        Assert.Throws<ArgumentException>(()=>after.Restore(new(float.NaN,0,75)));
+        Assert.That(new WorldCameraControls().FieldOfView,Is.EqualTo(75));
+    }
+
+    [Test]
     public void WheelZoomIsBoundedAndDoesNotChangePose()
     {
         var controls=new WorldCameraControls();

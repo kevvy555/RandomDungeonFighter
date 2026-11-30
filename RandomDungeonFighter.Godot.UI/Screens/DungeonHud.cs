@@ -14,6 +14,7 @@ public sealed class DungeonHud
     private readonly Label _action = GameControls.Text("Left click: swing | Right click: interact", 14, GameTheme.Muted);
     private readonly Label _identity = GameControls.Text("", 20, GameTheme.Gold);
     private readonly Label _context = GameControls.Text("", 14, GameTheme.Muted);
+    private readonly Label _location = GameControls.Text("",14,GameTheme.Muted);
     private readonly Label _help = GameControls.Text("W/S move | A/D turn | Q/E strafe",14,GameTheme.Muted);
     private readonly Label _completion=GameControls.Text("",32,GameTheme.Green);
     private readonly Label _objective = GameControls.Text("", 15, GameTheme.Gold);
@@ -54,7 +55,7 @@ public sealed class DungeonHud
         var scroll = GameControls.Scroll(stack);
         scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
         panel.AddChild(scroll);
-        foreach (var control in new Control[] { _identity, _context, _help, _health, _healthBar, _stamina,
+        foreach (var control in new Control[] { _identity, _context, _location, _help, _health, _healthBar, _stamina,
                      _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence, _essenceBar,
                      _carry, _carryBar, _attributes, _objective, _navigation, _action })
         {
@@ -117,6 +118,12 @@ public sealed class DungeonHud
         WarnLow(_lifeforce, _lifeforceBar, character?.LifeforceCurrent, character?.LifeforceMax);
         _attributes.Text = WeaponConditionSnapshot.Attributes(character, speed);
         _weapon.Refresh(WeaponConditionSnapshot.Create(character, weapon, _definitions));
+    }
+
+    public void RefreshLocation(string status)
+    {
+        _location.Text=status;
+        _location.Visible=status.Length>0;
     }
 
     public void ShowDungeonCompletion(string message)

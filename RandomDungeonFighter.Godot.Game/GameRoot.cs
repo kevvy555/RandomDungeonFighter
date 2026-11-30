@@ -39,6 +39,8 @@ public partial class GameRoot : Node
     private ArenaFightScreen? _arenaScreen;
     private ArenaConfig _arenaConfig=new();
     private GameSession? _browserSession;
+    private WorldCameraState? _campaignCamera;
+    private bool _campaignDiagnosticsVisible;
     private PhysicalDungeonId? _trackedEntrance;
     private DefinitionId? _selectedLibraryPart;
     private DefinitionId? _assemblyInitialPart;
@@ -219,6 +221,8 @@ public partial class GameRoot : Node
                 if(motion is not null)
                 {
                     _physicalPresentation.UpdateDiagnostics(motion,physical.Origin.Mapper,delta);
+                    _hud?.RefreshLocation(PhysicalLocationStatus.Describe(motion.Session,physical.Player,
+                        motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded));
                     RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
                 }
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
@@ -480,6 +484,8 @@ public partial class GameRoot : Node
     {
         if(ReferenceEquals(_browserSession,session))return;
         _browserSession=session;
+        _campaignCamera=null;
+        _campaignDiagnosticsVisible=false;
         _trackedEntrance=null;
         _knownCompletedDungeons.Clear();
         foreach(var (bodyId,body) in session.SphereDigStates)
@@ -542,6 +548,9 @@ public partial class GameRoot : Node
 
     public override void _UnhandledInput(InputEvent inputEvent)
     {
+        // Flow can change in a GUI callback before the queued scene is mounted.
+        // Do not dispatch another action into the outgoing world during that gap.
+        if(!_initialized||_mountedScreen!=Services.App.Flow.State.Screen)return;
         if(_mountedScreen==GameFlowScreen.GameOver&&inputEvent is InputEventKey{Pressed:true,Echo:false} key&&
            key.Keycode is Key.Enter or Key.KpEnter or Key.Escape)
         {
@@ -661,6 +670,7 @@ public partial class GameRoot : Node
         {
             if (state.Screen == GameFlowScreen.MainMenu)
                 Services.Multiplayer.StopNetworking();
+            ResetInput();
             if(state.Screen==GameFlowScreen.ArenaFight)
             {
                 if(_arena is null)throw new InvalidOperationException("No prepared arena fight.");
@@ -860,6 +870,8 @@ public partial class GameRoot : Node
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
         MountDiagnostics(Services.Characters.CurrentCharacter,Services.Items.GetItem,colors,Services.PhysicalFrame?.WalkTuning);
+        if(_campaignCamera is { } camera)_physicalPresentation.CameraControls.Restore(camera);
+        if(_worldDiagnostics is { } debug)debug.Root.Visible=_campaignDiagnosticsVisible;
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
 
@@ -896,6 +908,12 @@ public partial class GameRoot : Node
 
     private void UnmountPhysicalWorld()
     {
+        if(_arena is null&&_physicalPresentation is { } presentation&&
+            _services?.Session.Controller is { } controller&&ReferenceEquals(controller.Session,_browserSession))
+        {
+            _campaignCamera=presentation.CameraControls.Capture();
+            _campaignDiagnosticsVisible=_worldDiagnostics?.Root.Visible==true;
+        }
         ResetInput();
         _sound?.StopAll();
         if(_feedback is { } feedback){feedback.Root.GetParent()?.RemoveChild(feedback.Root);feedback.Root.QueueFree();_feedback=null;}
