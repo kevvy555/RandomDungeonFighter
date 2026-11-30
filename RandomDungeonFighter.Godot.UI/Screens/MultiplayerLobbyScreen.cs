@@ -79,7 +79,7 @@ public sealed class MultiplayerLobbyScreen
         _start = GameControls.ActionButton("Configure & start", () => _configure(_controller.SelectedCharacterId));
         _back = GameControls.ActionButton("Back", () => { _controller.LeaveGame(); back(); });
         foreach (var button in new[] { _back, _host, _join, _leave, _start }) actions.AddChild(button);
-        var poll = new Godot.Timer { Autostart = true, WaitTime = .25 };
+        var poll = new global::Godot.Timer { Autostart = true, WaitTime = .25 };
         root.AddChild(poll);
         poll.Timeout += Refresh;
         Discover();
