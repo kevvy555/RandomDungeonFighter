@@ -78,7 +78,7 @@ public sealed class GameSaveService
         // 2. Flush items (auto-persisted on change, but flush to be safe)
         try
         {
-            _characterService.ItemStorage.FlushToDisk();
+            await _characterService.ItemStorage.FlushToDiskAsync();
             result.ItemsSaved = true;
         }
         catch (Exception ex)
