@@ -461,7 +461,7 @@ public sealed class GameSessionController
             if(verticalDirection==0)motion.ApplyGroundGravity(seconds);
         }
 
-        CurrentDigState?.Doors.UpdateSwingAnimations(seconds);
+        motion.AdvanceDoorMotion(seconds);
         _multiplayer.UpdateLocalPlayer(motion.Position);
     }
 
