@@ -56,6 +56,18 @@ public sealed class PhysicalStairMotionTest
         Assert.That(stairs.Advance(start,Vector2.UnitX,.2f,Radius,body),Is.EqualTo(start));
     }
 
+    [Test]
+    public void TerminalLandingAlignsWithoutForwardCorridor()
+    {
+        var (body,_,world,_) = Fixture();
+        var start=VoxelAddress.FromAbsolute(9,0,1,Size).Center;
+        var stairs=new PhysicalStairMotion(world,new TerrainMotionSolver(world));
+        var position=start;
+        for(var i=0;i<8;i++)
+            position=stairs.Advance(position,Vector2.UnitX,.2f,Radius,body);
+        Assert.That(position,Is.EqualTo(VoxelAddress.FromAbsolute(9,0,0,Size).Center));
+    }
+
     private static void Walk(PhysicalPlayerMotion motion,TerrainMotionSolver clearance,
         InputState input,(long X,long Y,long Z) goal)
     {
