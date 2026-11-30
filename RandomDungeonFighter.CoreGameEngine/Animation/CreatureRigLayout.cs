@@ -70,6 +70,17 @@ public sealed class CreatureRigLayout
         return new CreatureRigLayout(result);
     }
 
+    /// <summary>Resolve detached branches from current anatomy, even when a pose
+    /// was sampled before a severance. Descendants do not acquire separate wounds.</summary>
+    public HashSet<EntityId> GetDetachedPartIds()
+    {
+        var detached = new HashSet<EntityId>();
+        foreach (var part in Parts)
+            if (part.Part.IsSevered || part.ParentId is { } parent && detached.Contains(parent))
+                detached.Add(part.Part.ComponentId);
+        return detached;
+    }
+
     private static int Depth(BodyPartType type)
     {
         var depth = 0;
