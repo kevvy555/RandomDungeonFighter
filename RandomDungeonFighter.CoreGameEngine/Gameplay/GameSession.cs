@@ -662,6 +662,9 @@ public sealed class GameSession
         foreach (var (index, scenario) in allScenarios)
             session.DungeonScenarios[index] = scenario;
 
+        if (config.StartInPhysicalDungeon)
+            session.LastControllerSnapshot = PhysicalDungeonStart.CreateSnapshot(session, allBodies[0].Id);
+
         return session;
     }
 
