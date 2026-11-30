@@ -24,7 +24,9 @@ public sealed class InventoryScreen
     private readonly ItemList _items = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly ItemList _materials = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly ItemList _limbs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-    private readonly OptionButton _wearBody = new(), _wearPart = new();
+    private readonly OptionButton _wearBody = new(), _wearPart = new(), _chunkChoice=new();
+    private readonly List<DefinitionId> _materialIds=new();
+    private DefinitionId? _selectedMaterial;
     private readonly List<EntityId> _limbIds = new(), _wearBodyIds = new(), _wearPartIds = new();
     private EntityId? _selectedLimb;
     private readonly VBoxContainer _details = GameControls.Stack(8);
@@ -71,7 +73,12 @@ public sealed class InventoryScreen
         _items.Name = "Items";
         _materials.Name = "Materials";
         _tabs.AddChild(_items);
-        _tabs.AddChild(_materials);
+        var materialsPanel=GameControls.Stack(4);materialsPanel.Name="Materials";
+        _materials.Name="Material groups";
+        materialsPanel.AddChild(_materials);
+        materialsPanel.AddChild(GameControls.Text("Physical chunk for inspection or drop",14));
+        materialsPanel.AddChild(_chunkChoice);
+        _tabs.AddChild(materialsPanel);
         _limbs.Name = "Body parts";
         _tabs.AddChild(_limbs);
         var right = GameControls.Card(columns);
@@ -122,9 +129,14 @@ public sealed class InventoryScreen
         };
         _materials.ItemSelected += index =>
         {
-            if (_saving is not null || index < 0 || index >= _chunkIds.Count) return;
-            _selectedChunk = _chunkIds[(int)index];
-            ShowSelection();
+            if(_saving is not null||index<0||index>=_materialIds.Count)return;
+            _selectedMaterial=_materialIds[(int)index];
+            RefreshChunks();ShowSelection();
+        };
+        _chunkChoice.ItemSelected+=index=>
+        {
+            if(_saving is not null||index<0||index>=_chunkIds.Count)return;
+            _selectedChunk=_chunkIds[(int)index];ShowSelection();
         };
         _tabs.TabChanged += _ => ShowSelection();
         var timer = new Godot.Timer { Autostart = true, WaitTime = .05 };
@@ -149,20 +161,36 @@ public sealed class InventoryScreen
         }
         var limbIndex=_selectedLimb.HasValue?_limbIds.IndexOf(_selectedLimb.Value):-1;
         if(limbIndex>=0)_limbs.Select(limbIndex);else _selectedLimb=null;
-        _materials.Clear();
-        _chunkIds.Clear();
-        foreach (var chunk in _character.ResourceChunks.Values)
+        _materials.Clear();_materialIds.Clear();
+        foreach(var summary in _character.GetMaterialSummaries().OrderBy(s=>s.MaterialId.Value))
         {
-            _chunkIds.Add(chunk.Id);
-            _materials.AddItem($"{MaterialName(chunk.MaterialId)} - {chunk.Mass:F2} kg");
+            _materialIds.Add(summary.MaterialId);
+            _materials.AddItem($"{MaterialName(summary.MaterialId)} - {summary.TotalMass:F2} kg");
         }
-        var itemIndex = _selectedItem.HasValue ? _itemIds.IndexOf(_selectedItem.Value) : -1;
-        var chunkIndex = _selectedChunk.HasValue ? _chunkIds.IndexOf(_selectedChunk.Value) : -1;
-        if (itemIndex >= 0) _items.Select(itemIndex);
-        else _selectedItem = null;
-        if (chunkIndex >= 0) _materials.Select(chunkIndex);
-        else _selectedChunk = null;
+        var itemIndex=_selectedItem.HasValue?_itemIds.IndexOf(_selectedItem.Value):-1;
+        if(itemIndex>=0)_items.Select(itemIndex);else _selectedItem=null;
+        var materialIndex=_selectedMaterial.HasValue?_materialIds.IndexOf(_selectedMaterial.Value):-1;
+        if(materialIndex>=0)_materials.Select(materialIndex);else _selectedMaterial=null;
+        RefreshChunks();
         ShowSelection();
+    }
+
+    private void RefreshChunks()
+    {
+        _chunkChoice.Clear();_chunkIds.Clear();
+        if(_selectedMaterial is { } material)
+            foreach(var chunk in _character.GetChunksByMaterial(material).OrderBy(c=>c.Id.Value))
+            {
+                _chunkIds.Add(chunk.Id);
+                _chunkChoice.AddItem($"{chunk.Mass:F3} kg | Purity {chunk.Purity:P0}");
+            }
+        var index=_selectedChunk.HasValue?_chunkIds.IndexOf(_selectedChunk.Value):-1;
+        if(_chunkIds.Count>0)
+        {
+            index=Math.Max(0,index);_chunkChoice.Select(index);_selectedChunk=_chunkIds[index];
+        }
+        else _selectedChunk=null;
+        _chunkChoice.Disabled=_saving is not null||_chunkIds.Count==0;
     }
 
     private string ItemName(ItemInstance item) => string.IsNullOrWhiteSpace(item.Name)
@@ -191,10 +219,12 @@ public sealed class InventoryScreen
             ShowChunk(chunk);
         else
             _details.AddChild(GameControls.Text("Select a recorded inventory item or resource chunk.", 16, GameTheme.Muted));
-        _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId;
-        _release.Disabled = _saving is not null || !_character.MainHandItemId.HasValue;
+        _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId ||
+            _character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId));
+        _release.Disabled = _saving is not null || item is null || !_character.BodyParts.Any(p=>p.HeldItemId==item.ItemId);
         _drop.Disabled = _saving is not null || (limb is null && item is null && chunk is null) || _dropObject is null || _saveWorld is null;
         _delete.Disabled=_saving is not null||(item is null&&chunk is null);
+        _chunkChoice.Disabled=_saving is not null||_chunkIds.Count==0;
         RefreshWearSelectors(item);
         _back.Disabled = _saving is not null;
     }
@@ -274,8 +304,8 @@ public sealed class InventoryScreen
 
     private void Release()
     {
-        if (_saving is null)
-            Execute(new UnequipItemCommand(_character.Id));
+        if (_saving is null&&_tabs.CurrentTab==0&&_selectedItem is { } id)
+            Execute(new UnequipItemCommand(_character.Id,ItemId:id));
     }
 
     private void Execute(ICommand command)
