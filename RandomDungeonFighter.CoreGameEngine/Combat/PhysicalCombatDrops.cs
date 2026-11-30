@@ -58,14 +58,17 @@ public static class PhysicalCombatDrops
     public static void PlaceDetachedParts(CelestialBodyState body,SpatialCoordinate origin,
         MiningSwingResult result,ItemStorageService items,double gameSeconds)
     {
-        foreach(var snapshot in result.DetachedPartSnapshots)
+        if(!origin.IsValid||!result.Succeeded)return;
+        foreach(var snapshot in result.DetachedPartSnapshots.DistinctBy(s=>s.PartId))
         {
+            if(result.UpdatedWeapon.Parts.ContainsKey(snapshot.PartId)||body.PlacedObjects.Any(o=>o.ObjectId==snapshot.PartId.Value))continue;
             var part=snapshot.Part;
             var item=new ItemInstance(result.UpdatedWeapon.SchemaVersion,result.UpdatedWeapon.DefinitionVersion,
-                EntityId.New(),snapshot.PartId){Name="Detached weapon part",LifecycleState=ItemLifecycleState.Finalized};
+                snapshot.PartId,snapshot.PartId){Name="Detached weapon part",LifecycleState=ItemLifecycleState.Finalized};
+            if(items.GetItem(item.ItemId) is not null)continue;
             item.Parts.Add(snapshot.PartId,part);
             items.StoreItem(item);
-            body.PlacedObjects.Add(new PlacedObject{ObjectId=Guid.NewGuid(),Category=PlacedObjectCategory.Item,
+            body.PlacedObjects.Add(new PlacedObject{ObjectId=snapshot.PartId.Value,Category=PlacedObjectCategory.Item,
                 Location=PlacedLocationContext.Dungeon,PhysicalPosition=origin,LinkedItemId=item.ItemId,
                 DisplayName=item.Name,Mass=(float)part.Mass,MaterialId=part.MaterialId,
                 PhysicalWidth=part.Width,PhysicalHeight=part.Height,PhysicalDepth=part.Depth,GameSecondsCreated=gameSeconds});
