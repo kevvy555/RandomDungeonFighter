@@ -417,6 +417,9 @@ public sealed class DesktopStorageClient
 
     public async Task SavePhysicalAsync(PhysicalSaveDocument document,CancellationToken token=default)
     {
+        ArgumentNullException.ThrowIfNull(document);
+        if(document.FormatVersion!=1||document.GenerationId==Guid.Empty)
+            throw new InvalidDataException("Invalid physical save generation.");
         await _physicalSaveGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
