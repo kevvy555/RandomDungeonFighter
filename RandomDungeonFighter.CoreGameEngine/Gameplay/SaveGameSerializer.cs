@@ -388,6 +388,9 @@ public static class SaveGameSerializer
         return new VoxelGeometryDto
         {
             DugVoxels = FlattenXYZ(geo.DugPositions),
+            PartialDamage = geo.PartialDamage.OrderBy(p=>p.Key.Z).ThenBy(p=>p.Key.Y).ThenBy(p=>p.Key.X)
+                .Select(p=>new VoxelDamageDto { X=p.Key.X,Y=p.Key.Y,Z=p.Key.Z,
+                    Remaining=p.Value.Remaining,Maximum=p.Value.Maximum }).ToList(),
             ShaftVoxels = FlattenXYZ(geo.ShaftPositions),
             StairsVoxels = FlattenXYZ(geo.StairsPositions),
             DugSurfaceGrid = FlattenPair(geo.DugSurfaceGridCells),
@@ -414,6 +417,13 @@ public static class SaveGameSerializer
         // Stairs
         for (var i = 0; i < dto.StairsVoxels.Length; i += 3)
             geo.SetStairs(dto.StairsVoxels[i], dto.StairsVoxels[i + 1], dto.StairsVoxels[i + 2]);
+
+        foreach(var damage in dto.PartialDamage)
+        {
+            if(geo.PartialDamage.ContainsKey((damage.X,damage.Y,damage.Z)))
+                throw new InvalidDataException("Duplicate partially mined voxel in save.");
+            geo.SetPartialDamage(damage.X,damage.Y,damage.Z,new VoxelDamageState(damage.Remaining,damage.Maximum));
+        }
 
         // Surface grid cells — the 3D voxels are already restored via DugVoxels,
         // so we only need to set the grid flag.
