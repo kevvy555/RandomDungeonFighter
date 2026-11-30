@@ -37,6 +37,7 @@ public sealed class PhysicalSaveMapperTest
         session.SavedPhysicalRuntime=new PhysicalRuntimeSave
         {
             PlayerCooldown=.4f,CombatRandomState=123,RewardRandomState=456,
+            ScrapCleanupDays=new(){{first.Key,0}},
             Swings=new(){new PhysicalSwingSave{AttackerId=player.Id.Value,BodyId=first.Key,WeaponId=item.ItemId.Value,
                 ActionId=Guid.NewGuid(),X=1,Duration=1,ImpactFraction=.5f,Elapsed=.7f,ImpactConsumed=true,
                 GripStyle=(int)RandomDungeonFighter.CoreGameEngine.Animation.GripStyle.OneHandLight,
@@ -63,6 +64,7 @@ public sealed class PhysicalSaveMapperTest
         Assert.That(restored.Session.SavedPhysicalRuntime!.Swings.Single().ImpactConsumed,Is.True);
         Assert.That(restored.Session.SavedPhysicalRuntime.Ai!.Brains.Single().Path,Is.EqualTo(doc.Session.Runtime!.Ai!.Brains.Single().Path));
         Assert.That(restored.Session.SavedPhysicalRuntime.CombatRandomState,Is.EqualTo(123UL));
+        Assert.That(restored.Session.SavedPhysicalRuntime.ScrapCleanupDays[bodyId],Is.Zero);
         Assert.That(doc.Session.TotalGameSeconds,Is.EqualTo(4321));
     }
 
