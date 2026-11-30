@@ -16,6 +16,21 @@ public sealed class DungeonFrameMaintenance
     private readonly StaminaService _stamina = new();
     private readonly Dictionary<CelestialBodyState,long> _lastScrapCleanupGameDay=new();
 
+    public Dictionary<Guid,long> CaptureCleanupDays(GameSession session)=>
+        session.SphereDigStates.Where(p=>_lastScrapCleanupGameDay.ContainsKey(p.Value))
+            .ToDictionary(p=>p.Key,p=>_lastScrapCleanupGameDay[p.Value]);
+
+    public void RestoreCleanupDays(GameSession session,IReadOnlyDictionary<Guid,long> days)
+    {
+        _lastScrapCleanupGameDay.Clear();
+        foreach(var (id,day) in days)
+        {
+            if(day<0||!session.SphereDigStates.TryGetValue(id,out var body))
+                throw new InvalidDataException("Invalid scrap cleanup checkpoint.");
+            _lastScrapCleanupGameDay.Add(body,day);
+        }
+    }
+
     public void RegenerateAfterSwing(CreatureEntity? character, float swingCooldown, float deltaSeconds)
     {
         if (character is null || swingCooldown > 0f)
