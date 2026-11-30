@@ -87,6 +87,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var tick = request.Tick;
             var melee=request.Melee;
             var intensity=melee?.Attack.StrikeIntensity??1.0;
+            var lifeforceBefore=wielder.LifeforceCurrent;
 
             // ── Step 1: Precondition checks ────────────────────────────
 
@@ -122,11 +123,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var effectsResult = _effects.ApplyEffects(effectsCtx, _defs);
 
             var effectiveDamage = rawDamage + effectsResult.DamageModifierDelta;
-            wielder.StaminaCurrent += effectsResult.StaminaDelta;
-            wielder.LifeforceCurrent += effectsResult.LifeforceDelta;
+            wielder.StaminaCurrent=Math.Clamp(wielder.StaminaCurrent+effectsResult.StaminaDelta,0,Math.Max(0,wielder.StaminaMax));
+            wielder.LifeforceCurrent=Math.Clamp(wielder.LifeforceCurrent+effectsResult.LifeforceDelta,0,Math.Max(0,wielder.LifeforceMax));
             events.AddRange(effectsResult.Events);
 
-            var lifeforceBefore = wielder.LifeforceCurrent;
 
             // ── Step 5: Apply ore resistance scaling ───────────────────
 
@@ -156,10 +156,11 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 StrikeIntensity: intensity,
                 TargetHardnessMultiplier: request.TargetHardness,
                 ContactSelectionRoll: (int)(tick & 0x7FFFFFFF),
-                IsHeavyStrike: false);
+                IsHeavyStrike: false,ForcedContactPartId:contactPartId);
 
             var stressResult = _stress.ApplyImpact(weapon, impactRequest, _defs, _validation, validationCtx);
             weapon = stressResult.Item;
+            wielder.LifeforceCurrent=Math.Max(0,wielder.LifeforceCurrent-stressResult.LifeforceDrained);
             events.AddRange(stressResult.Events);
 
             var detachedParts = new List<EntityId>(stressResult.Resolution.DetachedRootParts);
@@ -204,7 +205,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 var magicRequest = new PassiveMagicTickRequest(DeltaSeconds: 0.0, IsResting: false);
                 var magicResult = _magicTick.TickPassiveMagic(weapon, wielder, magicRequest, _defs, _validation, validationCtx);
                 weapon = magicResult.Item;
-                wielder.LifeforceCurrent -= magicResult.LifeforceDrained;
+                // TickPassiveMagic drains the authoritative wielder itself.
                 events.AddRange(magicResult.Events);
             }
 
@@ -228,7 +229,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 WeaponConditionBefore: conditionBefore,
                 WeaponConditionAfter: conditionAfter,
                 WeaponBroken: weaponBroken,
-                PartsDetached: detachedParts,
+                PartsDetached: detachedSnapshots.Select(s=>s.PartId).ToArray(),
                 DetachedPartSnapshots: detachedSnapshots,
                 UpdatedWielder: wielder,
                 UpdatedWeapon: weapon,
