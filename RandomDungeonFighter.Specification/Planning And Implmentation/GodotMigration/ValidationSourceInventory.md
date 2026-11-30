@@ -202,3 +202,7 @@ Through 9e67a8d42ff8cc22565e2c9b88987570583ed8ea: one new authored case in exist
 
 ## Unified entry source delta (2026-11-30)
 Through 8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0: new Core integration Gameplay/PhysicalDungeonStartTest.cs (two cases); existing Gameplay/SessionConfigTest.cs extended with two JSON cases; Godot Application/SessionBindingTest.cs extended with one case. Core test source count +1 relative to previous inventory; no executed tests or discovered counts. Add manual comparison of Start Game vs Explore Planet and host/join entry choice to final validation matrix. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/0c3c9439400fc14b67791aca5e609bdf6e2fb629...8c6b9239f3908aa3f88fdc2f8d9e0209e0d6b0b0).
+
+
+## Terminal persistence and floor blood source delta (2026-11-30)
+Through d0d7da179bfe92e4849e8097df5002731fa7c8f2: two new test-source files (Core integration Spatial/PhysicalBloodMarksTest.cs and Godot Application/PhysicalSaveBindingTest.cs), two cases each; existing PhysicalSessionFrameTest and PhysicalDungeonStartTest strengthened. Static test-source count +1 Core and +1 Godot relative to preceding checkpoint; zero executed. V07/V08 add actual floor impacts/trails/body isolation/toggle, V12/V15 add terminal save failure/retry, keyboard/close gating and stale world rejection for dead/deleted profiles. [Changes](https://github.com/kevvy555/RandomDungeonFighter/compare/9c047687fbb6918c5b60983211a4f980ead4da05...d0d7da179bfe92e4849e8097df5002731fa7c8f2).
