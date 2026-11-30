@@ -79,7 +79,8 @@ public sealed class EquipmentCommandHandler
             !detached.Contains(p.ComponentId)).ToArray();
         var previous=character.MainHandItemId;
         if(hands.Any(h=>h.HeldItemId==cmd.ItemId))
-            return new(true,null,previous);
+            return item is not null&&_containers is not null&&!_containers.TryExtractForEquipment(character,item)
+                ?Fail("Item is in inaccessible or inconsistent storage."):new(true,null,previous);
         var hand=hands.FirstOrDefault(h=>h.HeldItemId is null||previous.HasValue&&h.HeldItemId==previous);
         if(hand is null)return Fail("No available hand to hold item.");
         // Extract while the former container is still accessible. No anatomical state has changed yet.
@@ -197,7 +198,7 @@ public sealed class EquipmentCommandHandler
         if(cmd.BodyPartComponentId.HasValue&&cmd.ItemId.HasValue)
         {
             var body=character.BodyParts.FirstOrDefault(p=>p.ComponentId.Value==cmd.BodyPartComponentId);
-            if(body is null||!character.OwnsItem(cmd.ItemId.Value))return Fail("Equipment is unavailable.");
+            if(body is null||!character.OwnsItem(cmd.ItemId.Value)||!body.WornItems.Any(w=>w.ItemId==cmd.ItemId.Value))return Fail("Equipment is unavailable.");
             var item=_resolveItem?.Invoke(cmd.ItemId.Value);
             var result=item?.EquipMode==EquipMode.Inseparable
                 ?_equipService.UnequipMultiPart(character.BodyParts,cmd.ItemId.Value,item.EquipMode)
