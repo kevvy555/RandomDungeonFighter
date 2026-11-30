@@ -14,14 +14,15 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
     internal VoxelAddress Cell(SpatialCoordinate p)=>VoxelAddress.FromPosition(p,Size);
     internal Vector3 Difference(SpatialCoordinate a,SpatialCoordinate b)=>PhysicalSight.Difference(a,b,Size);
-    internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to);
+    internal bool Visible(SpatialCoordinate from,SpatialCoordinate to)=>PhysicalSight.IsClear(world,body.Doors,from,to)&&!PhysicalCorpseStacks.BlocksRay(body,from,to,Size);
 
     internal VoxelAddress[]? Find(MonsterInstance m,VoxelAddress goal,bool alert)
     {
         var terrain=new TerrainMotionSolver(world,(p,r)=>body.Doors.AllDoors.Any(d=>d.IsAlive&&
             (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)));
         var path=new PhysicalPathfinder(world,terrain);
-        return path.FindPath(Cell(m.Position),goal,Radius(m),true);
+        var blocked=PhysicalCorpseStacks.BlockingCells(body,Size).ToHashSet();
+        return path.FindPath(Cell(m.Position),goal,Radius(m),true,blocked.Contains);
     }
 
     internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,float playerRadius,float seconds)
@@ -70,7 +71,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
             var delta=Difference(center,from);
             if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||
-                !PhysicalSight.IsClear(world,body.Doors,from,center,door))continue;
+                (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))continue;
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
             sound?.Invoke(new(GameSoundId.MonsterSwing,from));
             door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier);
