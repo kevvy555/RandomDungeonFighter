@@ -22,18 +22,23 @@ public sealed class WorldDebugOverlay
     private readonly OptionButton _limbs=new();
     private readonly CheckButton _info=new(){Text="Info",ButtonPressed=true},_warnings=new(){Text="Warn",ButtonPressed=true},
         _errors=new(){Text="Error",ButtonPressed=true},_showSlice=new(){Text="Voxel slice",ButtonPressed=false};
+    private readonly TabContainer _tabs=new();
+    public bool LimbPreviewActive=>Root.Visible&&_tabs.CurrentTab==1;
     private readonly List<EntityId> _ids=new();
     private readonly Label _layer=GameControls.Text("Z +0",14);
     private int _offset;
     private double _elapsed;
     private EntityId? _selected;
 
-    public WorldDebugOverlay(Action close)
+    public WorldDebugOverlay(Action close,Control? inspector=null)
     {
-        var layout=GameControls.Stack(4);Root.AddChild(layout);
+        var outer=GameControls.Stack(4);Root.AddChild(outer);outer.AddChild(GameControls.ActionButton("Close diagnostics",close));
+        outer.AddChild(_tabs);_tabs.CustomMinimumSize=new Vector2(420,540);
+        var layout=GameControls.Stack(4);var scroll=GameControls.Scroll(layout);scroll.Name="Live world";_tabs.AddChild(scroll);
+        if(inspector is not null){inspector.Name="Limb preview";_tabs.AddChild(inspector);}
         var title=new HBoxContainer();layout.AddChild(title);
         title.AddChild(GameControls.Text("Physical diagnostics",20,GameTheme.Gold));
-        title.AddChild(GameControls.ActionButton("Close",close));
+
         layout.AddChild(_status);
         var sliceButtons=new HBoxContainer();layout.AddChild(sliceButtons);sliceButtons.AddChild(_showSlice);
         sliceButtons.AddChild(GameControls.ActionButton("Z -",()=>Adjust(-1)));sliceButtons.AddChild(_layer);
