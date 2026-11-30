@@ -38,6 +38,9 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         var result=_soundCues.ToArray();_soundCues.Clear();return result;
     }
     private System.Numerics.Vector3? _pendingAttack;
+    private int? _pendingKick;
+    public void RequestPlayerKick(int side){if(side is 0 or 1)_pendingKick=side;}
+    public void ClearPendingActions(){_pendingAttack=null;_pendingKick=null;}
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
@@ -68,7 +71,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if (verticalDirection is < -1 or > 1) throw new ArgumentOutOfRangeException(nameof(verticalDirection));
         if (!controller.IsPlaying || clock.IsPaused || seconds == 0)
         {
-            _pendingAttack=null;
+            ClearPendingActions();
             clock.Update(0);
             return;
         }
@@ -109,7 +112,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _lifecycle?.TickBleeding(body,character,seconds);
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
         if(_pendingAttack is { } attack)combat?.RequestPlayerAttack(attack);
-        _pendingAttack=null;
+        if(_pendingKick is { } side)combat?.RequestPlayerKick(side);
+        ClearPendingActions();
         combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
         if(combat is not null){_soundCues.AddRange(combat.DrainSoundCues());_feedback.AddRange(combat.DrainFeedback());}
         _soundCues.AddRange(_monsters.DrainSoundCues());
