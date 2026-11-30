@@ -122,4 +122,18 @@ public sealed class PhysicalAssemblyDraftTest
         Assert.That(draft.Item.Parts,Is.Empty);
         Assert.That(draft.Reserved(_materialId),Is.Zero);
     }
+
+    [Test]
+    public void MisalignedTemplateIsRejectedAndLeavesEmptyDraft()
+    {
+        var draft=Draft();Add(draft);var child=Add(draft,10);
+        draft.Attach(child,draft.Candidates(child,1).First(),1);
+        draft.Item.Name="Design";
+        draft.Item.Parts[child].Transform=draft.Item.Parts[child].Transform with{Z=30};
+        var before=Mass();var reopened=Draft();
+        Assert.Throws<InvalidOperationException>(()=>reopened.LoadTemplate(draft.Item));
+        Assert.That(reopened.Item.Parts,Is.Empty);
+        Assert.That(reopened.Reserved(_materialId),Is.Zero);
+        Assert.That(Mass(),Is.EqualTo(before));
+    }
 }
