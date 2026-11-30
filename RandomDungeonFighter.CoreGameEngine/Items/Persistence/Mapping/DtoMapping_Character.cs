@@ -307,9 +307,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         Yield = rc.Yield,
                         ProcessingState = rc.ProcessingState
                     };
-                    chunk.Width = (float)rc.Width;
-                    chunk.Height = (float)rc.Height;
-                    chunk.Depth = (float)rc.Depth;
+                    chunk.Width = rc.Width;
+                    chunk.Height = rc.Height;
+                    chunk.Depth = rc.Depth;
                     character.AddResourceChunk(chunk);
                 }
             }
