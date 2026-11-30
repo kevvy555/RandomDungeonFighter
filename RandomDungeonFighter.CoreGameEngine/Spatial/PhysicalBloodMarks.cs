@@ -20,13 +20,14 @@ public sealed class PhysicalBloodMarks
 
     public IEnumerable<PhysicalBloodMark> Near(SpatialCoordinate position, int size, int radius)
     {
+        if (radius < 0 || radius > 128) throw new ArgumentOutOfRangeException(nameof(radius));
         var origin = VoxelAddress.FromPosition(position, size);
         var min = origin.Offset(-radius, -radius, -radius, size).Segment;
         var max = origin.Offset(radius, radius, radius, size).Segment;
-        for (var z = min.SegZ; z <= max.SegZ; z++)
-        for (var y = min.SegY; y <= max.SegY; y++)
-        for (var x = min.SegX; x <= max.SegX; x++)
-            if (_segments.TryGetValue(new SegmentAddress(x, y, z), out var marks))
+        for (var z = 0L; z <= max.SegZ - min.SegZ; z++)
+        for (var y = 0L; y <= max.SegY - min.SegY; y++)
+        for (var x = 0L; x <= max.SegX - min.SegX; x++)
+            if (_segments.TryGetValue(min.Offset(x, y, z), out var marks))
                 foreach (var (key, intensity) in marks)
                 {
                     var (dx, dy, dz) = SpatialCoordinateMath.RelativeTo(key.Cell.Center, position, size);
