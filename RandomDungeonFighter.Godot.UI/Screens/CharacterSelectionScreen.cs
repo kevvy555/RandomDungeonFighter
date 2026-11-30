@@ -18,15 +18,21 @@ public sealed class CharacterSelectionScreen
     private readonly CheckBox _materials = new() { Text = "Start with materials" };
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
     private readonly Label _details = GameControls.Text("", 16);
+    private readonly Label _previewStatus = GameControls.Text("", 14, GameTheme.Muted);
+    private readonly VBoxContainer _previewHost = new();
+    private readonly Func<Character, Control> _previewFactory;
+    private Control? _preview;
+    private bool _applyingDraft;
     private readonly Button _create, _save, _current, _delete, _back;
     private readonly Godot.Timer _poll = new() { WaitTime = .05, Autostart = true };
     private bool _loaded;
     private Task<bool>? _operation;
     private Action<bool>? _onComplete;
 
-    public CharacterSelectionScreen(CharacterSelectionController controller, Action back)
+    public CharacterSelectionScreen(CharacterSelectionController controller, Action back, Func<Character, Control> previewFactory)
     {
         _controller = controller;
+        _previewFactory = previewFactory;
         var margin = new MarginContainer();
         Root = margin;
         margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -59,6 +65,11 @@ public sealed class CharacterSelectionScreen
         right.AddChild(_class);
         right.AddChild(_materials);
         right.AddChild(_details);
+        var previewCard = GameControls.Card(columns);
+        previewCard.AddChild(GameControls.Text("3D anatomy", 22));
+        previewCard.AddChild(_previewHost);
+        previewCard.AddChild(_previewStatus);
+        _race.ItemSelected += _ => { if (!_applyingDraft) RefreshPreview(); };
         _save = GameControls.ActionButton("Save", Save);
         right.AddChild(_save);
         _current = GameControls.ActionButton("Set current", SetCurrent);
@@ -129,11 +140,44 @@ public sealed class CharacterSelectionScreen
 
     private void ApplyDraft(CharacterDraft draft)
     {
-        _name.Text = draft.Name;
-        _race.Select(_race.GetItemIndex((int)draft.Race));
-        _class.Select(_class.GetItemIndex((int)draft.Class));
-        _materials.ButtonPressed = false;
+        _applyingDraft = true;
+        try
+        {
+            _name.Text = draft.Name;
+            _race.Select(_race.GetItemIndex((int)draft.Race));
+            _class.Select(_class.GetItemIndex((int)draft.Class));
+            _materials.ButtonPressed = false;
+        }
+        finally { _applyingDraft = false; }
         RefreshControls();
+        RefreshPreview();
+    }
+
+    private void RefreshPreview()
+    {
+        if (_preview is not null)
+        {
+            _previewHost.RemoveChild(_preview);
+            _preview.QueueFree();
+            _preview = null;
+        }
+        if (!_loaded || _race.Selected < 0) return;
+        try
+        {
+            var race = (CharacterRace)_race.GetSelectedId();
+            var selected = _controller.SelectedCharacter;
+            var actual = selected is not null && selected.Race == race;
+            var character = actual ? selected! : _controller.CreateAnatomyPreview(race);
+            _preview = _previewFactory(character);
+            _previewHost.AddChild(_preview);
+            _previewStatus.Text = actual ? "Existing anatomy and equipment. Drag to orbit."
+                : "Example anatomy for this race. Drag to orbit.";
+        }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            _previewStatus.Text = "Anatomy preview unavailable.";
+        }
     }
 
     private void Save()

@@ -63,6 +63,15 @@ public partial class GameRoot : Node
     public bool WorldInputBlocked { get; set; }
     private bool _attackHeld;
 
+    private Control CreateCharacterPreview(RandomDungeonFighter.CoreGameEngine.Models.Character character)
+    {
+        var catalog = Services.Catalog ?? throw new InvalidOperationException("Character definitions unavailable.");
+        var preview = new LimbInspectionPreview(character,
+            catalog.SpeciesDefinitions.GetDefinition(character.SpeciesId),
+            new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)), Services.Items.GetItem);
+        return preview.Root;
+    }
+
     private IEnumerable<GodotInputActionSource> InputSources
     {
         get
@@ -259,7 +268,7 @@ public partial class GameRoot : Node
             () => _Notification(NotificationWMCloseRequest)));
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
-            flow.GoToMainMenu).Root);
+            flow.GoToMainMenu, CreateCharacterPreview).Root);
         Routes.Register(GameFlowScreen.Settings, _ => new SettingsScreen(
             Services.Settings.GetCached(), GetWindow().Size,
             settings => Services.Settings.SaveAsync(settings, _lifetime.Token),

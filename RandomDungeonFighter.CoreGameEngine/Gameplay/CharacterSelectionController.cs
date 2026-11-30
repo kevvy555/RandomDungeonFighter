@@ -46,6 +46,17 @@ public sealed class CharacterSelectionController
 
     public CharacterDraft DefaultDraft => new("", CharacterRace.Human, CharacterClass.Warrior);
 
+    /// <summary>Generate a disposable example of the selected race through the
+    /// canonical species generator. It is never registered, saved or equipped.</summary>
+    public Character CreateAnatomyPreview(CharacterRace race)
+    {
+        if (!Enum.IsDefined(race) || !_speciesStore.HasSpecies(RaceToSpeciesId(race)))
+            throw new ArgumentOutOfRangeException(nameof(race), "Species definition unavailable.");
+        var preview = new Character { Id = EntityId.New(), Race = race, Class = DefaultDraft.Class };
+        GenerateBodyParts(preview, new Random(0));
+        return preview;
+    }
+
     public async Task LoadCharactersAsync()
     {
         LoadError = null;
