@@ -41,12 +41,12 @@ public sealed class ArmourCoverageBuilder
     /// <param name="armourItem">The armour item instance (must have at least one part).</param>
     /// <param name="bodyPart">The body part this armour is equipped on.</param>
     /// <returns>True if coverage was built successfully; false if definitions were missing.</returns>
-    public bool BuildCoverage(ItemInstance armourItem, BodyPartComponent bodyPart)
+    public bool BuildCoverage(ItemInstance armourItem, BodyPartComponent bodyPart, EntityId? itemPartId = null)
     {
         if (armourItem is null || bodyPart is null)
             return false;
 
-        if (!armourItem.Parts.TryGetValue(armourItem.RootPartId, out var rootPart))
+        if (!armourItem.Parts.TryGetValue(itemPartId ?? armourItem.RootPartId, out var rootPart))
             return false;
 
         if (!_defs.TryGetPart(rootPart.DefinitionId, out var partDef))
@@ -55,9 +55,16 @@ public sealed class ArmourCoverageBuilder
         if (!_defs.TryGetMaterial(rootPart.MaterialId, out var materialDef))
             return false;
 
+        if(partDef.Thickness<=0||rootPart.Durability.Current01<=0)return false;
+        if(armourItem.ArmourCoverage?.Any(c=>c.ItemPartId==rootPart.PartId&&c.BodyPartId==bodyPart.ComponentId)==true)
+            return true;
+        var previous=armourItem.ArmourCoverage?.Where(c=>c.ItemPartId==rootPart.PartId).ToArray();
+        var condition=previous is {Length:>0}
+            ?previous.Min(c=>c.MaxDurability>0?c.Durability/c.MaxDurability:0)
+            :(float)rootPart.Durability.Current01;
         var coveragePercent = ComputeCoveragePercent(partDef, bodyPart);
         var effectiveThickness = partDef.Thickness * MaterialThicknessScale(materialDef.CategoryGroup);
-        var maxDurability = ComputeMaxDurability(materialDef, effectiveThickness, rootPart.Mass);
+        var maxDurability = ComputeMaxDurability(materialDef, effectiveThickness, rootPart.HasDensityResolver?rootPart.Mass:rootPart.Volume*materialDef.BaseProps.Density);
 
         var coverage = new ArmourPartCoverage
         {
@@ -65,7 +72,7 @@ public sealed class ArmourCoverageBuilder
             BodyPartId = bodyPart.ComponentId,
             CoveragePercent = coveragePercent,
             ThicknessAtPart = (float)effectiveThickness,
-            Durability = (float)maxDurability,
+            Durability = (float)(maxDurability*Math.Clamp(condition,0,1)),
             MaxDurability = (float)maxDurability
         };
 
