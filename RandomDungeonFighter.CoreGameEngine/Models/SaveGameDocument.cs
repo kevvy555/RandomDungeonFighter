@@ -287,6 +287,7 @@ public sealed class MonsterInstanceDto
     public float? VisionArcDegrees { get; set; }
     public float? HealthRegenPerSecond { get; set; }
     public List<Guid>? OwnedItemIds { get; set; }
+    public List<PlacedObjectDto>? HeldBodyParts { get; set; }
     public List<ResourceChunkEntityDto>? ResourceChunks { get; set; }
     /// <summary>Canonical spatial position. If non-null, supersedes X/Y/DepthLevel during deserialization.</summary>
     public SpatialCoordinateDto? Position { get; set; }
