@@ -53,6 +53,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     Y = part.Transform.Y,
                     Z = part.Transform.Z,
                     RotationDeg = part.Transform.RotationDeg,
+                    RotationXDeg = part.Transform.RotationXDeg,
+                    RotationYDeg = part.Transform.RotationYDeg,
                     ScaleX = part.Transform.ScaleX,
                     ScaleY = part.Transform.ScaleY,
                     ScaleZ = part.Transform.ScaleZ
@@ -114,7 +116,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 dto.AQ,
                 new Transform3D(dto.Transform.X, dto.Transform.Y, dto.Transform.Z,
                                 dto.Transform.RotationDeg,
-                                dto.Transform.ScaleX, dto.Transform.ScaleY, dto.Transform.ScaleZ),
+                                dto.Transform.ScaleX, dto.Transform.ScaleY, dto.Transform.ScaleZ,
+                                dto.Transform.RotationXDeg, dto.Transform.RotationYDeg),
                 new DurabilityState(dto.Durability.Current01),
                 new InstabilityState(dto.Instability.Current),
                 width: dto.Width,
