@@ -34,7 +34,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
                     SnapRadiusLocal: a.SnapRadiusLocal,
                     Label: a.Label,
                     ChildLocalSnapX: a.ChildLocalSnapX,
-                    ChildLocalSnapY: a.ChildLocalSnapY)))
+                    ChildLocalSnapY: a.ChildLocalSnapY,
+                    LocalZ: (a.NormalizedZ - 0.5) * DefaultDepth,
+                    ChildLocalSnapZ: a.ChildLocalSnapZ)))
                 .ToList();
 
             return new PartDef(
@@ -67,5 +69,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         double SnapRadiusLocal = 20.0,
         string? Label = null,
         double? ChildLocalSnapX = null,
-        double? ChildLocalSnapY = null);
+        double? ChildLocalSnapY = null,
+        double NormalizedZ = 0.5,
+        double? ChildLocalSnapZ = null);
 }
