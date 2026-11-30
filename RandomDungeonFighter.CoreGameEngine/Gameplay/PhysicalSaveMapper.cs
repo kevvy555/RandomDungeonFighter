@@ -194,7 +194,11 @@ public static class PhysicalSaveMapper
                 swing.Hands.Any(h=>!actor.BodyParts.Any(p=>p.ComponentId.Value==h)))
                 throw new InvalidDataException("Invalid saved action references.");
         }
-        if(runtime.Ai is { } ai)
+        var aiStates=runtime.InactiveAi.ToList();
+        if(runtime.Ai is { } activeAi)aiStates.Add(activeAi);
+        if(aiStates.Select(s=>s.BodyId).Distinct().Count()!=aiStates.Count)
+            throw new InvalidDataException("Duplicate saved AI body checkpoint.");
+        foreach(var ai in aiStates)
         {
             if(!session.SphereDigStates.TryGetValue(ai.BodyId,out var state)||!float.IsFinite(ai.Accumulator)||ai.Accumulator<0||
                 ai.Accumulator>=Monsters.MonsterService.AiUpdateInterval||ai.Brains.Select(b=>b.ActorId).Distinct().Count()!=ai.Brains.Count)
