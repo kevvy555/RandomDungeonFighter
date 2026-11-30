@@ -20,6 +20,23 @@ public sealed class PhysicalAssemblySnap(IAssemblyQueryService queries)
         =>Vector3.Transform(new Vector3((float)((anchor?.LocalX??0)*transform.ScaleX),
             (float)((anchor?.LocalY??0)*transform.ScaleY),(float)((anchor?.LocalZ??0)*transform.ScaleZ)),transform.Orientation());
 
+    public static bool IsAligned(ItemInstance item,ConnectionInstance connection,IDefinitionStore definitions)
+    {
+        if(!item.Parts.TryGetValue(connection.ParentPartId,out var parent)||
+           !item.Parts.TryGetValue(connection.ChildPartId,out var child)||
+           !definitions.TryGetPart(parent.DefinitionId,out var parentDef)||
+           !definitions.TryGetPart(child.DefinitionId,out var childDef))return false;
+        var slot=parentDef.Anchors.FirstOrDefault(a=>a.Kind==connection.AnchorKind&&a.AnchorSlotId==connection.AnchorSlotId);
+        if(slot is null)return false;
+        var target=AnchorPosition(parent.Transform,slot.Visual);
+        var anchors=childDef.Anchors.Where(a=>a.Kind==connection.AnchorKind).ToArray();
+        if(anchors.Length==0)return false;
+        if(slot.Visual is { } visual&&(visual.ChildLocalSnapX.HasValue||visual.ChildLocalSnapY.HasValue||visual.ChildLocalSnapZ.HasValue))
+            return Vector3.Distance(target,AnchorPosition(child.Transform,new AnchorVisualDef(visual.ChildLocalSnapX??0,
+                visual.ChildLocalSnapY??0,LocalZ:visual.ChildLocalSnapZ??0)))<=.001f;
+        return anchors.Any(a=>Vector3.Distance(target,AnchorPosition(child.Transform,a.Visual))<=.001f);
+    }
+
     public IReadOnlyList<PhysicalSnapCandidate> Find(ItemInstance item,EntityId childId,AnchorKind kind,
         double maxDistance,IDefinitionStore definitions,ValidationContext context)
     {
