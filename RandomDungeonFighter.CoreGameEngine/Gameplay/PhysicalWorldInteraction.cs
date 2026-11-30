@@ -38,7 +38,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(door is { } d)limit=Math.Min(limit,d.Distance);
         Target? best=null;
         var nearest=(float)limit;
-        foreach(var target in Targets(body).OrderBy(t=>t.Id))
+        foreach(var target in Targets(body,world.SegmentSize).OrderBy(t=>t.Id))
         {
             if(!TryTarget(world,body,view.Position,direction,target,nearest,out var distance))continue;
             nearest=distance;best=target;
@@ -182,7 +182,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             !PhysicalCorpseStacks.BlocksRay(body,origin,contact,world.SegmentSize,VoxelAddress.FromPosition(position,world.SegmentSize));
     }
 
-    private IEnumerable<Target> Targets(CelestialBodyState body)
+    private IEnumerable<Target> Targets(CelestialBodyState body,int size)
     {
         foreach(var drop in body.DroppedItems.Where(d=>d.IsActive&&d.UsesPhysicalPosition))
         {
@@ -202,7 +202,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         }
         foreach(var corpse in body.DeadMonsters.Where(m=>m.IsActive&&m.IsDead&&m.UsesPhysicalPosition&&
             (m.CarriedKeyId.HasValue||m.ResourceChunks.Count>0)))
-            yield return new(corpse.Id.Value,corpse.Position,.4f,()=>PhysicalCorpseLoot.Loot(corpse,characters));
+            yield return new(corpse.Id.Value,PhysicalCorpseStacks.PosePosition(body,corpse,size),.4f,()=>PhysicalCorpseLoot.Loot(corpse,characters));
     }
 
     private string InteractPlaced(CelestialBodyState body,PlacedObject obj)
