@@ -594,13 +594,13 @@ public partial class GameRoot : Node
     {
         var characterId = state.CharacterId ?? throw new InvalidOperationException("No character selected for generation.");
         var generation = new GenerationController();
-        return new DungeonGenerationScreen(generation, async seed =>
+        return new DungeonGenerationScreen(generation, async (seed, startInDungeon) =>
         {
             if (!await Services.Session.ReloadCharacterAsync(characterId, _lifetime.Token))
                 throw new InvalidOperationException("Selected character was not found.");
             if (Services.Characters.CurrentCharacter?.IsDead != false)
                 throw new InvalidOperationException("Selected character cannot enter the dungeon.");
-            var config = await Task.Run(() => Services.Session.StartCelestialSession(generation, characterId, seed), _lifetime.Token);
+            var config = await Task.Run(() => Services.Session.StartCelestialSession(generation, characterId, seed, startInDungeon), _lifetime.Token);
             if (state.ReturnScreen == GameFlowScreen.MultiplayerLobby)
             {
                 if (!Services.Multiplayer.IsHosting) throw new InvalidOperationException("Hosting was disconnected.");
