@@ -370,7 +370,7 @@ public sealed class DoorManager
     /// Attempts to unlock a door with the given key. Returns true if successful.
     /// The caller is responsible for removing the key from the player's inventory.
     /// </summary>
-    public bool UnlockDoor(EntityId doorId, EntityId keyId)
+    public bool UnlockDoor(EntityId doorId, EntityId keyId, Func<bool>? consumeKey = null)
     {
         if (!_doors.TryGetValue(doorId, out var door))
             return false;
@@ -379,8 +379,10 @@ public sealed class DoorManager
         if (!door.IsAlive)
             return false;
 
+        if(consumeKey is not null&&!consumeKey())return false;
         door.IsLocked = false;
         door.LinkedKeyId = null;
+        IsDirty=true;
 
         // Unlock paired leaf too.
         if (door.IsDoubleLeaf && door.PairedDoorId.HasValue &&
