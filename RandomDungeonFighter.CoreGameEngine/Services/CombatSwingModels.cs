@@ -82,5 +82,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
         ItemInstance UpdatedWeapon,
 
         /// <summary>All events emitted during this swing.</summary>
-        IReadOnlyList<IGameEvent> Events);
+        IReadOnlyList<IGameEvent> Events)
+    {
+        internal bool PhysicalDropsApplied {get;set;}
+    }
 }
