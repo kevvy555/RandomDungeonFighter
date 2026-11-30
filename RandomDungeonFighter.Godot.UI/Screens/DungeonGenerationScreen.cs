@@ -20,9 +20,13 @@ public sealed class DungeonGenerationScreen
     private readonly Godot.Timer _poll = new() { Autostart = true, WaitTime = .05 };
     private Task? _pending;
     private bool _refreshing;
+    private DungeonPresetPanel? _presets;
+    private DungeonPreviewPanel? _preview;
     public Control Root { get; }
 
-    public DungeonGenerationScreen(GenerationController generation, Func<int, Task> start, Action onStarted, Action back)
+    public DungeonGenerationScreen(GenerationController generation, Func<int, Task> start, Action onStarted, Action back,
+        Func<Task<DungeonPresetsDocument>>? loadPresets=null,Func<DungeonPresetsDocument,Task>? savePresets=null,
+        Func<Func<SessionConfig>,DungeonPreviewPanel>? previewFactory=null)
     {
         _generation = generation;
         _start = start;
@@ -44,11 +48,19 @@ public sealed class DungeonGenerationScreen
         Build2(Page("Corridors and doors"));
         Build3(Page("Junctions and placement"));
         Build4(Page("Monsters"));
+        if(loadPresets is not null&&savePresets is not null)
+        {
+            _presets=new DungeonPresetPanel(_generation,loadPresets,savePresets);Page("Presets").AddChild(_presets.Root);
+        }
+        if(previewFactory is not null)
+        {
+            _preview=previewFactory(CapturePreviewConfig);Page("3D preview").AddChild(_preview.Root);
+        }
         stack.AddChild(_status);
         var actions = new HBoxContainer();
         stack.AddChild(actions);
         _startButton = GameControls.ActionButton("Start on celestial body", Start);
-        _back = GameControls.ActionButton("Back", back);
+        _back = GameControls.ActionButton("Back", ()=>{if(_pending is null&&_presets?.Busy!=true&&_preview?.Busy!=true)back();});
         actions.AddChild(_back);
         actions.AddChild(_startButton);
         Root.AddChild(_poll);
@@ -85,10 +97,10 @@ public sealed class DungeonGenerationScreen
         Number(content, "Maximum level gap", () => _generation.MaxLevelSpacing, () => _generation.MaxLevelSpacingMin, () => _generation.MaxLevelSpacingMax, _generation.SetMaxLevelSpacing);
         Toggle(content, "All segments", () => _generation.AllSegments, _generation.SetAllSegments);
         Toggle(content, "Random segments", () => _generation.RandomSegments, _generation.SetRandomSegments);
-        TextField(content, "Galaxy name", _generation.GalaxyName, value => _generation.GalaxyName = value);
-        TextField(content, "Solar system name", _generation.SolarSystemName, value => _generation.SolarSystemName = value);
-        TextField(content, "Celestial body name", _generation.CelestialBodyName, value => _generation.CelestialBodyName = value);
-        TextField(content, "Dungeon name", _generation.DungeonName, value => _generation.DungeonName = value);
+        TextField(content, "Galaxy name", () => _generation.GalaxyName, value => _generation.GalaxyName = value);
+        TextField(content, "Solar system name", () => _generation.SolarSystemName, value => _generation.SolarSystemName = value);
+        TextField(content, "Celestial body name", () => _generation.CelestialBodyName, value => _generation.CelestialBodyName = value);
+        TextField(content, "Dungeon name", () => _generation.DungeonName, value => _generation.DungeonName = value);
     }
 
     private void Build1(VBoxContainer content)
@@ -127,7 +139,8 @@ public sealed class DungeonGenerationScreen
         foreach (var mode in Enum.GetValues<DoorSwingMode>())
             swing.AddItem(mode.ToString(), (int)mode);
         swing.Select(swing.GetItemIndex((int)_generation.DoorSwingMode));
-        swing.ItemSelected += _ => _generation.SetDoorSwingMode((DoorSwingMode)swing.GetSelectedId());
+        _refresh.Add(()=>swing.Select(swing.GetItemIndex((int)_generation.DoorSwingMode)));
+        swing.ItemSelected += _ => {if(!_refreshing&&_pending is null)_generation.SetDoorSwingMode((DoorSwingMode)swing.GetSelectedId());};
         content.AddChild(GameControls.Text("Door swing mode"));
         content.AddChild(swing);
     }
@@ -186,11 +199,12 @@ public sealed class DungeonGenerationScreen
         box.Toggled += value => { if (!_refreshing && _pending is null) { write(value); Refresh(); } };
     }
 
-    private static void TextField(VBoxContainer parent, string name, string value, Action<string> write)
+    private void TextField(VBoxContainer parent, string name, Func<string> read, Action<string> write)
     {
         parent.AddChild(GameControls.Text(name));
-        var field = new LineEdit { Text = value };
-        field.TextChanged += write;
+        var field = new LineEdit { Text = read() };
+        _refresh.Add(()=>field.Text=read());
+        field.TextChanged += value=>{if(!_refreshing&&_pending is null)write(value);};
         parent.AddChild(field);
     }
 
@@ -206,9 +220,17 @@ public sealed class DungeonGenerationScreen
         finally { _refreshing = false; }
     }
 
+    private SessionConfig CapturePreviewConfig()
+    {
+        if(!int.TryParse(_seed.Text,out var seed))throw new ArgumentException("Enter a valid integer universe seed.");
+        if(_generation.JunctionPercentTotal!=100)throw new InvalidOperationException("Junction percentages must total 100.");
+        return _generation.BuildConfig(seed) with { UseConnectedPhysicalStairs=true,
+            PhysicalMinPlanetRadius=_generation.MinPlanetSize,PhysicalMaxPlanetRadius=_generation.MaxPlanetSize };
+    }
+
     private void Start()
     {
-        if (_pending is not null) return;
+        if (_pending is not null||_presets?.Busy==true||_preview?.Busy==true) return;
         if (!int.TryParse(_seed.Text, out var seed))
         {
             _status.Text = "Enter a valid integer universe seed.";
