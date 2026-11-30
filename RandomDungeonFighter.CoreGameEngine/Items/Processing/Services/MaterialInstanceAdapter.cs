@@ -61,6 +61,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             IDefinitionStore defs,
             MaterialState defaultState = MaterialState.Solid)
         {
+            if(chunk.ProcessingState is { } processed)
+                return new MaterialInstance(chunk.MaterialId,processed.State,chunk.Mass,chunk.Purity,
+                    processed.ProcessedTier,processed.Tags,processed.EffectiveProps,processed.WarpedSeverity,chunk.Yield);
             var materialDef = defs.GetMaterial(chunk.MaterialId);
 
             var effectiveProps = new ProcessedMaterialProps(
