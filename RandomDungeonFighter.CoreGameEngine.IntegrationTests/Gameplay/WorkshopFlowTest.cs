@@ -31,6 +31,19 @@ public sealed class WorkshopFlowTest
         flow.BackFromCrafting();
         Assert.That(flow.State,Is.EqualTo(origin));
     }
+    [Test]
+    public void InventoryBackedWorkshopActionsRequireLivingCharacter()
+    {
+        var characters=new CharacterService(new MemoryStore(),new ItemStorageService());
+        var flow=new GameFlowController(characters);
+        Assert.That(flow.HasCraftingCharacter,Is.False);
+        var character=new Character{Id=EntityId.New()};
+        characters.SetCurrentCharacterLocal(character);
+        Assert.That(flow.HasCraftingCharacter,Is.True);
+        character.IsDead=true;
+        Assert.That(flow.HasCraftingCharacter,Is.False);
+    }
+
     private sealed class MemoryStore:ICharacterStore
     {
         private CharactersDocument _doc=new();
