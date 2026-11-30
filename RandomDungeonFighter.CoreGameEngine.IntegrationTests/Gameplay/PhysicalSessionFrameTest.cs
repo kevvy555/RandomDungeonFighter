@@ -69,6 +69,34 @@ public sealed class PhysicalSessionFrameTest
         Assert.That(character.LifeforceCurrent, Is.EqualTo(12));
     }
 
+    [Test]
+    public void SessionAttachmentRestoresRuntimeBeforeFirstTickAndKeepsSameSessionState()
+    {
+        var character=new Character();
+        var characters=new CharacterService(new EmptyStore(),new ItemStorageService());
+        characters.SetCurrentCharacterLocal(character);
+        var settings=new GameSettings();
+        var clock=new GameTimeService(settings.GameTimeSettings);
+        var frame=new PhysicalSessionFrame(clock,settings,characters,
+            new DerivedStatsService(new MaterialAggregationService()),null);
+        var config=new SessionConfig(64,42,6,RoomCount:1,MinRoomCount:0,MinDungeonLevels:1,MaxDungeonLevels:1)
+            {UseConnectedPhysicalStairs=true};
+        var session=GameSession.CreateOnCelestialBody(character.Id,config,1,1);
+        session.SavedPhysicalRuntime=new PhysicalRuntimeSave{RewardRandomState=123};
+        frame.AttachSession(session);
+        frame.CaptureRuntime(session);
+        Assert.That(session.SavedPhysicalRuntime!.RewardRandomState,Is.EqualTo(123UL));
+        Assert.That(clock.TotalGameSeconds,Is.Zero);
+        session.SavedPhysicalRuntime.RewardRandomState=456;
+        frame.AttachSession(session);
+        frame.CaptureRuntime(session);
+        Assert.That(session.SavedPhysicalRuntime!.RewardRandomState,Is.EqualTo(123UL));
+        var next=GameSession.CreateOnCelestialBody(character.Id,config with{Seed=99},1,1);
+        frame.AttachSession(next);
+        frame.CaptureRuntime(next);
+        Assert.That(next.SavedPhysicalRuntime!.RewardRandomState,Is.EqualTo(99UL));
+    }
+
     private sealed class EmptyStore : ICharacterStore
     {
         public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)

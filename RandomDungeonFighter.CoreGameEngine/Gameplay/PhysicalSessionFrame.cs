@@ -52,6 +52,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
     {
         if(clock.IsPaused||!controller.IsPlaying)return;
+        AttachSession(controller.Session);
         _interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
         if(characters.GetCurrentCharacter() is { } player)CharacterCarryState.Refresh(player,characters.GetItem,derived,definitions);
         if(!string.IsNullOrWhiteSpace(_interactionMessage))_feedback.Add(new(_interactionMessage,PhysicalFeedbackKind.Information));
@@ -60,6 +61,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     {
         // An explicit inventory command is allowed while simulation is paused by the inventory screen.
         if(!controller.IsPlaying)return (false,"Game is not active");
+        AttachSession(controller.Session);
         var result=_interaction.DropInventoryObject(controller,id,clock.TotalGameSeconds);
         if(result.Success&&characters.GetCurrentCharacter() is { } character)
             CharacterCarryState.Refresh(character,characters.GetItem,derived,definitions);
@@ -68,9 +70,40 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     }
     public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
+    /// <summary>Bind the canonical session before input or capture; reattachment
+    /// to the same session retains all accepted actions and AI state.</summary>
+    public void AttachSession(GameSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if(ReferenceEquals(_session,session))return;
+
+        _session = session;
+        _maintenance = new DungeonFrameMaintenance();
+        _monsters=new();combat?.Reset(session.Config.Seed);_interactionMessage=null;
+        _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
+        if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
+        _rewards = new PhysicalRandom(unchecked((ulong)session.Config.Seed));
+        if(_lifecycle is not null)
+            foreach(var state in session.SphereDigStates.Values)
+            {
+                _lifecycle.BindRestoredResources(state);
+                PhysicalCorpseStacks.Rebuild(state,session.Config.SegmentSizeTiles);
+                // Clear orphan timers before restoring accepted actions.
+                foreach(var actor in state.Monsters.Concat(state.DeadMonsters))actor.SwingTimer=0;
+            }
+        if(session.SavedPhysicalRuntime is { } runtime)
+        {
+            _rewards=new(runtime.RewardRandomState);
+            _maintenance.RestoreCleanupDays(session,runtime.ScrapCleanupDays);
+            _monsters.RestoreInactive(runtime.InactiveAi);
+            if(runtime.Ai is { } ai)_monsters.Restore(ai,session);
+            combat?.RestoreRuntime(runtime,session,characters.GetCurrentCharacter());
+        }
+    }
+
     public void CaptureRuntime(GameSession session)
     {
-        if(!ReferenceEquals(_session,session))return;
+        AttachSession(session);
         var state=combat?.CaptureRuntime()??new PhysicalRuntimeSave();
         state.RewardRandomState=_rewards.State;
         state.Ai=_monsters.Capture(session);
@@ -93,31 +126,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             clock.Update(0);
             return;
         }
-        if (!ReferenceEquals(_session, controller.Session))
-        {
-            _session = controller.Session;
-            _maintenance = new DungeonFrameMaintenance();
-            _monsters=new();combat?.Reset(controller.Session.Config.Seed);_interactionMessage=null;
-            _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
-            if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
-            _rewards = new PhysicalRandom(unchecked((ulong)controller.Session.Config.Seed));
-            if(_lifecycle is not null)
-                foreach(var state in controller.Session.SphereDigStates.Values)
-                {
-                    _lifecycle.BindRestoredResources(state);
-                    PhysicalCorpseStacks.Rebuild(state,controller.Session.Config.SegmentSizeTiles);
-                    // Clear orphan timers before restoring accepted actions.
-                    foreach(var actor in state.Monsters.Concat(state.DeadMonsters))actor.SwingTimer=0;
-                }
-            if(controller.Session.SavedPhysicalRuntime is { } runtime)
-            {
-                _rewards=new(runtime.RewardRandomState);
-                _maintenance.RestoreCleanupDays(controller.Session,runtime.ScrapCleanupDays);
-                _monsters.RestoreInactive(runtime.InactiveAi);
-                if(runtime.Ai is { } ai)_monsters.Restore(ai,controller.Session);
-                combat?.RestoreRuntime(runtime,controller.Session,characters.GetCurrentCharacter());
-            }
-        }
+        AttachSession(controller.Session);
 
         var character = characters.GetCurrentCharacter();
         var playerWasAlive=character is {IsDead:false};

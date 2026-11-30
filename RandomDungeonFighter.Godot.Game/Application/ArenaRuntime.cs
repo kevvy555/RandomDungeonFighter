@@ -54,6 +54,7 @@ public sealed class ArenaRuntime : IDisposable
             Controller=new GameSessionController(session,_network,characters,new InjuryEffectService(),catalog.InjuryDefinitions);
             Controller.RestoreSnapshot(session.LastControllerSnapshot!);
             World=new PhysicalWorldBinding(Controller);
+            Frame.AttachSession(session);
             _logger.Start();
         }
         catch

@@ -865,6 +865,7 @@ public partial class GameRoot : Node
     {
         var controller = Services.Session.AttachCurrent();
         EnsureBrowserSession(controller.Session);
+        Services.PhysicalFrame?.AttachSession(controller.Session);
         var physical = Services.Session.PhysicalWorld
             ?? throw new InvalidOperationException("Session has no physical world.");
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
