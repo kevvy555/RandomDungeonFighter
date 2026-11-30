@@ -78,6 +78,8 @@ public sealed class PhysicalMovementSaveDto
     public double VelocityZ { get; set; }
     public float FacingAngle { get; set; }
     public double ReentryGraceSeconds { get; set; }
+    public float FallSpeed {get;set;}
+    public Gameplay.PhysicalJumpSnapshot? Jump {get;set;}
 }
 
 /// <summary>Canonical player coordinate; shared by the legacy and physical save paths.</summary>
