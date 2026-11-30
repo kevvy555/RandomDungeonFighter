@@ -111,13 +111,14 @@ public sealed class ContainerService
     public bool TryExtractForEquipment(CreatureEntity creature,ItemInstance item)
     {
         var parents=_itemStorage.GetAll().Where(i=>i.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(item.ItemId)==true)).ToArray();
-        if(parents.Length==0)return true;
+        if(parents.Length==0)return TryGetIndependentTree(item,out _);
         if(parents.Length!=1||parents[0].OwnerCharacterId!=creature.Id||
             parents[0].Parts.Values.Sum(p=>p.Compartment?.Contents.Count(id=>id==item.ItemId)??0)!=1)return false;
         var path=FindCarriedContainerPath(creature,item.ItemId);
         if(path is null||path.Any(e=>e.Item.OwnerCharacterId!=creature.Id)||
             path[^1].Item.ItemId!=parents[0].ItemId||
-            path[^1].Compartment.Contents.Count(id=>id==item.ItemId)!=1)return false;
+            path[^1].Compartment.Contents.Count(id=>id==item.ItemId)!=1||
+            !TryGetIndependentTree(item,out _,path[^1].Compartment))return false;
         return TryDetachFromCarriedCompartment(creature,item);
     }
 
