@@ -279,7 +279,10 @@ public partial class GameRoot : Node
                 controller.GetPhysicalPlayerView(),controller.TryTravelToPhysicalSurfaceEntry).Root;
         });
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
-            Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
+            Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory,
+            id => Services.PhysicalFrame is { } frame && Services.Session.Controller is { } controller
+                ? frame.DropHeldBodyPart(controller,id) : (false,"No active physical session."),
+            SaveInventoryWorldAsync).Root);
         Routes.Register(GameFlowScreen.ControlTesting,_=>ControlTestingScreen.Create(flow.GoToMainMenu));
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
         Routes.Register(GameFlowScreen.PartLibrary,_=>
@@ -343,6 +346,13 @@ public partial class GameRoot : Node
             }
             else await Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token);
         },flow.ReturnToCraftingHub).Root;
+    }
+
+    private async Task SaveInventoryWorldAsync()
+    {
+        var binding=_saveBinding??throw new InvalidOperationException("Save storage unavailable.");
+        var result=await binding.SaveAsync(_lifetime.Token);
+        if(!result.Success)throw new InvalidOperationException(string.Join("; ",result.Errors));
     }
 
     private Control CreateAssemblyScreen(GameFlowState state)
