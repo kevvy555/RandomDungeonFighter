@@ -67,6 +67,19 @@ public sealed class PlacedPickupService
         }
     }
 
+    /// <summary>Physical-session pickup uses the anatomical hand model rather than legacy slots.</summary>
+    public bool TryPickupPhysicalBodyPart(PlacedObject obj, CreatureEntity creature)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(creature);
+        if (!obj.IsActive || obj.PhysicalPosition is not { IsValid: true } ||
+            HeldBodyPart.FromPlaced(obj) is not { } held || !creature.TryHoldBodyPart(held))
+            return false;
+        obj.IsActive = false;
+        obj.PhysicalPosition = null;
+        return true;
+    }
+
     private bool TryPickupItem(PlacedObject obj, HandSlot slot)
     {
         var item = _itemStorage.GetItem(obj.LinkedItemId);
