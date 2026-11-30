@@ -34,17 +34,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
     }
 
     private bool IsCorpseStackBlocked(CelestialBodyState state, SpatialCoordinate position, float radius)
-    {
-        foreach (var corpse in state.DeadMonsters)
-        {
-            if (!Corpse(corpse) || !Overlaps(position, radius, corpse.Position, CollisionService.CorpseCollisionRadius))
-                continue;
-            var cell = VoxelAddress.FromPosition(corpse.Position, Size);
-            if (PhysicalCorpseStacks.Height(state,cell,Size)>=2)
-                return true;
-        }
-        return false;
-    }
+        =>PhysicalCorpseStacks.BlocksVolume(state,position,radius,Size);
 
     public SpatialCoordinate MovePlayer(SpatialCoordinate start, Vector3 displacement, float radius, double strength,
         Func<SpatialCoordinate, bool>? stopAfter = null)
@@ -87,6 +77,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             }
             return start;
         }
+        if(!state.Monsters.Any(m=>m!=actor&&Living(m)&&Overlaps(start,radius,m.Position,Radius(m))))return start;
         return TryPush(start,start,radius,actor.Strength,actor,player,playerRadius,out var accepted,true)?accepted:start;
     }
 
