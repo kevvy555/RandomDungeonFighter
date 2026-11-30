@@ -2624,8 +2624,21 @@ public sealed class GameSessionController
     /// Teleports the player to the surface entry matching the given dungeon index
     /// without entering underground. Used by the dungeon browser panel.
     /// </summary>
+    public bool TryTravelToPhysicalSurfaceEntry(PhysicalDungeonId target)
+    {
+        if(!IsPlaying||IsJumping||_characterService?.GetCurrentCharacter()?.IsDead==true||
+           _physicalMotion is not { } motion||!motion.TryTravelToSurfaceEntry(target))return false;
+        EffectiveSpeedTilesPerSecond=0;
+        IsRunning=false;
+        _multiplayer.UpdateLocalPlayer(motion.Position);
+        return true;
+    }
+
+    /// <summary>Legacy surface browser action; physical sessions use the same-body command.</summary>
     public bool TeleportToDungeonSurface(int dungeonIndex)
     {
+        if(_physicalMotion is { BodyId: { } bodyId })
+            return TryTravelToPhysicalSurfaceEntry(new(bodyId,dungeonIndex));
         if (!_surfaceMode) return false;
 
         var sphere = FindSphereShape();
