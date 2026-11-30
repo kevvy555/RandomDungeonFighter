@@ -78,4 +78,35 @@ public sealed class EquipmentCommandHandlerTest
         Assert.That(handler.HandleEquip(new(character.Id,light,torso.ComponentId.Value,light,"Cloth")).Success,Is.False);
         Assert.That(torso.WornItems,Has.Count.EqualTo(1));
     }
+    [Test]
+    public void InseparableItemCanRetainCoverageGapOnSeveredBodyPart()
+    {
+        var character=new Character{Id=EntityId.New()};
+        var torso=Body(BodyPartType.Torso);var head=Body(BodyPartType.Head);
+        character.SetBodyParts(new[]{torso,head});head.IsSevered=true;
+        var a=Part();var b=Part();
+        var item=new ItemInstance(new SchemaVersion(1),default,EntityId.New(),a.PartId)
+            {OwnerCharacterId=character.Id,IsWearable=true,EquipMode=EquipMode.Inseparable};
+        item.Parts.Add(a.PartId,a);item.Parts.Add(b.PartId,b);character.AddOwnedItem(item.ItemId);
+        var handler=new EquipmentCommandHandler(_=>character,_=>Species(),resolveItem:_=>item);
+        var maps=new Dictionary<EntityId,EntityId>{{a.PartId,torso.ComponentId},{b.PartId,head.ComponentId}};
+        Assert.That(handler.HandleEquip(new(character.Id,item.ItemId,ComponentMappings:maps)).Success,Is.True);
+        Assert.That(torso.WornItems.Single().ItemPartId,Is.EqualTo(a.PartId));
+        Assert.That(head.WornItems,Is.Empty);
+    }
+
+    [Test]
+    public void RingUsesFingerLimitAndCannotBeWornOnTorso()
+    {
+        var character=new Character{Id=EntityId.New()};
+        var torso=Body(BodyPartType.Torso);var finger=Body(BodyPartType.Finger);
+        character.SetBodyParts(new[]{torso,finger});
+        var a=EntityId.New();var b=EntityId.New();character.AddOwnedItem(a);character.AddOwnedItem(b);
+        var species=Species();species.WearCapabilities![BodyPartType.Finger]=new(){MaxRings=1};
+        var handler=new EquipmentCommandHandler(_=>character,_=>species);
+        Assert.That(handler.HandleEquip(new(character.Id,a,torso.ComponentId.Value,a,"Ring")).Success,Is.False);
+        Assert.That(handler.HandleEquip(new(character.Id,a,finger.ComponentId.Value,a,"Ring")).Success,Is.True);
+        Assert.That(handler.HandleEquip(new(character.Id,b,finger.ComponentId.Value,b,"Ring")).Success,Is.False);
+        Assert.That(finger.WornItems,Has.Count.EqualTo(1));
+    }
 }
