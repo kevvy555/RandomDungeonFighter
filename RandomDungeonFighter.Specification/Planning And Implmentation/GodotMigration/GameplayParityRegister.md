@@ -60,3 +60,6 @@ S39 backend implementation complete pending validation: body-local scenario iden
 
 ## Physical AI/combat checkpoint
 S36 physical target geometry implemented pending validation; S30/S34/S35/S37/S38 progressed to live session calls. Shared pose snapshot, nearest directional anatomical contact, canonical occlusion and reach, original attack/damage/bleed/death pipeline, mining and door actions, key/loot pickup. Explicit remaining action parity, inventory/inspect/drop/limb, knockback, armour scrap and native verification in ImplementationCheckpoints.md. New-save persistence required; old-save conversion waived D17.
+
+## Physical stair traversal checkpoint
+S23/S27 progressed: normal walking can follow generated stairs in either direction without teleport; blocked physical routes are rejected at generation, existing room and stair annotations preserved. Explicit shaft climbing remains. Tests authored for both directions across segment, obstruction, shaft distinction, actual surface marker, missing entrance and allocation/sphere boundaries. Sparse allocation surface connectivity and complete collision/traversal parity remain open; no execution under D10.
