@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -27,6 +28,11 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private readonly PhysicalEnvironmentImpact _environment=new(definitions,derived,items);
     private Random _random=new(0);
     private Vector3? _request;
+    private readonly List<PhysicalSoundCue> _soundCues=new();
+    public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
+    {
+        var result=_soundCues.ToArray();_soundCues.Clear();return result;
+    }
     private float _playerCooldown;
     public float PlayerCooldown=>_playerCooldown;
     public string LastAction {get;private set;}=string.Empty;
@@ -34,7 +40,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
 
     public void Reset(int seed)
     {
-        _swings.Clear();_poses.Clear();_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
+        _swings.Clear();_poses.Clear();_soundCues.Clear();_request=null;_playerCooldown=0;_random=new(seed);LastAction=string.Empty;
     }
 
     public void RequestPlayerAttack(Vector3 direction)
@@ -93,6 +99,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         _playerCooldown=_damage.ComputeSwingInterval(weapon,player)/Math.Max(.05f,injurySpeed);
         _swings[player.Id]=new(player,bodyId,weapon.ItemId,aim,new(Math.Min(.25f,_playerCooldown)));
         LastAction="Swing";
+        _soundCues.Add(new(GameSoundId.PlayerSwing));
     }
 
     private void BeginMonster(MonsterInstance m,Guid bodyId,SpatialCoordinate target,int size)
@@ -105,6 +112,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var weapon=m.MainHandItemId is { } id?items.GetItem(id):null;
         _swings[m.Id]=new(m,bodyId,weapon?.LifecycleState==ItemLifecycleState.Broken?null:weapon?.ItemId,
             Vector3.Normalize(delta),new(.25f));
+        _soundCues.Add(new(GameSoundId.MonsterSwing,m.Position));
     }
 
     private void Resolve(GameSessionController controller,Character player,CelestialBodyState body,
@@ -123,7 +131,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             Candidates(body,player,view,attacker));
         if(contact is null&&monster is null&&weapon is not null)
         {
-            LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds);
+            LastAction=_environment.Resolve(controller,body,world,player,weapon,origin,swing.Direction,reach,_random.Next(),gameSeconds,out var sound);
+            if(sound is { } cue)_soundCues.Add(new(cue));
             return;
         }
         if(monster is null&&built is not null)
@@ -132,16 +141,22 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             if(attacker.StaminaCurrent<cost){LastAction="Not enough stamina.";return;}
             attacker.StaminaCurrent-=cost;
         }
-        if(contact is not { } hit||monster is not null&&hit.Creature!=player)return;
+        if(contact is not { } hit||monster is not null&&hit.Creature!=player)
+        {
+            _soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));return;
+        }
         if(!hit.Creature.IsDead&&_random.NextDouble()>Math.Clamp(HitChanceCalculator.Compute(attacker.Strength,
             attacker.Dexterity,hit.Creature.Dexterity,attacker.BloodStrengthMultiplier,built?.DerivedStats.HandlingDemand??0)-hit.Part.AimedStrikePenalty,.05,.95))
-        {if(monster is null)LastAction="Miss";return;}
+        {if(monster is null)LastAction="Miss";_soundCues.Add(new(GameSoundId.WeaponMiss,monster?.Position));return;}
         var attack=built?.Attack??new AttackDefinition{RawDamage=attacker.BaseDamage*attacker.BloodStrengthMultiplier,
             StrikeIntensity=attacker.BloodStrengthMultiplier,WeaponSurfaceHardness=attacker.SurfaceHardness,WeaponType=WeaponType.Blunt};
         var wasCorpse=hit.Creature.IsCorpseAttackable;
         var report=combat.ResolveCombat(new CombatTarget{Target=hit.Creature,Attack=attack,ForcedHitLocation=hit.Part},
             CombatSource.FromCreature(attacker.Id,attacker.Name),species.GetDefinition(hit.Creature.SpeciesId),
             built?.WeaponId,built?.ContactPartId,r=>{if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);});
+        _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
+        if(!wasCorpse)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
+            monster is null?hit.Position:null));
         if(report is not null)PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
         if(hit.Creature is MonsterInstance target&&!wasCorpse){target.WasRecentlyHit=true;target.AttackCooldownRemaining=Math.Max(.15f,target.AttackCooldownRemaining);}
         if(monster is null)LastAction=$"Hit {hit.Creature.Name}: {hit.Part.PartType}";
