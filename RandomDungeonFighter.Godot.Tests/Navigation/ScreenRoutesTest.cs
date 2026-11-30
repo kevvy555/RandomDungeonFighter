@@ -27,6 +27,17 @@ public sealed class ScreenRoutesTest
     }
 
     [Test]
+    public void CompletenessCheckReportsMissingFactoriesAndAcceptsEveryDeclaredRoute()
+    {
+        var routes = new ScreenRoutes<GameFlowState>();
+        var missing = Assert.Throws<InvalidOperationException>(() => routes.RequireCompleteRegistration());
+        Assert.That(missing!.Message, Does.Contain(nameof(GameFlowScreen.GameOver)));
+        foreach (var screen in Enum.GetValues<GameFlowScreen>())
+            routes.Register(screen, state => state);
+        Assert.DoesNotThrow(() => routes.RequireCompleteRegistration());
+    }
+
+    [Test]
     public void DuplicateRegistrationIsRejected()
     {
         var routes = new ScreenRoutes<GameFlowState>();
