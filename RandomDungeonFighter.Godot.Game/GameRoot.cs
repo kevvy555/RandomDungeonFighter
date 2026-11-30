@@ -47,6 +47,7 @@ public partial class GameRoot : Node
     private GameFlowScreen? _mountedScreen;
     private PhysicalWorldPresentation? _physicalPresentation;
     private WorldDebugOverlay? _worldDiagnostics;
+    private PhysicalSoundPlayer? _sound;
     private readonly System.Collections.Concurrent.ConcurrentQueue<GameFlowState> _pendingFlow = new();
 
     public ScreenRoutes<Control> Routes { get; } = new();
@@ -92,6 +93,7 @@ public partial class GameRoot : Node
         try
         {
             _services = GameServices.CreateDesktop();
+            _sound = new PhysicalSoundPlayer(Path.Combine(AppContext.BaseDirectory,"Sounds"));
             _startup = _services.InitializeAsync(_lifetime.Token);
         }
         catch (Exception error)
@@ -167,6 +169,12 @@ public partial class GameRoot : Node
                     motion?.EffectiveSpeedTilesPerSecond ?? 0, motion?.IsPhysicalGrounded ?? false,
                     motion?.IsJumping == true ? motion.JumpProgress : null);
                 _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter, animation, Services.Multiplayer.RemotePlayerStates);
+                if(_sound is { } sound&&Services.PhysicalFrame is { } soundFrame)
+                {
+                    sound.Advance(delta,physical.Origin.Mapper);
+                    foreach(var cue in soundFrame.DrainSoundCues())
+                        sound.Play(cue,_physicalPresentation.Root,physical.Origin.Mapper,physical.Player.Position);
+                }
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
@@ -591,6 +599,8 @@ public partial class GameRoot : Node
 
     private void UnmountPhysicalWorld()
     {
+        _sound?.StopAll();
+        _services?.PhysicalFrame?.DrainSoundCues();
         if (_worldDiagnostics is { } diagnostics)
         {
             diagnostics.Root.GetParent()?.RemoveChild(diagnostics.Root);
