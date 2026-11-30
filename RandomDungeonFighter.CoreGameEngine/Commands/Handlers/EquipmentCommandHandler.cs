@@ -56,6 +56,9 @@ public sealed class EquipmentCommandHandler
         if (!character.OwnsItem(cmd.ItemId))
             return new EquipmentCommandResult(false, "Item is not owned by this character.");
 
+        if (character.HeldBodyParts.ContainsKey(cmd.ItemId) || character.ResourceChunks.ContainsKey(cmd.ItemId))
+            return new EquipmentCommandResult(false, "This object is not equipment.");
+
         // Body-part-based equip path.
         if (cmd.BodyPartComponentId.HasValue)
         {
