@@ -20,7 +20,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
 
         // Deterministic contact selection roll (provided by caller)
         int ContactSelectionRoll,
-        bool IsHeavyStrike);
+        bool IsHeavyStrike,
+        EntityId? ForcedContactPartId = null);
 
     public sealed record ImpactResolution(
         EntityId ContactPartId,
@@ -34,5 +35,6 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Combat
     public sealed record StressApplyResult(
         Instances.ItemInstance Item,
         ImpactResolution Resolution,
-        IReadOnlyList<Events.IGameEvent> Events);
+        IReadOnlyList<Events.IGameEvent> Events,
+        double LifeforceDrained = 0.0);
 }
