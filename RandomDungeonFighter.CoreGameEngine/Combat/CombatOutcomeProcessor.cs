@@ -20,6 +20,7 @@ public sealed class CombatOutcomeProcessor
 {
     private readonly SeveranceService _severanceService;
     private readonly EquipService _equipService;
+    private readonly CriticalInjuryService _critical=new(new DeathTimerService());
 
     public CombatOutcomeProcessor(
         SeveranceService severanceService,
@@ -70,6 +71,19 @@ public sealed class CombatOutcomeProcessor
             report.HitBodyPart.IsSevered = true;
             severanceReport = _severanceService.ProcessSeverance(
                 target, report.HitBodyPart, speciesDefinition);
+            // The cascade can destroy organs after the pipeline's critical step.
+            // Re-evaluate only that terminal rule; the timer service deduplicates
+            // by organ group and never restarts a running countdown.
+            if(!target.IsDead)
+            {
+                var existing=target.DeathState?.ActiveTimers.ToHashSet()??new HashSet<DeathTimer>();
+                _critical.CheckDeathConditions(target,speciesDefinition);
+                report.IsLethal=target.IsDead;
+                if(target.DeathState is { } death)
+                    foreach(var timer in death.ActiveTimers)
+                        if(!existing.Contains(timer))report.DeathTimersStarted.Add(timer);
+                if(target.IsDead)target.Health=0;
+            }
         }
 
         return severanceReport;
