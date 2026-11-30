@@ -141,7 +141,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
         _firstPerson.Refresh(character,player.Context==PhysicalMovementContext.Underground,mapper.UnitsPerTile);
-        _listener.GlobalTransform=new Transform3D(_camera.GlobalTransform.Basis,mapper.ToRender(player.Position));
+        _listener.GlobalTransform=new global::Godot.Transform3D(_camera.GlobalTransform.Basis,mapper.ToRender(player.Position));
         _stars.Position = pose.Position;
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;
         _sun.Visible = player.Context != PhysicalMovementContext.Underground;
