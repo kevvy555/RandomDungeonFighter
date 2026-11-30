@@ -30,7 +30,7 @@ public sealed class PhysicalPlayerMotion
     private const double LaunchGrace=2;
     private const double EscapeVelocitySegments=.5;
     // Existing underground fallback radius is .35 tiles; anatomy sizing belongs to S31/S37.
-    private float Radius => _player.CollisionRadius>0?Math.Min(_player.CollisionRadius,.49f):.35f;
+    public float Radius=>PhysicalActorCollision.Radius(_player.CollisionRadius);
     private int Size=>_queries.SegmentSize;
 
     public PhysicalPlayerMotion(WorldEntity player,SpatialManager spatial,WorldVolumeQueries queries,
@@ -70,7 +70,7 @@ public sealed class PhysicalPlayerMotion
             var cell=VoxelAddress.FromPosition(position,Size);
             position=new SpatialCoordinate(cell.Segment,new LocalPosition(position.Local.X,position.Local.Y,cell.Z+.5f));
         }
-        if(Context!=PhysicalMovementContext.Space&&!_terrain.CanOccupy(position,Radius))
+        if(Context!=PhysicalMovementContext.Space&&!_actorClearance.CanOccupy(position,Radius))
             throw new InvalidOperationException("Physical player position overlaps solid terrain.");
         _player.Position=position;
     }
@@ -297,7 +297,7 @@ public sealed class PhysicalPlayerMotion
         {
             if(Context==PhysicalMovementContext.Space)return false;
             var up=Context==PhysicalMovementContext.Surface?Radial(Position,CurrentSphere!):Vector3.UnitZ;
-            return GroundGravity.HasSupport(_terrain,Position,Radius,up);
+            return GroundGravity.HasSupport(_actorClearance,Position,Radius,up);
         }
     }
 
