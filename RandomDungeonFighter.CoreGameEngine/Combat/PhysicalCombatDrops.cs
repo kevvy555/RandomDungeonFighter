@@ -22,11 +22,8 @@ public static class PhysicalCombatDrops
         body.PlacedObjects.Add(limb);
         // Use the same anatomical parent mapping as physical contact and presentation.
         // Descendants of a severed joint disappear from the rig, so they cannot retain a grip.
-        var detached=new HashSet<EntityId>{part.ComponentId};
         var layout=CreatureRigLayout.Build(hit.Creature.BodyParts);
-        foreach(var joint in layout.Parts)
-            if(joint.ParentId is { } parent&&detached.Contains(parent))
-                detached.Add(joint.Part.ComponentId);
+        var detached=layout.GetDetachedPartIds();
 
         var released=new HashSet<EntityId>();
         foreach(var joint in layout.Parts)
@@ -39,7 +36,7 @@ public static class PhysicalCombatDrops
         foreach(var held in released.OrderBy(id=>id.Value))
         {
             // A second functioning hand may still hold the same item.
-            if(hit.Creature.BodyParts.Any(p=>!p.IsSevered&&p.HeldItemId==held))continue;
+            if(hit.Creature.BodyParts.Any(p=>!p.IsSevered&&!detached.Contains(p.ComponentId)&&p.HeldItemId==held))continue;
             hit.Creature.RemoveOwnedItem(held);
             if(items.GetItem(held) is { } item)
             {
