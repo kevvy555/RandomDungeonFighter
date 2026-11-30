@@ -29,14 +29,25 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
             _filePath = filePath;
         }
 
-        public GameDefinitionsDocument Load()
+        public GameDefinitionsDocument Load(bool requireValidDocument = false)
         {
             if (!File.Exists(_filePath))
                 return new GameDefinitionsDocument();
 
             var json = File.ReadAllText(_filePath);
-            return JsonSerializer.Deserialize<GameDefinitionsDocument>(json, Options)
-                   ?? new GameDefinitionsDocument();
+            if(requireValidDocument)
+            {
+                using var parsed=JsonDocument.Parse(json,new JsonDocumentOptions
+                {
+                    AllowTrailingCommas=true,CommentHandling=JsonCommentHandling.Skip
+                });
+                var root=parsed.RootElement;
+                if(root.ValueKind!=JsonValueKind.Object||
+                    new[]{"materials","recipes","stations"}.Any(key=>!root.TryGetProperty(key,out var array)||array.ValueKind!=JsonValueKind.Array))
+                    throw new InvalidDataException("Definitions document must contain materials, recipes and stations arrays.");
+            }
+            var result=JsonSerializer.Deserialize<GameDefinitionsDocument>(json,Options);
+            return result??(requireValidDocument?throw new InvalidDataException("Definitions document is null."):new GameDefinitionsDocument());
         }
 
         public void Save(GameDefinitionsDocument doc)
