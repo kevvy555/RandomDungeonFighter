@@ -70,8 +70,8 @@ public sealed class ContainerService
     public bool TryStoreInCarriedCompartment(CreatureEntity creature, ItemInstance item)
     {
         var carried=CarriedCompartments(creature).ToArray();
-        if (carried.Any(x=>x.Item.ItemId!=item.ItemId&&x.Compartment.Contents.Contains(item.ItemId))) return true;
-        if (!TryMeasure(item,out var volume,out var weight,out var descendants)) return false;
+        if (FindCarriedContainerPath(creature,item.ItemId) is not null) return true;
+        if (!TryMeasure(item,out var volume,out var weight,out var descendants,9)) return false;
         var target=carried.Where(x=>x.Item.ItemId!=item.ItemId&&!descendants.Contains(x.Item.ItemId)&&
                 x.Compartment.MaxVolume-x.Compartment.CurrentVolume>=volume&&
                 x.Compartment.MaxWeight-x.Compartment.CurrentWeight>=weight)
@@ -81,20 +81,46 @@ public sealed class ContainerService
         target.Compartment.Contents.Add(item.ItemId);
         target.Compartment.CurrentVolume+=volume;
         target.Compartment.CurrentWeight+=weight;
-        _itemStorage.StoreItem(target.Item);
+        _itemStorage.StoreItems(new[]{target.Item,item});
         return true;
     }
 
-    /// <summary>Remove a direct carried-compartment reference without deleting the item instance.</summary>
+    /// <summary>Remove a carried-compartment reference without deleting the item instance.
+    /// A nested removal reduces the weight of every containing compartment.</summary>
     public bool TryDetachFromCarriedCompartment(CreatureEntity creature,ItemInstance item)
     {
-        var target=CarriedCompartments(creature).FirstOrDefault(x=>x.Compartment.Contents.Contains(item.ItemId));
-        if(target.Compartment is null||!TryMeasure(item,out var volume,out var weight,out _))return false;
-        target.Compartment.Contents.Remove(item.ItemId);
-        target.Compartment.CurrentVolume=Math.Max(0,target.Compartment.CurrentVolume-volume);
-        target.Compartment.CurrentWeight=Math.Max(0,target.Compartment.CurrentWeight-weight);
-        _itemStorage.StoreItem(target.Item);
+        var path=FindCarriedContainerPath(creature,item.ItemId);
+        if(path is null||!TryMeasure(item,out var volume,out var weight,out _))return false;
+        var parent=path[^1].Compartment;
+        parent.Contents.Remove(item.ItemId);
+        parent.CurrentVolume=Math.Max(0,parent.CurrentVolume-volume);
+        foreach(var entry in path)
+            entry.Compartment.CurrentWeight=Math.Max(0,entry.Compartment.CurrentWeight-weight);
+        _itemStorage.StoreItems(path.Select(x=>x.Item).DistinctBy(x=>x.ItemId));
         return true;
+    }
+
+    private List<(ItemInstance Item,Compartment Compartment)>? FindCarriedContainerPath(CreatureEntity creature,EntityId target)
+    {
+        foreach(var root in CarriedCompartments(creature).Select(x=>x.Item).DistinctBy(x=>x.ItemId))
+        {
+            if(root.ItemId==target||!TryGetItemTree(root,out _))continue;
+            var path=new List<(ItemInstance,Compartment)>();
+            bool Search(ItemInstance current)
+            {
+                foreach(var compartment in current.Parts.Values.OrderBy(p=>p.PartId.Value).Select(p=>p.Compartment).OfType<Compartment>())
+                {
+                    path.Add((current,compartment));
+                    if(compartment.Contents.Contains(target))return true;
+                    foreach(var id in compartment.Contents)
+                        if(_itemStorage.GetItem(id) is { } child&&Search(child))return true;
+                    path.RemoveAt(path.Count-1);
+                }
+                return false;
+            }
+            if(Search(root))return path;
+        }
+        return null;
     }
 
     private IEnumerable<(ItemInstance Item,Compartment Compartment)> CarriedCompartments(CreatureEntity creature)
@@ -113,24 +139,36 @@ public sealed class ContainerService
                     if(part.Compartment is { } compartment)yield return (item,compartment);
     }
 
-    private bool TryMeasure(ItemInstance item,out double volume,out double weight,out HashSet<EntityId> descendants)
+    /// <summary>Resolve one valid, bounded containment tree, rejecting missing and duplicate IDs or cycles.</summary>
+    public bool TryGetItemTree(ItemInstance item,out IReadOnlyList<ItemInstance> tree,int maxDepth=10)
     {
         var seen=new HashSet<EntityId>();
-        var (rootVolume,_)=ComputeItemVolumeAndWeight(item);
-        double total=0;
+        var resolved=new List<ItemInstance>();
         bool Visit(ItemInstance current,int depth)
         {
-            if(depth>9||!seen.Add(current.ItemId))return false;
-            var (v,w)=ComputeItemVolumeAndWeight(current);
-            if(!double.IsFinite(v)||v<0||!double.IsFinite(w)||w<0)return false;
-            total+=w;
+            if(depth>maxDepth||!seen.Add(current.ItemId))return false;
+            resolved.Add(current);
             foreach(var id in current.Parts.Values.Where(p=>p.Compartment is not null).SelectMany(p=>p.Compartment!.Contents))
                 if(_itemStorage.GetItem(id) is not { } child||!Visit(child,depth+1))return false;
-            return double.IsFinite(total);
+            return true;
         }
-        var success=Visit(item,0);
-        volume=rootVolume;weight=total;descendants=seen;
-        return success;
+        var valid=maxDepth is >=0 and <=10&&Visit(item,0);
+        tree=valid?resolved:Array.Empty<ItemInstance>();
+        return valid;
+    }
+
+    private bool TryMeasure(ItemInstance item,out double volume,out double weight,out HashSet<EntityId> descendants,int maxDepth=10)
+    {
+        var (rootVolume,_)=ComputeItemVolumeAndWeight(item);
+        volume=rootVolume;weight=0;descendants=new();
+        if(!TryGetItemTree(item,out var tree,maxDepth))return false;
+        foreach(var current in tree)
+        {
+            var (v,w)=ComputeItemVolumeAndWeight(current);
+            if(!double.IsFinite(v)||v<0||!double.IsFinite(w)||w<0)return false;
+            weight+=w;descendants.Add(current.ItemId);
+        }
+        return double.IsFinite(weight);
     }
 
     /// <summary>
@@ -175,6 +213,8 @@ public sealed class ContainerService
         foreach (var (_, part) in item.Parts)
         {
             // PhysicalBase.Volume is in m³; convert to litres (1 m³ = 1000 L)
+            if(!double.IsFinite(part.Volume)||part.Width<0||part.Height<0||part.Depth<0)
+                return (double.NaN,double.NaN);
             totalVolume += part.Volume * 1000.0;
             totalWeight += part.HasDensityResolver || _density is null ? part.Mass : part.Volume * _density(part.MaterialId);
         }
