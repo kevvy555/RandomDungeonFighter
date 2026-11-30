@@ -125,7 +125,10 @@ public sealed class DungeonLevelGenerator
         var forwardDir = PlacementGrid.Opposite(entranceDir);
         var (stepDx, stepDy) = RoomShapeGenerator.DirectionOffset(forwardDir);
 
-        for (var nudge = 0; nudge < 32 && entranceJunction == null; nudge++)
+        // A physical child must start on the exact carved stair pad. Nudging
+        // a child to satisfy the ordinary structure margin disconnects levels.
+        var maxNudges = _config.UseConnectedPhysicalStairs && !isSurfaceEntrance ? 1 : 32;
+        for (var nudge = 0; nudge < maxNudges && entranceJunction == null; nudge++)
         {
             // Check physical entry connectivity before writing any junction cells.
             // A rejected location can still try the next inward candidate.
@@ -465,7 +468,9 @@ public sealed class DungeonLevelGenerator
         var maxX = centerX + half;
         var maxY = centerY + half;
 
-        if (!IsFootprintValid(minX, minY, maxX, maxY)) return null;
+        var physicalLanding = _config.UseConnectedPhysicalStairs && type == JunctionType.CorridorToStairsBottom;
+        if (physicalLanding ? !IsExistingPhysicalLanding(minX,minY,maxX,maxY)
+                            : !IsFootprintValid(minX,minY,maxX,maxY)) return null;
         if (!_grid.CanPlace(minX, minY, maxX, maxY, parentStructureId, grandparentStructureId)) return null;
 
         var id = _digState.NextStructureId();
@@ -1079,6 +1084,19 @@ public sealed class DungeonLevelGenerator
             setter(cx, cy, _level.AbsZ);
             AssignMaterial(cx, cy, _level.AbsZ);
         }
+    }
+
+    private bool IsExistingPhysicalLanding(long minX,long minY,long maxX,long maxY)
+    {
+        for(var y=minY;y<=maxY;y++)
+        for(var x=minX;x<=maxX;x++)
+        {
+            var cell=VoxelAddress.FromAbsolute(x,y,_level.AbsZ,_segSize);
+            if(!_digState.IsStairs(x,y,_level.AbsZ)||!_digState.IsDug(x,y,_level.AbsZ)||
+               !_allocation.IsSegmentAllocated(cell.Segment)||
+               !_sphere.ContainsVoxel(cell.Segment,_segSize,cell.X,cell.Y,cell.Z))return false;
+        }
+        return true;
     }
 
     private bool IsFootprintValid(long minX, long minY, long maxX, long maxY)

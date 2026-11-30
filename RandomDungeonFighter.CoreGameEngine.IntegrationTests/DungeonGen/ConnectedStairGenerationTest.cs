@@ -61,6 +61,48 @@ public sealed class ConnectedStairGenerationTest
     }
 
     [Test]
+    public void PhysicalChildJunctionUsesCarvedLandingEvenInsideOrdinaryBoundaryMargin()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,4);
+        var config=new SessionConfig(size,42,6,RoomCount:1,MinRoomCount:0)
+            {UseConnectedPhysicalStairs=true};
+        var allocation=SegmentAllocation.Compute(sphere,config,size,new Random(42));
+        var state=new CelestialBodyState();
+        var layout=new SphereDungeonLayout();
+        Assert.That(StairGenerator.CanCarveConnectedStaircase(sphere,size,allocation,
+            28,0,1,0,1,CardinalDirection.East),Is.True);
+        var landing=StairGenerator.CarveStaircase(sphere,size,state,allocation,
+            28,0,1,0,1,CardinalDirection.East,connectPhysicalCells:true);
+        var level=new SphereDungeonLayout.LevelInfo(1,0,0,32,0);
+        var child=new DungeonLevelGenerator(sphere,config,size,new Random(42),state,layout,
+            allocation,level,0,0,-32,32,-1);
+        child.Generate(landing.BottomX,landing.BottomY,CardinalDirection.West,isSurfaceEntrance:false);
+        var junction=layout.Junctions.First(j=>j.Type==JunctionType.CorridorToStairsBottom);
+        Assert.That((junction.CenterAbsX,junction.CenterAbsY),Is.EqualTo(landing));
+        Assert.That(state.IsStairs(landing.BottomX,landing.BottomY,0),Is.True);
+        Assert.That(state.GetDungeonEntrance(0),Is.Null);
+    }
+
+    [Test]
+    public void PhysicalChildDoesNotInventLandingWhenRequestedStairCellIsMissing()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,4);
+        var config=new SessionConfig(size,42,6,RoomCount:1,MinRoomCount:0)
+            {UseConnectedPhysicalStairs=true};
+        var allocation=SegmentAllocation.Compute(sphere,config,size,new Random(42));
+        var state=new CelestialBodyState();
+        state.SetStairs(1,0,0);
+        var layout=new SphereDungeonLayout();
+        var child=new DungeonLevelGenerator(sphere,config,size,new Random(42),state,layout,
+            allocation,new SphereDungeonLayout.LevelInfo(1,0,0,32,0),0,0,-32,32,-1);
+        child.Generate(0,0,CardinalDirection.West,isSurfaceEntrance:false);
+        Assert.That(layout.Junctions,Is.Empty);
+        Assert.That(state.DugCount,Is.EqualTo(1));
+    }
+
+    [Test]
     public void PhysicalPreflightRejectsStairsThatLeaveTheSphere()
     {
         var sphere=new SphereRegionShape(0,0,0,4);
