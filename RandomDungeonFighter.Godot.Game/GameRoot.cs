@@ -236,8 +236,10 @@ public partial class GameRoot : Node
         {
             var session=GameSessionStore.Current??throw new InvalidOperationException("No active dungeon session.");
             EnsureBrowserSession(session);
+            var controller=Services.Session.AttachCurrent();
             return new DungeonBrowserScreen(session,Services.Catalog?.Definitions,_trackedEntrance,
-                target=>_trackedEntrance=target,flow.BackFromDungeonBrowser).Root;
+                target=>_trackedEntrance=target,flow.BackFromDungeonBrowser,
+                controller.GetPhysicalPlayerView(),controller.TryTravelToPhysicalSurfaceEntry).Root;
         });
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
