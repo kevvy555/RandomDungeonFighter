@@ -230,7 +230,10 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
                 hit.Creature.SurfaceHardness,roll,new(hit.Creature,attack,built.ContactPartId)));
             if(!impact.Succeeded){LastAction=impact.BlockReason.ToString();return;}
             items.StoreItem(impact.UpdatedWeapon);
-            PhysicalCombatDrops.PlaceDetachedParts(body,origin,impact,items,gameSeconds);
+            var retained=PhysicalCombatDrops.PlaceDetachedParts(body,origin,impact,items,gameSeconds,
+                id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0,
+                view.Context==PhysicalMovementContext.Surface?WorldObjects.PlacedLocationContext.Surface:WorldObjects.PlacedLocationContext.Dungeon);
+            if(retained>0)_feedback.Add(new("Detached component retained - invalid contents",PhysicalFeedbackKind.Information,origin));
             attack=new AttackDefinition{RawDamage=impact.EffectiveDamage,StrikeIntensity=attack.StrikeIntensity,
                 WeaponSurfaceHardness=attack.WeaponSurfaceHardness,WeaponType=attack.WeaponType};
             if(impact.WeaponBroken||impact.DetachedPartSnapshots.Count>0)
