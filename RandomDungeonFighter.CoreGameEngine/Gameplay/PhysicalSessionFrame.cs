@@ -55,7 +55,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     }
     public (bool Success,string Message) DropInventoryObject(GameSessionController controller,Items.Common.EntityId id)
     {
-        if(clock.IsPaused||!controller.IsPlaying)return (false,"Game is paused");
+        // An explicit inventory command is allowed while simulation is paused by the inventory screen.
+        if(!controller.IsPlaying)return (false,"Game is not active");
         var result=_interaction.DropInventoryObject(controller,id,clock.TotalGameSeconds);
         if(result.Success&&characters.GetCurrentCharacter() is { } character)
             CharacterCarryState.Refresh(character,characters.GetItem,derived,definitions);
