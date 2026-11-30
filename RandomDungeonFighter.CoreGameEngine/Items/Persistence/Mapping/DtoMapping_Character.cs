@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
@@ -101,9 +102,10 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 Inventory = new InventoryDto
                 {
                     ItemIds = c.OwnedItemIds
-                        .Where(id => !c.ResourceChunks.ContainsKey(id))
+                        .Where(id => !c.ResourceChunks.ContainsKey(id) && !c.HeldBodyParts.ContainsKey(id))
                         .Select(id => id.Value.ToString("D")).ToList(),
                     Materials = new List<MaterialStackDto>(),
+                    HeldBodyParts = c.HeldBodyParts.Values.Select(limb => PlacedObjectMapper.Serialize(limb.ToPlaced())).ToList(),
                     ResourceChunks = c.ResourceChunks.Values.Select(rc => new ResourceChunkEntityDto
                     {
                         Id = rc.Id.Value.ToString("D"),
@@ -314,13 +316,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 }
             }
 
+            // Restore the typed payload against the persisted anatomical hand ID.
+            foreach (var limbDto in dto.Inventory?.HeldBodyParts ?? new())
+            {
+                var limb = HeldBodyPart.FromPlaced(PlacedObjectMapper.Deserialize(limbDto));
+                if (limb is null || !character.BodyParts.Any(p => p.PartType == BodyPartType.Hand && p.HeldItemId == limb.ObjectId) ||
+                    !character.TryHoldBodyPart(limb))
+                    throw new InvalidOperationException("Invalid held anatomical object in character inventory.");
+            }
+
             // Restore held items from HandSlots (body-part model)
             if (dto.HandSlots is { Length: > 0 })
             {
                 foreach (var hs in dto.HandSlots)
                 {
                     if (hs.HeldItemId is null) continue;
-                    character.TryHoldItem(new EntityId(Guid.Parse(hs.HeldItemId)));
+                    var held = new EntityId(Guid.Parse(hs.HeldItemId));
+                    if (!character.BodyParts.Any(p => p.HeldItemId == held)) character.TryHoldItem(held);
                 }
             }
             else if (dto.Equipped?.Slots != null)
