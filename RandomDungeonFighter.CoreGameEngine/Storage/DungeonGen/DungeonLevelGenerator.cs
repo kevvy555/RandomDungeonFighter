@@ -787,8 +787,7 @@ public sealed class DungeonLevelGenerator
                                   && d.LevelIndex == door.LevelIndex && d.DungeonIndex == door.DungeonIndex);
 
         // Remove the DoorInstance from the manager if one was registered
-        var doorInst = _digState.Doors.AllDoors.FirstOrDefault(d => d.StructureId == door.Id);
-        if (doorInst is not null)
+        foreach(var doorInst in _digState.Doors.AllDoors.Where(d=>d.StructureId==door.Id).ToArray())
             _digState.Doors.RemoveDoor(doorInst.DoorId);
     }
 
