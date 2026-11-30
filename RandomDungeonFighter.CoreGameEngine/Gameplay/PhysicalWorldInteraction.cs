@@ -12,12 +12,13 @@ using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
 /// <summary>Canonical proximity and occlusion checks before committing existing pickup/door operations.</summary>
-public sealed class PhysicalWorldInteraction(CharacterService characters,IDefinitionStore? definitions=null)
+public sealed class PhysicalWorldInteraction(CharacterService characters,IDefinitionStore? definitions=null,
+    DeferredContentGeneratorRegistry? deferred=null)
 {
     private const float Reach=1.5f;
     private const float DoorReach=1.8f;
     private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact,PhysicalObjectBox? Box=null);
-    private readonly PlacedExamineService? _examine=definitions is null?null:new(definitions,new DeferredContentGeneratorRegistry());
+    private readonly PlacedExamineService? _examine=definitions is null?null:new(definitions,deferred??new DeferredContentGeneratorRegistry());
 
     public string Interact(GameSessionController controller,Vector3 direction,Action<PhysicalSoundCue>? sound=null)
     {
@@ -119,7 +120,13 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
 
     private string InteractPlaced(CelestialBodyState body,PlacedObject obj)
     {
-        if(obj.IsDeferredContent)return "Deferred contents unavailable: "+obj.DisplayName;
+        if(obj.IsDeferredContent)
+        {
+            if(_examine is null||string.IsNullOrWhiteSpace(obj.DeferredContentTypeKey))
+                return "Deferred contents unavailable: "+obj.DisplayName;
+            try{_examine.HydrateDeferred(obj,obj.DeferredContentTypeKey);}
+            catch(InvalidOperationException ex){return "Cannot open "+obj.DisplayName+": "+ex.Message;}
+        }
         if(obj.Category.HasFlag(PlacedObjectCategory.Item)||
             obj.Category.HasFlag(PlacedObjectCategory.Container)&&obj.LinkedItemId.Value!=Guid.Empty)
             return PickupItem(obj.LinkedItemId,()=>body.PlacedObjects.Remove(obj));
