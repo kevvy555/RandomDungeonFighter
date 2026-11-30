@@ -73,8 +73,7 @@ public sealed class ContainerService
         if (FindCarriedContainerPath(creature,item.ItemId) is not null) return true;
         if (!TryMeasure(item,out var volume,out var weight,out var descendants,9)) return false;
         var target=carried.Where(x=>x.Item.ItemId!=item.ItemId&&!descendants.Contains(x.Item.ItemId)&&
-                x.Compartment.MaxVolume-x.Compartment.CurrentVolume>=volume&&
-                x.Compartment.MaxWeight-x.Compartment.CurrentWeight>=weight)
+                HasCapacity(x.Compartment,volume,weight))
             .OrderByDescending(x=>x.Compartment.MaxVolume-x.Compartment.CurrentVolume)
             .FirstOrDefault();
         if(target.Compartment is null)return false;
@@ -84,6 +83,13 @@ public sealed class ContainerService
         _itemStorage.StoreItems(new[]{target.Item,item});
         return true;
     }
+
+    private static bool HasCapacity(Compartment compartment,double volume,double weight) =>
+        double.IsFinite(compartment.MaxVolume)&&double.IsFinite(compartment.MaxWeight)&&
+        double.IsFinite(compartment.CurrentVolume)&&double.IsFinite(compartment.CurrentWeight)&&
+        compartment.CurrentVolume>=0&&compartment.CurrentWeight>=0&&
+        compartment.MaxVolume-compartment.CurrentVolume>=volume-1e-9&&
+        compartment.MaxWeight-compartment.CurrentWeight>=weight-1e-9;
 
     /// <summary>Remove a carried-compartment reference without deleting the item instance.
     /// A nested removal reduces the weight of every containing compartment.</summary>
@@ -133,10 +139,18 @@ public sealed class ContainerService
             if(part.HeldItemId is { } id)ids.Add(id);
             foreach(var worn in part.WornItems)ids.Add(worn.ItemId);
         }
+        var roots=new List<ItemInstance>();
+        var nested=new HashSet<EntityId>();
         foreach(var id in ids.OrderBy(id=>id.Value))
-            if(_itemStorage.GetItem(id) is { } item&&item.PhysicalLifecycleState!=LifecycleState.Destroyed)
-                foreach(var part in item.Parts.Values.OrderBy(p=>p.PartId.Value))
-                    if(part.Compartment is { } compartment)yield return (item,compartment);
+            if(_itemStorage.GetItem(id) is { } item&&item.PhysicalLifecycleState!=LifecycleState.Destroyed&&
+                TryGetItemTree(item,out var tree))
+            {
+                roots.Add(item);
+                foreach(var child in tree.Skip(1))nested.Add(child.ItemId);
+            }
+        foreach(var item in roots.Where(i=>!nested.Contains(i.ItemId)))
+            foreach(var part in item.Parts.Values.OrderBy(p=>p.PartId.Value))
+                if(part.Compartment is { } compartment)yield return (item,compartment);
     }
 
     /// <summary>Resolve one valid, bounded containment tree, rejecting missing and duplicate IDs or cycles.</summary>
@@ -156,6 +170,9 @@ public sealed class ContainerService
         tree=valid?resolved:Array.Empty<ItemInstance>();
         return valid;
     }
+
+    public bool TryGetItemLoad(ItemInstance item,out double volume,out double weight) =>
+        TryMeasure(item,out volume,out weight,out _);
 
     private bool TryMeasure(ItemInstance item,out double volume,out double weight,out HashSet<EntityId> descendants,int maxDepth=10)
     {
