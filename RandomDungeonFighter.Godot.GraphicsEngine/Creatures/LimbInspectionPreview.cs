@@ -45,9 +45,9 @@ public sealed class LimbInspectionPreview
         world.AddChild(_orbit);_orbit.AddChild(_rig.Root);
         _rig.Place(Vector3.Zero,Vector3.Up,Vector3.Back,1.6f);
         world.AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-35,-35,0),LightEnergy=1.4f});
-        world.AddChild(new WorldEnvironment{Environment=new Godot.Environment{
-            BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.6f}});
+        world.AddChild(new WorldEnvironment{Environment=new global::Godot.Environment{
+            BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
+            AmbientLightSource=global::Godot.Environment.AmbientSource.Color,AmbientLightColor=Colors.White,AmbientLightEnergy=.6f}});
         Root.GuiInput+=input=>
         {
             if(input is InputEventMouseMotion motion&&(motion.ButtonMask&MouseButtonMask.Left)!=0)
