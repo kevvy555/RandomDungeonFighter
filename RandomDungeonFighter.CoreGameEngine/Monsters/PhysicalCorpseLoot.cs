@@ -28,7 +28,7 @@ public static class PhysicalCorpseLoot
             if(contained)return "Corpse key is inside another item";
             var containers=new ContainerService(characters.ItemStorage);
             if(!containers.TryGetItemTree(item,out var tree)||tree.Count!=1)return "Invalid corpse key contents";
-            if(!characters.TryStorePickedUpItem(item))return "No space";
+            if(!characters.TryStorePickedUpItem(item,corpse.Id))return "No space";
             corpse.CarriedKeyId=null;
             corpse.RemoveOwnedItem(key);
             while(corpse.TryReleaseItem(key)) { }
