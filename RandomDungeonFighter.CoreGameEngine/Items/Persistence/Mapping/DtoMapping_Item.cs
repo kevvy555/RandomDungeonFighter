@@ -17,6 +17,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 SchemaVersion = item.SchemaVersion.Value,
                 DefinitionVersion = item.DefinitionVersion.Value,
                 ItemId = item.ItemId.Value.ToString("D"),
+                Name = item.Name,
                 RootPartId = item.RootPartId.Value.ToString("D"),
                 LifecycleState = item.LifecycleState.ToString(),
                 OwnerCharacterId = item.OwnerCharacterId?.Value.ToString("D"),
@@ -83,7 +84,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             var itemId = new EntityId(Guid.Parse(dto.ItemId));
             var rootId = new EntityId(Guid.Parse(dto.RootPartId));
 
-            var item = new ItemInstance(schema, defVer, itemId, rootId);
+            var item = new ItemInstance(schema, defVer, itemId, rootId) { Name = dto.Name };
 
             if (Enum.TryParse<ItemLifecycleState>(dto.LifecycleState, ignoreCase: true, out var state))
                 item.LifecycleState = state;
