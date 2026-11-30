@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Combat.Pipeline;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -232,9 +233,11 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     {
         get
         {
+            var detached = GetDetachedParts();
             foreach (var part in _bodyParts)
             {
-                if (part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId is not null)
+                if (part.PartType == BodyPartType.Hand && !part.IsSevered &&
+                    detached?.Contains(part.ComponentId) != true && part.HeldItemId is not null)
                     return part.HeldItemId;
             }
             return null;
@@ -247,12 +250,15 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
     /// </summary>
     public bool TryHoldItem(EntityId itemId)
     {
+        var detached = GetDetachedParts();
         foreach (var part in _bodyParts)
-            if (part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId == itemId)
+            if (part.PartType == BodyPartType.Hand && !part.IsSevered &&
+                detached?.Contains(part.ComponentId) != true && part.HeldItemId == itemId)
                 return true;
         foreach (var part in _bodyParts)
         {
-            if (part.PartType == BodyPartType.Hand && !part.IsSevered && part.HeldItemId is null)
+            if (part.PartType == BodyPartType.Hand && !part.IsSevered &&
+                detached?.Contains(part.ComponentId) != true && part.HeldItemId is null)
             {
                 part.HeldItemId = itemId;
                 return true;
@@ -260,6 +266,9 @@ public class CreatureEntity : WorldEntity, IComposite<BodyPartComponent>, IDamag
         }
         return false;
     }
+
+    private HashSet<EntityId>? GetDetachedParts() => _bodyParts.Any(p => p.IsSevered)
+        ? CreatureRigLayout.Build(_bodyParts).GetDetachedPartIds() : null;
 
     /// <summary>
     /// Releases the given item from whichever hand body part is holding it.
