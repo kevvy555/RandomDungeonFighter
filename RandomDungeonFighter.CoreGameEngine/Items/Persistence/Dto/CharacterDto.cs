@@ -97,6 +97,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         public List<string> ItemIds { get; set; } = new();
         public List<MaterialStackDto> Materials { get; set; } = new();
         public List<ResourceChunkEntityDto> ResourceChunks { get; set; } = new();
+        public List<PlacedObjectDto> HeldBodyParts { get; set; } = new();
     }
 
     public sealed class MaterialStackDto
