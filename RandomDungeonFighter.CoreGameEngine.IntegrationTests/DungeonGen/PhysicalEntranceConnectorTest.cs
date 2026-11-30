@@ -37,4 +37,34 @@ public sealed class PhysicalEntranceConnectorTest
         Assert.That(body.GetDungeonEntrance(0),Is.EqualTo((10L,0L,0L)));
         Assert.That(body.IsShaft(10,0,0),Is.False);
     }
+
+    [Test]
+    public void PrecarvedSurfaceMarkerBecomesClimbableButRoomIdentityIsRetained()
+    {
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var body=new CelestialBodyState();
+        body.SetRoom(10,0,0);
+        body.SetRoom(11,0,0);
+        body.SetDug(14,0,0);
+        body.SetDungeonEntrance(0,10,0,0);
+        body.AddSurfaceEntryPosition(Math.PI/2,0,14,0,0,0);
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(8,42,6),8,new Random(42));
+        Assert.That(PhysicalEntranceConnector.TryConnect(sphere,8,body,allocation,0),Is.True);
+        Assert.That(body.IsRoom(11,0,0),Is.True);
+        Assert.That(body.IsShaft(11,0,0),Is.False);
+        Assert.That(body.IsShaft(14,0,0),Is.True);
+        Assert.That(body.IsShaft(15,0,0),Is.True);
+    }
+
+    [Test]
+    public void MissingCarvedEntranceDoesNotCreateAnUnconnectedTunnel()
+    {
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var body=new CelestialBodyState();
+        body.SetDungeonEntrance(0,10,0,0);
+        body.AddSurfaceEntryPosition(Math.PI/2,0,14,0,0,0);
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(8,42,6),8,new Random(42));
+        Assert.That(PhysicalEntranceConnector.TryConnect(sphere,8,body,allocation,0),Is.False);
+        Assert.That(body.DugCount,Is.Zero);
+    }
 }
