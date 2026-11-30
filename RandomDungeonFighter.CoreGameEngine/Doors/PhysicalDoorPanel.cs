@@ -7,7 +7,9 @@ public readonly record struct PhysicalDoorPanel(SpatialCoordinate Hinge,double D
 {
     public const double HalfThickness=.125;
 
-    public static PhysicalDoorPanel FromDoor(DoorInstance door,int size)
+    public static PhysicalDoorPanel FromDoor(DoorInstance door,int size) => FromDoor(door,size,door.CurrentAngleDegrees);
+
+    public static PhysicalDoorPanel FromDoor(DoorInstance door,int size,float angleDegrees)
     {
         if(door.Width<=0)throw new ArgumentOutOfRangeException(nameof(door));
         var (hx,hy)=DoorSwingCalculator.GetHingePosition(door);
@@ -16,7 +18,7 @@ public readonly record struct PhysicalDoorPanel(SpatialCoordinate Hinge,double D
         var hinge=SpatialCoordinateMath.Translate(new SpatialCoordinate(anchor.Segment,
             new LocalPosition(anchor.X,anchor.Y,anchor.Z)),size,
             (Math.Abs(nx)-nx)*.5+Math.Max(0,ny),(Math.Abs(ny)-ny)*.5+Math.Max(0,-nx),0);
-        var rotation=DoorSwingCalculator.GetRenderRotationRadians(door);
+        var rotation=DoorSwingCalculator.GetRenderRotationRadians(door,angleDegrees);
         return new(hinge,Math.Cos(rotation),Math.Sin(rotation),door.Width);
     }
 
