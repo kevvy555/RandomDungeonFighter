@@ -39,7 +39,9 @@ public static class PhysicalMeleeTargeting
                     ?Sphere(o,d):Box(o,d);
                 if(distance is not { } t||t>reach||best is { } hit&&t>=hit.Distance)continue;
                 var point=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*t,direction.Y*t,direction.Z*t);
-                if(!PhysicalSight.IsClear(world,body.Doors,origin,point))continue;
+                if(!PhysicalSight.IsClear(world,body.Doors,origin,point)||
+                    PhysicalCorpseStacks.BlocksRay(body,origin,point,world.SegmentSize,
+                        candidate.Creature.IsDead?VoxelAddress.FromPosition(candidate.Position,world.SegmentSize):null))continue;
                 best=new(candidate.Creature,joint.Layout.Part,point,t);
             }
         }
