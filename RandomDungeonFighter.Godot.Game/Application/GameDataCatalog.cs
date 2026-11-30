@@ -63,7 +63,7 @@ public sealed class GameDataCatalog
             !Path.GetFullPath(partPath).Equals(Path.GetFullPath(bundledPartPath), StringComparison.OrdinalIgnoreCase))
             File.Copy(bundledPartPath, partPath, overwrite: false);
 
-        var parts = new StubPartDefinitionService(new PartLibraryStorage(partPath));
+        var parts = new StubPartDefinitionService(new PartLibraryStorage(partPath), preserveAuthoredLibrary: true);
         return new GameDataCatalog(definitionsStorage, document, parts, species, speciesDefinitions, injuries);
     }
 
