@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Pathfinding;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
@@ -7,7 +8,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>Per-body navigation over actual supported voxels. Legacy monsters do not travel stairs.</summary>
 internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,CelestialBodyState body,
-    Action<SegmentAddress,SegmentAddress>? segmentChanged=null)
+    Action<SegmentAddress,SegmentAddress>? segmentChanged=null,Action<PhysicalSoundCue>? sound=null)
 {
     private int Size=>world.SegmentSize;
     internal static float Radius(MonsterInstance m)=>m.CollisionRadius>0?Math.Min(.49f,m.CollisionRadius):.35f;
@@ -29,7 +30,10 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var door=DoorAt(next);
         if(door is { IsAlive:true,IsLocked:false } && (door.State is DoorState.Closed or DoorState.Closing) &&
             (m.Behavior is AiBehavior.Chase or AiBehavior.Search))
+        {
             body.Doors.OpenDoor(door.DoorId);
+            sound?.Invoke(new(GameSoundId.DoorOpen,next.Center));
+        }
         var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
         var nav=new PhysicalPathfinder(world,terrain);
         if(!nav.TryGetWaypoint(next,radius,out var target))return false;
@@ -68,7 +72,9 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||
                 !PhysicalSight.IsClear(world,body.Doors,from,center,door))continue;
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
+            sound?.Invoke(new(GameSoundId.MonsterSwing,from));
             door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier);
+            sound?.Invoke(new(GameSoundId.WeaponHit,center));
             if(!door.IsAlive)body.Doors.DestroyDoor(door.DoorId,body);
             m.StaminaCurrent-=MonsterAI.AttackStaminaCost;
             m.AttackCooldownRemaining=m.AttackCooldownDuration;
