@@ -62,6 +62,8 @@ public sealed class PlacedObject
     /// True when full content data has not yet been loaded (deferred-load optimisation).
     /// </summary>
     public bool IsDeferredContent { get; set; }
+    /// <summary>Registered generator identity for deferred containers; never infer it from display text.</summary>
+    public string? DeferredContentTypeKey { get; set; }
 
     // ── Lifecycle ─────────────────────────────────────────────────────
     /// <summary>Game-time (in seconds) at which this object was created or placed.</summary>
