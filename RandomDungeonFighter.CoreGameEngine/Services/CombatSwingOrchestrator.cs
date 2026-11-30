@@ -85,6 +85,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var wielder = request.Wielder;
             var weapon = request.Weapon;
             var tick = request.Tick;
+            var melee=request.Melee;
+            var intensity=melee?.Attack.StrikeIntensity??1.0;
 
             // ── Step 1: Precondition checks ────────────────────────────
 
@@ -94,32 +96,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
             var stats = _derived.ComputeItem(weapon, wielder, _defs);
             var handlingRatio = wielder.Strength / Math.Max(1e-9, stats.HandlingDemand);
 
-            if (handlingRatio < _defs.Limits.MinHandlingRatioToInitiateAttack)
+            if (melee is null && handlingRatio < _defs.Limits.MinHandlingRatioToInitiateAttack)
                 return Blocked(SwingBlockReason.HandlingTooLow, wielder, weapon, events);
 
             // ── Step 2: Stamina drain ──────────────────────────────────
 
-            var staminaCost = SwingStaminaCost.Compute(wielder,stats,_derived,_defs,_tuning);
+            var staminaCost = melee is null?SwingStaminaCost.Compute(wielder,stats,_derived,_defs,_tuning):0;
 
             if (!_stamina.CanAfford(wielder, staminaCost))
                 return Blocked(SwingBlockReason.InsufficientStamina, wielder, weapon, events);
 
-            _stamina.Drain(wielder, staminaCost);
+            if(melee is null)_stamina.Drain(wielder, staminaCost);
 
             // ── Step 3: Compute swing damage ───────────────────────────
 
-            var rawDamage = _combatDamage.ComputeSwingDamage(weapon, wielder);
-
-            // Scale damage by blood loss — at 50% blood, deal 50% damage
-            rawDamage *= wielder.BloodStrengthMultiplier;
+            var rawDamage = melee?.Attack.RawDamage??_combatDamage.ComputeSwingDamage(weapon,wielder)*wielder.BloodStrengthMultiplier;
 
             // ── Step 4: Apply weapon effects (OnImpact) ────────────────
 
-            var contactPartId = _contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
+            var contactPartId = melee?.ContactPartId??_contactResolver.SelectActiveContactPart(weapon, _defs, (int)(tick & 0x7FFFFFFF));
 
             var effectsCtx = _effectsBuilder.Build(
-                TriggerType.OnImpact, tick, weapon, wielder, wielder,
-                contactPartId, rawDamage, 1.0, 0.0, _defs);
+                TriggerType.OnImpact, tick, weapon, wielder, melee?.Defender??wielder,
+                contactPartId, rawDamage, intensity, 0.0, _defs);
             var effectsResult = _effects.ApplyEffects(effectsCtx, _defs);
 
             var effectiveDamage = rawDamage + effectsResult.DamageModifierDelta;
@@ -154,7 +153,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
                 LifeforceCurrent: wielder.LifeforceCurrent,
                 LifeforceMax: wielder.LifeforceMax,
                 LifeforceRegenPerSecond: wielder.LifeforceRegenPerSecond,
-                StrikeIntensity: 1.0,
+                StrikeIntensity: intensity,
                 TargetHardnessMultiplier: request.TargetHardness,
                 ContactSelectionRoll: (int)(tick & 0x7FFFFFFF),
                 IsHeavyStrike: false);
@@ -169,7 +168,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             var wearRequest = new DurabilityWearRequest(
                 ContactPartId: contactPartId,
-                ImpactSeverity: 1.0,
+                ImpactSeverity: intensity,
                 TargetHardness: request.TargetHardness,
                 ContactSelectionRoll: (int)(tick & 0x7FFFFFFF));
 
@@ -217,11 +216,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Services
 
             // Build snapshots for detached parts (they have been removed from weapon.Parts)
             var detachedSnapshots = new List<DetachedPartSnapshot>();
-            foreach (var dpId in detachedParts)
-            {
-                if (partSnapshotsBefore.TryGetValue(dpId, out var snap))
-                    detachedSnapshots.Add(new DetachedPartSnapshot(dpId, snap));
-            }
+            foreach(var (id,part) in partSnapshotsBefore.OrderBy(p=>p.Key.Value))
+                if(!weapon.Parts.ContainsKey(id))detachedSnapshots.Add(new DetachedPartSnapshot(id,part));
 
             return new MiningSwingResult(
                 Succeeded: true,
