@@ -2,6 +2,7 @@ using System;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Interfaces;
+using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.WorldObjects;
@@ -38,6 +39,24 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
     /// </summary>
     public double ChunkSurfaceHardness { get; set; } = 10.0;
 
+    // WorldEntity exposes float rendering views. Resource mass and persistence must
+    // use the same underlying PhysicalBase dimensions without narrowing precision.
+    public new double Width
+    {
+        get => ((PhysicalBase)this).Width;
+        set => ((PhysicalBase)this).Width = value;
+    }
+    public new double Height
+    {
+        get => ((PhysicalBase)this).Height;
+        set => ((PhysicalBase)this).Height = value;
+    }
+    public new double Depth
+    {
+        get => ((PhysicalBase)this).Depth;
+        set => ((PhysicalBase)this).Depth = value;
+    }
+
     public ResourceChunkEntity() { }
 
     public ResourceChunkEntity(
@@ -50,9 +69,9 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
         Func<DefinitionId, double>? densityResolver = null)
     {
         MaterialId = materialId;
-        base.Width = width;
-        base.Height = height;
-        base.Depth = depth;
+        Width = width;
+        Height = height;
+        Depth = depth;
         Purity = purity;
         Yield = yield;
         DensityResolver = densityResolver;
@@ -71,9 +90,9 @@ public class ResourceChunkEntity : WorldEntity, IDamageable, IHoldable, IWorldPr
     // -- IHoldable --
     EntityId IHoldable.ObjectId => Id;
     string IHoldable.DisplayName => Name;
-    double IHoldable.Width => base.Width;
-    double IHoldable.Height => base.Height;
-    double IHoldable.Depth => base.Depth;
+    double IHoldable.Width => Width;
+    double IHoldable.Height => Height;
+    double IHoldable.Depth => Depth;
 
     // -- IWorldPresence --
     // Position, Rotation, Scale, IsVisible are inherited from WorldEntity and satisfy IWorldPresence directly.
