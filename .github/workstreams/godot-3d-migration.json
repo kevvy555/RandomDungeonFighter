@@ -280,10 +280,11 @@
     "S43",
     "S47",
     "S48",
+    "S49",
     "S53",
     "S57"
   ],
-  "activeStory": "S23",
+  "activeStory": "S51",
   "testsExecuted": 0,
   "inProgressStories": [
     "S08",
@@ -302,6 +303,7 @@
     "S45",
     "S46",
     "S51",
+    "S54",
     "S56"
   ],
   "saveCompatibility": "new Godot saves only; existing legacy save conversion waived by user 2026-11-30"
