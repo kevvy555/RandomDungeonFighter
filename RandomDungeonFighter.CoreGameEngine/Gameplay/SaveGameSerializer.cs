@@ -598,7 +598,8 @@ public static class SaveGameSerializer
             VisionRange = m.VisionRange,
             VisionArcDegrees = m.VisionArcDegrees,
             HealthRegenPerSecond = m.HealthRegenPerSecond,
-            OwnedItemIds = m.OwnedItemIds.Select(id => id.Value).ToList(),
+            OwnedItemIds = m.OwnedItemIds.Where(id=>!m.HeldBodyParts.ContainsKey(id)&&!m.ResourceChunks.ContainsKey(id)).Select(id => id.Value).ToList(),
+            HeldBodyParts=m.HeldBodyParts.Values.Select(limb=>PlacedObjectMapper.Serialize(limb.ToPlaced())).ToList(),
             ResourceChunks = m.ResourceChunks.Values.Select(SerializeResourceChunk).ToList(),
             UsesPhysicalPosition = m.UsesPhysicalPosition,
             DungeonIndex = m.DungeonIndex,
@@ -890,6 +891,13 @@ public static class SaveGameSerializer
                     monster.Blood.Type = (BloodType)dto.Blood.Type;
                     monster.Blood.BloodColorPacked = dto.Blood.BloodColorPacked;
                 }
+            }
+
+            foreach(var limbDto in dto.HeldBodyParts??new())
+            {
+                var limb=HeldBodyPart.FromPlaced(PlacedObjectMapper.Deserialize(limbDto));
+                if(limb is null||!monster.TryRestoreHeldBodyPart(limb))
+                    throw new InvalidOperationException("Invalid monster-held anatomical object.");
             }
 
             // Restore death state
