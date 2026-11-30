@@ -261,6 +261,9 @@ public sealed class CharacterService
     }
 
     /// <summary>Release an ordinary owned item for physical placement without destroying its stored instance.</summary>
+    public bool TryGetItemLoad(ItemInstance item,out double volume,out double weight) =>
+        _containers.TryGetItemLoad(item,out volume,out weight);
+
     public bool TryReleaseItemForDrop(EntityId id)
     {
         var character=_currentCharacter;
