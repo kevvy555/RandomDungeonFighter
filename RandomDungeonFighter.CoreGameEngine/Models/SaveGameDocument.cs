@@ -305,6 +305,10 @@ public sealed class MonsterInstanceDto
     // New fields for spec compliance
     public bool EverActivated { get; set; }
     public float StateTimer { get; set; }
+    public double LifeforceCurrent {get;set;}=100;
+    public double LifeforceMax {get;set;}=100;
+    public double LifeforceRegenPerSecond {get;set;}=1;
+    public double Essence {get;set;}
     public double StaminaCurrent { get; set; } = 100.0;
     public double StaminaMax { get; set; } = 100.0;
     public double StaminaRegenPerSecond { get; set; } = 5.0;
