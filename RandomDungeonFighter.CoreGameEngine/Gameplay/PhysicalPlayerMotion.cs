@@ -70,7 +70,7 @@ public sealed class PhysicalPlayerMotion
             var cell=VoxelAddress.FromPosition(position,Size);
             position=new SpatialCoordinate(cell.Segment,new LocalPosition(position.Local.X,position.Local.Y,cell.Z+.5f));
         }
-        if(Context!=PhysicalMovementContext.Space&&!_actorClearance.CanOccupy(position,Radius))
+        if(Context!=PhysicalMovementContext.Space&&!_terrain.CanOccupy(position,Radius))
             throw new InvalidOperationException("Physical player position overlaps solid terrain.");
         _player.Position=position;
     }
@@ -359,7 +359,7 @@ public sealed class PhysicalPlayerMotion
             var north=Vector3.Normalize(Vector3.Cross(radial,east));
             var tangent=east*direction.X-north*direction.Y;
             var radius=sphere.Radius*Size+Math.Max(Radius,SurfaceDistance(Position,sphere));
-            var angle=distance/steps/radius;
+            var angle=distance/steps/radius*_actors.CorpseSpeed(Position,Radius);
             var normal=Vector3.Normalize(radial*(float)Math.Cos(angle)+tangent*(float)Math.Sin(angle));
             var candidate=AtRadius(sphere,normal,radius);
             var step=PhysicalSight.Difference(candidate,Position,Size);
