@@ -5,6 +5,16 @@ namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Gameplay;
 
 public sealed class SessionConfigTest
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PhysicalEntryChoiceSurvivesSessionConfigurationTransport(bool startInDungeon)
+    {
+        var config = new SessionConfig(16, 42, 6)
+            { UseConnectedPhysicalStairs = true, StartInPhysicalDungeon = startInDungeon };
+        var restored = SessionConfigSerializer.FromJson(SessionConfigSerializer.ToJson(config));
+        Assert.That(restored, Is.EqualTo(config));
+    }
+
     [TestCase(1,1,2,2)]
     [TestCase(1,3,2,3)]
     [TestCase(4,6,4,6)]
