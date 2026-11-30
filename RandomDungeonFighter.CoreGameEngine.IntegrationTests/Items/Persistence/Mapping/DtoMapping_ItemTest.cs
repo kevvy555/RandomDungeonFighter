@@ -52,4 +52,26 @@ public sealed class DtoMapping_ItemTest
         Assert.That(restored.ArmourCoverage!.Single().BodyPartId, Is.EqualTo(bodyPart));
         Assert.That(restored.ArmourCoverage.Single().Durability, Is.EqualTo(.4f));
     }
+    [Test]
+    public void StressAndMagicRoundTripAreIndependentSnapshots()
+    {
+        var item=new ItemInstance(new SchemaVersion(1),new DefinitionVersion("1.0"),EntityId.New(),EntityId.New());
+        item.StressState.CurrentStress=42;item.StressState.MaxTolerance=77;
+        item.StressState.ConnectionStress["joint"]=8;
+        item.MagicState.CurrentEnergy=9;item.MagicState.MaxEnergy=80;
+        item.MagicState.InstabilityLevel=.3;item.MagicState.IsMagicDependent=true;
+        item.MagicState.PassiveDrainPerMinuteEstimate=2;item.MagicState.MagicDependentJoints.Add("joint");
+        var dto=item.ToDto();
+        item.StressState.ConnectionStress["joint"]=99;item.MagicState.MagicDependentJoints.Clear();
+        var restored=dto.ToDomain();
+        Assert.That(restored.StressState.CurrentStress,Is.EqualTo(42));
+        Assert.That(restored.StressState.MaxTolerance,Is.EqualTo(77));
+        Assert.That(restored.StressState.ConnectionStress["joint"],Is.EqualTo(8));
+        Assert.That(restored.MagicState.CurrentEnergy,Is.EqualTo(9));
+        Assert.That(restored.MagicState.MaxEnergy,Is.EqualTo(80));
+        Assert.That(restored.MagicState.InstabilityLevel,Is.EqualTo(.3));
+        Assert.That(restored.MagicState.IsMagicDependent,Is.True);
+        Assert.That(restored.MagicState.PassiveDrainPerMinuteEstimate,Is.EqualTo(2));
+        Assert.That(restored.MagicState.MagicDependentJoints,Is.EquivalentTo(new[]{"joint"}));
+    }
 }
