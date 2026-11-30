@@ -201,7 +201,6 @@ public partial class GameRoot : Node
                     frame.Advance(controller, DungeonInput.ReadMovement(), vertical, seconds);
                     if (Services.Characters.CurrentCharacter?.IsDead == true)
                     {
-                        controller.IsPlaying = false;
                         _deathSaved = false;
                         ResetInput();
                         Services.App.Flow.GoToGameOver();
