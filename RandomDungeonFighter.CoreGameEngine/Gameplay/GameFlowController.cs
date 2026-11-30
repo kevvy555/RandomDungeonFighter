@@ -95,7 +95,7 @@ public sealed class GameFlowController
 
     public void GoToPartLibrary()
     {
-        SetState(new GameFlowState(GameFlowScreen.PartLibrary));
+        SetState(new GameFlowState(GameFlowScreen.PartLibrary,_craftingReturn.CharacterId,GameFlowScreen.CraftingHub));
     }
 
     public void BackFromCrafting()
@@ -171,12 +171,21 @@ public sealed class GameFlowController
 
     public void GoToAssemblyCanvas()
     {
-        SetState(new GameFlowState(GameFlowScreen.AssemblyCanvas));
+        SetState(new GameFlowState(GameFlowScreen.AssemblyCanvas,_craftingReturn.CharacterId,
+            _state.Screen is GameFlowScreen.PartLibrary or GameFlowScreen.TemplateBrowser?_state.Screen:GameFlowScreen.CraftingHub));
+    }
+
+    public void BackFromAssembly()
+    {
+        if(_state.Screen!=GameFlowScreen.AssemblyCanvas)throw new InvalidOperationException("Assembly is not active.");
+        if(_state.ReturnScreen==GameFlowScreen.PartLibrary)GoToPartLibrary();
+        else if(_state.ReturnScreen==GameFlowScreen.TemplateBrowser)GoToTemplateBrowser();
+        else ReturnToCraftingHub();
     }
 
     public void GoToTemplateBrowser()
     {
-        SetState(new GameFlowState(GameFlowScreen.TemplateBrowser));
+        SetState(new GameFlowState(GameFlowScreen.TemplateBrowser,_craftingReturn.CharacterId,GameFlowScreen.CraftingHub));
     }
 
     public void GoToPartAuthoring()
