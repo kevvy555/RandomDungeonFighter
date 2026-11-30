@@ -12,14 +12,14 @@ namespace RandomDungeonFighter.Godot.Game.Application;
 internal static class PhysicalCombatComposition
 {
     public static (PhysicalCombatSession Session,CombatService Service) Create(GameDataCatalog data,
-        CraftingServices crafting,ItemStorageService items)
+        CraftingServices crafting,ItemStorageService items,int? seed=null)
     {
         var equip=new EquipService();
         var pipeline=new DamagePipelineService(new HitLocationService(),new WoundService(),new InjuryEffectService(),
             data.InjuryDefinitions,new CriticalInjuryService(new DeathTimerService()),data.SpeciesDefinitions,
             new DamageReportPool(),items);
         var combat=new CombatService(pipeline,new CombatOutcomeProcessor(new SeveranceService(equip),equip),
-            durabilityService:new DurabilityService(crafting.MaterialAggregation),defs:data.Definitions,itemStorage:items);
+            rng:seed.HasValue?new Random(seed.Value):null,durabilityService:new DurabilityService(crafting.MaterialAggregation),defs:data.Definitions,itemStorage:items);
         return (new PhysicalCombatSession(data.Definitions,crafting.Derived,data.SpeciesDefinitions,items,combat),combat);
     }
 }
