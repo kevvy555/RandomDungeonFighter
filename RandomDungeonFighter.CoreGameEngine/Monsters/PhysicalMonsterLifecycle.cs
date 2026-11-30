@@ -1,4 +1,8 @@
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -10,7 +14,7 @@ using RandomDungeonFighter.CoreGameEngine.Spatial;
 namespace RandomDungeonFighter.CoreGameEngine.Monsters;
 
 /// <summary>Terminal creature state and physical loot transitions; no renderer ownership.</summary>
-public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
+public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemStorageService? items=null)
 {
     private readonly BleedService _bleed = new();
     public void TickBleeding(CelestialBodyState? body, Character? player, float seconds)
@@ -47,13 +51,13 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
         {
             var corpse=body.DeadMonsters[i];
             if(!corpse.UsesPhysicalPosition || corpse.IsActive) continue;
-            if(corpse.CarriedKeyId is { } key) Drop(body,corpse,key,world.SegmentSize);
+            if(!SpillCorpseItems(body,corpse,world.SegmentSize))continue;
             corpse.CarriedKeyId=null;
             foreach(var chunk in corpse.ResourceChunks.Values)
             {
                 chunk.Position=corpse.Position;
                 chunk.IsActive=true;
-                body.ResourceChunks.Add(chunk);
+                if(!body.ResourceChunks.Any(c=>c.Id==chunk.Id))body.ResourceChunks.Add(chunk);
             }
             corpse.ClearResourceChunks();
             body.DeadMonsters.RemoveAt(i);
@@ -62,7 +66,7 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
         if(changed) RebuildStacks(body,world.SegmentSize);
     }
 
-    private static void Transition(CelestialBodyState body,WorldVolumeQueries world,
+    private void Transition(CelestialBodyState body,WorldVolumeQueries world,
         MonsterInstance monster,double gameSeconds)
     {
         var cell=VoxelAddress.FromPosition(monster.Position,world.SegmentSize);
@@ -99,12 +103,49 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
         monster.DeathState.StackHeight=height+1;
         monster.DeathState.ActiveTimers.Clear();
         monster.SwingTimer=0;
-        if(monster.MainHandItemId is { } weapon)
+        foreach(var held in monster.BodyParts.Select(p=>p.HeldItemId).OfType<EntityId>().Distinct().ToArray())
         {
-            monster.TryReleaseItem(weapon);
-            monster.RemoveOwnedItem(weapon);
-            Drop(body,monster,weapon,world.SegmentSize);
+            if(monster.HeldBodyParts.ContainsKey(held))continue;
+            if(monster.CarriedKeyId==held)continue;
+            if(items is not null)
+                PhysicalEquipmentDrops.DropItemTree(body,monster,held,monster.Position,world.SegmentSize,items);
+            else
+            {
+                while(monster.TryReleaseItem(held)) { }
+                monster.RemoveOwnedItem(held);
+                Drop(body,monster,held,world.SegmentSize);
+            }
         }
+    }
+
+    private bool SpillCorpseItems(CelestialBodyState body,MonsterInstance corpse,int size)
+    {
+        if(items is null)
+        {
+            if(corpse.CarriedKeyId is { } key)Drop(body,corpse,key,size);
+            return true;
+        }
+        var ids=corpse.OwnedItemIds.Where(id=>!corpse.ResourceChunks.ContainsKey(id)&&!corpse.HeldBodyParts.ContainsKey(id))
+            .Concat(corpse.BodyParts.SelectMany(p=>p.WornItems.Select(w=>w.ItemId)))
+            .Concat(corpse.BodyParts.Select(p=>p.HeldItemId).OfType<EntityId>().Where(id=>!corpse.HeldBodyParts.ContainsKey(id)))
+            .ToHashSet();
+        if(corpse.CarriedKeyId is { } carried)ids.Add(carried);
+        var containers=new ContainerService(items);
+        var descendants=new HashSet<EntityId>();
+        foreach(var id in ids)
+        {
+            if(items.GetItem(id) is not { } item||!containers.TryGetItemTree(item,out var tree)||
+                tree.Any(e=>e.OwnerCharacterId is { } owner&&owner!=corpse.Id))return false;
+            foreach(var child in tree.Skip(1))descendants.Add(child.ItemId);
+        }
+        var roots=ids.Where(id=>!descendants.Contains(id)).OrderBy(id=>id.Value).ToArray();
+        if(roots.Any(id=>body.DroppedItems.Any(d=>d.ItemId==id)||body.PlacedObjects.Any(o=>o.LinkedItemId==id)))return false;
+        foreach(var id in roots)
+            if(!PhysicalEquipmentDrops.DropItemTree(body,corpse,id,corpse.Position,size,items))return false;
+        foreach(var id in corpse.HeldBodyParts.Keys.ToArray())
+            if(corpse.TryTakeHeldBodyPart(id,out var limb)&&limb is not null&&!body.PlacedObjects.Any(o=>o.ObjectId==id.Value))
+                body.PlacedObjects.Add(limb.ToPlaced(corpse.Position));
+        return true;
     }
 
     private static void Drop(CelestialBodyState body,MonsterInstance monster,EntityId item,int size)
