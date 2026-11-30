@@ -48,7 +48,8 @@ public sealed class PhysicalDungeonPopulation(SpeciesDefinitionStore species, ID
             boss.DungeonIndex == level.DungeonIndex)
         {
             // Reserve the unique boss before ordinary spawns can fill its room.
-            service.SpawnBossForScenario(scenario,boss,level.Index,placement.TryPlace);
+            try { service.SpawnBossForScenario(scenario,boss,level.Index,placement.TryPlace); }
+            catch (PhysicalSpawnPlacementException) { return false; }
         }
         service.SpawnForLevel(layout.Rooms.Where(r=>r.DungeonIndex==level.DungeonIndex).ToArray(),
             layout.Corridors.Where(c=>c.DungeonIndex==level.DungeonIndex).ToArray(),

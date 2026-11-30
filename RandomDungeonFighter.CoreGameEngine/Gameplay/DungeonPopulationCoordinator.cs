@@ -64,7 +64,7 @@ public sealed class DungeonPopulationCoordinator
             if (role.Value != RoomType.Boss)
                 continue;
             foreach (var room in layout.Rooms)
-                if (room.Id == role.Key && room.LevelIndex == depthLevel)
+                if (room.Id == role.Key && room.LevelIndex == depthLevel && room.DungeonIndex == scenario.DungeonIndex)
                     return room;
             break;
         }

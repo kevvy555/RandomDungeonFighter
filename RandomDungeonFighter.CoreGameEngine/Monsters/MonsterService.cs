@@ -1138,7 +1138,7 @@ public sealed class MonsterService
             };
             keyItem.Tags.Add("key");
 
-            var keyGraphicIndex = (int)(unchecked((uint)keyId.Value.GetHashCode()) % 3);
+            var keyGraphicIndex = (int)(Math.Abs((long)keyId.Value.GetHashCode()) % 3);
             keyItem.Tags.Add($"KeyGraphic:{keyGraphicIndex}");
 
             var keyScale = 0.12f + (float)(rng.NextDouble() * 0.07);

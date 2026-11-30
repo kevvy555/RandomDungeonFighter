@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -29,6 +30,7 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
     public void CompleteDeaths(CelestialBodyState body,WorldVolumeQueries world,
         Character? player,double gameSeconds,Random rewards)
     {
+        var changed=false;
         for(var i=body.Monsters.Count-1;i>=0;i--)
         {
             var monster=body.Monsters[i];
@@ -39,6 +41,7 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
                 player?.CompletedDungeons.Add(DungeonRewardService.CreateRecord(scenario,DateTime.UtcNow));
             body.Monsters.RemoveAt(i);
             body.DeadMonsters.Add(monster);
+            changed=true;
         }
         for(var i=body.DeadMonsters.Count-1;i>=0;i--)
         {
@@ -54,8 +57,9 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
             }
             corpse.ClearResourceChunks();
             body.DeadMonsters.RemoveAt(i);
+            changed=true;
         }
-        RebuildStacks(body,world.SegmentSize);
+        if(changed) RebuildStacks(body,world.SegmentSize);
     }
 
     private static void Transition(CelestialBodyState body,WorldVolumeQueries world,
@@ -66,20 +70,20 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions)
         var height=StackHeight(body,cell,world.SegmentSize);
         if(height>=3)
         {
-            var terrain=new TerrainMotionSolver(world);
+            var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,world.SegmentSize));
             foreach(var (dx,dy) in new[] { (1,0),(-1,0),(0,1),(0,-1) })
             {
                 var neighbor=cell.Offset(dx,dy,0,world.SegmentSize);
                 var candidateHeight=StackHeight(body,neighbor,world.SegmentSize);
                 if(candidateHeight>=height || world.GetKind(neighbor)!=SegmentTileKind.Open ||
                     !world.IsSolid(neighbor.Offset(0,0,-1,world.SegmentSize))) continue;
-                var p=SpatialCoordinateMath.Translate(neighbor.Center,world.SegmentSize,0,0,-.1499);
-                if(!terrain.CanOccupy(p,.35f))continue;
+                var p=SpatialCoordinateMath.Translate(neighbor.Center,world.SegmentSize,0,0,CollisionService.CorpseCollisionRadius-.4999);
+                if(!terrain.CanOccupy(p,CollisionService.CorpseCollisionRadius))continue;
                 best=neighbor;height=candidateHeight;
             }
         }
         if(best!=cell)
-            monster.Position=SpatialCoordinateMath.Translate(best.Center,world.SegmentSize,0,0,-.1499);
+            monster.Position=SpatialCoordinateMath.Translate(best.Center,world.SegmentSize,0,0,CollisionService.CorpseCollisionRadius-.4999);
         monster.IsDead=true;
         // BleedService disables the live creature; a terminal creature remains
         // an active corpse until an actual corpse-destruction action removes it.

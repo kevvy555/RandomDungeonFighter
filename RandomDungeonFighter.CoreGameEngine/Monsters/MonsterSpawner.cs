@@ -379,7 +379,7 @@ public sealed class MonsterSpawner
 
         boss.DungeonIndex = bossRoom.DungeonIndex;
         if (acceptPlacement is not null && !acceptPlacement(boss))
-            throw new InvalidOperationException("No clear physical boss spawn position.");
+            throw new PhysicalSpawnPlacementException();
         boss.ResolveSurfaceHardness(_defs);
         _weaponGen?.GenerateAndEquip(boss);
         _armourGen?.GenerateAndEquip(boss, speciesDef);

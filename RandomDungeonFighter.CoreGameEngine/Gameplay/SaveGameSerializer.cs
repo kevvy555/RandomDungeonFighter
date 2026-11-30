@@ -579,6 +579,7 @@ public static class SaveGameSerializer
             MonsterTier = (int)m.MonsterTier,
             CarriedKeyId = m.CarriedKeyId?.Value,
             IsActive = m.IsActive,
+            IsDead = m.IsDead || m.State == MonsterState.Dead,
             AttackCooldownRemaining = m.AttackCooldownRemaining,
             SwingTimer = m.SwingTimer,
             SwingDuration = m.SwingDuration,
@@ -698,7 +699,7 @@ public static class SaveGameSerializer
         // Serialize death state
         if (m.DeathState is { } ds)
         {
-            dto.IsDead = ds.IsDead;
+            dto.IsDead |= ds.IsDead;
             dto.DeathGameTime = ds.DeathGameTime;
             dto.DecayStage = (int)ds.Stage;
             dto.FacingAngleAtDeath = ds.FacingAngleAtDeath;
