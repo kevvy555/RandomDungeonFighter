@@ -88,4 +88,21 @@ public sealed class DesktopStorageClientTest
             new PhysicalSaveDocument{GenerationId=Guid.NewGuid()},cancellation.Token));
         Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId,Is.EqualTo(first.GenerationId));
     }
+    [Test]
+    public async Task SettingsRoundTripIndependentlyOfCommittedWorldGeneration()
+    {
+        var storage=new DesktopStorageClient(_directory,true);
+        var generation=new PhysicalSaveDocument{GenerationId=Guid.NewGuid()};
+        await storage.SavePhysicalAsync(generation);
+        var settings=new GameSettings{DisplayWidth=1600,DisplayHeight=900,VSync=false,
+            MasterVolume=.35f,GameTimeSettings=new GameTimeSettings{GameTimeMultiplier=7}};
+        await storage.SaveSettingsAsync(settings);
+        var restored=await storage.LoadSettingsAsync();
+        Assert.That(restored.DisplayWidth,Is.EqualTo(1600));
+        Assert.That(restored.DisplayHeight,Is.EqualTo(900));
+        Assert.That(restored.VSync,Is.False);
+        Assert.That(restored.MasterVolume,Is.EqualTo(.35f));
+        Assert.That(restored.GameTimeSettings.GameTimeMultiplier,Is.EqualTo(7));
+        Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId,Is.EqualTo(generation.GenerationId));
+    }
 }
