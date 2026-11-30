@@ -93,8 +93,9 @@ public sealed class DungeonGenerationScreen
         Number(content, "Maximum dungeons", () => _generation.MaxDungeonCount, () => 1, () => _generation.DungeonCountSliderMax, _generation.SetMaxDungeonCount);
         Number(content, "Minimum levels per dungeon", () => _generation.MinDungeonLevels, () => _generation.MinDungeonLevelsMin, () => _generation.MinDungeonLevelsMax, _generation.SetMinDungeonLevels);
         Number(content, "Maximum levels per dungeon", () => _generation.MaxDungeonLevels, () => _generation.MaxDungeonLevelsMin, () => _generation.MaxDungeonLevelsMax, _generation.SetMaxDungeonLevels);
-        Number(content, "Minimum level gap", () => _generation.MinLevelSpacing, () => _generation.MinLevelSpacingMin, () => _generation.MinLevelSpacingMax, _generation.SetMinLevelSpacing);
-        Number(content, "Maximum level gap", () => _generation.MaxLevelSpacing, () => _generation.MaxLevelSpacingMin, () => _generation.MaxLevelSpacingMax, _generation.SetMaxLevelSpacing);
+        Number(content, "Minimum level gap", () => Math.Max(SessionConfig.MinimumPhysicalLevelSpacing,_generation.MinLevelSpacing), () => SessionConfig.MinimumPhysicalLevelSpacing, () => _generation.MinLevelSpacingMax, _generation.SetMinLevelSpacing);
+        Number(content, "Maximum level gap", () => Math.Max(SessionConfig.MinimumPhysicalLevelSpacing,_generation.MaxLevelSpacing), () => SessionConfig.MinimumPhysicalLevelSpacing, () => _generation.MaxLevelSpacingMax, _generation.SetMaxLevelSpacing);
+        content.AddChild(GameControls.Text("Physical levels require at least one solid voxel between floors.",14,GameTheme.Muted));
         Toggle(content, "All segments", () => _generation.AllSegments, _generation.SetAllSegments);
         Toggle(content, "Random segments", () => _generation.RandomSegments, _generation.SetRandomSegments);
         TextField(content, "Galaxy name", () => _generation.GalaxyName, value => _generation.GalaxyName = value);
@@ -224,8 +225,8 @@ public sealed class DungeonGenerationScreen
     {
         if(!int.TryParse(_seed.Text,out var seed))throw new ArgumentException("Enter a valid integer universe seed.");
         if(_generation.JunctionPercentTotal!=100)throw new InvalidOperationException("Junction percentages must total 100.");
-        return _generation.BuildConfig(seed) with { UseConnectedPhysicalStairs=true,
-            PhysicalMinPlanetRadius=_generation.MinPlanetSize,PhysicalMaxPlanetRadius=_generation.MaxPlanetSize };
+        return (_generation.BuildConfig(seed) with { UseConnectedPhysicalStairs=true,
+            PhysicalMinPlanetRadius=_generation.MinPlanetSize,PhysicalMaxPlanetRadius=_generation.MaxPlanetSize }).WithPhysicalLevelSpacing();
     }
 
     private void Start()

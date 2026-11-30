@@ -105,6 +105,16 @@ public sealed record SessionConfig(
 {
     /// <summary>New physical sessions carve face-connected stair passages. Older saves retain their original topology.</summary>
     public bool UseConnectedPhysicalStairs { get; init; }
+
+    // Two occupied one-voxel levels need an intervening solid voxel. The
+    // continuous stair carver removes that barrier only along the stair route.
+    public const int MinimumPhysicalLevelSpacing = 2;
+
+    public SessionConfig WithPhysicalLevelSpacing() => !UseConnectedPhysicalStairs ? this : this with
+    {
+        MinLevelSpacing = Math.Max(MinimumPhysicalLevelSpacing, MinLevelSpacing),
+        MaxLevelSpacing = Math.Max(MinimumPhysicalLevelSpacing, MaxLevelSpacing)
+    };
     // Physical multiplayer must transmit the same bounds used by host generation.
     public int PhysicalMinPlanetRadius { get; init; } = 1;
     public int PhysicalMaxPlanetRadius { get; init; } = 5;

@@ -141,6 +141,9 @@ public sealed class PhysicalEntranceConnectorTest
         Assert.That(reached,Does.Contain(VoxelAddress.FromAbsolute(ex,ey,ez,size)));
         Assert.That(result.Layout.Levels.Count,Is.EqualTo(levels),
             "The generous all-segment fixture should generate all requested levels.");
+        var orderedLevels=result.Layout.Levels.OrderBy(l=>l.AbsZ).ToArray();
+        for(var i=1;i<orderedLevels.Length;i++)
+            Assert.That(orderedLevels[i].AbsZ-orderedLevels[i-1].AbsZ,Is.GreaterThanOrEqualTo(SessionConfig.MinimumPhysicalLevelSpacing));
         foreach(var landing in result.Layout.Junctions.Where(j=>j.Type==
             RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.JunctionType.CorridorToStairsBottom))
         {

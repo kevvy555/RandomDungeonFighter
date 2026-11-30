@@ -198,13 +198,16 @@ public sealed class PhysicalPlayerMotionTest
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
     }
 
-    [Test]
-    public void GeneratedEntranceCanBeEnteredTraversedAndExitedWithBoundedPlayerMotion()
+    [TestCase(1)]
+    [TestCase(3)]
+    public void GeneratedEntranceCanBeEnteredTraversedAndExitedWithBoundedPlayerMotion(int levels)
     {
         const int size=16;
         var sphere=new SphereRegionShape(0,0,0,3);
-        var config=new SessionConfig(size,42,6,RoomCount:1,MinRoomCount:0,
-            MinDungeonLevels:1,MaxDungeonLevels:1){UseConnectedPhysicalStairs=true};
+        var config=new SessionConfig(size,42,6,RoomCount:3,MinRoomCount:1,
+            MinDungeonLevels:levels,MaxDungeonLevels:levels,StairChancePercent:100,
+            MinDoorsPerCorridor:0,MaxDoorsPerCorridor:0,MinDoorsPerRoom:0,MaxDoorsPerRoom:0)
+            {UseConnectedPhysicalStairs=true};
         var generated=SphereDungeonGenerator.Generate(sphere,config,size,42);
         var body=generated.DigState;
         var entry=generated.Layout.SurfaceEntries.Single();
@@ -235,10 +238,32 @@ public sealed class PhysicalPlayerMotionTest
         var mouth=VoxelAddress.FromPosition(motion.Position,size);
         var route=FindGeneratedConnectorRoute(queries,mouth,goal);
         Assert.That(route.Count,Is.GreaterThan(1));
-        foreach(var cell in route)WalkToGeneratedConnector(motion,clearance,cell,size);
+        foreach(var cell in route)WalkToGeneratedConnector(motion,clearance,cell.Center,size);
         Assert.That(VoxelAddress.FromPosition(motion.Position,size),Is.EqualTo(goal));
-        foreach(var cell in route.Reverse().Skip(1))WalkToGeneratedConnector(motion,clearance,cell,size);
-        WalkToGeneratedConnector(motion,clearance,exterior,size,leaving:true);
+        Assert.That(generated.Layout.Levels.Count,Is.EqualTo(levels));
+        var traversed=new List<VoxelAddress>{goal};
+        foreach(var level in generated.Layout.Levels.OrderBy(l=>l.Index).Skip(1))
+        {
+            var landing=generated.Layout.Junctions.Single(j=>j.LevelIndex==level.Index&&j.DungeonIndex==level.DungeonIndex&&
+                j.Type==RandomDungeonFighter.CoreGameEngine.DungeonGen.Models.JunctionType.CorridorToStairsBottom);
+            var destination=VoxelAddress.FromAbsolute(landing.CenterAbsX,landing.CenterAbsY,level.AbsZ,size);
+            var path=motion.Navigation.FindPath(traversed[^1],destination,motion.Radius);
+            Assert.That(path,Is.Not.Null,$"No supported route to level {level.Index}");
+            foreach(var cell in path!.Skip(1))
+            {
+                Assert.That(motion.Navigation.TryGetWaypoint(cell,motion.Radius,out var waypoint),Is.True);
+                WalkToGeneratedConnector(motion,clearance,waypoint,size);
+                traversed.Add(cell);
+            }
+            Assert.That(VoxelAddress.FromPosition(motion.Position,size),Is.EqualTo(destination));
+        }
+        foreach(var cell in traversed.AsEnumerable().Reverse().Skip(1))
+        {
+            Assert.That(motion.Navigation.TryGetWaypoint(cell,motion.Radius,out var waypoint),Is.True);
+            WalkToGeneratedConnector(motion,clearance,waypoint,size);
+        }
+        foreach(var cell in route.Reverse().Skip(1))WalkToGeneratedConnector(motion,clearance,cell.Center,size);
+        WalkToGeneratedConnector(motion,clearance,exterior.Center,size,leaving:true);
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
         Assert.That(motion.BodyId,Is.EqualTo(region.Id));
         Assert.That(motion.Position,Is.EqualTo(player.Position));
@@ -273,16 +298,17 @@ public sealed class PhysicalPlayerMotionTest
     }
 
     private static void WalkToGeneratedConnector(PhysicalPlayerMotion motion,TerrainMotionSolver clearance,
-        VoxelAddress goal,int size,bool leaving=false)
+        SpatialCoordinate target,int size,bool leaving=false)
     {
-        for(var i=0;i<40;i++)
+        var goal=VoxelAddress.FromPosition(target,size);
+        for(var i=0;i<60;i++)
         {
             if(leaving&&motion.Context==PhysicalMovementContext.Surface)
             {
                 Assert.That(VoxelAddress.FromPosition(motion.Position,size),Is.EqualTo(goal));
                 return;
             }
-            var d=PhysicalSight.Difference(goal.Center,motion.Position,size);
+            var d=PhysicalSight.Difference(target,motion.Position,size);
             if(d.Length()<.02f&&!leaving)return;
             var before=motion.Position;
             var ax=Math.Abs(d.X);var ay=Math.Abs(d.Y);var az=Math.Abs(d.Z);

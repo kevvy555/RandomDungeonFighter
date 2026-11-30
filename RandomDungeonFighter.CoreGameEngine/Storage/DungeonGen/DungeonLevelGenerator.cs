@@ -356,9 +356,10 @@ public sealed class DungeonLevelGenerator
         if (!_canGenerateStairs) return;
 
         // Compute the next level Z dynamically
-        var spacing = _config.MaxLevelSpacing > _config.MinLevelSpacing
-            ? _rng.Next(Math.Max(1, _config.MinLevelSpacing), _config.MaxLevelSpacing + 1)
-            : Math.Max(1, _config.MinLevelSpacing);
+        var spacingConfig = _config.WithPhysicalLevelSpacing();
+        var spacing = spacingConfig.MaxLevelSpacing > spacingConfig.MinLevelSpacing
+            ? _rng.Next(Math.Max(1, spacingConfig.MinLevelSpacing), spacingConfig.MaxLevelSpacing + 1)
+            : Math.Max(1, spacingConfig.MinLevelSpacing);
 
         var nextLevelIndex = _level.Index + 1;
         var nextLevel = TryComputeNextLevel(

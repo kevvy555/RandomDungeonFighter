@@ -535,8 +535,8 @@ public sealed class GenerationController
 
     public SessionConfig StartSessionOnCelestialBody(EntityId characterId, int seed, bool connectedPhysicalStairs = false)
     {
-        var config = BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
-            PhysicalMinPlanetRadius = MinPlanetSize, PhysicalMaxPlanetRadius = MaxPlanetSize };
+        var config = (BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
+            PhysicalMinPlanetRadius = MinPlanetSize, PhysicalMaxPlanetRadius = MaxPlanetSize }).WithPhysicalLevelSpacing();
         GameSessionStore.StartOnCelestialBody(characterId, config, MinPlanetSize, MaxPlanetSize);
         return config;
     }
@@ -547,8 +547,8 @@ public sealed class GenerationController
     /// </summary>
     public DungeonPreviewData GeneratePreview(int seed, bool connectedPhysicalStairs = false)
     {
-        return GeneratePreview(BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
-            PhysicalMinPlanetRadius=MinPlanetSize,PhysicalMaxPlanetRadius=MaxPlanetSize });
+        return GeneratePreview((BuildConfig(seed) with { UseConnectedPhysicalStairs = connectedPhysicalStairs,
+            PhysicalMinPlanetRadius=MinPlanetSize,PhysicalMaxPlanetRadius=MaxPlanetSize }).WithPhysicalLevelSpacing());
     }
 
     public static DungeonPreviewData GeneratePreview(SessionConfig config)
