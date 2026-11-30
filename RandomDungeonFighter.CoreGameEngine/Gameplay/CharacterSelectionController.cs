@@ -190,23 +190,26 @@ public sealed class CharacterSelectionController
 
     public async Task<bool> UpdateSelectedCharacterAsync(string name, CharacterRace race, CharacterClass charClass)
     {
-        if (_selectedCharacter is null)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot update - no character selected");
+        if (_selectedCharacter is not { } selected || string.IsNullOrWhiteSpace(name) ||
+            !Enum.IsDefined(race) || !Enum.IsDefined(charClass))
             return false;
-        }
-
-        _selectedCharacter.Name = name.Trim();
-        _selectedCharacter.Race = race;
-        _selectedCharacter.Class = charClass;
-
-        System.Diagnostics.Debug.WriteLine($"Updated character: {_selectedCharacter.Name}");
 
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
+            var current = _characterService.GetCurrentCharacter();
+            var doc = new CharactersDocument
+            {
+                CurrentCharacterId = current?.Id.Value,
+                Characters = _characters.Select(c => c.ToDto()).ToList()
+            };
+            var edited = doc.Characters[SelectedCharacterIndex];
+            edited.Name = name.Trim();
+            edited.Race = (int)race;
+            edited.Class = (int)charClass;
             await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character updated and saved");
+            ApplyProfileEdit(selected, name.Trim(), race, charClass);
+            if (current?.Id == selected.Id && !ReferenceEquals(current, selected))
+                ApplyProfileEdit(current, name.Trim(), race, charClass);
             return true;
         }
         catch (Exception ex)
@@ -216,48 +219,37 @@ public sealed class CharacterSelectionController
         }
     }
 
+    private static void ApplyProfileEdit(Character character, string name, CharacterRace race, CharacterClass charClass)
+    {
+        character.Name = name;
+        character.Race = race;
+        character.Class = charClass;
+    }
+
     public async Task<bool> DeleteSelectedCharacterAsync()
     {
-        if (_selectedCharacter is null || SelectedCharacterIndex < 0)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot delete - no character selected");
+        if (_selectedCharacter is not { } selected || SelectedCharacterIndex < 0 || _characters.Count <= 1)
             return false;
-        }
-
-        if (_characters.Count <= 1)
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot delete - last remaining character");
-            return false;
-        }
-
-        System.Diagnostics.Debug.WriteLine($"Deleting character: {_selectedCharacter.Name}");
-
-        var wasCurrent = _characterService.GetCurrentCharacter()?.Id == _selectedCharacter.Id;
-
-        _characters.RemoveAt(SelectedCharacterIndex);
-        _selectedCharacter = null;
-        SelectedCharacterIndex = -1;
 
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
-
-            if (wasCurrent && _characters.Count > 0)
+            var remaining = _characters.Where(c => c.Id != selected.Id).ToList();
+            var current = _characterService.GetCurrentCharacter();
+            var wasCurrent = current?.Id == selected.Id;
+            var replacement = wasCurrent ? remaining.FirstOrDefault() : current;
+            var doc = new CharactersDocument
             {
-                _characterService.SetCurrentCharacter(_characters[0]);
-                doc.CurrentCharacterId = _characters[0].Id.Value;
-            }
-            else if (wasCurrent)
-            {
-                _characterService.SetCurrentCharacter(null);
-                doc.CurrentCharacterId = null;
-            }
-
+                CurrentCharacterId = replacement?.Id.Value,
+                Characters = remaining.Select(c => c.ToDto()).ToList()
+            };
             await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character deleted and saved");
 
+            _characters.RemoveAt(SelectedCharacterIndex);
+            _selectedCharacter = null;
+            SelectedCharacterIndex = -1;
             Mode = CharacterSelectionMode.Neutral;
-
+            if (wasCurrent)
+                _characterService.SetCurrentCharacterLocal(replacement);
             return true;
         }
         catch (Exception ex)
@@ -361,7 +353,7 @@ public sealed class CharacterSelectionController
     {
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
+            var doc = new CharactersDocument { CurrentCharacterId = CurrentCharacter?.Id.Value, Characters = _characters.Select(c => c.ToDto()).ToList() };
             await _characterStore.SaveAsync(doc);
             System.Diagnostics.Debug.WriteLine("Equipment change saved");
             return true;
