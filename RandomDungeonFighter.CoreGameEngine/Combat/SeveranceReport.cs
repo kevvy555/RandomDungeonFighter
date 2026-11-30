@@ -24,6 +24,9 @@ public sealed class SeveranceReport
     /// <summary>Non-armour items that survived severance intact.</summary>
     public List<WornItemSurvivedEntry> SurvivingItems { get; init; } = new();
 
+    /// <summary>Original worn component references removed by the severance cascade.</summary>
+    public List<Physical.Equipment.WornItemEntry> DetachedWornItems { get; init; } = new();
+
     /// <summary>Bleed rate spike magnitude applied. Zero if species has no bleed for this part.</summary>
     public double BleedRateApplied { get; init; }
 
