@@ -12,6 +12,43 @@ public static class SpaceFlightPhysics
     private const double Friction=.5;
     private const double MaximumSpeedSegments=5;
 
+    /// <summary>First sphere-shell contact along the actual flight segment.
+    /// Uses relative double coordinates rather than flattening the universe.</summary>
+    public static (Region Region,SphereRegionShape Sphere,SpatialCoordinate Position,double Fraction)? FindFirstApproach(
+        SpatialCoordinate start,SpatialCoordinate end,int size,IReadOnlyList<(Region Region,SphereRegionShape Sphere)> bodies,
+        double marginSegments,double minimumFraction)
+    {
+        if(!double.IsFinite(marginSegments)||marginSegments<0||!double.IsFinite(minimumFraction)||
+            minimumFraction<0||minimumFraction>1)throw new ArgumentOutOfRangeException(nameof(marginSegments));
+        var (dx,dy,dz)=SpatialCoordinateMath.RelativeTo(end,start,size);
+        var lengthSquared=dx*dx+dy*dy+dz*dz;
+        (Region Region,SphereRegionShape Sphere,SpatialCoordinate Position,double Fraction)? result=null;
+        foreach(var (region,sphere) in bodies)
+        {
+            var center=SpatialCoordinateMath.FromSegmentUnits(sphere.CenterX,sphere.CenterY,sphere.CenterZ,size);
+            var (x,y,z)=SpatialCoordinateMath.RelativeTo(start,center,size);
+            var radius=(sphere.Radius+marginSegments)*size;
+            var px=x+dx*minimumFraction;var py=y+dy*minimumFraction;var pz=z+dz*minimumFraction;
+            double fraction;
+            if(px*px+py*py+pz*pz<=radius*radius)fraction=minimumFraction;
+            else
+            {
+                if(lengthSquared<=0)continue;
+                var projection=-(x*dx+y*dy+z*dz)/lengthSquared;
+                if(projection<minimumFraction)continue;
+                // Closest approach calculation avoids subtracting large nearly equal squares.
+                var cx=x+dx*projection;var cy=y+dy*projection;var cz=z+dz*projection;
+                var offsetSquared=radius*radius-(cx*cx+cy*cy+cz*cz);
+                if(offsetSquared<0)continue;
+                fraction=projection-Math.Sqrt(offsetSquared/lengthSquared);
+                if(fraction<minimumFraction||fraction>1)continue;
+            }
+            if(result is { } previous&&fraction>=previous.Fraction)continue;
+            result=(region,sphere,SpatialCoordinateMath.Translate(start,size,dx*fraction,dy*fraction,dz*fraction),fraction);
+        }
+        return result;
+    }
+
     public static SpaceFlightState Step(SpaceFlightState state,InputState input,double seconds,
         double walkingSpeed,int segmentSize,IReadOnlyList<(Region Region,SphereRegionShape Sphere)> bodies)
     {
