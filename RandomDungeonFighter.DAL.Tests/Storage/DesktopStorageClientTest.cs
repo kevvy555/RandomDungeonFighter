@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.DAL.Storage;
 
 namespace RandomDungeonFighter.DAL.Tests.Storage;
@@ -51,5 +52,40 @@ public sealed class DesktopStorageClientTest
         await File.WriteAllTextAsync(path, "not json");
         Assert.ThrowsAsync<System.Text.Json.JsonException>(async () => await storage.LoadCharactersAsync());
         Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo("not json"));
+    }
+    [Test]
+    public async Task SerializationFailurePreservesPreviouslyCommittedGeneration()
+    {
+        var storage=new DesktopStorageClient(_directory,true);
+        var first=new PhysicalSaveDocument{GenerationId=Guid.NewGuid()};
+        await storage.SavePhysicalAsync(first);
+        var bad=new PhysicalSaveDocument{GenerationId=Guid.NewGuid()};
+        bad.Session.TotalGameSeconds=double.NaN;
+        Assert.ThrowsAsync<ArgumentException>(async()=>await storage.SavePhysicalAsync(bad));
+        Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId,Is.EqualTo(first.GenerationId));
+        Assert.That(Directory.GetFiles(_directory,"*.tmp"),Is.Empty);
+    }
+
+    [Test]
+    public async Task CorruptCommittedGenerationIsPreserved()
+    {
+        var storage=new DesktopStorageClient(_directory,true);
+        var path=Path.Combine(_directory,"savegame-physical.json");
+        await File.WriteAllTextAsync(path,"corrupt");
+        Assert.ThrowsAsync<System.Text.Json.JsonException>(async()=>await storage.SavePhysicalAsync(new PhysicalSaveDocument{GenerationId=Guid.NewGuid()}));
+        Assert.That(await File.ReadAllTextAsync(path),Is.EqualTo("corrupt"));
+    }
+
+    [Test]
+    public async Task CancelledSaveRetainsCommittedGeneration()
+    {
+        var storage=new DesktopStorageClient(_directory,true);
+        var first=new PhysicalSaveDocument{GenerationId=Guid.NewGuid()};
+        await storage.SavePhysicalAsync(first);
+        using var cancellation=new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.CatchAsync<OperationCanceledException>(async()=>await storage.SavePhysicalAsync(
+            new PhysicalSaveDocument{GenerationId=Guid.NewGuid()},cancellation.Token));
+        Assert.That((await storage.LoadPhysicalSaveAsync())!.GenerationId,Is.EqualTo(first.GenerationId));
     }
 }
