@@ -13,7 +13,7 @@ public sealed class DungeonGenerationScreen
     private readonly Func<int, bool, Task> _start;
     private readonly Action _onStarted;
     private readonly List<Action> _refresh = new();
-    private readonly LineEdit _seed = new() { Text = Environment.TickCount.ToString() };
+    private readonly LineEdit _seed = new() { Text = System.Environment.TickCount.ToString() };
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
     private readonly Button _startButton, _exploreButton, _back;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -41,7 +41,7 @@ public sealed class DungeonGenerationScreen
         stack.AddChild(GameControls.Text("Dungeon generation", 32));
         stack.AddChild(GameControls.Text("Universe seed"));
         stack.AddChild(_seed);
-        stack.AddChild(GameControls.ActionButton("Randomise universe seed", () => _seed.Text = Environment.TickCount.ToString()));
+        stack.AddChild(GameControls.ActionButton("Randomise universe seed", () => _seed.Text = System.Environment.TickCount.ToString()));
         stack.AddChild(_tabs);
         Build0(Page("World"));
         Build1(Page("Rooms"));
