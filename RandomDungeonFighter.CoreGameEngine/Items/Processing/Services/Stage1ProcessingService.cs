@@ -89,7 +89,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var magicParams = GetMagicParams(request.StationId, recipe, defs);
             var random = request.RandomSeed.HasValue ? new Random(request.RandomSeed.Value) : _defaultRandom;
 
-            if (request.MagicAugmentationAmount > 0)
+            if (recipe.ProcessType != ProcessType.Extraction && request.MagicAugmentationAmount > 0)
             {
                 var catastrophicRisk = magicParams.ComputeCatastrophicRisk(request.MagicAugmentationAmount);
                 if (random.NextDouble() < catastrophicRisk)
@@ -127,8 +127,14 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             if (input.IsValidWarpedSeverity == false)
                 return Stage1ValidationResult.Error("Invalid warped severity (must be 0..1 if present)");
 
-            if (input.Quantity <= 0)
+            if (!double.IsFinite(input.Quantity) || input.Quantity <= 0)
                 return Stage1ValidationResult.Error("Input quantity must be positive");
+
+            if (!input.IsValidYield || !double.IsFinite(request.MagicAugmentationAmount) || request.MagicAugmentationAmount < 0)
+                return Stage1ValidationResult.Error("Invalid yield or magic amount");
+            if (request.HeatSetting is { } heat && (!double.IsFinite(heat) || heat < 0) ||
+                request.ForceSetting is { } force && (!double.IsFinite(force) || force < 0))
+                return Stage1ValidationResult.Error("Invalid heat or force setting");
 
             // Get recipe
             var recipe = GetRecipe(request.RecipeId, defs);
@@ -298,7 +304,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             // For Tier 0 smelting: the input's Yield drives how much primary vs waste is produced.
             // e.g. Yield = 0.60 → 60% of input becomes primary output, 40% becomes waste.
             // For higher-tier processing (purification, casting): use recipe QuantityMultiplier.
-            var useYieldSplit = input.ProcessedTier == 0 && input.Yield < 1.0;
+            var useYieldSplit = (input.ProcessedTier == 0 && input.Yield < 1.0) ||
+                (recipe.ProcessType == ProcessType.Thermal && recipe.PrimaryOutput.QuantityMultiplier == 1.0 &&
+                 recipe.WasteOutput?.QuantityMultiplier == 1.0);
 
             MaterialInstance primaryOutput;
             MaterialInstance wasteOutput = null;
@@ -321,6 +329,12 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
                     ? CreateOutput(input, recipe.WasteOutput, 1.0, 1.0)
                     : null;
             }
+
+            // Persisting tiers exposes the old smelting double-output defect.
+            // Respect authored waste and cap the remaining physical primary mass.
+            // Warped outcomes retain their separate intentional magic distortion.
+            if (wasteOutput is not null && primaryOutput.Quantity + wasteOutput.Quantity > input.Quantity)
+                primaryOutput = primaryOutput with { Quantity = Math.Max(0, input.Quantity - wasteOutput.Quantity) };
 
             return new Stage1ProcessResult(
                 Outcome: ProcessOutcome.Success,
@@ -582,8 +596,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Processing.Services
             var quantity = input.Quantity * effectiveMultiplier * yieldFactor;
             // Cap quantity at input quantity - never produce more than what went in
             quantity = Math.Min(quantity, input.Quantity);
-            // Floor: ensure output never rounds to zero (minimum 0.01 units)
-            if (quantity > 0 && quantity < 0.01) quantity = 0.01;
+            // Keep sub-cent quantities exact; rounding up creates material from nothing.
             
             var newTier = outputDef.IsWasteOutput ? input.ProcessedTier : input.ProcessedTier + 1;
             var newTags = input.Tags | outputDef.AddTags;
