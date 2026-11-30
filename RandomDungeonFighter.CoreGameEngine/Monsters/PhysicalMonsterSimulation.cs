@@ -11,6 +11,7 @@ public sealed class PhysicalMonsterSimulation
 {
     private readonly Dictionary<EntityId,PhysicalMonsterBrain> _brains=new();
     private CelestialBodyState? _body;
+    private readonly Dictionary<Guid,PhysicalAiSave> _inactive=new();
     private readonly Dictionary<EntityId,PhysicalFootstepCadence> _steps=new();
     private readonly List<PhysicalSoundCue> _soundCues=new();
     public IReadOnlyList<PhysicalSoundCue> DrainSoundCues()
@@ -28,9 +29,21 @@ public sealed class PhysicalMonsterSimulation
             Brains=_brains.Where(p=>live.Contains(p.Key)).Select(p=>p.Value.Capture(p.Key.Value)).ToList()};
     }
 
+    public IReadOnlyList<PhysicalAiSave> CaptureInactive(GameSession session)=>_inactive.Values
+        .Where(s=>session.SphereDigStates.ContainsKey(s.BodyId)).OrderBy(s=>s.BodyId)
+        .Select(s=>new PhysicalAiSave{BodyId=s.BodyId,RandomState=s.RandomState,Accumulator=s.Accumulator,
+            Brains=s.Brains.Where(b=>session.SphereDigStates[s.BodyId].Monsters.Any(m=>m.Id.Value==b.ActorId&&m.IsActive&&!m.IsDead)).ToList()}).ToArray();
+
+    public void RestoreInactive(IEnumerable<PhysicalAiSave> states)
+    {
+        _inactive.Clear();
+        foreach(var state in states)_inactive.Add(state.BodyId,state);
+    }
+
     public void Restore(PhysicalAiSave state,GameSession session)
     {
         _body=session.SphereDigStates[state.BodyId];
+        _inactive.Remove(state.BodyId);
         _rng=new(state.RandomState);_accumulator=state.Accumulator;
         _brains.Clear();_steps.Clear();_soundCues.Clear();
         foreach(var brain in state.Brains)_brains.Add(new EntityId(brain.ActorId),PhysicalMonsterBrain.Restore(brain));
@@ -50,14 +63,28 @@ public sealed class PhysicalMonsterSimulation
                 ?SimulationTier.Reduced:SimulationTier.Dormant;
     }
 
+    internal void SelectBody(GameSession session,CelestialBodyState? body)
+    {
+        if(ReferenceEquals(_body,body))return;
+        if(Capture(session) is { } previous)
+        {
+            _inactive[previous.BodyId]=previous;
+            foreach(var monster in _body!.Monsters)monster.Tier=SimulationTier.Dormant;
+        }
+        var id=session.SphereDigStates.FirstOrDefault(p=>ReferenceEquals(p.Value,body)).Key;
+        if(id!=Guid.Empty&&_inactive.TryGetValue(id,out var saved))
+        {
+            Restore(saved,session);return;
+        }
+        _body=body;_brains.Clear();_steps.Clear();_soundCues.Clear();_accumulator=0;
+        _rng=new PhysicalRandom(unchecked((ulong)session.Config.Seed));
+    }
+
     public IReadOnlyList<MonsterInstance> Advance(GameSessionController controller,Character player,float seconds)
     {
         var body=controller.CurrentDigState;
         var view=controller.GetPhysicalPlayerView();
-        if(!ReferenceEquals(_body,body))
-        {
-            _body=body;_brains.Clear();_steps.Clear();_soundCues.Clear();_accumulator=0;_rng=new PhysicalRandom(unchecked((ulong)controller.Session.Config.Seed));
-        }
+        SelectBody(controller.Session,body);
         if(!float.IsFinite(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
         if(body is null||player.IsDead||view.Context!=PhysicalMovementContext.Underground)
         {
