@@ -17,16 +17,19 @@ public static class PhysicalSaveMapper
     public static PhysicalSaveDocument Capture(GameSession session,Character character,
         IEnumerable<ItemInstance> items,double gameSeconds)
     {
-        if(character.Id!=session.CharacterId||session.LastControllerSnapshot?.Physical is null||
+        if(session.IsArena||character.IsDead||character.Id!=session.CharacterId||session.LastControllerSnapshot?.Physical is null||
             !double.IsFinite(gameSeconds)||gameSeconds<0)
             throw new InvalidDataException("Invalid physical save context.");
+        var snapshot=items.ToArray();
+        ValidateDomain(session,character,snapshot);
         var doc=new PhysicalSaveDocument
         {
             GenerationId=Guid.NewGuid(),Session=SaveGameSerializer.ToSessionDocument(session),
             World=SaveGameSerializer.ToWorldDocument(session),Character=character.ToDto(),
-            Items=new ItemsDocument{Items=items.Select(i=>i.ToDto()).ToList()}
+            Items=new ItemsDocument{Items=snapshot.Select(i=>i.ToDto()).ToList()}
         };
         doc.Session.TotalGameSeconds=gameSeconds;
+        ValidateWorldDocuments(doc);
         return doc;
     }
 
@@ -46,6 +49,12 @@ public static class PhysicalSaveMapper
             if(item.Parts.Select(p=>p.PartId).Distinct().Count()!=item.Parts.Count)
                 throw new InvalidDataException("Duplicate saved item component.");
         var items=doc.Items.Items.Select(i=>i.ToDomain()).ToArray();
+        ValidateDomain(session,player,items);
+        return(session,player,items);
+    }
+
+    private static void ValidateDomain(GameSession session,Character player,IReadOnlyList<ItemInstance> items)
+    {
         var index=new Dictionary<EntityId,ItemInstance>();
         foreach(var item in items)
             if(item.ItemId.Value==Guid.Empty||!index.TryAdd(item.ItemId,item))
@@ -67,7 +76,6 @@ public static class PhysicalSaveMapper
                     throw new InvalidDataException("Invalid or duplicate saved floor item.");
         }
         ValidateRuntime(session,player,index);
-        return(session,player,items);
     }
     private static void ValidateWorldDocuments(PhysicalSaveDocument doc)
     {
