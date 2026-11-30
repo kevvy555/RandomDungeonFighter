@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Dungeon;
+using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
@@ -90,6 +91,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     Max = c.LifeforceMax,
                     RegenPerSecond = c.LifeforceRegenPerSecond
                 },
+                Stamina=new StaminaDto{Current=c.StaminaCurrent,Max=c.StaminaMax,RegenPerSecond=c.StaminaRegenPerSecond},
+                Essence=c.Essence,
+                Death=c.DeathState is { } death?new CharacterDeathDto
+                {
+                    IsDead=death.IsDead,DeathGameTime=death.DeathGameTime,Stage=(int)death.Stage,
+                    FacingAngleAtDeath=death.FacingAngleAtDeath,BloodColorPacked=death.BloodColorPacked,
+                    CauseOfDeath=death.CauseOfDeath,StackHeight=death.StackHeight,HitCount=death.HitCount,
+                    CorpseIntegrity=death.CorpseIntegrity,ActiveTimers=death.ActiveTimers.Select(t=>new DeathTimerDto
+                    {OrganType=t.OrganType,Cause=t.Cause,RemainingGameSeconds=t.RemainingGameSeconds,IsPaused=t.IsPaused}).ToList()
+                }:null,
                 CurrentCarryMass = c.CurrentCarryMass,
                 MaxCarryMass = c.MaxCarryMass,
                 Stats = new Dictionary<string, double>
@@ -162,6 +173,16 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 LifeforceCurrent = dto.Lifeforce.Current,
                 LifeforceMax = dto.Lifeforce.Max,
                 LifeforceRegenPerSecond = dto.Lifeforce.RegenPerSecond,
+                StaminaCurrent=dto.Stamina.Current,StaminaMax=dto.Stamina.Max,
+                StaminaRegenPerSecond=dto.Stamina.RegenPerSecond,Essence=dto.Essence??0,
+                DeathState=dto.Death is { } death?new DeathState
+                {
+                    IsDead=death.IsDead,DeathGameTime=death.DeathGameTime,Stage=(DecayStage)death.Stage,
+                    FacingAngleAtDeath=death.FacingAngleAtDeath,BloodColorPacked=death.BloodColorPacked,
+                    CauseOfDeath=death.CauseOfDeath,StackHeight=death.StackHeight,HitCount=death.HitCount,
+                    CorpseIntegrity=death.CorpseIntegrity,ActiveTimers=death.ActiveTimers.Select(t=>new DeathTimer
+                    {OrganType=t.OrganType,Cause=t.Cause,RemainingGameSeconds=t.RemainingGameSeconds,IsPaused=t.IsPaused}).ToList()
+                }:null,
                 CurrentCarryMass = dto.CurrentCarryMass,
                 MaxCarryMass = dto.MaxCarryMass
             };
