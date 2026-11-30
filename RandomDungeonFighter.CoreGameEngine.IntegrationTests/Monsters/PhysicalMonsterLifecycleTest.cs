@@ -3,6 +3,11 @@ using RandomDungeonFighter.CoreGameEngine.Dungeon;
 using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
+using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
@@ -14,6 +19,7 @@ public sealed class PhysicalMonsterLifecycleTest
 {
     private string _directory = null!;
     private PhysicalMonsterLifecycle _lifecycle = null!;
+    private IDefinitionStore _definitions = null!;
 
     [SetUp]
     public void SetUp()
@@ -22,6 +28,7 @@ public sealed class PhysicalMonsterLifecycleTest
         Directory.CreateDirectory(_directory);
         var definitions=new GameDefinitionStore(GameDataSeeder.CreateSeedDocument(),
             new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(_directory,"parts.json"))));
+        _definitions=definitions;
         _lifecycle=new PhysicalMonsterLifecycle(definitions);
     }
 
@@ -94,6 +101,46 @@ public sealed class PhysicalMonsterLifecycleTest
         body.DeadMonsters[0].IsActive=false;
         _lifecycle.CompleteDeaths(body,world,null,5,rng);
         Assert.That(body.DeadMonsters.Take(2).All(c=>c.DeathState!.StackHeight==2),Is.True);
+    }
+
+    [Test]
+    public void DeathAndCorpseDestructionReleaseStoredEquipmentAndNestedContentsExactlyOnce()
+    {
+        var body=new CelestialBodyState();var actor=DeadActor(-1);
+        var torso=new BodyPartComponent(EntityId.New(),new("Torso"),BodyPartType.Torso,.2,.3,.2);
+        var hand=new BodyPartComponent(EntityId.New(),new("Hand"),BodyPartType.Hand,.1,.1,.1);
+        actor.SetBodyParts(new[]{torso,hand});
+        ItemInstance MakeItem()
+        {
+            var part=new ItemPartComponent(EntityId.New(),new("part"),new("mat_iron"),50,50,
+                Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),.1,.1,.1);
+            var item=new ItemInstance(new SchemaVersion(1),new DefinitionVersion("1.0"),EntityId.New(),part.PartId)
+                {OwnerCharacterId=actor.Id};
+            item.Parts.Add(part.PartId,part);
+            return item;
+        }
+        var weapon=MakeItem();var bag=MakeItem();var child=MakeItem();
+        var compartment=new Compartment{SourcePartId=bag.RootPartId,MaxVolume=10,MaxWeight=10};
+        compartment.Contents.Add(child.ItemId);bag.Parts[bag.RootPartId].Compartment=compartment;
+        hand.HeldItemId=weapon.ItemId;
+        torso.WornItems.Add(new WornItemEntry{ItemId=bag.ItemId,ItemPartId=bag.RootPartId});
+        foreach(var item in new[]{weapon,bag,child})actor.AddOwnedItem(item.ItemId);
+        var store=new ItemStorageService();store.StoreItems(new[]{weapon,bag,child});
+        var lifecycle=new PhysicalMonsterLifecycle(_definitions,store);
+        body.Monsters.Add(actor);
+        lifecycle.CompleteDeaths(body,World(body),null,1,new Random(1));
+        Assert.That(body.DroppedItems.Single().ItemId,Is.EqualTo(weapon.ItemId));
+        Assert.That(weapon.OwnerCharacterId,Is.Null);
+        Assert.That(bag.OwnerCharacterId,Is.EqualTo(actor.Id));
+        actor.IsActive=false;
+        lifecycle.CompleteDeaths(body,World(body),null,2,new Random(1));
+        lifecycle.CompleteDeaths(body,World(body),null,3,new Random(1));
+        Assert.That(body.DeadMonsters,Is.Empty);
+        Assert.That(body.DroppedItems.Select(d=>d.ItemId),Is.EquivalentTo(new[]{weapon.ItemId,bag.ItemId}));
+        Assert.That(bag.OwnerCharacterId,Is.Null);
+        Assert.That(child.OwnerCharacterId,Is.Null);
+        Assert.That(compartment.Contents,Does.Contain(child.ItemId));
+        Assert.That(actor.OwnedItemIds,Is.Empty);
     }
 
     private static MonsterInstance DeadActor(long x)
