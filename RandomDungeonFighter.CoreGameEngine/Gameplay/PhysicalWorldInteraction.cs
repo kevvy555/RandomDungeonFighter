@@ -234,9 +234,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(item is null)return "Item unavailable";
         if(characters.GetCurrentCharacter()?.OwnsItem(id)==true)return "Item already owned";
         if(item.OwnerCharacterId.HasValue)return "World item has inconsistent ownership";
-        if(!characters.TryStorePickedUpItem(item))return "No space";
-        item.WorldPresence=null;
-        characters.ItemStorage.StoreItem(item);
+        if(!characters.TryStoreWorldItem(item))return "No space";
         remove();
         return $"Picked up {item.Name}";
     }
