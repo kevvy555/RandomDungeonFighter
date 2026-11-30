@@ -41,6 +41,7 @@ public static class SaveGameSerializer
             CharacterId = session.CharacterId.Value,
             SessionConfigJson = SessionConfigSerializer.ToJson(session.Config),
             PhysicalMovement = PhysicalMovementSaveMapper.Capture(session),
+            Runtime=session.SavedPhysicalRuntime,
         };
 
         // Player position
@@ -88,6 +89,7 @@ public static class SaveGameSerializer
             MinRadius = 0,
             MaxRadius = 0,
             PhysicalMovement = PhysicalMovementSaveMapper.Capture(session),
+            Runtime=session.SavedPhysicalRuntime,
             SpatialManager = new SpatialManagerDto
             {
                 MasterSeed = spatial.MasterSeed,
@@ -137,6 +139,7 @@ public static class SaveGameSerializer
             MaxRadius = session.MaxRadius,
             PlayerPosition = session.PlayerPosition,
             PhysicalMovement = session.PhysicalMovement,
+            Runtime=session.Runtime,
             SpatialManager = session.SpatialManager,
             SphereDigStates = world.CelestialBodyStates,
         };
@@ -238,6 +241,7 @@ public static class SaveGameSerializer
         if (physical is not null)
             session.LastControllerSnapshot = new ControllerSnapshot { Physical = physical };
 
+        session.SavedPhysicalRuntime=doc.Runtime;
         return session;
     }
 
