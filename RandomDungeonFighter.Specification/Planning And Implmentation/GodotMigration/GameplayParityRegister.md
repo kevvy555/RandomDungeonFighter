@@ -126,3 +126,7 @@ S56 implementation complete pending validation. Single atomic versioned generati
 ## Physical collision, sliding and gravity completion checkpoint
 
 S27 implementation complete pending validation. Shared terrain/door/actor sweeps, strength-based player pushing, equal monster separation, stationary overlap recovery, supported ground pushing, canonical corpse stack clearance/escape, unified radii, surface step-up sweeps and first-path flight approach connected. Existing loose portable objects remain nonblocking; furniture deferred in baseline. Thirteen authored regression cases, none executed. See ImplementationCheckpoints.md (2bcab3c..ae39223).
+
+## Monster movement and AI completion checkpoint
+
+S30 implementation complete pending validation. Original state transitions, stamina gates, movement/decision cadence, distance tiers, reactive facing, room/corridor navigation and ally obstruction retained in canonical physical world. Live path revalidation, swept direct chase, intended door strikes and accepted attack floor/ally checks connected. Earlier seeded population/boss/key/loot and lifecycle paths retained. Active and inactive body AI checkpoints preserve path and random continuation. Twenty-one new regression cases authored, none executed. See ImplementationCheckpoints.md (3b47b36..7619f10).
