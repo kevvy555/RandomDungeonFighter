@@ -21,6 +21,8 @@ Parent [#1](https://github.com/kevvy555/RandomDungeonFighter/issues/1); branch f
 - D16: Essential compile-only diagnostics permitted; no routine validation cycles
 - D17 (user-approved 2026-11-30): No existing saves need migration. Legacy save conversion/compatibility is out of scope. All new Godot saves must round-trip canonical gameplay state; no destructive deletion is requested. Keep explicit incompatible-save refusal where present.
 
+- D18 (2026-11-30, user instructed proceeding with final stories after the proposed replacement): use the existing connected celestial generator for both Start Game and Explore Planet. Retain both entry actions; direct start chooses a supported dungeon room on the primary body. Distinct legacy standalone AABB topology and planar provider are reference-only, not a second production generator. Legacy save conversion remains waived by D17; no data deletion or legacy source removal.
+
 ## Execution
 Stage 1: implement S01-S60 on one branch, author focused tests, review source and record checkpoints. Do not execute tests. Stage 2: compile, run tests, launch Godot, stabilise failures, verify parity and Windows export; use same branch and additional linked defects. User acceptance precedes cutover. Keep normal UI text/diagrams 2D, physical world and previews 3D. No fake gameplay or scope creep.
 
