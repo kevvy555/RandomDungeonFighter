@@ -179,6 +179,69 @@ public sealed class CharacterServiceTest
         Assert.That(service.TryDeleteMaterial(iron),Is.False);
     }
 
+    [Test]
+    public void PhysicalPickupRejectsNestedProxyAndRepeatedWorldTransfer()
+    {
+        var (service,character,bag,child)=Setup();
+        Assert.That(service.TryStoreWorldItem(child),Is.False);
+        Assert.That(character.OwnedItemIds,Is.Empty);
+        Assert.That(service.TryStoreWorldItem(bag),Is.True);
+        Assert.That(service.TryStoreWorldItem(bag),Is.False);
+        Assert.That(character.OwnedItemIds,Is.EquivalentTo(new[]{bag.ItemId,child.ItemId}));
+        Assert.That(service.TryReleaseItemForDrop(bag.ItemId),Is.True);
+        Assert.That(service.TryStoreWorldItem(bag),Is.True);
+        Assert.That(child.OwnerCharacterId,Is.EqualTo(character.Id));
+    }
+
+    [Test]
+    public void PhysicalPickupRejectsSharedChildAcrossIndependentContainers()
+    {
+        var (service,character,bag,child)=Setup();
+        var other=MakeItem(true);
+        other.Parts[other.RootPartId].Compartment!.Contents.Add(child.ItemId);
+        service.ItemStorage.StoreItem(other);
+        Assert.That(service.TryStoreWorldItem(bag),Is.False);
+        Assert.That(character.OwnedItemIds,Is.Empty);
+        Assert.That(child.OwnerCharacterId,Is.Null);
+    }
+
+    [Test]
+    public void RepeatedResourcePickupCannotMergeMassTwice()
+    {
+        var (service,character,_,_)=Setup();
+        var first=new ResourceChunkEntity(new("mat_iron"),1,1,1,.9,1,_=>2);
+        var second=new ResourceChunkEntity(new("mat_iron"),1,1,1,.95,1,_=>2);
+        Assert.That(service.AddResourceChunkToCurrentCharacter(first),Is.True);
+        Assert.That(service.AddResourceChunkToCurrentCharacter(first),Is.False);
+        Assert.That(service.AddResourceChunkToCurrentCharacter(second),Is.True);
+        Assert.That(second.IsActive,Is.False);
+        Assert.That(service.AddResourceChunkToCurrentCharacter(second),Is.False);
+        Assert.That(character.ResourceChunks.Count,Is.EqualTo(1));
+        Assert.That(first.Mass,Is.EqualTo(4).Within(1e-8));
+        Assert.That(first.Purity,Is.EqualTo(.925).Within(1e-8));
+    }
+
+    [Test]
+    public void InaccessibleNestedKeyLeavesDoorLockedThenAccessibleRetryConsumesExactlyOnce()
+    {
+        var (service,character,bag,key)=Setup();
+        Assert.That(service.TryStoreWorldItem(bag),Is.True);
+        var door=new RandomDungeonFighter.CoreGameEngine.Doors.DoorInstance(EntityId.New())
+        {IsLocked=true,LinkedKeyId=key.ItemId};
+        var manager=new RandomDungeonFighter.CoreGameEngine.Doors.DoorManager();
+        manager.AddDoor(door);
+        character.TryReleaseItem(bag.ItemId);
+        Assert.That(manager.UnlockDoor(door.DoorId,key.ItemId,()=>service.TryDeleteInventoryObject(key.ItemId)),Is.False);
+        Assert.That(door.IsLocked,Is.True);
+        Assert.That(service.GetItem(key.ItemId),Is.SameAs(key));
+        Assert.That(character.TryHoldItem(bag.ItemId),Is.True);
+        Assert.That(manager.UnlockDoor(door.DoorId,key.ItemId,()=>service.TryDeleteInventoryObject(key.ItemId)),Is.True);
+        Assert.That(door.IsLocked,Is.False);
+        Assert.That(service.GetItem(key.ItemId),Is.Null);
+        Assert.That(bag.Parts[bag.RootPartId].Compartment!.Contents,Is.Empty);
+        Assert.That(manager.UnlockDoor(door.DoorId,key.ItemId,()=>throw new InvalidOperationException()),Is.False);
+    }
+
     private sealed class SelectionStore : ICharacterStore
     {
         public CharactersDocument Document { get; private set; } = new();
