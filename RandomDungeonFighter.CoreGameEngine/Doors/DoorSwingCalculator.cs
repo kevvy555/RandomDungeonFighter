@@ -174,6 +174,16 @@ public static class DoorSwingCalculator
     /// <summary>
     /// Returns the tiles that the door occupies in its closed position (the doorway).
     /// </summary>
+    public static bool MatchesLayoutDoor(DoorInstance door,SphereDungeonLayout.DoorInfo layout)
+    {
+        if(door.FaceDirection!=layout.FaceDirection)return false;
+        var horizontal=door.FaceDirection is CardinalDirection.North or CardinalDirection.South;
+        var offset=horizontal?door.AbsX-layout.AbsX:door.AbsY-layout.AbsY;
+        if(horizontal?door.AbsY!=layout.AbsY:door.AbsX!=layout.AbsX)return false;
+        var low=offset-door.Width/2;
+        return low>=-(layout.Width/2)&&low+door.Width<=-(layout.Width/2)+layout.Width;
+    }
+
     public static void AddDoorwayTiles(DoorInstance door, HashSet<(long X, long Y)> set)
     {
         GetDoorwayTiles(door, set);
