@@ -200,6 +200,13 @@ public partial class GameRoot : Node
                     ApplyGameplayShortcuts(controller);
                     SubmitPhysicalActions(frame,controller);
                     frame.Advance(controller, DungeonInput.ReadMovement(), vertical, seconds);
+                    if (Services.Characters.CurrentCharacter?.IsDead == true)
+                    {
+                        controller.IsPlaying = false;
+                        ResetInput();
+                        Services.App.Flow.GoToGameOver();
+                        return;
+                    }
                     UpdateCameraControls(seconds);
                 }
                 physical.Refresh();
@@ -230,8 +237,6 @@ public partial class GameRoot : Node
                         motion.EffectiveSpeedTilesPerSecond,motion.IsPhysicalGrounded));
                     RefreshDungeonStatus(motion.Session,physical.Player,(float)Math.Clamp(delta,0,.1));
                 }
-                if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
-                    Services.App.Flow.GoToGameOver();
             }
             catch (Exception error)
             {
