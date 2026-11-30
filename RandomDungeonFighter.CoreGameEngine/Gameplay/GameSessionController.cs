@@ -1097,14 +1097,14 @@ public sealed class GameSessionController
         {
             if(direction is not (1 or -1)||motion.Context!=PhysicalMovementContext.Surface||
                motion.BodyId is not { } id||CurrentDigState is not { } body)return false;
-            var entries=body.SurfaceEntryPositions.Select(e=>e.DungeonIndex).Distinct()
+            var physicalEntries=body.SurfaceEntryPositions.Select(e=>e.DungeonIndex).Distinct()
                 .Where(index=>PhysicalDungeonBrowser.ResolveEntrance(body,index,Session.Config.SegmentSizeTiles) is not null)
                 .ToArray();
-            if(entries.Length==0)return false;
+            if(physicalEntries.Length==0)return false;
             var current=_lastPhysicalEntry is { } last&&last.BodyId==id
-                ?Array.IndexOf(entries,last.DungeonIndex):-1;
-            var next=current<0?0:(current+direction+entries.Length)%entries.Length;
-            return TryTravelToPhysicalSurfaceEntry(new(id,entries[next]));
+                ?Array.IndexOf(physicalEntries,last.DungeonIndex):-1;
+            var next=current<0?0:(current+direction+physicalEntries.Length)%physicalEntries.Length;
+            return TryTravelToPhysicalSurfaceEntry(new(id,physicalEntries[next]));
         }
         if (!_surfaceMode) return false;
 
