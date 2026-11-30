@@ -25,6 +25,21 @@ public static class PhysicalCorpseStacks
         }
     }
 
+    /// <summary>Shared render/contact anchor for the current stack. The actor's
+    /// canonical occupied voxel stays unchanged. Separate layers remain inside that voxel.</summary>
+    public static SpatialCoordinate PosePosition(CelestialBodyState body,MonsterInstance corpse,int size)
+    {
+        if(!IsPresent(corpse))return corpse.Position;
+        var cell=VoxelAddress.FromPosition(corpse.Position,size);
+        var stack=body.DeadMonsters.Where(c=>IsPresent(c)&&VoxelAddress.FromPosition(c.Position,size)==cell)
+            .OrderBy(c=>c.DeathState?.DeathGameTime??0).ThenBy(c=>c.Id.Value).ToArray();
+        var index=Array.IndexOf(stack,corpse);
+        if(index<0||stack.Length<2)return corpse.Position;
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(corpse.Position,cell.Center,size);
+        var step=Math.Min(.20,Math.Max(0,.46-z)/(stack.Length-1));
+        return SpatialCoordinateMath.Translate(corpse.Position,size,0,0,index*step);
+    }
+
     /// <summary>Two or more corpses block the occupied voxel. A ray may reach its
     /// intended corpse stack, but cannot pass through an intervening stack.</summary>
     public static bool BlocksRay(CelestialBodyState body,SpatialCoordinate from,SpatialCoordinate to,
