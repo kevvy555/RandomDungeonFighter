@@ -82,6 +82,10 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var current=Cell(m.Position);
         if(current.Segment.SegZ!=next.Segment.SegZ||current.Z!=next.Z||world.IsVerticalConnector(next))return false;
         var door=DoorAt(next);
+        if(door is {IsAlive:true,IsLocked:true}&&(m.Behavior is AiBehavior.Chase or AiBehavior.Search))
+        {
+            TryAttackDoor(m,next.Center,door);return false;
+        }
         if(door is { IsAlive:true,IsLocked:false } && (door.State is DoorState.Closed or DoorState.Closing) &&
             (m.Behavior is AiBehavior.Chase or AiBehavior.Search))
         {
@@ -131,17 +135,24 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         return Difference(target,m.Position).LengthSquared()<MonsterAI.WaypointReachedSq;
     }
 
-    internal bool TryAttackDoor(MonsterInstance m,SpatialCoordinate target)
+    internal bool TryAttackDoor(MonsterInstance m,SpatialCoordinate target,DoorInstance? intended=null)
     {
         if(m.SwingTimer>0||m.AttackCooldownRemaining>0||m.StaminaCurrent<MonsterAI.AttackStaminaCost)return false;
         var from=m.Position;
         var targetDelta=Difference(target,from);
-        foreach(var door in body.Doors.AllDoors.Where(d=>d.IsAlive&&d.IsLocked).OrderBy(d=>Difference(VoxelAddress.FromAbsolute(d.AbsX,d.AbsY,d.AbsZ,Size).Center,from).LengthSquared()).ThenBy(d=>d.DoorId.Value))
+        var length=targetDelta.Length();
+        if(length<=.0001f)return false;
+        var first=PhysicalSight.FirstDoor(world,body.Doors,from,targetDelta,length)?.Door;
+        // A fallback strike must obstruct the remembered target, not merely
+        // happen to be somewhere in the forward half-plane.
+        var selected=intended??first;
+        if(selected is not {IsAlive:true,IsLocked:true})return false;
         {
+            var door=selected;
             var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,Size).Center;
             var delta=Difference(center,from);
             if(delta.LengthSquared()>m.AttackRange*m.AttackRange||Vector3.Dot(delta,targetDelta)<=0||AllyBlocks(m,center)||
-                (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))continue;
+                (!PhysicalSight.IsClear(world,body.Doors,from,center,door)||PhysicalCorpseStacks.BlocksRay(body,from,center,Size)))return false;
             m.FacingAngle=MathF.Atan2(delta.X,-delta.Y);
             sound?.Invoke(new(GameSoundId.MonsterSwing,from));
             door.ApplyDamage(Math.Max(m.Strength,1)*m.BloodStrengthMultiplier*Injury(m).StrengthMultiplier);
@@ -152,7 +163,6 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             // Door damage is immediate in the original AI; do not create a second accepted swing or orphan timer.
             return true;
         }
-        return false;
     }
 
     private DoorInstance? DoorAt(VoxelAddress cell)
