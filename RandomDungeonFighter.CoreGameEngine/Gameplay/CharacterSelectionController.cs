@@ -123,15 +123,12 @@ public sealed class CharacterSelectionController
 
     public async Task<bool> CreateCharacterAsync(string name, CharacterRace race, CharacterClass charClass, bool startWithMaterials = false)
     {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            System.Diagnostics.Debug.WriteLine("Cannot create character - name is empty");
+        if (string.IsNullOrWhiteSpace(name) || !Enum.IsDefined(race) || !Enum.IsDefined(charClass) ||
+            !_speciesStore.HasSpecies(RaceToSpeciesId(race)))
             return false;
-        }
 
         var rng = new Random();
         var maxHealth = rng.Next(800, 1001);
-
         var newChar = new Character
         {
             Id = EntityId.New(),
@@ -142,50 +139,49 @@ public sealed class CharacterSelectionController
             MaxHealth = maxHealth
         };
 
-        // Generate body parts from species definition based on race
-        GenerateBodyParts(newChar, rng);
-
-        _characters.Add(newChar);
-        System.Diagnostics.Debug.WriteLine($"Created character: {newChar.Name}");
-
+        ItemInstance? starterWeapon = null;
+        var items = _characterService.ItemStorage;
         try
         {
-            var doc = new CharactersDocument { Characters = _characters.Select(c => c.ToDto()).ToList() };
-            await _characterStore.SaveAsync(doc);
-            System.Diagnostics.Debug.WriteLine("Character saved");
-
-            SelectCharacter(_characters.Count - 1);
-
-            // Use SetCurrentCharacterLocal to set in-memory reference WITHOUT triggering
-            // a fire-and-forget PersistCurrentCharacterIdAsync, which would load the
-            // pre-seeded document from disk and later overwrite the re-save below.
-            if (_selectedCharacter is not null)
-                _characterService.SetCurrentCharacterLocal(_selectedCharacter);
-
+            // Stage the complete character without replacing the current profile.
+            GenerateBodyParts(newChar, rng);
             if (startWithMaterials)
-                SeedStartingMaterials();
-            SeedStartingWeapon();
+                SeedStartingMaterials(newChar);
+            starterWeapon = BuildStartingWeapon(newChar);
 
-            // Re-save so the seeded starting materials and starting weapon are persisted to the store.
-            // Without this, GoToDungeonGame's GetAllAsync() would reload a character
-            // that has no materials (since the first save happened before seeding).
-            // Include CurrentCharacterId so the persisted document is fully up-to-date.
-            var updatedDoc = new CharactersDocument
+            // A profile must never refer to a starter item that failed to save.
+            // If the subsequent profile write fails, compensate the item write.
+            items.StoreItem(starterWeapon);
+            await items.FlushToDiskAsync();
+            var doc = new CharactersDocument
             {
-                CurrentCharacterId = _selectedCharacter?.Id.Value,
-                Characters = _characters.Select(c => c.ToDto()).ToList()
+                CurrentCharacterId = newChar.Id.Value,
+                Characters = _characters.Append(newChar).Select(c => c.ToDto()).ToList()
             };
-            await _characterStore.SaveAsync(updatedDoc);
-            System.Diagnostics.Debug.WriteLine("Character saved with starting materials and weapon");
-
-            return true;
+            await _characterStore.SaveAsync(doc);
         }
-        catch (Exception ex)
+        catch (Exception error)
         {
-            System.Diagnostics.Debug.WriteLine($"Error saving character: {ex.Message}");
-            _characters.RemoveAt(_characters.Count - 1);
+            System.Diagnostics.Debug.WriteLine($"Error creating character: {error}");
+            if (starterWeapon is not null)
+            {
+                try
+                {
+                    items.RemoveItem(starterWeapon.ItemId);
+                    await items.FlushToDiskAsync();
+                }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Error rolling back starter equipment: {cleanupError}");
+                }
+            }
             return false;
         }
+
+        _characters.Add(newChar);
+        SelectCharacter(_characters.Count - 1);
+        _characterService.SetCurrentCharacterLocal(newChar);
+        return true;
     }
 
     public async Task<bool> UpdateSelectedCharacterAsync(string name, CharacterRace race, CharacterClass charClass)
@@ -372,10 +368,9 @@ public sealed class CharacterSelectionController
             : new CharacterDraft(_selectedCharacter.Name, _selectedCharacter.Race, _selectedCharacter.Class);
     }
 
-    private void SeedStartingMaterials()
+    private void SeedStartingMaterials(Character character)
     {
-        var character = _characterService.GetCurrentCharacter();
-        if (character == null || character.ResourceChunks.Count > 0)
+        if (character.ResourceChunks.Count > 0)
             return;
 
         var rng = new Random();
@@ -399,7 +394,8 @@ public sealed class CharacterSelectionController
             Func<DefinitionId, double> densityResolver = _ => density;
             var chunk = new ResourceChunkEntity(
                 new DefinitionId(id), side, side, side, purity, yield, densityResolver);
-            _characterService.AddResourceChunkToCurrentCharacter(chunk);
+            chunk.Position = Spatial.SpatialCoordinate.None;
+            character.AddResourceChunk(chunk);
         }
 
         Add("mat_iron_ingot",      50.0);
@@ -416,24 +412,14 @@ public sealed class CharacterSelectionController
         System.Diagnostics.Debug.WriteLine($"SeedStartingMaterials: Seeded starting inventory for '{character.Name}'.");
     }
 
-    private void SeedStartingWeapon()
+    private ItemInstance BuildStartingWeapon(Character character)
     {
-        var character = _characterService.GetCurrentCharacter();
-        if (character == null || character.MainHandItemId is not null)
-            return;
-
-        var weapon = DefaultWeaponCatalog.BuildDefault(_definitionStore, character.Id);
-        if (weapon is null)
-        {
-            System.Diagnostics.Debug.WriteLine("SeedStartingWeapon: DefaultWeaponCatalog returned null — skipping.");
-            return;
-        }
-
-        _characterService.ItemStorage.StoreItem(weapon);
+        var weapon = DefaultWeaponCatalog.BuildDefault(_definitionStore, character.Id)
+            ?? throw new InvalidOperationException("Starting weapon definition unavailable.");
         character.AddOwnedItem(weapon.ItemId);
-        character.TryHoldItem(weapon.ItemId);
-
-        System.Diagnostics.Debug.WriteLine($"SeedStartingWeapon: Equipped '{weapon.Name}' for '{character.Name}'.");
+        if (!character.TryHoldItem(weapon.ItemId))
+            throw new InvalidOperationException("Starting weapon could not be equipped.");
+        return weapon;
     }
 
     /// <summary>

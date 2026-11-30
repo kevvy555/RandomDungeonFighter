@@ -1,5 +1,7 @@
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Persistence;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
@@ -73,6 +75,55 @@ public sealed class CharacterSelectionControllerTest
         Assert.That(store.Document.CurrentCharacterId, Is.EqualTo(second.Id.Value));
         Assert.That(service.CurrentCharacter!.Id, Is.EqualTo(second.Id));
         Assert.That(controller.SelectedCharacter, Is.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreationPublishesOnlyPersistedCompleteProfile(bool fail)
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "rdf-character-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            var parts = new StubPartDefinitionService(new PartLibraryStorage(Path.Combine(temp, "parts.json")));
+            var definitions = new StubDefinitionStore(parts, new StubMaterialDefinitionService());
+            var species = new SpeciesDefinitionStore();
+            InitialSpeciesData.SeedAll(species);
+            var old = new Character { Id = EntityId.New(), Name = "Previous" };
+            var store = new RecordingStore
+            {
+                Fail = fail,
+                Document = new CharactersDocument { CurrentCharacterId = old.Id.Value, Characters = new() { old.ToDto() } }
+            };
+            var items = new ItemStorageService();
+            var service = new CharacterService(store, items);
+            service.SetCurrentCharacterLocal(old);
+            var controller = new CharacterSelectionController(store, service, definitions, species);
+            await controller.LoadCharactersAsync();
+            controller.CreateNewCharacter();
+
+            Assert.That(await controller.CreateCharacterAsync("New", CharacterRace.Human, CharacterClass.Warrior, true), Is.EqualTo(!fail));
+            if (fail)
+            {
+                Assert.That(controller.Characters.Count, Is.EqualTo(1));
+                Assert.That(controller.SelectedCharacter, Is.Null);
+                Assert.That(service.CurrentCharacter, Is.SameAs(old));
+                Assert.That(store.Document.CurrentCharacterId, Is.EqualTo(old.Id.Value));
+                Assert.That(items.GetAll(), Is.Empty);
+            }
+            else
+            {
+                var created = controller.SelectedCharacter!;
+                Assert.That(controller.Characters.Count, Is.EqualTo(2));
+                Assert.That(service.CurrentCharacter, Is.SameAs(created));
+                Assert.That(store.Document.CurrentCharacterId, Is.EqualTo(created.Id.Value));
+                Assert.That(created.ResourceChunks.Count, Is.EqualTo(10));
+                Assert.That(created.MainHandItemId, Is.Not.Null);
+                Assert.That(items.GetItem(created.MainHandItemId!.Value)!.OwnerCharacterId, Is.EqualTo(created.Id));
+                Assert.That(store.Document.Characters[1].Inventory.ResourceChunks.Count, Is.EqualTo(10));
+            }
+        }
+        finally { Directory.Delete(temp, recursive: true); }
     }
 
     private static async Task<(CharacterSelectionController, CharacterService, RecordingStore, Character, Character)> SetupProfiles()
