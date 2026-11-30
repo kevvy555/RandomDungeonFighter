@@ -18,6 +18,7 @@ public sealed class SaveGameDocument
     public SpatialManagerDto SpatialManager { get; set; } = new();
     public Dictionary<string, CelestialBodyStateDto> SphereDigStates { get; set; } = [];
     public PlayerPositionDto PlayerPosition { get; set; } = new();
+    public PhysicalRuntimeSave? Runtime {get;set;}
     public PhysicalMovementSaveDto? PhysicalMovement { get; set; }
 }
 
