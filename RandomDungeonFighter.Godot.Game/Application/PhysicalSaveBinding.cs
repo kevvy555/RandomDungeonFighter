@@ -10,6 +10,7 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
     SessionBinding sessionBinding, CharacterService characters,PhysicalSessionFrame? frame=null)
 {
     private readonly SemaphoreSlim _gate=new(1,1);
+    private Guid? _validatedGeneration;
     public bool HasSave => storage.PhysicalSaveExists()||storage.SplitSaveGameExists()||storage.HasIncompleteSplitSave()||storage.SaveGameExists();
 
     public async Task<SaveResult> SaveAsync(CancellationToken token)
@@ -22,10 +23,17 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
             var player=characters.CurrentCharacter??throw new InvalidOperationException("No active character.");
             frame?.CaptureRuntime(session);
             var doc=PhysicalSaveMapper.Capture(session,player,characters.ItemStorage.GetAll(),saves.TotalGameSeconds);
+            if(storage.PhysicalSaveExists())
+            {
+                var previous=await storage.LoadPhysicalSaveAsync(token)??throw new InvalidDataException("Missing committed generation.");
+                if(_validatedGeneration!=previous.GenerationId)
+                    await Task.Run(()=>PhysicalSaveMapper.Restore(previous),token);
+            }
             var result=await saves.SaveAllAsync(null,token);
             if(!result.Success)return result;
             token.ThrowIfCancellationRequested();
             await storage.SavePhysicalAsync(doc,token);
+            _validatedGeneration=doc.GenerationId;
             result.SessionSaved=true;
             return result;
         }
@@ -46,6 +54,7 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
             characters.ItemStorage.RestorePhysicalItems(restored.Items,others);
             characters.SetCurrentCharacterLocal(restored.Character);
             saves.RestoreGameTime(doc.Session);
+            _validatedGeneration=doc.GenerationId;
             return restored.Session;
         }
         finally{_gate.Release();}
