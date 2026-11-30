@@ -222,11 +222,25 @@ public sealed class CharacterService
     }
 
     /// <summary>Legacy DD-12 pickup order: container first, then an empty hand.</summary>
-    public bool TryStorePickedUpItem(ItemInstance item)=>TryStorePickedUpItemCore(item,false,null);
+    public bool TryStoreWorldItem(ItemInstance item,EntityId? sourceOwner=null)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var character=_currentCharacter;
+        if(character is null||character.IsDead||!ReferenceEquals(_itemStorage.GetItem(item.ItemId),item)||
+            !_containers.TryGetIndependentTree(item,out var tree)||!_containers.TryGetItemLoad(item,out _,out _)||
+            tree.Any(entry=>character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId.HasValue&&entry.OwnerCharacterId!=sourceOwner))
+            return false;
 
-    public bool TryStoreWorldItem(ItemInstance item,EntityId? sourceOwner=null)=>TryStorePickedUpItemCore(item,true,sourceOwner);
+        // Plan the physical transfer without publishing a temporary owner or a
+        // partial container snapshot. AdoptPickedUpTree writes the entire store
+        // including the modified destination compartment in one snapshot.
+        if(!_containers.TryStoreInCarriedCompartment(character,item,persist:false)&&!character.TryHoldItem(item.ItemId))
+            return false;
+        AdoptPickedUpTree(character,tree);
+        return true;
+    }
 
-    private bool TryStorePickedUpItemCore(ItemInstance item,bool physical,EntityId? sourceOwner)
+    public bool TryStorePickedUpItem(ItemInstance item)
     {
         ArgumentNullException.ThrowIfNull(item);
         var character = _currentCharacter;
@@ -236,9 +250,7 @@ public sealed class CharacterService
         if(!_containers.TryGetItemTree(item,out var tree))return false;
         var priorOwner=item.OwnerCharacterId;
         var wasOwned=character.OwnsItem(item.ItemId);
-        if(physical&&(!_containers.TryGetIndependentTree(item,out _)||!_containers.TryGetItemLoad(item,out _,out _)||
-            tree.Any(entry=>character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId.HasValue&&entry.OwnerCharacterId!=sourceOwner)))return false;
-        if(!physical&&tree.Skip(1).Any(child=>character.OwnsItem(child.ItemId)||child.OwnerCharacterId.HasValue&&child.OwnerCharacterId!=priorOwner))return false;
+        if(tree.Skip(1).Any(child=>character.OwnsItem(child.ItemId)||child.OwnerCharacterId.HasValue&&child.OwnerCharacterId!=priorOwner))return false;
         item.OwnerCharacterId = character.Id;
         if (StoreItemForCurrentCharacter(item))
         {
