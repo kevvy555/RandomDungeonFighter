@@ -47,7 +47,8 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         }
         var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
         if(material is not { } materialId||!definitions.GetAllMaterials().Any(m=>m.Id==materialId))return "Unknown target material";
-        var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick));
+        var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick,
+            InjuryStrengthMultiplier:controller.GetInjuryModifiers(player).StrengthMultiplier));
         if(!result.Succeeded)return result.BlockReason.ToString();
         sound=GameSoundId.WeaponHit;
         items.StoreItem(result.UpdatedWeapon);
