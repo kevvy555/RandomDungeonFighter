@@ -16,16 +16,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Commands.Handlers;
 public sealed class EquipmentCommandHandler
 {
     private readonly Func<EntityId, Character?> _resolveCharacter;
-    private readonly EquipService _equipService = new()
-    {
-        LayerConfigResolver = category => category switch
-        {
-            "Cloth" => WearLayerConfig.Light,
-            "Leather" => WearLayerConfig.Medium,
-            "Metal" => WearLayerConfig.Heavy,
-            _ => null
-        }
-    };
+    private readonly EquipService _equipService = new();
     private readonly Func<string, SpeciesDefinition?>? _resolveSpecies;
     private readonly ArmourCoverageBuilder? _armourCoverageBuilder;
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
@@ -128,7 +119,7 @@ public sealed class EquipmentCommandHandler
 
     private string? ResolveCategory(ItemInstance? item,EntityId component,string? fallback)
     {
-        if(item is not null&&(item.Tags.Contains("ring")||item.Parts[component].DefinitionId.Value.Equals("ring",StringComparison.OrdinalIgnoreCase)))return "Ring";
+        if(item is not null&&(item.Tags.Contains("ring")||string.Equals(item.Parts[component].DefinitionId.Value,"ring",StringComparison.OrdinalIgnoreCase)))return "Ring";
         if(item is not null&&_definitions is not null)
         {
             if(!_definitions.TryGetMaterial(item.Parts[component].MaterialId,out var material))
@@ -162,7 +153,7 @@ public sealed class EquipmentCommandHandler
             foreach(var (body,part) in added)body.WornItems.RemoveAll(w=>w.ItemId==item.ItemId&&w.ItemPartId==part);
             return Fail(reason);
         }
-        foreach(var (component,bodyId) in mappings.OrderBy(x=>x.Key.Value))
+        foreach(var (component,bodyId) in mappings.OrderBy(x=>_equipService.LayerConfigResolver?.Invoke(ResolveCategory(item,x.Key,null)??string.Empty)?.LayerOrder??0).ThenBy(x=>x.Key.Value))
         {
             var part=item.Parts[component];
             if(part.Durability.Current01<=0)
@@ -172,8 +163,12 @@ public sealed class EquipmentCommandHandler
             }
             var body=character.BodyParts.FirstOrDefault(p=>p.ComponentId==bodyId);
             var category=ResolveCategory(item,component,null);
-            if(body is null||detached.Contains(bodyId)||category is null)
-                return Rollback("Body part or material is unavailable.");
+            if(category is null)return Rollback("Equipment material is unavailable.");
+            if(body is null||body.IsSevered||detached.Contains(bodyId))
+            {
+                if(item.EquipMode==EquipMode.Inseparable&&body is not null)continue;
+                return Rollback("Body part is unavailable.");
+            }
             var result=category=="Ring"?_equipService.EquipRing(body,item.ItemId,component,caps):
                 _equipService.Equip(body,item.ItemId,component,category,caps);
             if(!result.Success)return Rollback(result.Reason??"Cannot wear equipment.");
