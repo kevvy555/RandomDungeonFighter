@@ -63,6 +63,9 @@ public sealed class PhysicalSessionFrameTest
         frame.Advance(controller, InputState.None, 0, 1, swingCooldownSeconds: .1f);
         Assert.That(clock.TotalGameSeconds, Is.EqualTo(20));
         Assert.That(character.IsDead, Is.True);
+        Assert.That(character.DeathState!.DeathGameTime,Is.EqualTo(20));
+        Assert.That(character.DeathState.CauseOfDeath,Is.EqualTo("Test"));
+        Assert.That(character.DeathState.ActiveTimers,Is.Empty);
         Assert.That(character.LifeforceCurrent, Is.EqualTo(12));
     }
 
