@@ -75,6 +75,13 @@ public sealed class PhysicalWorldPresentation : IDisposable
             v=>_terrain.Invalidate(v,mapper.SegmentSize),_terrain.InvalidateAll);
     }
 
+    public Vector2? ProjectFeedback(SpatialCoordinate position,RenderCoordinateMapper mapper)
+    {
+        var point=mapper.ToRender(position)+Vector3.Up*.25f*mapper.UnitsPerTile;
+        if(_camera.IsPositionBehind(point))return null;
+        return _camera.UnprojectPosition(point);
+    }
+
     public System.Numerics.Vector3 AimDirection(Vector2 cursor)
     {
         var direction=RenderCoordinateMapper.DirectionToCore(_camera.ProjectRayNormal(cursor));
