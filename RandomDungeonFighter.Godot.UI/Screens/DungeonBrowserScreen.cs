@@ -12,15 +12,19 @@ public sealed class DungeonBrowserScreen
     private readonly ItemList _list=new(){SizeFlagsVertical=Control.SizeFlags.ExpandFill};
     private readonly VBoxContainer _details=GameControls.Stack(8);
     private readonly Button _navigate;
+    private readonly Button _travel;
+    private readonly Label _status=GameControls.Text("",14,GameTheme.Muted);
+    private readonly PhysicalPlayerView _player;
     private readonly GameSession _session;
     private readonly IReadOnlyList<PhysicalDungeonSummary> _rows;
     private readonly IDefinitionStore? _definitions;
     private PhysicalDungeonSummary? _selected;
 
     public DungeonBrowserScreen(GameSession session,IDefinitionStore? definitions,
-        PhysicalDungeonId? target,Action<PhysicalDungeonId?> selectTarget,Action back)
+        PhysicalDungeonId? target,Action<PhysicalDungeonId?> selectTarget,Action back,
+        PhysicalPlayerView player,Func<PhysicalDungeonId,bool> travel)
     {
-        _session=session;_definitions=definitions;
+        _session=session;_definitions=definitions;_player=player;
         _rows=PhysicalDungeonBrowser.List(session);
         var margin=new MarginContainer();
         Root=margin;
@@ -45,6 +49,14 @@ public sealed class DungeonBrowserScreen
             selectTarget(selected.Id);back();
         });
         right.AddChild(_navigate);
+        _travel=GameControls.ActionButton("Fast travel to surface entrance",()=>
+        {
+            if(_selected is not { } selected)return;
+            if(!travel(selected.Id)){_status.Text="No clear surface destination or travel is unavailable.";return;}
+            selectTarget(selected.Id);back();
+        },"Existing surface-only fast travel; never enters the underground automatically.");
+        right.AddChild(_travel);
+        right.AddChild(_status);
         right.AddChild(GameControls.ActionButton("Clear tracked entrance",()=>{selectTarget(null);back();}));
         stack.AddChild(GameControls.ActionButton("Back to game",back));
         _list.ItemSelected+=index=>
@@ -62,6 +74,9 @@ public sealed class DungeonBrowserScreen
     {
         foreach(var child in _details.GetChildren()){_details.RemoveChild(child);child.QueueFree();}
         _navigate.Disabled=_selected?.SurfaceEntry is null;
+        _travel.Disabled=_selected?.SurfaceEntry is null||_player.Context!=PhysicalMovementContext.Surface||
+            _player.BodyId!=_selected?.Id.BodyId;
+        _status.Text=string.Empty;
         if(_selected is not { } row)
         {
             _details.AddChild(GameControls.Text("No generated dungeons available."));
