@@ -21,6 +21,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Definitions
         // Optional: a snap point on the CHILD (child local space) that should align to this anchor.
         // If null, the child's origin (0,0) is used.
         double? ChildLocalSnapX = null,
-        double? ChildLocalSnapY = null
+        double? ChildLocalSnapY = null,
+        double LocalZ = 0.0,
+        double? ChildLocalSnapZ = null
     );
 }
