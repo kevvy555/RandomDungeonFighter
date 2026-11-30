@@ -297,6 +297,11 @@ public sealed class EquipService
         if (bodyParts == null || bodyParts.Count == 0)
             return EquipResult.Fail("No body parts provided.");
 
+        var worn=bodyParts.SelectMany(bp=>bp.WornItems.Where(w=>w.ItemId==itemId).Select(w=>(bp,w))).ToArray();
+        if(worn.Length==0)return EquipResult.Fail("Item is not worn.");
+        if(worn.Any(x=>x.bp.WornItems.Any(other=>other.ItemId!=itemId&&other.LayerIndex>x.w.LayerIndex)))
+            return EquipResult.Fail("Remove outermost layers first.");
+
         // For Inseparable items, all parts must be removed at once (or by severance).
         // For Separable items, this method removes all remaining parts.
         foreach (var bodyPart in bodyParts)
