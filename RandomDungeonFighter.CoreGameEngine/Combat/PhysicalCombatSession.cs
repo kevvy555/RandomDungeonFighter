@@ -33,6 +33,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
     private PhysicalRandom _random=new(0);
     private Vector3? _request;
     private int? _kickRequest;
+    private bool _nodRequest;
+    private (EntityId Creature,Guid Body,float Elapsed)? _nod;
     private (EntityId Creature,Guid Body,int Side,float Elapsed)? _kick;
     private readonly List<PhysicalSoundCue> _soundCues=new();
     private readonly List<PhysicalCombatFeedback> _feedback=new();
@@ -55,7 +57,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
 
     public void Reset(int seed)
     {
-        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_kickRequest=null;_kick=null;_playerCooldown=0;_random=new(unchecked((ulong)seed));LastAction=string.Empty;
+        _swings.Clear();_poses.Clear();_soundCues.Clear();_feedback.Clear();_request=null;_kickRequest=null;_kick=null;_nodRequest=false;_nod=null;_playerCooldown=0;_random=new(unchecked((ulong)seed));LastAction=string.Empty;
     }
 
     public PhysicalRuntimeSave CaptureRuntime()=>new()
@@ -69,7 +71,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             GripStyle=s.Grip is { } grip?(int)grip.Style:null,
             Hands=s.Grip?.ParticipatingHandIds.Select(id=>id.Value).ToList()??new()
         }).ToList(),
-        Kick=_kick is { } k?new(k.Creature.Value,k.Body,k.Side,k.Elapsed):null
+        Kick=_kick is { } k?new(k.Creature.Value,k.Body,k.Side,k.Elapsed):null,
+        Nod=_nod is { } n?new(n.Creature.Value,n.Body,n.Elapsed):null
     };
 
     public void RestoreRuntime(PhysicalRuntimeSave state,GameSession session,Character? player)
@@ -93,6 +96,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         }
         if(state.Kick is { } kick&&player?.Id.Value==kick.Creature&&CanKick(player,kick.Side))
             _kick=(player.Id,kick.Body,kick.Side,kick.Elapsed);
+        if(state.Nod is { } nod&&player?.Id.Value==nod.Creature&&CanNod(player))
+            _nod=(player.Id,nod.Body,nod.Elapsed);
     }
 
     public void RequestPlayerAttack(Vector3 direction)
@@ -116,6 +121,11 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             items.GetItem(id) is not {LifecycleState:not ItemLifecycleState.Broken,PhysicalLifecycleState:not Items.LifecycleState.Destroyed}))return false;
         return GripAssessmentService.Matches(swing.Grip,AssessGrip(swing.Attacker,swing.WeaponId));
     }
+
+    public void RequestPlayerNod()=>_nodRequest=true;
+
+    private static bool CanNod(CreatureEntity creature)=>creature.BodyParts.Any(p=>
+        p.PartType==Physical.Components.BodyPartType.Head&&!p.IsSevered);
 
     private static bool CanKick(CreatureEntity creature,int side)
     {
@@ -144,11 +154,13 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
                 BeginPlayer(player,bodyId,aim,controller.GetInjuryModifiers(player));
             if(_kickRequest is { } side&&CanKick(player,side)&&_kick is null)
                 _kick=(player.Id,bodyId,side,0);
+            if(_nodRequest&&_nod is null&&CanNod(player))_nod=(player.Id,bodyId,0);
             foreach(var monster in attackers)
                 if(!_swings.ContainsKey(monster.Id)&&!monster.IsDead)
                     BeginMonster(monster,bodyId,view.Position,controller.Session.Config.SegmentSizeTiles,controller.GetInjuryModifiers(monster));
         }
-        _request=null;_kickRequest=null;
+        _request=null;_kickRequest=null;_nodRequest=false;
+        AdvanceNod(player,view,seconds);
         if(_kick is { } kick)
         {
             if(player is null||player.IsDead||view.Context==PhysicalMovementContext.Space||kick.Creature!=player.Id||kick.Body!=view.BodyId||
@@ -167,7 +179,8 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             p.Value.Timeline.Progress,p.Value.Grip));
         _poses.Advance(controller,player,seconds,progress,actionPoses,
             _kick is { } activeKick?activeKick.Side:null,
-            _kick is { } kickPhase?kickPhase.Elapsed/LegKickClipFactory.DurationSeconds:null);
+            _kick is { } kickPhase?kickPhase.Elapsed/LegKickClipFactory.DurationSeconds:null,
+            _nod is { } nodPhase?nodPhase.Elapsed/NodDungeonClipFactory.DurationSeconds:null);
         if(body is not null&&player is not null)
         {
             var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
@@ -177,6 +190,15 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         }
         foreach(var id in _swings.Where(p=>p.Value.Timeline.IsComplete).Select(p=>p.Key).ToArray())
             _swings.Remove(id);
+    }
+
+    private void AdvanceNod(Character? player,PhysicalPlayerView view,float seconds)
+    {
+        if(_nod is not { } nod)return;
+        if(player is null||player.IsDead||view.Context==PhysicalMovementContext.Space||nod.Creature!=player.Id||
+           nod.Body!=view.BodyId||!CanNod(player)||nod.Elapsed+seconds>=NodDungeonClipFactory.DurationSeconds)
+            _nod=null;
+        else _nod=(nod.Creature,nod.Body,nod.Elapsed+seconds);
     }
 
     private void BeginPlayer(Character player,Guid bodyId,Vector3 aim,Injuries.StatModifierSet injury)

@@ -5,7 +5,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 
 /// <summary>Read-only locomotion input from the physical game session. Seconds are real frame time.</summary>
 public readonly record struct CreatureMotionFrame(float Seconds, float SpeedTilesPerSecond, bool Grounded,
-    float? JumpProgress = null, float? SwingProgress = null, int? KickSide=null,float? KickProgress=null);
+    float? JumpProgress = null, float? SwingProgress = null, int? KickSide=null,float? KickProgress=null,float? NodProgress=null);
 
 public sealed record PhysicalActionPose(float Progress,EquippedGripAssessment? Grip);
 
@@ -16,6 +16,7 @@ public sealed class CreaturePosePlayer
     private readonly AnimationClip _idle, _walk;
     private readonly PortableCreatureAnimationContext _context;
     private AnimationClip? _swing;
+    private readonly AnimationClip _nod;
     private readonly Dictionary<int,AnimationClip> _kicks=new();
     private string? _swingSignature;
     private readonly IReadOnlyList<RigPart> _parts;
@@ -48,6 +49,7 @@ public sealed class CreaturePosePlayer
         };
         _idle = new IdleClipFactory().Create(_context);
         _walk = new WalkClipFactory().Create(_context);
+        _nod = new NodDungeonClipFactory().Create(_context);
     }
 
     public AnimationPose Step(CreatureMotionFrame frame, EquippedGripAssessment? grip = null)
@@ -75,6 +77,8 @@ public sealed class CreaturePosePlayer
         GroundContact = ResolveGroundContact(pose, frame.Grounded && !frame.JumpProgress.HasValue);
         if (frame.SwingProgress is { } swing && float.IsFinite(swing) && grip is not null)
             ApplySwing(pose, grip, Math.Clamp(swing, 0, 1));
+        if(frame.NodProgress is { } nod&&float.IsFinite(nod))
+            ApplyAdditive(pose,_nod,Math.Clamp(nod,0,1));
         return pose;
     }
 
@@ -106,6 +110,11 @@ public sealed class CreaturePosePlayer
         if(side<0||side>=_context.LegCount)return;
         if(!_kicks.TryGetValue(side,out var clip))
             _kicks[side]=clip=new LegKickClipFactory().Create(_context,side);
+        ApplyAdditive(pose,clip,progress);
+    }
+
+    private static void ApplyAdditive(AnimationPose pose,AnimationClip clip,float progress)
+    {
         foreach(var (key,value) in clip.SamplePose(progress*clip.DurationSeconds).AllPoses)
         {
             pose.TryGetPartPose(key.PartType,key.SideIndex,out var prior);

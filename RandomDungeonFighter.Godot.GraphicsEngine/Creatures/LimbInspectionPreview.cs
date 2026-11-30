@@ -74,8 +74,10 @@ public sealed class LimbInspectionPreview
         _phase=(_phase+Math.Max(0,seconds))%1;
         var walking=Playback=="Walk";var jumping=Playback=="Jump";var swinging=Playback=="Swing";
         var grip=swinging?_grips.AssessEquipped(_creature,_items):null;
+        int? kick=Playback=="Kick left"?0:Playback=="Kick right"?1:null;
         var pose=Playback=="Rest"?new AnimationPose():_player.Step(new CreatureMotionFrame(seconds,
-            walking?Speed:0,!jumping,jumping?_phase:null,swinging?_phase:null),grip);
+            walking?Speed:0,!jumping,jumping?_phase:null,swinging?_phase:null,
+            kick,kick.HasValue?_phase:null,Playback=="Nod"?_phase:null),grip);
         foreach(var part in Parts)
         {
             if(!_offsets.TryGetValue(part.Part.ComponentId,out var d))continue;

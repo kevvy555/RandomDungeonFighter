@@ -26,14 +26,14 @@ public sealed class PhysicalCreaturePoses(ISpeciesDefinitionService species,Func
     public void Clear()=>_entries.Clear();
 
     public void Advance(GameSessionController controller,CreatureEntity? player,float seconds,float? playerSwing,
-        IReadOnlyDictionary<EntityId,PhysicalActionPose>? actions=null,int? kickSide=null,float? kickProgress=null)
+        IReadOnlyDictionary<EntityId,PhysicalActionPose>? actions=null,int? kickSide=null,float? kickProgress=null,float? nodProgress=null)
     {
         var view=controller.GetPhysicalPlayerView();
         var size=controller.Session.Config.SegmentSizeTiles;
         var live=new HashSet<EntityId>();
         if(player is not null)
             Sample(player,view.Position,size,new(seconds,controller.EffectiveSpeedTilesPerSecond,
-                controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress),live,
+                controller.IsPhysicalGrounded,controller.IsJumping?controller.JumpProgress:null,playerSwing,kickSide,kickProgress,nodProgress),live,
                 action:actions?.GetValueOrDefault(player.Id));
         if(controller.CurrentDigState is { } body&&view.Context!=PhysicalMovementContext.Space)
         {

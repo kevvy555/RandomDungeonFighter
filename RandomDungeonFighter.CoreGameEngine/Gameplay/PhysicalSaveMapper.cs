@@ -216,5 +216,8 @@ public static class PhysicalSaveMapper
         if(runtime.Kick is { } kick&&(kick.Creature!=player.Id.Value||!session.SphereDigStates.ContainsKey(kick.Body)||
             kick.Side is <0 or >1||!float.IsFinite(kick.Elapsed)||kick.Elapsed<0||kick.Elapsed>=LegKickClipFactory.DurationSeconds))
             throw new InvalidDataException("Invalid saved kick.");
+        if(runtime.Nod is { } nod&&(nod.Creature!=player.Id.Value||!session.SphereDigStates.ContainsKey(nod.Body)||
+            !float.IsFinite(nod.Elapsed)||nod.Elapsed<0||nod.Elapsed>=NodDungeonClipFactory.DurationSeconds))
+            throw new InvalidDataException("Invalid saved head nod.");
     }
 }

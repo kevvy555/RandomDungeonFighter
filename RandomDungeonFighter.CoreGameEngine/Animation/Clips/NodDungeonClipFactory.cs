@@ -14,11 +14,12 @@ public sealed class NodDungeonClipFactory : IAnimationClipFactory
 {
     private const float NodForwardDegrees = 28f;
     private const float SegmentSeconds = 0.22f;
+    public const float DurationSeconds = SegmentSeconds * 4f;
 
     public AnimationClip Create(PortableCreatureAnimationContext ctx)
     {
         float nodRad = NodForwardDegrees * (MathF.PI / 180f);
-        float duration = SegmentSeconds * 4f;
+        float duration = DurationSeconds;
 
         var clip = new AnimationClip
         {

@@ -786,6 +786,7 @@ public partial class GameRoot : Node
         var view=controller.GetPhysicalPlayerView();
         if(_attackHeld&&view.Context is PhysicalMovementContext.Underground or PhysicalMovementContext.Surface)
             frame.RequestPlayerAttack(_physicalPresentation.AimDirection(GetViewport().GetMousePosition()));
+        if(DungeonInput.WasPressed(InputAction.DungeonHeadNod))frame.RequestPlayerNod();
         if(DungeonInput.WasPressed(InputAction.LegKickLeft))frame.RequestPlayerKick(0);
         else if(DungeonInput.WasPressed(InputAction.LegKickRight))frame.RequestPlayerKick(1);
     }

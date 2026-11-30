@@ -9,6 +9,7 @@ public sealed class PhysicalRuntimeSave
     public float PlayerCooldown {get;set;}
     public List<PhysicalSwingSave> Swings {get;set;}=new();
     public PhysicalKickSave? Kick {get;set;}
+    public PhysicalNodSave? Nod {get;set;}
     public PhysicalAiSave? Ai {get;set;}
     public List<PhysicalAiSave> InactiveAi {get;set;}=new();
     public Dictionary<Guid,long> ScrapCleanupDays {get;set;}=new();
@@ -32,6 +33,7 @@ public sealed class PhysicalSwingSave
 }
 
 public sealed record PhysicalKickSave(Guid Creature,Guid Body,int Side,float Elapsed);
+public sealed record PhysicalNodSave(Guid Creature,Guid Body,float Elapsed);
 
 public sealed class PhysicalAiSave
 {

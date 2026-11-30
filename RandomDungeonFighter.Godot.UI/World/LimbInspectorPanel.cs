@@ -36,7 +36,7 @@ public static class LimbInspectorPanel
             ("Reset selected",LimbInspectionCommand.ResetSelected),("Reset all",LimbInspectionCommand.ResetAll)
         })grid.AddChild(GameControls.ActionButton(label,()=>command(intent)));
         var animations=new OptionButton();
-        foreach(var name in new[]{"Rest","Idle","Walk","Jump","Swing"})animations.AddItem(name);
+        foreach(var name in new[]{"Rest","Idle","Walk","Jump","Swing","Nod","Kick left","Kick right"})animations.AddItem(name);
         animations.Select(0);animations.ItemSelected+=i=>playback(animations.GetItemText((int)i));
         layout.AddChild(animations);
         var speedLabel=GameControls.Text("Preview walk speed: 9.0 tiles/s",14);

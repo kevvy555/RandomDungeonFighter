@@ -40,6 +40,29 @@ public sealed class CreaturePosePlayerTest
         Assert.That(a.BobAmplitude,Is.EqualTo(.018f));
     }
 
+    [Test]
+    public void HeadNodSamplesCanonicalDoubleNodWithoutChangingOtherParts()
+    {
+        var torso=new BodyPartComponent(EntityId.New(),new("Torso"),BodyPartType.Torso,.2,.3,.2);
+        var head=new BodyPartComponent(EntityId.New(),new("Head"),BodyPartType.Head,.2,.2,.2);
+        var layout=CreatureRigLayout.Build(new[]{torso,head});
+        var player=new CreaturePosePlayer(layout);
+        var baseline=player.Step(new CreatureMotionFrame(0,0,true));
+        baseline.TryGetPartPose(BodyPartType.Head,0,out var rest);
+        baseline.TryGetPartPose(BodyPartType.Torso,0,out var restTorso);
+        foreach(var phase in new[]{.25f,.75f})
+        {
+            var pose=player.Step(new CreatureMotionFrame(0,0,true,NodProgress:phase));
+            Assert.That(pose.TryGetPartPose(BodyPartType.Head,0,out var nod),Is.True);
+            Assert.That(nod.PitchRadians-rest.PitchRadians,Is.EqualTo(28*MathF.PI/180).Within(1e-5));
+            pose.TryGetPartPose(BodyPartType.Torso,0,out var actualTorso);
+            Assert.That(actualTorso,Is.EqualTo(restTorso));
+        }
+        var finished=player.Step(new CreatureMotionFrame(0,0,true));
+        finished.TryGetPartPose(BodyPartType.Head,0,out var end);
+        Assert.That(end.PitchRadians,Is.EqualTo(rest.PitchRadians));
+    }
+
     [TestCase(0)]
     [TestCase(1)]
     public void LegacyKickUsesOnlySelectedLegAndReturnsToLocomotion(int side)

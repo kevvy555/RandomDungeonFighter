@@ -39,8 +39,10 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     }
     private System.Numerics.Vector3? _pendingAttack;
     private int? _pendingKick;
+    private bool _pendingNod;
+    public void RequestPlayerNod()=>_pendingNod=true;
     public void RequestPlayerKick(int side){if(side is 0 or 1)_pendingKick=side;}
-    public void ClearPendingActions(){_pendingAttack=null;_pendingKick=null;}
+    public void ClearPendingActions(){_pendingAttack=null;_pendingKick=null;_pendingNod=false;}
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
@@ -145,6 +147,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         var attackers=character is not null&&combat is not null?_monsters.Advance(controller,character,seconds):Array.Empty<MonsterInstance>();
         if(_pendingAttack is { } attack)combat?.RequestPlayerAttack(attack);
         if(_pendingKick is { } side)combat?.RequestPlayerKick(side);
+        if(_pendingNod)combat?.RequestPlayerNod();
         ClearPendingActions();
         combat?.Advance(controller,character,attackers,seconds,clock.TotalGameSeconds);
         if(combat is not null){_soundCues.AddRange(combat.DrainSoundCues());_feedback.AddRange(combat.DrainFeedback());}
