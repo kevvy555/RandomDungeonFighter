@@ -28,8 +28,9 @@ public sealed class PhysicalDoorMotion(WorldVolumeQueries world,CelestialBodySta
         {
             var along=door.Width*(i-.5)/steps;
             if(along<PhysicalDoorPanel.HalfThickness)continue;
-            foreach(var side in new[]{-PhysicalDoorPanel.HalfThickness,0d,PhysicalDoorPanel.HalfThickness})
+            for(var sideIndex=-1;sideIndex<=1;sideIndex++)
             {
+                var side=sideIndex*PhysicalDoorPanel.HalfThickness;
                 var point=SpatialCoordinateMath.Translate(panel.Hinge,Size,
                     panel.DirectionX*along-panel.DirectionY*side,
                     panel.DirectionY*along+panel.DirectionX*side,.5);
