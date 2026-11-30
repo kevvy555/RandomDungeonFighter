@@ -2,6 +2,7 @@ using Godot;
 using RandomDungeonFighter.CoreGameEngine.Commands;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
+using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -18,6 +19,8 @@ public sealed class InventoryScreen
     private readonly CharacterService _characters;
     private readonly IDefinitionStore? _definitions;
     private readonly Character _character;
+    private readonly IDerivedStatsService? _derived;
+    private readonly Action<ItemInstance?,ResourceChunkEntity?,HeldBodyPart?>? _preview;
     private readonly ItemList _items = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly ItemList _materials = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly ItemList _limbs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -42,12 +45,15 @@ public sealed class InventoryScreen
     public Control Root { get; }
 
     public InventoryScreen(CharacterService characters, IDefinitionStore? definitions, Action back,
-        Func<EntityId,(bool Success,string Message)>? dropObject=null, Func<Task>? saveWorld=null)
+        Func<EntityId,(bool Success,string Message)>? dropObject=null, Func<Task>? saveWorld=null,
+        IDerivedStatsService? derived=null,Control? previewControl=null,
+        Action<ItemInstance?,ResourceChunkEntity?,HeldBodyPart?>? preview=null)
     {
         _characters = characters;
         _dropObject = dropObject;
         _saveWorld = saveWorld;
         _definitions = definitions;
+        _derived=derived;_preview=preview;
         _character = characters.CurrentCharacter ?? throw new InvalidOperationException("No current character.");
         var margin = new MarginContainer();
         Root = margin;
@@ -70,6 +76,7 @@ public sealed class InventoryScreen
         _tabs.AddChild(_limbs);
         var right = GameControls.Card(columns);
         right.AddChild(GameControls.Text("Inspection", 22));
+        if(previewControl is not null)right.AddChild(previewControl);
         right.AddChild(GameControls.Scroll(_details));
         _equip = GameControls.ActionButton("Equip in main hand", Equip);
         _release = GameControls.ActionButton("Unequip main hand", Release);
@@ -175,6 +182,7 @@ public sealed class InventoryScreen
         var chunk = _tabs.CurrentTab == 1 && _selectedChunk is { } chunkId ? _character.GetResourceChunk(chunkId) : null;
         var limb = _tabs.CurrentTab == 2 && _selectedLimb is { } limbId &&
             _character.HeldBodyParts.TryGetValue(limbId,out var held) ? held : null;
+        _preview?.Invoke(item,chunk,limb);
         if (limb is not null)
             ShowLimb(limb);
         else if (item is not null)
@@ -195,6 +203,11 @@ public sealed class InventoryScreen
     {
         _details.AddChild(GameControls.Text(ItemName(item), 24, GameTheme.Gold));
         _details.AddChild(GameControls.Text($"Condition: {item.PhysicalLifecycleState}"));
+        if(_derived is not null&&_definitions is not null&&item.Parts.Count>0)
+        {
+            var stats=_derived.ComputeItem(item,_character,_definitions);
+            _details.AddChild(GameControls.Text($"Damage: {stats.DamagePotential:F1} | Attack speed: {stats.AttackSpeedFactor:F2} | Mass: {stats.TotalMass:F2} kg"));
+        }
         var massText=_characters.TryGetItemLoad(item,out var volume,out var mass)?$"{mass:F2} kg | {volume:F2} L":"Unavailable";
         _details.AddChild(GameControls.Text($"Parts: {item.Parts.Count} | Loaded mass / volume: {massText}"));
         if(item.ArmourCoverage is { } coverage)
@@ -242,6 +255,13 @@ public sealed class InventoryScreen
     private void ShowChunk(ResourceChunkEntity chunk)
     {
         _details.AddChild(GameControls.Text(MaterialName(chunk.MaterialId), 24, GameTheme.Gold));
+        var summary=_character.GetMaterialSummaries().FirstOrDefault(s=>s.MaterialId==chunk.MaterialId);
+        if(summary is not null)_details.AddChild(GameControls.Text($"All carried: {summary.TotalMass:F3} kg | Purity {summary.AveragePurity:P0} | Yield {summary.AverageYield:P0} | MQ {summary.MQ}"));
+        if(_definitions is not null&&_definitions.TryGetMaterial(chunk.MaterialId,out var material))
+        {
+            var p=material.BaseProps;
+            _details.AddChild(GameControls.Text($"Density: {p.Density:F1} | Durability: {p.Durability:F1} | Strength: {p.StructuralStrength:F1}\nFlexibility: {p.Flexibility:F1} | Stability: {p.Stability:F1}\nAffinity: {p.MagicalAffinity:F2} | Conductivity: {p.MagicalConductivity:F2} | Essence: {p.InherentEssence:F1}"));
+        }
         _details.AddChild(GameControls.Text($"Mass: {chunk.Mass:F3} kg\nVolume: {chunk.Volume:F5} m3\nPurity: {chunk.Purity:P1}\nYield: {chunk.Yield:P1}"));
     }
 
