@@ -2,6 +2,7 @@ using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -11,11 +12,12 @@ using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 
 /// <summary>Canonical proximity and occlusion checks before committing existing pickup/door operations.</summary>
-public sealed class PhysicalWorldInteraction(CharacterService characters)
+public sealed class PhysicalWorldInteraction(CharacterService characters,IDefinitionStore? definitions=null)
 {
     private const float Reach=1.5f;
     private const float DoorReach=1.8f;
-    private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact);
+    private sealed record Target(Guid Id,SpatialCoordinate Position,float Radius,Func<string> Interact,PhysicalObjectBox? Box=null);
+    private readonly PlacedExamineService? _examine=definitions is null?null:new(definitions,new DeferredContentGeneratorRegistry());
 
     public string Interact(GameSessionController controller,Vector3 direction,Action<PhysicalSoundCue>? sound=null)
     {
@@ -35,7 +37,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
         var nearest=(float)limit;
         foreach(var target in Targets(body,player).OrderBy(t=>t.Id))
         {
-            if(!TryContact(world,body,view.Position,direction,target.Position,target.Radius,nearest,out var distance))continue;
+            if(!TryTarget(world,body,view.Position,direction,target,nearest,out var distance))continue;
             nearest=distance;best=target;
         }
         if(best is not null)return best.Interact();
@@ -62,6 +64,17 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
         return "Nothing within reach";
     }
 
+    private static bool TryTarget(WorldVolumeQueries world,CelestialBodyState body,SpatialCoordinate origin,
+        Vector3 direction,Target target,float reach,out float distance)
+    {
+        if(target.Box is not { } box)
+            return TryContact(world,body,origin,direction,target.Position,target.Radius,reach,out distance);
+        if(!box.TryHit(origin,direction,reach,world.SegmentSize,out distance))return false;
+        var contact=SpatialCoordinateMath.Translate(origin,world.SegmentSize,
+            direction.X*distance,direction.Y*distance,direction.Z*distance);
+        return PhysicalSight.IsClear(world,body.Doors,origin,contact);
+    }
+
     public static bool TryContact(WorldVolumeQueries world,CelestialBodyState body,SpatialCoordinate origin,
         Vector3 direction,SpatialCoordinate position,float radius,float reach,out float distance)
     {
@@ -85,21 +98,41 @@ public sealed class PhysicalWorldInteraction(CharacterService characters)
     private IEnumerable<Target> Targets(CelestialBodyState body,Character player)
     {
         foreach(var drop in body.DroppedItems.Where(d=>d.IsActive&&d.UsesPhysicalPosition))
-            yield return new(drop.Id.Value,drop.Position,.22f,()=>PickupItem(drop.ItemId,()=>body.DroppedItems.Remove(drop)));
-        foreach(var chunk in body.ResourceChunks.Where(c=>c.IsActive))
-            yield return new(chunk.Id.Value,chunk.Position,.2f,()=>characters.AddResourceChunkToCurrentCharacter(chunk)
-                ?RemoveChunk(body,chunk):"Cannot pick up resource");
-        foreach(var obj in body.PlacedObjects.Where(o=>o.IsActive&&o.PhysicalPosition.HasValue&&
-            o.Category.HasFlag(PlacedObjectCategory.Item)))
-            yield return new(obj.ObjectId,obj.PhysicalPosition!.Value,.22f,()=>PickupItem(obj.LinkedItemId,()=>body.PlacedObjects.Remove(obj)));
+        {
+            var item=characters.GetItem(drop.ItemId);
+            if(item is null||!item.Parts.TryGetValue(item.RootPartId,out var part))continue;
+            var box=PhysicalObjectBox.FromDimensions(drop.Position,part.Width,part.Height,part.Depth);
+            yield return new(drop.Id.Value,drop.Position,0,()=>PickupItem(drop.ItemId,()=>body.DroppedItems.Remove(drop)),box);
+        }
+        foreach(var chunk in body.ResourceChunks.Where(c=>c.IsActive&&c.Position.IsValid))
+            yield return new(chunk.Id.Value,chunk.Position,0,()=>characters.AddResourceChunkToCurrentCharacter(chunk)
+                ?RemoveChunk(body,chunk):"Cannot pick up resource",
+                PhysicalObjectBox.FromDimensions(chunk.Position,chunk.Width,chunk.Height,chunk.Depth));
+        foreach(var obj in body.PlacedObjects.Where(o=>o.IsActive&&o.PhysicalPosition is { IsValid:true }))
+        {
+            var box=PhysicalObjectBox.FromPlaced(obj);
+            yield return new(obj.ObjectId,box.Center,0,()=>InteractPlaced(body,obj),box);
+        }
         foreach(var corpse in body.DeadMonsters.Where(m=>m.IsActive&&m.UsesPhysicalPosition))
             yield return new(corpse.Id.Value,corpse.Position,.4f,()=>Loot(corpse,player));
+    }
+
+    private string InteractPlaced(CelestialBodyState body,PlacedObject obj)
+    {
+        if(obj.IsDeferredContent)return "Deferred contents unavailable: "+obj.DisplayName;
+        if(obj.Category.HasFlag(PlacedObjectCategory.Item)||
+            obj.Category.HasFlag(PlacedObjectCategory.Container)&&obj.LinkedItemId.Value!=Guid.Empty)
+            return PickupItem(obj.LinkedItemId,()=>body.PlacedObjects.Remove(obj));
+        var detail=_examine?.Examine(obj);
+        return detail is null?$"{obj.DisplayName} | {obj.Mass:F2} kg":
+            $"{detail.FullName} | {detail.MaterialName} | {detail.Weight:F2} kg | {detail.PhysicalLifecycleState}";
     }
 
     private string PickupItem(EntityId id,Action remove)
     {
         var item=characters.GetItem(id);
         if(item is null)return "Item unavailable";
+        if(characters.GetCurrentCharacter()?.OwnsItem(id)==true)return "Item already owned";
         if(!characters.TryStorePickedUpItem(item))return "No space";
         item.WorldPresence=null;
         characters.ItemStorage.StoreItem(item);
