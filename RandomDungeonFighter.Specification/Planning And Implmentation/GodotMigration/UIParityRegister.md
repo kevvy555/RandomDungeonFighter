@@ -27,7 +27,7 @@ Normal UI remains 2D; physical previews use embedded interactive 3D viewports. D
 | Story | Status | Evidence / remaining scope |
 |---|---|---|
 | S41 | Implementation complete pending validation | Shared theme and native control factories mounted; validate visual consistency, accessibility, resizing and focus in Godot. |
-| S42 | In progress | Main menu and character editor, canonical storage actions and errors; preview and nested route parity open. |
+| S42 | Implementation complete pending validation | Native main menu routes and character CRUD, isolated canonical 3D draft/selected anatomy and equipment preview, persistent selection and staged profile/item writes; layout/focus and storage failure recovery pending validation. |
 | S44 | In progress | Generation options and celestial start; presets, 3D preview and arena open. |
 | S45 | In progress | Live basic HUD, pause/save/game-over routing; inventory/advanced status/completion integration open. |
 | S56 | In progress | Physical save/resume route and additive metadata; legacy spatial migration and comprehensive save parity open. |
