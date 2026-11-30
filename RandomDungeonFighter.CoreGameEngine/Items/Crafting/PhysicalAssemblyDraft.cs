@@ -136,6 +136,39 @@ public sealed class PhysicalAssemblyDraft
         _events.Add("Removed part; reservation released.");
     }
 
+    /// <summary>Re-fabricate a template using current character stock; never grant stored item IDs or quality.</summary>
+    public void LoadTemplate(ItemInstance template)
+    {
+        EnsureOpen();
+        if(Item.Parts.Count!=0)throw new InvalidOperationException("Open a new draft before loading a template.");
+        if(!template.Parts.ContainsKey(template.RootPartId))throw new InvalidOperationException("Template has no root.");
+        var previous=Item;
+        var ids=new Dictionary<EntityId,EntityId>();
+        try
+        {
+            var ordered=template.Parts.Values.OrderBy(p=>p.PartId==template.RootPartId?0:1).ThenBy(p=>p.PartId.Value);
+            foreach(var p in ordered)
+                ids.Add(p.PartId,Add(p.DefinitionId,p.MaterialId,p.Transform));
+            foreach(var edge in template.Connections)
+            {
+                if(!ids.TryGetValue(edge.ParentPartId,out var parent)||!ids.TryGetValue(edge.ChildPartId,out var child))
+                    throw new InvalidOperationException("Template contains a missing connection endpoint.");
+                var allowed=_queries.CanAttach(Item,parent,child,edge.AnchorKind,edge.AnchorSlotId,_defs,_context);
+                if(!allowed.IsAttachable)throw new InvalidOperationException("Template contains an invalid attachment.");
+                var result=_assembly.Attach(Item,new(Item.ItemId,parent,child,edge.AnchorKind,edge.AnchorSlotId),_defs,_validation,_context);
+                if(!result.Validation.IsValid)throw new InvalidOperationException(Message(result.Validation));
+            }
+            ValidateReady(template.Name);
+            Item.Name=template.Name;
+            _events.Add("Loaded template with current material reservations.");
+        }
+        catch
+        {
+            Item=previous;_reservations.Clear();_events.Clear();
+            throw;
+        }
+    }
+
     public void ValidateReady(string name)
     {
         EnsureOpen();
