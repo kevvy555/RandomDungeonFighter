@@ -212,12 +212,21 @@ public sealed class CharacterService
         if (character is null)
             return false;
 
+        var priorOwner=item.OwnerCharacterId;
+        var wasOwned=character.OwnsItem(item.ItemId);
         item.OwnerCharacterId = character.Id;
         if (StoreItemForCurrentCharacter(item))
             return true;
 
         if (!character.TryHoldItem(item.ItemId))
+        {
+            // Store command may register ownership before reporting a missing container.
+            // Failed world pickup must leave the original owner and drop intact.
+            if(!wasOwned)character.RemoveOwnedItem(item.ItemId);
+            item.OwnerCharacterId=priorOwner;
+            _itemStorage.StoreItem(item);
             return false;
+        }
 
         character.AddOwnedItem(item.ItemId);
         _itemStorage.StoreItem(item);

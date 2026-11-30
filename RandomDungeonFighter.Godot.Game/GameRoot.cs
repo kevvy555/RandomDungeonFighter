@@ -156,7 +156,7 @@ public partial class GameRoot : Node
                 _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
-                _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond);
+                _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond,Services.PhysicalFrame?.LastAction);
                 if (Services.Characters.CurrentCharacter?.IsDead == true && _mountedScreen == GameFlowScreen.Dungeon)
                     Services.App.Flow.GoToGameOver();
             }
@@ -273,8 +273,13 @@ public partial class GameRoot : Node
         if (_mountedScreen == GameFlowScreen.Dungeon && inputEvent is InputEventMouseButton { Pressed: true } mouse)
         {
             GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
-            if(!WorldInputBlocked&&mouse.ButtonIndex==MouseButton.Left&&_physicalPresentation is { } presentation)
-                _services?.PhysicalFrame?.RequestPlayerAttack(presentation.AimDirection(mouse.Position));
+            if(!WorldInputBlocked&&_physicalPresentation is { } presentation)
+            {
+                var direction=presentation.AimDirection(mouse.Position);
+                if(mouse.ButtonIndex==MouseButton.Left)_services?.PhysicalFrame?.RequestPlayerAttack(direction);
+                else if(mouse.ButtonIndex==MouseButton.Right&&_services?.Session.Controller is { } controller)
+                    _services.PhysicalFrame?.Interact(controller,direction);
+            }
         }
     }
 

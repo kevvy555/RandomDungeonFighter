@@ -11,6 +11,7 @@ namespace RandomDungeonFighter.Godot.UI.Screens;
 public sealed class DungeonHud
 {
     public Control Root { get; } = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _action = GameControls.Text("Left click: swing | Right click: interact", 14, GameTheme.Muted);
     private readonly Label _identity = GameControls.Text("", 20, GameTheme.Gold);
     private readonly Label _context = GameControls.Text("", 14, GameTheme.Muted);
     private readonly Label _health = GameControls.Text("");
@@ -51,7 +52,7 @@ public sealed class DungeonHud
         panel.AddChild(scroll);
         foreach (var control in new Control[] { _identity, _context, _health, _healthBar, _stamina,
                      _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence, _essenceBar,
-                     _carry, _carryBar, _attributes })
+                     _carry, _carryBar, _attributes, _action })
         {
             control.MouseFilter = Control.MouseFilterEnum.Ignore;
             stack.AddChild(control);
@@ -73,8 +74,9 @@ public sealed class DungeonHud
         actions.AddChild(GameControls.ActionButton("Pause / save (Esc)", pause));
     }
 
-    public void Refresh(Character? character, PhysicalPlayerView view, ItemInstance? weapon, double? speed = null)
+    public void Refresh(Character? character, PhysicalPlayerView view, ItemInstance? weapon, double? speed = null,string? action = null)
     {
+        _action.Text = string.IsNullOrEmpty(action)?"Left click: swing | Right click: interact":action;
         _identity.Text = character?.Name ?? "No character";
         _context.Text = view.Context.ToString();
         Show(_health, _healthBar, "Health", character?.Health, character?.MaxHealth);

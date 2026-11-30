@@ -9,6 +9,7 @@ using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers;
+using RandomDungeonFighter.CoreGameEngine.Gameplay;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Combat;
 
@@ -49,6 +50,19 @@ public sealed class PhysicalMeleeTargetingTest
         Assert.That(PhysicalMeleeTargeting.FirstContact(world,body,P(-1),Vector3.UnitX,3,new[]{Target(1,2,4)}),Is.Null);
         target.Creature.IsActive=false;
         Assert.That(PhysicalMeleeTargeting.FirstContact(world,body,P(-1),Vector3.UnitX,3,new[]{target}),Is.Null);
+    }
+
+    [Test]
+    public void PickupMustBeAimedAndWithinUnobstructedPhysicalReach()
+    {
+        var body=new CelestialBodyState();
+        body.SetRoom(-1,2,3);body.SetRoom(0,2,3);body.SetRoom(1,2,3);
+        var world=World(body);
+        Assert.That(PhysicalWorldInteraction.TryContact(world,body,P(-1),Vector3.UnitX,P(0),.2f,1.5f,out _),Is.True);
+        Assert.That(PhysicalWorldInteraction.TryContact(world,body,P(-1),Vector3.UnitY,P(0),.2f,1.5f,out _),Is.False);
+        Assert.That(PhysicalWorldInteraction.TryContact(world,body,P(-1),Vector3.UnitX,P(1),.2f,1.5f,out _),Is.False);
+        var blocked=new CelestialBodyState();blocked.SetRoom(-1,2,3);blocked.SetRoom(1,2,3);
+        Assert.That(PhysicalWorldInteraction.TryContact(World(blocked),blocked,P(-1),Vector3.UnitX,P(1),.2f,3,out _),Is.False);
     }
 
     [Test]

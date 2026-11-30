@@ -23,9 +23,14 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions) : null;
     private Random _rewards = new(0);
     private PhysicalMonsterSimulation _monsters=new();
-    public void RequestPlayerAttack(System.Numerics.Vector3 direction)=>combat?.RequestPlayerAttack(direction);
+    public void RequestPlayerAttack(System.Numerics.Vector3 direction)
+    { _interactionMessage=null;combat?.RequestPlayerAttack(direction); }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
-    public string LastAction=>combat?.LastAction??string.Empty;
+    private readonly PhysicalWorldInteraction _interaction=new(characters);
+    private string? _interactionMessage;
+    public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
+        =>_interactionMessage=_interaction.Interact(controller,direction);
+    public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
         float seconds, float swingCooldownSeconds = 0)
@@ -44,7 +49,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         {
             _session = controller.Session;
             _maintenance = new DungeonFrameMaintenance();
-            _monsters=new();combat?.Reset(controller.Session.Config.Seed);
+            _monsters=new();combat?.Reset(controller.Session.Config.Seed);_interactionMessage=null;
             if(characters.GetCurrentCharacter() is { } current)_lifecycle?.BindCreatureMaterials(current);
             _rewards = new Random(controller.Session.Config.Seed);
             if(_lifecycle is not null)
