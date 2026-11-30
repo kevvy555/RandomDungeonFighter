@@ -2,6 +2,8 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Crafting;
+using RandomDungeonFighter.CoreGameEngine.Items.Processing.Services;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
@@ -269,6 +271,7 @@ public partial class GameRoot : Node
         });
         Routes.Register(GameFlowScreen.AssemblyCanvas,CreateAssemblyScreen);
         Routes.Register(GameFlowScreen.TemplateBrowser,_=>CreateTemplateBrowser());
+        Routes.Register(GameFlowScreen.Processing,_=>CreateProcessingScreen());
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
@@ -286,6 +289,29 @@ public partial class GameRoot : Node
             card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
             return center;
         });
+    }
+
+    private Control CreateProcessingScreen()
+    {
+        var flow=Services.App.Flow;
+        var catalog=Services.Catalog??throw new InvalidOperationException("Definitions unavailable.");
+        var character=Services.Characters.CurrentCharacter??throw new InvalidOperationException("Select a character before processing.");
+        var session=flow.IsCraftingFromDungeon?GameSessionStore.Current:null;
+        var snapshot=session?.LastControllerSnapshot?.Physical;
+        var body=snapshot?.BodyId is { } bodyId&&session?.CharacterId==character.Id?session.GetDigState(bodyId):null;
+        var work=new ProcessingWorkspace(character,catalog.Definitions,Services.Crafting.Processing,
+            ()=>body?.PlacedObjects.Where(o=>o.PhysicalPosition.HasValue).ToArray()??Array.Empty<PlacedObject>());
+        var preview=new MaterialChunkPreview(catalog.Definitions,new TerrainMaterialPalette(new MaterialColorLookup(catalog.Definitions)));
+        return new ProcessingScreen(work,catalog.Definitions,preview.Root,preview.Show,async worldChanged=>
+        {
+            if(worldChanged)
+            {
+                var binding=_saveBinding??throw new InvalidOperationException("World save unavailable.");
+                var result=await binding.SaveAsync(_lifetime.Token);
+                if(!result.Success)throw new InvalidOperationException(string.Join("; ",result.Errors));
+            }
+            else await Services.Characters.SaveCurrentCharacterAsync(_lifetime.Token);
+        },flow.ReturnToCraftingHub).Root;
     }
 
     private Control CreateAssemblyScreen(GameFlowState state)
