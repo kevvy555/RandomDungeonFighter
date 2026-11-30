@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -105,5 +106,38 @@ public sealed class PhysicalCombatDropsTest
         body.PlacedObjects.Clear();
         PhysicalCombatDrops.PlaceDetachedParts(body,P(0),result,store,11);
         Assert.That(body.PlacedObjects,Is.Empty);
+    }
+    [TestCase(false)]
+    [TestCase(true)]
+    public void DetachedContainerRetainsContentsAndTransfersOnlyValidOwnership(bool foreignOwner)
+    {
+        ItemPartComponent Part()=>new(EntityId.New(),new("part"),new("mat_iron"),50,50,
+            Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),.1,.2,.1,_=>1000);
+        var shell=Part();var inside=Part();var wielder=new Character();
+        var weapon=new ItemInstance(default,default,EntityId.New(),EntityId.New()){OwnerCharacterId=wielder.Id};
+        var child=new ItemInstance(default,default,EntityId.New(),inside.PartId)
+            {OwnerCharacterId=foreignOwner?EntityId.New():wielder.Id};
+        child.Parts.Add(inside.PartId,inside);
+        if(!foreignOwner)wielder.AddOwnedItem(child.ItemId);
+        shell.Compartment=new Compartment{SourcePartId=shell.PartId,MaxVolume=10,MaxWeight=10};
+        shell.Compartment.Contents.Add(child.ItemId);
+        var store=new ItemStorageService();store.StoreItems(new[]{weapon,child});
+        var body=new CelestialBodyState();
+        var result=new MiningSwingResult(true,SwingBlockReason.None,1,0,0,1,.5,false,
+            new[]{shell.PartId},new[]{new DetachedPartSnapshot(shell.PartId,shell)},wielder,weapon,
+            Array.Empty<RandomDungeonFighter.CoreGameEngine.Items.Events.IGameEvent>());
+        var retained=PhysicalCombatDrops.PlaceDetachedParts(body,P(0),result,store,10);
+        var detached=store.GetAll().Single(i=>i.Parts.ContainsKey(shell.PartId));
+        Assert.That(detached.Parts[shell.PartId].Compartment!.Contents,Is.EquivalentTo(new[]{child.ItemId}));
+        Assert.That(retained,Is.EqualTo(foreignOwner?1:0));
+        Assert.That(body.PlacedObjects.Count,Is.EqualTo(foreignOwner?0:1));
+        Assert.That(detached.OwnerCharacterId,Is.EqualTo(foreignOwner?(EntityId?)wielder.Id:null));
+        Assert.That(wielder.OwnsItem(child.ItemId),Is.False);
+        if(foreignOwner)Assert.That(child.OwnerCharacterId,Is.Not.Null);
+        else
+        {
+            Assert.That(child.OwnerCharacterId,Is.Null);
+            Assert.That(body.PlacedObjects.Single().Mass,Is.EqualTo(4).Within(1e-6));
+        }
     }
 }
