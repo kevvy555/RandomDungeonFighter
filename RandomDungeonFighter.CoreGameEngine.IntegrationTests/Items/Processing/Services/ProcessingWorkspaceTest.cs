@@ -156,4 +156,29 @@ public sealed class ProcessingWorkspaceTest
         Assert.That(scrap.IsActive,Is.False);
         Assert.Throws<InvalidOperationException>(()=>_work.ReprocessScrap(scrap.ObjectId));
     }
+
+    [Test]
+    public void SubGramProcessingDoesNotRoundUpOrDiscardPositiveRemainder()
+    {
+        var chunk=Chunk("mat_iron_ore",.0008);
+        var original=chunk.Mass;
+        _work.Enqueue(chunk.Id,.0003);Run(ExampleProcessingRecipes.CrushIronOre,100);
+        Assert.That(chunk.IsActive,Is.True);
+        Assert.That(chunk.Mass,Is.EqualTo(original-.0003).Within(1e-10));
+        Assert.That(Mass("mat_iron_ore_powder"),Is.EqualTo(.0003).Within(1e-10));
+    }
+
+    [Test]
+    public void ConsumedScrapStateSurvivesWorldObjectMapping()
+    {
+        var scrap=new PlacedObject{ObjectId=Guid.NewGuid(),MaterialId=Id("mat_iron_ingot"),Mass=10,IsScrap=true};
+        _scrap.Add(scrap);
+        _work.ReprocessScrap(scrap.ObjectId);
+        var restored=RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers.PlacedObjectMapper.Deserialize(
+            RandomDungeonFighter.CoreGameEngine.Gameplay.Mappers.PlacedObjectMapper.Serialize(scrap));
+        Assert.That(restored.IsActive,Is.False);
+        Assert.That(restored.IsScrap,Is.True);
+        _scrap.Clear();_scrap.Add(restored);
+        Assert.Throws<InvalidOperationException>(()=>_work.ReprocessScrap(restored.ObjectId));
+    }
 }
