@@ -14,9 +14,12 @@ public static class CraftingHubScreen
         card.CustomMinimumSize = new Vector2(420, 0);
         card.AddChild(GameControls.Text("CRAFTING WORKSHOP", 14, GameTheme.Gold));
         card.AddChild(GameControls.Text("Crafting", 32));
-        card.AddChild(GameControls.ActionButton("Create new item", flow.GoToAssemblyCanvas, "Assemble items from parts"));
+        var assembly=GameControls.ActionButton("Create new item", flow.GoToAssemblyCanvas, "Assemble items from parts");
+        assembly.Disabled=!flow.HasCraftingCharacter;card.AddChild(assembly);
         card.AddChild(GameControls.ActionButton("Browse templates", flow.GoToTemplateBrowser));
-        card.AddChild(GameControls.ActionButton("Manage materials", flow.GoToProcessing));
+        var processing=GameControls.ActionButton("Manage materials", flow.GoToProcessing);
+        processing.Disabled=!flow.HasCraftingCharacter;card.AddChild(processing);
+        if(!flow.HasCraftingCharacter)card.AddChild(GameControls.Text("Select a living character to fabricate or process materials.",14,GameTheme.Muted));
         card.AddChild(GameControls.ActionButton("Build parts", flow.GoToPartLibrary));
         card.AddChild(GameControls.ActionButton("Forge", flow.GoToForge));
         card.AddChild(GameControls.ActionButton("Back", flow.BackFromCrafting));
