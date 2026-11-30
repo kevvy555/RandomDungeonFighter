@@ -151,7 +151,7 @@ public static class PhysicalEquipmentDrops
         }
         items.StoreItems(tree);
         var monster=creature as MonsterInstance;
-        var drop=new DroppedItemEntity{ItemId=id,SourceSpeciesId=creature.SpeciesId};
+        var drop=new Monsters.DroppedItemEntity{ItemId=id,SourceSpeciesId=creature.SpeciesId};
         drop.SetPhysicalLocation(position,monster?.DepthLevel??0,monster?.DungeonIndex??0,size);
         body.DroppedItems.Add(drop);
         return true;
