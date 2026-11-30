@@ -22,9 +22,11 @@ public static class PhysicalMeleeTargeting
         if(!float.IsFinite(length)||length<.00001f||!float.IsFinite(reach)||reach<=0||reach>10000)return null;
         direction/=length;
         PhysicalMeleeContact? best=null;
+        var blockingCells=PhysicalCorpseStacks.BlockingCells(body,world.SegmentSize).ToArray();
         foreach(var candidate in candidates.OrderBy(c=>c.Creature.Id.Value))
         {
-            if(!candidate.Creature.IsActive||!(candidate.Creature.IsTargetable||candidate.Creature.IsCorpseAttackable))continue;
+            if(!candidate.Creature.IsActive||candidate.Rig.IsDead!=candidate.Creature.IsDead||
+                !(candidate.Creature.IsTargetable||candidate.Creature.IsCorpseAttackable))continue;
             var relative=PhysicalSight.Difference(origin,candidate.Position,world.SegmentSize);
             if(relative.LengthSquared()>(reach+2)*(reach+2))continue;
             var localOrigin=ToRig(relative,candidate.Facing)/candidate.Rig.Scale;
@@ -40,7 +42,7 @@ public static class PhysicalMeleeTargeting
                 if(distance is not { } t||t>reach||best is { } hit&&t>=hit.Distance)continue;
                 var point=SpatialCoordinateMath.Translate(origin,world.SegmentSize,direction.X*t,direction.Y*t,direction.Z*t);
                 if(!PhysicalSight.IsClear(world,body.Doors,origin,point)||
-                    PhysicalCorpseStacks.BlocksRay(body,origin,point,world.SegmentSize,
+                    PhysicalCorpseStacks.BlocksRay(blockingCells,origin,point,world.SegmentSize,
                         candidate.Creature.IsDead?VoxelAddress.FromPosition(candidate.Position,world.SegmentSize):null))continue;
                 best=new(candidate.Creature,joint.Layout.Part,point,t);
             }
