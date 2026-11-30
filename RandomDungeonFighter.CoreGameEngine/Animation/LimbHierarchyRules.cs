@@ -42,7 +42,7 @@ public static class AnatomicalHierarchy
 
     private static readonly Dictionary<BodyPartType, List<BodyPartType>> ChildMap;
 
-    static LimbHierarchyRules()
+    static AnatomicalHierarchy()
     {
         ChildMap = new Dictionary<BodyPartType, List<BodyPartType>>();
         foreach (var (child, parent) in ParentMap)
