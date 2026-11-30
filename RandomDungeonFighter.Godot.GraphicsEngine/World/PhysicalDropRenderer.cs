@@ -19,25 +19,26 @@ internal sealed class PhysicalDropRenderer(Node3D parent,TerrainMaterialPalette 
         {
             foreach(var obj in body.PlacedObjects)
                 if(obj.IsActive&&obj.PhysicalPosition is { } pos)
-                    Add(obj.ObjectId,pos,obj.MaterialId,new((float)obj.PhysicalWidth,(float)obj.PhysicalHeight,(float)obj.PhysicalDepth),player,mapper,visible);
+                    Add(obj.ObjectId,PhysicalObjectBox.FromPlaced(obj),obj.MaterialId,player,mapper,visible);
             foreach(var chunk in body.ResourceChunks)
                 if(chunk.IsActive&&chunk.Position.IsValid)
-                    Add(chunk.Id.Value,chunk.Position,chunk.MaterialId,new((float)chunk.Width,(float)chunk.Height,(float)chunk.Depth),player,mapper,visible);
+                    Add(chunk.Id.Value,PhysicalObjectBox.FromDimensions(chunk.Position,chunk.Width,chunk.Height,chunk.Depth),chunk.MaterialId,player,mapper,visible);
             foreach(var drop in body.DroppedItems)
                 if(drop.IsActive&&drop.UsesPhysicalPosition&&drop.Position.IsValid)
                 {
                     var item=resolveItem?.Invoke(drop.ItemId);
                     if(item is null||!item.Parts.TryGetValue(item.RootPartId,out var part))continue;
-                    Add(drop.Id.Value,drop.Position,part.MaterialId,new((float)part.Width,(float)part.Height,(float)part.Depth),player,mapper,visible);
+                    Add(drop.Id.Value,PhysicalObjectBox.FromDimensions(drop.Position,part.Width,part.Height,part.Depth),part.MaterialId,player,mapper,visible);
                 }
         }
         foreach(var id in _meshes.Keys.Where(id=>!visible.Contains(id)).ToArray())Remove(id);
     }
 
-    private void Add(Guid id,SpatialCoordinate position,DefinitionId material,Vector3 size,SpatialCoordinate player,
+    private void Add(Guid id,PhysicalObjectBox box,DefinitionId material,SpatialCoordinate player,
         RenderCoordinateMapper mapper,HashSet<Guid> visible)
     {
-        var (x,y,z)=SpatialCoordinateMath.RelativeTo(position,player,mapper.SegmentSize);
+        if(!box.Center.IsValid)return;
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(box.Center,player,mapper.SegmentSize);
         if(x*x+y*y+z*z>24*24||!visible.Add(id))return;
         if(!_meshes.TryGetValue(id,out var mesh))
         {
@@ -45,8 +46,8 @@ internal sealed class PhysicalDropRenderer(Node3D parent,TerrainMaterialPalette 
                 MaterialOverride=new StandardMaterial3D{AlbedoColor=palette.GetColor(material)}};
             parent.AddChild(mesh);_meshes.Add(id,mesh);
         }
-        mesh.Position=mapper.ToRender(position);
-        mesh.Scale=new Vector3(Math.Clamp(size.X,.04f,.8f),Math.Clamp(size.Y,.04f,.8f),Math.Clamp(size.Z,.04f,.8f))*mapper.UnitsPerTile;
+        mesh.Position=mapper.ToRender(box.Center);
+        mesh.Scale=new Vector3(box.Size.X,box.Size.Z,box.Size.Y)*mapper.UnitsPerTile;
     }
 
     private void Remove(Guid id)
