@@ -14,7 +14,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Gameplay;
 public sealed class DungeonFrameMaintenance
 {
     private readonly StaminaService _stamina = new();
-    private long _lastScrapCleanupGameDay = -1;
+    private readonly Dictionary<CelestialBodyState,long> _lastScrapCleanupGameDay=new();
 
     public void RegenerateAfterSwing(CreatureEntity? character, float swingCooldown, float deltaSeconds)
     {
@@ -45,10 +45,10 @@ public sealed class DungeonFrameMaintenance
             return;
 
         var day = (long)clock.ToGameDays(clock.TotalGameSeconds);
-        if (day <= _lastScrapCleanupGameDay)
+        if (_lastScrapCleanupGameDay.TryGetValue(digState,out var lastDay)&&day<=lastDay)
             return;
 
-        _lastScrapCleanupGameDay = day;
+        _lastScrapCleanupGameDay[digState] = day;
         scrapCleanup.Cleanup(digState.PlacedObjects);
     }
 }
