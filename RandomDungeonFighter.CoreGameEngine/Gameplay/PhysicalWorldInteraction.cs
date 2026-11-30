@@ -1,4 +1,5 @@
 using System.Numerics;
+using RandomDungeonFighter.CoreGameEngine.Doors;
 using RandomDungeonFighter.CoreGameEngine.Sound;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -76,7 +77,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             return (false,"No physical location for dropping an item");
         if(!player.HeldBodyParts.TryGetValue(id,out var limb))return (false,"Limb is no longer carried");
         var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
-        var direction=new Vector3(MathF.Cos(view.FacingAngle),MathF.Sin(view.FacingAngle),0);
+        var direction=new Vector3(MathF.Sin(view.FacingAngle),-MathF.Cos(view.FacingAngle),0);
         var location=view.Context==PhysicalMovementContext.Surface?PlacedLocationContext.Surface:PlacedLocationContext.Dungeon;
         if(!TryFindDropPosition(world,body,view.Position,direction,limb.Width,limb.Height,limb.Depth,out var position))
             return (false,"No clear space to drop limb");
