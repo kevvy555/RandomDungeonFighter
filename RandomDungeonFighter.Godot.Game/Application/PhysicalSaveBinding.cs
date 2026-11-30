@@ -40,6 +40,19 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
         finally{_gate.Release();}
     }
 
+    /// <summary>Commit terminal profile progress without overwriting the previous world generation.</summary>
+    public async Task<SaveResult> PersistDeathAsync(CancellationToken token)
+    {
+        await _gate.WaitAsync(token);
+        try
+        {
+            if (characters.CurrentCharacter is not { IsDead: true })
+                throw new InvalidOperationException("No dead campaign character to persist.");
+            return await saves.SaveAllAsync(null, token);
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task<GameSession> LoadAsync(CancellationToken token)
     {
         await _gate.WaitAsync(token);
@@ -49,6 +62,9 @@ public sealed class PhysicalSaveBinding(DesktopStorageClient storage, GameSaveSe
                 ??throw new InvalidDataException("No committed physical save. Earlier save files have been preserved.");
             var restored=await Task.Run(()=>PhysicalSaveMapper.Restore(doc),token);
             var profiles=await characters.GetAllAsync(token);
+            if (profiles.Any(p => p.Id == restored.Character.Id && p.IsDead) ||
+                characters.CurrentCharacter is { IsDead: true } current && current.Id == restored.Character.Id)
+                throw new InvalidDataException("This character has died. The earlier world save is preserved but cannot be resumed.");
             var others=profiles.Where(p=>p.Id!=restored.Character.Id).Select(p=>p.Id).ToHashSet();
             token.ThrowIfCancellationRequested();
             characters.ItemStorage.RestorePhysicalItems(restored.Items,others);
