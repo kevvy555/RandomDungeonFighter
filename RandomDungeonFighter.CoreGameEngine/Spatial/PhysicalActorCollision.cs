@@ -13,7 +13,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         actor.CollisionRadius > 0 ? Math.Min(actor.CollisionRadius, .49f) : .35f;
     private static bool Living(MonsterInstance actor) =>
         actor.UsesPhysicalPosition && actor.IsActive && !actor.IsDead && actor.State == MonsterState.Alive;
-    private static bool Corpse(MonsterInstance actor) => actor.UsesPhysicalPosition && actor.IsActive;
+    private static bool Corpse(MonsterInstance actor) => PhysicalCorpseStacks.IsPresent(actor);
 
     public bool IsBlocked(SpatialCoordinate position, float radius, MonsterInstance? ignore = null)
     {
@@ -39,9 +39,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         {
             if (!Corpse(corpse) || !Overlaps(position, radius, corpse.Position, CollisionService.CorpseCollisionRadius))
                 continue;
-            if (corpse.DeathState?.StackHeight >= 2) return true;
             var cell = VoxelAddress.FromPosition(corpse.Position, Size);
-            if (state.DeadMonsters.Count(c => Corpse(c) && VoxelAddress.FromPosition(c.Position, Size) == cell) >= 2)
+            if (PhysicalCorpseStacks.Height(state,cell,Size)>=2)
                 return true;
         }
         return false;
