@@ -95,7 +95,8 @@ public sealed class GripAssessmentService
         var hands = GetUsableHands(creature);
         var held = hands.Where(h => h.HeldItemId.HasValue)
             .Select(h => (Hand: h, Item: resolveItem(h.HeldItemId!.Value)))
-            .Where(h => h.Item is not null && h.Item.ItemId == h.Hand.HeldItemId)
+            .Where(h => h.Item is not null && h.Item.ItemId == h.Hand.HeldItemId &&
+                h.Item.LifecycleState!=ItemLifecycleState.Broken)
             .DistinctBy(h => h.Item!.ItemId).ToArray();
         if (held.Length == 0) return null;
 
@@ -118,6 +119,17 @@ public sealed class GripAssessmentService
         var style = _gripCalculator.DetermineGrip(creature, available, ComputeWeaponMass(first.Item!));
         return style == GripStyle.None ? null : ToEquipped(creature, available, 1, style);
     }
+
+    /// <summary>Unarmed animation uses an available recorded hand, not a synthetic weapon.</summary>
+    public EquippedGripAssessment? AssessUnarmed(CreatureEntity creature)
+    {
+        var hand=GetUsableHands(creature).FirstOrDefault(h=>h.HeldItemId is null);
+        return hand is null?null:new(GripStyle.OneHandLight,new[]{hand.ComponentId});
+    }
+
+    public static bool Matches(EquippedGripAssessment? expected,EquippedGripAssessment? current) =>
+        expected is null?current is null:current is not null&&expected.Style==current.Style&&
+        expected.ParticipatingHandIds.SequenceEqual(current.ParticipatingHandIds);
 
     private EquippedGripAssessment ToEquipped(CreatureEntity creature, IReadOnlyList<BodyPartComponent> hands,
         int weaponCount, GripStyle style) => new(style,
