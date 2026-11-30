@@ -106,6 +106,9 @@ public sealed record SessionConfig(
     /// <summary>New physical sessions carve face-connected stair passages. Older saves retain their original topology.</summary>
     public bool UseConnectedPhysicalStairs { get; init; }
 
+    /// <summary>New campaign entry choice, shared by host and joining players.</summary>
+    public bool StartInPhysicalDungeon { get; init; }
+
     // Two occupied one-voxel levels need an intervening solid voxel. The
     // continuous stair carver removes that barrier only along the stair route.
     public const int MinimumPhysicalLevelSpacing = 2;
