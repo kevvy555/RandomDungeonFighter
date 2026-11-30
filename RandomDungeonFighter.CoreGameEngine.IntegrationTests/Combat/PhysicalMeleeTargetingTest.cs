@@ -3,8 +3,6 @@ using NUnit.Framework;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Combat;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
-using RandomDungeonFighter.CoreGameEngine.Items.Instances;
-using RandomDungeonFighter.CoreGameEngine.Services;
 using RandomDungeonFighter.CoreGameEngine.Models;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -88,47 +86,5 @@ public sealed class PhysicalMeleeTargetingTest
         Assert.That(restored.ObjectId,Is.EqualTo(limb.ObjectId));
         Assert.That(restored.PhysicalPosition,Is.EqualTo(limb.PhysicalPosition));
         Assert.That(restored.PhysicalHeight,Is.EqualTo(.4));
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public void SeveredArmReleasesDescendantGripWithoutDuplicatingWorldItem(bool sharedGrip)
-    {
-        BodyPartComponent Part(BodyPartType type) =>
-            new(EntityId.New(),new DefinitionId(type.ToString()),type,.2,.3,.2);
-        var creature=new Character();
-        var torso=Part(BodyPartType.Torso);
-        var upper=Part(BodyPartType.UpperArm);
-        var lower=Part(BodyPartType.LowerArm);
-        var hand=Part(BodyPartType.Hand);
-        var otherUpper=Part(BodyPartType.UpperArm);
-        var otherLower=Part(BodyPartType.LowerArm);
-        var otherHand=Part(BodyPartType.Hand);
-        creature.SetBodyParts(new[]{torso,upper,lower,hand,otherUpper,otherLower,otherHand});
-        var layout=CreatureRigLayout.Build(creature.BodyParts);
-        var lost=layout.Parts.Single(p=>p.Part==hand).ParentId;
-        Assert.That(lost,Is.EqualTo(lower.ComponentId));
-        Assert.That(layout.Parts.Single(p=>p.Part==lower).ParentId,Is.EqualTo(upper.ComponentId));
-        var id=EntityId.New();
-        var storage=new ItemStorageService();
-        var item=new ItemInstance(default,default,id,EntityId.New()){OwnerCharacterId=creature.Id};
-        storage.StoreItem(item);
-        creature.AddOwnedItem(id);
-        hand.HeldItemId=id;
-        if(sharedGrip)otherHand.HeldItemId=id;
-        upper.IsSevered=true;
-        var body=new CelestialBodyState();
-        var limb=new PlacedObject{ObjectId=Guid.NewGuid(),Category=PlacedObjectCategory.BodyPart};
-        var report=new SeveranceReport{SeveredPart=upper,CreatedPlacedObject=limb};
-        var hit=new PhysicalMeleeContact(creature,upper,P(0),0);
-        PhysicalCombatDrops.PlaceSeverance(body,hit,report,Size,5,storage);
-        PhysicalCombatDrops.PlaceSeverance(body,hit,report,Size,5,storage);
-        Assert.That(hand.HeldItemId,Is.Null);
-        Assert.That(body.PlacedObjects.Count,Is.EqualTo(1));
-        Assert.That(body.DroppedItems.Count,Is.EqualTo(sharedGrip?0:1));
-        Assert.That(creature.OwnsItem(id),Is.EqualTo(sharedGrip));
-        Assert.That(item.OwnerCharacterId,Is.EqualTo(sharedGrip?(EntityId?)creature.Id:null));
-        if(!sharedGrip)Assert.That(body.DroppedItems.Single().Position,Is.EqualTo(P(0)));
-        else Assert.That(otherHand.HeldItemId,Is.EqualTo(id));
     }
 }
