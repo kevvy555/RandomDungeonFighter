@@ -25,6 +25,7 @@ public static class PhysicalCombatDrops
         var layout=CreatureRigLayout.Build(hit.Creature.BodyParts);
         var detached=layout.GetDetachedPartIds();
 
+        PhysicalEquipmentDrops.PlaceSeveredEquipment(body,hit,report,detached,size,gameSeconds,items);
         var released=new HashSet<EntityId>();
         foreach(var joint in layout.Parts)
         {
