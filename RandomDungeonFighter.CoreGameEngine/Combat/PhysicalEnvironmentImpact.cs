@@ -42,12 +42,13 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             return "Arena wall - indestructible";
         }
         var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
-        if(material is not { } materialId)return "Unknown target material";
+        if(material is not { } materialId||!definitions.GetAllMaterials().Any(m=>m.Id==materialId))return "Unknown target material";
         var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick));
         if(!result.Succeeded)return result.BlockReason.ToString();
         sound=GameSoundId.WeaponHit;
         items.StoreItem(result.UpdatedWeapon);
         PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds);
+        if(!double.IsFinite(result.EffectiveDamage)||result.EffectiveDamage<=0)return "No effective damage";
         if(hitDoor)
         {
             var panel=door!.Value.Door;
@@ -55,10 +56,15 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             if(!panel.IsAlive)body.Doors.DestroyDoor(panel.DoorId,body);
             return panel.IsAlive?"Door damaged":"Door destroyed";
         }
-        if(!double.IsFinite(result.EffectiveDamage)||result.EffectiveDamage<=0)return "No effective damage";
         var mined=controller.HitPhysicalVoxel(voxel!.Value.Cell,result.EffectiveDamage,_damage.ComputeOreResistance(materialId));
-        if(_yield.CreateChunkYield(mined) is { } chunk)
-        {chunk.Position=origin;chunk.IsActive=true;body.ResourceChunks.Add(chunk);}
-        return mined.Success?"Terrain struck":"No terrain impact";
+        if(mined.Success&&mined.RemovedVolume>0&&_yield.CreateChunkYield(mined) is { } chunk)
+        {
+            chunk.Position=PhysicalMiningYieldPlacement.Find(world,body.Doors,origin,unchecked((int)tick));
+            chunk.IsActive=true;body.ResourceChunks.Add(chunk);
+        }
+        var condition=result.WeaponBroken?" | Weapon broken":result.PartsDetached.Count>0?" | Weapon part detached":
+            result.WeaponConditionAfter<.25&&result.WeaponConditionBefore>=.25?" | Weapon critical":
+            result.WeaponConditionAfter<.5&&result.WeaponConditionBefore>=.5?" | Weapon damaged":string.Empty;
+        return (mined.Success?(mined.VoxelBroken?"Terrain broken":$"Terrain HP: {mined.RemainingHp:F1}"):"No terrain impact")+condition;
     }
 }
