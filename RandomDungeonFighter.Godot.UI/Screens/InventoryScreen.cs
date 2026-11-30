@@ -19,9 +19,16 @@ public sealed class InventoryScreen
     private readonly Character _character;
     private readonly ItemList _items = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private readonly ItemList _materials = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+    private readonly ItemList _limbs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+    private readonly OptionButton _wearBody = new(), _wearPart = new();
+    private readonly List<EntityId> _limbIds = new(), _wearBodyIds = new(), _wearPartIds = new();
+    private EntityId? _selectedLimb;
     private readonly VBoxContainer _details = GameControls.Stack(8);
     private readonly Label _status = GameControls.Text("", 15, GameTheme.Muted);
-    private readonly Button _equip, _release, _drop, _back;
+    private readonly Button _equip, _release, _drop, _back, _wear, _unwear, _delete;
+    private readonly ConfirmationDialog _confirm = new();
+    private EntityId? _pendingDelete;
+    private DefinitionId? _pendingMaterial;
     private readonly Func<EntityId,(bool Success,string Message)>? _dropObject;
     private readonly Func<Task>? _saveWorld;
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -55,6 +62,8 @@ public sealed class InventoryScreen
         _materials.Name = "Materials";
         _tabs.AddChild(_items);
         _tabs.AddChild(_materials);
+        _limbs.Name = "Body parts";
+        _tabs.AddChild(_limbs);
         var right = GameControls.Card(columns);
         right.AddChild(GameControls.Text("Inspection", 22));
         right.AddChild(GameControls.Scroll(_details));
@@ -64,6 +73,23 @@ public sealed class InventoryScreen
         right.AddChild(_release);
         _drop = GameControls.ActionButton("Drop selected object", Drop);
         right.AddChild(_drop);
+        right.AddChild(GameControls.Text("Wear equipment",18));
+        right.AddChild(_wearPart);
+        right.AddChild(_wearBody);
+        _wear=GameControls.ActionButton("Wear selected component",Wear);
+        _unwear=GameControls.ActionButton("Remove worn item",Unwear);
+        right.AddChild(_wear);
+        right.AddChild(_unwear);
+        _delete=GameControls.ActionButton("Delete selected",ConfirmDelete);
+        right.AddChild(_delete);
+        _confirm.Title="Confirm deletion";
+        Root.AddChild(_confirm);
+        _confirm.Confirmed+=DeleteConfirmed;
+        _limbs.ItemSelected+=index=>
+        {
+            if(_saving is not null||index<0||index>=_limbIds.Count)return;
+            _selectedLimb=_limbIds[(int)index];ShowSelection();
+        };
         stack.AddChild(_status);
         _back = GameControls.ActionButton("Back to game", back);
         stack.AddChild(_back);
@@ -93,13 +119,15 @@ public sealed class InventoryScreen
         foreach (var item in _characters.GetInventoryItems(_character))
         {
             _itemIds.Add(item.ItemId);
-            _items.AddItem(ItemName(item) + (_character.MainHandItemId == item.ItemId ? " (equipped)" : ""));
+            _items.AddItem(ItemName(item) + (_character.MainHandItemId == item.ItemId ? " (held)" : _character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId))?" (worn)":""));
         }
-        foreach (var limb in _character.HeldBodyParts.Values)
+        _limbs.Clear();_limbIds.Clear();
+        foreach(var limb in _character.HeldBodyParts.Values)
         {
-            _itemIds.Add(limb.ObjectId);
-            _items.AddItem(limb.DisplayName + " (held)");
+            _limbIds.Add(limb.ObjectId);_limbs.AddItem(limb.DisplayName+" (held)");
         }
+        var limbIndex=_selectedLimb.HasValue?_limbIds.IndexOf(_selectedLimb.Value):-1;
+        if(limbIndex>=0)_limbs.Select(limbIndex);else _selectedLimb=null;
         _materials.Clear();
         _chunkIds.Clear();
         foreach (var chunk in _character.ResourceChunks.Values)
@@ -131,7 +159,7 @@ public sealed class InventoryScreen
         _details.AddChild(GameControls.Text($"Carry mass: {_character.CurrentCarryMass:F1} / {_character.MaxCarryMass:F1} kg"));
         var item = _tabs.CurrentTab == 0 && _selectedItem is { } id && _character.OwnsItem(id) ? _characters.GetItem(id) : null;
         var chunk = _tabs.CurrentTab == 1 && _selectedChunk is { } chunkId ? _character.GetResourceChunk(chunkId) : null;
-        var limb = _tabs.CurrentTab == 0 && _selectedItem is { } limbId &&
+        var limb = _tabs.CurrentTab == 2 && _selectedLimb is { } limbId &&
             _character.HeldBodyParts.TryGetValue(limbId,out var held) ? held : null;
         if (limb is not null)
             ShowLimb(limb);
@@ -144,6 +172,8 @@ public sealed class InventoryScreen
         _equip.Disabled = _saving is not null || item is null || _character.MainHandItemId == item.ItemId;
         _release.Disabled = _saving is not null || !_character.MainHandItemId.HasValue;
         _drop.Disabled = _saving is not null || (limb is null && item is null && chunk is null) || _dropObject is null || _saveWorld is null;
+        _delete.Disabled=_saving is not null||(item is null&&chunk is null);
+        RefreshWearSelectors(item);
         _back.Disabled = _saving is not null;
     }
 
@@ -152,6 +182,9 @@ public sealed class InventoryScreen
         _details.AddChild(GameControls.Text(ItemName(item), 24, GameTheme.Gold));
         _details.AddChild(GameControls.Text($"Condition: {item.PhysicalLifecycleState}"));
         _details.AddChild(GameControls.Text($"Parts: {item.Parts.Count} | Mass: {item.Parts.Values.Sum(p => p.Mass):F2} kg"));
+        if(item.ArmourCoverage is { } coverage)
+            foreach(var c in coverage.Where(c=>item.Parts.ContainsKey(c.ItemPartId)))
+                _details.AddChild(GameControls.Text($"Armour: {c.CoveragePercent:P0} coverage | {c.Durability:F2}/{c.MaxDurability:F2} durability"));
         foreach (var part in item.Parts.Values)
         {
             _details.AddChild(new HSeparator());
@@ -160,6 +193,8 @@ public sealed class InventoryScreen
             _details.AddChild(GameControls.Text(name, 18, GameTheme.Gold));
             _details.AddChild(GameControls.Text($"{MaterialName(part.MaterialId)} | MQ {part.MQ} | AQ {part.AQ}"));
             _details.AddChild(GameControls.Text($"Condition: {part.Durability.Current01:P0}"));
+            if(part.Compartment is { } compartment)
+                _details.AddChild(GameControls.Text($"Storage: {compartment.CurrentVolume:F2}/{compartment.MaxVolume:F2} L | {compartment.CurrentWeight:F2}/{compartment.MaxWeight:F2} kg | {compartment.Contents.Count} items"));
         }
     }
 
@@ -173,7 +208,7 @@ public sealed class InventoryScreen
 
     private void Drop()
     {
-        var selected = _tabs.CurrentTab == 0 ? _selectedItem : _selectedChunk;
+        var selected = _tabs.CurrentTab switch {0=>_selectedItem,1=>_selectedChunk,2=>_selectedLimb,_=>null};
         if (_saving is not null || selected is not { } id ||
             !_character.OwnsItem(id) || _dropObject is null || _saveWorld is null) return;
         try
@@ -197,7 +232,7 @@ public sealed class InventoryScreen
 
     private void Equip()
     {
-        if (_saving is not null || _selectedItem is not { } id || !_character.OwnsItem(id) || _characters.GetItem(id) is null)
+        if (_tabs.CurrentTab!=0 || _saving is not null || _selectedItem is not { } id || !_character.OwnsItem(id) || _characters.GetItem(id) is null)
             return;
         Execute(new EquipItemCommand(_character.Id, id));
     }
@@ -220,11 +255,88 @@ public sealed class InventoryScreen
                 _status.Text = result.Error ?? "Equipment action failed.";
                 return;
             }
-            _saving = _characters.SaveCurrentCharacterAsync();
+            _saving = _saveWorld?.Invoke() ?? SaveInventoryAsync();
             _status.Text = "Saving equipment...";
             Refresh();
         }
         catch (Exception error) { GD.PushError(error.ToString()); _status.Text = error.Message; }
+    }
+
+    private async Task SaveInventoryAsync()
+    {
+        await _characters.ItemStorage.FlushToDiskAsync();
+        await _characters.SaveCurrentCharacterAsync();
+    }
+
+    private void RefreshWearSelectors(ItemInstance? item)
+    {
+        var priorBody=_wearBody.Selected>=0&&_wearBody.Selected<_wearBodyIds.Count?(EntityId?)_wearBodyIds[_wearBody.Selected]:null;
+        var priorPart=_wearPart.Selected>=0&&_wearPart.Selected<_wearPartIds.Count?(EntityId?)_wearPartIds[_wearPart.Selected]:null;
+        _wearBody.Clear();_wearPart.Clear();_wearBodyIds.Clear();_wearPartIds.Clear();
+        if(item is not null)
+        {
+            foreach(var part in item.Parts.Values.OrderBy(p=>p.PartId.Value))
+            {
+                _wearPartIds.Add(part.PartId);
+                _wearPart.AddItem(part.DefinitionId.Value);
+            }
+            foreach(var body in _character.BodyParts.Where(p=>!p.IsOrgan&&!p.IsSevered))
+            {
+                _wearBodyIds.Add(body.ComponentId);
+                _wearBody.AddItem($"{body.PartType} (side {body.SideIndex+1})"+(body.WornItems.Any(w=>w.ItemId==item.ItemId)?" [worn]":""));
+            }
+        }
+        var bodyIndex=priorBody.HasValue?_wearBodyIds.IndexOf(priorBody.Value):-1;
+        var partIndex=priorPart.HasValue?_wearPartIds.IndexOf(priorPart.Value):-1;
+        if(_wearBodyIds.Count>0)_wearBody.Select(Math.Max(0,bodyIndex));
+        if(_wearPartIds.Count>0)_wearPart.Select(Math.Max(0,partIndex));
+        _wear.Disabled=_saving is not null||item is not {IsWearable:true}||_wearPartIds.Count==0||_wearBodyIds.Count==0;
+        _unwear.Disabled=_saving is not null||item is null||!_character.BodyParts.Any(p=>p.WornItems.Any(w=>w.ItemId==item.ItemId));
+        _wearBody.Disabled=_saving is not null||_wearBodyIds.Count==0;
+        _wearPart.Disabled=_saving is not null||_wearPartIds.Count==0;
+    }
+
+    private void Wear()
+    {
+        if(_saving is not null||_tabs.CurrentTab!=0||_selectedItem is not { } id||
+            _wearBody.Selected<0||_wearBody.Selected>=_wearBodyIds.Count||
+            _wearPart.Selected<0||_wearPart.Selected>=_wearPartIds.Count)return;
+        Execute(new EquipItemCommand(_character.Id,id,_wearBodyIds[_wearBody.Selected].Value,_wearPartIds[_wearPart.Selected]));
+    }
+
+    private void Unwear()
+    {
+        if(_saving is not null||_tabs.CurrentTab!=0||_selectedItem is not { } id||
+            _wearBody.Selected<0||_wearBody.Selected>=_wearBodyIds.Count)return;
+        Execute(new UnequipItemCommand(_character.Id,_wearBodyIds[_wearBody.Selected].Value,id));
+    }
+
+    private void ConfirmDelete()
+    {
+        if(_saving is not null)return;
+        _pendingDelete=null;_pendingMaterial=null;
+        if(_tabs.CurrentTab==0&&_selectedItem is { } id&&_characters.GetItem(id) is { } item)
+        {
+            _pendingDelete=id;_confirm.DialogText="Permanently delete "+ItemName(item)+"?";
+        }
+        else if(_tabs.CurrentTab==1&&_selectedChunk is { } chunkId&&_character.GetResourceChunk(chunkId) is { } chunk)
+        {
+            _pendingMaterial=chunk.MaterialId;
+            _confirm.DialogText="Permanently delete all carried "+MaterialName(chunk.MaterialId)+"?";
+        }
+        else return;
+        _confirm.PopupCentered();
+    }
+
+    private void DeleteConfirmed()
+    {
+        if(_saving is not null||!ReferenceEquals(_characters.CurrentCharacter,_character))return;
+        var success=_pendingDelete is { } id?_characters.TryDeleteInventoryObject(id):
+            _pendingMaterial is { } material&&_characters.TryDeleteMaterial(material);
+        _pendingDelete=null;_pendingMaterial=null;
+        if(!success){_status.Text="Cannot delete selected object. Remove worn gear or empty containers first.";return;}
+        _saving=_saveWorld?.Invoke()??SaveInventoryAsync();
+        Refresh();
     }
 
     private void Poll()
