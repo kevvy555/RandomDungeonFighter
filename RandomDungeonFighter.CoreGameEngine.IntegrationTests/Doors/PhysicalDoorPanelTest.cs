@@ -29,4 +29,23 @@ public sealed class PhysicalDoorPanelTest
         door.State=DoorState.Destroyed;
         Assert.That(PhysicalDoorCollision.IsBlocked(manager,newMiddle,.2f,8),Is.False);
     }
+    [TestCase(CardinalDirection.North)]
+    [TestCase(CardinalDirection.South)]
+    [TestCase(CardinalDirection.East)]
+    [TestCase(CardinalDirection.West)]
+    public void FaceSideUsesLocalPrecisionAtDistantCoordinates(CardinalDirection face)
+    {
+        const int size=8;
+        var door=new DoorInstance(EntityId.New())
+        {
+            Position=new SpatialCoordinate(100000000000L,-100000000000L,2,0,0,0),
+            Width=1,FaceDirection=face
+        };
+        var center=VoxelAddress.FromAbsolute(door.AbsX,door.AbsY,door.AbsZ,size).Center;
+        var (nx,ny)=DoorSwingCalculator.GetFaceNormal(face);
+        var a=SpatialCoordinateMath.Translate(center,size,-nx*.25,-ny*.25,0);
+        var b=SpatialCoordinateMath.Translate(center,size,nx*.25,ny*.25,0);
+        Assert.That(DoorSwingCalculator.IsPlayerOnFaceSide(door,a,size),Is.True);
+        Assert.That(DoorSwingCalculator.IsPlayerOnFaceSide(door,b,size),Is.False);
+    }
 }
