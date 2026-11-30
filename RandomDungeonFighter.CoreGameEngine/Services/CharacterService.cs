@@ -222,18 +222,18 @@ public sealed class CharacterService
     }
 
     /// <summary>Legacy DD-12 pickup order: container first, then an empty hand.</summary>
-    public bool TryStorePickedUpItem(ItemInstance item)
+    public bool TryStorePickedUpItem(ItemInstance item,EntityId? sourceOwner=null)
     {
         ArgumentNullException.ThrowIfNull(item);
         var character = _currentCharacter;
         if (character is null || character.IsDead)
             return false;
 
-        if(!_containers.TryGetItemTree(item,out var tree))return false;
+        if(!_containers.TryGetIndependentTree(item,out var tree)||
+            !_containers.TryGetItemLoad(item,out _,out _)||
+            tree.Any(entry=>character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId!=sourceOwner&&entry.OwnerCharacterId.HasValue))return false;
         var priorOwner=item.OwnerCharacterId;
-        var wasOwned=character.OwnsItem(item.ItemId);
-        if(tree.Skip(1).Any(child=>character.OwnsItem(child.ItemId)||
-            child.OwnerCharacterId.HasValue&&child.OwnerCharacterId!=priorOwner))return false;
+        var wasOwned=false;
         item.OwnerCharacterId = character.Id;
         if (StoreItemForCurrentCharacter(item))
         {
@@ -307,9 +307,7 @@ public sealed class CharacterService
             character.BodyParts.Any(p=>p.WornItems.Any(w=>ids.Contains(w.ItemId))||
                 p.HeldItemId is { } held&&held!=id&&ids.Contains(held)))return false;
 
-        var contained=character.OwnedItemIds.Select(_itemStorage.GetItem).Where(i=>i is not null)
-            .Any(i=>i!.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(id)==true));
-        if(contained&&!_containers.TryDetachFromCarriedCompartment(character,item))return false;
+        if(!_containers.TryExtractForEquipment(character,item))return false;
         while(character.TryReleaseItem(id)) { }
         foreach(var entry in tree)
         {
@@ -351,9 +349,10 @@ public sealed class CharacterService
     /// </summary>
     public bool AddResourceChunkToCurrentCharacter(ResourceChunkEntity chunk)
     {
-        if (_currentCharacter == null)
+        if (_currentCharacter is not {IsDead:false} character||!chunk.IsActive||character.OwnsItem(chunk.Id)||
+            !double.IsFinite(chunk.Volume)||chunk.Volume<=0||!double.IsFinite(chunk.Purity)||!double.IsFinite(chunk.Yield))
             return false;
-
+        if(!chunk.HasDensityResolver&&_density is not null)chunk.BindDensityResolver(_density);
         // Try merge-on-pickup with existing resource chunks in inventory
         foreach (var existingId in _currentCharacter.OwnedItemIds)
         {
@@ -361,12 +360,14 @@ public sealed class CharacterService
                 && ResourceChunkService.CanMerge(existing, chunk))
             {
                 ResourceChunkService.Merge(existing, chunk);
+                chunk.IsActive=false;chunk.Position=Spatial.SpatialCoordinate.None;
                 return true;
             }
         }
 
         // No merge — add as new inventory entry
-        _currentCharacter.AddResourceChunk(chunk);
+        chunk.Position=Spatial.SpatialCoordinate.None;
+        character.AddResourceChunk(chunk);
         return true;
     }
 
