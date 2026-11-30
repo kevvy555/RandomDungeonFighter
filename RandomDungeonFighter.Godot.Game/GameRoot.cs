@@ -519,7 +519,14 @@ public partial class GameRoot : Node
                 Services.Multiplayer.StartGame(config);
             }
             if (Services.Clock is { } clock) clock.TotalGameSeconds = 0;
-        }, Services.App.Flow.GoToDungeon, Services.App.Flow.BackFromDungeonGeneration).Root;
+        }, Services.App.Flow.GoToDungeon, Services.App.Flow.BackFromDungeonGeneration,
+            Services.Storage is { } storage?()=>storage.LoadPresetsAsync(_lifetime.Token):null,
+            Services.Storage is { } presetStorage?doc=>presetStorage.SavePresetsAsync(doc,_lifetime.Token):null,
+            capture=>
+            {
+                var preview=new DungeonGenerationPreview();
+                return new DungeonPreviewPanel(preview.Root,capture,preview.Show,preview.ShowLayer,preview.Reset);
+            }).Root;
     }
 
     private void QueueNetworkStart(SessionConfig config)
