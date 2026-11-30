@@ -3,6 +3,7 @@ using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Species;
 using RandomDungeonFighter.Godot.GraphicsEngine.World;
 
@@ -15,6 +16,7 @@ public sealed class LimbInspectionPreview
     private readonly PrimitiveCreatureRig _rig;
     private readonly CreatureRigLayout _layout;
     private readonly CreaturePosePlayer _player;
+    private readonly GripAssessmentService _grips=new();
     private readonly Camera3D _camera=new(){Position=new Vector3(0,0,3),Current=true,Fov=42};
     private readonly Node3D _orbit=new();
     private readonly Dictionary<EntityId,(float Rotation,float Pitch,float Roll)> _offsets=new();
@@ -71,7 +73,7 @@ public sealed class LimbInspectionPreview
     {
         _phase=(_phase+Math.Max(0,seconds))%1;
         var walking=Playback=="Walk";var jumping=Playback=="Jump";var swinging=Playback=="Swing";
-        var grip=swinging?new GripAssessmentService().AssessEquipped(_creature,_items):null;
+        var grip=swinging?_grips.AssessEquipped(_creature,_items):null;
         var pose=Playback=="Rest"?new AnimationPose():_player.Step(new CreatureMotionFrame(seconds,
             walking?Speed:0,!jumping,jumping?_phase:null,swinging?_phase:null),grip);
         foreach(var part in Parts)
@@ -85,6 +87,6 @@ public sealed class LimbInspectionPreview
         _rig.ApplySnapshot(snapshot);
         foreach(var part in Parts)
             _rig.SetInspectionMeshVisible(part.Part.ComponentId,!_hidden.Contains(part.Part.ComponentId)&&
-                !(_hideHeadTorso&&part.Part.PartType is Physical.Components.BodyPartType.Head or Physical.Components.BodyPartType.Torso));
+                !(_hideHeadTorso&&part.Part.PartType is BodyPartType.Head or BodyPartType.Torso));
     }
 }
