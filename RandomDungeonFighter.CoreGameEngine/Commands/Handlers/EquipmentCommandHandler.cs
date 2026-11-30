@@ -109,7 +109,8 @@ public sealed class EquipmentCommandHandler
         var category=ResolveCategory(item,component,cmd.MaterialCategory);
         if(category is null)return Fail("Equipment material is unavailable.");
         var caps=_resolveSpecies?.Invoke(character.SpeciesId)?.WearCapabilities;
-        var result=_equipService.Equip(body,cmd.ItemId,component,category,caps);
+        var result=category=="Ring"?_equipService.EquipRing(body,cmd.ItemId,component,caps):
+            _equipService.Equip(body,cmd.ItemId,component,category,caps);
         if(!result.Success)return Fail(result.Reason??"Cannot wear equipment.");
         if(item is not null&&_containers is not null&&!_containers.TryExtractForEquipment(character,item))
         {
@@ -127,6 +128,7 @@ public sealed class EquipmentCommandHandler
 
     private string? ResolveCategory(ItemInstance? item,EntityId component,string? fallback)
     {
+        if(item is not null&&(item.Tags.Contains("ring")||item.Parts[component].DefinitionId.Value.Equals("ring",StringComparison.OrdinalIgnoreCase)))return "Ring";
         if(item is not null&&_definitions is not null)
         {
             if(!_definitions.TryGetMaterial(item.Parts[component].MaterialId,out var material))
@@ -172,7 +174,8 @@ public sealed class EquipmentCommandHandler
             var category=ResolveCategory(item,component,null);
             if(body is null||detached.Contains(bodyId)||category is null)
                 return Rollback("Body part or material is unavailable.");
-            var result=_equipService.Equip(body,item.ItemId,component,category,caps);
+            var result=category=="Ring"?_equipService.EquipRing(body,item.ItemId,component,caps):
+                _equipService.Equip(body,item.ItemId,component,category,caps);
             if(!result.Success)return Rollback(result.Reason??"Cannot wear equipment.");
             added.Add((body,component));
         }
