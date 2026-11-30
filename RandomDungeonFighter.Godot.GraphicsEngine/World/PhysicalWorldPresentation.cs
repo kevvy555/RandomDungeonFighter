@@ -22,6 +22,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly DoorPanelRenderer _doors;
     private readonly CreatureWorldRenderer _creatures;
     private readonly PhysicalDropRenderer _drops;
+    private readonly PhysicalBloodRenderer _blood;
     private readonly GameSession _session;
     private readonly RemotePlayerRenderer _remotePlayers;
     private readonly WorldVolumeQueries _queries;
@@ -58,6 +59,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _remotePlayers = new RemotePlayerRenderer(_remoteRoot);
         _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem,resolvePose);
         _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
+        _blood=new PhysicalBloodRenderer(Root);
         _doors = new DoorPanelRenderer(_environmentRoot,session,palette);
         _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor);
         _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
@@ -131,7 +133,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _entries.Update(player,mapper);
         _doors.Update(player.Position,mapper);
         _creatures.Refresh(player, character, mapper, nearest, frame, _queries);
-        _drops.Refresh(player.BodyId is { } activeBody?_session.GetDigState(activeBody):null,player.Position,mapper);
+        var activeState=player.BodyId is { } activeBody?_session.GetDigState(activeBody):null;
+        _drops.Refresh(activeState,player.Position,mapper);
+        _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor);
         _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<PlayerState>());
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
@@ -159,6 +163,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _creatures.Clear();
         _firstPerson.Clear();
         _drops.Clear();
+        _blood.Clear();
         _remotePlayers.Clear();
         _disposed = true;
     }
