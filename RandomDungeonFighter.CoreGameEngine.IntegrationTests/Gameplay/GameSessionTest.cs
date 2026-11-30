@@ -34,6 +34,27 @@ public sealed class GameSessionTest
     }
 
     [Test]
+    public void PhysicalSpeedShortcutIsBoundedAndSurvivesControllerReattachment()
+    {
+        var session=GameSession.CreateOnCelestialBody(EntityId.New(),
+            new SessionConfig(64,42,6,RoomCount:1,MinRoomCount:0,MaxDungeonLevels:1)
+            {UseConnectedPhysicalStairs=true},1,1);
+        using var network=new MultiplayerManager();
+        var controller=new GameSessionController(session,network);
+        controller.EnablePhysicalMovement(new WorldVolumeQueries(64,session.CreateVolume));
+        for(var i=0;i<30;i++)controller.AdjustWalkSpeed(1);
+        Assert.That(controller.SpeedTilesPerSecond,Is.EqualTo(40));
+        for(var i=0;i<30;i++)controller.AdjustWalkSpeed(-1);
+        Assert.That(controller.SpeedTilesPerSecond,Is.EqualTo(2));
+        controller.AdjustWalkSpeed(1);
+        controller.SaveSnapshot();
+        var reattached=new GameSessionController(session,network);
+        reattached.RestoreSnapshot(session.LastControllerSnapshot!);
+        Assert.That(reattached.SpeedTilesPerSecond,Is.EqualTo(4));
+        Assert.That(reattached.GetPhysicalPlayerView().BodyId,Is.EqualTo(controller.GetPhysicalPlayerView().BodyId));
+    }
+
+    [Test]
     public void LegacyCelestialGenerationRetainsFullPlanarBacking()
     {
         var session=GameSession.CreateOnCelestialBody(EntityId.New(),

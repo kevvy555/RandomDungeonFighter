@@ -17,6 +17,12 @@ public sealed class WorldCameraControls
         FieldOfView=Math.Clamp(FieldOfView-zoom*seconds*45,30,100);
     }
 
+    public void ZoomStep(int direction)
+    {
+        if(direction is not (1 or -1))throw new ArgumentOutOfRangeException(nameof(direction));
+        FieldOfView=Math.Clamp(FieldOfView-direction*5,30,100);
+    }
+
     public void Reset()
     {
         _yaw=0;_pitch=0;FieldOfView=75;

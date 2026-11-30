@@ -271,6 +271,12 @@ public sealed class GameSessionController
         if(!session.IsPhysicalOnly)LoadNeighborMaps();
     }
 
+    public void AdjustWalkSpeed(int direction)
+    {
+        if(direction is not (1 or -1))throw new ArgumentOutOfRangeException(nameof(direction));
+        SpeedTilesPerSecond=Math.Clamp(SpeedTilesPerSecond+direction*2,2,40);
+    }
+
     public void SetCollisionRadius(float radiusTiles)
     {
         World.Player.CollisionRadius = radiusTiles;
@@ -294,6 +300,8 @@ public sealed class GameSessionController
         Session.LastControllerSnapshot = new ControllerSnapshot
         {
             Physical = CapturePhysicalSnapshot(),
+            PhysicalWalkSpeed = _physicalMotion is null?null:SpeedTilesPerSecond,
+            LastPhysicalEntry = _lastPhysicalEntry,
             SurfaceMode = _surfaceMode,
             SurfaceModeChecked = _surfaceModeChecked,
             UndergroundMode = _undergroundMode,
@@ -336,6 +344,8 @@ public sealed class GameSessionController
     public void RestoreSnapshot(ControllerSnapshot snapshot)
     {
         _restoredPhysical = snapshot.Physical;
+        if(snapshot.PhysicalWalkSpeed is { } speed&&float.IsFinite(speed))SpeedTilesPerSecond=Math.Clamp(speed,2,40);
+        _lastPhysicalEntry=snapshot.LastPhysicalEntry;
         _surfaceMode = snapshot.SurfaceMode;
         _surfaceModeChecked = snapshot.SurfaceModeChecked;
         _undergroundMode = snapshot.UndergroundMode;
@@ -1082,6 +1092,19 @@ public sealed class GameSessionController
     /// </summary>
     public bool CycleSurfaceEntry(int direction)
     {
+        if(_physicalMotion is { } motion)
+        {
+            if(direction is not (1 or -1)||motion.Context!=PhysicalMovementContext.Surface||
+               motion.BodyId is not { } id||CurrentDigState is not { } body)return false;
+            var entries=body.SurfaceEntryPositions.Select(e=>e.DungeonIndex).Distinct()
+                .Where(index=>PhysicalDungeonBrowser.ResolveEntrance(body,index,Session.Config.SegmentSizeTiles) is not null)
+                .ToArray();
+            if(entries.Length==0)return false;
+            var current=_lastPhysicalEntry is { } last&&last.BodyId==id
+                ?Array.IndexOf(entries,last.DungeonIndex):-1;
+            var next=current<0?0:(current+direction+entries.Length)%entries.Length;
+            return TryTravelToPhysicalSurfaceEntry(new(id,entries[next]));
+        }
         if (!_surfaceMode) return false;
 
         var sphere = FindSphereShape();
@@ -2662,10 +2685,13 @@ public sealed class GameSessionController
     /// Teleports the player to the surface entry matching the given dungeon index
     /// without entering underground. Used by the dungeon browser panel.
     /// </summary>
+    private PhysicalDungeonId? _lastPhysicalEntry;
+
     public bool TryTravelToPhysicalSurfaceEntry(PhysicalDungeonId target)
     {
         if(!IsPlaying||IsJumping||_characterService?.GetCurrentCharacter()?.IsDead==true||
            _physicalMotion is not { } motion||!motion.TryTravelToSurfaceEntry(target))return false;
+        _lastPhysicalEntry=target;
         EffectiveSpeedTilesPerSecond=0;
         IsRunning=false;
         _multiplayer.UpdateLocalPlayer(motion.Position);

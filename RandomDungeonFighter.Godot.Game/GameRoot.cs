@@ -190,6 +190,7 @@ public partial class GameRoot : Node
                         (DungeonInput.IsPressed(InputAction.MoveZDown)?1:0);
                     var seconds=(float)Math.Clamp(delta,0,.1);
                     var frame = Services.PhysicalFrame ?? throw new InvalidOperationException("Physical frame services are not initialized.");
+                    ApplyGameplayShortcuts(controller);
                     SubmitPhysicalActions(frame,controller);
                     frame.Advance(controller, DungeonInput.ReadMovement(), vertical, seconds);
                     UpdateCameraControls(seconds);
@@ -333,6 +334,8 @@ public partial class GameRoot : Node
             var card = GameControls.Card(center);
             card.AddChild(GameControls.Text("YOU DIED", 36, GameTheme.Red));
             card.AddChild(GameControls.Text("Your journey has ended."));
+            if(Services.Characters.CurrentCharacter?.DeathState?.CauseOfDeath is {Length:>0} cause)
+                card.AddChild(GameControls.Text(cause));
             card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
             return center;
         });
@@ -535,6 +538,21 @@ public partial class GameRoot : Node
 
     public override void _UnhandledInput(InputEvent inputEvent)
     {
+        if(_mountedScreen==GameFlowScreen.GameOver&&inputEvent is InputEventKey{Pressed:true,Echo:false} key&&
+           key.Keycode is Key.Enter or Key.KpEnter or Key.Escape)
+        {
+            Services.App.Flow.GoToMainMenu();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if(_mountedScreen is GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight&&
+           inputEvent is InputEventMouseButton{Pressed:true} wheel&&
+           wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+        {
+            if(!WorldInputBlocked)_physicalPresentation?.CameraControls.ZoomStep(wheel.ButtonIndex==MouseButton.WheelUp?1:-1);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if(_mountedScreen==GameFlowScreen.ArenaFight&&_arena is {Fight.Outcome:null} arena&&
             inputEvent is InputEventMouseButton{Pressed:true} arenaMouse)
         {
@@ -706,7 +724,11 @@ public partial class GameRoot : Node
         var run=_arena??throw new InvalidOperationException("No active arena.");
         var seconds=(float)Math.Clamp(delta,0,.1);
         if(DungeonInput.WasPressed(InputAction.OpenMenu))run.Abandon();
-        if(run.Fight.Outcome is null)SubmitPhysicalActions(run.Frame,run.Controller);
+        if(run.Fight.Outcome is null)
+        {
+            ApplyGameplayShortcuts(run.Controller);
+            SubmitPhysicalActions(run.Frame,run.Controller);
+        }
         run.Advance(DungeonInput.ReadMovement(),seconds);
         UpdateCameraControls(seconds);
         var physical=run.World;physical.Refresh();
@@ -728,6 +750,19 @@ public partial class GameRoot : Node
         _arenaScreen?.Hud.Refresh(run.Player,physical.Player,weapon,controller.SpeedTilesPerSecond,run.Frame.LastAction);
         _arenaScreen?.Refresh(run.Fight.Outcome,controller.CurrentDigState?.Monsters.Count(m=>!m.IsDead)??0,
             run.HitCount,run.LogPath,run.LogError);
+    }
+
+    private void ApplyGameplayShortcuts(GameSessionController controller)
+    {
+        if(!controller.IsPlaying)return;
+        if(DungeonInput.WasPressed(InputAction.SpeedUp))controller.AdjustWalkSpeed(1);
+        if(DungeonInput.WasPressed(InputAction.SpeedDown))controller.AdjustWalkSpeed(-1);
+        // R/G are camera inspection actions while diagnostics are open.
+        if(controller.IsSurfaceMode&&_worldDiagnostics?.Root.Visible!=true)
+        {
+            if(DungeonInput.WasPressed(InputAction.CycleEntryNext))controller.CycleSurfaceEntry(1);
+            else if(DungeonInput.WasPressed(InputAction.CycleEntryPrev))controller.CycleSurfaceEntry(-1);
+        }
     }
 
     private void SubmitPhysicalActions(PhysicalSessionFrame frame,GameSessionController controller)

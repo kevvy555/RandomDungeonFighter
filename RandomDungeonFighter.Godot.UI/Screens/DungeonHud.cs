@@ -14,6 +14,7 @@ public sealed class DungeonHud
     private readonly Label _action = GameControls.Text("Left click: swing | Right click: interact", 14, GameTheme.Muted);
     private readonly Label _identity = GameControls.Text("", 20, GameTheme.Gold);
     private readonly Label _context = GameControls.Text("", 14, GameTheme.Muted);
+    private readonly Label _help = GameControls.Text("W/S move | A/D turn | Q/E strafe",14,GameTheme.Muted);
     private readonly Label _completion=GameControls.Text("",32,GameTheme.Green);
     private readonly Label _objective = GameControls.Text("", 15, GameTheme.Gold);
     private readonly Label _navigation = GameControls.Text("", 14, GameTheme.Muted);
@@ -53,7 +54,7 @@ public sealed class DungeonHud
         var scroll = GameControls.Scroll(stack);
         scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
         panel.AddChild(scroll);
-        foreach (var control in new Control[] { _identity, _context, _health, _healthBar, _stamina,
+        foreach (var control in new Control[] { _identity, _context, _help, _health, _healthBar, _stamina,
                      _staminaBar, _blood, _bloodBar, _lifeforce, _lifeforceBar, _essence, _essenceBar,
                      _carry, _carryBar, _attributes, _objective, _navigation, _action })
         {
@@ -95,7 +96,14 @@ public sealed class DungeonHud
     {
         _action.Text = string.IsNullOrEmpty(action)?"Left click: swing | Right click: interact":action;
         _identity.Text = character?.Name ?? "No character";
-        _context.Text = view.Context.ToString();
+        var p=view.Position;
+        _context.Text=$"{view.Context}\nSegment {p.Segment}\nLocal XYZ: {p.Local.X:F2}, {p.Local.Y:F2}, {p.Local.Z:F2}";
+        _help.Text=view.Context switch
+        {
+            PhysicalMovementContext.Surface=>"W/S move | A/D turn | Q/E strafe\nT/F ascend/descend | R/G next/prev entry\n+ / X speed | Wheel zoom",
+            PhysicalMovementContext.Space=>"W/S thrust | A/D turn | Q/E strafe\nT/F vertical thrust | + / X speed\nWheel zoom",
+            _=>"W/S move | A/D turn | Q/E strafe\nT/F climb | Shift run | Space jump\n+ / X speed | Wheel zoom"
+        };
         Show(_health, _healthBar, "Health", character?.Health, character?.MaxHealth);
         Show(_stamina, _staminaBar, "Stamina", character?.StaminaCurrent, character?.StaminaMax);
         Show(_blood, _bloodBar, "Blood (L)", character?.Blood.CurrentVolume, character?.Blood.TotalVolume);
