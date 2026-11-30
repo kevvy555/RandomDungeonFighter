@@ -73,6 +73,21 @@ public sealed class GripAssessmentServiceTest
     }
 
     [Test]
+    public void CombatMassResolverDoesNotInterpretCatalogueUnitsAsMetres()
+    {
+        var character=new Character{Strength=10};
+        var hand=Hand(0);character.SetBodyParts(new[]{hand});
+        var part=new ItemPartComponent(EntityId.New(),new("blade"),new("iron"),50,50,
+            Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),35,150,1);
+        var weapon=new ItemInstance(new SchemaVersion(1),default,EntityId.New(),part.PartId);
+        weapon.Parts.Add(part.PartId,part);hand.HeldItemId=weapon.ItemId;
+        var service=new GripAssessmentService(resolveWeaponMass:item=>item==weapon?4:1000);
+        var grip=service.AssessEquipped(character,id=>weapon);
+        Assert.That(grip!.Style,Is.EqualTo(GripStyle.OneHandLight));
+        Assert.That(grip.ParticipatingHandIds,Is.EqualTo(new[]{hand.ComponentId}));
+    }
+
+    [Test]
     public void UnarmedGripUsesFreeHandAndMatchesOnlySameComponent()
     {
         var character=new Character();
