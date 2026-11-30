@@ -66,3 +66,6 @@ S23/S27 progressed: normal walking can follow generated stairs in either directi
 
 ## Native objectives and part-library checkpoint
 S49 implemented pending validation: body-local dungeon browser, objective HUD and completion display, actual remaining boss loot, tracked entrance, explicit same-body surface fast travel via Core physical clearance, no floor teleport. S45 progressed. S51 and S54 progressed: real part-library filters/selection/details and reusable interactive native 3D definition/planar anchor preview; assembly handoff and authoring remain open. See ImplementationCheckpoints.md.
+
+## Native part authoring and physical assembly checkpoint
+S54 implementation complete pending validation: actual part CRUD and validated drafts, material constraints, editable dimensions XYZ, anchor placement/selection and fields, reusable interactive 3D preview, existing library/definition services and persistence. S51 library authoring return and selected identity; S55 actual full assembly editor still outstanding, now has 3-axis orientation and XYZ anchor proximity query using existing feasibility. S56 rotation DTO mapping, S58 non-destructive first-run seed and strict library load progressed. See ImplementationCheckpoints.md. Thirteen cases authored; none run.
