@@ -69,7 +69,8 @@ public sealed class ContainerService
 
     public bool TryStoreInCarriedCompartment(CreatureEntity creature, ItemInstance item,bool persist=true)
     {
-        var carried=CarriedCompartments(creature).ToArray();
+        var carried=CarriedCompartments(creature).Where(x=>persist||
+            TryGetIndependentTree(x.Item,out var tree)&&tree.All(e=>e.OwnerCharacterId==creature.Id&&creature.OwnsItem(e.ItemId))).ToArray();
         if (FindCarriedContainerPath(creature,item.ItemId) is not null) return true;
         if (!TryMeasure(item,out var volume,out var weight,out var descendants,9)) return false;
         var target=carried.Where(x=>x.Item.ItemId!=item.ItemId&&!descendants.Contains(x.Item.ItemId)&&
