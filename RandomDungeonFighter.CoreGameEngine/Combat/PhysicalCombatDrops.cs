@@ -13,13 +13,19 @@ public static class PhysicalCombatDrops
     public static void PlaceSeverance(CelestialBodyState body,PhysicalMeleeContact hit,
         SeveranceReport report,int size,double gameSeconds,ItemStorageService items,Func<DefinitionId,double>? density=null)
     {
-        if(report.CreatedPlacedObject is not { } limb || body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
+        if(report.PhysicalConsequencesApplied||report.CreatedPlacedObject is not { } limb||
+            !hit.Position.IsValid||size<=0||body.PlacedObjects.Any(o=>o.ObjectId==limb.ObjectId))return;
         var part=report.SeveredPart;
+        if(!part.IsSevered||!hit.Creature.BodyParts.Contains(part))return;
+        var mass=part.HasDensityResolver||density is null?part.Mass:part.Volume*density(part.MaterialId);
+        if(!double.IsFinite(mass)||mass<0||mass>float.MaxValue)return;
+        limb.Mass=(float)mass;
         limb.PhysicalPosition=hit.Position;
         limb.PhysicalWidth=part.Width;limb.PhysicalHeight=part.Height;limb.PhysicalDepth=part.Depth;
         limb.MaterialId=part.MaterialId;limb.PartType=part.PartType.ToString();
         limb.GameSecondsCreated=gameSeconds;
         body.PlacedObjects.Add(limb);
+        report.PhysicalConsequencesApplied=true;
         // Use the same anatomical parent mapping as physical contact and presentation.
         // Descendants of a severed joint disappear from the rig, so they cannot retain a grip.
         var layout=CreatureRigLayout.Build(hit.Creature.BodyParts);
@@ -38,9 +44,10 @@ public static class PhysicalCombatDrops
         {
             // A second functioning hand may still hold the same item.
             if(hit.Creature.BodyParts.Any(p=>!p.IsSevered&&!detached.Contains(p.ComponentId)&&p.HeldItemId==held))continue;
-            if(hit.Creature.TryTakeHeldBodyPart(held,out var carriedLimb)&&carriedLimb is not null)
+            if(hit.Creature.HeldBodyParts.ContainsKey(held))
             {
-                if(!body.PlacedObjects.Any(o=>o.ObjectId==held.Value))
+                if(!body.PlacedObjects.Any(o=>o.ObjectId==held.Value)&&
+                    hit.Creature.TryTakeHeldBodyPart(held,out var carriedLimb)&&carriedLimb is not null)
                     body.PlacedObjects.Add(carriedLimb.ToPlaced(hit.Position));
                 continue;
             }
