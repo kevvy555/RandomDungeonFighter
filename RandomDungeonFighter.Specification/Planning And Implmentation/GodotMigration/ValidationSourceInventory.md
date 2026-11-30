@@ -1,0 +1,192 @@
+# Godot validation source inventory
+
+Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-file counts are not discovered or executed test counts. Regenerate/check on the final implementation SHA. D10 remains active; no commands below have been executed.
+
+| Project | C# source files | Validation role |
+|---|---:|---|
+| RandomDungeonFighter.API.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
+| RandomDungeonFighter.Automation.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
+| RandomDungeonFighter.Common.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
+| RandomDungeonFighter.CoreGameEngine.IntegrationTests | 114 | Core domain and integration regressions |
+| RandomDungeonFighter.DAL.Tests | 2 | Storage regressions plus UnitTest1 placeholder |
+| RandomDungeonFighter.Godot.Tests | 29 | Managed Godot adapter/regression suite; native scene interaction separately |
+| RandomDungeonFighter.GraphicsEngine.Tests | 17 | Windows Nez baseline/reference suite; separate from Godot solution |
+| RandomDungeonFighter.ServiceLayer.Tests | 1 | Existing Assert.Pass placeholder only; no functional coverage |
+
+## Managed migration suite source paths
+
+### RandomDungeonFighter.CoreGameEngine.IntegrationTests
+
+- Animation/AnimationPrimitiveTests.cs
+- Animation/CreaturePosePlayerTest.cs
+- Animation/GripAssessmentServiceTest.cs
+- Animation/PortableClipFactoryTest.cs
+- Arena/ArenaFightLifecycleTest.cs
+- Arena/ArenaFightOutcomeTest.cs
+- Arena/PhysicalArenaBuilderTest.cs
+- Combat/CombatOutcomeProcessorTest.cs
+- Combat/CombatServiceTest.cs
+- Combat/PhysicalCombatDropsTest.cs
+- Combat/PhysicalEnvironmentImpactTest.cs
+- Combat/PhysicalEquipmentDropsTest.cs
+- Combat/PhysicalMeleeTargetingTest.cs
+- Combat/PhysicalSwingTimelineTest.cs
+- Commands/EquipmentCommandHandlerTest.cs
+- Commands/Handlers/EquipmentCommandHandlerTest.cs
+- Debugging/PhysicalVoxelInspectionTest.cs
+- Doors/PhysicalDoorMotionTest.cs
+- Doors/PhysicalDoorPanelTest.cs
+- DungeonGen/BasicDungeon2PresetTests.cs
+- DungeonGen/BasicGenerationTests.cs
+- DungeonGen/BoundsValidationTests.cs
+- DungeonGen/ConnectedStairGenerationTest.cs
+- DungeonGen/ConnectivityTests.cs
+- DungeonGen/CorridorAndDoorTests.cs
+- DungeonGen/CorridorWidthEdgeCaseTests.cs
+- DungeonGen/DungeonSeedTests.cs
+- DungeonGen/EdgeCaseTests.cs
+- DungeonGen/GenerationTestHelper.cs
+- DungeonGen/JunctionDistributionTests.cs
+- DungeonGen/JunctionTests.cs
+- DungeonGen/MultiLevelStairTests.cs
+- DungeonGen/MultipleDungeonDetailTests.cs
+- DungeonGen/PhysicalEntranceConnectorTest.cs
+- DungeonGen/PlacementConfigTests.cs
+- DungeonGen/RoomConstraintTests.cs
+- DungeonGen/RoomShapeTests.cs
+- DungeonGen/SeedReproducibilityTests.cs
+- DungeonGen/SingleDungeonStairTest2Tests.cs
+- DungeonGen/StairChainTests.cs
+- DungeonGen/StairMarkerValidationTests.cs
+- DungeonGen/StructureIdConsistencyTests.cs
+- DungeonGen/SurfaceEntryTests.cs
+- DungeonGen/VoxelDigStateConsistencyTests.cs
+- DungeonGen/ZLevelConstraintTests.cs
+- Gameplay/CelestialSystemBlueprintTest.cs
+- Gameplay/CharacterCarryStateTest.cs
+- Gameplay/CharacterMovementDirectionTest.cs
+- Gameplay/CharacterSelectionControllerTest.cs
+- Gameplay/DungeonCombatCoordinatorTest.cs
+- Gameplay/DungeonFrameMaintenanceTest.cs
+- Gameplay/DungeonPopulationCoordinatorTest.cs
+- Gameplay/DungeonPresetLibraryTest.cs
+- Gameplay/DungeonPreviewGeometryTest.cs
+- Gameplay/GroundGravityTest.cs
+- Gameplay/Mappers/DungeonMetadataSaveMapperTest.cs
+- Gameplay/Mappers/PhysicalActorSaveRoundTripTest.cs
+- Gameplay/Mappers/PhysicalMovementSaveMapperTest.cs
+- Gameplay/PhysicalDungeonBrowserTest.cs
+- Gameplay/PhysicalExcavationTest.cs
+- Gameplay/PhysicalMiningYieldPlacementTest.cs
+- Gameplay/PhysicalPlayerMotionTest.cs
+- Gameplay/PhysicalRandomTest.cs
+- Gameplay/PhysicalSaveMapperTest.cs
+- Gameplay/PhysicalSessionFrameTest.cs
+- Gameplay/PhysicalStairMotionTest.cs
+- Gameplay/PhysicalWorldInteractionTest.cs
+- Gameplay/SaveGameSerializerTest.cs
+- Gameplay/SpaceFlightPhysicsTest.cs
+- Gameplay/WorkshopFlowTest.cs
+- Items/Containers/ContainerServiceTest.cs
+- Items/Crafting/PhysicalAssemblyDraftTest.cs
+- Items/Crafting/Queries/PhysicalAssemblySnapTest.cs
+- Items/Definitions/PartAuthoringEditorTest.cs
+- Items/Persistence/Mapping/DtoMapping_CharacterTest.cs
+- Items/Persistence/Mapping/DtoMapping_ItemTest.cs
+- Items/Processing/Services/ProcessingWorkspaceTest.cs
+- Monsters/PhysicalCorpseLootTest.cs
+- Monsters/PhysicalMonsterBrainTest.cs
+- Monsters/PhysicalMonsterCoordinatesTest.cs
+- Monsters/PhysicalMonsterLifecycleTest.cs
+- Monsters/PhysicalMonsterNavigationTest.cs
+- Monsters/PhysicalMonsterSimulationTest.cs
+- Monsters/PhysicalPopulationPlacementTest.cs
+- Networking/MultiplayerManagerTest.cs
+- Networking/MultiplayerModelsTest.cs
+- Pathfinding/PhysicalPathfinderDoorTest.cs
+- Pathfinding/PhysicalPathfinderTest.cs
+- Physical/AnatomyPersistenceTest.cs
+- Physical/Equipment/ArmourCoverageBuilderTest.cs
+- Physical/Phase1FoundationTests.cs
+- Physical/Phase3SpeciesTests.cs
+- Physical/Phase5EntityHierarchyTests.cs
+- Physical/Phase6BloodWoundTests.cs
+- Physical/Phase7ResourceChunkTests.cs
+- Physical/Phase9SpawnBodyAndBleedTests.cs
+- Services/CharacterServiceTest.cs
+- Services/MiningSwingOrchestratorTest.cs
+- Services/PlacedPickupServiceTest.cs
+- Sound/PhysicalSoundCueTest.cs
+- Spatial/CelestialSegmentVolumeTest.cs
+- Spatial/ComposedSegmentVolumeTest.cs
+- Spatial/PhysicalActorCollisionTest.cs
+- Spatial/PhysicalCorpseStacksTest.cs
+- Spatial/PhysicalObjectBoxTest.cs
+- Spatial/PhysicalPlayerViewTest.cs
+- Spatial/SpatialCoordinateMathTest.cs
+- Spatial/SpatialVolumeStreamTest.cs
+- Spatial/TerrainMotionSolverTest.cs
+- Spatial/VoxelGeometryStateTest.cs
+- Spatial/VoxelRaycastTest.cs
+- Spatial/VoxelTypeClassifierTest.cs
+- Spatial/WorldVolumeQueriesTest.cs
+- WorldObjects/DeferredContentGeneratorRegistryTest.cs
+
+### RandomDungeonFighter.DAL.Tests
+
+- Storage/DesktopStorageClientTest.cs
+- UnitTest1.cs
+
+### RandomDungeonFighter.Godot.Tests
+
+- Application/ArenaRuntimeTest.cs
+- Application/GameDataCatalogTest.cs
+- Application/GameServicesTest.cs
+- Application/PackagedGameResourcesTest.cs
+- Application/SessionBindingTest.cs
+- Creatures/CreaturePosePlayerTest.cs
+- Creatures/CreatureRigLayoutTest.cs
+- Creatures/FootContactAlignmentTest.cs
+- Creatures/JointPoseMappingTest.cs
+- Gameplay/GameFlowControllerTest.cs
+- Gameplay/MultiplayerLobbyControllerTest.cs
+- Input/GodotInputActionSourceTest.cs
+- Input/GodotPhysicalKeyTranslatorTest.cs
+- Items/ItemPrimitiveGeometryTest.cs
+- Navigation/ScreenRoutesTest.cs
+- Screens/AnatomyViewTest.cs
+- Screens/CharacterConditionViewTest.cs
+- Screens/SettingsDraftTest.cs
+- Spatial/RenderCoordinateMapperTest.cs
+- Spatial/RenderOriginControllerTest.cs
+- Storage/AssemblyTemplateStoreTest.cs
+- Storage/DungeonPresetPersistenceTest.cs
+- World/CelestialBodyVisualTest.cs
+- World/StarFieldTest.cs
+- World/TerrainChangeSubscriptionTest.cs
+- World/VoxelPatchMesherTest.cs
+- World/VoxelPatchTest.cs
+- World/WorldCameraControlsTest.cs
+- World/WorldCameraPoseTest.cs
+
+### RandomDungeonFighter.GraphicsEngine.Tests
+
+- Rendering/Animation/ClipFactories/LegKickClipFactoryTest.cs
+- Rendering/Animation/ClipFactories/NodDungeonClipFactoryTest.cs
+- Rendering/Animation/ClipFactories/WalkClipFactoryTest.cs
+- Rendering/Animation/CreatureAnimationControllerTest.cs
+- Rendering/Animation/JointPoseApplierTest.cs
+- Rendering/Animation/SimpleGroundContactProviderTest.cs
+- Rendering/Animation/Strategies/ArmForeshorteningStrategyTest.cs
+- Rendering/Animation/Strategies/BodyOrientationTest.cs
+- Rendering/Animation/Strategies/LegBodyOffsetTest.cs
+- Rendering/Animation/Strategies/LegChainLayoutProjectionTest.cs
+- Rendering/Animation/Strategies/LegForeshorteningStrategyTest.cs
+- Rendering/CreatureLimbRendererTest.cs
+- Rendering/Layout/CreatureBodyLayoutTest.cs
+- Rendering/LimbInspectorRuntimeStateTest.cs
+- Rendering/Strategies/BoxProjectionRendererTest.cs
+- Rendering/Strategies/DebugLimbDrawStrategyTest.cs
+- Rendering/Strategies/TextureLimbDrawStrategyTest.cs
+
+The API, Automation, Common and ServiceLayer UnitTest1.cs files were read and contain unconditional Assert.Pass; DAL UnitTest1.cs is also a placeholder. DAL DesktopStorageClientTest.cs contains substantive persistence cases. Legacy GraphicsEngine.Tests remain behavioural reference tests, not Godot native UI tests. No test discovery has been run. Do not report placeholder passes as functional coverage.
