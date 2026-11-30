@@ -222,18 +222,23 @@ public sealed class CharacterService
     }
 
     /// <summary>Legacy DD-12 pickup order: container first, then an empty hand.</summary>
-    public bool TryStorePickedUpItem(ItemInstance item,EntityId? sourceOwner=null)
+    public bool TryStorePickedUpItem(ItemInstance item)=>TryStorePickedUpItemCore(item,false,null);
+
+    public bool TryStoreWorldItem(ItemInstance item,EntityId? sourceOwner=null)=>TryStorePickedUpItemCore(item,true,sourceOwner);
+
+    private bool TryStorePickedUpItemCore(ItemInstance item,bool physical,EntityId? sourceOwner)
     {
         ArgumentNullException.ThrowIfNull(item);
         var character = _currentCharacter;
         if (character is null || character.IsDead)
             return false;
 
-        if(!_containers.TryGetIndependentTree(item,out var tree)||
-            !_containers.TryGetItemLoad(item,out _,out _)||
-            tree.Any(entry=>character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId!=sourceOwner&&entry.OwnerCharacterId.HasValue))return false;
+        if(!_containers.TryGetItemTree(item,out var tree))return false;
         var priorOwner=item.OwnerCharacterId;
-        var wasOwned=false;
+        var wasOwned=character.OwnsItem(item.ItemId);
+        if(physical&&(!_containers.TryGetIndependentTree(item,out _)||!_containers.TryGetItemLoad(item,out _,out _)||
+            tree.Any(entry=>character.OwnsItem(entry.ItemId)||entry.OwnerCharacterId.HasValue&&entry.OwnerCharacterId!=sourceOwner)))return false;
+        if(!physical&&tree.Skip(1).Any(child=>character.OwnsItem(child.ItemId)||child.OwnerCharacterId.HasValue&&child.OwnerCharacterId!=priorOwner))return false;
         item.OwnerCharacterId = character.Id;
         if (StoreItemForCurrentCharacter(item))
         {
