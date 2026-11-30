@@ -24,7 +24,11 @@ public sealed class ArenaFightScreen
         card.CustomMinimumSize=new Vector2(420,0);
         card.AddChild(_outcome);card.AddChild(_status);card.AddChild(_log);
         _log.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        card.AddChild(GameControls.ActionButton("Fight again",repeat));
+        card.AddChild(GameControls.ActionButton("Fight again",()=>
+        {
+            try{repeat();}
+            catch(Exception error){_log.Text="Unable to restart: "+error.Message;GD.PushError(error.ToString());}
+        }));
         card.AddChild(GameControls.ActionButton("Back to setup",setup));
         card.AddChild(GameControls.ActionButton("Main menu",menu));
     }
