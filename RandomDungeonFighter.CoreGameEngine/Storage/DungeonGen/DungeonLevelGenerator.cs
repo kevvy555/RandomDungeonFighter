@@ -81,7 +81,7 @@ public sealed class DungeonLevelGenerator
         _doorMaterials = DoorMaterialConfig.CreateDefault();
         _grid = new PlacementGrid(config.MinimumStructureSpacing);
 
-        if (config.EnableCircles)
+        if (config.EnableCircles) _enabledShapes.Add(DungeonRoomShape.Circle);
         if (config.EnableSquares) _enabledShapes.Add(DungeonRoomShape.Square);
         if (config.EnableRectangles) _enabledShapes.Add(DungeonRoomShape.Rectangle);
         if (config.EnablePolygons) _enabledShapes.Add(DungeonRoomShape.Polygon);
@@ -648,7 +648,8 @@ public sealed class DungeonLevelGenerator
 
             var (dx, dy) = RoomShapeGenerator.DirectionOffset(corridor.Direction);
             var (sx, sy) = RoomShapeGenerator.DirectionOffset(side);
-            var halfW = corridor.Width / 2;
+            // Even-width corridors are asymmetric: the positive edge is one tile nearer.
+            var halfW = sx > 0 || sy > 0 ? (corridor.Width - 1) / 2 : corridor.Width / 2;
 
             var doorAbsX = corridor.StartAbsX + (long)(dx * pos) + (long)(sx * (halfW + 1));
             var doorAbsY = corridor.StartAbsY + (long)(dy * pos) + (long)(sy * (halfW + 1));
