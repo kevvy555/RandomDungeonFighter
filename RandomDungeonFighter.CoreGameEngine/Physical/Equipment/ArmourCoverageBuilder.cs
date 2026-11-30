@@ -56,8 +56,6 @@ public sealed class ArmourCoverageBuilder
             return false;
 
         if(partDef.Thickness<=0||rootPart.Durability.Current01<=0)return false;
-        if(armourItem.ArmourCoverage?.Any(c=>c.ItemPartId==rootPart.PartId&&c.BodyPartId==bodyPart.ComponentId)==true)
-            return true;
         var previous=armourItem.ArmourCoverage?.Where(c=>c.ItemPartId==rootPart.PartId).ToArray();
         var condition=previous is {Length:>0}
             ?previous.Min(c=>c.MaxDurability>0?c.Durability/c.MaxDurability:0)
@@ -77,6 +75,8 @@ public sealed class ArmourCoverageBuilder
         };
 
         armourItem.ArmourCoverage ??= new List<ArmourPartCoverage>();
+        // Re-equipping cannot restore durability or retain duplicate stale body mappings.
+        armourItem.ArmourCoverage.RemoveAll(c=>c.ItemPartId==rootPart.PartId);
         armourItem.ArmourCoverage.Add(coverage);
 
         return true;
