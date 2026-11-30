@@ -20,7 +20,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
 
     internal VoxelAddress[]? Find(MonsterInstance m,VoxelAddress goal,bool alert)
     {
-        var terrain=new TerrainMotionSolver(world,(p,r)=>body.Doors.AllDoors.Any(d=>d.IsAlive&&
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalCorpseStacks.BlocksVolume(body,p,r,Size)||body.Doors.AllDoors.Any(d=>d.IsAlive&&
             (!alert||d.IsLocked)&&PhysicalDoorPanel.FromDoor(d,Size).Overlaps(p,r,Size)));
         var path=new PhysicalPathfinder(world,terrain);
         var blocked=PhysicalCorpseStacks.BlockingCells(body,Size).ToHashSet();
