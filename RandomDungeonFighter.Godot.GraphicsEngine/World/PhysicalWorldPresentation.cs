@@ -31,7 +31,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly FirstPersonEquipmentRenderer _firstPerson;
     private readonly AudioListener3D _listener=new();
     private readonly OmniLight3D _dungeonLight;
-    private readonly Godot.Environment _environment;
+    private readonly global::Godot.Environment _environment;
     private readonly DirectionalLight3D _sun;
     private readonly MeshInstance3D _stars;
     private bool _disposed;
@@ -68,11 +68,11 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _firstPerson=new FirstPersonEquipmentRenderer(_camera,palette,species,resolveItem,resolvePose);
         Root.AddChild(_listener);
         _listener.TreeEntered+=()=>_listener.CallDeferred("make_current");
-        _environment = new Godot.Environment
+        _environment = new global::Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundMode = global::Godot.Environment.BGMode.Color,
             BackgroundColor = Colors.Black,
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightSource = global::Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color(.65f,.7f,.8f),
             AmbientLightEnergy = .22f
         };
@@ -101,7 +101,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     }
 
     public void Refresh(PhysicalPlayerView player, RenderCoordinateMapper mapper, CreatureEntity? character = null,
-        CreatureMotionFrame frame = default, IEnumerable<PlayerState>? remotePlayers = null)
+        CreatureMotionFrame frame = default, IEnumerable<RandomDungeonFighter.CoreGameEngine.Networking.PlayerState>? remotePlayers = null)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
         var nearest = (player.BodyId is { } bodyId ? _bodies.Bodies.FirstOrDefault(b => b.Id == bodyId) : null)
@@ -136,7 +136,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         var activeState=player.BodyId is { } activeBody?_session.GetDigState(activeBody):null;
         _drops.Refresh(activeState,player.Position,mapper);
         _blood.Refresh(activeState,player.Position,mapper,_queries,RenderState.Blood,RenderState.ShowFloor);
-        _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<PlayerState>());
+        _remotePlayers.Refresh(player.Position, mapper, remotePlayers ?? Array.Empty<RandomDungeonFighter.CoreGameEngine.Networking.PlayerState>());
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
