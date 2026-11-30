@@ -190,3 +190,6 @@ Static Git tree inventory at b827f196c9ee1f5ba9a3dd050cdb7a37cfe69f8a. Source-fi
 - Rendering/Strategies/TextureLimbDrawStrategyTest.cs
 
 The API, Automation, Common and ServiceLayer UnitTest1.cs files were read and contain unconditional Assert.Pass; DAL UnitTest1.cs is also a placeholder. DAL DesktopStorageClientTest.cs contains substantive persistence cases. Legacy GraphicsEngine.Tests remain behavioural reference tests, not Godot native UI tests. No test discovery has been run. Do not report placeholder passes as functional coverage.
+
+## Inventory delta (2026-11-30)
+Six implementation commits through 6ddf97e add ten authored cases and strengthen generated traversal/topology coverage. New Core integration file Gameplay/SessionConfigTest.cs; existing PhysicalEntranceConnectorTest, PhysicalPlayerMotionTest, PhysicalSaveMapperTest, PhysicalSessionFrameTest, CreaturePosePlayerTest, PhysicalVoxelInspectionTest and Godot World/WorldCameraControlsTest extended. This is source inspection, not discovery or execution. Final inventory reconciliation remains S60.
