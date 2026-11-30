@@ -28,6 +28,8 @@ public sealed class GameSession
     /// </summary>
     public DungeonLayout? Layout { get; init; }
     public EntityId CharacterId { get; }
+    /// <summary>Temporary isolated combat fixture; never a saved dungeon.</summary>
+    public bool IsArena { get; init; }
 
     public SessionConfig Config { get; }
 
