@@ -221,6 +221,14 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
         var attacker=swing.Attacker;
         var monster=attacker as MonsterInstance;
         var origin=monster?.Position??view.Position;
+        if(monster is not null)
+        {
+            if(player.IsDead||view.Context!=PhysicalMovementContext.Underground)return;
+            var cell=VoxelAddress.FromPosition(view.Position,world.SegmentSize);
+            var level=PhysicalDungeonLevel.Resolve(body,cell,world.SegmentSize);
+            if(PhysicalMonsterSimulation.ResolveTier(monster,view.Position,world.SegmentSize,level?.DungeonIndex,level?.Index)==SimulationTier.Dormant||
+                new PhysicalMonsterNavigation(world,body).AllyBlocks(monster,view.Position))return;
+        }
         var weapon=swing.WeaponId is { } id&&attacker.MainHandItemId==id?items.GetItem(id):null;
         if(swing.WeaponId.HasValue&&(weapon is null||weapon.LifecycleState==ItemLifecycleState.Broken))return;
         var roll=weapon is not null?_random.Next():0;
