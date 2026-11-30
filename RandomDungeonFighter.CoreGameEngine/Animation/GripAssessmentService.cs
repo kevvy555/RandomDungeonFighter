@@ -11,7 +11,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Animation;
 /// Computes a <see cref="GripAssessment"/> from a creature's stats, hand body parts,
 /// and held weapon. Encapsulates the bridge between equipment state and the animation system.
 /// </summary>
-public sealed class GripAssessmentService
+public sealed class GripAssessmentService(Func<DefinitionId,double>? density=null)
 {
     private readonly GripCalculator _gripCalculator = new();
 
@@ -150,12 +150,12 @@ public sealed class GripAssessmentService
         return hands;
     }
 
-    private static float ComputeWeaponMass(ItemInstance weapon)
+    private float ComputeWeaponMass(ItemInstance weapon)
     {
         double total = 0.0;
         foreach (var part in weapon.Parts.Values)
         {
-            total += part.Mass;
+            total += part.HasDensityResolver||density is null?part.Mass:part.Volume*density(part.MaterialId);
         }
 
         // Floor at a small positive value so grip calculation never sees zero mass
