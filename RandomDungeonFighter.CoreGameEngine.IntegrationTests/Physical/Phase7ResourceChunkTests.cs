@@ -391,7 +391,7 @@ public class CraftConsumeChunkIntegrationTests
             StationItemId: null,
             OptionalMagicInfusionAmount: 0,
             BuildParameters: new Items.Crafting.PartBuildParameters(
-                new Items.Common.Transform2D(0, 0, 0, 1, 1),
+                new global::RandomDungeonFighter.CoreGameEngine.Items.Common.Transform2D(0, 0, 0, 1, 1),
                 Array.Empty<Items.Crafting.AnchorDefOverride>()));
 
         var result = fabrication.Craft(request, defs, chunkId => chunkId == chunk.Id ? chunk : null);
@@ -458,31 +458,31 @@ public class SaveLoadResourceChunkIntegrationTests
 /// Minimal IDefinitionStore for Phase 7 integration tests — provides iron and gold materials
 /// plus a structural part definition for crafting tests.
 /// </summary>
-file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
+file sealed class Phase7DefinitionStore : global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.IDefinitionStore
 {
     private const double IronDensity = 7800.0;
     private const double GoldDensity = 19300.0;
 
-    public Items.Common.DefinitionVersion DefinitionVersion => new("v1.0-test");
-    public Items.Definitions.HardLimitsDef Limits => Items.Definitions.DefaultHardLimits.Create();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Common.DefinitionVersion DefinitionVersion => new("v1.0-test");
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.HardLimitsDef Limits => global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.DefaultHardLimits.Create();
 
-    public Items.Definitions.MaterialDef GetMaterial(DefinitionId id) =>
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef GetMaterial(DefinitionId id) =>
         TryGetMaterial(id, out var mat) ? mat : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
 
-    public bool TryGetMaterial(DefinitionId id, out Items.Definitions.MaterialDef material)
+    public bool TryGetMaterial(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef material)
     {
         switch (id.Value)
         {
             case "mat_iron":
-                material = new Items.Definitions.MaterialDef(id, "Iron",
-                    BaseProps: new Items.Definitions.MaterialProps(
+                material = new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef(id, "Iron",
+                    BaseProps: new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialProps(
                         Density: IronDensity, StructuralStrength: 200.0, Durability: 100.0,
                         Flexibility: 30.0, MagicalAffinity: 0.0, MagicalConductivity: 0.0,
                         Stability: 80.0, InherentEssence: 0.0));
                 return true;
             case "mat_gold":
-                material = new Items.Definitions.MaterialDef(id, "Gold",
-                    BaseProps: new Items.Definitions.MaterialProps(
+                material = new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef(id, "Gold",
+                    BaseProps: new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialProps(
                         Density: GoldDensity, StructuralStrength: 50.0, Durability: 30.0,
                         Flexibility: 60.0, MagicalAffinity: 0.5, MagicalConductivity: 0.3,
                         Stability: 90.0, InherentEssence: 5.0));
@@ -493,25 +493,25 @@ file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
         }
     }
 
-    public Items.Definitions.PartDef GetPart(DefinitionId id) =>
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.PartDef GetPart(DefinitionId id) =>
         TryGetPart(id, out var part) ? part : throw new System.Collections.Generic.KeyNotFoundException(id.Value);
 
-    public bool TryGetPart(DefinitionId id, out Items.Definitions.PartDef part)
+    public bool TryGetPart(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.PartDef part)
     {
         if (id.Value == "struct_handle")
         {
-            part = new Items.Definitions.PartDef(
+            part = new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.PartDef(
                 Id: id,
                 DisplayName: "Handle",
-                Category: Items.Common.PartCategory.Structural,
+                Category: global::RandomDungeonFighter.CoreGameEngine.Items.Common.PartCategory.Structural,
                 DefaultWidth: 0.03,
                 DefaultHeight: 0.25,
                 DefaultDepth: 0.03,
                 Anchors: new[]
                 {
-                    new Items.Definitions.AnchorDef("top", Items.Common.AnchorKind.Major, AllowsMultipleChildren: false, MaxChildren: 1)
+                    new global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.AnchorDef("top", global::RandomDungeonFighter.CoreGameEngine.Items.Common.AnchorKind.Major, AllowsMultipleChildren: false, MaxChildren: 1)
                 },
-                Effects: Array.Empty<Items.Definitions.EffectBinding>(),
+                Effects: Array.Empty<global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.EffectBinding>(),
                 DefaultSprite: null,
                 AllowedMaterialCategories: null);
             return true;
@@ -520,16 +520,16 @@ file sealed class Phase7DefinitionStore : Items.Definitions.IDefinitionStore
         return false;
     }
 
-    public Items.Definitions.EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
-    public Items.Definitions.SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
-    public Items.Processing.Definitions.ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
-    public bool TryGetEffect(DefinitionId id, out Items.Definitions.EffectDef effect) { effect = default!; return false; }
-    public bool TryGetSkill(DefinitionId id, out Items.Definitions.SkillDef skill) { skill = default!; return false; }
-    public bool TryGetProcessingRecipe(DefinitionId id, out Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
-    public bool TryGetProcessingStation(DefinitionId id, out Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
-    public System.Collections.Generic.IReadOnlyList<Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<Items.Definitions.MaterialDef>();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Definitions.ProcessingRecipeDef>();
-    public Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, Items.Processing.Enums.ProcessType processType) => throw new NotImplementedException();
-    public System.Collections.Generic.IEnumerable<Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<Items.Processing.Enums.ProcessType>();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.EffectDef GetEffect(DefinitionId id) => throw new NotImplementedException();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.SkillDef GetSkill(DefinitionId id) => throw new NotImplementedException();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingRecipeDef GetProcessingRecipe(DefinitionId id) => throw new NotImplementedException();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingStationDef GetProcessingStation(DefinitionId id) => throw new NotImplementedException();
+    public bool TryGetEffect(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.EffectDef effect) { effect = default!; return false; }
+    public bool TryGetSkill(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.SkillDef skill) { skill = default!; return false; }
+    public bool TryGetProcessingRecipe(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingRecipeDef recipe) { recipe = default!; return false; }
+    public bool TryGetProcessingStation(DefinitionId id, out global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingStationDef station) { station = default!; return false; }
+    public System.Collections.Generic.IReadOnlyList<global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef> GetAllMaterials() => Array.Empty<global::RandomDungeonFighter.CoreGameEngine.Items.Definitions.MaterialDef>();
+    public System.Collections.Generic.IEnumerable<global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingRecipeDef> GetRecipesForMaterial(DefinitionId materialId) => Enumerable.Empty<global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingRecipeDef>();
+    public global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Definitions.ProcessingRecipeDef GetRecipeForMaterialAndProcess(DefinitionId materialId, global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums.ProcessType processType) => throw new NotImplementedException();
+    public System.Collections.Generic.IEnumerable<global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums.ProcessType> GetAvailableProcessTypesForMaterial(DefinitionId materialId) => Enumerable.Empty<global::RandomDungeonFighter.CoreGameEngine.Items.Processing.Enums.ProcessType>();
 }
