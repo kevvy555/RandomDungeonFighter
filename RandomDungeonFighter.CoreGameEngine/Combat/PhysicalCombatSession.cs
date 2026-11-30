@@ -320,6 +320,9 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
                 if(wasCorpse)PhysicalCorpseDamage.Apply(hit.Creature,r.DamageAfterArmour);},randomOverride:_random);
         PhysicalEquipmentDrops.ApplyArmourDamage(body,hit,wornBefore,brokenParts,world.SegmentSize,gameSeconds,items,
             id=>definitions.TryGetMaterial(id,out var material)?material.BaseProps.Density:0);
+        if(damageApplied && view.Context == PhysicalMovementContext.Underground)
+            body.BloodMarks.Add(world, hit.Creature is MonsterInstance wounded ? wounded.Position : view.Position,
+                MonsterService.SplatIntensityForDamage(dealt, hit.Creature.MaxHealth), hit.Creature.Blood.BloodColorPacked);
         _soundCues.Add(new(GameSoundId.WeaponHit,hit.Position));
         if(!wasCorpse&&damageApplied)_soundCues.Add(new(monster is null?GameSoundId.MonsterDamage:GameSoundId.PlayerDamage,
             monster is null?hit.Position:null));
