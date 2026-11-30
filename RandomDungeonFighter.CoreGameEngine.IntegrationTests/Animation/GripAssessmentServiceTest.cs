@@ -52,4 +52,37 @@ public sealed class GripAssessmentServiceTest
         left.HeldItemId = EntityId.New();
         Assert.That(service.AssessEquipped(character, id => id == weapon.ItemId ? weapon : null), Is.Null);
     }
+    [Test]
+    public void RestoredHeavyWeaponUsesMaterialDensityAndLossOfSupportInvalidatesGrip()
+    {
+        var character=new Character{Strength=10};
+        var a=Hand(0);var b=Hand(1);
+        character.SetBodyParts(new[]{a,b});
+        var part=new ItemPartComponent(EntityId.New(),new("weapon"),new("iron"),50,50,
+            Transform3D.Identity,new DurabilityState(1),new InstabilityState(0),.3,.1,.1);
+        var weapon=new ItemInstance(new SchemaVersion(1),default,EntityId.New(),part.PartId);
+        weapon.Parts.Add(part.PartId,part);a.HeldItemId=weapon.ItemId;
+        var service=new GripAssessmentService(_=>10000);
+        var before=service.AssessEquipped(character,id=>id==weapon.ItemId?weapon:null);
+        Assert.That(before!.Style,Is.EqualTo(GripStyle.TwoHandHeavy));
+        Assert.That(before.ParticipatingHandIds,Is.EquivalentTo(new[]{a.ComponentId,b.ComponentId}));
+        b.IsSevered=true;
+        var after=service.AssessEquipped(character,id=>weapon);
+        Assert.That(after,Is.Null);
+        Assert.That(GripAssessmentService.Matches(before,after),Is.False);
+    }
+
+    [Test]
+    public void UnarmedGripUsesFreeHandAndMatchesOnlySameComponent()
+    {
+        var character=new Character();
+        var a=Hand(0);var b=Hand(1);
+        character.SetBodyParts(new[]{a,b});
+        a.HeldItemId=EntityId.New();
+        var service=new GripAssessmentService();
+        var before=service.AssessUnarmed(character);
+        Assert.That(before!.ParticipatingHandIds.Single(),Is.EqualTo(b.ComponentId));
+        a.HeldItemId=null;b.IsSevered=true;
+        Assert.That(GripAssessmentService.Matches(before,service.AssessUnarmed(character)),Is.False);
+    }
 }
