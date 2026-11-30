@@ -56,6 +56,16 @@ public sealed class ItemStorageService
         PersistAsync();
     }
 
+    /// <summary>Persist related item mutations in one complete item-store snapshot.</summary>
+    public void StoreItems(IEnumerable<ItemInstance> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var snapshot=items.ToArray();
+        foreach(var item in snapshot)ArgumentNullException.ThrowIfNull(item);
+        foreach(var item in snapshot)_items[item.ItemId]=item;
+        PersistAsync();
+    }
+
     public ItemInstance? GetItem(EntityId itemId)
     {
         return _items.TryGetValue(itemId, out var item) ? item : null;
