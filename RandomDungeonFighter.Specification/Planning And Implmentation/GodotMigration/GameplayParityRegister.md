@@ -98,3 +98,7 @@ S35/S38/S46/S56 progressed: stable typed held-limb payload, actual usable-hand p
 ## Worn equipment and corpse checkpoint
 
 S35/S37/S38/S56 progressed: authoritative worn identities survive severance reporting; descendant armour conversion and intact non-armour drops, actual half-mass scrap, removed component geometry/connections, persisted coverage damage and loaded component ejection. Shared validated item-tree transfer releases held gear on death and remaining gear/contents on corpse destruction. Key-first corpse loot and no-space retry preserved, empty corpses excluded from loot targeting. Six authored regression cases, zero executed. Remaining multi-component armour/attachment/equip-mode/visual parity, nested equip, native inventory controls, malformed-state recovery and save atomicity. See ImplementationCheckpoints.md (fa1ad4f..d158da7).
+
+## Native inventory and equipment completion checkpoint
+
+S46 implementation complete pending validation: actual item, material group/chunk, body-part tabs, legacy summary stats and canonical 3D previews, hold/release, wear/component and multi-part mapping, ring/slot/layer checks, nested extraction, physical drop, confirmed safe delete, stable selection and save error reporting. S37/S38/S56 progressed through actual worn component coverage, nested ownership and full save binding. Ten regression cases authored, zero executed. Remaining interaction/corpse/armour visuals, broader combat and new-save atomicity tracked separately. See ImplementationCheckpoints.md (6ae3935..e651598).
