@@ -131,7 +131,10 @@ public partial class GameRoot : Node
         var focus = GetViewport().GuiGetFocusOwner();
         var textFocus = focus is LineEdit or TextEdit;
         var dungeonUiFocus = focus is not null;
-        DungeonInput.BeginFrame(dungeonUiFocus || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
+        var hovered=GetViewport().GuiGetHoveredControl();
+        var diagnosticHover=_worldDiagnostics is {Root.Visible:true} debug&&hovered is not null&&
+            (hovered==debug.Root||debug.Root.IsAncestorOf(hovered));
+        DungeonInput.BeginFrame(dungeonUiFocus || diagnosticHover || WorldInputBlocked || _mountedScreen is not (GameFlowScreen.Dungeon or GameFlowScreen.ArenaFight));
         AssemblyInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.AssemblyCanvas);
         ProcessingInput.BeginFrame(textFocus || _mountedScreen != GameFlowScreen.Processing);
 
@@ -175,7 +178,10 @@ public partial class GameRoot : Node
                     foreach(var cue in soundFrame.DrainSoundCues())
                         sound.Play(cue,_physicalPresentation.Root,physical.Origin.Mapper,physical.Player.Position);
                 }
-                _worldDiagnostics?.Update(physical.Player,physical.Stream.ResidentCount,_physicalPresentation.CameraControls.FieldOfView);
+                var diagnosticCharacter=Services.Characters.CurrentCharacter;
+                _worldDiagnostics?.Update(physical.Player,physical.Stream,_physicalPresentation.CameraControls.FieldOfView,
+                    diagnosticCharacter is null?null:Services.PhysicalFrame?.GetPose(diagnosticCharacter.Id),
+                    motion?.IsPhysicalGrounded??false,motion?.EffectiveSpeedTilesPerSecond??0,delta);
                 var character = Services.Characters.CurrentCharacter;
                 var weapon = character?.MainHandItemId is { } weaponId ? Services.Items.GetItem(weaponId) : null;
                 _hud?.Refresh(character, physical.Player, weapon, motion?.SpeedTilesPerSecond,Services.PhysicalFrame?.LastAction);
@@ -258,6 +264,7 @@ public partial class GameRoot : Node
         });
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
+        Routes.Register(GameFlowScreen.ControlTesting,_=>ControlTestingScreen.Create(flow.GoToMainMenu));
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
         Routes.Register(GameFlowScreen.PartLibrary,_=>
         {
@@ -592,7 +599,13 @@ public partial class GameRoot : Node
         var colors = Services.Catalog is { } catalog ? new MaterialColorLookup(catalog.Definitions) : null;
         _physicalPresentation = new PhysicalWorldPresentation(controller.Session, physical.Stream, physical.Origin.Mapper, colors, Services.Catalog?.SpeciesDefinitions, Services.Items.GetItem,id=>Services.PhysicalFrame?.GetPose(id));
         ShowWorld(_physicalPresentation.Root);
-        _worldDiagnostics = new WorldDebugOverlay();
+        _worldDiagnostics = new WorldDebugOverlay(()=>
+        {
+            if(_worldDiagnostics is { } debug)debug.Root.Visible=false;
+            _physicalPresentation?.CameraControls.Reset();
+            GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+            ResetInput();
+        });
         GetNode<CanvasLayer>("Interface").AddChild(_worldDiagnostics.Root);
         _physicalPresentation.Refresh(physical.Player, physical.Origin.Mapper, Services.Characters.CurrentCharacter);
     }
