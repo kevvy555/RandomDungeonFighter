@@ -69,4 +69,23 @@ public sealed class PhysicalSwingTimelineTest
         Assert.That(swing.Advance(.2f),Is.True);
         Assert.That(swing.Advance(0),Is.False);
     }
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RestoredTimelineCrossesImpactOnlyIfNotAlreadyConsumed(bool consumed)
+    {
+        var original=new PhysicalSwingTimeline(1,.5f);
+        original.Advance(consumed?.75f:.25f);
+        var restored=PhysicalSwingTimeline.Restore(original.ActionId,original.Duration,
+            original.ImpactFraction,original.Elapsed,original.ImpactConsumed);
+        Assert.That(restored.ActionId,Is.EqualTo(original.ActionId));
+        Assert.That(restored.Advance(.3f),Is.EqualTo(!consumed));
+        Assert.That(restored.Advance(1),Is.False);
+    }
+
+    [Test]
+    public void ImpossibleImpactStateIsRejected()
+    {
+        Assert.Throws<InvalidDataException>(()=>PhysicalSwingTimeline.Restore(Guid.NewGuid(),1,.5f,.75f,false));
+        Assert.Throws<InvalidDataException>(()=>PhysicalSwingTimeline.Restore(Guid.NewGuid(),1,.5f,.25f,true));
+    }
 }
