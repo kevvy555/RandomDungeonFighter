@@ -118,3 +118,7 @@ S37 implementation complete pending validation. Canonical anatomical pipeline, e
 ## Physical item and environment interaction checkpoint
 
 S38 implementation complete pending validation. Existing stable physical selection, pickup/drop/equip/inspect/deferred/door/mining paths retained; strict independent tree ownership, one-snapshot item adoption, key consumption precondition, resource replay protection and loaded detached component transfer now connected. Seven authored regression cases, none executed. Baseline lacks concrete deferred loot generators; no new gameplay introduced. Cross-file save atomicity and cross-body malformed-state recovery remain S56/S59. See ImplementationCheckpoints.md (057cfa5..51e8721).
+
+## Physical save generation completion checkpoint
+
+S56 implementation complete pending validation. Single atomic versioned generation embeds canonical session/world/player/items using existing DTOs; validates identity, ownership, containment and physical coordinates before capture/resume. Live stamina/essence/death timers, item stress/magic, fall/jump, accepted attack and consumed-impact state, combat/reward/AI random streams, active-body AI path/cadence and per-body scrap cleanup now mapped. D17: old saves need not be converted; originals preserved. Settings remain independently atomic. Sixteen new regression cases authored; none executed. See ImplementationCheckpoints.md (8000950..7e910bd).
