@@ -21,9 +21,15 @@ public static class PhysicalEntranceConnector
         // Extend a few cells beyond the analytic surface to ensure the tunnel reaches actual void.
         var outside=VoxelAddress.FromPosition(SpatialCoordinateMath.Translate(surface.Center,size,
             4*nx,4*ny,4*nz),size);
-        var path=FaceConnectedLine(start,outside,size);
-        if(path.Count==0||sphere.ContainsVoxel(outside.Segment,size,outside.X,outside.Y,outside.Z))
+        // The generated surface marker is a real waypoint, not merely a
+        // direction hint. Route through it before extending to the exterior.
+        // A direct line to the extended point can miss a narrow marked mouth.
+        if(!body.IsDug(entrance.X,entrance.Y,entrance.Z)||
+           !sphere.ContainsVoxel(start.Segment,size,start.X,start.Y,start.Z)||
+           sphere.ContainsVoxel(outside.Segment,size,outside.X,outside.Y,outside.Z))
             return false;
+        var path=FaceConnectedLine(start,surface,size)
+            .Concat(FaceConnectedLine(surface,outside,size).Skip(1));
         var rockCells=new List<VoxelAddress>();
         foreach(var cell in path)
         {
@@ -37,7 +43,13 @@ public static class PhysicalEntranceConnector
             var (x,y,z)=cell.ToAbsolute(size);
             // Existing rooms, door metadata and entrance identity are retained.
             // Shafts mark only additional passages (including their vertical transitions).
-            if(!body.IsDug(x,y,z))body.SetShaft(x,y,z);
+            if(cell==start)continue;
+            // A pre-carved surface marker may be ordinary open space with no
+            // connector annotation. Classify that part of the same passage as
+            // climbable while retaining existing room, corridor, door and
+            // junction identities.
+            if(!body.IsDug(x,y,z)||VoxelTypeClassifier.Classify(body,x,y,z)==VoxelTileType.Floor)
+                body.SetShaft(x,y,z);
         }
         return true;
     }
