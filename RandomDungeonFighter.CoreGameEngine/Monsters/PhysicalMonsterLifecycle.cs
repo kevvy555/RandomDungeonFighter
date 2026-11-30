@@ -53,7 +53,7 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
         {
             var corpse=body.DeadMonsters[i];
             if(!corpse.UsesPhysicalPosition || corpse.IsActive) continue;
-            if(!SpillCorpseItems(body,corpse,world.SegmentSize))continue;
+            if(!CanSpillTypedPayloads(body,corpse)||!SpillCorpseItems(body,corpse,world.SegmentSize))continue;
             corpse.CarriedKeyId=null;
             foreach(var chunk in corpse.ResourceChunks.Values)
             {
@@ -138,11 +138,16 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
         death.ActiveTimers.Clear();
     }
 
+    private static bool CanSpillTypedPayloads(CelestialBodyState body,MonsterInstance corpse) =>
+        !corpse.HeldBodyParts.Keys.Any(id=>body.PlacedObjects.Any(o=>o.ObjectId==id.Value))&&
+        !corpse.ResourceChunks.Values.Any(chunk=>body.ResourceChunks.Any(c=>c.Id==chunk.Id&&!ReferenceEquals(c,chunk)));
+
     private bool SpillCorpseItems(CelestialBodyState body,MonsterInstance corpse,int size)
     {
         if(items is null)
         {
             if(corpse.CarriedKeyId is { } key)Drop(body,corpse,key,size);
+            SpillHeldLimbs(body,corpse);
             return true;
         }
         var ids=corpse.OwnedItemIds.Where(id=>!corpse.ResourceChunks.ContainsKey(id)&&!corpse.HeldBodyParts.ContainsKey(id))
@@ -166,10 +171,15 @@ public sealed class PhysicalMonsterLifecycle(IDefinitionStore definitions,ItemSt
         if(ids.Any(id=>!unique.Contains(id)))return false;
         foreach(var id in roots)
             if(!PhysicalEquipmentDrops.DropItemTree(body,corpse,id,corpse.Position,size,items))return false;
-        foreach(var id in corpse.HeldBodyParts.Keys.ToArray())
-            if(!body.PlacedObjects.Any(o=>o.ObjectId==id.Value)&&corpse.TryTakeHeldBodyPart(id,out var limb)&&limb is not null)
-                body.PlacedObjects.Add(limb.ToPlaced(corpse.Position));
+        SpillHeldLimbs(body,corpse);
         return true;
+    }
+
+    private static void SpillHeldLimbs(CelestialBodyState body,MonsterInstance corpse)
+    {
+        foreach(var id in corpse.HeldBodyParts.Keys.ToArray())
+            if(corpse.TryTakeHeldBodyPart(id,out var limb)&&limb is not null)
+                body.PlacedObjects.Add(limb.ToPlaced(corpse.Position));
     }
 
     private static void Drop(CelestialBodyState body,MonsterInstance monster,EntityId item,int size)
