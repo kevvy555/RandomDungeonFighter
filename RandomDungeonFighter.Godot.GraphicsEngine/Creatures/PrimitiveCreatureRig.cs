@@ -24,6 +24,7 @@ public sealed class PrimitiveCreatureRig
     private readonly Func<EntityId, ItemInstance?>? _resolveItem;
     private readonly GripAssessmentService _grips = new();
     private readonly bool _firstPerson;
+    private readonly CorpseBloodVisuals _corpseBlood;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
@@ -31,6 +32,7 @@ public sealed class PrimitiveCreatureRig
         Func<EntityId, ItemInstance?>? resolveItem = null,bool firstPerson=false)
     {
         _firstPerson=firstPerson;
+        _corpseBlood=new CorpseBloodVisuals(Root);
         Creature = creature;
         _resolveItem = resolveItem;
         _palette = palette;
@@ -101,10 +103,11 @@ public sealed class PrimitiveCreatureRig
                     _ => color.Darkened(.35f)
                 };
             else if (part.CurrentWound != WoundSeverity.None)
-                color = color.Lerp(new Color(.65f,.12f,.1f), (int)part.CurrentWound * .15f);
+                color = color.Lerp(CorpseBloodVisuals.BloodColor(Creature.Blood.BloodColorPacked), Math.Clamp((int)part.CurrentWound * .15f,0,1));
             joint.Material.AlbedoColor = color;
         }
         _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)),snapshot.KickSide);
+        if(!_firstPerson)_corpseBlood.Refresh(Creature,_layout.LargestExtent);
     }
 
     // Used only by the isolated limb-inspection preview. Hiding a primitive
