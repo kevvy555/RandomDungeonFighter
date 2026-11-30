@@ -76,4 +76,69 @@ public sealed class PhysicalActorCollisionTest
         Assert.That(monster.Position.Local.X,Is.LessThanOrEqualTo(7.65f));
         Assert.That(collision.IsBlocked(result,.35f),Is.False);
     }
+    [Test]
+    public void MonsterPushUsesEqualSeparationRegardlessOfStrength()
+    {
+        var body=new CelestialBodyState();var a=Monster(2,2,2,100);var b=Monster(2.8f,2,2,1);
+        body.Monsters.AddRange(new[]{a,b});
+        var collision=Create(body);
+        a.Position=collision.MoveMonster(a,new Vector3(.3f,0,0),At(6,6,2),.35f);
+        Assert.That(a.Position.Local.X,Is.EqualTo(2.2f).Within(.001));
+        Assert.That(b.Position.Local.X,Is.EqualTo(2.9f).Within(.001));
+        Assert.That(collision.IsBlocked(a.Position,.35f,a),Is.False);
+    }
+
+    [Test]
+    public void MonsterCannotPushAnotherMonsterIntoPlayer()
+    {
+        var body=new CelestialBodyState();var a=Monster(2,2,2);var b=Monster(2.8f,2,2);
+        body.Monsters.AddRange(new[]{a,b});
+        var collision=Create(body);
+        var player=At(3.5f,2,2);var previous=b.Position;
+        a.Position=collision.MoveMonster(a,Vector3.UnitX,player,.35f);
+        Assert.That(b.Position,Is.EqualTo(previous));
+        Assert.That(collision.IsBlocked(a.Position,.35f,a),Is.False);
+    }
+
+    [Test]
+    public void CoincidentStationaryMonstersSeparateWithoutMovingPlayer()
+    {
+        var body=new CelestialBodyState();var a=Monster(2,2,2);var b=Monster(2,2,2);
+        body.Monsters.AddRange(new[]{a,b});
+        var collision=Create(body);
+        a.Position=collision.RecoverMonster(a,At(6,6,2),.35f,10);
+        Assert.That(collision.IsBlocked(a.Position,.35f,a),Is.False);
+        Assert.That((a.Position.Local.X+b.Position.Local.X)/2,Is.EqualTo(2).Within(.0001));
+    }
+
+    [Test]
+    public void StationaryPlayerOverlapRecoveryUsesLegacyStrengthShare()
+    {
+        var body=new CelestialBodyState();var actor=Monster(2.4f,2,2,10);
+        body.Monsters.Add(actor);
+        var collision=Create(body);
+        var player=At(2,2,2);
+        actor.Position=collision.RecoverMonster(actor,player,.35f,30);
+        Assert.That(actor.Position.Local.X,Is.EqualTo(2.625f).Within(.001));
+        for(var i=0;i<8;i++)actor.Position=collision.RecoverMonster(actor,player,.35f,30);
+        Assert.That(collision.IsBlocked(player,.35f),Is.False);
+    }
+
+    [Test]
+    public void StackOccupiesEntireCanonicalVoxelButNotOtherFloor()
+    {
+        var body=new CelestialBodyState();
+        body.DeadMonsters.Add(Monster(2.05f,2.05f,2.05f));
+        body.DeadMonsters.Add(Monster(2.05f,2.05f,2.05f));
+        var collision=Create(body);
+        Assert.That(collision.IsBlocked(At(2.95f,2.95f,2.5f),.15f),Is.True);
+        Assert.That(collision.IsBlocked(At(2.95f,2.95f,3.5f),.15f),Is.False);
+    }
+
+    [TestCase(float.NaN,.35f)]
+    [TestCase(-1f,.35f)]
+    [TestCase(.9f,.49f)]
+    [TestCase(.2f,.2f)]
+    public void PhysicalRadiusHasSingleFiniteClearancePolicy(float value,float expected)
+        =>Assert.That(PhysicalActorCollision.Radius(value),Is.EqualTo(expected));
 }
