@@ -17,6 +17,7 @@ public sealed class CelestialBodyRenderer
             shader_type spatial;
             uniform vec4 body_color : source_color;
             uniform bool cut_enabled = false;
+            uniform bool debug_enabled = false;
             uniform vec3 cut_center;
             uniform vec3 cut_half;
             varying vec3 local_point;
@@ -24,7 +25,8 @@ public sealed class CelestialBodyRenderer
             void fragment() {
                 vec3 d = abs(local_point - cut_center);
                 if (cut_enabled && all(lessThanEqual(d, cut_half))) { discard; }
-                ALBEDO = body_color.rgb;
+                ALBEDO = debug_enabled ? vec3(0.0) : body_color.rgb;
+                EMISSION = debug_enabled ? body_color.rgb : vec3(0.0);
                 ROUGHNESS = 1.0;
             }
             """ };
@@ -54,6 +56,11 @@ public sealed class CelestialBodyRenderer
     }
 
     public IEnumerable<CelestialBodyVisual> Bodies => _nodes.Values.Select(x => x.Data);
+
+    public void SetDebug(bool debug)
+    {
+        foreach(var body in _nodes.Values)body.Material.SetShaderParameter("debug_enabled",debug);
+    }
 
     public void UpdateOrigin(RenderCoordinateMapper mapper)
     {

@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -18,6 +19,7 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
     private readonly Dictionary<EntityId, PrimitiveCreatureRig> _rigs = new();
     private readonly Dictionary<EntityId, SpatialCoordinate> _previousPositions = new();
     private const float DrawDistance = 24;
+    public PhysicalRenderState RenderState {get;set;}=new();
 
     public void Refresh(PhysicalPlayerView player, CreatureEntity? character, RenderCoordinateMapper mapper,
         CelestialBodyVisual? body, CreatureMotionFrame frame, WorldVolumeQueries queries)
@@ -82,6 +84,7 @@ public sealed class CreatureWorldRenderer(Node3D parent, GameSession session, Te
             parent.AddChild(rig.Root);
         }
         var radius = creature.CollisionRadius > 0 ? Math.Clamp(creature.CollisionRadius, .01f, .49f) : .35f;
+        rig.SetRenderModes(creature.IsDead?RenderState.Corpses:RenderState.Creatures,RenderState.Blood);
         rig.Place(point, up, forward, radius * 2 * unitsPerTile);
         if(resolvePose?.Invoke(creature.Id) is { } snapshot && snapshot.IsDead==creature.IsDead)
             rig.ApplySnapshot(snapshot);

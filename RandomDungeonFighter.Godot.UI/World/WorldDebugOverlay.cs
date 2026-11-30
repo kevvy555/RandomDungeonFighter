@@ -86,6 +86,15 @@ public sealed class WorldDebugOverlay
         }));
     }
 
+    public void SetCoordinateInspection(bool visible)
+    {
+        // Native read-only slice includes the canonical XYZ status. Unlike the
+        // old projected map, this never changes the player's physical level.
+        _showSlice.ButtonPressed=visible;
+        if(visible){Root.Visible=true;_tabs.CurrentTab=0;}
+        _elapsed=1;
+    }
+
     private void Adjust(int step)
     {
         _offset=Math.Clamp(_offset+step,-32,32);_layer.Text=$"Z {_offset:+0;-0;0}";_elapsed=1;

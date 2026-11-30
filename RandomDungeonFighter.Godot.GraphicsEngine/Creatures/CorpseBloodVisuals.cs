@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Input;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 
@@ -13,6 +14,15 @@ internal sealed class CorpseBloodVisuals(Node3D parent)
     private uint _color;
     private Guid _id;
     private float _extent;
+    private bool _debug;
+    public void SetDebug(bool debug)
+    {
+        if(_debug==debug)return;
+        _debug=debug;
+        foreach(var blob in _blobs)
+            if(blob.MaterialOverride is StandardMaterial3D material)
+                material.ShadingMode=debug?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
+    }
 
     internal static Color BloodColor(uint rgba)=>new(
         ((rgba>>24)&255)/255f,((rgba>>16)&255)/255f,((rgba>>8)&255)/255f);
@@ -43,7 +53,8 @@ internal sealed class CorpseBloodVisuals(Node3D parent)
                 Position=new Vector3(((float)random.NextDouble()-.5f)*extent*1.2f,
                     -extent/2+extent*.012f,((float)random.NextDouble()-.5f)*extent*1.2f),
                 Scale=new Vector3(width,extent*.008f,depth),
-                MaterialOverride=new StandardMaterial3D{AlbedoColor=tint.Darkened((float)random.NextDouble()*.55f)}
+                MaterialOverride=new StandardMaterial3D{AlbedoColor=tint.Darkened((float)random.NextDouble()*.55f),
+                    ShadingMode=_debug?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel}
             };
             parent.AddChild(blob);_blobs.Add(blob);
         }

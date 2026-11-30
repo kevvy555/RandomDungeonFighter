@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Input;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -25,6 +26,8 @@ public sealed class PrimitiveCreatureRig
     private readonly GripAssessmentService _grips = new();
     private readonly bool _firstPerson;
     private readonly CorpseBloodVisuals _corpseBlood;
+    private readonly Node3D _bloodRoot=new();
+    private ComponentRenderMode _bodyMode=ComponentRenderMode.FullGraphics,_bloodMode=ComponentRenderMode.FullGraphics;
     public Node3D Root { get; } = new();
     public CreatureEntity Creature { get; }
 
@@ -32,7 +35,8 @@ public sealed class PrimitiveCreatureRig
         Func<EntityId, ItemInstance?>? resolveItem = null,bool firstPerson=false)
     {
         _firstPerson=firstPerson;
-        _corpseBlood=new CorpseBloodVisuals(Root);
+        Root.AddChild(_bloodRoot);
+        _corpseBlood=new CorpseBloodVisuals(_bloodRoot);
         Creature = creature;
         _resolveItem = resolveItem;
         _palette = palette;
@@ -43,6 +47,14 @@ public sealed class PrimitiveCreatureRig
         Root.AddChild(_center);
         _center.Position = -Convert(_layout.BoundsCenter);
         foreach (var part in _layout.Parts) BuildJoint(part);
+    }
+
+    public void SetRenderModes(ComponentRenderMode body,ComponentRenderMode blood)
+    {
+        _bodyMode=body;_bloodMode=blood;
+        _center.Visible=body!=ComponentRenderMode.Invisible;
+        _bloodRoot.Visible=blood!=ComponentRenderMode.Invisible;
+        _corpseBlood.SetDebug(blood==ComponentRenderMode.Debug);
     }
 
     public bool MatchesAnatomy() =>
@@ -103,9 +115,11 @@ public sealed class PrimitiveCreatureRig
                     DecayStage.Rotten => color.Lerp(new Color(.32f,.38f,.16f), .65f),
                     _ => color.Darkened(.35f)
                 };
-            else if (part.CurrentWound != WoundSeverity.None)
+            else if (_bloodMode!=ComponentRenderMode.Invisible&&part.CurrentWound != WoundSeverity.None)
                 color = color.Lerp(CorpseBloodVisuals.BloodColor(Creature.Blood.BloodColorPacked), Math.Clamp((int)part.CurrentWound * .15f,0,1));
-            joint.Material.AlbedoColor = color;
+            joint.Material.AlbedoColor = _bodyMode==ComponentRenderMode.Debug?color.Lerp(new Color(.95f,.4f,.75f),.65f):color;
+            joint.Material.ShadingMode=_bodyMode==ComponentRenderMode.Debug
+                ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
         }
         _equipment?.Refresh(_joints.Values.Select(j => (j.Layout, j.Node)),snapshot.KickSide);
         if(!_firstPerson)_corpseBlood.Refresh(Creature,_layout.LargestExtent);

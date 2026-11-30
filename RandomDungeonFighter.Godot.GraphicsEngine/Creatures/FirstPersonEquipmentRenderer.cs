@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Input;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
@@ -14,6 +15,7 @@ public sealed class FirstPersonEquipmentRenderer(Camera3D camera,TerrainMaterial
     Func<EntityId,PhysicalRigSnapshot?>? resolvePose)
 {
     private PrimitiveCreatureRig? _rig;
+    public PhysicalRenderState RenderState {get;set;}=new();
 
     public void Refresh(CreatureEntity? creature,bool underground,float unitsPerTile)
     {
@@ -30,6 +32,7 @@ public sealed class FirstPersonEquipmentRenderer(Camera3D camera,TerrainMaterial
         }
         // Framing is presentation-only. All actual part dimensions and attachments
         // retain their proportions; no proxy body enters the physical world.
+        _rig.SetRenderModes(RenderState.Creatures,RenderState.Blood);
         _rig.Place(new Vector3(0,-.08f,-.38f)*unitsPerTile,Vector3.Up,Vector3.Forward,.72f*unitsPerTile);
         var snapshot=resolvePose?.Invoke(creature.Id);
         if(snapshot is not null&&!snapshot.IsDead)_rig.ApplySnapshot(snapshot);

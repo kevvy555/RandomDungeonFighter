@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Input;
 using RandomDungeonFighter.CoreGameEngine.Animation;
 using Godot;
 using RandomDungeonFighter.CoreGameEngine.Networking;
@@ -36,6 +37,9 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private const int PatchRadius = 2;
 
     public WorldCameraControls CameraControls { get; } = new();
+    public PhysicalRenderState RenderState {get;}=new();
+    private readonly Node3D _environmentRoot=new(){Name="EnvironmentGeometry"};
+    private readonly Node3D _remoteRoot=new(){Name="RemoteCreatures"};
 
     public Node3D Root { get; } = new() { Name = "PhysicalWorld" };
 
@@ -45,15 +49,16 @@ public sealed class PhysicalWorldPresentation : IDisposable
     {
         _session=session;
         var spatial = session.Spatial ?? throw new InvalidOperationException("Session has no spatial grid.");
-        _bodies = new CelestialBodyRenderer(Root,spatial,mapper);
+        Root.AddChild(_environmentRoot);Root.AddChild(_remoteRoot);
+        _bodies = new CelestialBodyRenderer(_environmentRoot,spatial,mapper);
         var palette = new TerrainMaterialPalette(colors);
         _queries = stream.Queries;
-        _remotePlayers = new RemotePlayerRenderer(Root);
+        _remotePlayers = new RemotePlayerRenderer(_remoteRoot);
         _creatures = new CreatureWorldRenderer(Root, session, palette, species, resolveItem,resolvePose);
         _drops=new PhysicalDropRenderer(Root,palette,resolveItem);
-        _doors = new DoorPanelRenderer(Root,session,palette);
-        _terrain = new VoxelPatchRenderer(Root,stream.GetVolume,palette.GetColor);
-        _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
+        _doors = new DoorPanelRenderer(_environmentRoot,session,palette);
+        _terrain = new VoxelPatchRenderer(_environmentRoot,stream.GetVolume,palette.GetColor);
+        _entries = new SurfaceEntryRenderer(_environmentRoot,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);
         _firstPerson=new FirstPersonEquipmentRenderer(_camera,palette,species,resolveItem,resolvePose);
@@ -97,6 +102,12 @@ public sealed class PhysicalWorldPresentation : IDisposable
         ObjectDisposedException.ThrowIf(_disposed,this);
         var nearest = (player.BodyId is { } bodyId ? _bodies.Bodies.FirstOrDefault(b => b.Id == bodyId) : null)
             ?? _bodies.Bodies.OrderBy(b=>Math.Abs(b.SurfaceDistance(player.Position,mapper.SegmentSize))).FirstOrDefault();
+        _environmentRoot.Visible=RenderState.Environment!=ComponentRenderMode.Invisible;
+        _remoteRoot.Visible=RenderState.Creatures!=ComponentRenderMode.Invisible;
+        _bodies.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
+        _terrain.SetDebug(RenderState.Environment==ComponentRenderMode.Debug);
+        _creatures.RenderState=RenderState;
+        _firstPerson.RenderState=RenderState;
         _bodies.UpdateOrigin(mapper);
         var local = _bodies.Bodies.Any(b=>b.SurfaceDistance(player.Position,mapper.SegmentSize)<16);
         if (local)

@@ -783,6 +783,11 @@ public partial class GameRoot : Node
             _worldDiagnostics.Root.Visible = !_worldDiagnostics.Root.Visible;
             if (!_worldDiagnostics.Root.Visible) _physicalPresentation.CameraControls.Reset();
         }
+        foreach(var action in new[]{InputAction.MasterDebugToggle,InputAction.CycleEnvironment,
+            InputAction.CycleCreatures,InputAction.CycleBlood,InputAction.CycleCorpses,InputAction.ToggleTileCoords})
+            if(DungeonInput.WasPressed(action)&&_physicalPresentation.RenderState.Apply(action)&&
+               action==InputAction.ToggleTileCoords)
+                _worldDiagnostics.SetCoordinateInspection(_physicalPresentation.RenderState.ShowTileCoordinates);
         if (!_worldDiagnostics.Root.Visible) return;
         if(_worldDiagnostics.LimbPreviewActive)
         {

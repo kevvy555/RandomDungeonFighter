@@ -27,6 +27,8 @@ public sealed class VoxelPatchRenderer
     }
 
     public int BuiltCount => _built.Count;
+    public void SetDebug(bool debug)=>_material.ShadingMode=debug
+        ?BaseMaterial3D.ShadingModeEnum.Unshaded:BaseMaterial3D.ShadingModeEnum.PerPixel;
 
     public void Update(SpatialCoordinate focus, RenderCoordinateMapper mapper, int radius = 2, int buildsPerFrame = 4)
     {
