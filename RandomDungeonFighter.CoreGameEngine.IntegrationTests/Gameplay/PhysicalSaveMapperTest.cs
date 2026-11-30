@@ -103,6 +103,9 @@ public sealed class PhysicalSaveMapperTest
         }
         var restored=PhysicalSaveMapper.Restore(JsonSerializer.Deserialize<PhysicalSaveDocument>(JsonSerializer.Serialize(doc))!);
         var state=restored.Session.LastControllerSnapshot!.Physical!;
+        Assert.That(restored.Session.IsPhysicalOnly,Is.True);
+        Assert.That(restored.Session.Spatial!.TrackedSegmentCount,Is.Zero);
+        Assert.That(restored.Session.Map.Width,Is.EqualTo(1));
         Assert.That(state.Context,Is.EqualTo(context));
         Assert.That(state.Position.Segment.SegX,Is.EqualTo(doc.Session.PlayerPosition.SegX));
         Assert.That(state.Position.Segment.SegY,Is.EqualTo(doc.Session.PlayerPosition.SegY));

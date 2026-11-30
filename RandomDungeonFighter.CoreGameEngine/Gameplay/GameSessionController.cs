@@ -268,7 +268,7 @@ public sealed class GameSessionController
         _injuryDefService = injuryDefService;
         World = session.World;
         Spatial = session.Spatial;
-        LoadNeighborMaps();
+        if(!session.IsPhysicalOnly)LoadNeighborMaps();
     }
 
     public void SetCollisionRadius(float radiusTiles)
@@ -386,7 +386,7 @@ public sealed class GameSessionController
     /// <summary>Initializes the existing surface spawn without advancing simulation time.</summary>
     public void EnsureMovementContext()
     {
-        if (_physicalMotion is not null || _restoredPhysical is not null || _surfaceModeChecked || Spatial is null)
+        if (Session.IsPhysicalOnly || _physicalMotion is not null || _restoredPhysical is not null || _surfaceModeChecked || Spatial is null)
             return;
         _surfaceModeChecked = true;
         if (!_spaceMode && !_undergroundMode && !_surfaceMode && FindSphereShape() is not null)
@@ -531,6 +531,7 @@ public sealed class GameSessionController
             UpdatePhysical(input,0,deltaSeconds);
             return;
         }
+        if(Session.IsPhysicalOnly)throw new InvalidOperationException("Enable physical movement before advancing this session.");
 
         if (!IsPlaying)
             return;
@@ -1375,7 +1376,7 @@ public sealed class GameSessionController
     public PhysicalPlayerView GetPhysicalPlayerView()
     {
         if (_physicalMotion is { } motion) return motion.View(FacingAngle);
-        if (_restoredPhysical is { } saved) return new(saved.Position,saved.Context,saved.FacingAngle,(saved.VelocityX,saved.VelocityY,saved.VelocityZ));
+        if (_restoredPhysical is { } saved) return new(saved.Position,saved.Context,saved.FacingAngle,(saved.VelocityX,saved.VelocityY,saved.VelocityZ),saved.BodyId);
         var size = Session.Config.SegmentSizeTiles;
         var context = _spaceMode ? PhysicalMovementContext.Space :
             _surfaceMode ? PhysicalMovementContext.Surface :

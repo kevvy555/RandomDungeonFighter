@@ -193,48 +193,9 @@ public static class SaveGameSerializer
         var physical = PhysicalMovementSaveMapper.Restore(doc.PhysicalMovement, savedPosition,
             config.SegmentSizeTiles, id => digStates.ContainsKey(id) && spatial.FindAllSphereRegions().Any(b => b.Region.Id == id));
 
-        // Activate the player's segment
-        var playerSegment = new SegmentAddress(doc.PlayerPosition.SegX, doc.PlayerPosition.SegY, doc.PlayerPosition.SegZ);
-        spatial.ActivateSegment(playerSegment);
-        var segment = spatial.GetOrCreateSegment(playerSegment);
-        if (segment.Content is not SegmentContent && physical?.Context == PhysicalMovementContext.Space)
-        {
-            // A continuous flight may leave every registered region. Retain the
-            // canonical saved position; use a known body solely for legacy backing fields.
-            var body = spatial.FindAllSphereRegions().FirstOrDefault();
-            if (body.Sphere is null)
-                throw new InvalidOperationException("No celestial body for session backing content.");
-            var anchor = SpatialCoordinateMath.FromSegmentUnits(body.Sphere.CenterX,
-                body.Sphere.CenterY, body.Sphere.CenterZ, config.SegmentSizeTiles).Segment;
-            spatial.ActivateSegment(anchor);
-            segment = spatial.GetOrCreateSegment(anchor);
-        }
-        spatial.PreloadNeighbours(segment.Address);
-        var content = segment.Content as SegmentContent
-            ?? throw new InvalidOperationException("Saved session has no backing segment content.");
-
-        // Restore player position
-        content.World.Player.Position = savedPosition;
-
-        var session = new GameSession(
-            characterId,
-            config,
-            content.Map,
-            content.TileMap,
-            content.TileLayer,
-            content.World,
-            content.LevelMaps,
-            content.LevelTileMaps,
-            content.GeneratedLayers,
-            content.TotalLayers,
-            content.ExposedLayerDepth,
-            content.BaseSeed,
-            content.LayerTileVariants,
-            content.LayerHasMap)
-        {
-            Spatial = spatial,
-            SegmentContent = content
-        };
+        var session=physical is not null
+            ?GameSession.CreatePhysicalCarrier(characterId,config,spatial,savedPosition)
+            :RestoreLegacyCarrier(characterId,config,spatial,savedPosition);
 
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
@@ -243,6 +204,23 @@ public static class SaveGameSerializer
 
         session.SavedPhysicalRuntime=doc.Runtime;
         return session;
+    }
+
+    private static GameSession RestoreLegacyCarrier(EntityId characterId,SessionConfig config,
+        SpatialManager spatial,SpatialCoordinate position)
+    {
+        spatial.ActivateSegment(position.Segment);
+        var segment=spatial.GetOrCreateSegment(position.Segment);
+        spatial.PreloadNeighbours(segment.Address);
+        var content=segment.Content as SegmentContent
+            ??throw new InvalidOperationException("Saved session has no backing segment content.");
+        content.World.Player.Position=position;
+        return new GameSession(characterId,config,content.Map,content.TileMap,content.TileLayer,
+            content.World,content.LevelMaps,content.LevelTileMaps,content.GeneratedLayers,content.TotalLayers,
+            content.ExposedLayerDepth,content.BaseSeed,content.LayerTileVariants,content.LayerHasMap)
+        {
+            Spatial=spatial,SegmentContent=content
+        };
     }
 
     // ───────────────────────── Region serialization ─────────────────────────

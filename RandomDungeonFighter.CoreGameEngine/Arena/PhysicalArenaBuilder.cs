@@ -3,8 +3,6 @@ using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Monsters;
 using RandomDungeonFighter.CoreGameEngine.Providers;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
-using RandomDungeonFighter.CoreGameEngine.World;
-using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Arena;
 
@@ -32,23 +30,12 @@ public static class PhysicalArenaBuilder
             body.SetRoom(x,y,z);
         var center=side/2;
         var position=new SpatialCoordinate(0,0,0,center+.5f,center+.5f,.5f);
-        // The controller still requires a compatibility SegmentWorld, but no
-        // planar arena map, collision or simulation is generated or consulted.
-        var map=new DensityMap(1,1);
-        var tiles=new TileMap(1,1);
-        var player=new PlaceholderEntity(playerId,position);
-        var world=new SegmentWorld(map,player);
-        var session=new GameSession(playerId,new SessionConfig(size,config.Seed,5f,RoomCount:1,
-            MinLevelCount:1,MaxLevelCount:1),map,tiles,new TileLayer(),world,
-            [map],[tiles],[true],1,[[0]],config.Seed,[0],[true])
+        var session=GameSession.CreatePhysicalCarrier(playerId,new SessionConfig(size,config.Seed,5f,
+            RoomCount:1,MinLevelCount:1,MaxLevelCount:1),spatial,position,isArena:true);
+        session.LastControllerSnapshot=new ControllerSnapshot
         {
-            Spatial=spatial,
-            IsArena=true,
-            LastControllerSnapshot=new ControllerSnapshot
-            {
-                Physical=new(position,PhysicalMovementContext.Underground,region.Id,0,0,0,0,0),
-                UndergroundMode=true,SurfaceModeChecked=true
-            }
+            Physical=new(position,PhysicalMovementContext.Underground,region.Id,0,0,0,0,0),
+            UndergroundMode=true,SurfaceModeChecked=true
         };
         session.SphereDigStates.Add(region.Id,body);
         PlaceOpponents(config,opponents,body,center,size);

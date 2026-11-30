@@ -30,6 +30,8 @@ public sealed class GameSession
     public EntityId CharacterId { get; }
     /// <summary>Temporary isolated combat fixture; never a saved dungeon.</summary>
     public bool IsArena { get; init; }
+    /// <summary>Only a canonical player carrier exists; no planar gameplay maps are generated.</summary>
+    public bool IsPhysicalOnly { get; private init; }
 
     public SessionConfig Config { get; }
 
@@ -168,6 +170,27 @@ public sealed class GameSession
         _variantRandom = new Random(baseSeed);
         _layerTileVariants = layerTileVariants;
         _layerHasMap = layerHasMap;
+    }
+
+    // Keep the controller's shared player entity without allocating a segment-sized
+    // density field, distance field or legacy provider content. This sentinel is
+    // intentionally solid; it is not an alternate representation of the world.
+    internal static GameSession CreatePhysicalCarrier(EntityId characterId,SessionConfig config,
+        SpatialManager spatial,SpatialCoordinate position,bool isArena=false)
+    {
+        if(spatial.SegmentSizeTiles!=config.SegmentSizeTiles||
+           !position.IsValid||SpatialCoordinateMath.Normalize(position,config.SegmentSizeTiles)!=position)
+            throw new ArgumentException("Invalid physical session grid or position.");
+        var map=new DensityMap(1,1);
+        map.At(0,0)=1;
+        var tiles=new TileMap(1,1);
+        tiles.Tiles[0][0]=TileType.Wall;
+        var world=new SegmentWorld(map,new PlaceholderEntity(characterId,position));
+        return new GameSession(characterId,config,map,tiles,new TileLayer(),world,
+            [map],[tiles],[true],1,[[0]],config.Seed,[0],[false])
+        {
+            Spatial=spatial,IsPhysicalOnly=true,IsArena=isArena
+        };
     }
 
     /// <summary>
@@ -470,6 +493,7 @@ public sealed class GameSession
     public void SwapActiveSegment(SegmentContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        if(IsPhysicalOnly)throw new InvalidOperationException("Physical sessions cannot swap planar content.");
 
         SegmentContent = content;
         Map = content.Map;
@@ -595,7 +619,7 @@ public sealed class GameSession
 
         // Spawn at the origin — fully inside the sphere, uniform walkable rock surface
         var spawnAddress = SegmentAddress.Origin;
-        spatial.ActivateSegment(spawnAddress);
+        if(!config.UseConnectedPhysicalStairs)spatial.ActivateSegment(spawnAddress);
 
         // Generate dungeons inside each celestial body sphere and collect the dig states
         var digStates = new Dictionary<Guid, CelestialBodyState>();
@@ -626,36 +650,11 @@ public sealed class GameSession
             }
         }
 
-        // Preload neighbour segments so edge collision can sample across boundaries
-        spatial.PreloadNeighbours(spawnAddress);
-
-        var segment = spatial.GetOrCreateSegment(spawnAddress);
-        var content = (SegmentContent)segment.Content!;
-
-        var size = config.SegmentSizeTiles;
-        content.World.Player.Position = new SpatialCoordinate(
-            spawnAddress,
-            new LocalPosition(size / 2 + 0.5f, size / 2 + 0.5f, 0f));
-
-        var session = new GameSession(
-            characterId,
-            config,
-            content.Map,
-            content.TileMap,
-            content.TileLayer,
-            content.World,
-            content.LevelMaps,
-            content.LevelTileMaps,
-            content.GeneratedLayers,
-            content.TotalLayers,
-            content.ExposedLayerDepth,
-            content.BaseSeed,
-            content.LayerTileVariants,
-            content.LayerHasMap)
-        {
-            Spatial = spatial,
-            SegmentContent = content
-        };
+        var size=config.SegmentSizeTiles;
+        var position=new SpatialCoordinate(spawnAddress,new LocalPosition(size/2+.5f,size/2+.5f,0));
+        var session=config.UseConnectedPhysicalStairs
+            ?CreatePhysicalCarrier(characterId,config,spatial,position)
+            :CreateLegacyCelestialCarrier(characterId,config,spatial,position);
 
         foreach (var (id, state) in digStates)
             session.SphereDigStates[id] = state;
@@ -664,6 +663,20 @@ public sealed class GameSession
             session.DungeonScenarios[index] = scenario;
 
         return session;
+    }
+
+    private static GameSession CreateLegacyCelestialCarrier(EntityId characterId,SessionConfig config,
+        SpatialManager spatial,SpatialCoordinate position)
+    {
+        spatial.PreloadNeighbours(position.Segment);
+        var content=(SegmentContent)spatial.GetOrCreateSegment(position.Segment).Content!;
+        content.World.Player.Position=position;
+        return new GameSession(characterId,config,content.Map,content.TileMap,content.TileLayer,
+            content.World,content.LevelMaps,content.LevelTileMaps,content.GeneratedLayers,
+            content.TotalLayers,content.ExposedLayerDepth,content.BaseSeed,content.LayerTileVariants,content.LayerHasMap)
+        {
+            Spatial=spatial,SegmentContent=content
+        };
     }
 
     private static void PlaceDoors(TileMap tileMap, TileLayer tileLayer, DensityMap densityMap, float doorDurability, int layerDepth)
