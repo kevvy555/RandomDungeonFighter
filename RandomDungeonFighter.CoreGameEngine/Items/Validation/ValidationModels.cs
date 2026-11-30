@@ -8,7 +8,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Validation
         GameMode Mode,
         DefinitionVersion RequiredDefinitionVersion,
         HardLimitsDef Limits,
-        ValidationScope Scope);
+        ValidationScope Scope,
+        IDefinitionStore? Definitions = null);
 
     public sealed record ValidationViolation(string Code, string Message);
 
