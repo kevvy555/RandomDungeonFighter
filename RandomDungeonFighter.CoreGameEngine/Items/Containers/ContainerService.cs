@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RandomDungeonFighter.CoreGameEngine.Animation;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Physical;
@@ -17,9 +18,12 @@ public sealed class ContainerService
 {
     private readonly ItemStorageService _itemStorage;
 
-    public ContainerService(ItemStorageService itemStorage)
+    private readonly Func<DefinitionId,double>? _density;
+
+    public ContainerService(ItemStorageService itemStorage, Func<DefinitionId,double>? density = null)
     {
         _itemStorage = itemStorage ?? throw new ArgumentNullException(nameof(itemStorage));
+        _density = density;
     }
 
     /// <summary>
@@ -57,25 +61,76 @@ public sealed class ContainerService
         if (creature is null)
             throw new ArgumentNullException(nameof(creature));
 
-        Compartment? best = null;
-        double bestRemaining = 0.0;
+        return CarriedCompartments(creature)
+            .Select(x => x.Compartment)
+            .Where(c => c.MaxVolume > c.CurrentVolume)
+            .OrderByDescending(c => c.MaxVolume - c.CurrentVolume).FirstOrDefault();
+    }
 
-        foreach (var bodyPart in creature.BodyParts)
+    public bool TryStoreInCarriedCompartment(CreatureEntity creature, ItemInstance item)
+    {
+        var carried=CarriedCompartments(creature).ToArray();
+        if (carried.Any(x=>x.Item.ItemId!=item.ItemId&&x.Compartment.Contents.Contains(item.ItemId))) return true;
+        if (!TryMeasure(item,out var volume,out var weight,out var descendants)) return false;
+        var target=carried.Where(x=>x.Item.ItemId!=item.ItemId&&!descendants.Contains(x.Item.ItemId)&&
+                x.Compartment.MaxVolume-x.Compartment.CurrentVolume>=volume&&
+                x.Compartment.MaxWeight-x.Compartment.CurrentWeight>=weight)
+            .OrderByDescending(x=>x.Compartment.MaxVolume-x.Compartment.CurrentVolume)
+            .FirstOrDefault();
+        if(target.Compartment is null)return false;
+        target.Compartment.Contents.Add(item.ItemId);
+        target.Compartment.CurrentVolume+=volume;
+        target.Compartment.CurrentWeight+=weight;
+        _itemStorage.StoreItem(target.Item);
+        return true;
+    }
+
+    /// <summary>Remove a direct carried-compartment reference without deleting the item instance.</summary>
+    public bool TryDetachFromCarriedCompartment(CreatureEntity creature,ItemInstance item)
+    {
+        var target=CarriedCompartments(creature).FirstOrDefault(x=>x.Compartment.Contents.Contains(item.ItemId));
+        if(target.Compartment is null||!TryMeasure(item,out var volume,out var weight,out _))return false;
+        target.Compartment.Contents.Remove(item.ItemId);
+        target.Compartment.CurrentVolume=Math.Max(0,target.Compartment.CurrentVolume-volume);
+        target.Compartment.CurrentWeight=Math.Max(0,target.Compartment.CurrentWeight-weight);
+        _itemStorage.StoreItem(target.Item);
+        return true;
+    }
+
+    private IEnumerable<(ItemInstance Item,Compartment Compartment)> CarriedCompartments(CreatureEntity creature)
+    {
+        var detached=creature.BodyParts.Any(p=>p.IsSevered)?CreatureRigLayout.Build(creature.BodyParts).GetDetachedPartIds():null;
+        var ids=new HashSet<EntityId>();
+        foreach(var part in creature.BodyParts)
         {
-            // Check held item
-            if (bodyPart.HeldItemId is not null)
-            {
-                CheckItemCompartments(bodyPart.HeldItemId.Value, ref best, ref bestRemaining);
-            }
-
-            // Check worn items
-            foreach (var worn in bodyPart.WornItems)
-            {
-                CheckItemCompartments(worn.ItemId, ref best, ref bestRemaining);
-            }
+            if(part.IsSevered||detached?.Contains(part.ComponentId)==true)continue;
+            if(part.HeldItemId is { } id)ids.Add(id);
+            foreach(var worn in part.WornItems)ids.Add(worn.ItemId);
         }
+        foreach(var id in ids.OrderBy(id=>id.Value))
+            if(_itemStorage.GetItem(id) is { } item&&item.PhysicalLifecycleState!=LifecycleState.Destroyed)
+                foreach(var part in item.Parts.Values.OrderBy(p=>p.PartId.Value))
+                    if(part.Compartment is { } compartment)yield return (item,compartment);
+    }
 
-        return best;
+    private bool TryMeasure(ItemInstance item,out double volume,out double weight,out HashSet<EntityId> descendants)
+    {
+        var seen=new HashSet<EntityId>();
+        var (rootVolume,_)=ComputeItemVolumeAndWeight(item);
+        double total=0;
+        bool Visit(ItemInstance current,int depth)
+        {
+            if(depth>9||!seen.Add(current.ItemId))return false;
+            var (v,w)=ComputeItemVolumeAndWeight(current);
+            if(!double.IsFinite(v)||v<0||!double.IsFinite(w)||w<0)return false;
+            total+=w;
+            foreach(var id in current.Parts.Values.Where(p=>p.Compartment is not null).SelectMany(p=>p.Compartment!.Contents))
+                if(_itemStorage.GetItem(id) is not { } child||!Visit(child,depth+1))return false;
+            return double.IsFinite(total);
+        }
+        var success=Visit(item,0);
+        volume=rootVolume;weight=total;descendants=seen;
+        return success;
     }
 
     /// <summary>
@@ -112,7 +167,7 @@ public sealed class ContainerService
     /// Computes the total volume (litres) and weight (kg) of an item by summing
     /// across all its parts.
     /// </summary>
-    private static (double VolumeLitres, double WeightKg) ComputeItemVolumeAndWeight(ItemInstance item)
+    private (double VolumeLitres, double WeightKg) ComputeItemVolumeAndWeight(ItemInstance item)
     {
         double totalVolume = 0.0;
         double totalWeight = 0.0;
@@ -121,33 +176,11 @@ public sealed class ContainerService
         {
             // PhysicalBase.Volume is in m³; convert to litres (1 m³ = 1000 L)
             totalVolume += part.Volume * 1000.0;
-            totalWeight += part.Mass;
+            totalWeight += part.HasDensityResolver || _density is null ? part.Mass : part.Volume * _density(part.MaterialId);
         }
 
         return (totalVolume, totalWeight);
     }
 
-    /// <summary>
-    /// Inspects all compartments on the item identified by <paramref name="itemId"/>
-    /// and updates the best candidate if a compartment has more remaining volume.
-    /// </summary>
-    private void CheckItemCompartments(EntityId itemId, ref Compartment? best, ref double bestRemaining)
-    {
-        var item = _itemStorage.GetItem(itemId);
-        if (item is null)
-            return;
 
-        foreach (var (_, part) in item.Parts)
-        {
-            if (part.Compartment is null)
-                continue;
-
-            double remaining = part.Compartment.MaxVolume - part.Compartment.CurrentVolume;
-            if (remaining > bestRemaining)
-            {
-                best = part.Compartment;
-                bestRemaining = remaining;
-            }
-        }
-    }
 }
