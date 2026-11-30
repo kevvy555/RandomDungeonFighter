@@ -294,10 +294,10 @@ public sealed class DoorManager
         if (door.IsDoubleLeaf && door.PairedDoorId.HasValue)
         {
             if (_doors.TryGetValue(door.PairedDoorId.Value, out var paired) &&
-                paired.State == DoorState.Closed)
+                paired.State == DoorState.Closed && !paired.IsLocked && paired.IsAlive)
             {
                 paired.SwingDirection = door.SwingDirection;
-                paired.TargetAngleDegrees = door.TargetAngleDegrees;
+                paired.TargetAngleDegrees = Math.Min(door.TargetAngleDegrees,paired.MaxSwingDegrees);
                 paired.State = DoorState.Opening;
                 paired.IsClickOpening = true;
             }
@@ -331,9 +331,9 @@ public sealed class DoorManager
 
         // Mirror on paired leaf.
         if (door.IsDoubleLeaf && door.PairedDoorId.HasValue &&
-            _doors.TryGetValue(door.PairedDoorId.Value, out var paired))
+            _doors.TryGetValue(door.PairedDoorId.Value, out var paired) && paired.IsAlive && !paired.IsLocked)
         {
-            paired.CurrentAngleDegrees = clamped;
+            paired.CurrentAngleDegrees = Math.Min(clamped,paired.MaxSwingDegrees);
             paired.TargetAngleDegrees = clamped;
             paired.State = door.State;
         }
@@ -463,6 +463,15 @@ public sealed class DoorManager
                 pair.CurrentAngleDegrees>=pair.MaxSwingDegrees-.5f?DoorState.Open:DoorState.Opening;
         }
         return door.CurrentAngleDegrees;
+    }
+
+    public void SetPhysicalSwingSide(DoorInstance door,DoorSwingDirection side)
+    {
+        if(!door.IsAlive||door.IsLocked||!door.IsTwoWaySwing||door.CurrentAngleDegrees>=.5f)return;
+        door.SwingDirection=side;
+        if(door.IsDoubleLeaf&&door.PairedDoorId is { } id&&_doors.TryGetValue(id,out var pair)&&
+            pair.IsAlive&&!pair.IsLocked&&pair.CurrentAngleDegrees<.5f)
+            pair.SwingDirection=side;
     }
 
     private DoorInstance? MovingPair(DoorInstance door)
