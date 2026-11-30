@@ -79,6 +79,8 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
     internal bool TryMove(MonsterInstance m,VoxelAddress next,SpatialCoordinate player,float playerRadius,float seconds)
     {
         var radius=Radius(m);
+        var current=Cell(m.Position);
+        if(current.Segment.SegZ!=next.Segment.SegZ||current.Z!=next.Z||world.IsVerticalConnector(next))return false;
         var door=DoorAt(next);
         if(door is { IsAlive:true,IsLocked:false } && (door.State is DoorState.Closed or DoorState.Closing) &&
             (m.Behavior is AiBehavior.Chase or AiBehavior.Search))
@@ -86,7 +88,8 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
             body.Doors.OpenDoor(door.DoorId);
             sound?.Invoke(new(GameSoundId.DoorOpen,next.Center));
         }
-        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size));
+        var terrain=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(body.Doors,p,r,Size)||
+            world.IsVerticalConnector(Cell(p)));
         var nav=new PhysicalPathfinder(world,terrain);
         if(!nav.TryGetWaypoint(next,radius,out var target))return false;
         return MoveToward(m,target,player,playerRadius,seconds,terrain);
@@ -113,6 +116,7 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var injury=Injury(m);
         if(injury.SpecialEffects.Contains("CannotWalk"))return false;
         var speed=m.SpeedTilesPerSecond*(float)(m.BloodSpeedMultiplier*injury.SpeedMultiplier)*(m.Tier==SimulationTier.Reduced?.5f:1);
+        if(!float.IsFinite(speed)||speed<=0||seconds<=0)return false;
         var collision=new PhysicalActorCollision(terrain,()=>body,segmentChanged);
         var before=m.Position;
         m.Position=collision.MoveMonster(m,delta/length*Math.Min(length,speed*seconds),player,playerRadius);
