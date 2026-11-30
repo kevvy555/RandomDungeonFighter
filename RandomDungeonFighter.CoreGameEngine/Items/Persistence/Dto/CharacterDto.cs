@@ -37,6 +37,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
         // Resource states
         public LifeforceDto Lifeforce { get; set; } = new();
         public StaminaDto Stamina { get; set; } = new();
+        public double? Essence {get;set;}
+        public CharacterDeathDto? Death {get;set;}
 
         // Encumbrance
         public double CurrentCarryMass { get; set; }
@@ -88,8 +90,23 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
     public sealed class StaminaDto
     {
-        public double Current { get; set; }
-        public double Max { get; set; }
+        public double Current { get; set; } = 100;
+        public double Max { get; set; } = 100;
+        public double RegenPerSecond {get;set;}=5;
+    }
+
+    public sealed class CharacterDeathDto
+    {
+        public bool IsDead {get;set;}
+        public double DeathGameTime {get;set;}
+        public int Stage {get;set;}
+        public float FacingAngleAtDeath {get;set;}
+        public uint BloodColorPacked {get;set;}
+        public string? CauseOfDeath {get;set;}
+        public int StackHeight {get;set;}=1;
+        public int HitCount {get;set;}
+        public double CorpseIntegrity {get;set;}=50;
+        public List<DeathTimerDto> ActiveTimers {get;set;}=new();
     }
 
     public sealed class InventoryDto
