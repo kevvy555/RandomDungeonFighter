@@ -16,6 +16,8 @@ public sealed class PhysicalPlayerMotion
     private readonly TerrainMotionSolver _terrain;
     private readonly TerrainMotionSolver _actorClearance;
     private readonly PhysicalActorCollision _actors;
+    private readonly PhysicalStairMotion _stairs;
+    private readonly Func<Guid,CelestialBodyState?>? _getBodyState;
     private readonly Func<double> _strength;
     private readonly IReadOnlyList<(Region Region,SphereRegionShape Sphere)> _bodies;
     private (double X,double Y,double Z) _velocity;
@@ -41,11 +43,13 @@ public sealed class PhysicalPlayerMotion
             PhysicalDoorCollision.IsBlocked(body.Doors,position,radius,Size);
         _terrain=new TerrainMotionSolver(queries,DoorBlocked);
         _strength=getStrength??(()=>10);
+        _getBodyState=getBodyState;
         _actors=new PhysicalActorCollision(_terrain,()=>BodyId is { } id?getBodyState?.Invoke(id):null,
             spatial.NotifyEntitySegmentChanged);
         _actorClearance=new TerrainMotionSolver(queries,(p,r)=>
             DoorBlocked(p,r)||_actors.IsBlocked(p,r));
         Navigation = new PhysicalPathfinder(queries,_actorClearance);
+        _stairs=new PhysicalStairMotion(queries,_actorClearance);
         _bodies=spatial.FindAllSphereRegions();
         Context=restored?.Context??initial.Context;
         if(Context==PhysicalMovementContext.LegacyPlanar)
@@ -112,8 +116,19 @@ public sealed class PhysicalPlayerMotion
             MoveSurface(direction,distance);
             return;
         }
+        var start=Position;
         Commit(_actors.MovePlayer(Position,new Vector3(direction.X,direction.Y,0)*distance,Radius,_strength(),
             p=>KindAt(p)==SegmentTileKind.Space));
+        UpdateGroundContext();
+        if(Context!=PhysicalMovementContext.Underground||BodyId is not { } id||
+           _getBodyState?.Invoke(id) is not { } body)return;
+        var (x,y,z)=SpatialCoordinateMath.RelativeTo(Position,start,Size);
+        var remaining=distance-(float)Math.Sqrt(x*x+y*y+z*z);
+        if(remaining<=.0001f)return;
+        var stairPosition=_stairs.Advance(Position,direction,remaining,Radius,body);
+        if(stairPosition==Position)return;
+        _gravity.Reset();
+        Commit(stairPosition);
         UpdateGroundContext();
     }
 
