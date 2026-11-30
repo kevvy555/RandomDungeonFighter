@@ -1,4 +1,10 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Animation;
+using RandomDungeonFighter.CoreGameEngine.Animation.Clips;
+using RandomDungeonFighter.CoreGameEngine.Combat;
+using RandomDungeonFighter.CoreGameEngine.Physical;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using System.Numerics;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping;
 using RandomDungeonFighter.CoreGameEngine.Models;
@@ -34,6 +40,9 @@ public static class PhysicalSaveMapper
         var player=doc.Character.ToDomain();
         if(player.Id!=session.CharacterId||player.IsDead)
             throw new InvalidDataException("Saved character is missing, mismatched or dead.");
+        foreach(var item in doc.Items.Items)
+            if(item.Parts.Select(p=>p.PartId).Distinct().Count()!=item.Parts.Count)
+                throw new InvalidDataException("Duplicate saved item component.");
         var items=doc.Items.Items.Select(i=>i.ToDomain()).ToArray();
         var index=new Dictionary<EntityId,ItemInstance>();
         foreach(var item in items)
@@ -43,18 +52,90 @@ public static class PhysicalSaveMapper
             .Cast<Physical.CreatureEntity>().Prepend(player).ToArray();
         if(actors.Select(a=>a.Id).Distinct().Count()!=actors.Length)
             throw new InvalidDataException("Duplicate saved creature identity.");
+        var carried=new HashSet<EntityId>();
         foreach(var actor in actors)
-            foreach(var id in actor.OwnedItemIds.Where(id=>!actor.ResourceChunks.ContainsKey(id)&&!actor.HeldBodyParts.ContainsKey(id)))
-                if(!index.TryGetValue(id,out var item)||item.OwnerCharacterId is { } owner&&owner!=actor.Id)
-                    throw new InvalidDataException("Invalid saved inventory reference.");
+            ValidateActor(actor,index,carried);
+        var parents=ValidateContainers(index);
         var floor=new HashSet<EntityId>();
         foreach(var body in session.SphereDigStates.Values)
         {
             foreach(var id in body.DroppedItems.Where(d=>d.IsActive).Select(d=>d.ItemId)
                 .Concat(body.PlacedObjects.Where(o=>o.IsActive&&o.LinkedItemId.Value!=Guid.Empty).Select(o=>o.LinkedItemId)))
-                if(!floor.Add(id)||!index.TryGetValue(id,out var item)||item.OwnerCharacterId.HasValue)
+                if(!floor.Add(id)||carried.Contains(id)||parents.ContainsKey(id)||!index.TryGetValue(id,out var item)||item.OwnerCharacterId.HasValue)
                     throw new InvalidDataException("Invalid or duplicate saved floor item.");
         }
+        ValidateRuntime(session,player,index);
         return(session,player,items);
+    }
+    private static void ValidateActor(CreatureEntity actor,Dictionary<EntityId,ItemInstance> index,HashSet<EntityId> carried)
+    {
+        if(actor.Id.Value==Guid.Empty||actor.BodyParts.Select(p=>p.ComponentId).Distinct().Count()!=actor.BodyParts.Count)
+            throw new InvalidDataException("Invalid saved anatomy identity.");
+        foreach(var id in actor.OwnedItemIds)
+        {
+            if(!carried.Add(id))throw new InvalidDataException("Inventory identity is shared by multiple actors.");
+            if(actor.ResourceChunks.ContainsKey(id)||actor.HeldBodyParts.ContainsKey(id))continue;
+            if(!index.TryGetValue(id,out var item)||item.OwnerCharacterId is { } owner&&owner!=actor.Id)
+                throw new InvalidDataException("Invalid saved inventory reference.");
+        }
+        foreach(var part in actor.BodyParts)
+        {
+            if(part.HeldItemId is { } held&&!actor.OwnsItem(held))
+                throw new InvalidDataException("Invalid saved grip reference.");
+            foreach(var worn in part.WornItems)
+                if(!actor.OwnsItem(worn.ItemId)||!index.TryGetValue(worn.ItemId,out var item)||
+                    !item.Parts.ContainsKey(worn.ItemPartId))
+                    throw new InvalidDataException("Invalid saved worn component.");
+        }
+        if(actor is Monsters.MonsterInstance monster&&monster.CarriedKeyId is { } key&&
+            (!index.TryGetValue(key,out var keyItem)||keyItem.OwnerCharacterId is { } ownerId&&ownerId!=actor.Id))
+            throw new InvalidDataException("Invalid saved monster key.");
+    }
+
+    private static Dictionary<EntityId,EntityId> ValidateContainers(Dictionary<EntityId,ItemInstance> index)
+    {
+        var parents=new Dictionary<EntityId,EntityId>();
+        foreach(var item in index.Values)
+            foreach(var child in item.Parts.Values.SelectMany(p=>p.Compartment?.Contents??new List<EntityId>()))
+                if(!index.TryGetValue(child,out var payload)||payload.OwnerCharacterId!=item.OwnerCharacterId||
+                    !parents.TryAdd(child,item.ItemId))
+                    throw new InvalidDataException("Invalid or shared saved container payload.");
+        foreach(var child in parents.Keys)
+        {
+            var seen=new HashSet<EntityId>{child};
+            var current=child;
+            while(parents.TryGetValue(current,out var parent))
+            {
+                if(!seen.Add(parent)||seen.Count>10)throw new InvalidDataException("Invalid saved container hierarchy.");
+                current=parent;
+            }
+        }
+        return parents;
+    }
+
+    private static void ValidateRuntime(GameSession session,Character player,Dictionary<EntityId,ItemInstance> index)
+    {
+        if(session.SavedPhysicalRuntime is not { } runtime)return;
+        if(!float.IsFinite(runtime.PlayerCooldown)||runtime.PlayerCooldown<0)
+            throw new InvalidDataException("Invalid saved cooldown.");
+        var actions=new HashSet<Guid>();var actors=new HashSet<Guid>();
+        foreach(var swing in runtime.Swings)
+        {
+            var direction=new Vector3(swing.X,swing.Y,swing.Z);
+            if(!actions.Add(swing.ActionId)||!actors.Add(swing.AttackerId)||
+                !float.IsFinite(direction.LengthSquared())||Math.Abs(direction.LengthSquared()-1)>.001f||
+                !session.SphereDigStates.TryGetValue(swing.BodyId,out var body))
+                throw new InvalidDataException("Invalid saved action identity, direction or body.");
+            _=PhysicalSwingTimeline.Restore(swing.ActionId,swing.Duration,swing.ImpactFraction,swing.Elapsed,swing.ImpactConsumed);
+            CreatureEntity? actor=swing.AttackerId==player.Id.Value?player:body.Monsters.FirstOrDefault(m=>m.Id.Value==swing.AttackerId);
+            if(actor is null||actor.IsDead||swing.WeaponId is { } weapon&&!index.ContainsKey(new EntityId(weapon))||
+                swing.GripStyle is { } style&&!Enum.IsDefined(typeof(GripStyle),style)||
+                swing.Hands.Distinct().Count()!=swing.Hands.Count||
+                swing.Hands.Any(h=>!actor.BodyParts.Any(p=>p.ComponentId.Value==h)))
+                throw new InvalidDataException("Invalid saved action references.");
+        }
+        if(runtime.Kick is { } kick&&(kick.Creature!=player.Id.Value||!session.SphereDigStates.ContainsKey(kick.Body)||
+            kick.Side is <0 or >1||!float.IsFinite(kick.Elapsed)||kick.Elapsed<0||kick.Elapsed>=LegKickClipFactory.DurationSeconds))
+            throw new InvalidDataException("Invalid saved kick.");
     }
 }
