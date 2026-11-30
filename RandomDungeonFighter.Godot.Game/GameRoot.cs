@@ -3,6 +3,7 @@ using Godot;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Networking;
 using RandomDungeonFighter.Godot.GraphicsEngine.Creatures;
+using RandomDungeonFighter.Godot.GraphicsEngine.Items;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.Godot.GraphicsEngine.World;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
@@ -30,6 +31,7 @@ public partial class GameRoot : Node
     private DungeonHud? _hud;
     private GameSession? _browserSession;
     private PhysicalDungeonId? _trackedEntrance;
+    private DefinitionId? _selectedLibraryPart;
     private readonly HashSet<PhysicalDungeonId> _knownCompletedDungeons=new();
     private float _completionSeconds;
     private string _completionMessage=string.Empty;
@@ -240,6 +242,13 @@ public partial class GameRoot : Node
         Routes.Register(GameFlowScreen.Inventory, _ => new InventoryScreen(
             Services.Characters, Services.Catalog?.Definitions, flow.BackFromInventory).Root);
         Routes.Register(GameFlowScreen.CraftingHub, _ => CraftingHubScreen.Create(flow));
+        Routes.Register(GameFlowScreen.PartLibrary,_=>
+        {
+            var parts=Services.Catalog?.Parts??throw new InvalidOperationException("Part library unavailable.");
+            var preview=new PartDefinitionPreview();
+            return new PartLibraryScreen(parts,preview.Root,preview.SetPart,_selectedLibraryPart,
+                id=>_selectedLibraryPart=id,flow.ReturnToCraftingHub).Root;
+        });
         Routes.Register(GameFlowScreen.Forge, _ => ForgeScreen.Create(flow));
         Routes.Register(GameFlowScreen.BodyDamage, _ => new BodyDamageScreen(
             Services.Characters.CurrentCharacter ?? throw new InvalidOperationException("No current character."),
