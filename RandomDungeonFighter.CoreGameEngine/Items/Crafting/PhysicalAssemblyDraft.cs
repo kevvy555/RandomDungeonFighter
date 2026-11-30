@@ -47,6 +47,8 @@ public sealed class PhysicalAssemblyDraft
     {
         EnsureOpen();CheckTransform(transform);
         if(!_defs.TryGetPart(definition,out var part))throw new InvalidOperationException("Missing part definition.");
+        if(new[]{part.DefaultWidth,part.DefaultHeight,part.DefaultDepth}.Any(d=>!double.IsFinite(d)||d<=0))
+            throw new InvalidOperationException("Invalid part dimensions.");
         if(!_defs.GetAllMaterials().Any(m=>m.Id==material))throw new InvalidOperationException("Select a real material.");
         var summary=_character.GetMaterialSummaries().FirstOrDefault(m=>m.MaterialId==material);
         var cost=MaterialCost(part);
@@ -193,6 +195,8 @@ public sealed class PhysicalAssemblyDraft
             if(!Item.Parts.TryGetValue(edge.ChildPartId,out var child)||!_defs.TryGetPart(child.DefinitionId,out var def)||
                 !def.Anchors.Any(a=>a.Kind==edge.AnchorKind))
                 throw new InvalidOperationException("Connection child anchor is missing.");
+            if(!PhysicalAssemblySnap.IsAligned(Item,edge,_defs))
+                throw new InvalidOperationException("Connection anchors are no longer physically aligned.");
         }
         var validation=_validation.ValidateItemGraph(Item,_context);
         if(!validation.IsValid)throw new InvalidOperationException(Message(validation));
