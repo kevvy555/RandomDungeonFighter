@@ -67,7 +67,7 @@ public sealed class ContainerService
             .OrderByDescending(c => c.MaxVolume - c.CurrentVolume).FirstOrDefault();
     }
 
-    public bool TryStoreInCarriedCompartment(CreatureEntity creature, ItemInstance item)
+    public bool TryStoreInCarriedCompartment(CreatureEntity creature, ItemInstance item,bool persist=true)
     {
         var carried=CarriedCompartments(creature).ToArray();
         if (FindCarriedContainerPath(creature,item.ItemId) is not null) return true;
@@ -80,7 +80,7 @@ public sealed class ContainerService
         target.Compartment.Contents.Add(item.ItemId);
         target.Compartment.CurrentVolume+=volume;
         target.Compartment.CurrentWeight+=weight;
-        _itemStorage.StoreItems(new[]{target.Item,item});
+        if(persist)_itemStorage.StoreItems(new[]{target.Item,item});
         return true;
     }
 
