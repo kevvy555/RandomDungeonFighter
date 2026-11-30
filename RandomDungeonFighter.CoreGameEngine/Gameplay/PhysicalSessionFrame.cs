@@ -3,6 +3,8 @@ using RandomDungeonFighter.CoreGameEngine.Items.Definitions;
 using RandomDungeonFighter.CoreGameEngine.Items.Derived;
 using RandomDungeonFighter.CoreGameEngine.Items.Processing;
 using RandomDungeonFighter.CoreGameEngine.Models;
+using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
 using RandomDungeonFighter.CoreGameEngine.Physical;
 using RandomDungeonFighter.CoreGameEngine.Services;
 
@@ -18,6 +20,8 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     private readonly ScrapCleanupService _scrap = new(clock, settings);
     private DungeonFrameMaintenance _maintenance = new();
     private GameSession? _session;
+    private readonly PhysicalMonsterLifecycle? _lifecycle=definitions is not null ? new(definitions) : null;
+    private Random _rewards = new(0);
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
         float seconds, float swingCooldownSeconds = 0)
@@ -36,6 +40,10 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         {
             _session = controller.Session;
             _maintenance = new DungeonFrameMaintenance();
+            _rewards = new Random(controller.Session.Config.Seed);
+            if(_lifecycle is not null)
+                foreach(var state in controller.Session.SphereDigStates.Values)
+                    _lifecycle.BindRestoredResources(state);
         }
 
         var character = characters.GetCurrentCharacter();
@@ -53,11 +61,15 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         // transitions are still owned by their separate migration stories.
         population?.EnsureCurrentLevel(controller);
         var body = controller.CurrentDigState;
+        _lifecycle?.TickBleeding(body,character,seconds);
         var living = new List<CreatureEntity>();
         if (character is not null && !character.IsDead) living.Add(character);
         if (body is not null)
             living.AddRange(body.Monsters.Where(m => m.UsesPhysicalPosition && !m.IsDead));
         _maintenance.CompleteFrame(clock, _deathTimers, _decay, _scrap, living,
             body?.DeadMonsters.Where(m => m.UsesPhysicalPosition), body);
+        if(body is not null && _lifecycle is not null)
+            _lifecycle.CompleteDeaths(body,new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,
+                controller.Session.CreateVolume),character,clock.TotalGameSeconds,_rewards);
     }
 }

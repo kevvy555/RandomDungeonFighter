@@ -395,36 +395,8 @@ public sealed class MonsterService
                     if (scenario.Objective.TargetMonsterId.HasValue &&
                         scenario.Objective.TargetMonsterId.Value == m.Id)
                     {
-                        if (scenario.Objective.Complete())
-                        {
-                            scenario.MarkCompleted();
-
-                            // Generate ingot rewards stored on boss corpse (in ResourceChunks)
-                            var rewards = IngotRewardGenerator.Generate(scenario.Difficulty, _defs, _rng);
-                            Func<DefinitionId, double> densityRes = matId =>
-                                _defs.TryGetMaterial(matId, out var mat2) ? mat2.BaseProps.Density : 7800.0;
-                            foreach (var (materialId, weightKg) in rewards)
-                            {
-                                // Convert weight to a small cube dimension (approximate)
-                                var density = densityRes(materialId);
-                                var volume = density > 0 ? weightKg / density : 0.001;
-                                var dim = Math.Pow(volume, 1.0 / 3.0);
-                                var chunk = new ResourceChunkEntity(
-                                    materialId, dim, dim, dim,
-                                    purity: 0.9 + _rng.NextDouble() * 0.1,
-                                    yield: 1.0,
-                                    densityResolver: densityRes)
-                                {
-                                    X = m.X,
-                                    Y = m.Y,
-                                    Z = m.Z,
-                                    IsActive = true
-                                };
-                                m.AddResourceChunk(chunk);
-                            }
-
+                        if (DungeonRewardService.TryComplete(scenario,m,_defs,_rng))
                             DungeonObjectiveCompleted?.Invoke(scenario);
-                        }
                         break;
                     }
                 }

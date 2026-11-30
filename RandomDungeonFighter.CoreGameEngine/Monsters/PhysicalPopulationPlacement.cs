@@ -77,7 +77,8 @@ public sealed class PhysicalPopulationPlacement
         var candidates = _body.DungeonLayout!.Rooms
             .Where(r=>r.DungeonIndex==_level.DungeonIndex && r.LevelIndex==_level.Index)
             .Select(r=>VoxelAddress.FromAbsolute(r.CenterAbsX,r.CenterAbsY,_level.AbsZ,size));
-        foreach(var cell in new[] { start }.Concat(candidates))
+        var playerCell=VoxelAddress.FromPosition(_player,size);
+        foreach(var cell in new[] { start }.Concat(candidates).Append(playerCell))
         {
             if(PhysicalDungeonLevel.Resolve(_body,cell,size)!=_level ||
                _world.IsVerticalConnector(cell) || !_navigation.TryGetWaypoint(cell,.05f,out var position))

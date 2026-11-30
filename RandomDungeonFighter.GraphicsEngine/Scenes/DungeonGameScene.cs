@@ -2358,14 +2358,7 @@ public sealed partial class DungeonGameScene : BaseScene
         var character = _characterService.GetCurrentCharacter();
         if (character is not null)
         {
-            character.CompletedDungeons.Add(new DungeonCompletionRecord
-            {
-                DungeonName = scenario.DungeonName,
-                CompletedAtUtc = DateTime.UtcNow,
-                Difficulty = scenario.Difficulty,
-                BossName = scenario.BossName ?? "",
-                BossStrength = scenario.BossStrength
-            });
+            character.CompletedDungeons.Add(DungeonRewardService.CreateRecord(scenario,DateTime.UtcNow));
         }
     }
 
