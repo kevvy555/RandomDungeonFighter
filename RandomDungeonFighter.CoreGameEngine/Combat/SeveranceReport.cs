@@ -33,6 +33,10 @@ public sealed class SeveranceReport
     /// <summary>The placed object created for the severed limb on the floor.</summary>
     public PlacedObject? CreatedPlacedObject { get; init; }
 
+    // A report is an accepted domain outcome. Re-delivery must not spawn a second
+    // limb even after the first has been picked up or moved out of this body.
+    internal bool PhysicalConsequencesApplied {get;set;}
+
     /// <summary>
     /// Bridges the pipeline's <see cref="SeveranceReport"/> to the rendering layer's
     /// <see cref="SeveredLimbInfo"/> record for limb-projectile VFX.
