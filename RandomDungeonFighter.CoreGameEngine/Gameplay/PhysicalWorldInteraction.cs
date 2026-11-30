@@ -156,7 +156,8 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(!box.TryHit(origin,direction,reach,world.SegmentSize,out distance))return false;
         var contact=SpatialCoordinateMath.Translate(origin,world.SegmentSize,
             direction.X*distance,direction.Y*distance,direction.Z*distance);
-        return PhysicalSight.IsClear(world,body.Doors,origin,contact);
+        return PhysicalSight.IsClear(world,body.Doors,origin,contact)&&
+            !PhysicalCorpseStacks.BlocksRay(body,origin,contact,world.SegmentSize,VoxelAddress.FromPosition(target.Position,world.SegmentSize));
     }
 
     public static bool TryContact(WorldVolumeQueries world,CelestialBodyState body,SpatialCoordinate origin,
