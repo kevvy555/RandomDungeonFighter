@@ -33,6 +33,14 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             sound=GameSoundId.WeaponMiss;
             return "Miss";
         }
+        if(controller.Session.IsArena)
+        {
+            var cost=SwingStaminaCost.Compute(player,derived.ComputeItem(weapon,player,definitions),derived,definitions,CombatTuning.Default);
+            if(player.StaminaCurrent<cost)return "Not enough stamina.";
+            player.StaminaCurrent-=cost;
+            sound=GameSoundId.WeaponHit;
+            return "Arena wall - indestructible";
+        }
         var material=hitDoor?door!.Value.Door.MaterialId:world.GetSolidMaterial(voxel!.Value.Cell);
         if(material is not { } materialId)return "Unknown target material";
         var result=_mining.ExecuteSwing(new(player,weapon,materialId,_damage.GetOreHardness(materialId),tick));
