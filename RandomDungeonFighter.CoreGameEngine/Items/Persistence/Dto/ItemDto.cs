@@ -32,6 +32,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
         // ── Scrap / Lifecycle ─────────────────────────────────────────
         public bool IsScrap { get; set; }
+        public int PhysicalLifecycleState { get; set; }
         public double? GameSecondsCreated { get; set; }
 
         // ── Armour Coverage (Phase 6) ────────────────────────────────
@@ -95,6 +96,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto
 
     public sealed class CompartmentDto
     {
+        public string DisplayName { get; set; } = string.Empty;
         public double MaxVolume { get; set; }
         public double MaxWeight { get; set; }
         public double CurrentVolume { get; set; }
