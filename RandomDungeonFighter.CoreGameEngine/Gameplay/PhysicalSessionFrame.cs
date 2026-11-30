@@ -70,6 +70,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if(!ReferenceEquals(_session,session))return;
         var state=combat?.CaptureRuntime()??new PhysicalRuntimeSave();
         state.RewardRandomState=_rewards.State;
+        state.Ai=_monsters.Capture(session);
         session.SavedPhysicalRuntime=state;
     }
 
@@ -106,6 +107,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             if(controller.Session.SavedPhysicalRuntime is { } runtime)
             {
                 _rewards=new(runtime.RewardRandomState);
+                if(runtime.Ai is { } ai)_monsters.Restore(ai,controller.Session);
                 combat?.RestoreRuntime(runtime,controller.Session,characters.GetCurrentCharacter());
             }
         }
