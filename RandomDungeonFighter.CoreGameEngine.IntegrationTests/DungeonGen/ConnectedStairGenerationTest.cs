@@ -103,6 +103,20 @@ public sealed class ConnectedStairGenerationTest
     }
 
     [Test]
+    public void AllocationUsesExactIntegerVoxelCoordinatesAtRemoteNegativeBoundary()
+    {
+        const int size=8;
+        var sphere=new SphereRegionShape(0,0,0,2);
+        var allocation=SegmentAllocation.Compute(sphere,new SessionConfig(size,42,6),size,new Random(42));
+        allocation.AllocatedSegments.Clear();
+        const long tile=-9007199254740993L;
+        var segment=VoxelAddress.FromAbsolute(tile,0,0,size).Segment;
+        allocation.AllocatedSegments.Add(segment);
+        Assert.That(allocation.IsTileInAllocatedSegment(tile,0,0,size),Is.True);
+        Assert.That(allocation.IsTileInAllocatedSegment(tile+1,0,0,size),Is.False);
+    }
+
+    [Test]
     public void PhysicalPreflightRejectsStairsThatLeaveTheSphere()
     {
         var sphere=new SphereRegionShape(0,0,0,4);

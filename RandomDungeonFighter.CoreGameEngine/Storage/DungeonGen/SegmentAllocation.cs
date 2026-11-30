@@ -71,10 +71,6 @@ public sealed class SegmentAllocation
     /// </summary>
     public bool IsTileInAllocatedSegment(long absX, long absY, long absZ, int segSize)
     {
-        var segAddr = new SegmentAddress(
-            (long)Math.Floor((double)absX / segSize),
-            (long)Math.Floor((double)absY / segSize),
-            (long)Math.Floor((double)absZ / segSize));
-        return AllocatedSegments.Contains(segAddr);
+        return AllocatedSegments.Contains(VoxelAddress.FromAbsolute(absX,absY,absZ,segSize).Segment);
     }
 }

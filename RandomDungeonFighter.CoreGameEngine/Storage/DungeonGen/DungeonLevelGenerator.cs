@@ -1070,6 +1070,32 @@ public sealed class DungeonLevelGenerator
             GenerationJobKind.Stairs, _level.Index, _dungeonIndex,
             anchorX, anchorY, anchorDir, anchorWidth, -1, -1,
             StairOrigin: origin));
+        if (_config.UseConnectedPhysicalStairs && !_stairPlaced)
+            RetryPhysicalStairAnchors();
+    }
+
+    // A rejected physical footprint must not prematurely end a dungeon if
+    // another existing room/corridor offers a valid connected staircase.
+    private void RetryPhysicalStairAnchors()
+    {
+        var anchors=new List<(int Id,long X,long Y,CardinalDirection Direction,int Width,JunctionType Origin)>();
+        foreach(var room in _rooms)
+        {
+            foreach(var direction in Enum.GetValues<CardinalDirection>())
+                anchors.Add((room.Id,room.CenterAbsX,room.CenterAbsY,direction,
+                    Math.Max(1,_config.MinCorridorWidth),JunctionType.RoomStairs));
+        }
+        foreach(var corridor in _corridors)
+        {
+            var (x,y)=PlacementGrid.CorridorEnd(corridor.StartAbsX,corridor.StartAbsY,corridor.Length,corridor.Direction);
+            anchors.Add((corridor.Id,x,y,corridor.Direction,corridor.Width,JunctionType.CorridorToStairsTop));
+        }
+        foreach(var anchor in anchors.OrderByDescending(a=>a.Id).ThenBy(a=>a.Direction))
+        {
+            if(_stairPlaced)return;
+            ProcessStairs(new GenerationJob(GenerationJobKind.Stairs,_level.Index,_dungeonIndex,
+                anchor.X,anchor.Y,anchor.Direction,anchor.Width,-1,-1,StairOrigin:anchor.Origin));
+        }
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
