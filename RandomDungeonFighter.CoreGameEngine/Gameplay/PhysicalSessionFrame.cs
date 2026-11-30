@@ -41,7 +41,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
     public void RequestPlayerAttack(System.Numerics.Vector3 direction)
     { _interactionMessage=null;_pendingAttack=direction; }
     public Animation.PhysicalRigSnapshot? GetPose(Items.Common.EntityId id)=>combat?.GetPose(id);
-    private readonly PhysicalWorldInteraction _interaction=new(characters);
+    private readonly PhysicalWorldInteraction _interaction=new(characters,definitions);
     private string? _interactionMessage;
     public void Interact(GameSessionController controller,System.Numerics.Vector3 direction)
     {
