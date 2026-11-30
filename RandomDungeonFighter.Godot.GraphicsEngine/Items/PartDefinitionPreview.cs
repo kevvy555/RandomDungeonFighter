@@ -32,10 +32,10 @@ public sealed class PartDefinitionPreview
         viewport.AddChild(world);
         world.AddChild(_camera);
         world.AddChild(new DirectionalLight3D {RotationDegrees=new Vector3(-30,-35,0),LightEnergy=1.2f});
-        world.AddChild(new WorldEnvironment{Environment=new Godot.Environment
+        world.AddChild(new WorldEnvironment{Environment=new global::Godot.Environment
         {
-            BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,
+            BackgroundMode=global::Godot.Environment.BGMode.Color,BackgroundColor=new Color(.08f,.1f,.14f),
+            AmbientLightSource=global::Godot.Environment.AmbientSource.Color,
             AmbientLightColor=Colors.White,AmbientLightEnergy=.45f
         }});
         world.AddChild(_model);
