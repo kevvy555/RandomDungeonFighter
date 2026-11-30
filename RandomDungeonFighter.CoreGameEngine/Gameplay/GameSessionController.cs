@@ -402,6 +402,7 @@ public sealed class GameSessionController
     /// <summary>Advances physical movement; retains the canonical speed, injury and stamina policy.</summary>
     public MineVoxelResult HitPhysicalVoxel(VoxelAddress target,double damage,double resistance)
     {
+        if (Session.IsArena) return default;
         if (_physicalMotion is not { BodyId: { } bodyId, CurrentSphere: { } sphere } motion ||
             CurrentDigState is not { } body || _physicalExcavation is null)
             return default;
