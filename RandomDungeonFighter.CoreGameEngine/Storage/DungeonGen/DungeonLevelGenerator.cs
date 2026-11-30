@@ -926,6 +926,21 @@ public sealed class DungeonLevelGenerator
     {
         if (_config.LockedDoorPercent <= 0) return;
 
+        if(_config.UseConnectedPhysicalStairs)
+        {
+            var structureIds=_doors.Select(d=>d.Id).ToHashSet();
+            var groups=_digState.Doors.AllDoors.Where(d=>structureIds.Contains(d.StructureId)&&d.AbsZ==_level.AbsZ)
+                .GroupBy(d=>d.StructureId).Select(g=>g.ToArray()).ToList();
+            Shuffle(groups,_rng);
+            var count=(int)Math.Round(groups.Count*_config.LockedDoorPercent/100.0);
+            foreach(var group in groups.Take(count))
+            {
+                var key=EntityId.New();
+                foreach(var leaf in group){leaf.IsLocked=true;leaf.LinkedKeyId=key;}
+            }
+            return;
+        }
+
         var allDoors = _digState.Doors.AllDoors.ToList();
         Shuffle(allDoors, _rng);
 
