@@ -38,7 +38,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         if(door is { } d)limit=Math.Min(limit,d.Distance);
         Target? best=null;
         var nearest=(float)limit;
-        foreach(var target in Targets(body,player).OrderBy(t=>t.Id))
+        foreach(var target in Targets(body).OrderBy(t=>t.Id))
         {
             if(!TryTarget(world,body,view.Position,direction,target,nearest,out var distance))continue;
             nearest=distance;best=target;
@@ -179,7 +179,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         return PhysicalSight.IsClear(world,body.Doors,origin,contact);
     }
 
-    private IEnumerable<Target> Targets(CelestialBodyState body,Character player)
+    private IEnumerable<Target> Targets(CelestialBodyState body)
     {
         foreach(var drop in body.DroppedItems.Where(d=>d.IsActive&&d.UsesPhysicalPosition))
         {
