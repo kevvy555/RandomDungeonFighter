@@ -1,6 +1,8 @@
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
 using RandomDungeonFighter.CoreGameEngine.Physical.Interfaces;
+using RandomDungeonFighter.CoreGameEngine.Spatial;
+using RandomDungeonFighter.CoreGameEngine.WorldObjects;
 
 namespace RandomDungeonFighter.CoreGameEngine.Physical;
 
@@ -32,6 +34,41 @@ public sealed class HeldBodyPart : PhysicalBase, IHoldable
     /// Bone = high, muscle/flesh = low.
     /// </summary>
     public double SurfaceHardness { get; init; }
+
+    // A detached limb retains its original measured mass and identity across ownership transitions.
+    public double? DetachedMass { get; init; }
+    public double GameSecondsCreated { get; init; }
+    public override double Mass => DetachedMass ?? base.Mass;
+    public override double Density => Volume > 0 && DetachedMass.HasValue ? DetachedMass.Value / Volume : base.Density;
+
+    public static HeldBodyPart? FromPlaced(PlacedObject obj)
+    {
+        if (obj.Category != PlacedObjectCategory.BodyPart || obj.ObjectId == Guid.Empty ||
+            !Enum.TryParse<BodyPartType>(obj.PartType, out var type) || !Enum.IsDefined(type) ||
+            !double.IsFinite(obj.PhysicalWidth) || obj.PhysicalWidth <= 0 ||
+            !double.IsFinite(obj.PhysicalHeight) || obj.PhysicalHeight <= 0 ||
+            !double.IsFinite(obj.PhysicalDepth) || obj.PhysicalDepth <= 0 ||
+            !float.IsFinite(obj.Mass) || obj.Mass < 0) return null;
+        return new HeldBodyPart
+        {
+            ObjectId = new EntityId(obj.ObjectId), DisplayName = obj.DisplayName,
+            SpeciesId = obj.SpeciesId.Value, PartType = type,
+            PrimaryMaterialId = obj.MaterialId, MaterialId = obj.MaterialId,
+            Width = obj.PhysicalWidth, Height = obj.PhysicalHeight, Depth = obj.PhysicalDepth,
+            DetachedMass = obj.Mass, GameSecondsCreated = obj.GameSecondsCreated
+        };
+    }
+
+    public PlacedObject ToPlaced(SpatialCoordinate? position = null,
+        PlacedLocationContext location = PlacedLocationContext.Dungeon) => new()
+    {
+        ObjectId = ObjectId.Value, Category = PlacedObjectCategory.BodyPart,
+        Location = location, PhysicalPosition = position, DisplayName = DisplayName,
+        SpeciesId = new DefinitionId(SpeciesId), MaterialId = PrimaryMaterialId,
+        PartType = PartType.ToString(), PhysicalWidth = Width, PhysicalHeight = Height,
+        PhysicalDepth = Depth, Mass = (float)Mass, GameSecondsCreated = GameSecondsCreated,
+        IsActive = true
+    };
 
     // ── IIdentifiable ─────────────────────────────────────────────────
     EntityId IIdentifiable.Id => ObjectId;
