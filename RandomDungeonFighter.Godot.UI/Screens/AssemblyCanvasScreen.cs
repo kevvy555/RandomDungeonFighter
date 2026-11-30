@@ -66,7 +66,7 @@ public sealed class AssemblyCanvasScreen
         var actions=new HBoxContainer();stack.AddChild(actions);actions.AddChild(_name);
         _name.SizeFlagsHorizontal=Control.SizeFlags.ExpandFill;
         actions.AddChild(GameControls.ActionButton("Finalize item",()=>_=FinalizeAsync()));
-        if(saveTemplate is not null)actions.AddChild(GameControls.ActionButton("Save template",()=>Try(()=>
+        if(saveTemplate is not null)actions.AddChild(GameControls.ActionButton("Save / replace template",()=>Try(()=>
         {
             _draft.ValidateReady(_name.Text);
             saveTemplate(_name.Text,_draft.Item);
