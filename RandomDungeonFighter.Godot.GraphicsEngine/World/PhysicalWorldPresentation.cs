@@ -26,6 +26,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
     private readonly WorldVolumeQueries _queries;
     private readonly TerrainChangeSubscription _changes;
     private readonly Camera3D _camera;
+    private readonly AudioListener3D _listener=new();
     private readonly OmniLight3D _dungeonLight;
     private readonly DirectionalLight3D _sun;
     private readonly MeshInstance3D _stars;
@@ -53,6 +54,8 @@ public sealed class PhysicalWorldPresentation : IDisposable
         _entries = new SurfaceEntryRenderer(Root,session,_bodies.Bodies,mapper.SegmentSize);
         _camera = new Camera3D { Near = .03f, Far = 100000f, Fov = 75, Current = true };
         Root.AddChild(_camera);
+        Root.AddChild(_listener);
+        _listener.TreeEntered+=()=>_listener.CallDeferred("make_current");
         var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
@@ -107,6 +110,7 @@ public sealed class PhysicalWorldPresentation : IDisposable
         var pose = CameraControls.Apply(WorldCameraPose.Resolve(player,mapper,nearest));
         _camera.Fov = CameraControls.FieldOfView;
         _camera.LookAtFromPosition(pose.Position,pose.Target,pose.Up);
+        _listener.GlobalTransform=new Transform3D(_camera.GlobalTransform.Basis,mapper.ToRender(player.Position));
         _stars.Position = pose.Position;
         _stars.Visible = player.Context != PhysicalMovementContext.Underground;
         _sun.Visible = player.Context != PhysicalMovementContext.Underground;
