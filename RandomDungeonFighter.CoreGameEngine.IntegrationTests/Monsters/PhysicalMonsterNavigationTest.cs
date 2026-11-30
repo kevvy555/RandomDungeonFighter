@@ -1,4 +1,7 @@
 using RandomDungeonFighter.CoreGameEngine.Monsters;
+using RandomDungeonFighter.CoreGameEngine.Doors;
+using RandomDungeonFighter.CoreGameEngine.DungeonGen.Models;
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Spatial;
 
 namespace RandomDungeonFighter.CoreGameEngine.IntegrationTests.Monsters;
@@ -66,5 +69,27 @@ public sealed class PhysicalMonsterNavigationTest
         var m=Actor(2,2);var nav=Navigation(body);
         nav.TryDirectChase(m,At(4,2),At(7,7),.35f,2);
         Assert.That(nav.Cell(m.Position),Is.EqualTo(nav.Cell(At(2,2))));
+    }
+    [Test]
+    public void DoorStrikeTargetsActualObstructionAndDoesNotCreateOrphanSwing()
+    {
+        var body=new CelestialBodyState();
+        for(var x=1;x<=5;x++)for(var y=0;y<=5;y++)body.SetRoom(x,y,2);
+        DoorInstance Door(int x,int y)=>new(EntityId.New())
+        {
+            Position=new SpatialCoordinate(x,y,2,0,0,0),Width=1,IsLocked=true,
+            FaceDirection=CardinalDirection.North,HingeSide=DoorHingeSide.Left
+        };
+        var unrelated=Door(3,3);body.Doors.AddDoor(unrelated);
+        var m=Actor(2,4);m.AttackRange=3;
+        var nav=Navigation(body);
+        Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.False);
+        var blocking=Door(2,3);body.Doors.AddDoor(blocking);
+        var durability=blocking.Durability;
+        Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.True);
+        Assert.That(blocking.Durability,Is.LessThan(durability));
+        Assert.That(m.StaminaCurrent,Is.EqualTo(90));
+        Assert.That(m.SwingTimer,Is.Zero);
+        Assert.That(nav.TryAttackDoor(m,At(2,0)),Is.False);
     }
 }
