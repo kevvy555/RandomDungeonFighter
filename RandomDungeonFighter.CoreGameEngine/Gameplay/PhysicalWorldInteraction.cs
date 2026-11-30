@@ -27,7 +27,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         var player=characters.GetCurrentCharacter();
         var body=controller.CurrentDigState;
         var view=controller.GetPhysicalPlayerView();
-        if(player is null||player.IsDead||body is null||!float.IsFinite(direction.LengthSquared())||
+        if(!controller.IsPlaying||view.Context is not (PhysicalMovementContext.Surface or PhysicalMovementContext.Underground)||player is null||player.IsDead||body is null||!float.IsFinite(direction.LengthSquared())||
             direction.LengthSquared()<.00001f)return string.Empty;
         direction=Vector3.Normalize(direction);
         var world=new WorldVolumeQueries(controller.Session.Config.SegmentSizeTiles,controller.Session.CreateVolume);
@@ -50,12 +50,10 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             var leaf=panel.Door;
             if(leaf.IsLocked)
             {
-                if(leaf.LinkedKeyId is not { } key||!player.OwnsItem(key)||characters.GetItem(key) is null||!body.Doors.UnlockDoor(leaf.DoorId,key))
+                if(leaf.LinkedKeyId is not { } key||!player.OwnsItem(key)||characters.GetItem(key) is null)
                     return "Locked - key required";
-                characters.RemoveItemFromInventory(key);
-                player.TryReleaseItem(key);
-                player.RemoveOwnedItem(key);
-                characters.ItemStorage.RemoveItem(key);
+                if(!body.Doors.UnlockDoor(leaf.DoorId,key,()=>characters.TryDeleteInventoryObject(key)))
+                    return "Cannot consume key - check inventory ownership";
                 return "Door unlocked";
             }
             if(leaf.State==Doors.DoorState.Open)
@@ -71,7 +69,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
     public (bool Success,string Message) DropInventoryObject(GameSessionController controller,EntityId id,double gameSeconds)
     {
         var player=characters.GetCurrentCharacter();
-        if(player is null||player.IsDead||!player.OwnsItem(id))return (false,"Object is not carried");
+        if(!controller.IsPlaying||player is null||player.IsDead||!player.OwnsItem(id))return (false,"Object is not carried");
         if(player.HeldBodyParts.ContainsKey(id))return DropHeldBodyPart(controller,id);
         var body=controller.CurrentDigState;
         var view=controller.GetPhysicalPlayerView();
@@ -115,7 +113,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         var player=characters.GetCurrentCharacter();
         var body=controller.CurrentDigState;
         var view=controller.GetPhysicalPlayerView();
-        if(player is null||player.IsDead||body is null||view.BodyId is null||
+        if(!controller.IsPlaying||player is null||player.IsDead||body is null||view.BodyId is null||
             view.Context is not (PhysicalMovementContext.Surface or PhysicalMovementContext.Underground))
             return (false,"No physical location for dropping an item");
         if(!player.HeldBodyParts.TryGetValue(id,out var limb))return (false,"Limb is no longer carried");
@@ -134,7 +132,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         SpatialCoordinate origin,Vector3 direction,double width,double height,double depth,out SpatialCoordinate position)
     {
         position=SpatialCoordinate.None;
-        if(!origin.IsValid||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f)return false;
+        if(!origin.IsValid||!double.IsFinite(width)||!double.IsFinite(height)||!double.IsFinite(depth)||width<=0||height<=0||depth<=0||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f)return false;
         direction=Vector3.Normalize(direction);
         var extent=PhysicalObjectBox.FromDimensions(origin,width,height,depth).Size;
         foreach(var distance in new[]{.75f,.5f,0f})
@@ -143,6 +141,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
             var min=SpatialCoordinateMath.Translate(candidate,world.SegmentSize,-extent.X/2,-extent.Y/2,-extent.Z/2);
             if(!world.HasClearance(min,extent.X,extent.Y,extent.Z)||
                 !PhysicalSight.IsClear(world,body.Doors,origin,candidate)||
+                PhysicalCorpseStacks.BlocksRay(body,origin,candidate,world.SegmentSize)||
                 PhysicalDoorCollision.IsBlocked(body.Doors,candidate,Math.Max(extent.X,Math.Max(extent.Y,extent.Z))/2,world.SegmentSize))continue;
             position=candidate;return true;
         }
@@ -165,7 +164,7 @@ public sealed class PhysicalWorldInteraction(CharacterService characters,IDefini
         Vector3 direction,SpatialCoordinate position,float radius,float reach,out float distance)
     {
         distance=0;
-        if(!position.IsValid||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f||
+        if(!origin.IsValid||!position.IsValid||!float.IsFinite(reach)||!float.IsFinite(direction.LengthSquared())||direction.LengthSquared()<.00001f||
             !float.IsFinite(radius)||radius<=0||reach<0)return false;
         direction=Vector3.Normalize(direction);
         var delta=PhysicalSight.Difference(position,origin,world.SegmentSize);
