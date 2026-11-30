@@ -30,7 +30,7 @@ public sealed class PhysicalMonsterSimulation
         var size=controller.Session.Config.SegmentSizeTiles;
         var level=PhysicalDungeonLevel.Resolve(body,VoxelAddress.FromPosition(view.Position,size),size);
         var world=new WorldVolumeQueries(size,controller.Session.CreateVolume);
-        var nav=new PhysicalMonsterNavigation(world,body,controller.Session.Spatial is { } spatial?spatial.NotifyEntitySegmentChanged:null,_soundCues.Add);
+        var nav=new PhysicalMonsterNavigation(world,body,controller.Session.Spatial is { } spatial?spatial.NotifyEntitySegmentChanged:null,_soundCues.Add,controller.GetInjuryModifiers);
         var active=body.Monsters.Where(m=>m.UsesPhysicalPosition&&m.IsActive&&!m.IsDead&&m.State==MonsterState.Alive).ToArray();
         var ids=active.Select(m=>m.Id).ToHashSet();
         foreach(var id in _brains.Keys.Where(id=>!ids.Contains(id)).ToArray())_brains.Remove(id);
