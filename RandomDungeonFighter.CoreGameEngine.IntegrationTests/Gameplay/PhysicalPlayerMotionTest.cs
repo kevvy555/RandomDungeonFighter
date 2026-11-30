@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RandomDungeonFighter.Application.DungeonGen;
 using RandomDungeonFighter.CoreGameEngine.Gameplay;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Providers;
@@ -195,6 +196,117 @@ public sealed class PhysicalPlayerMotionTest
         Assert.That(motion.Position,Is.EqualTo(player.Position));
         motion.MoveGround(InputState.None with {StrafeRight=true},0,2);
         Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+    }
+
+    [Test]
+    public void GeneratedEntranceCanBeEnteredTraversedAndExitedWithBoundedPlayerMotion()
+    {
+        const int size=16;
+        var sphere=new SphereRegionShape(0,0,0,3);
+        var config=new SessionConfig(size,42,6,RoomCount:1,MinRoomCount:0,
+            MinDungeonLevels:1,MaxDungeonLevels:1){UseConnectedPhysicalStairs=true};
+        var generated=SphereDungeonGenerator.Generate(sphere,config,size,42);
+        var body=generated.DigState;
+        var entry=generated.Layout.SurfaceEntries.Single();
+        var exterior=VoxelAddress.FromAbsolute(entry.AbsX,entry.AbsY,entry.AbsZ,size);
+        var entrance=body.GetDungeonEntrance(entry.DungeonIndex);
+        Assert.That(entrance,Is.Not.Null);
+        var (x,y,z)=entrance!.Value;
+        var goal=VoxelAddress.FromAbsolute(x,y,z,size);
+        var region=new Region(Guid.NewGuid(),"Generated",RegionType.CelestialBody,sphere.BoundingBox,42,shape:sphere);
+        var spatial=new SpatialManager(42){SegmentSizeTiles=size};
+        spatial.AddRootRegion(region);
+        spatial.RegisterContentProvider(RegionType.CelestialBody,new RockContentProvider(size));
+        var queries=new WorldVolumeQueries(size,a=>spatial.CreateVolume(a,id=>id==region.Id?body:null));
+        var start=VoxelAddress.FromAbsolute(49,0,0,size).Center;
+        var player=new PlaceholderEntity(EntityId.New(),start);
+        var motion=new PhysicalPlayerMotion(player,spatial,queries,
+            new PhysicalPlayerView(start,PhysicalMovementContext.Surface,0,(0,0,0)),getBodyState:id=>body);
+        Assert.That(motion.TryTravelToSurfaceEntry(new(region.Id,entry.DungeonIndex)),Is.True);
+        Assert.That(motion.Position,Is.EqualTo(exterior.Center));
+        var clearance=new TerrainMotionSolver(queries);
+        for(var i=0;i<20&&motion.Context==PhysicalMovementContext.Surface;i++)
+        {
+            var before=motion.Position;
+            motion.AdjustVertical(-.1);
+            AssertBoundedMotion(motion,clearance,before,size,.1f);
+        }
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+        var mouth=VoxelAddress.FromPosition(motion.Position,size);
+        var route=FindGeneratedConnectorRoute(queries,mouth,goal);
+        Assert.That(route.Count,Is.GreaterThan(1));
+        foreach(var cell in route)WalkToGeneratedConnector(motion,clearance,cell,size);
+        Assert.That(VoxelAddress.FromPosition(motion.Position,size),Is.EqualTo(goal));
+        foreach(var cell in route.Reverse().Skip(1))WalkToGeneratedConnector(motion,clearance,cell,size);
+        WalkToGeneratedConnector(motion,clearance,exterior,size,leaving:true);
+        Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Surface));
+        Assert.That(motion.BodyId,Is.EqualTo(region.Id));
+        Assert.That(motion.Position,Is.EqualTo(player.Position));
+    }
+
+    private static IReadOnlyList<VoxelAddress> FindGeneratedConnectorRoute(WorldVolumeQueries world,
+        VoxelAddress start,VoxelAddress goal)
+    {
+        var faces=new[]{(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)};
+        var previous=new Dictionary<VoxelAddress,VoxelAddress>{{start,start}};
+        var pending=new Queue<VoxelAddress>();
+        pending.Enqueue(start);
+        while(pending.TryDequeue(out var cell))
+        {
+            if(cell==goal)
+            {
+                var path=new List<VoxelAddress>{goal};
+                while(path[^1]!=start)path.Add(previous[path[^1]]);
+                path.Reverse();
+                return path;
+            }
+            foreach(var (dx,dy,dz) in faces)
+            {
+                var next=cell.Offset(dx,dy,dz,world.SegmentSize);
+                if(world.GetKind(next)!=SegmentTileKind.Open||!world.IsVerticalConnector(next)||
+                   !previous.TryAdd(next,cell))continue;
+                pending.Enqueue(next);
+            }
+        }
+        Assert.Fail("No face-connected generated entrance route.");
+        return Array.Empty<VoxelAddress>();
+    }
+
+    private static void WalkToGeneratedConnector(PhysicalPlayerMotion motion,TerrainMotionSolver clearance,
+        VoxelAddress goal,int size,bool leaving=false)
+    {
+        for(var i=0;i<40;i++)
+        {
+            if(leaving&&motion.Context==PhysicalMovementContext.Surface)
+            {
+                Assert.That(VoxelAddress.FromPosition(motion.Position,size),Is.EqualTo(goal));
+                return;
+            }
+            var d=PhysicalSight.Difference(goal.Center,motion.Position,size);
+            if(d.Length()<.02f&&!leaving)return;
+            var before=motion.Position;
+            var ax=Math.Abs(d.X);var ay=Math.Abs(d.Y);var az=Math.Abs(d.Z);
+            var step=Math.Min(.12f,Math.Max(ax,Math.Max(ay,az)));
+            if(az>=ax&&az>=ay)motion.AdjustVertical(Math.CopySign(step,d.Z));
+            else if(ax>=ay)
+                motion.MoveGround(InputState.None with{StrafeRight=d.X>0,StrafeLeft=d.X<0},0,step);
+            else motion.MoveGround(InputState.None with{Down=d.Y>0,Up=d.Y<0},0,step);
+            AssertBoundedMotion(motion,clearance,before,size,step);
+            if(!leaving)
+            {
+                Assert.That(motion.Context,Is.EqualTo(PhysicalMovementContext.Underground));
+                motion.ApplyGroundGravity(.05f);
+            }
+        }
+        Assert.Fail($"Generated connector movement did not reach {goal}.");
+    }
+
+    private static void AssertBoundedMotion(PhysicalPlayerMotion motion,TerrainMotionSolver clearance,
+        SpatialCoordinate before,int size,float budget)
+    {
+        Assert.That(PhysicalSight.Difference(motion.Position,before,size).Length(),
+            Is.LessThanOrEqualTo(budget+.001f));
+        Assert.That(clearance.CanOccupy(motion.Position,motion.Radius),Is.True);
     }
 
     [Test]
