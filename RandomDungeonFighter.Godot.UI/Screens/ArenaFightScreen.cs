@@ -11,6 +11,7 @@ public sealed class ArenaFightScreen
     private readonly Label _log=GameControls.Text("",14,GameTheme.Muted);
     private readonly CenterContainer _result=new(){Visible=false,MouseFilter=Control.MouseFilterEnum.Stop};
     private readonly Label _outcome=GameControls.Text("",36,GameTheme.Gold);
+    private string? _restartError;
     public DungeonHud Hud {get;}
     public Control Root {get;}
     public ArenaFightScreen(RandomDungeonFighter.CoreGameEngine.Items.Definitions.IDefinitionStore definitions,
@@ -27,7 +28,7 @@ public sealed class ArenaFightScreen
         card.AddChild(GameControls.ActionButton("Fight again",()=>
         {
             try{repeat();}
-            catch(Exception error){_log.Text="Unable to restart: "+error.Message;GD.PushError(error.ToString());}
+            catch(Exception error){_restartError="Unable to restart: "+error.Message;_log.Text=_restartError;GD.PushError(error.ToString());}
         }));
         card.AddChild(GameControls.ActionButton("Back to setup",setup));
         card.AddChild(GameControls.ActionButton("Main menu",menu));
@@ -39,7 +40,7 @@ public sealed class ArenaFightScreen
         if(outcome is null)return;
         _outcome.Text=outcome;
         _status.Text=$"Recorded hits: {hits}";
-        _log.Text=path is not null?"Combat log: "+path:"Combat log export failed: "+(error??"Unknown error");
+        _log.Text=_restartError??(path is not null?"Combat log: "+path:"Combat log export failed: "+(error??"Unknown error"));
         _result.Visible=true;
     }
 }
