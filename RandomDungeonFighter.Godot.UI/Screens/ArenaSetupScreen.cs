@@ -65,7 +65,7 @@ public static class ArenaSetupScreen
         box.AddChild(stats);
         Armour(box,c.PlayerArmour??new(),v=>edit(a=>a with{PlayerArmour=v}));
     }
-    private static void BuildMonster(VBoxContainer box,ArenaConfig c,Action<Func<ArenaConfig,ArenaConfig>> edit)
+    private static void BuildMonster(VBoxContainer box,ArenaConfig c,Action<Func<ArenaConfig,ArenaConfig>> edit,Label stats)
     {
         box.AddChild(GameControls.Text("Opponents",23,GameTheme.Gold));
         Choice(box,"Species",Species,c.MonsterSpeciesId,v=>edit(a=>a with{MonsterSpeciesId=v}));
@@ -137,6 +137,6 @@ public static class ArenaSetupScreen
     {
         var row=new HBoxContainer();parent.AddChild(row);row.AddChild(GameControls.Text(label,14));
         var field=new SpinBox{MinValue=min,MaxValue=max,Step=step,Value=value,SizeFlagsHorizontal=Control.SizeFlags.ExpandFill};
-        field.ValueChanged+=changed;row.AddChild(field);
+        field.ValueChanged+=v=>changed(v);row.AddChild(field);
     }
 }
