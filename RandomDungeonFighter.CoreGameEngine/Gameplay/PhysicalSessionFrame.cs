@@ -78,7 +78,9 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         if(ReferenceEquals(_session,session))return;
 
         if(_session is not null)ClearPendingActions();
-        _session = session;
+        // Publish the attachment only after runtime restoration succeeds. A failed
+        // restore must not make a retry look like an already initialized session.
+        _session = null;
         _maintenance = new DungeonFrameMaintenance();
         _monsters=new();combat?.Reset(session.Config.Seed);_interactionMessage=null;
         _playerSteps.Reset();_soundCues.Clear();_feedback.Clear();
@@ -100,6 +102,7 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
             if(runtime.Ai is { } ai)_monsters.Restore(ai,session);
             combat?.RestoreRuntime(runtime,session,characters.GetCurrentCharacter());
         }
+        _session = session;
     }
 
     public void CaptureRuntime(GameSession session)
