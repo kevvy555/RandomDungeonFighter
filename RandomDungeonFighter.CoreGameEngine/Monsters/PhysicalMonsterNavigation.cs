@@ -106,6 +106,11 @@ internal sealed class PhysicalMonsterNavigation(WorldVolumeQueries world,Celesti
         var path=new PhysicalPathfinder(world,terrain);
         var cell=Cell(target);var start=Cell(m.Position);
         if(cell.Segment.SegZ!=start.Segment.SegZ||cell.Z!=start.Z||!path.TryGetWaypoint(cell,Radius(m),out var waypoint))return false;
+        // The direct fallback must not approach a target across an invalid connector or wall.
+        // Replanning owns navigation around an obstruction.
+        var delta=Difference(waypoint,m.Position);
+        if(delta.LengthSquared()>0 && Difference(terrain.Sweep(m.Position,delta,Radius(m),false),waypoint).LengthSquared()>.000001f)
+            return false;
         return MoveToward(m,waypoint,player,radius,seconds,terrain);
     }
 
