@@ -115,7 +115,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                         Depth = rc.Depth,
                         MaterialId = rc.MaterialId.Value,
                         Purity = rc.Purity,
-                        Yield = rc.Yield
+                        Yield = rc.Yield,
+                        ProcessingState = rc.ProcessingState
                     }).ToList()
                 },
                 HandSlots = c.BodyParts
