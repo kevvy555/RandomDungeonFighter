@@ -30,6 +30,10 @@ public partial class GameRoot : Node
     private SceneHost? _scenes;
     private Task? _startup;
     private Task? _shutdown;
+    private Task<SaveResult>? _deathSave;
+    private Label? _deathStatus;
+    private Button? _deathRetry, _deathReturn;
+    private bool _deathSaved;
     private Task<GameSession>? _resume;
     private Task<GameSession>? _networkStart;
     private EntityId? _networkCharacter;
@@ -144,6 +148,7 @@ public partial class GameRoot : Node
                 ReportFailure("Startup failed", error.GetBaseException());
         }
 
+        PollDeathSave();
         PollResume();
         if (_initialized) PollNetworkStart();
         while (_pendingFlow.TryDequeue(out var nextState))
@@ -252,6 +257,12 @@ public partial class GameRoot : Node
         if (what != NotificationWMCloseRequest || _shutdown is not null)
             return;
 
+        if (_mountedScreen == GameFlowScreen.GameOver && !_deathSaved)
+        {
+            if (_deathSave is null) BeginDeathSave();
+            return;
+        }
+
         if (!_initialized || _services is null)
         {
             _lifetime.Cancel();
@@ -273,7 +284,7 @@ public partial class GameRoot : Node
     {
         var flow = Services.App.Flow;
         Routes.Register(GameFlowScreen.MainMenu, _ => MainMenuScreen.Create(flow,
-            Services.Characters.CurrentCharacter?.Name, _saveBinding?.HasSave == true ? BeginResume : null,
+            Services.Characters.CurrentCharacter is { IsDead: false } selected ? selected.Name : null, _saveBinding?.HasSave == true ? BeginResume : null,
             () => _Notification(NotificationWMCloseRequest)));
         Routes.Register(GameFlowScreen.CharacterSelection, _ => new CharacterSelectionScreen(
             Services.CharacterSelection ?? throw new InvalidOperationException("Character definitions are unavailable."),
@@ -344,7 +355,14 @@ public partial class GameRoot : Node
             card.AddChild(GameControls.Text("Your journey has ended."));
             if(Services.Characters.CurrentCharacter?.DeathState?.CauseOfDeath is {Length:>0} cause)
                 card.AddChild(GameControls.Text(cause));
-            card.AddChild(GameControls.ActionButton("Return to menu", flow.GoToMainMenu));
+            _deathSaved = false;
+            _deathStatus = GameControls.Text("Saving character progress...");
+            card.AddChild(_deathStatus);
+            _deathRetry = GameControls.ActionButton("Retry save", BeginDeathSave);
+            _deathReturn = GameControls.ActionButton("Return to menu", LeaveGameOver);
+            card.AddChild(_deathRetry);
+            card.AddChild(_deathReturn);
+            BeginDeathSave();
             return center;
         });
     }
@@ -524,6 +542,40 @@ public partial class GameRoot : Node
         _hud?.ShowDungeonCompletion(_completionSeconds>0?_completionMessage:string.Empty);
     }
 
+    private void BeginDeathSave()
+    {
+        if (_deathSave is not null || _deathSaved) return;
+        if (_deathStatus is not null) _deathStatus.Text = "Saving character progress...";
+        if (_deathRetry is not null) _deathRetry.Disabled = true;
+        if (_deathReturn is not null) _deathReturn.Disabled = true;
+        _deathSave = _saveBinding is { } binding
+            ? binding.PersistDeathAsync(_lifetime.Token)
+            : Task.FromException<SaveResult>(new InvalidOperationException("Save storage unavailable."));
+    }
+
+    private void PollDeathSave()
+    {
+        if (_deathSave is not { IsCompleted: true } task) return;
+        _deathSave = null;
+        _deathSaved = task.IsCompletedSuccessfully && task.Result.Success && task.Result.CharacterSaved;
+        if (_deathStatus is not null)
+            _deathStatus.Text = _deathSaved ? "Character progress saved." :
+                task.IsCompletedSuccessfully ? "Save failed: " + string.Join("; ", task.Result.Errors) :
+                task.Exception?.GetBaseException().Message ?? "Save cancelled.";
+        if (_deathRetry is not null) _deathRetry.Disabled = _deathSaved;
+        if (_deathReturn is not null) _deathReturn.Disabled = !_deathSaved;
+    }
+
+    private void LeaveGameOver()
+    {
+        if (!_deathSaved) return;
+        Services.Characters.SetCurrentCharacterLocal(null);
+        GameSessionStore.Clear();
+        _deathStatus = null;
+        _deathRetry = _deathReturn = null;
+        Services.App.Flow.GoToMainMenu();
+    }
+
     private void BeginResume()
     {
         if (_resume is not null || _saveBinding is null) return;
@@ -554,7 +606,7 @@ public partial class GameRoot : Node
         if(_mountedScreen==GameFlowScreen.GameOver&&inputEvent is InputEventKey{Pressed:true,Echo:false} key&&
            key.Keycode is Key.Enter or Key.KpEnter or Key.Escape)
         {
-            Services.App.Flow.GoToMainMenu();
+            LeaveGameOver();
             GetViewport().SetInputAsHandled();
             return;
         }
