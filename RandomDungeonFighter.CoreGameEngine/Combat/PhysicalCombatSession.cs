@@ -174,7 +174,7 @@ public sealed class PhysicalCombatSession(IDefinitionStore definitions,IDerivedS
             monster is null?hit.Position:null));
         if(report is not null)
         {
-            PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds);
+            PhysicalCombatDrops.PlaceSeverance(body,hit,report,world.SegmentSize,gameSeconds,items);
             _feedback.Add(new($"{report.SeveredPart.PartType} severed!",PhysicalFeedbackKind.Severance,
                 monster is null?hit.Position:null));
         }
