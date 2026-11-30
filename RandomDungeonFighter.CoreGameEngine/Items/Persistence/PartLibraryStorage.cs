@@ -69,7 +69,9 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 SnapRadiusLocal: a.SnapRadiusLocal,
                 Label: a.Label,
                 ChildLocalSnapX: a.ChildLocalSnapX,
-                ChildLocalSnapY: a.ChildLocalSnapY)).ToList();
+                ChildLocalSnapY: a.ChildLocalSnapY,
+                NormalizedZ: a.NormalizedZ,
+                ChildLocalSnapZ: a.ChildLocalSnapZ)).ToList();
 
             IReadOnlySet<MaterialCategory> allowedCategories = null;
             if (dto.AllowedMaterialCategories is { Count: > 0 })
@@ -95,7 +97,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 DefaultSprite: string.IsNullOrWhiteSpace(dto.SpriteAssetPath) ? null : new SpriteRef(dto.SpriteAssetPath),
                 AllowedMaterialCategories: allowedCategories,
                 CombatDamageType: Enum.TryParse<WeaponType>(dto.CombatDamageType, out var wt) ? wt : WeaponType.Blunt,
-                ContactWeight: dto.ContactWeight);
+                ContactWeight: dto.ContactWeight,
+                Thickness: dto.Thickness);
         }
 
         private static PartDefinitionDto ToDto(PartAuthoringDefinition def)
@@ -112,19 +115,22 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence
                 AllowedMaterialCategories = def.AllowedMaterialCategories?.Select(c => c.ToString()).ToList(),
                 CombatDamageType = def.CombatDamageType.ToString(),
                 ContactWeight = def.ContactWeight,
+                Thickness = def.Thickness,
                 Anchors = def.Anchors.Select(a => new AnchorDefinitionDto
                 {
                     AnchorSlotId = a.AnchorSlotId,
                     Kind = a.Kind.ToString(),
                     NormalizedX = a.NormalizedX,
                     NormalizedY = a.NormalizedY,
+                    NormalizedZ = a.NormalizedZ,
                     AllowsMultipleChildren = a.AllowsMultipleChildren,
                     MaxChildren = a.MaxChildren,
                     SnapRotationDeg = a.SnapRotationDeg,
                     SnapRadiusLocal = a.SnapRadiusLocal,
                     Label = a.Label,
                     ChildLocalSnapX = a.ChildLocalSnapX,
-                    ChildLocalSnapY = a.ChildLocalSnapY
+                    ChildLocalSnapY = a.ChildLocalSnapY,
+                    ChildLocalSnapZ = a.ChildLocalSnapZ
                 }).ToList()
             };
         }
