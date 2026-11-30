@@ -82,7 +82,25 @@ public static class SphereDungeonGenerator
         int dungeonLevelCount, long minAbsZ, long maxAbsZ, int effectiveSeed)
     {
         var normal = ComputeSurfaceEntryNormal(di, dungeonCount, effectiveSeed);
+        if (TryGenerateDungeonAtNormal(sphere,config,segSize,rng,digState,layout,allocation,
+            di,dungeonLevelCount,minAbsZ,maxAbsZ,normal)) return;
+        if (!config.UseConnectedPhysicalStairs) return;
 
+        // Keep the configured allocation budget. Try nearby allocated surface
+        // directions instead of silently expanding it or publishing a dead entry.
+        foreach (var alternative in AlternativeSurfaceNormals(sphere,segSize,allocation,normal))
+            if (TryGenerateDungeonAtNormal(sphere,config,segSize,rng,digState,layout,allocation,
+                di,dungeonLevelCount,minAbsZ,maxAbsZ,alternative)) return;
+        RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
+            $"[GEN] No connected physical entrance {di} fits the selected allocation.",
+            RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
+    }
+
+    private static bool TryGenerateDungeonAtNormal(
+        SphereRegionShape sphere,SessionConfig config,int segSize,Random rng,
+        CelestialBodyState digState,SphereDungeonLayout layout,SegmentAllocation allocation,
+        int di,int dungeonLevelCount,long minAbsZ,long maxAbsZ,SurfaceEntryNormal normal)
+    {
         // Carve surface voxel markers (the visible entry on the sphere surface)
         if (!config.UseConnectedPhysicalStairs)
             CarveSurfaceVoxels(sphere, segSize, digState, layout, di,
@@ -119,7 +137,8 @@ public static class SphereDungeonGenerator
             if (level0AbsZ < minAbsZ || level0AbsZ > maxAbsZ) break;
         }
 
-        if (xyRadiusTiles < BoundaryMargin + 4) return;
+        if (xyRadiusTiles < BoundaryMargin + 4) return false;
+        if (config.UseConnectedPhysicalStairs && (level0AbsZ < minAbsZ || level0AbsZ > maxAbsZ)) return false;
 
         var worldZ = level0AbsZ / (double)segSize;
         var level0 = new SphereDungeonLayout.LevelInfo(0, level0AbsZ, worldZ, xyRadiusTiles, di);
@@ -166,15 +185,23 @@ public static class SphereDungeonGenerator
             IReadOnlyList<VoxelAddress> route=Array.Empty<VoxelAddress>();
             VoxelAddress exterior=default;
             levelGen.Generate(entranceAbsX,entranceAbsY,outwardDir,entrancePreflight:(x,y)=>
-                PhysicalEntranceConnector.TryPlan(sphere,segSize,allocation,
-                    VoxelAddress.FromAbsolute(x,y,level0AbsZ,segSize),surface,normal.Theta,normal.Phi,out route,out exterior));
+            {
+                if(!PhysicalEntranceConnector.TryPlan(sphere,segSize,allocation,
+                    VoxelAddress.FromAbsolute(x,y,level0AbsZ,segSize),surface,normal.Theta,normal.Phi,out route,out exterior))
+                    return false;
+                // Do not join an earlier dungeon's already carved entrance route.
+                if(digState.SurfaceEntryPositions.Any(e=>
+                    VoxelAddress.FromAbsolute(e.AbsX,e.AbsY,e.AbsZ,segSize)==exterior))return false;
+                return !route.Any(cell=>
+                {
+                    var (cx,cy,cz)=cell.ToAbsolute(segSize);
+                    return digState.IsDug(cx,cy,cz);
+                });
+            });
             if(digState.GetDungeonEntrance(di) is null)
             {
                 layout.Levels.Remove(level0);
-                RandomDungeonFighter.CoreGameEngine.Debugging.DebugLog.Log(
-                    $"[GEN] No connected physical entrance {di} fits the selected allocation.",
-                    RandomDungeonFighter.CoreGameEngine.Debugging.DebugLogSeverity.Warning);
-                return;
+                return false;
             }
             if(route.Count==0)throw new InvalidOperationException("Missing validated physical entrance route.");
             PhysicalEntranceConnector.Carve(digState,route,segSize);
@@ -187,6 +214,7 @@ public static class SphereDungeonGenerator
         var totalLevels = layout.Levels.Count(l => l.DungeonIndex == di);
 
         layout.Dungeons.Add(new SphereDungeonLayout.DungeonInfo(di, totalLevels, totalRooms));
+        return true;
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -213,6 +241,35 @@ public static class SphereDungeonGenerator
             Math.Sin(theta) * Math.Cos(phi),
             Math.Sin(theta) * Math.Sin(phi),
             Math.Cos(theta));
+    }
+
+    private static IEnumerable<SurfaceEntryNormal> AlternativeSurfaceNormals(SphereRegionShape sphere,int size,
+        SegmentAllocation allocation,SurfaceEntryNormal preferred)
+    {
+        // Surface-facing samples are ranked by angular proximity to the
+        // seeded intended position, with explicit deterministic tie breaks.
+        // The exact route and footprint are still preflighted before carving.
+        var candidates=new List<(SurfaceEntryNormal Normal,double Alignment,SegmentAddress Segment)>();
+        foreach(var segment in allocation.AllocatedSegments)
+        {
+            var dx=segment.SegX+.5-sphere.CenterX;
+            var dy=segment.SegY+.5-sphere.CenterY;
+            var dz=segment.SegZ+.5-sphere.CenterZ;
+            var length=Math.Sqrt(dx*dx+dy*dy+dz*dz);
+            if(length<1e-9||Math.Abs(length-sphere.Radius)>Math.Sqrt(3))continue;
+            dx/=length;dy/=length;dz/=length;
+            var alignment=dx*preferred.Nx+dy*preferred.Ny+dz*preferred.Nz;
+            if(alignment>1-1e-9)continue;
+            var sample=SpatialCoordinateMath.FromSegmentUnits(
+                sphere.CenterX+(sphere.Radius-.5/size)*dx,
+                sphere.CenterY+(sphere.Radius-.5/size)*dy,
+                sphere.CenterZ+(sphere.Radius-.5/size)*dz,size);
+            if(!allocation.IsSegmentAllocated(sample.Segment))continue;
+            candidates.Add((new SurfaceEntryNormal(Math.Acos(Math.Clamp(dz,-1,1)),Math.Atan2(dy,dx),dx,dy,dz),
+                alignment,segment));
+        }
+        return candidates.OrderByDescending(c=>c.Alignment).ThenBy(c=>c.Segment.SegX)
+            .ThenBy(c=>c.Segment.SegY).ThenBy(c=>c.Segment.SegZ).Take(32).Select(c=>c.Normal);
     }
 
     // ──────────────────────────────────────────────────────────────

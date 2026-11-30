@@ -103,6 +103,30 @@ public sealed class PhysicalEntranceConnectorTest
         Assert.That(result.Layout.SurfaceEntries.Count,Is.EqualTo(result.Layout.Dungeons.Count));
         foreach(var dungeon in result.Layout.Dungeons)
             Assert.That(result.DigState.GetDungeonEntrance(dungeon.Index),Is.Not.Null);
+        var repeat=SphereDungeonGenerator.Generate(sphere,config,size,42);
+        Assert.That(repeat.Layout.SurfaceEntries,Is.EqualTo(result.Layout.SurfaceEntries));
+        Assert.That(repeat.DigState.DugPositions,Is.EquivalentTo(result.DigState.DugPositions));
+    }
+
+    [Test]
+    public void PhysicalGenerationPublishesReachableExteriorForSuccessfulDungeon()
+    {
+        const int size=16;
+        var sphere=new SphereRegionShape(0,0,0,3);
+        var config=new SessionConfig(size,42,6,RoomCount:3,MinRoomCount:1,
+            MinDungeonLevels:1,MaxDungeonLevels:1){UseConnectedPhysicalStairs=true};
+        var result=SphereDungeonGenerator.Generate(sphere,config,size,42);
+        Assert.That(result.Layout.Dungeons.Count,Is.EqualTo(1));
+        var entry=result.Layout.SurfaceEntries.Single();
+        var exterior=VoxelAddress.FromAbsolute(entry.AbsX,entry.AbsY,entry.AbsZ,size);
+        Assert.That(sphere.ContainsVoxel(exterior.Segment,size,exterior.X,exterior.Y,exterior.Z),Is.False);
+        var directions=new[]{(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)};
+        Assert.That(directions.Any(d=>
+        {
+            var cell=exterior.Offset(d.Item1,d.Item2,d.Item3,size);
+            var (x,y,z)=cell.ToAbsolute(size);
+            return sphere.ContainsVoxel(cell.Segment,size,cell.X,cell.Y,cell.Z)&&result.DigState.IsDug(x,y,z);
+        }),Is.True);
     }
 
     [Test]
