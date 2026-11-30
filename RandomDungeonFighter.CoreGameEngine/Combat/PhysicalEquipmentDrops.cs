@@ -27,7 +27,22 @@ public static class PhysicalEquipmentDrops
             if(item is not null)
                 BreakPart(body,hit,item,entry.BrokenPartId,size,gameSeconds,items,density);
         }
-        // Coverage durability is mutated by the existing armour resolver even when no break occurs.
+        // The coverage calculation owns protection; reflect its remaining condition
+        // in the same physical component used by inventory, mass and equipment previews.
+        foreach(var item in affected)
+        {
+            foreach(var group in (item.ArmourCoverage??new()).GroupBy(c=>c.ItemPartId))
+            {
+                if(!item.Parts.TryGetValue(group.Key,out var part))continue;
+                var condition=group.Min(c=>c.MaxDurability>0?Math.Clamp(c.Durability/c.MaxDurability,0,1):0);
+                // A failed break transfer retains the original component for recovery.
+                if(condition>0&&condition<part.Durability.Current01)
+                {
+                    part.Durability=new DurabilityState(condition);
+                    if(item.PhysicalLifecycleState==LifecycleState.Active)item.PhysicalLifecycleState=LifecycleState.Damaged;
+                }
+            }
+        }
         if(affected.Length>0)items.StoreItems(affected);
     }
 
