@@ -48,6 +48,14 @@ public sealed class PhysicalSessionFrame(GameTimeService clock, GameSettings set
         _interactionMessage=_interaction.Interact(controller,direction,_soundCues.Add);
         if(!string.IsNullOrWhiteSpace(_interactionMessage))_feedback.Add(new(_interactionMessage,PhysicalFeedbackKind.Information));
     }
+    public (bool Success,string Message) DropHeldBodyPart(GameSessionController controller,Items.Common.EntityId id)
+    {
+        var result=_interaction.DropHeldBodyPart(controller,id);
+        if(result.Success&&characters.GetCurrentCharacter() is { } character)
+            CharacterCarryState.Refresh(character,characters.GetItem,derived,definitions);
+        _interactionMessage=result.Message;
+        return result;
+    }
     public string LastAction=>_interactionMessage??combat?.LastAction??string.Empty;
 
     public void Advance(GameSessionController controller, InputState input, int verticalDirection,
