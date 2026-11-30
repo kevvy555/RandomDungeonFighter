@@ -137,7 +137,7 @@ public sealed class PartAuthoringScreen
             DefaultWidth=Number(_fields,"Width"),DefaultHeight=Number(_fields,"Height"),DefaultDepth=Number(_fields,"Depth"),
             CombatDamageType=_damageTypes[_damage.Selected],ContactWeight=Number(_fields,"Contact weight"),
             Thickness=Number(_fields,"Thickness"),AllowedMaterialCategories=materials.Count==0?null:materials};
-        PartAuthoringEditor.Validate(next);_draft=next;
+        PartAuthoringEditor.Validate(next with{Anchors=[]});_draft=next;
     }
     private void ApplyAnchor()
     {
