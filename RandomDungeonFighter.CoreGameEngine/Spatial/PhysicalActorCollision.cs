@@ -77,6 +77,19 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             }
             return start;
         }
+        if(IsCorpseStackBlocked(state,start,radius))
+        {
+            foreach(var direction in new[]{Vector3.UnitX,-Vector3.UnitX,Vector3.UnitY,-Vector3.UnitY})
+            {
+                var candidate=terrain.Sweep(start,direction*.2f,radius,false);
+                if(candidate==start||Overlaps(candidate,radius,player,playerRadius)||
+                    state.Monsters.Any(m=>m!=actor&&Living(m)&&Overlaps(candidate,radius,m.Position,Radius(m)))||
+                    HasGroundSupport(start,radius)&&!HasGroundSupport(candidate,radius)||
+                    !PhysicalCorpseStacks.AllowsMotion(state,start,candidate,radius,Size))continue;
+                return candidate;
+            }
+            return start;
+        }
         if(!state.Monsters.Any(m=>m!=actor&&Living(m)&&Overlaps(start,radius,m.Position,Radius(m))))return start;
         return TryPush(start,start,radius,actor.Strength,actor,player,playerRadius,out var accepted,true)?accepted:start;
     }
@@ -120,7 +133,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
         accepted = start;
         var state = body();
         if (state is null) { accepted = candidate; return true; }
-        if ((!recover&&candidate == start) || IsCorpseStackBlocked(state, candidate, radius)||FixedPlayerBlocked(candidate,radius)) return false;
+        if ((!recover&&candidate == start) || !PhysicalCorpseStacks.AllowsMotion(state,start,candidate,radius,Size)||FixedPlayerBlocked(candidate,radius)) return false;
         bool FixedPlayerBlocked(SpatialCoordinate p,float r)=>fixedPlayer is { } fp&&Overlaps(p,r,fp,playerRadius);
         var staged = new Dictionary<MonsterInstance, SpatialCoordinate>();
         var player = candidate;
@@ -155,8 +168,8 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
             if (!terrain.CanOccupy(movedPlayer,radius)||!terrain.CanOccupy(movedActor,actorRadius)||
                 Overlaps(movedPlayer, radius, movedActor, actorRadius) ||
                 FixedPlayerBlocked(movedActor,actorRadius)||FixedPlayerBlocked(movedPlayer,radius)||
-                IsCorpseStackBlocked(state, movedActor, actorRadius) ||
-                IsCorpseStackBlocked(state, movedPlayer, radius)) return false;
+                !PhysicalCorpseStacks.AllowsMotion(state,actor.Position,movedActor,actorRadius,Size) ||
+                !PhysicalCorpseStacks.AllowsMotion(state,start,movedPlayer,radius,Size)) return false;
             staged[actor] = movedActor;
             player = movedPlayer;
         }
@@ -170,6 +183,7 @@ public sealed class PhysicalActorCollision(TerrainMotionSolver terrain, Func<Cel
                 if (Overlaps(position, Radius(actor), staged.GetValueOrDefault(other, other.Position), Radius(other)))
                     return false;
         }
+        if(moving is not null&&HasGroundSupport(start,radius)&&!HasGroundSupport(player,radius))return false;
         foreach (var (actor, position) in staged)
         {
             var previous = actor.Position.Segment;
