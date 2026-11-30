@@ -127,6 +127,20 @@ public sealed class GameFlowController
         GoToDungeon();
     }
 
+    public void GoToDungeonBrowser()
+    {
+        if (_state.Screen != GameFlowScreen.Dungeon)
+            throw new InvalidOperationException("Dungeon browser requires an active dungeon.");
+        SetState(new GameFlowState(GameFlowScreen.DungeonBrowser, _state.CharacterId, GameFlowScreen.Dungeon));
+    }
+
+    public void BackFromDungeonBrowser()
+    {
+        if (_state.Screen != GameFlowScreen.DungeonBrowser)
+            throw new InvalidOperationException("Dungeon browser is not active.");
+        GoToDungeon();
+    }
+
     public void GoToBodyDamage()
     {
         if (_state.Screen != GameFlowScreen.Dungeon)
