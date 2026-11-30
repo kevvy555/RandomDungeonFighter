@@ -1,3 +1,4 @@
+using RandomDungeonFighter.CoreGameEngine.Items.Common;
 using RandomDungeonFighter.CoreGameEngine.Items.Containers;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Services;
@@ -21,7 +22,7 @@ public static class PhysicalCorpseLoot
             if(item.OwnerCharacterId is { } owner&&owner!=corpse.Id)return "Corpse key ownership invalid";
             // The original loot path exposes the independently carried key, not arbitrary nested gear.
             var contained=corpse.OwnedItemIds.Concat(corpse.BodyParts.SelectMany(p=>p.WornItems.Select(w=>w.ItemId)))
-                .Concat(corpse.BodyParts.Select(p=>p.HeldItemId).OfType<Items.Common.EntityId>()).Distinct()
+                .Concat(corpse.BodyParts.Select(p=>p.HeldItemId).OfType<EntityId>()).Distinct()
                 .Select(characters.GetItem).OfType<ItemInstance>()
                 .Any(i=>i.Parts.Values.Any(p=>p.Compartment?.Contents.Contains(key)==true));
             if(contained)return "Corpse key is inside another item";
