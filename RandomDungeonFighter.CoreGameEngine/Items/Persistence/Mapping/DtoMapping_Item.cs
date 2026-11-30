@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RandomDungeonFighter.CoreGameEngine.Items.Common;
+using RandomDungeonFighter.CoreGameEngine.Items.Containers;
+using RandomDungeonFighter.CoreGameEngine.Physical.Equipment;
 using RandomDungeonFighter.CoreGameEngine.Items.Instances;
 using RandomDungeonFighter.CoreGameEngine.Items.Persistence.Dto;
 using RandomDungeonFighter.CoreGameEngine.Physical.Components;
@@ -21,6 +23,17 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 RootPartId = item.RootPartId.Value.ToString("D"),
                 LifecycleState = item.LifecycleState.ToString(),
                 OwnerCharacterId = item.OwnerCharacterId?.Value.ToString("D"),
+                IsPlaceable = item.IsPlaceable,
+                IsWearable = item.IsWearable,
+                EquipMode = item.EquipMode.ToString(),
+                IsScrap = item.IsScrap,
+                PhysicalLifecycleState = (int)item.PhysicalLifecycleState,
+                ArmourCoverage = item.ArmourCoverage?.Select(ac => new ArmourPartCoverageDto
+                {
+                    ItemPartId = ac.ItemPartId.Value.ToString("D"), BodyPartId = ac.BodyPartId.Value.ToString("D"),
+                    CoveragePercent = ac.CoveragePercent, ThicknessAtPart = ac.ThicknessAtPart,
+                    CurrentDurability = ac.Durability, MaxDurability = ac.MaxDurability
+                }).ToList(),
                 Tags = item.Tags.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(),
                 Parts = item.Parts.Values
                     .OrderBy(p => p.PartId.Value)
@@ -61,7 +74,8 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                     ScaleZ = part.Transform.ScaleZ
                 },
                 Durability = new DurabilityDto { Current01 = part.Durability.Current01 },
-                Instability = new InstabilityDto { Current = part.Instability.Current }
+                Instability = new InstabilityDto { Current = part.Instability.Current },
+                Compartment = part.Compartment is { } compartment ? ToCompartmentDto(compartment) : null
             };
         }
 
@@ -84,7 +98,19 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
             var itemId = new EntityId(Guid.Parse(dto.ItemId));
             var rootId = new EntityId(Guid.Parse(dto.RootPartId));
 
-            var item = new ItemInstance(schema, defVer, itemId, rootId) { Name = dto.Name };
+            var item = new ItemInstance(schema, defVer, itemId, rootId)
+            {
+                Name = dto.Name, IsPlaceable = dto.IsPlaceable, IsWearable = dto.IsWearable,
+                IsScrap = dto.IsScrap,
+                PhysicalLifecycleState = (LifecycleState)dto.PhysicalLifecycleState
+            };
+            if (Enum.TryParse<EquipMode>(dto.EquipMode, out var equipMode)) item.EquipMode = equipMode;
+            item.ArmourCoverage = dto.ArmourCoverage?.Select(ac => new ArmourPartCoverage
+            {
+                ItemPartId = new EntityId(Guid.Parse(ac.ItemPartId)), BodyPartId = new EntityId(Guid.Parse(ac.BodyPartId)),
+                CoveragePercent = ac.CoveragePercent, ThicknessAtPart = ac.ThicknessAtPart,
+                Durability = ac.CurrentDurability, MaxDurability = ac.MaxDurability
+            }).ToList();
 
             if (Enum.TryParse<ItemLifecycleState>(dto.LifecycleState, ignoreCase: true, out var state))
                 item.LifecycleState = state;
@@ -109,7 +135,7 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
 
         public static ItemPartComponent ToDomain(this PartDto dto)
         {
-            return new ItemPartComponent(
+            var part = new ItemPartComponent(
                 new EntityId(Guid.Parse(dto.PartId)),
                 new DefinitionId(dto.DefinitionId),
                 new DefinitionId(dto.MaterialId),
@@ -125,6 +151,29 @@ namespace RandomDungeonFighter.CoreGameEngine.Items.Persistence.Mapping
                 height: dto.Height,
                 depth: dto.Depth
             );
+            if (dto.Compartment is { } compartment) part.Compartment = FromCompartmentDto(compartment, part.PartId);
+            return part;
+        }
+
+        public static CompartmentDto ToCompartmentDto(Compartment c) => new()
+        {
+            DisplayName = c.DisplayName, MaxVolume = c.MaxVolume, MaxWeight = c.MaxWeight,
+            CurrentVolume = c.CurrentVolume, CurrentWeight = c.CurrentWeight,
+            AccessSpeed = c.AccessSpeed, IsDetachable = c.IsDetachable,
+            ContentIds = c.Contents.Select(id => id.Value.ToString("D")).ToList()
+        };
+
+        public static Compartment FromCompartmentDto(CompartmentDto dto, EntityId sourcePartId)
+        {
+            var c = new Compartment
+            {
+                SourcePartId = sourcePartId, DisplayName = dto.DisplayName,
+                MaxVolume = dto.MaxVolume, MaxWeight = dto.MaxWeight,
+                CurrentVolume = dto.CurrentVolume, CurrentWeight = dto.CurrentWeight,
+                AccessSpeed = dto.AccessSpeed, IsDetachable = dto.IsDetachable
+            };
+            foreach (var id in dto.ContentIds ?? new()) c.Contents.Add(new EntityId(Guid.Parse(id)));
+            return c;
         }
 
         public static ConnectionInstance ToDomain(this ConnectionDto dto)
