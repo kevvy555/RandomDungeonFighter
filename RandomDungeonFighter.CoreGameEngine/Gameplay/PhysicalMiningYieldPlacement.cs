@@ -13,12 +13,14 @@ public static class PhysicalMiningYieldPlacement
     {
         var rng=new Random(seed);
         var clearance=new TerrainMotionSolver(world,(p,r)=>PhysicalDoorCollision.IsBlocked(doors,p,r,world.SegmentSize));
+        var originCell=VoxelAddress.FromPosition(origin,world.SegmentSize);
         for(var i=0;i<12;i++)
         {
             var angle=rng.NextDouble()*Math.Tau;
             var distance=.5+rng.NextDouble();
             var offset=new Vector3((float)(Math.Cos(angle)*distance),(float)(Math.Sin(angle)*distance),0);
             var candidate=SpatialCoordinateMath.Translate(origin,world.SegmentSize,offset.X,offset.Y,0);
+            if(VoxelAddress.FromPosition(candidate,world.SegmentSize)==originCell)continue;
             if(clearance.CanOccupy(candidate,.04f)&&PhysicalSight.IsClear(world,doors,origin,candidate))
                 return candidate;
         }
