@@ -52,7 +52,9 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
         if(!result.Succeeded)return result.BlockReason.ToString();
         sound=GameSoundId.WeaponHit;
         items.StoreItem(result.UpdatedWeapon);
-        PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds);
+        var retained=PhysicalCombatDrops.PlaceDetachedParts(body,origin,result,items,gameSeconds,
+            id=>definitions.TryGetMaterial(id,out var definition)?definition.BaseProps.Density:0,
+            controller.GetPhysicalPlayerView().Context==PhysicalMovementContext.Surface?WorldObjects.PlacedLocationContext.Surface:WorldObjects.PlacedLocationContext.Dungeon);
         if(!double.IsFinite(result.EffectiveDamage)||result.EffectiveDamage<=0)return "No effective damage";
         if(hitDoor)
         {
@@ -78,7 +80,7 @@ internal sealed class PhysicalEnvironmentImpact(IDefinitionStore definitions,IDe
             chunk.Position=PhysicalMiningYieldPlacement.Find(world,body.Doors,origin,unchecked((int)tick));
             chunk.IsActive=true;body.ResourceChunks.Add(chunk);
         }
-        var condition=result.WeaponBroken?" | Weapon broken":result.PartsDetached.Count>0?" | Weapon part detached":
+        var condition=retained>0?" | Detached component retained - invalid contents":result.WeaponBroken?" | Weapon broken":result.PartsDetached.Count>0?" | Weapon part detached":
             result.WeaponConditionAfter<.25&&result.WeaponConditionBefore>=.25?" | Weapon critical":
             result.WeaponConditionAfter<.5&&result.WeaponConditionBefore>=.5?" | Weapon damaged":string.Empty;
         return (mined.Success?(mined.VoxelBroken?"Terrain broken":$"Terrain HP: {mined.RemainingHp:F1}"):"No terrain impact")+condition;
