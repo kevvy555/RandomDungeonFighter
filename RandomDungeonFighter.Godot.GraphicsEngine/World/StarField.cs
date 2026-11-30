@@ -23,7 +23,7 @@ public static class StarField
     public static MeshInstance3D Create(int seed, float radius)
     {
         var vertices = Directions(seed, 2048).Select(d => d*radius).ToArray();
-        var arrays = new Godot.Collections.Array();
+        var arrays = new global::Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         var mesh = new ArrayMesh();
