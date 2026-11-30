@@ -103,6 +103,42 @@ public sealed class GameFlowControllerTest
         Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.Dungeon));
     }
 
+    [Test]
+    public void MainMenuDestinationsReturnToMainMenu()
+    {
+        var flow = CreateFlow();
+        foreach (var (open, expected) in new (Action, GameFlowScreen)[]
+        {
+            (flow.GoToCharacterSelection, GameFlowScreen.CharacterSelection),
+            (flow.GoToMultiplayerLobby, GameFlowScreen.MultiplayerLobby),
+            (flow.GoToSettings, GameFlowScreen.Settings),
+            (flow.GoToControlTesting, GameFlowScreen.ControlTesting),
+            (flow.GoToArenaSetup, GameFlowScreen.ArenaSetup)
+        })
+        {
+            open();
+            Assert.That(flow.State.Screen, Is.EqualTo(expected));
+            flow.GoToMainMenu();
+            Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.MainMenu));
+        }
+    }
+
+    [Test]
+    public void SinglePlayerUsesCurrentIdentityAndReturnsToMenu()
+    {
+        var service = new CharacterService(new EmptyStore(), new ItemStorageService());
+        var flow = new GameFlowController(service);
+        flow.StartSinglePlayer();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.MainMenu));
+        var character = new Character { Id = EntityId.New(), Name = "Selected" };
+        service.SetCurrentCharacterLocal(character);
+        flow.StartSinglePlayer();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.DungeonGeneration));
+        Assert.That(flow.State.CharacterId, Is.EqualTo(character.Id));
+        flow.BackFromDungeonGeneration();
+        Assert.That(flow.State.Screen, Is.EqualTo(GameFlowScreen.MainMenu));
+    }
+
     private sealed class EmptyStore : ICharacterStore
     {
         public Task<CharactersDocument> GetAsync(CancellationToken cancellationToken = default)

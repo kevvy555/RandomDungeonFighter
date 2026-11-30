@@ -51,7 +51,9 @@ public sealed class CharacterSelectionScreen
         _list.ItemSelected += index => Select((int)index);
         _create = GameControls.ActionButton("Create new", CreateDraft);
         left.AddChild(_create);
-        var right = GameControls.Card(columns);
+        var rightCard = GameControls.Card(columns);
+        var right = GameControls.Stack();
+        rightCard.AddChild(GameControls.Scroll(right));
         right.AddChild(GameControls.Text("Character details", 22));
         right.AddChild(GameControls.Text("Name"));
         right.AddChild(_name);
@@ -65,10 +67,6 @@ public sealed class CharacterSelectionScreen
         right.AddChild(_class);
         right.AddChild(_materials);
         right.AddChild(_details);
-        var previewCard = GameControls.Card(columns);
-        previewCard.AddChild(GameControls.Text("3D anatomy", 22));
-        previewCard.AddChild(_previewHost);
-        previewCard.AddChild(_previewStatus);
         _race.ItemSelected += _ => { if (!_applyingDraft) RefreshPreview(); };
         _save = GameControls.ActionButton("Save", Save);
         right.AddChild(_save);
@@ -76,6 +74,10 @@ public sealed class CharacterSelectionScreen
         right.AddChild(_current);
         _delete = GameControls.ActionButton("Delete", ConfirmDelete);
         right.AddChild(_delete);
+        right.AddChild(GameControls.Text("3D anatomy", 22));
+        right.AddChild(_previewHost);
+        _previewStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        right.AddChild(_previewStatus);
         stack.AddChild(_status);
         _back = GameControls.ActionButton("Back", back);
         stack.AddChild(_back);
