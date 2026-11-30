@@ -37,8 +37,7 @@ public sealed class GameDataCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(packagedDataPath);
         var speciesPath = Path.Combine(packagedDataPath, "species");
         var injuryPath = Path.Combine(packagedDataPath, "InjuryEffects");
-        RequireData(speciesPath);
-        RequireData(injuryPath);
+        PackagedGameResources.RequireDefinitions(packagedDataPath);
 
         var species = new SpeciesDefinitionStore();
         InitialSpeciesData.SeedAll(species);
@@ -51,12 +50,13 @@ public sealed class GameDataCatalog
         var definitionsStorage = new GameDefinitionsStorage(definitionsPath);
         var seed = GameDataSeeder.CreateSeedDocument();
         var existing = File.Exists(definitionsPath);
-        var document = existing ? definitionsStorage.Load() : seed;
+        var document = existing ? definitionsStorage.Load(requireValidDocument:true) : seed;
         if (existing)
             AddMissingDefinitions(document, seed);
         else
             definitionsStorage.Save(document);
 
+        ValidateDefinitions(document);
         var partPath = Path.Combine(appDataPath, "part-library.json");
         var bundledPartPath = PartLibraryStorage.GetDefaultPath();
         if (!File.Exists(partPath) && File.Exists(bundledPartPath) &&
@@ -84,9 +84,19 @@ public sealed class GameDataCatalog
                 target.Add(item);
     }
 
-    private static void RequireData(string path)
+    private static void ValidateDefinitions(GameDefinitionsDocument document)
     {
-        if (!Directory.Exists(path) || !Directory.EnumerateFiles(path, "*.json").Any())
-            throw new DirectoryNotFoundException($"Required definition data missing: {path}");
+        RequireUnique(document.Materials.Select(m=>m.Id),"materials");
+        RequireUnique(document.Recipes.Select(r=>r.Id),"recipes");
+        RequireUnique(document.Stations.Select(s=>s.Id),"stations");
+        if(document.Materials.Count==0)
+            throw new InvalidDataException("No registered materials.");
+    }
+
+    private static void RequireUnique(IEnumerable<DefinitionId> ids,string name)
+    {
+        var values=ids.ToArray();
+        if(values.Any(id=>string.IsNullOrWhiteSpace(id.Value))||values.Distinct().Count()!=values.Length)
+            throw new InvalidDataException($"Invalid or duplicate IDs in {name}.");
     }
 }
